@@ -1,0 +1,135 @@
+# The linear solver. On a card one circuit's window is solved by GMRES over all steps with small blocks inverted, so an idea
+# that orders, factors or sweeps the whole matrix has to beat that solve, 0.51 ms a round on an H100.
+== A1
+card: closed, priced: its thin rest is still factored each iteration, 0.35 to 0.67 of the whole matrix's work on six designs, in a chain of levels. What it did right is taken there: the supply meshes are blocks of their own under GMRES (cg-couple), 13.1 and 21.7 applications a round on two layouts
+== A2
+card: closed, priced: 2,225 Jacobi iterations are two launches each at least, 15 ms a solve on an H100 and 18 on an A100, against one product with an inverse that is made once; no V-cycle converged
+reopen: A grid too large to hold the inverse of, over about 100,000 nodes on an 80 GB card: lump its coupling as N2 does, factor the DC-like matrix, iterate on the exact one. Next: `ssram`, g at 10 ps. Kill above 15
+== X7
+card: closed, counted: about 50 levels in each of 30 to 80 outer iterations are 1,500 to 4,000 dependent steps, against one product with a held inverse of the mesh
+== N1
+card: closed, counted: the mesh keeps the matrix thick whoever factors it. Cutting the capacitors between blocks, and the mesh out as well, is what a card takes (cg-couple by=block)
+== N3
+card: won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
+note: On a card the half that lumps the gate capacitors away is right and the half that keeps the one-way links is wrong. Blocks joined by channels and resistors with nothing between them, meshes apart, under GMRES over a window: 7.6 applications a round on `logic_10k`, 13.1 and 21.7 on two layouts (counted). Keeping the links in signal order needs 1,562 waits against 943 on `logic_1k`. The merging of blocks recorded here does not happen when every mesh is its own block: in six layouts no other net has over 92 unknowns. Convergence was counted on two layouts of 4,091 and 5,138 unknowns only; the memories on which this idea failed were not run in the new form.
+== lin-flat-tear
+card: closed, priced: its dense border of cut currents is a chain a column long; at 678 columns and the 1.6 to 2.0 us a step measured on cards that is 1.1 to 1.4 ms, against 0.51 to 0.71 ms for the whole solve of a round
+== r3-tear
+card: closed, priced: the border of 678 to 2,743 nodes is factored each iteration in a chain of 1.1 to 4.4 ms on an H100 (1.6 us a step, measured), against 0.51 ms for the whole solve of a round. The blocks beside each other were the good half, and cg-couple keeps them without the border
+== r3-F3
+card: won there in another form: every solve a product, blocks and meshes inverted, is what the card's loop does (cg-couple). It is not built on B1, whose cells had to be 5 by 5 blocks
+note: Its page left it closed "before a torn solver wins on a card". The loop written for a card is this idea with real blocks: no triangular solve at all, small blocks inverted each round, supply meshes inverted whole, GMRES around it. Iterations are 7.6 a round on `logic_10k` and 13.1 and 21.7 on two layouts, not the 33 to 57 counted here on synthetic cells, because the Krylov method also carries the window's coupling in time from one block's exact walk. Priced, not timed on a card.
+== Y5b
+card: closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix
+== r5-S10
+card: closed, counted: rank 355 on the mesh is a dense chain of 355 columns to factor each iteration, where the held matrix under GMRES needs 13.4 applications a round on digital_pll and 17.2 on caravel_clocking
+== ES-jfnk
+card: closed, priced: a product by differences of residuals is an evaluation of the window, 149 us on an H100 and its sums, in place of 7 us of stored matrix: 20 times dearer, for a matrix that comes with the evaluation
+== cF09-SIM
+card: closed: each device solved against the load line of the rest is r3-A7MOS, which fails to converge on 7 of 9 MOS circuits on any machine
+== R2-DSCHUR
+cpu: closed, counted: 2.2e10 multiply-adds against 1.2e7 for the sparse factor, 1,800 times the work
+card: closed, priced: 0.38 ms a factor on an H100 at the rate of a dense product, 28 of them a round 11 ms, against 0.51 for the round's whole solve; it fits only as a matrix held for the run, which is another idea (cF08)
+== G-sub
+card: closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
+== ES-ND-level
+card: closed, counted: 116 times the entries where the partitioner has 2.6; a shallow tree is worth entries on a card, but the partitioner's tree is the shallower one too, and no tree is walked there each round
+== ES-C5
+card: closed, measured: one right side on a card is 2.2 to 8.9 times slower than on one core even with whole supernodes inverted (F1, U3)
+== ES-BTF
+card: won there as a preconditioner: the blocks that are not in the matrix are in what stands for it: 3,000 blocks of at most two unknowns on logic_10k, solved side by side (cg-couple). Kept exact there is one block, as on the CPU
+== ES-dense-small
+card: closed, priced: a card's factor costs 8.3 ps a pair and lane on an H100 (measured), and at 25 unknowns the dense form has several times the pairs, since 80% of the matrix is zeros
+== ES-lanelu
+card: taken there: one pattern and many value sets, lanes adjacent, is the card's own batched factor (lu_replay), 8.3 ps a pair and lane on an H100, 18.1 on an A100 (measured)
+== ES-N1
+card: closed, priced: a layout's matrix is held, so a run factors it 3 to 13 times (with R1-Drung and without) at 0.17 s on one core for mgmt_protect (measured): 1 to 4% of the 55 s allowed is all that a factor on a card could save
+== ES-N9
+card: closed: fresh pivoted factors belong to the start of a run, on the host; none is left on twelve of thirteen cases, and a card inverts blocks without pivots
+== ES-partial
+card: closed, counted: 99.2 to 100% of the pairs are redone, and what is skipped does not shorten the chain to the root, which is the time there
+== ES-subtree
+card: closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490
+== D-K6b
+card: closed, priced: the factor of one circuit over a card's threads is a chain of 490 levels on logic_10k, 1.6 ms of launches on an H100, against 0.51 ms for the round's whole solve without a factor. For large layouts, as ES-N1
+== D-K6a
+card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core
+== lin-slot-tape
+card: closed, measured: as D-K6a: 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core
+== D-K12r
+card: closed, priced: merged supernodes make a tree of fewer levels, but at the 31 levels of the best form counted exact solves through a window still cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
+== D-K2t
+card: cannot exist there: no pivot is chosen on a card. The blocks are inverted as they stand, and the batched factor replays the host's order
+== D-K23c
+card: cannot exist there: it tests the pivots of complex lanes, and small-signal analyses stay on the host (ES-FREQ)
+== D-G4
+card: cannot exist there: it is a row about the host's cores in the calibration file
+== D-A1p
+card: taken there: no product with the voltages is made for the right side; every transistor carries its own currents along its slopes in the pass that stamps them (carry_to_iterate in loop.cu)
+== D-D11
+card: changes no cost: where a table of slots is stored
+== D-ST7b
+card: cannot exist there: the operating point before a transient is the host's
+== core-SO4
+card: taken there by its form: a block of at most two unknowns is inverted without any threshold test, and the added error stays at most 0.07 of the limit on all nine groups (counted)
+== core-K6
+card: cannot exist there: the safeguards belong to a pivoted factor, and a card has none; a floating node is found on the host before the loop starts
+== D-K6c
+card: cannot exist there: as core-K6, rescue rules of a pivoted factor on the host
+== lin-batch-gmres
+card: closed, measured elsewhere: half the speed of a batched direct solve on a V100 for many small systems, and the small blocks here are inverted directly. A window is one system and not a batch: GMRES over it is taken (cg-couple)
+== lin-codegen
+card: closed, counted: by its own line, index loads under 15% of the time: with 28 steps of a value side by side an index is 0.6% of the bytes of a product
+== r5s-D1
+card: closed, counted and measured: an index is 0.6% of a product's bytes with 28 steps side by side, and a driver needs 503 to 588 ms to compile one kernel from PTX
+== lin-learned-order
+card: closed, counted: up to 13.6% less fill on graphs of 100 vertices; entries are not what waits there, levels are, and the card's loop has no order of the whole matrix
+== lin-levels-host
+card: closed, priced: one launch a level is 490 launches for a factor of logic_10k, 1.6 ms on an H100, against 0.51 ms for the round's whole solve
+== lin-reciprocal
+card: closed, measured there: the reciprocal was 12% faster and not bitwise, the bitwise form 5 to 7% slower, both on a card (ESpice). The rounding rule that decided it is gone, and the card's loop multiplies by one reciprocal a block of two already
+== lin-glu
+card: closed, measured: its sums come in another order each run and Newton did not converge; it was only ever a card's method
+== lin-glu3
+card: closed, measured: ESpice's kernel, a better schedule than these (0.85 us a step modelled against 132 us a level), takes 7.2 to 7.4 ms a factor of a 10,000-transistor SRAM on an A100, ten times a round's whole solve in the card's loop (0.71 ms, priced)
+== lin-strumpack
+card: closed, priced: one launch a level of the tree and class of fronts; at the 31 levels of the best form counted, exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. For large layouts, as ES-N1
+== lin-tri-sync
+card: closed, measured: ESpice's persistent kernel works this way, and its solves take 4.5 ms on an A100 for a 10,000-transistor SRAM, six times a round's whole solve in the card's loop (0.71 ms, priced)
+== r5-S2
+card: closed, priced: domains and a cut shorten the chain to the cut's; the cut would have to be under 152 levels with its solve to match a round's whole solve on an H100, and then the window's steps still wait for each other
+== r5-S4
+card: cannot exist there: panels of 8 columns for a processor's registers. Wide fronts on a card: ES-N1
+== r5-S5
+card: cannot exist there: flags between a processor's cores. The card's relative, tickets and done stamps, takes 7.2 ms a factor (lin-glu3, measured)
+== r5-S6
+card: cannot exist there: the ordering is made once, on the host, before anything goes to a card
+== r5-S14
+card: cannot exist there: as r5-S6, the ordering is the host's, once a run
+== r5-S9
+card: closed, counted: in a batch the wires' part is shared but each lane still factors its device block, in a chain. Holding the whole device-free matrix factors nothing after the start, for 13 to 17 applications a round on two layouts
+== r5-run-R12
+card: closed, proved: an elimination without fill of a path of n nodes is at least n/2 deep, on any machine
+== Y1a
+card: closed, counted: ranks of 46 to 60% of the block at 1e-4 are a property of the matrix; no machine makes them low
+== ES-warps
+cpu: cannot exist: a processor has no warps to fill
+card: closed, modelled on a 4060 at 2.9 of 10.3 ms at most; on a full-rate card the arithmetic of a transistor fills under half of the pipe's time (0.16 of 0.44 ns on an H100), so half-empty warps are not what binds
+== lin-two-gpus
+card: one factor over two cards: closed with ES-2C. Its other two parts, a recorded chain of launches and one kernel kept alive, are open again under ES-GR: launches are 29% of the loop's price on an H100, not 0.5%
+== ES-2C
+cpu: cannot exist: two cards. Its relative over two sockets is R4-K3
+== ES-FREQ
+cpu: won there: frequencies as lanes of a processor's vector are the host's own path for AC and noise
+== R2-SHARE
+cpu: cannot exist: a claim about a card's f64 pipe. That one factor serves many right sides is taken on a CPU, 7 to 15 times faster than copies (lin-shared-factor, measured)
+== R3-55
+cpu: cannot exist: lanes that ride free on another's chain are a card's; a processor's lanes are the width of its vector
+== R3-H2
+cpu: cannot exist: a price for a card's lanes; a processor's batch has its own rows in the machine file
+== R4-K1
+cpu: cannot exist: as R3-H2, a count of a card's free lanes
+== R2-CPLX
+cpu: closed, priced: 15 to 36 INT8 products for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best
+== R2-FP8
+cpu: cannot exist: no processor we target multiplies FP8 or FP4

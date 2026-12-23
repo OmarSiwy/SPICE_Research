@@ -5,7 +5,7 @@
 //! vector of elements that kept every bit, nearly all of them, costs one
 //! comparison an unknown.
 //! Cites: docs/DECISIONS.md SC4 (what is refused), SC6 (what a rebuilt
-//! terminal is) and SC8; ngspice `niiter.c` (`CKTnoncon`).
+//! terminal is) and SC9; ngspice `niiter.c` (`CKTnoncon`).
 //!
 //! Contents:
 //! - `pub const Flags = struct`: where a batch's elements report, and which lane each is.

@@ -34,7 +34,7 @@
 //! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T16.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Integrator = enum(u8)`: the plan's choice of integrator.
@@ -85,6 +85,10 @@ pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of transients as.
 pub const family = .transient;
+
+/// Every matrix it factors goes through `linear.direct`, so a session of
+/// such analyses is solved without the nodes that ideal sources fix.
+pub const reduces = true;
 
 /// Newton iterations the planner may expect of one row: 100 steps of 3,
 /// the planner's own worked example (`plan.Features`). An estimate, never a limit.
@@ -552,9 +556,7 @@ fn Batch(comptime T: type) type {
                 newton.accept(&self.state, unknowns, self.dx, context.system.voltage, .of(context.accuracy), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
-            for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| {
-                if (status == .running) total.* += taken;
-            }
+            for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
         /// The new point's charges and rates and each lane's bound: B5's
@@ -566,6 +568,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const measured = probe.begin(site.io);
             T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
             const own = context.integrator != .step_machine;
@@ -573,7 +576,6 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
-            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
         }
 
@@ -588,13 +590,12 @@ fn Batch(comptime T: type) type {
 
         /// Moves the new point of every running lane that converged, and
         /// publishes the updated one, past Newton's last update, its charges and all rates with it
-        /// (DECISIONS TW10); its bounds stay ngspice's, of the point before.
+        /// (DECISIONS TW10). Its bounds are then of that point too: the leftover of the point before
+        /// depends on how many iterations the step took, and so would the grid.
         fn update(self: *Self, context: Context(T)) void {
-            for (self.flags[0], self.published, self.outcomes, self.clock.column(.status)) |*moves, published, outcome, status| moves.* = published == .updated and outcome.converged and status == .running;
+            for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
             integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, self.interpolated, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
-            @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
-            self.rate(context);
         }
 
         /// For each lane whose attempt ends a converged step and whose

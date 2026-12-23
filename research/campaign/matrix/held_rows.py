@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""The held solve's settings inside candidate A's program, judged as the combined batch judges its rows.
+
+    python3 held_rows.py [--unseen] <combined.py's arguments>
+
+Rows: `was` (every solve to the same share, a factor for every length), `near` (a new length leans on the nearest factor),
+`loose3`, `loose2`, `loose1` (near, and a solve that cannot be the step's last stops at 1e-3, 1e-2, 1e-1 of Newton's test).
+All with the held factor whatever the clock says, so that counts repeat. At the end: steps, rejections and iterations against `was`.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path[:0] = [os.path.join(HERE, "..", "combined"), os.path.join(HERE, "..", "evaluations")]
+import combined  # noqa: E402
+
+HELD = {"factor": "held", "near": 1, "loose": 0}
+combined.ROWS |= {"was": (("a-timed",), HELD), "near": (("a-timed",), {**HELD, "near": 2.1}),
+                  **{f"loose{k}": (("a-timed",), {**HELD, "near": 2.1, "loose": f"1e-{k}"}) for k in (3, 2, 1)}}
+if "--unseen" in sys.argv:
+    sys.argv.remove("--unseen")
+    import own
+    sys.argv += ["--cases", ",".join(own.UNSEEN)]
+if "--rows" not in sys.argv:
+    sys.argv += ["--rows", "was,near,loose3,loose2,loose1"]
+kept = {}
+one = combined.one
+
+
+def noted(case, row, *rest):
+    r = one(case, row, *rest)
+    kept[case, row] = r["counts"] if "counts" in r else None
+    return r
+
+
+combined.one = noted
+combined.main()
+print("\nagainst `was`: worst change of steps, rejections; of iterations (%); all directions, factors")
+for row in dict.fromkeys(r for _, r in kept):
+    if row in ("was", "ngspice"):
+        continue
+    moved, off, where, sums = [], 0.0, "", [0, 0, 0, 0]
+    for case in dict.fromkeys(c for c, _ in kept):
+        a, b = kept[case, "was"], kept.get((case, row))
+        if not a or not b:
+            moved.append(case + " refused")
+            continue
+        if (a["steps"], a["rejected"]) != (b["steps"], b["rejected"]):
+            moved.append(f"{case} {a['steps']}/{a['rejected']} to {b['steps']}/{b['rejected']}")
+        change = 100 * (b["iterations"] / a["iterations"] - 1)
+        if abs(change) > abs(off):
+            off, where = change, case
+        sums = [s + v for s, v in zip(sums, (a["solves"], b["solves"], a["factors"], b["factors"]))]
+    print(f"  {row:8s} steps moved: {', '.join(moved) or 'none'}; iterations {off:+.2f}% on {where or '-'}; directions {sums[0]} to {sums[1]}, factors {sums[2]} to {sums[3]}")

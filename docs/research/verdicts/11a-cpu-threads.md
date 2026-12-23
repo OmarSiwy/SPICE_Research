@@ -16,6 +16,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 runtime, 4. How](../sources/r5/runtime/REPORT.md#4-how-to-build-the-survivors), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines), [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median), [r5 check, 9. What](../sources/r5/check/REPORT.md#9-what-the-plan-should-not-rely-on); example [`phased_spmd.c`](../examples/phased_spmd.c).
 - **Best number.** 4.7 to 6.2x at 16 cores (prototype, check failed). **Where:** PLAN 1B; `src/exec/pool.zig` still forks.
 
+**2026-12-22, campaign (machine).** Take. Needs 16 cores: modal-wanted.tsv. [report](../../../research/campaign/machine/REPORT.md)
+
 ### adm-awake Admit threads by awake devices, not by circuit size: OPEN
 
 - **What it is.** Start workers when the pending list's work exceeds the barriers' cost. Work an iteration = pending count x 80 ns + rows x their cost. Use p workers only while work / p is several times the barrier.
@@ -28,6 +30,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions), [PLAN, Step 1](../sources/lead/PLAN.md#step-1-the-three-that-move-everything) (1B), [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median).
 - **Best number.** 7.3x on 200 awake devices at 16 threads (kernel alone, measured). **Where:** PLAN 1B's rule contradicts it.
 
+**2026-12-22, campaign (machine).** Not now. NOT TESTABLE HERE without 8 to 16 real cores: modal-wanted.tsv. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-run-R2 Chunks of n/p in whole vectors, priced in microseconds: TAKEN
 
 - **What it is.** Cut a batch by the time a chunk takes, not by a constant. `ceil(n/p)` rounded to 8, both cards in one phase.
@@ -38,6 +42,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 runtime, 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F6), [multicore, 3. The core](../../../research/multicore/REPORT.md#3-the-core-as-built-from-the-archive-r2); code: `src/kernel/library.zig` `elementsPerChunk`.
 - **Best number.** ceiling 1x, 2x and 9x by the 57-element chunk (count). **Where:** PLAN 1B; not changed on branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. A library chunk is 424 transistors, so 1,000 still give at most 3 chunks. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-run-R3 The worker that evaluates also assembles: TAKEN
 
 - **What it is.** Staged cells never change core. Rows and devices share an owner; only borders are read across.
@@ -47,6 +53,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Part of 1B.
 - **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions), [build brief, 4.3](../sources/lead/circuit-core-build-prompt.md#43-kernels-and-the-execution-layer), [multicore, 3. The core](../../../research/multicore/REPORT.md#3-the-core-as-built-from-the-archive-r2), [ESpice 04, C7 One](../sources/espice/04-levers-cpu.md#c7-one-reduce-pass-that-also-forms-a).
 - **Best number.** 75 of 577 ms at 16 workers (measured). **Where:** PLAN 1B; missing.
+
+**2026-12-22, campaign (machine).** Take. Needs 16 cores. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-run-R9 Spin, then yield: TAKEN
 
@@ -60,6 +68,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions), [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (K1, K5), [BENCH, 18.3](../../BENCH.md#183-item-5-the-pools-wake-decisions-a2-measured-reverted).
 - **Best number.** 0.90 µs a barrier at 16 workers (measured). **Where:** PLAN 1B; `pool.zig` parks at once.
 
+**2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-jump Detect a descheduled spinner by its clock: OPEN
 
 - **What it is.** A jump of more than 20 µs between two pauses means the CPU was taken; switch the pool to yield. Read the time stamp every 32 pauses; count jumps in a window.
@@ -68,6 +78,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Two processes of 16 threads on 16 CPUs: time a barrier with and without. Kill if yield alone after 2 µs does as well.
 - **Evidence.** [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions).
 - **Best number.** none. **Where:** none.
+
+**2026-12-22, campaign (machine).** Not now. A guard for shared hosts; only after the spinning team exists. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-F7 Wake only the helpers that have work: TAKEN
 
@@ -78,6 +90,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** None after 1B.
 - **Evidence.** [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F7), [multicore, 6. The pool](../../../research/multicore/REPORT.md#6-the-pool).
 - **Best number.** 21.5 to 10.9 µs a run (measured). **Where:** PLAN 1B; `src/exec/pool.zig` unchanged.
+
+**2026-12-22, campaign (machine).** Take. Only until 1B replaces the pool. If 1B is not in the trial, it is 20 lines and pays 10 us a run. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-run-R6 Partitioned region: one fan-in, one fan-out: OPEN
 
@@ -93,6 +107,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R12 Tree-parallel factor on the present order: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, proved: an elimination without fill of a path of n nodes is at least n/2 deep, on any machine.
+
 - **What it is.** Level-schedule the elimination tree of a chain. Independent subtrees on different workers.
 - **Reasoning.** Minimum degree gives a chain no fill (1 pair a column). An elimination without fill must always remove an end of a path, so its tree is at least n/2 deep: two workers at most. A proof with counts, not a timing; no price changes it. ESpice's 1.7 to 2.6x a refactor came from circuits with branches.
 - **What it assumed.** Path-like matrices. Trees with many branches are not covered.
@@ -102,6 +118,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** at most 2x (proved). **Where:** none.
 
 ### r5-run-R13 Work stealing: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT.
 
 - **What it is.** Idle workers take tasks from busy ones. A deque a worker, reduced in a fixed order so that bytes hold.
 - **Reasoning.** Discarded because the graph is known at the symbolic step, tasks are 2 to 60 µs, and stealing moves data off its owner.
@@ -113,6 +131,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 runtime, 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates) (R13), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** none.
 
+**2026-12-22, campaign (machine).** Not now. NOT TESTABLE HERE without 16 cores. As re-dealing the pending list, not stealing. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-run-R14 Hardware wait instructions: DISCARDED
 
 - **What it is.** `umwait`, `tpause`, `monitorx` in place of `pause`. Sleep lightly on a cache line until it changes.
@@ -121,6 +141,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** On bare metal run `rb barrier 16`: the code path exists. Take it at under 1.0 µs.
 - **Evidence.** [r5 runtime, 2. Candidates](../sources/r5/runtime/REPORT.md#2-candidates) (R14), [r5 real-core batch, Host](../sources/r5/modal-batch/REPORT.md#host).
 - **Best number.** not runnable in guests. **Where:** check at run time.
+
+**2026-12-22, campaign (machine).** Discard. Not visible in any guest we can rent, and only saves power while spinning. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-run-R15 Spin without a fallback: DISCARDED
 
@@ -167,6 +189,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 real-core batch, Host](../sources/r5/modal-batch/REPORT.md#host), [r5 runtime, 3. The questions](../sources/r5/runtime/REPORT.md#3-the-questions).
 - **Best number.** none. **Where:** none.
 
+**2026-12-22, campaign (machine).** Not now. Needs bare metal; guests lie about their caches. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-hybrid Barriers for wide levels, flags for narrow ones: OPEN
 
 - **What it is.** CKTSO's switch between a barrier a level and waiting on each row's flag. Wide levels: a barrier. Narrow tail: each row spins on the rows it needs.
@@ -185,6 +209,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Still scalar on `main` and `vera`.
 - **Evidence.** [fidelity audit, 3. Ordered](../sources/lead/FIDELITY.md#3-ordered-work-list) (W2), [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F5, F6).
 - **Best number.** 3.3 to 0.27 ns an entry (in core copy). **Where:** PLAN step 2; `src/device/assembly/root.zig`.
+
+**2026-12-22, campaign (machine).** Take. 4 to 5.6 ns a transistor, 41 to 55 us an iteration at 10,000, on one thread (in core, runners). Sharper than it was: 2 to 3% of a run on one thread, but serial, and 50x allows 136 us an iteration in all. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es-ParEval Staging positions reduced in tape order: TAKEN
 

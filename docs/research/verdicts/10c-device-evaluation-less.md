@@ -40,6 +40,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions), [r5 small, 3. Candidates](../sources/r5/small/REPORT.md#3-candidates) (D2, D3).
 - **Best number.** 95 and 112 ns against 740 (measured). **Where:** PLAN 1C.
 
+**2026-12-22, campaign (machine).** Take. As r5-eval-K2: the lists want mixed cards. Moving data was timed by the evaluations batch. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-F2 No device evaluation when a step is accepted: pointer to r5-accept
 
 **Settled 2026-12-22.** One idea, one verdict: [r5-accept](04a-steps-and-skipping.md#r5-accept-no-evaluation-at-an-accepted-step-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status planned; `accept` costs 279 ns a device-step, 28% of evaluations. Without it the runs take x0.89 to 0.93, on the same grid, voltages within 6.4e-14 V. Two tests with random states show the state reaches only the 5 charges, by at most 4.1e-14 relative. ESpice had found the same latches by reading (its N3: 6 to 18% of a thread).; best number run x0.89 to 0.93 (in core).
@@ -93,6 +95,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### ng-bypass ngspice's own `bypass=1`: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop.
+
 - **What it is.** Skip on terminal and current tolerances, keep the old current. Zero-order: the old current is reused, not extrapolated.
 - **Reasoning.** Skips 24 to 35% of evaluations, adds up to 8 iterations and moves waveforms by 1.6 to 3.3 mV on the round-5 cases; round 4 gave 15 to 32% skipped and 8 to 15% of time. First-order replay skips more and moves nothing.
 - **What it assumed.** Relative tolerance as the threshold.
@@ -103,6 +107,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es-C4 ESpice's latency bypass and its key: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 3% of the evaluations skipped are 0.5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Compare each instance's unknowns and its whole record, replay its stamps. Turns itself off below one hit in five; never looks at the first iterate; re-reads the charge.
 - **Reasoning.** Hits 3% on BSIM4 because eleven latch fields change every step. ESpice planned a review rule, a key from VerA's `field_use`, and first-iterate replay. r5-R1 has all three by construction: its key is the terminal voltages alone.
 - **What it assumed.** Whole-record compare; array-of-structs instances.
@@ -112,6 +118,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 3% hits on BSIM4 (ESpice-measured). **Where:** not ported.
 
 ### es-N6 Exact latency for charge and limit passes: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: there is no separate charge pass to skip; one launch returns currents, charges and slopes together, and the last update moves the charges without an evaluation (ce-publish).
 
 - **What it is.** Skip the accept-time charge pass where voltages are bit-equal. P1 applied to the acceptance passes.
 - **Reasoning.** Gains 1 to 2% on MOS1 decks and loses as much on BSIM4; deleted in ESpice. With r5-F2 the passes themselves go.
@@ -215,6 +223,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F4), [r5 small, 1. Where](../sources/r5/small/REPORT.md#1-where-the-time-goes-today-and-the-floor).
 - **Best number.** `op_chain_100` x0.89 (in core copy). **Where:** PLAN step 2; branch `vera`.
 
+**2026-12-22, campaign (machine).** Take. 2.1 to 2.7 ns a transistor (in core, runners). Built in the library entry; now 2% of the region. [report](../../../research/campaign/machine/REPORT.md)
+
 ### W7 One evaluation call a wave: TAKEN
 
 - **What it is.** The operating-point start evaluates a stage's transistors in one call. P4 calls the library with 2 instances. With K2 and K4, one n and one p are one DC call.
@@ -225,6 +235,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [fidelity audit, 3. Ordered](../sources/lead/FIDELITY.md#3-ordered-work-list) (W7), [r5 evaluation, 3. K1 to K5](../sources/r5/evaluation/REPORT.md#3-k1-to-k5-how-to-build-it), [r5 evaluation, 4. The 13](../sources/r5/evaluation/REPORT.md#4-the-13-cases).
 - **Best number.** 269 ns a pair (prototype), 830 with the cost around the call. **Where:** PLAN 1A, 3; branch `vera`: `waves.zig`.
 
+**2026-12-22, campaign (machine).** Take. A list of 8 of two cards in shared vectors: x0.52 to 0.58 (timed). With r5-eval-K2 the n and the p device of a wave are one vector. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5-F8 Sensitivity lanes for declared parameters only: TAKEN
 
 - **What it is.** Do not evaluate the model for parameters that have no derivative. AC `sens` gave two lanes to each of 1,400 parameters; 152 have one.
@@ -234,3 +246,20 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Nothing known.
 - **Evidence.** [r5 loop audit, 5. Fails](../sources/r5/audit-loops/REPORT.md#5-fails-by-cost) (F8), [BENCH, 23.](../../BENCH.md#23-the-step-0-bug-fixes-before-and-after-decisions-ba1-to-ba7).
 - **Best number.** 15x (in core). **Where:** `src/analysis/sens.zig`.
+
+### cm-lanes-steps The lanes of a vector are time steps of one device: DISCARDED
+
+- **What it is.** Evaluate steps instead of transistors side by side: inputs straight from waveforms stored by node, outputs straight into columns, no gather, no scatter, never two cards in a vector.
+- **Reasoning.** A model made that way costs 0.35 to 0.6 of the record way (timed). But a vector serves all eight steps when one is asked for. On `ci-relax-timed`'s own run of `logic_10k` its 1.14 million evaluations need 189,000 vectors by transistor and 632,000 by step. In the core's window (branch `window`) nearly every step is awake, but a step has one owner that evaluates and assembles all its devices: the form could save the gather and partial vectors, 2% of the region, and would send 19 output lines to eight owners each, some 130 ns a transistor and step at the 7 ns a line measured in `multicore`.
+- **What it assumed.** Awake steps of a device cluster. They do not enough.
+- **What would improve or reopen it.** A solver in which one worker owns devices over all steps and nearly all are awake.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).
+
+### cm-accept The latches of an accepted step from its last evaluation: TAKEN
+
+- **What it is.** After each accepted step the core runs the kernel's `accept` body over every transistor to refill 11 latches: ten branch voltages and charges, and one copied unchanged. The last evaluation of the step has computed them.
+- **Reasoning.** The probe's evaluate region is 1.13 to 1.28 times what `linearize` takes; this pass is the chief suspect for the rest.
+- **What it assumed.** That the accepted point is bit for bit the last evaluated one, and that nothing else is in that remainder. Neither is checked.
+- **On a card.** The resident loop has no such pass.
+- **What would improve or reopen it.** The kernel builder has it. Kill if a bit of an answer moves.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).

@@ -19,6 +19,8 @@
 
 ### D-K23c Deviation test inside the replay kernel: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it tests the pivots of complex lanes, and small-signal analyses stay on the host (ES-FREQ).
+
 - **What it is.** An exact trial for complex lanes as well.
 - **Reasoning.** K23 proves "this lane would have chosen the same pivot" from the multipliers. For complex numbers measured as |re| + |im| that proof fails, because the measure is not multiplicative, so complex lanes that deviate take slow factors. An exact test inside the kernel was refused because no bench case needed it. `ac_amp_100` later ran at 0.74x ngspice with fallbacks suspected and never counted.
 - **What would improve or reopen it.** Count fallbacks on `ac_amp_100` first. A margin of 2 in place of 1 would cover the measure's error (within sqrt 2 of the modulus) and needs no second table; that variant is not in any source and is untested.
@@ -31,21 +33,25 @@
 - **What would improve or reopen it.** PLAN step 5: shift-invert Arnoldi on the sparse factor, checked against the dense path under 200.
 - **Evidence.** The dense path refuses above 200. Best number: no number. [DECISIONS SS8](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3), [DECISIONS BA5](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/analysis/pz.zig`.
 
-### D-SS9 Flicker noise: OPEN
+### D-SS9 Flicker noise: TAKEN
 
 - **What it is.** 1/f device noise.
 - **Reasoning.** The contract gives one density a source and no frequency, so flicker noise cannot be said. A noise run on such a model gives NaN and not a wrong number.
 - **What would improve or reopen it.** PLAN step 5. An amplitude and an exponent beside the white part are enough for ngspice's models.
 - **Evidence.** The contract's `noise` takes no frequency; a correlated or flicker term reads NaN. Best number: not a speed item. [DECISIONS SS9](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3), [DECISIONS M10](../../DECISIONS.md#the-production-models). Code: missing (contract).
 
-### D-SS9t Circuit temperature: OPEN
+**2026-12-22, campaign (machine).** Take. The same gap as V18; one work item. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-SS9t Circuit temperature: TAKEN
 
 - **What it is.** `.temp` and per-instance temperature.
 - **Reasoning.** No reason recorded beyond "the circuit has no temperature". Resistor noise uses 300 K; ngspice's default is 300.15 K.
 - **What would improve or reopen it.** Not in PLAN. One field on the circuit, read by noise and by the cards' preparation. Needed before any deck with `.temp`.
 - **Evidence.** Resistor noise is fixed at 300 K; the circuit has no temperature. Best number: not a speed item. [DECISIONS SS9](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: missing.
 
-### D-SS10 Device parameter derivatives: OPEN
+**2026-12-22, campaign (machine).** Take. Any deck with `.temp` is wrong without it. Cards are prepared at one temperature today; one field on the circuit. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-SS10 Device parameter derivatives: TAKEN
 
 - **What it is.** Sensitivity to card and instance fields.
 - **Reasoning.** Sensitivities exist for sources, resistors and capacitors only, since a model does not declare how its current depends on its parameters. Device fields read NaN.
@@ -53,6 +59,8 @@
 - **Lesson.** The dependency between two open items (device sensitivity and Monte Carlo) is written in no plan.
 - **What would improve or reopen it.** PLAN step 5, done before B4. A central difference of the kernel per mismatch parameter is enough for a control variate, because a biased surrogate costs samples and not correctness.
 - **Evidence.** NaN today; AC's second derivative is a central difference. Best number: no number. [DECISIONS SS10](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: missing (contract, request 33).
+
+**2026-12-22, campaign (machine).** Take. The same item as dev-dfdp. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-SS11 A6 on a trapezoid trajectory with events: TAKEN
 
@@ -65,6 +73,8 @@
 - **Evidence.** Backward Euler only, and no transient records a trajectory. Best number: 2.8666 uV matched to 1e-9 on round 1's tone (core). [DECISIONS SS11](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/solver/integrate/adjoint_noise.zig`.
 
 ### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
+
+**2026-12-22, campaign, both paths.** On a card: counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x.
 
 **2026-12-22, campaign (no worse).** The grid of one ordinary transient period, frozen, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on the amplifier, and shooting converges on it in the same 2 periods: the objection (an adaptive grid moves with the start) is gone. On clocked logic, with an edge every 25 ps, frozen and even grids cost the same. The sampling block did not finish in its ten minutes; no oscillator was run. [report](../../../research/campaign/steps/REPORT.md).
 
@@ -82,21 +92,27 @@
 - **What would improve or reopen it.** PLAN step 5; `linear/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
 - **Evidence.** Dense update up to 2,000 unknowns, one sensitivity column an unknown. Best number: no number in core. [DECISIONS P3](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/steady/shooting.zig`.
 
-### D-P4b Precondition the oscillator border in harmonic balance: OPEN
+### D-P4b Precondition the oscillator border in harmonic balance: TAKEN
+
+**2026-12-22, campaign.** The core preconditions harmonic balance with the period's mean and leaves the frequency's column and the phase row to GMRES. Taking them in costs one more preconditioner solve a Newton step, kept, and one update an iteration. On an LC oscillator 26 GMRES iterations become 17 (1.53x) at 8, 16 and 32 harmonics; on a ring of three 44, 43 and 42 become 29, 26 and 26; on a ring of nine, a Newton step, 34 becomes 28, 42 becomes 34 and 42 becomes 35 (1.2x). Summed 179.8 against 136.8. It saves some iterations out of every solve and does not touch what makes the ring of nine hard, which is the hard switching the mean does not see. The same periods come out. On a card an iteration is a dependent round, so the gain is the same. Smooth transistors in a toy harness. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Include the frequency column and phase row.
 - **Reasoning.** For an oscillator the frequency is one more unknown. Its row and column are left out of the preconditioner. No reason recorded.
 - **What would improve or reopen it.** Count GMRES steps with and without a bordered preconditioner (one more solve, stored). Kill under 1.3x.
 - **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/balance.zig`.
 
-### D-P6c Complex GMRES for periodic small signal: OPEN
+### D-P6c Complex GMRES for periodic small signal: TAKEN
+
+**2026-12-22, campaign.** The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits. [report](../../../research/campaign/iterations/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: periodic small-signal analysis runs on the host, and a second body for complex numbers would be host code.
 
 - **What it is.** A complex body in place of the real equivalent.
 - **Reasoning.** Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.
 - **What would improve or reopen it.** Only if periodic noise becomes a target. The element-generic factor (SS1) shows the way: one body over two element types.
 - **Evidence.** "fewer iterations, at most twice", at the price of a second body. Best number: up to 2x fewer (argued). [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: missing.
 
-### D-P8o PNOISE of an oscillator: OPEN
+### D-P8o PNOISE of an oscillator: TAKEN
 
 - **What it is.** Phase noise on an autonomous orbit.
 - **Reasoning.** On an oscillator the periodic noise matrix is singular at the carrier. The code runs and publishes numbers. The decision itself says nothing refuses it.
@@ -104,7 +120,11 @@
 - **What would improve or reopen it.** Refuse it now; it is a one-line check. Phase noise proper needs the projection vector of Demir, Mehrotra and Roychowdhury.
 - **Evidence.** Singular at the carrier, and nothing refuses it: a silent wrong answer. Best number: no number. [DECISIONS P8](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/pnoise.zig`.
 
+**2026-12-22, campaign (machine).** Take. A silent wrong answer: `pnoise` on an oscillator divides by a matrix that is singular at the carrier, the file's own header says so, and nothing refuses it. One check on the orbit's phase condition. First of this list. [report](../../../research/campaign/machine/REPORT.md)
+
 ### D-P9 Digital events: delays, clocks, device crossings: OPEN
+
+**2026-12-22, campaign (interface).** What the two requests are worth is counted now: see [D-D7](12i-device-decisions.md#d-d7-hooks-declared-with-no-caller-crossing-region-q_unlatched-min_response_delay-breakpoint-open). A dated answer is needed for the model to be right at all: with the answer at the accepted time (delay 0) 104 to 249 steps are refused on circuits where a declared delay refuses none. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** `accept` with a time, a clock primitive, `crossing` functions read by the loop.
 - **Reasoning.** Digital blocks run on state and thresholds. Three things need an interface change and are requests 40 and 41: a time in `accept`, so a block can schedule a delayed edge and a clock can exist; and device-declared crossings.
@@ -118,6 +138,8 @@
 - **Reasoning.** A divider's bits must return after a period, not be restored. `pss` refuses such circuits.
 - **What would improve or reopen it.** Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
 - **Evidence.** Known gap `periodic_digital_state`; `pss` refuses. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
+
+**2026-12-22, campaign (machine).** Not now. Refused loudly today. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-P13 Warped envelope (S4): TAKEN
 
@@ -153,7 +175,7 @@
 - **What would improve or reopen it.** PLAN step 4: the same driver for noise, S-parameters and sensitivity. They still run the old way.
 - **Evidence.** Commit e39b476; decision never written. Best number: `ac_cs_1001` 3.1x ngspice (PLAN table). [PLAN, What it should reach](../sources/lead/PLAN.md#what-it-should-reach). Code: `src/analysis/ac.zig`, `src/plan/cost.zig`.
 
-### D-B11 An ensemble with device mismatch: OPEN
+### D-B11 An ensemble with device mismatch: TAKEN
 
 - **What it is.** Draw each transistor's threshold and gain, not the supply.
 - **Reasoning.** One supply sample shifts every transistor the same way, so all lanes stay close to the nominal solution and share its factor easily. Mismatch moves each transistor its own way, by tens of millivolts, and flips the balance of pairs. "No lane left the shared factor" and "2 iterations" were measured on the easy case.
@@ -161,6 +183,8 @@
 - **Lesson.** A stand-in was chosen for lack of an interface and kept after the interface came.
 - **What would improve or reopen it.** 256 lanes, sigma 10 mV on every threshold, on the amplifier and the SRAM. Report lanes that leave the factor and the variance ratio of the levels.
 - **Evidence.** Every measured ensemble and the shared-factor result move the supply, which moves all devices alike. Best number: no number. [DECISIONS B11](../../DECISIONS.md#the-bench), [BENCH, 21](../../BENCH.md#21-b4s-shared-factor-registered-item-4-request-19-the-ensemble-against-the-per-lane-path). Code: `bench/ensemble_op.zig`; `operating_point.Field` can set one field a lane.
+
+**2026-12-22, campaign (machine).** Take. The shared-factor result for ensembles was measured on the one kind of sample that moves every transistor alike. It needs no new code but per-lane fields. Not a large-circuit item: after the trial. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Tan Tangents along a transient: TAKEN (needs nothing from the model for mismatch)
 
@@ -181,7 +205,9 @@
 - **What would improve or reopen it.** Fill it from `sens` (one per parameter) and solve in lanes. Bits must equal the one-at-a-time solve. Part of PLAN step 4's shared driver.
 - **Evidence.** `sharedRightHandSides` is filled by no analysis, so the measured 7 to 15x is never used. Best number: 7 to 15x (core, kernel). [request 36](../../REQUESTS.md), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: missing; `src/analysis/sens.zig`.
 
-### RQ-39 Choose the periodic solver from the circuit: OPEN
+### RQ-39 Choose the periodic solver from the circuit: DISCARDED
+
+**2026-12-22, campaign.** A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Harmonic balance where few unknowns are nonlinear.
 - **Reasoning.** Harmonic balance wins on nearly linear circuits and shooting on switching ones, and the planner cannot tell them apart, so it always shoots.
@@ -205,6 +231,8 @@
 **2026-12-22, campaign.** Tested: strongest parameter in the first dimension, by the gradient the linear control needs anyway. Better than plain order on 120 parameters (115x against 55x, sigma 2.8x against 1.7x) and for sigma on every circuit (1.4 to 5x); on the ring's mean slightly worse (0.8 to 0.9x). Its line asked 1.2x at 20 parameters or more: met but for the ring's mean. The toy's result against it (13.2 against 24.8) does not repeat. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R4-DMD Extrapolated starts for driven shooting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: it needs as many periods as plain warm-up, on any machine.
 
 - **What it is.** Fit a few decaying modes to the settling periods and jump to the limit (dynamic mode decomposition).
 - **Reasoning.** The brief lists it among the dead of round 4: starts from fitted modes needed as many periods as plain warm-up. The numbers are in round 4's `dynamics` or `crossfield2` report, which topic 05's writer holds.

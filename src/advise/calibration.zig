@@ -1,0 +1,89 @@
+//! A machine measured for forecasts: the planner's machine file, the stage
+//! rows of whole runs, and the hardware both were taken on, measured, saved
+//! as one text and read back. Where the text is kept is the caller's: it
+//! gives a writer, and the text it stored. A calibration taken on other
+//! hardware is used as borrowed, never as this machine's.
+//! Cites: docs/DECISIONS.md FC3, FC8; docs/ARCHITECTURE.md section 14 (the machine file).
+//!
+//! Contents:
+//! - `pub const Calibration = struct`: one machine, measured.
+//! - `pub const ParseError`: why `parse` refused.
+//! - `pub const Sizes = struct`: what a calibration times.
+//! - `pub const full: Sizes`, `pub const everyday: Sizes`, `pub const quick: Sizes`: the size sets.
+//! - `pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Calibration`
+//! - `pub fn write(calibration: Calibration, writer: *std.Io.Writer) std.Io.Writer.Error!void`
+//! - `pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8) ParseError!Calibration`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const calibrate = @import("calibrate");
+const forecast = @import("forecast");
+const plan = @import("plan");
+const reference = @import("reference.zig");
+
+/// One machine, measured.
+pub const Calibration = struct {
+    /// What the machine said it was; `Hardware.same` holds it against what one says now.
+    hardware: calibrate.hardware.Hardware,
+    machine: plan.machine.Machine,
+    stages: forecast.Stages,
+};
+
+/// Why `parse` refused.
+pub const ParseError = error{
+    OutOfMemory,
+    /// The text is no calibration of this version's schema.
+    ParseZon,
+    /// The text parsed, and holds a machine or rows no price can be read from.
+    InvalidMachine,
+};
+
+/// What a calibration times: the machine file's rows and the reference runs.
+pub const Sizes = struct { machine: calibrate.Options, reference: reference.Sizes };
+
+/// The whole machine file.
+pub const full: Sizes = .{ .machine = calibrate.full, .reference = reference.full };
+/// The machine file up to 10,000 devices a pass, and the whole reference: what a user waits for.
+pub const everyday: Sizes = everyday: {
+    var sizes = full;
+    sizes.machine.host.instances = full.machine.host.instances[0..4];
+    sizes.machine.card.instances = full.machine.card.instances[0..4];
+    sizes.machine.host.repeats = 5;
+    break :everyday sizes;
+};
+/// Seconds, for tests and a quick look.
+pub const quick: Sizes = .{ .machine = calibrate.quick, .reference = reference.quick };
+
+/// Measures this machine: the planner's rows first, then whole runs
+/// against them. Every slice of the result lives in `arena`; `gpa` holds
+/// nothing on return. Errors: `calibrate.measure`'s and `reference.measure`'s.
+pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Calibration {
+    const machine = try calibrate.measure(gpa, arena, io, sizes.machine);
+    return .{
+        .hardware = try calibrate.hardware.now(gpa, arena, io),
+        .machine = machine,
+        .stages = try reference.measure(gpa, arena, io, &machine, sizes.reference),
+    };
+}
+
+/// Writes `calibration` as the text `parse` reads.
+/// Asserts that neither its machine nor its rows have a flaw.
+pub fn write(calibration: Calibration, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    assert(plan.machine.flaw(&calibration.machine) == null);
+    assert(!calibration.stages.flawed());
+    // The serializer walks the schema's types at compile time, past the default quota.
+    @setEvalBranchQuota(20_000);
+    try std.zon.stringify.serialize(calibration, .{ .emit_default_optional_fields = false }, writer);
+    try writer.writeByte('\n');
+}
+
+/// Reads the text `write` wrote. Every slice of the result lives in
+/// `arena`; `gpa` holds nothing on return.
+pub fn parse(gpa: Allocator, arena: Allocator, source: [:0]const u8) ParseError!Calibration {
+    @setEvalBranchQuota(20_000);
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    const calibration = try std.zon.parse.fromSlice(Calibration, .{ .gpa = gpa, .arena = arena, .source = source, .diagnostics = &diagnostics });
+    if (plan.machine.flaw(&calibration.machine) != null or calibration.stages.flawed()) return error.InvalidMachine;
+    return calibration;
+}

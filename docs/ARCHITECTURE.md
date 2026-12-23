@@ -77,6 +77,9 @@ cases.
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
+| `forecast` | `src/forecast/root.zig` | `probe`, `plan`, `events`, `solver` | how long a query will take, as a pure function: its rounds from the step rule, the machine's stage rows, the log's records; section 20 | real |
+| `advise` | `src/advise/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `registry`, `circuits`, `bench_cards`, `plan`, `forecast`, `calibrate`, `run` | what a front end calls: the ways to run a session here and their times, a calibration of whole runs, a run's record; section 20 | real |
+| `description` | `src/description.zig` | `core`, `device`, `plan`, `run` | a plain dump of one circuit and one analysis, for tests and tools; never a netlist | real |
 | `calibrate` | `src/calibrate/root.zig` | `core`, `probe`, `exec`, `device`, `kernel`, `solver`, `assembly`, `plan` | the calibration: this host's rows (stream, the pair price, width, scaling, each model's pass by instance count) and its first CUDA card's (driver start, launch, bus, stream, cache, chain step, pair price per lane, factor rows, model rows, the fixed cost and the break-even), each with its sample; `tools/calibrate.zig` writes them as a machine file (DECISIONS G3, G4) | real |
 | `run` | `src/run/root.zig` | everything above but `circuits`, `cases` | the spine of a session (section 15), the features of a lane batch and the unknowns' names (`names.zig`) | real |
 | `bottleneck` | `src/bench/root.zig` | `core`, `probe`, `exec`, `device`, `registry`, `plan`, `run`, `analyses` | the bench's runner and report, and the machine file it prices against (section 16) | real |
@@ -288,6 +291,7 @@ the worker count.
 | `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
 | `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
 | `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
+| `pub fn reduce(system, gpa, circuit) Allocator.Error!bool` | builds the matrix without the nodes that ideal sources fix (DECISIONS AS1); false where no source qualifies |
 
 ### 6.4 Bench case (`bench/<name>.zig`)
 
@@ -850,7 +854,7 @@ The DC operating point of a circuit, through every layer:
 | Order | Stage | Where | Region |
 |---|---|---|---|
 | 1 | requests and the schedule | `run.run`: each query's row and its `depends`, `sched.Schedule.build` | `schedule` |
-| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it) | `symbolic` |
+| 2 | symbolic, once per pattern | `Spine.symbolic`: `assembly.Layout`, `charge_flux_mna.unknowns`, `sparse_lu.Symbolic` (and `dense_lu.Symbolic` when the session pins it); built in `run/topology.zig`, on the matrix without the fixed nodes where `admission.fixedNodes` allows it | `symbolic` |
 | 3 | features and `place`, once per lane batch, over the lanes no failed prerequisite cancelled | `Spine.runLanes`: `run/features.zig`, `plan.place`; the plan names the technique, the linear solver and the width | `plan` |
 | 4 | the batch's lanes, once per batch | `op.run`: `op.Batch.init`, `prepare` (each lane's source values and nodesets, one binary search per nodeset, the iterate at zero, the limit seeds) | `schedule` |
 | 5 | stamp linear, once per batch | `op.Batch.stampStepSize`: `assembly.linearize(.step_size)` at zero, `stampLinear` | `evaluate`, `stamp_linear` |
@@ -874,8 +878,8 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags | `src/technique/` | the topology |
-| `charge_flux_mna.Planes`: step-size planes, `offset`, `J`, `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their pull (`linear.reduction`, `kernel.pull.Listed`, DECISIONS AS1) | `src/technique/` | the topology |
+| `charge_flux_mna.Planes`: step-size planes, `offset`, `J` (whole, or on the reduction's entries: `form`), `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
 | `continuation.Ladder`: each lane's rung, its diagonal, source share and hold (hot), its factor or raise, last good value, saved unknowns and record (cold) | `src/solver/nonlinear/` | the lane batch |
@@ -1019,3 +1023,36 @@ solved on its own and its bytes are its run alone.
 A digital primitive's bits are committed device state; a periodic analysis
 holds committed state, so `pss` refuses a circuit holding one (known gap
 `periodic_digital_state`, P9).
+
+## 20. How long a run will take (`src/forecast/`, `src/advise/`)
+
+In: a session on any circuit of the public builder, this machine's
+calibration, the log of earlier runs. Out: every way the machine could run
+it, each with a range of seconds and what that rests on. Nothing is solved.
+
+```zig
+const answer = try advise.ask(gpa, arena, io, session, .{ .calibration = &calibration, .hardware = hardware, .log = log });
+try advise.print(&answer, known, writer);
+```
+
+| Order | Stage | Where |
+|---|---|---|
+| 1 | the session planned as a run plans it, stopped before the analysis, and timed: its set-up | `run.preview` (`src/run/planning.zig`) |
+| 2 | each query's extent: a transient's corners, a sweep's points | `advise/extent.zig` |
+| 3 | the ways: the host on one thread and on every core, each card of the machine file; the features placed again under each | `advise/ask.zig`, `plan.place` |
+| 4 | each query's rounds: the least from the step rule, the rest from the log | `forecast/rounds.zig`, `history.zig` |
+| 5 | each stage's price a round, times its rounds, summed | `forecast/forecast.zig`, `stages.zig` |
+| 6 | the runnable ways by their middle time; the first is the pick | `advise/ask.zig` |
+
+| Table | Holds | Made by |
+|---|---|---|
+| `forecast.Stages.rows` | wall time a round of one stage, by analysis, threads and size | whole runs of a chain of inverters, `advise/reference.zig` |
+| `forecast.Stages.evaluations` | a run's evaluation over the machine file's bare pass, by analysis, threads and devices | the same runs |
+| `forecast.history.Record` | one run: its hashes, its rounds, its priced, simulated and taken seconds, the range it was told | `advise.record` |
+
+A price carries its `Basis` (measured here, stretched past its rows,
+borrowed from another machine, assumed) and its band; a stage without a row
+is named as not counted. A way that rests on a card nobody measured, or
+that this build cannot run, is shown and never picked. Rounds of a transient:
+attempts, and Newton iterations; an operating point's and a sweep's
+iterations are evaluations of every device.

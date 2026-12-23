@@ -106,8 +106,9 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
             const last = if (next.front) next.past[0].updated else before.?.point.x;
             const second = if (next.front) next.past[1].updated else if (before.?.front) before.?.past[0].updated else window.waited(context, .ready, lane.step - 2, next.round).point.x;
             sweep.extrapolate(context.pool, context.width, last[0..n], second[0..n], next.weights.predict, x[0..n]);
-            // Limited against a published point: an iterate before it may be volts off.
-            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.known.settled.updated, context.pool);
+            // Limited against the step before it, as a step solved alone is: a corner between
+            // the last published point and here would limit every step past it.
+            assembly.seedLimits(context.circuit, context.layout, &lane.stage, last, context.pool);
             lane.iterates = 0;
             lane.led = 0;
         },

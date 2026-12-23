@@ -39,6 +39,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Plan step 2: bitwise. One lane's passes in vectors and rotated planes landed with the step-control work.
 - **Evidence.** prototype; partly in core. [r5 small 1. Where](../sources/r5/small/REPORT.md#1-where-the-time-goes-today-and-the-floor); [r5 check 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model); [DECISIONS SC3](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/integrate/elements.zig`, `past.zig`.
 
+**2026-12-22, campaign (machine).** Take. Unchanged, but judge it again after the architecture is chosen: a window of steps runs these passes for many steps at once. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5t-R1 First-order replay: TAKEN
 
 - **What it is.** A transistor whose terminals moved at most vntol since it was last evaluated keeps its linear model: current and charge are `ref + slope x move`, and its conductances stay as they are. One reference point, current and charge an element, and a flag. After the gather compute the largest move over the unknowns it reads. Quiet: write the replayed current and charge. Otherwise append it to a pending list, evaluate the list in full vector groups and store the references. Always evaluate when it was limited or when the sign of Vds changed, since charges kink there. The reference is the last **evaluated** point, so errors do not accumulate.
@@ -80,6 +82,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5t-C12 ngspice's own bypass option: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** SPICE's tolerance-keyed bypass with `bypass=1`.
 - **Reasoning.** Skips 24 to 35% of evaluations, adds up to 8 iterations and moves waveforms 1.6 to 3.3 mV. It tests currents and voltages with looser rules and keeps the wrong reference.
 - **Assumed; does it still hold?** Holds.
@@ -104,6 +108,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** At 10,000 unknowns and more, with [cA11-latency](04a-steps-and-skipping.md#ca11-latency-latency-idle-regions-cost-nothing-discarded-on-busy-circuits-an-option-where-nearly-all-sleep): both need the list of changed rows. Dead if the lane factor is under twice its cost.
 - **Evidence.** measured counts; the competition argued. [r5 timeloop 2.4 R5 and R6](../sources/r5/timeloop/REPORT.md#24-r5-and-r6); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
+**2026-12-22, campaign.** What it would save is gone: with Y5c a transient has 12 to 24 factors. On `logic_10k` they are 6% of the linear part, on `digital_pll` 6% (22.7 of 383 ms), on `mgmt_protect` 9%, and none of them is a refactor of nearly the same matrix: each is for another length of step, which changes every row with a capacitor. [report](../../../research/campaign/matrix/REPORT.md).
+
 ### r5-valuesonly Values-only last iteration: DISCARDED (for r3-P3)
 
 - **What it is.** Keep the factor for the confirming iterate and evaluate currents and charges without derivatives.
@@ -126,6 +132,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** measured in core on toys. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [round 2 A9](../sources/lead/RESEARCH-challengers-v2.md#a9-tr-bdf2-with-a-commitrollback-protocol-weakened-the-protocol-stands-the-speed-claim-does-not-survive-matched-accuracy); [DECISIONS T10](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [DECISIONS T11](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice). Code: `src/solver/integrate/step_machine.zig`; admitted by a digital share; example `trbdf2_dense_event.py`.
 
 ### r2-starter TR-BDF2 only as a starter after a breakpoint: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 0.92 to 1.23x in iterations, no reliable gain, the same counts on any machine.
 
 - **What it is.** One restart-free step after each edge, the trapezoid elsewhere.
 - **Reasoning.** 0.96 to 1.36 times in steps and 0.92 to 1.23 in iterations: no reliable gain.
@@ -167,7 +175,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** [r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open) would warn.
 - **Evidence.** measured, toy. [A03 5. Known failure](../sources/collection/analyses/03-transient.md#5-known-failure-trapezoidal-ringing); [F05 By-hand example](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#by-hand-example-a-cv-loop). Code: `src/solver/integrate/coefficients.zig`.
 
-### r1-A14 One solve a step: linearly implicit methods: OPEN: re-judge
+### r1-A14 One solve a step: linearly implicit methods: TAKEN (as c-ros3p)
+
+**2026-12-22, campaign (no worse).** The question left open here is answered on real transistors. At first order one solve a step errs 2.2 times ngspice on logic; at third order with an error estimate it errs less than ngspice on every case. See [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default). [report](../../../research/campaign/steps/REPORT.md).
+
+**2026-12-22, campaign, both paths.** Its own text asked to be judged again, and the steps batch did so under another name: `c-ros3p` is this idea at third order, with 2.0 to 2.7x fewer factors at less error. Taken on one to four cores. On a card the chain decides: one step at a time the loop of `logic_10k` is priced at 113 ms on an H100, 2.7x less is 42, and the window needs 21.5; a method that has no iterates has nothing to overlap. The old discard compared at unequal error, as this page says. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Rosenbrock-type methods take a fixed number of solves a step and no Newton loop; the simplest is one Newton iteration a step, accepted. The step is held by an error estimate of the whole step, not by Newton's convergence. A W-method may even use an old Jacobian.
 - **Reasoning.** On four toy circuits one solve a step cost 0.24 to 0.37 of Newton with **equal error on three** and 2.2 times the error on logic; on that it was called unsound and entered the dead list. ESpice's exponential relative takes 1.06 to 8.1 times the trapezoid's steps with 130 to 870 times better accuracy, at no matched point.
@@ -178,13 +190,21 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 ### r5s-D7 Many small steps of one iteration each: DISCARDED
 
+**2026-12-22, campaign.** Every step is accepted after its first solve, whose update is taken; tighter tolerances give the smaller steps the idea asks for. It passed its line, which asked only for iterations at equal error in the mean of a group (2.29x on quiet, 2.19x on busy, 1.80x on truncation, 1.73x on gain). Case by case it is **worse:** over the added-error limit on 17 of 20, by up to 316 times (`chain_analog`), 83 times on `sampler_100`. Against ngspice at the same tolerance its total error is still larger on 15 of 20 at a half and on 13 of 20 at a quarter, so finer steps do not buy it back: the error of one iteration falls with the step no faster than ngspice's own truncation. [report](../../../research/campaign/iterations/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: one solve a step is 39 ms for the 101 steps of logic_10k on an H100 before a single step is added, against 21.5 for the window; and it asks for more steps, each waiting for the last. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Game physics' sub-stepping: divide a step and take one Newton iteration in each part.
-- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge)'s 2.2 times error, with "no new evidence".
+- **Reasoning.** Closed on [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p)'s 2.2 times error, with "no new evidence".
 - **Assumed; does it still hold?** Rests on the same unequal comparison. As stated it lengthens the chain of steps, so the higher-order one-solve methods are the form worth testing.
-- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge).
+- **Improve or reopen.** With [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p).
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
-### cA12-exp Exponential integrators: OPEN: re-judge
+### cA12-exp Exponential integrators: DISCARDED (its gain is the order's: c-ros3p)
+
+**2026-12-22, campaign (worse).** A third-order exponential Rosenbrock step on charges, with exact dense phi functions, so the best any Krylov method can do. One linearisation a step and no Newton: at one setting (loose=60) 2.0 to 3.4x fewer factors than ngspice on five small circuits with 0.13 to 0.74 of its error, and wrong by 8 to 92 times it on a smooth amplifier. **What it taught.** The gain is the order and the single linearisation, not the exponential: [c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default) keeps both for three solves. [report](../../../research/campaign/steps/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 1.88x fewer steps on the busy group against a line of 2x, at 20 solves a step; c-ros3p has the gain for 4. On a card: closed, counted: at 1.88x fewer steps and 20 dependent solves a step logic_10k would wait over 1,000 times, against 198 for the window.
 
 - **What it is.** Solve the linearised circuit exactly over a step by the action of a matrix exponential, so error comes only from the change of the Jacobian; no Newton loop.
 - **Reasoning.** On the two-state toy 5 to 17 times more accurate than the trapezoid at every step size. Obstacles: the exponential's action needs 10 to 30 solves a step, `C` is singular in MNA, and strong nonlinearity limits the step. Round 5: "nothing left to save here; the grid is ngspice's". ESpice's linear route was wrong on pulse edges by 50 to 89,000 times tolerance.
@@ -203,6 +223,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Evidence.** argued; commercial prior art read in part. [round 1 A12](../sources/lead/RESEARCH-challengers.md#a12-mode-cached-piecewise-linear-exponential-engine); [r3 literature 1.8 Piecewise](../sources/r3/literature/REPORT.md#18-piecewise-linear-and-event-driven-analog-bears-on-round-1s-a12).
 
 ### r4-Y5 Implicit-explicit splitting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: one pass has 40 to 80 times the trapezoid's error and two passes diverge above 0.8 ps on real structure; both belong to the method, not to the machine. With Krylov in place of the passes it is taken there (cg-couple by=pencil).
 
 - **What it is.** Treat stiff linear wires implicitly and transistors explicitly, in one pass or two.
 - **Reasoning.** One pass had 40 to 80 times the trapezoid's error. A fixed two-pass form contracts at 1.3 at 1 ps and 12.8 at 10 ps on real structure, that is, it diverges.
@@ -284,3 +306,46 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Class: exact** (every bit).
 - **On a card** the levels from any changed pivot to the root stay, and levels are the time.
 - **Evidence.** measured, testbed. [report](../../../research/campaign/evaluations/REPORT.md), `logs/ce-times_runs.txt`.
+
+### c-ros3p One factor, three solves and two evaluations a step: TAKEN (a processor's accuracy choice, not the default)
+
+- **What it is.** Each step linearises the circuit once, at its start, factors G + 1.27 C / h once and solves three systems with it; two evaluations, one of them values only. The method runs on charges and voltages together, so charge is conserved.
+- **What was measured.** One setting (`loose=25 safe=0.75 refuse=2.5 cap=1 cut=0.1 growth=2 gap=0.25 draw=1`), chosen on twelve cases, committed, then run on nineteen others: no worse than ngspice on all 31, read at its own points, along lines and along a cubic; the worst reading is 0.91 (`crossing`). Of 24 further decks, up to 10,000 transistors and two layouts, 21 are no worse; the three with 1 ps edges are **undecided**: 1.00, 1.06 and 1.07 at its own points, inside the 3 to 10% that their references leave open. Factors fall 1.65 to 2.7x, evaluation work 0.95 to 1.57x.
+- **It is not a speed idea.** On `logic_10k` it takes 251 steps for ngspice's 101 and 1.56x more evaluation work, at a twentieth of the error; on `sram_10k` and `tran_post_2k` 1.29 and 1.16x less.
+- **On a processor.** Priced for one core on fourteen circuits of 600 to 10,000 transistors, two of them extracted layouts, against ngspice's step rule with [ce-publish](#ce-publish-publish-the-point-after-the-last-update-taken), each side with its cheaper linear solver (an exact factor, or [Y5c](07-large-and-post-layout.md#y5c-device-free-symmetric-factor-as-preconditioner-taken-where-a-factor-is-dear-counted-timed-on-one-core)). On ngspice's own grid the trapezoid costs 0.46 to 1.32 times as much as c-ros3p. For the same worst error it costs 1.24 to 3.5 times as much on thirteen; on `logic_10k` 0.91 at the tightest step tried, where it had not reached that error yet: undecided. Table: `research/campaign/steps/logs/beside_table.txt`.
+- **Beside Y5c on both sides** it fails both its lines: 1.3x cheaper on ngspice's grid (0.46 to 1.11), and under half the error at equal time on three quarters of the circuits (eight of fourteen; on `caravel_clocking` it is worse). Its three solves a step cost about five sweeps each. They may stop at 1e-4 of the update; at 1e-3 the rms error grows 12% on `logic_1k`. With an exact factor it passes the second line on all fourteen.
+- **On a card.** What counts is what waits: two evaluations and three solves a step, against 2.1 to 3.0 Newton rounds of one evaluation and one solve. Beside Y5c, at equal worst error, the trapezoid needs 0.74 to 1.5 times the waits, under 1 on logic and on both layouts: nothing to gain. A card takes the window.
+- **What it does not do.** It cuts work, not the chain: rounds in a row fall 1.08 to 1.85x where [the window](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish) cuts them 5 to 13x. It has no iterates to overlap, so the two exclude each other.
+- **Lesson.** Two earlier settings passed eight small cases and failed on `crossing`, `snap` and `pulse_train`: a method with long steps misses what happens between its points. The compulsory cases caught both.
+- **Evidence.** measured, testbed, 2026-12-22 (no worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-row One factor, four solves and three evaluations a step: DISCARDED (for c-ros3p)
+
+- **What it is.** The L-stable form of the same idea, with one evaluation and one solve more a step.
+- **Why it is out.** At its one committed setting it is worse than ngspice on two cases, and on rings and chains its third evaluation makes it 1.5x worse than ngspice in rounds at equal error. [c-ros3p](#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default) has the order for two evaluations.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-corner Through a corner without a restart: DISCARDED
+
+- **What it is.** A node's charge current does not jump at a corner, so nothing forces first order there. The reopening of [NG-Restart](13-against-ngspice.md#ng-restart-keep-the-order-and-step-after-an-edge-discarded).
+- **Why it is out.** The gain is real on logic, but no estimate watches the first steps behind the corner: on wires it loses accuracy.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-through Through a corner, with an estimate that holds there: DISCARDED
+
+- **What it is.** The repair of [c-corner](#c-corner-through-a-corner-without-a-restart-discarded).
+- **Why it is out.** The class: worse on seven of eight. The restart that it removes is what keeps ngspice accurate behind an edge, because ngspice's truncation test hardly acts (`chgtol` is ten times a gate's charge).
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-volts The step held by its error in volts: DISCARDED
+
+- **What it is.** A truncation test that acts, in place of ngspice's.
+- **Why it is out.** Under a second-order method an honest test asks for more steps, not fewer: what ngspice gets wrong it does not notice. The better test pays only with a better order.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### c-cap No longest step: truncation alone sets the step: DISCARDED
+
+- **What it is.** ngspice caps its step at the print step; this lifts the cap and leaves the truncation test alone in charge.
+- **Why it is out.** Its line asked for 1.2x fewer iterations at equal error on the large cases at the best `trtol`. `logic_1k` takes a third more at each of 7, 1 and 0.3; `sram_10k` reaches 1.19x. (3.5, also named in the line, was not run: it lies between 7 and 1, and `logic_1k` gives 0.73x at both.) At its defaults it errs up to 27 times ngspice on chains and rings.
+- **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
+- **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).

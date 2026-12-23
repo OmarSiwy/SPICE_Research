@@ -1,0 +1,14 @@
+# Explicit stepping: explicit.py (time constants) and ideas/cp-explicit.cpp (counts at equal error), logs/bits-1.txt, logs/explicit-1.txt.
+== cF12-LIM
+status: closed: measured
+cpu: closed, counted: an explicit method of third order with the circuit's own capacitances needs 1,121 evaluations in a row at ngspice's error on logic_100 against 1,110 Newton iterations, 662 against 589 on a chain, 1,198 against 507 on rings, over 5,000 against 625 on the sampler; only sram_100 is better, 321 against 352
+card: closed, counted: the same evaluations each wait for the last, about 1,260 on logic_1k where a window of 32 has 112 rounds; with wires the fastest time constant is 16 to 26 fs and 1.4 on a supply mesh, 39,000 to 370,000 steps in a row
+best: 0.91 to over 8 times ngspice's iterations at equal error on five circuits without wires (counted)
+head: DISCARDED
+note: The argument in this page was ten times off for circuits without wires, so it was measured. The fastest time constant of the real matrices is 2.5 to 7.5 ps on logic, SRAM, rings and chains and 0.7 on the sampler, not 1: explicit steps are possible there. Then the best explicit method, an adaptive one of third order that solves with C exactly and needs neither Newton nor a factor of G, was held against ngspice at equal error. It takes as many evaluations in a row as ngspice takes iterations, or more, on four of five circuits, and replacing the solve with C by four sweeps ruins it: 14 to 80 times the error. With wires the time constant is 16 to 26 fs, on a supply mesh 1.4: 39,000 to 370,000 steps. Latency insertion, of lower order and with parts added to the circuit, cannot do better. [counts](../../../research/campaign/paths/logs/explicit-1.txt).
+reopen: None for transistor circuits. For a very large passive RLC grid alone it remains the natural card method
+== lin-lim
+status: closed: measured
+cpu: closed, counted: the fastest time constant of a supply mesh is 1.4 fs on its own matrices, 370,000 explicit steps for 1 ns where ngspice takes 119
+card: closed, counted: 370,000 steps in a row are over a second at one launch each, against 14 rounds for the whole window's solve of the same mesh
+best: 370,000 steps for 119 (counted, mesh_100)

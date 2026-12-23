@@ -1,6 +1,6 @@
 # Verdicts: the builders' choices in ordering and factoring
 
-### D-K1 Full block triangular form (Tarjan) with minimum degree per block: OPEN: re-judge
+### D-K1 Full block triangular form (Tarjan) with minimum degree per block: DISCARDED
 
 - **What it is.** Order each strongly connected block alone; natural order where it fills less (ESpice #46).
 - **Reasoning.** KLU first splits the matrix into strongly connected blocks (Tarjan), orders each alone and factors only the diagonal blocks. The core took one piece of that: grounded branches and lone columns go first (K5, PA3). The rest was closed because extracted designs are one connected block (ESpice's census, and round 3 repeated it).
@@ -8,6 +8,8 @@
 - **Lesson.** A verdict reached on one class of circuit (extracted) was applied to all.
 - **What would improve or reopen it.** Count pairs with full blocks on the static patterns of `logic_1k`, `sram_1k` and `op_chain_10k`. Independent blocks also factor in parallel, which the general factor cannot. Kill under 1.5x fewer pairs on all three.
 - **Evidence.** Only the leading singleton block was taken; the rest "until a fill count shows it". Best number: no number in core. [DECISIONS K1](../../DECISIONS.md#the-sparse-lu), [DECISIONS K5](../../DECISIONS.md#the-sparse-lu). Code: `src/solver/linear/sparse_lu/symbolic.zig`.
+
+**2026-12-22, campaign.** Counted with KLU on the static matrices of four operating points, with and without its blocks: 3.3x and 17x fewer products on logic and memory, whose largest block has 2 unknowns, so its kill line (under 1.5x) is not what closes it. The bound is: 762 products are 0.3 us at 0.35 ns, beside 84 us of evaluation in the same iteration. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-K2 Each lane picks its own pivot sequence: pointer to core-K2
 
@@ -22,12 +24,16 @@
 
 ### D-K2t One template factor for a whole sweep: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: no pivot is chosen on a card. The blocks are inverted as they stand, and the batched factor replays the host's order.
+
 - **What it is.** Every lane replays the pivots of one template value set (ESpice).
 - **Reasoning.** ESpice factors one template value set and every sweep lane replays its pivots. Rejected because a lane's result would depend on another lane's values. K22 and K23 later gave the speed without the dependence: factor 3.7 to 3.9x, wall 1.8 to 2.1x.
 - **What would improve or reopen it.** None; superseded.
 - **Evidence.** Makes a lane's bits depend on another lane. Best number: no number. [DECISIONS K2](../../DECISIONS.md#the-sparse-lu). Code: none.
 
 ### D-K6a Flat slot tape for small factors: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core.
 
 - **What it is.** For a small factor, unroll the elimination once into a flat list of (target, left, right) slot triples and run it as one loop, with no column bookkeeping.
 - **Reasoning.** ESpice uses it under about 2,048 pairs. The port left it out as "not needed for a correct factor", and thin factors then cost 8 to 20 ns a pair against 0.5 ns on thick ones: all overhead. Round 5's prototype measured the tape at 1.8 to 2.1x KLU on one core and lanes of like-shaped rows at 2.9 to 5.0x, so the lane factor (SO5) took the place and the tape is gone.
@@ -38,6 +44,8 @@
 
 ### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the factor of one circuit over a card's threads is a chain of 490 levels on logic_10k, 1.6 ms of launches on an H100, against 0.51 ms for the round's whole solve without a factor. For large layouts, as ES-N1. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Spread one circuit's factor over threads.
 - **Reasoning.** ESpice spreads one factor over threads by subtrees, and found it pays from about 445 pairs an unknown. On 16 real cores round 5 measured 4.6 to 4.9x on thin factors and 2.5x on the mesh, below the lines set for them. Under minimum degree a chain's elimination tree is a path, so there is little to run at once (2x at most).
 - **What it assumed.** A mesh factor of 1.4 ms and a barrier of 0.9 us. Both figures are current.
@@ -45,7 +53,11 @@
 - **What would improve or reopen it.** The kill was on fronts of 320 by 128. In the same batch a front of 1,500 by 500 reached 14.0x (Intel) and 8.5x (EPYC) on 16 cores, and its report asks for a new line for large fronts; PLAN's closing sentence leaves that out. Extracted designs above 70k unknowns have fronts of 615 to 3,521, and nested dissection gives independent halves. So: OPEN for those, discarded for today's cases. Never run in our core.
 - **Evidence.** PLAN: 4.6 to 4.9x thin and 2.5x mesh on 16 real cores, under their kill lines. Best number: 4.9x thin; 14.0x (Intel) and 8.5x (EPYC) on one 1,500 by 500 front (prototype, 16 cores). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [r5 modal batch, What it means for the plan](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan). Code: PLAN "Not built".
 
-### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: OPEN
+### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: DISCARDED
+
+**2026-12-22, campaign.** Six decks on ngspice 45.2, Sparse and KLU alike: a gate touched by nothing, a gate behind a capacitor, a node between two capacitors, two nodes joined only to each other, a node with one resistor, a channel to nowhere. The last two are ordinary (3 and 8 iterations). The first four are singular at an operating point; diagonal gmin, device gmin and source stepping all fail on `check node g`, and the **transient operating point** solves them, in 275 to 403 iterations. With it switched off (`optran 0 0 0 0 0 0`, tried on the node between capacitors) the run aborts. So ngspice neither scales rows nor invents a pivot. Follow its rule: [D-C3o](12c-newton-start-and-sweep-decisions.md#d-c3o-optran-taken). [report](../../../research/campaign/iterations/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: as core-K6, rescue rules of a pivoted factor on the host.
 
 - **What it is.** ESpice's rescue rules for bad or void pivots.
 - **Reasoning.** ESpice scales rows for a second try when a pivot fails, and invents a pivot for an unknown nothing determines (a floating node). Both use numbers of its own, so they were left out. The core reports such a circuit as singular.
@@ -63,13 +75,15 @@
 
 ### D-K12r Relaxed supernodes in the exact factor: OPEN
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: merged supernodes make a tree of fewer levels, but at the 31 levels of the best form counted exact solves through a window still cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Merge almost-equal columns and store computed zeros.
 - **Reasoning.** Merging nearly equal supernodes and computing the padded zeros gives wider tiles. K12 refused it for exactness; the padded entries turn out to be exact zeros, so only the sign of a zero can differ, the class assembly already has (A1). It was built and measured ("not yet used"), and the result was to be decision K25 and a BENCH section. Neither was written, so the number is lost.
 - **Lesson.** Measured and not written down is the same as not measured.
 - **What would improve or reopen it.** Run `research/factor/driver.zig` on the mesh and the SRAM array with growth 0.25. Take it if a replay falls over 10%; otherwise delete `relax.zig` and record the number.
 - **Evidence.** `relax.zig` built and measured, "not yet used" (commit a238dbf); its result was to be decision K25, which was never written. Best number: number lost with BENCH's ordering section. [DECISIONS K12](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a), [FIDELITY, 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list). Code: `src/solver/linear/sparse_lu/relax.zig`.
 
-### D-K14 METIS itself as the partitioner: DISCARDED
+### D-K14 METIS itself as the partitioner: DISCARDED (ours is as good)
 
 - **What it is.** Link the C library.
 - **Reasoning.** METIS needs a C dependency the brief does not admit. The first own version bisected edges and moved the cut afterwards, giving 1.03 to 1.40 of minimum degree's pairs on six real blocks where METIS gives 0.38 to 0.55. A rewrite follows METIS 5's steps (compression, several starts, node refinement at every level, small leaves by minimum degree). On our bench mesh even METIS is 1.27x worse than minimum degree (PLAN), because that mesh is small.
@@ -77,6 +91,8 @@
 - **Lesson.** The rewrite's counts against METIS were to be in BENCH section 23; that section holds something else.
 - **What would improve or reopen it.** Run `research/ordering/` on the six designs and record the ratio to METIS. If over 1.15, look at the refinement again.
 - **Evidence.** A C dependency the brief does not admit; commit 8bf030e rewrote ours as METIS 5 orders (OR1, OR2, undocumented). Best number: METIS 0.38 to 0.55 of minimum degree's pairs on six sky130 blocks (r4); ours 1.03 to 1.40 before the rewrite (core). [DECISIONS K14](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: `src/solver/linear/sparse_lu/nested_dissection/`.
+
+**2026-12-22, campaign.** Its reopen condition, the ratio after the rewrite, is now recorded: our nested dissection gives 9.43e8 products on `RAM128` where METIS gives 9.22e8, 4.26e9 against 4.12e9 on `mgmt_protect`, 4.64e6 against 4.42e6 on `caravel_clocking`, 5.47e6 against 5.40e6 on `digital_pll`. The line was 1.15. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### D-SO1 Zero-free diagonal by shortest augmenting paths: pointer to core-SO1
 
@@ -127,18 +143,22 @@
 
 ### D-SO6 Lanes for each lane of a batch in turn: DISCARDED, superseded by one shared tape
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it chooses which lanes of a processor's vector to fill.
+
 - **What it is.** Run the thin lane factor inside multi-lane batches too.
 - **Reasoning.** The lane factor is refused when a batch holds several circuits, because the ordinary replay already fills its vectors with lanes. That is true at 8 lanes and more. At 2 to 7 lanes the vectors are partly empty.
 - **2026-12-22.** Settled by DECISIONS SO7: a batch runs the lone circuit's row tape with one circuit a lane, so "alone equals in a sweep" holds without taking lanes in turn. Price: at 8 lanes the factor alone is 1.3 to 1.4x dearer on `tran_post_200`; at 64 lanes factor and solve are 0.81 to 0.90x.
 - **What would improve or reopen it.** Time 2, 4 and 6 lanes both ways on 54 and 1,094 unknowns. Taking lanes in turn would also restore "alone equals in a sweep" (D-SO6m).
 - **Evidence.** Would keep "alone equals in a sweep" but give up the batch's replay. Best number: no number. [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
 
-### D-SO6m Lone transient equals the same transient in a sweep, bit for bit: OPEN
+### D-SO6m Lone transient equals the same transient in a sweep, bit for bit: DISCARDED
 
 - **What it is.** A property given up by SO6.
 - **Reasoning.** Two orders round differently, so a transient alone and the same transient inside a sweep now differ by up to 5.2e-9 of a tolerance. The strict equality is kept under a `reference` contract. Logged as a price, not asked of the owner.
 - **What would improve or reopen it.** Ask the owner whether the lost equality matters; D-SO6 would restore it.
 - **Evidence.** Agree to 5.2e-9 tolerances; `reference` contract keeps the old equality. Best number: 5.2e-9 of tolerance (core). [DECISIONS SO6](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: branch `factor`.
+
+**2026-12-22, campaign (machine).** Discard. 5.2e-9 of a tolerance. The `reference` contract keeps the strict equality for tests. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-K3 Reused pivots tested at `pivrel`: TAKEN
 

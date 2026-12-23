@@ -2165,10 +2165,20 @@ plan prints it. A card has no fallback, and a row that covers its kernel
 alone (`covers = .kernel`) is a floor: neither moves work.
 A model's calibration row times VerA's evaluation, whatever kernel would
 serve its card; before, it could time a kernel.
-Open: this host's own rows for the kernels, measured with `zig build
-calibrate` at 1, 100, 1,000, 10,000 and 100,000 instances, and with them
-which plans change. Until they are in `src/bench/machine.zon`, a kernel is
-priced at VerA's row and runs at the build's width.
+**This host's rows** (22 Dec, `calibrate` at e922f87) give the device stage of
+one batch on one thread, ns an instance at 100, 1,000 and 10,000: bench 103,
+102, 108; bare 97, 98, 110; PTM45 155, 160, 179; by flags only 138, 134, 145
+and 135, 131, 143. Six turns were taken; two were certified alone on the
+machine and they disagree by up to 24% on some rows (`bare` at 1,000:
+104 and 126), so being alone in this guest is not being alone on its host.
+Interference only adds time, so a row is the least of the turns' medians and
+is written only where a second turn is within 5%: 120 of 147 rows, and all of
+those five shapes up to 10,000. The factor's pair price was not confirmed
+(0.42 and 0.56) and stays as it was, with every row of another model.
+What it changes in a plan here: `model_width` goes from 4, the build's
+default, to 8 wherever a BSIM4 is on one of those five shapes, and the
+evaluate estimate from VerA's row (about 1,000 ns an instance) to about 100.
+`lane_width` stays 4 and `threads` 1.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -3340,7 +3350,23 @@ ngspice's counts with it.
 `bsim4_resistance_modes` is closed by this and not by the junction start:
 its circuit passes with this alone, and fails with the junction start alone.
 
-**SC8. Which lanes a limiter moved is asked in the chunk that limited them.**
+**SC7. ngspice mode: `tran.Params.grid = .ngspice` and `tran.Params.published = .linearised`.** (The second is not built: it comes with the window.)
+A transient may publish the point after the last update (`ce-publish`), not
+the point the last iteration was linearised at, which is what ngspice
+publishes (L2). Agreement with ngspice stays the bug detector, so its point
+must stay available: `published: ?Published = null`, with the closed enum
+`Published = enum(u8) { updated, linearised }` in `src/analysis/tran.zig`,
+beside `grid`, which already names ngspice's steps. Null leaves it to the
+run: `.updated` for a window over 1, `.linearised` at width 1 until the
+owner chooses. `.linearised` with a window over 1 is refused by name, and
+the run's report says which was used. With both, the core must
+agree with ngspice to about 1e-9 V on the same steps.
+Not in `plan.Overrides`: a plan never changes an answer past its class. Not
+in `core.Accuracy`: it is no tolerance, and no solver reads it but the
+transient's acceptance. `research/vs-ngspice`'s driver takes it as
+`published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
+
+**SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
 time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
 an iteration at 10,000 (the `machine` batch). Each chunk now compares its
@@ -3353,12 +3379,16 @@ answer), one evaluated in part (`linearizeInstances`), and a safety build,
 which walks as well and asserts that both agree in every test. A cold start
 beside lanes under way reports from its second pass alone, the one that
 leaves every lane's final point.
-*The line, committed before the timing.* Old against new on this host,
-interleaved, `tran_chain_10k` and `logic_10k`, one thread and two: the same
-bytes and iterations everywhere; on one thread the paired median of whole
-runs at most 0.99 on `tran_chain_10k` and at most 1.00 on `logic_10k`; no
-paired median over 1.01 anywhere. If the gain is missed the change is taken
-out, since the walk is the simpler code.
+*The line, committed before the timing.* Old (main) against new (this branch)
+on this host, one machine to itself, runs back to back in 25 pairs a case and
+thread count with the order turning: `tran_chain_1k`, `logic_1k`,
+`tran_chain_10k` and `logic_10k`, one thread and two (two threads of one core
+here, so no parallel result). The same bytes, steps and iterations everywhere.
+It lands if no case is slower (no median of a case's 25 ratios over 1.00 by
+more than that median's own uncertainty, the half-width of its 95% interval)
+and both 10k cases are faster on two threads (the whole interval under 1.00).
+Else it is closed and taken out: the walk is the simpler code. This replaces
+the first line (0.99 on `tran_chain_10k` alone), whose runs were disturbed.
 Alternative: the limit hook saying it itself. It knows, but the generated
 one returns points and no mask, and the hand-written one's mask is dropped
 by `Limit`; that is a change to VerA and to the library's ABI for what is
@@ -3499,10 +3529,10 @@ analysis runs in a process of its own: a crash is one fail, not the end.
 Set-up may allocate; a step, point or frequency may not. Twice the length
 may take two more calls, for a list that doubles. Alternative: a probe
 region around the step loop, which each analysis would have to place.
-Faults are judged on the best of runs 2 to 6: a second run read 40 or 105
-for one binary, the allocator still filling its size classes, and settles
-at 0 to 20. The plan's mark for its memory step, 64 faults in the second
-run, stays that step's own to measure.
+Faults were judged on the best of runs 2 to 6 against 64, since a second run
+read 40 or 105 for one binary, the allocator still filling its size classes.
+Since KM1 the runs share one `run.Memory` and none after the first may fault
+a page or ask the system for memory.
 
 **HG3. A loop belongs to every source function on its inline stack.**
 Kernels are inlined into the closure a pool runs, so symbol names find
@@ -3580,21 +3610,24 @@ A rate needs its predecessor's, a chain through the window; a difference is
 local, so the lanes' bounds are taken in parallel. The verdict on the front
 reads rates as `cktterr.c` does. The counts move by under 5%.
 
-**TW5. Three rules for a lane far from its answer, all off at the front.**
-Found by counting against `win.cpp`; without them W = 16 took 1.2 to 2.6
-times its rounds.
-(1) A new lane limits its devices against the last published point. Against
-the iterate of the lane before, which may be volts off, it stays limited
-for up to 30 rounds.
-(2) A limited device's charges are carried back along its capacitances to
+**TW5. Two rules for a lane far from its answer, both off at the front.**
+Found by counting against `win.cpp`.
+(1) A limited device's charges are carried back along its capacitances to
 the iterate (`assembly.carryCharges`), as its currents already are: later
-steps read them.
-(3) The start of a guess, never an iterate, is held to the range of the
+steps read them. With rule (2) and the seed below it is worth little: 44 to
+42 rounds on `sram_100` at W = 16, 59 to 62 on `sampler_100`, nothing on the
+ring and random logic.
+(2) The start of a guess, never an iterate, is held to the range of the
 sources with a twelfth on each side, widened to the last published value.
 The report's "no clip near the rails" is about iterates: a node between two
 stacked transistors truly passes them. `win.cpp` clips starts, which the
-report leaves out: without it `ring_100` needs 61 rounds at W = 16, not 41.
-The front has none of the three, so at W = 1 the window is the loop.
+report leaves out. Without it W = 16 takes 87 rounds on `ring_100`, not 43,
+and 187 on `sampler_100`, not 62.
+A new lane limits its devices against the step before it, iterate or not, as
+`win.cpp` does. The first version took the last published point, which had
+cured wild iterates before rule (2) did; with it, that seed only costs
+rounds, 24% at W = 8 and 39% at W = 16 on `ring_100`: a step past a source's
+corner is limited against a point before the corner.
 
 **TW6. A window evaluates every step from the start's committed device state.**
 A lane cannot wait for a commit. A digital primitive's outputs are its
@@ -3654,7 +3687,13 @@ lane hands on anyway: `x + dx`, `Q + C dx`, and the rate `w (Q + C dx) + H`,
 which holds the current of the moved charge; the devices' own charges, which
 bound the next steps, move along their own partials
 (`assembly.moveCharges`). One product with the capacitances: no evaluation,
-factor or solve. ngspice's verdict still reads the point it evaluated.
+factor or solve. Whether the step converged is still ngspice's question at
+the point it evaluated; how long the next one may be is asked of the moved
+charges, in the window and in the loop. Taken from the charges before the
+move, as first built, the bound held a leftover of first order that depends
+on how many iterations the step got, and the window's steps then differed
+from the loop's by up to half their length on 21 of 63 runs
+(`research/window/method.py`; one of them took a step fewer).
 ESpice published the next iterate with its charges left at the old point and
 lost 9 or 10 decks; the test holds every step, those after a corner
 included, to a hundredth of the loop's added error.
@@ -3669,3 +3708,163 @@ point used. One routine moves the point in the loop and in the window
 (`T.moveTo` and `pass.settle`, the same bits at one lane), so a window that a
 device with committed state sends back to the loop publishes the same point.
 The step machine publishes its own stages' point alone.
+
+## How long a run will take (the owner's request, 22 December)
+
+**FC1. A transient's least steps come from the step rule itself.**
+`leastSteps` walks ngspice's rule with nothing cutting a step: the first
+step, the doubling, the landings, the restarts. It gives ngspice's own 231
+on `tran_chain` and 213 on `ring_100`. Alternative: the end over the longest
+step, which misses the ramps (200 on `tran_chain`).
+
+**FC2. The high end is what runs did, and it is not a bound.**
+A step may shrink 1e11 times, so no count is safe. Without a log the
+assumption is twice the least and 3.5 iterations a step (the comparison ran at
+1.00 to 1.30 and 2.06 to 2.77, all at one print step); from ten logged
+runs on it is their extreme and a fifth more.
+
+**FC3. Every price is a timed stage of a whole run.**
+Counts times kernel prices came out 6 times too low on `logic_10k` for
+another builder: memory traffic was in no kernel's price. So the calibration
+runs a reference chain and reads each stage from the ledger; the
+evaluation, whose price depends on the model, is the machine file's bare pass
+times what a run made of it. It needs a core built with its probe.
+
+**FC4. A band a basis.** Measured prices may be off 1.3 times either way,
+the planner's own margin; stretched rows 2, borrowed 3, assumed 4. The last
+three are argued, not measured. Alternative: a spread per row; the runs'
+spreads are recorded and are smaller than what separates circuits.
+
+**FC5. The log corrects the price too.** From three runs of a kind here,
+the time taken over the time priced (the pace) replaces the bands. A run of
+the same circuit repeats its counts, so its own record beats all others.
+
+**FC6. A card nobody measured is never picked.** Every row its evaluation
+is priced by must have been measured on a card, on this machine.
+
+**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
+path: a plan foretold by other code would drift from the plan that runs.
+It costs a run's set-up, which is how that is timed.
+
+**FC8. A calibration names its hardware**: the processor's name, the cores,
+the card by its driver's description. On any other it is borrowed, and said
+to be. Alternative: a file per machine name; two machines share a name often.
+
+**FC9. The time told is `run.run`'s.** Reading the circuit is the front
+end's own. The pick is the least middle time among the ways that run; the
+planner's own thread count is shown in the JSON as advice (request 47).
+
+**FC10. A window's time is a model, and says so.** Its rounds are the counts
+measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread
+stages, a worker for each step it owns; no window was timed on real cores.
+So its basis is `modelled`, its band is 3, no pace is applied to it, and it is never
+picked unless the caller pins it.
+
+**FC11. A sum with a part missing is no estimate.** Where a stage has no
+price the answer says "At least", the low end alone, and names the stage first.
+Alternative: the sum with a note under it, as first built: it read "About
+463 us" for a transient whose evaluation nobody had priced.
+
+**FC12. The range is where runs landed, not a product of worst cases.**
+First built, the range took the most steps times the most iterations times
+the slowest pace seen, which never come together: 18 times from low to high
+with 28 runs logged, on a dry run. Now each logged run gives one number, its
+time over the middle the same habits would have told it, and the range is
+from the least to the most of them. Of n runs in any order the next falls outside
+2 times in n + 1, so from 19 runs the extremes hold it 9 times in 10; a
+shorter record is widened a fifth, and never under the measured band. It
+assumes the next circuit is like the logged ones; nothing can promise that.
+Without a record of this machine the product of worst cases stands.
+
+**FC13. A stage is priced for the work the plan makes, not for the circuit's worst.**
+The first timed acceptance told circuits with thick or torn factors about
+twice too long, and those few set the width for every other transient. Three faults: the
+minimum-degree factor was priced where the plan orders by nested dissection;
+the torn solver was charged a whole factor, 25 times what it took on
+`mesh_600`, and none of its Krylov steps; a wire's node was charged step
+control and convergence as a device's node, 4 times too much on
+`tran_post_2k`. The calibration now runs the chain with wires too.
+
+## A session's memory between its runs (the plan's step 2)
+
+**KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**
+`run.run` takes the allocator it always took and keeps nothing itself, so a
+session that runs once pays nothing and the caller decides how long memory
+lives. `settle` starts the next run at the first block, and a run asks for
+the same pieces in the same order, so an equal run finds each where it was:
+from the second run on, no page fault and no call to the system, on every
+analysis of the hot-path gate. Requests are still made, some 130 to 270 a
+transient, each a lock and a list's head. Alternatives: glibc's own caching,
+which gives the top of its heap back when a run ends and so faults by the
+order in which things were freed; one arena reset between runs, which holds
+every length a growing list passed through and moves all of it to a new
+block at the first reset; a pool inside `run.run`, which would outlive the
+call with no owner.
+
+**KM2. A piece is a power of two long, from 64 bytes, and starts on a page from 4 KiB on.**
+A freed piece then serves any later request of its class, and a list that
+doubles grows in place up to its class. The cost is address space, at most
+twice the bytes asked for, and one page fault in three more in the first
+run; pages nobody writes are never mapped. Blocks double, so there are few.
+
+**KM3. The blocks go back when a run used under a quarter of them.**
+All of them, and the next run asks for what it needs: a rule with one number
+in place of one that picks blocks. The smallest, 1 MiB, always stays.
+`settle` is a call and not a guess at "nothing is in use", which also holds
+in the middle of a caller's own work.
+
+**KM4. A run that fails keeps nothing.**
+`settle` asserts it, and a test refuses every request of a run in turn. That
+found two old faults: the spine's rows were allocated one by one with nothing
+to free the first when a later one was refused, and the technique's set-up
+kept a plane when the next was refused. Both now live in an arena.
+
+## The assembly (round 5, plan step 2)
+
+**AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
+A source against ground says `g dx_s = b` in its branch row, and its current
+is what its node's row leaves over. `linear.reduction` splits the pattern
+once per topology: the remaining unknowns' slots, which are factored; the
+held rows, which give the source currents after the solve; the held columns,
+which move a known `dx_s` to the right-hand side before it.
+`linear.direct.solve` takes and gives the whole system's vectors as before,
+so ngspice's convergence test, the published unknowns, the charges and every
+source current are formed where they were, from the same rows.
+*What it saves.* A supply's row and column are the long ones: every device
+on the rail adds to its diagonal, so one slot sums up to 80,000 terms at
+10,000 cells. A held row is still pulled, because the current is wanted; a
+held column only while its source moves, since `dx_s` is exactly zero at a
+source that stands at its value (the predictor extrapolates a constant
+exactly) and on every rung of the continuation ladder, which scales the
+sources after the assembly. The ordering, the factor and the solve see two
+unknowns a source less, and no dense row.
+*Which sources.* One terminal on ground and no other grounded source on the
+node, whichever way round. A source between two nodes stays, also where one
+of them is held. Two sources on a node, and sources in a loop, are singular
+either way and are refused as `structurally_singular`. A swept source, one
+that a lane overrides, one with breakpoints and a clock that a bridge reads
+are held like any other: the value enters by the right-hand side.
+The core has no current-controlled source; when it gets one, the branch
+current it reads is an unknown of the remaining system and `heldBy` must
+leave that source in (its column would otherwise not be empty).
+*Where not.* A session has one matrix. An analysis says that it factors only
+through `linear.direct` (`pub const reduces`): the operating point, the DC
+sweep and the transient, the window included. Any other in the session keeps
+the whole matrix, and the plan says `matrix_read_whole`. So do the contract
+`reference` (`contract_forbids`), a mesh that N2 may tear (`mesh_may_tear`)
+and another solver pinned. `unknowns=whole` is the way back; a pin of
+`reduced` that cannot be met is refused, never ignored.
+*Bits.* The assembled entries keep the whole matrix's bits (the same terms
+in the same order, `tests/assemble.zig`). The factor eliminates in another
+order, so solutions move by rounding: rounding class, and only there. With
+`unknowns=whole` every bit is the one before this change.
+*The long sums* of a rail's own row keep their order. A vector sum of them
+would change bits, so BENCH 32 proposes it with its error; it is not made.
+*Entries no device stamps* are copied in stretches, not summed from an empty
+list each: with the lists, wires made the reduced assembly 1.75 times the
+whole one's (BENCH 32).
+*Rejected:* dropping the held rows and giving up the source currents (the
+bench's figures of the campaign did so, hence their better ratio);
+eliminating sources inside the ordering (a pivot of 1 on the branch row does
+the same arithmetic, but the long rows are still scattered into the factor);
+a matrix per analysis (two symbolic steps and two factors to save one pull).

@@ -1,0 +1,6 @@
+RAM128.design                 152974 unknowns,  123545 touch a transistor (80.8%); whole   93.60 GB,  31.730 ms; kept   61.05 GB,  20.696 ms
+caravel_clocking.design         5138 unknowns,    3242 touch a transistor (63.1%); whole    0.11 GB,   0.036 ms; kept    0.04 GB,   0.014 ms
+digital_pll.design              4091 unknowns,    2917 touch a transistor (71.3%); whole    0.07 GB,   0.023 ms; kept    0.03 GB,   0.012 ms
+gpio_control_block.design       1689 unknowns,    1214 touch a transistor (71.9%); whole    0.01 GB,   0.004 ms; kept    0.01 GB,   0.002 ms
+housekeeping.design           125541 unknowns,   73271 touch a transistor (58.4%); whole   63.04 GB,  21.370 ms; kept   21.47 GB,   7.280 ms
+mgmt_protect.design            73201 unknowns,   14861 touch a transistor (20.3%); whole   21.43 GB,   7.266 ms; kept    0.88 GB,   0.299 ms

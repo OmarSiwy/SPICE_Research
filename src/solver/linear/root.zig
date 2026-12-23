@@ -12,6 +12,8 @@
 //! Cites: build brief 4.6; docs/ARCHITECTURE.md section 6.6.
 //!
 //! Contents:
+//! - `pub const reduction`: the unknowns ideal sources fix, taken out of the matrix.
+//! - `pub const applyAt`: `apply` over the slots that are not zero.
 //! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry; `pub const multiply`: its lane-group body.
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
@@ -24,6 +26,10 @@
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
+/// `apply` over some slots of the pattern.
+pub const applyAt = @import("apply.zig").applyAt;
+/// The Newton matrix without the unknowns ideal sources fix.
+pub const reduction = @import("reduction.zig");
 /// The GPU entry of `apply`.
 pub const apply_matrix = @import("apply.zig").apply_matrix;
 /// The lane-group body `apply` and its GPU entry share, which the codegen probe pins.
@@ -49,6 +55,7 @@ pub const nested_dissection = @import("sparse_lu/nested_dissection/root.zig");
 
 test {
     _ = @import("apply.zig");
+    _ = reduction;
     _ = sparse_lu;
     _ = dense_lu;
     _ = direct;

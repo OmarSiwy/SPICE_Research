@@ -28,7 +28,8 @@ Gate on the exit code, never on a piped tail.
 
 | What can go wrong | Oracle | Where | Tier |
 |---|---|---|---|
-| A hot path that allocates a step, hands its memory back between runs, runs scalar, or answers by worker count; an analysis that no longer completes on a kind of circuit | counts, never a clock: allocator calls at one and two lengths, page faults of a second run, the disassembly's loops by source function, the answer's bytes at 1 and 2 workers, over 6 circuits and 14 analyses; today's fails listed by name, the list compared with branch `main`'s | `tools/hotpath/` (`zig build hotpath`) | merge |
+| A session's kept memory that changes an answer, is shared wrongly by two sessions, or keeps what a failed run asked for | the same run on the test allocator, bytes compared; a system allocator that counts; every request of a run refused in turn | `tests/kept_memory.zig`, `src/run/memory.zig` | merge |
+| A hot path that allocates a step, hands its memory back between runs, runs scalar, or answers by worker count; an analysis that no longer completes on a kind of circuit | counts, never a clock: allocator calls at one and two lengths, page faults and system calls of every run after the first, the disassembly's loops by source function, the answer's bytes at 1 and 2 workers, over 6 circuits and 14 analyses; today's fails listed by name, the list compared with branch `main`'s | `tools/hotpath/` (`zig build hotpath`) | merge |
 | A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
 | A wrong operating point | `tests/fixtures/operating_points.zon`, within the acceptance test's own bound | `tests/slice.zig` | merge |
 | A production model mapped wrong (the card, the rows, the partials' order, `$mfactor`, the collapse) | ngspice 45.2 loading the same `.va` through OSDI, and ngspice's own C BSIM4 on the deck's card, per circuit: inverters at seven inputs, one with the resistance modes on, five-stage chains, mirrors (one with m = 2), differential pairs, BSIM4 and PSP103 (`tests/fixtures/models/generate.py`, never retyped); also the ladder's rung against ngspice's log and, under OSDI, ngspice's unknown count | `tests/models.zig`, `tests/fixtures/models/circuits.zig` | merge |
@@ -57,6 +58,7 @@ Gate on the exit code, never on a piped tail.
 | A user's accuracy option out of range reaches a solver | `core.accuracy.invalidOption` | `tests/spine.zig` | merge |
 | A lane's first factor on trial is not its own | the lane factored alone, bitwise; a hand-worked lane whose trial fails; lanes that all re-pivot onto one sequence (one fresh factor, pairs counted) and random lanes re-pivoting onto two, trials held and refused, each against its run alone at every width and worker count | `src/solver/linear/sparse_lu/root.zig` | merge |
 | The Newton matrix or residual pulled at the touched slots differs from the plane-by-plane sums | plain scalar sums over every slot and row from the full pull maps, bitwise, DC and transient, zeros of both signs and a NaN cell, every width and worker count; `core.pattern.subset` against `build` on the subset's contributions | `tests/assemble.zig`, `src/core/pattern.zig` | merge |
+| A node taken out of the matrix that changes an answer, a source current, a count or a lane | the same run with the whole matrix pinned: iterations, ladder and step record equal, values within a thousandth of Newton's `reltol`, for every kind of source, each sweep, method, grid, rung, nodeset, a window, a digital boundary; each lane alone, bitwise; the reason and the whole run's bits where the matrix is kept; dense elimination for the step itself; the whole assembly's bits for the entries, over several chunks; the plan's rule by hand. Seen red with a moving source's column left out, with only lane 0 asked whether it moves, and with every analysis admitted | `tests/reduced.zig`, `tests/assemble.zig`, `src/solver/linear/reduction.zig`, `tests/placement/cases.zig` | merge |
 | A wrong ordering, or wrong counts under it | a dense bitset elimination of the ordered matrix (nnz(L+U), F, depth, widest front, supernodes) under both orderings on the bench's SRAM arrays, its ring and one real sky130 block's pattern; the elimination game (`tests/fixtures/fill_pairs.py`) on a 16 by 16 grid; nested dissection's growth from 64 to 128 against minimum degree's and the grid's `k^3`, its depth under half minimum degree's | `tests/orderings.zig`, `src/solver/linear/sparse_lu/nested_dissection/root.zig`, `symbolic.zig` | merge |
 | A cost or an answer that depends on the order nodes were declared in | a metamorphic relation: 100 random numberings of a supply mesh with cells and of an RC chain in a transient step cost within 1.3x of each other, satisfy their own rows (the residual recomputed from the slots) and give the first one's solution; a grounded source moves exactly two pivots off the diagonal | `tests/numberings.zig`, `src/solver/linear/sparse_lu/transversal.zig`, `numbering.zig` | merge |
 | A lane whose pivots, form or order follow the lanes beside it | each lane alone through the same history, bitwise: one worked by hand (a re-pivot in a slot of its own or on the planes, a singular matrix, a regular one), 10 rounds of random regular, re-pivoting, singular and NaN matrices, real and complex, at every width, at most one slot a lane; the solve forms beside a lane that re-pivots; one row against 20,000 on a grid where their sum would buy nested dissection; shooting lanes at twelve supplies | `src/solver/linear/sparse_lu/root.zig`, `src/solver/linear/direct.zig`, `src/run/admission.zig`, `tests/steady.zig` | merge |
@@ -83,6 +85,7 @@ Gate on the exit code, never on a piped tail.
 | A wrong transient on the shared circuit | the collection's hand-worked runs (`scripts/models.py` `tran`, backward Euler, trapezoid, Gear-2, 10 steps) through `tests/fixtures/transient.py` | `tests/transient.zig` | merge |
 | Charge created or lost by the companion | a floating capacitor island: every node's charge as it started, within Newton's acceptance | `tests/transient.zig` | merge |
 | A source edge stepped over | every pulse corner an accepted time, bit for bit | `tests/transient.zig` | merge |
+| A published point that is not its step's solution | ngspice's own steps with Newton 1e4 times tighter, and the truth (two refined runs extrapolated to a step of zero) | `tests/ngspice_transient.zig` | merge |
 | The time loop not ngspice's | ngspice 45.2 on four decks a committed generator writes (an RC pulse train, a rectifier with EM1, an inverter chain with SQL, a CMOS chain of the production BSIM4 against ngspice's own C BSIM4): the same accepted points, rejections and iterations at the default control, values within each fixture's tolerance capped and not (decision 6.12; the reasons in the fixture) | `tests/ngspice_transient.zig` through `tests/fixtures/ngspice_transient.py` | merge |
 | The first iterate not ngspice's | the line through two points worked by hand; the inverter chain's agreement with ngspice, which moved from 5.4 mV to 7.6 uV with it | `src/solver/integrate/past.zig`, `tests/ngspice_transient.zig` | merge |
 | ngspice's step rules transcribed wrongly | `cktterr.c`'s bound on charges with known divided differences; `dctran.c`'s accept, order, landing and failure rules case by case | `src/solver/integrate/policy.zig`, `src/solver/integrate/clock.zig` | merge |
@@ -138,6 +141,46 @@ Gate on the exit code, never on a piped tail.
 | Periodic lanes leak | each lane of a periodic batch (a supply moved) bitwise against its run alone, 1 worker against 3, both solvers | `tests/steady.zig` | merge |
 | Wrong periodic AC | `s05b.py`'s conversion-matrix sidebands `k = -2 .. 2` (1e-9 relative, times 4.05 for the gain), its two-tone transient (1e-4 absolute, the transient's own error) | `tests/steady.zig` | merge |
 | A production model in a circuit | ngspice 45.2 through OSDI and its own BSIM4 at operating points (`tests/models.zig`); its own BSIM4 in time on a five-stage CMOS chain (`tests/ngspice_transient.zig`), each with its tolerance; round 4's three decks of `fixtures.json` and an AC fixture are not run | `tests/models.zig`, `tests/ngspice_transient.zig` | merge |
+
+## Tests whose oracle is closeness to ngspice
+
+ngspice is a competitor, not the truth (docs/research/CAMPAIGN.md): it
+publishes the point its last iteration was linearised at, which is not yet
+the solution of its own step. Where the core publishes the updated point
+(DECISIONS SC7), a test that asks for ngspice's point fails the better
+answer. How far ngspice's published point is from its own solved step was
+measured on each deck: ngspice again with `reltol`, `abstol` and `vntol` 1e4
+times smaller and `trtol` as much larger, so that the truncation test keeps
+its product.
+
+| Test | Tolerance | ngspice from its own solved step | With the updated point |
+|---|---|---|---|
+| `ngspice_transient`: RC pulse train | 1e-12 V | 0 | holds: a linear step is solved by one iteration |
+| `ngspice_transient`: rectifier | 2e-6 V | 1.4e-4 V default, 9.3e-6 V capped | **fails for being right** |
+| `ngspice_transient`: MOS1 chain | 1e-4 V capped, 4e-4 V default | 6.6e-5 V capped | capped at two thirds of its tolerance; at the default control not known, the steps move |
+| `ngspice_transient`: BSIM4 chain | 3e-8 V | 6.7e-4 V default, 7.0e-5 V capped | **fails for being right** |
+| `limits`: the supply mesh's steps and iterations | equal counts | not a value | holds in ngspice mode; the charges move with the point, so the steps may |
+| `models`: operating points, AC | from 1e-10 relative tolerances | solved | holds: nothing is left to update |
+| `continuation`, `kernel/limit`, `policy`, `clock`, `waveform`, `sweep`, `measure` | ngspice's rules, transcribed | not a value | holds |
+
+What replaces each (`tests/ngspice_transient.zig`):
+
+1. *ngspice mode* (`published = .linearised`): the four decks and the mesh,
+   at today's tolerances. The bug detector, as `ngspice_mode` in
+   `research/vs-ngspice/accuracy.py` is for every comparison case.
+2. *The updated point* (`.updated`): the rectifier and the BSIM4 chain against
+   ngspice's own steps solved fully. It is 4.2e-6 V and 2.6e-8 V from them,
+   ngspice's points 1.4e-4 V and 6.7e-4 V. The tolerances are 1e-5 V and
+   1e-7 V. The rectifier's 4.2e-6 V was taken apart by replaying its steps:
+   4.0e-6 V is the core's steps, 1.5 fs from ngspice's solved ones; on the
+   same steps it is 1.9e-7 V from the solution, within what second order
+   leaves of the largest last update (1.8e-4 V, so 6.2e-7 V).
+   Not against the truth at the truth's own uncertainty: the steps' lengths
+   alone cost millivolts at the default control, so nobody would pass.
+3. *Against the truth*: no further from it than ngspice is, but for 1%: on one
+   deck the steps' part and Newton's part can cancel by chance (ngspice's
+   solved steps are 0.25% and 0.6% further than its points here, 8.8% on a
+   latch in the campaign), so check 2 carries the weight.
 
 ## Known gaps
 

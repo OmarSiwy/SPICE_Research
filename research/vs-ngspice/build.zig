@@ -8,7 +8,7 @@
 //! inline, otherwise the model library.
 //!
 //! Contents:
-//! - `pub fn build(b: *std.Build) void`: step `install` (zig-out/bin/vs-driver).
+//! - `pub fn build(b: *std.Build) void`: step `install` (zig-out/bin/vs-driver and vs-planes).
 
 const std = @import("std");
 
@@ -23,20 +23,14 @@ pub fn build(b: *std.Build) void {
         b.dependency("core", .{ .target = target, .optimize = optimize, .probe = probe });
     const run_module = testRoot(dependency, "run");
     const bottleneck = testRoot(dependency, "bottleneck");
-    const root = b.createModule(.{
-        .root_source_file = b.path("driver.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "run", .module = run_module },
-            .{ .name = "bottleneck", .module = bottleneck },
-            .{ .name = "core", .module = run_module.import_table.get("core").? },
-            .{ .name = "device", .module = run_module.import_table.get("device").? },
-            .{ .name = "exec", .module = run_module.import_table.get("exec").? },
-            .{ .name = "probe", .module = run_module.import_table.get("probe").? },
-        },
-    });
-    b.installArtifact(b.addExecutable(.{ .name = "vs-driver", .root_module = root }));
+    for ([_][2][]const u8{ .{ "vs-driver", "driver.zig" }, .{ "vs-planes", "planes.zig" } }) |program| {
+        const root = b.createModule(.{ .root_source_file = b.path(program[1]), .target = target, .optimize = optimize });
+        root.addImport("run", run_module);
+        root.addImport("bottleneck", bottleneck);
+        root.addImport("description", testRoot(dependency, "description"));
+        for ([_][]const u8{ "core", "exec", "probe", "assembly", "techniques" }) |name| root.addImport(name, run_module.import_table.get(name).?);
+        b.installArtifact(b.addExecutable(.{ .name = program[0], .root_module = root }));
+    }
 }
 
 // ---- private ----

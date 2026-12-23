@@ -23,9 +23,12 @@
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
 //! - `pub const Report = struct`: what one run returns, per query.
 //! - `pub const Evaluations`: what evaluated the devices.
+//! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
+//! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
+//! - `pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -43,8 +46,10 @@ const sched = @import("sched");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
+const Topology = @import("topology.zig").Topology;
 const unbuilt = @import("unbuilt.zig").unbuilt;
 const names = @import("names.zig").names;
+const Planning = @import("planning.zig").Planning;
 const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const direct = solver.linear.direct;
@@ -54,6 +59,10 @@ const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
+pub const Memory = @import("memory.zig").Memory;
+pub const Refusal = @import("refusal.zig").Refusal;
+pub const Planned = @import("planning.zig").Planned;
+pub const Preview = @import("planning.zig").Preview;
 
 /// One parameter table per analysis, the field named as the analysis is:
 /// `.{ .op = &points }`; a table not named is empty. A query's `params` is
@@ -74,25 +83,6 @@ pub const Session = struct {
     destination: output.Selection = .{},
     /// The title of every plot written.
     title: []const u8 = "circuit-core",
-};
-
-/// Why a lane batch did not run. Its lanes are `failed`.
-pub const Refusal = union(enum) {
-    /// `place` refused a pin.
-    pin: plan.Refusal,
-    /// The plan chose, for this field, a body this spine does not run (the
-    /// plan holds which): the torn-Krylov solver, the wave-order start, bypass, the multilevel estimator, an integrator,
-    /// a card, or a solve form other than replay.
-    /// A pin is never run without the body it names.
-    not_built: plan.Field,
-    /// A row asks for this point of its converged steps, which its plan's
-    /// window of steps, or its integrator, does not publish.
-    published: publishing.Published,
-    /// The circuit's matrix has no zero-free diagonal: it is singular
-    /// whatever its values, and no factor exists.
-    structurally_singular,
-    /// Memory ran out inside the batch.
-    out_of_memory,
 };
 
 /// What one run returns, one entry per query in query order. Lives in the
@@ -185,57 +175,19 @@ const Spine = struct {
     /// One pool of one worker per worker of the run's pool: what a batch
     /// that runs beside others gives its kernels.
     solo: []exec.Pool,
+    /// Set in a preview, which records each row's plan in place of running it.
+    planning: ?Planning = null,
     topology: ?Topology = null,
     structurally_singular: bool = false,
     out_of_memory: bool = false,
 
-    /// What the symbolic step builds once for the circuit's one pattern:
-    /// the device layout, the technique's system, the sparse LU's symbolic
-    /// step (whose counts the planner prices), the dense LU's shape when
-    /// the session pins it on a system small enough for it, the schedules
-    /// of a pinned rounding-class solve form, and N2's tearing when the
-    /// session pins it.
-    const Topology = struct {
-        layout: assembly.Layout,
-        system: techniques.Module(.charge_flux_mna).System,
-        sparse: sparse_lu.Symbolic,
-        /// The symbolic step under nested dissection, when the planner
-        /// may want it: a thick block, or a pinned ordering.
-        dissected: ?sparse_lu.Symbolic,
-        dense: ?dense_lu.Symbolic,
-        /// The thin factor's rows laid out in lanes, where that repays it.
-        lanes: ?admission.LanePlan = null,
-        /// The solve forms' schedules of `sparse` and of `dissected`.
-        schedules: [2]?solve_forms.Schedule = .{ null, null },
-        /// N2's symbolic part, borrowing `sparse` for its fallback.
-        torn: ?torn_krylov.Symbolic = null,
-        /// What N2's trial solve measured, when it ran and solved.
-        trial: ?admission.Trial = null,
-    };
-
     fn deinit(spine: *Spine, gpa: Allocator) void {
-        if (spine.topology) |*topology| {
-            inline for (.{ &topology.torn, &topology.lanes, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
-            for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
-            topology.sparse.deinit(gpa);
-            topology.system.deinit();
-            topology.layout.deinit(gpa);
-        }
+        if (spine.topology) |*topology| topology.deinit(gpa);
         for (spine.solo) |*solo| solo.deinit(gpa);
-        gpa.free(spine.solo);
         for (spine.waveforms) |*row| {
             row.points.deinit(gpa);
             row.events.deinit(gpa);
         }
-        gpa.free(spine.waveforms);
-        gpa.free(spine.steps);
-        gpa.free(spine.krylov);
-        gpa.free(spine.converged);
-        gpa.free(spine.iterations);
-        gpa.free(spine.continuation);
-        gpa.free(spine.published);
-        gpa.free(spine.plans);
-        gpa.free(spine.refusals);
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
@@ -249,7 +201,7 @@ const Spine = struct {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = build(spine.gpa, spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -259,7 +211,7 @@ const Spine = struct {
                 return;
             },
         };
-        extend(spine.gpa, spine.session, &spine.topology.?) catch |err| switch (err) {
+        spine.topology.?.extend(spine.gpa, spine.session) catch |err| switch (err) {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
         };
@@ -273,61 +225,6 @@ const Spine = struct {
             spine.out_of_memory = true;
             break :blk null;
         };
-    }
-
-    /// The parts of the topology that borrow its own fields, built once it
-    /// has its place: the schedules of a pinned rounding-class solve form,
-    /// and, where the session pins N2 or its contract allows N2's class and a supply
-    /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
-    /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
-    /// the coupling capacitors nothing else joins) with the incumbent's
-    /// factor for its fallback and the iteration bound the 2g + 4 rule sets
-    /// on it.
-    fn extend(gpa: Allocator, session: Session, topology: *Topology) sparse_lu.Error!void {
-        if (session.overrides.solve_form) |form| if (form != .replay) {
-            topology.schedules[0] = try .init(gpa, &topology.sparse);
-            if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
-        };
-        const pinned = session.overrides.linear == .torn_krylov;
-        if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
-        const circuit = session.circuit;
-        var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
-        defer blocks.deinit(gpa);
-        const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
-        if (!pinned and !admission.tearingMayPay(blocks, full.counts)) return;
-        const pattern = topology.system.conductance.pattern;
-        const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
-        defer gpa.free(mesh_of);
-        for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
-        const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
-        defer gpa.free(lumped);
-        topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
-    }
-
-    /// The topology on the pattern the session's queries need: without the
-    /// capacitors where none reads a charge, unless only their slots keep the pattern whole.
-    fn build(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
-        const static = admission.readsNoCharge(session.queries);
-        return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
-    }
-
-    fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
-        var layout: assembly.Layout = try .init(gpa, session.circuit);
-        errdefer layout.deinit(gpa);
-        const technique = techniques.Module(.charge_flux_mna);
-        var system = if (static) try technique.staticUnknowns(gpa, session.circuit, layout) else try technique.unknowns(gpa, session.circuit, layout);
-        errdefer system.deinit();
-        const pattern = system.conductance.pattern;
-        var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-        errdefer sparse.deinit(gpa);
-        // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
-        const dissect = try admission.dissects(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
-        var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
-        errdefer if (dissected) |*made| made.deinit(gpa);
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
-        errdefer if (lanes) |*made| made.deinit(gpa);
-        const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes };
     }
 
     /// One lane batch: the lanes a failed prerequisite did not cancel run
@@ -365,13 +262,14 @@ const Spine = struct {
                 const planned = probe.begin(spine.io);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
-                const problem = features.of(spine.session.circuit, topology.system.conductance.pattern.slotCount(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
+                const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
                     .lanes = view.population,
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
                     .rows_in_lanes = topology.lanes != null,
+                    .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                 }, models);
                 var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
@@ -387,6 +285,7 @@ const Spine = struct {
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
+                if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
                 const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
                 defer spine.gpa.free(widths);
                 plan.modelWidths(&placed, spine.session.machine, models, widths);
@@ -417,6 +316,7 @@ const Spine = struct {
                         .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                         .schedule = if (form_schedule.*) |*built| built else null,
                         .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
+                        .split = if (topology.system.reduced) |*reduced| &reduced.split else null,
                     } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
@@ -449,6 +349,7 @@ const Spine = struct {
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
                 };
+                if (spine.planning != null) return null;
                 const schedule = spine.schedule.?;
                 const lanes: registry.analysis.Lanes = .{
                     .rows = view.lanes,
@@ -482,7 +383,9 @@ const Spine = struct {
             if (status.* == .cancelled) continue;
             assert(status.* == .pending);
             spine.refusals[lane.index()] = why;
-            status.* = if (why == null and spine.converged[lane.index()]) .complete else .failed;
+            // A preview takes every query it plans as solved, so those that need it are planned too.
+            if (spine.planning) |planning| planning.refuse(lane, why);
+            status.* = if (why == null and (spine.converged[lane.index()] or spine.planning != null)) .complete else .failed;
         }
     }
 };
@@ -503,20 +406,35 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// own is reported in `Report.refusals` and does not stop the run.
 /// Asserts that every query names an analysis and a row of its table.
 pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report {
-    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     // The `output` region opens inside `session` and closes here, after its
     // scratch is freed: the session's teardown is the end of its output stage.
-    const ran = try runSession(gpa, arena, io, pool, ledger, session);
+    const ran = try runSession(gpa, arena, io, pool, ledger, session, null);
     const bytes = @as(u64, session.queries.len) * session.circuit.unknown_count * @sizeOf(f64);
     probe.end(ran.published, io, ledger, 0, .from(0), .output, bytes);
     return ran.report;
 }
 
+/// Plans every query of `session` as `run` would and solves none: the same
+/// schedule, symbolic step, features and refusals, at the cost of a run's
+/// set-up. The rows and their model lists live in `arena`. Errors: `run`'s, but
+/// the output layer's. Asserts what `run` asserts.
+pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview {
+    const planning: Planning = try .init(gpa, arena, session.queries.len * (1 + registry.analysis.Prerequisites.max));
+    defer planning.deinit(gpa);
+    var pool = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, @intCast(planning.rows.len));
+    defer ledger.deinit(gpa);
+    _ = try runSession(gpa, arena, io, &pool, &ledger, session, planning);
+    return planning.finish();
+}
+
 // ---- private ----
 
-/// `run` past its validation: every stage of the session, with the
+/// `run` and `preview`: the accuracy options validated, then every stage of the session, with the
 /// `output` region left open for `run` to close once the scratch is freed.
-fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!struct { report: Report, published: probe.Scope } {
+fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session, planning: ?Planning) Error!struct { report: Report, published: probe.Scope } {
+    if (core.accuracy.invalidOption(session.accuracy) != null) return error.InvalidAccuracy;
     const query_count = session.queries.len;
     const n: usize = session.circuit.unknown_count;
     assert(n >= 1);
@@ -536,40 +454,43 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();
+    // The rows' planes live and die together, also when one of them is refused.
+    var planes: std.heap.ArenaAllocator = .init(gpa);
+    defer planes.deinit();
+    const held = planes.allocator();
+    const solo = try held.alloc(exec.Pool, pool.workerCount());
     var spine: Spine = .{
+        .planning = planning,
         .session = session,
         .row_queries = requests.rows.column(.query),
         .io = io,
         .ledger = ledger,
         .gpa = gpa,
         .solutions = try arena.alloc(f64, row_count * n),
-        .converged = try gpa.alloc(bool, row_count),
-        .iterations = try gpa.alloc(u16, row_count),
-        .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
-        .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
-        .steps = try gpa.alloc(registry.analysis.Steps, row_count),
-        .krylov = try gpa.alloc(registry.analysis.Krylov, row_count),
-        .published = try gpa.alloc(?publishing.Published, row_count),
-        .plans = try gpa.alloc(?plan.Plan, row_count),
-        .refusals = try gpa.alloc(?Refusal, row_count),
-        .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
+        .converged = try held.alloc(bool, row_count),
+        .iterations = try held.alloc(u16, row_count),
+        .continuation = try held.alloc(solver.nonlinear.continuation.Record, row_count),
+        .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
+        .steps = try held.alloc(registry.analysis.Steps, row_count),
+        .krylov = try held.alloc(registry.analysis.Krylov, row_count),
+        .published = try held.alloc(?publishing.Published, row_count),
+        .plans = try held.alloc(?plan.Plan, row_count),
+        .refusals = try held.alloc(?Refusal, row_count),
+        .solo = solo[0..0],
     };
     defer spine.deinit(gpa);
     // A row no batch writes (a refused batch's) publishes NaN, never memory nothing wrote.
     @memset(spine.solutions, std.math.nan(f64));
     @memset(spine.converged, false);
     @memset(spine.iterations, 0);
-    @memset(spine.continuation, .{});
-    @memset(spine.waveforms, .{});
-    @memset(spine.steps, .{});
-    @memset(spine.krylov, .{});
+    inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
     spine.schedule = &schedule;
     @memset(spine.published, null);
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
-    for (spine.solo, 0..) |*solo, built| {
-        errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
-        solo.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+    for (solo, 1..) |*one, built| {
+        one.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+        spine.solo = solo[0..built];
     }
     const outcomes = try gpa.alloc(sched.Status, row_count);
     defer gpa.free(outcomes);
@@ -628,7 +549,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
             .data = try arena.dupe(f64, points),
         };
     }
-    try publish(gpa, io, session, report.results);
+    if (planning == null) try publish(gpa, io, session, report.results);
     return .{ .report = report, .published = published };
 }
 
@@ -686,5 +607,6 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 
 test {
     _ = admission;
+    _ = Memory;
     _ = @import("evaluations.zig");
 }

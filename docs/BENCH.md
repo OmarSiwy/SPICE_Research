@@ -1847,8 +1847,8 @@ which path evaluated each transistor; the present one does (VK9).
 
 ## 29. A window of time steps (DECISIONS TW1 to TW10)
 
-Commit 570b900, on GitHub's runners; `research/window/counts.sh` and
-`kill_line.py`; the whole output is `research/window/logs/github-2026-12-22.txt`.
+Commit e5fc98c, on GitHub's runners; `research/window/counts.sh`, `added.py`,
+`method.py`; the whole output is `research/window/logs/github-2026-12-22-b.txt`.
 **The kill line, 16 real cores, has not been run**: `research/window/real_cores.sh`
 runs it in one command.
 
@@ -1858,33 +1858,75 @@ steps equal the loop's in all 12 cases at every width, and the answers on 2,
 
 | Case | Steps; rejected | Loop: iterations | W = 4 | W = 8 | W = 16 | `win.cpp`: rounds |
 |---|---|---|---|---|---|---|
-| `ring_100` | 213; 0 | 507 | 142; 566 | 92; 729 | 57; 885 | 142, 74, 41 |
-| `logic_100` | 419; 1 | 1,110 | 338; 1,345 | 209; 1,663 | 132; 2,079 | 322, 184, 121 |
-| `sram_100` | 140; 3 | 352 | 111; 438 | 70; 535 | 46; 654 | 102, 65, 44 |
-| `sampler_100` | 258; 0 | 625 | 177; 707 | 106; 837 | 69; 1,075 | 173, 100, 63 |
-| `ring_1k` | 213; 0 | 509 | 143; 570 | 92; 729 | 57; 885 | not run |
-| `logic_1k` | 416; 5 | 1,180 | 382; 1,524 | 246; 1,958 | 166; 2,605 | not run |
-| `sram_1k` | 141; 3 | 346 | 110; 437 | 68; 523 | 46; 667 | not run |
-| `sampler_1k` | 258; 0 | 662 | 184; 733 | 109; 862 | 71; 1,125 | not run |
-| `tran_chain_10k` | 231; 0 | 589 | 160; 638 | 103; 812 | 64; 995 | not run |
-| `logic_10k` | 101; 0 | 286 | 101; 395 | 64; 480 | 38; 570 | not run |
-| `sram_10k` | 141; 3 | 341 | 102; 404 | 65; 490 | 45; 637 | not run |
-| `ring_10k` | 113; 0 | 271 | 75; 298 | 48; 378 | 31; 459 | not run |
+| `ring_100` | 213; 0 | 507 | 142; 566 | 74; 589 | 43; 663 | 142, 74, 41 |
+| `logic_100` | 419; 1 | 1,110 | 322; 1,286 | 194; 1,545 | 117; 1,857 | 322, 184, 121 |
+| `sram_100` | 140; 3 | 352 | 104; 416 | 65; 499 | 42; 587 | 102, 65, 44 |
+| `sampler_100` | 258; 0 | 625 | 173; 690 | 102; 803 | 62; 974 | 173, 100, 63 |
+| `ring_1k` | 213; 0 | 509 | 142; 566 | 74; 589 | 43; 663 | not run |
+| `logic_1k` | 416; 5 | 1,180 | 371; 1,480 | 234; 1,861 | 150; 2,342 | not run |
+| `sram_1k` | 141; 3 | 346 | 106; 421 | 65; 498 | 42; 598 | not run |
+| `sampler_1k` | 258; 0 | 662 | 180; 717 | 103; 814 | 68; 1,069 | not run |
+| `tran_chain_10k` | 231; 0 | 589 | 159; 634 | 85; 672 | 47; 725 | not run |
+| `logic_10k` | 101; 0 | 286 | 98; 388 | 61; 471 | 38; 564 | not run |
+| `sram_10k` | 141; 3 | 341 | 101; 400 | 62; 472 | 41; 586 | not run |
+| `ring_10k` | 113; 0 | 271 | 75; 298 | 43; 339 | 24; 362 | not run |
 
-At W = 16 the loop's iterations are 7.1 to 9.3 times the window's rounds, for 1.69
-to 2.21 times the evaluations: the ceiling of any gain. Against
-`win.cpp` the rounds are ring +0, +24, +39%, logic +5, +14, +9%, sram +9, +8, +5%, sampler +2, +6, +10%.
-Part is the rule that only ngspice's verdict shortens a step; the ring, which
-rejects none, is not explained.
+At W = 16 the loop's iterations are 7.5 to 12.5 times the window's rounds, for
+1.23 to 1.98 times the evaluations: the ceiling of any gain. Commit 570b900 took
+24 to 39% more rounds on the ring than `win.cpp`: a step that joined the
+window seeded its limiting from the last published point and not from the
+step before it (TW5).
 
-**Accuracy.** The published point stands within a hundredth of the loop's
-added error on the driven chain at W = 2 to 16 (a test: 540 uV with ngspice's
-point in its place, the limit 5.3 uV). Against ngspice's fine run
-(`reference.py`) the worst error is the loop's within 0.1 mV in all 12 cases
-at W = 4, 8 and 16. That second measure is mostly the grid's own error. The
-added error of the campaign's 13 cases has not been measured in the core.
+**Added error**, the distance from the same grid solved to convergence, on
+the testbed's 21 fast cases, `gain` and `attack` included, at W = 4, 8 and 16.
+The line allows the larger of ngspice's own distance and 1% of its total
+error, and the loop's steps. At 160a1b9 it **failed on 1 of 63**: `logic_100_rc`
+at W = 4 accepted 418 steps for 419, its error 0.0016 of the limit. The cause
+was the bound of the next step, read from the charges before the last update
+(TW10). At e5fc98c, which reads them after it, 63 of 63 pass, the worst at
+0.0016 of the limit: 1.3 uV on `logic_100_t50`.
 
-**Indicative, shared machine.** W = 4 on 4 threads of 2 cores, loop, window
+**The window against the loop, both publishing the updated point** (line (a) of
+`method.py`: equal steps, each as long to 1e-6 of itself): **fails**, on 21 of
+63 at 10797ad, up to half a step apart, the same cause; on 6 of 63 at
+e5fc98c, 7.6e-6 at most, all counts equal, on `logic_100_t50` and `logic_100_rc`.
+What is left there is where Newton stops, and not another method: with Newton's
+tolerances tighter and the truncation rule as it was, the longest step off is
+
+| Case | as ngspice | 1/100 | 1/1,000 | 1/10,000 | the loop in another elimination order, 1/10,000 |
+|---|---|---|---|---|---|
+| `logic_100_t50`, worst of W = 4, 8, 16 | 7.6e-6 | 2.6e-9 | 3.6e-10 | 3.3e-9 | 2.9e-9 |
+| `logic_100_rc` | 5.8e-6 | 1.1e-6 | 2.9e-9 | 2.7e-9 | 6.4e-11 |
+
+It shows most in a step that ends on a breakpoint, which takes what the steps
+before it left. Three lines were written on the way and none was met whole:
+`leftover.py` (1e-6 at 1/100; over on `logic_100_rc` at W = 8 and 16),
+`rounding.py` (within 3 times the loop's own rounding at 1/100; over on 5 of 6, so it is
+not rounding) and `tighter.py` (1e-8 at 1/10,000, met on all six, and at
+1/100,000, where doubles do not reach: there the loop in another order is 0.87 of a step
+off itself, and `logic_100_rc` does not finish).
+
+**The updated point in the loop, against ngspice's point** (line (b): total
+error against the reference at most 1.005 times): **fails on 9 of 21**.
+
+| Case | At its points: worst; rms | Along its lines: worst; rms |
+|---|---|---|
+| `latch` | 1.087; 1.086 | 1.087; 1.085 |
+| `sleeper` | 1.050; 1.050 | 1.021; 1.029 |
+| `crowd` | 1.028; 1.017 | 1.001; 1.013 |
+| `snap` | 0.997; 0.874 | 1.028; 0.982 |
+| `tran_post_200`, shuffled too | 1.003; 1.011 | 1.001; 1.011 |
+| `logic_100` | 1.000; 1.008 | 1.000; 1.007 |
+| `tran_chain_100` | 1.003; 1.006 | 1.002; 1.008 |
+| `ring_100` | 1.006; 0.894 | 1.001; 0.921 |
+
+On all of them but `logic_100` the two take the same grid to the last bit, so
+nothing harmed it: the published values alone differ, by 38 (`tran_post_200`) to 2,460 uV
+(`ring_100`), and a window's updated ones solve that grid to under 1 uV. Where the ratio is over
+1, ngspice's leftover had cancelled part of the grid's own error; `latch`'s is
+543 uV of some 6,200. On the other 12 the ratios run from 0.976 to 1.004.
+
+**Indicative, shared machine, at 570b900**, whose windows took more rounds than the table above. W = 4 on 4 threads of 2 cores, loop, window
 and ngspice (one thread; that build has no OpenMP) interleaved in one job,
 three jobs, two on an Intel 6975P-C and one on an EPYC 7763; ratios of
 medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
@@ -1907,3 +1949,175 @@ medians of 5 turns (2 at 10,000 transistors), least to most of the three jobs:
 At 10,000 transistors the gain is smallest, because the loop's own threads
 work there: it evaluates in chunks, and up to 1,000 transistors four threads
 gain it nothing. This says nothing yet about 16 cores.
+
+## 30. A session's memory kept between its runs (DECISIONS KM1 to KM4)
+
+Commit c06bad9; `research/window/memory.py`, whose line was committed before
+the code. Six equal transients in one process, glibc's defaults, one worker;
+two workers read alike.
+
+| Circuit | Faults a run on GitHub: system's memory | kept | Calls to the system a run | kept |
+|---|---|---|---|---|
+| `chain` | 132, then 25 to 45 | 180, then 0 | 194 | 1, then 0 |
+| `wired` | 238, then 105 to 136 | 304, then 0 | 194 | 2, then 0 |
+| `mesh` | 320, then 138 to 183 | 364, then 0 | 226 | 3, then 0 |
+| `sram` | 226, then 84 to 96 | 256, then 0 | 147 | 2, then 0 |
+| `ring` | 47, then 0 to 3 | 51, then 0 | 164 | 1, then 0 |
+| `ripple` | 36, then 0 or 1 | 42, then 0 | 132 | 1, then 0 |
+
+The answers are the same bytes. Kept memory reads 0 and 0 from the second run
+on in every analysis the hot-path gate runs, there and on the reference
+machine, and the gate now asks for that. The first run faults 9 to 36% more:
+pieces are powers of two and long ones start on a page.
+
+**Where the system's faults come from** (`undone_arena.sh`, the program of
+10aa28e, a runner): glibc gives the top of its heap back when a run frees it.
+With trimming off they fall to between 0 and 24 after the second run. The
+transient's one arena made them more, as guessed: a plane an allocation
+again gives `mesh` 130 for 183, `sram` 60 for 87, `wired` 73 to 103 for 106 to 136, `chain`
+40 for 49.
+
+**Time, kept over fresh**, one worker on the reference machine, alone, each
+process its third run, medians over the turns (the line allows 1.02):
+
+| Case | Ratio (least; most) | Case | Ratio (least; most) |
+|---|---|---|---|
+| `ring_100` | 0.996 (0.69; 1.68) | `sram_1k` | 1.001 (0.71; 1.91) |
+| `logic_100` | 1.007 (0.51; 1.40) | `sampler_1k` | 1.010 (0.68; 1.43) |
+| `sram_100` | 1.004 (0.63; 2.16) | `tran_chain_10k` | 0.997 (0.98; 1.09) |
+| `sampler_100` | 1.000 (0.68; 1.46) | `logic_10k` | 0.872 (0.74; 1.06) |
+| `ring_1k` | 0.999 (0.74; 1.29) | `sram_10k` | 1.012 (0.97; 1.03) |
+| `logic_1k` | 1.000 (0.66; 1.99) | `ring_10k` | 1.013 (1.00; 1.15) |
+
+41, 21 and 5 turns by size. A first run of 9 turns on the four smallest read 1.021 on
+`sram_100`, over the line, with 0.81 to 1.40 between turns, and was repeated
+for that spread. The single turns still scatter by more than a fifth, so
+this says "no slower" and no more: no gain is claimed, `logic_10k`'s included.
+
+## 31. How long a run was told against how long it took (DECISIONS FC1 to FC13)
+
+`research/forecast/accept.py`, the 32 cases of `research/vs-ngspice`, on the
+2-thread Xeon host, each run alone on it (`timed.sh`: ALONE); the program
+compiled on GitHub from the commit named. The line was committed before the
+first of them. Each case is told with no run of its own circuit family in the
+log. Records and the last table: `research/forecast/logs/`.
+
+| Commit; turns a case | Inside the range (line 90%) | Median width, high over low (4) | Widest (10) | Middle within 1.5x (70%) | Pick the faster, or within 5% (90%) |
+|---|---|---|---|---|---|
+| 0a7d1af; 3 | 29 of 32 | **5.1** | 5.9 | 24 | 29 |
+| ddeb40c, the prices of FC13; 3 | **28** | 3.9 | 6.2 | 29 | **25** |
+| ddeb40c again; 7 | **27** | 3.8 | 5.5 | 29 | **26** |
+| f951db1, a band on the set-up; 7 | 29 | 2.6 | 7.1 | 27 | 32 |
+
+Bold is under the line. **The last run passes all five, "inside" by one case;
+the two before it failed two.** One program gave 28 and 27 in two runs, so one case is
+within what this host does by itself: with nothing else of ours running, every case's
+seven turns spread over a fifth, and in 25 of the 32 the middle half does too.
+A quiet machine has to settle it. The cases were seen while the prices were
+corrected; no circuit outside them has been told yet.
+
+Outside in the last run: `sram_10k` (1.39 of its middle), `op_mesh_1k` (0.57: the
+torn solver's 2g + 4 passes are a ceiling) and `ac_amp_100` (0.67). `logic_10k`
+is inside at 0.55: its factor's pairs are priced at width 1 (request 49).
+On a first day, with no run logged, 31 of 32 lie inside and the median width is 5.1.
+Not tested at all: a card (none here), a window (a model), more than two
+threads, circuits whose print step does not hold their steps, the borrowed
+calibration on another machine. The memory told is a floor, 0.01 to 0.86 of the peak held.
+
+## 32. The matrix without the nodes ideal sources fix (DECISIONS AS1)
+
+**Kill line, written before the first timing.** One worker, medians of runs
+that alternate `unknowns=whole` with the default: the assemble region at most
+0.70 of the whole matrix's on `tran_chain_1k` and at most 0.80 on
+`logic_10k`; no case's whole run more than 2% slower. Any difference in
+accepted steps, rejected steps or iterations on the testbed's cases kills it,
+and so does an answer that moves by more than the added-error limit (the
+larger of ngspice's own distance and 1% of its total error, gain and attack
+included). The campaign's loop gave 0.29 to 0.34 on the chain and 0.53 to
+0.56 on `logic_10k`, but it dropped the held rows; the core pulls them for
+the source currents, so less is expected.
+
+**Verdict: met.** Commit 7d9fd1b, programs compiled on GitHub for this
+processor (`program.sh`), one worker, alone on the machine
+(`research/assembly/runs.py times`: 61, 31 and 11 turns; load 1.0 to 1.4).
+The clock of this host moves by up to a factor of two, so the figure is the
+median over turns of one turn's ratio, default over `unknowns=whole`; the
+ratio of the least times beside it. `mesh_100` keeps the whole matrix and so
+shows the noise.
+
+| Case | Assemble | of the least | Factor | Solve | Whole run | of the least | Factor operations |
+|---|---|---|---|---|---|---|---|
+| `tran_chain_100` | 0.66 | 0.66 | 0.72 | 1.04 | 0.94 | 0.94 | |
+| `tran_chain_1k` | **0.64** | 0.63 | 0.68 | 1.06 | 0.94 | 0.94 | 0.55 |
+| `tran_chain_10k` | 0.59 | 0.64 | 0.67 | 1.01 | 0.91 | 0.94 | 0.48 |
+| `tran_post_200` | 0.88 | 0.88 | 0.92 | 1.11 | 0.96 | 0.96 | 0.82 |
+| `tran_post_2k` | 0.91 | 0.89 | 0.93 | 1.21 | 0.97 | 0.98 | 0.84 |
+| `ring_1k` | 0.64 | 0.63 | 0.66 | 1.01 | 0.93 | 0.93 | 0.48 |
+| `sampler_1k` | 0.71 | 0.72 | 0.58 | 0.92 | 0.94 | 0.93 | 0.42 |
+| `logic_1k` | 0.78 | 0.79 | 0.96 | 1.01 | 0.94 | 0.97 | 0.90 |
+| `logic_10k` | **0.71** | 0.78 | 0.93 | 0.95 | 0.88 | 0.95 | 0.96 |
+| `sram_1k` | 0.81 | 0.82 | 0.76 | 1.06 | 1.00 | 0.99 | 0.85 |
+| `sram_10k` | 0.86 | 0.81 | 1.25 | 1.18 | 1.00 | 0.98 | 1.00 |
+| `opamp_open` | 0.79 | 0.80 | 0.54 | 1.05 | 0.96 | 0.96 | |
+| `mesh_100` (whole both times) | 1.01 | 1.01 | 1.01 | 1.00 | 1.00 | 0.99 | |
+
+The repeats of the 10,000-transistor cases spread by more than a fifth, in
+this run and in the two before it: their ratios are good to about 0.1, and
+`sram_10k`'s factor does the same operations in both runs, so its 1.25 is not
+a finding. `logic_10k`'s assembly read 0.58, 0.63 and 0.71 in the three.
+The solve pays for the held rows apart from the factor, and for a copy of the
+vector in and out: 0.2 ms a run of 38 on `tran_post_200` and 5 of 404
+on `tran_post_2k`. An inner numbering that reads the caller's vector in place
+would save the copy; it was not built.
+
+**The first version failed the line.** Its pull visited every remaining slot
+through its own list of terms, also those no device stamps: 1.75 times the
+whole matrix's assembly on `tran_post_200`, where wires are 83% of the slots it visits,
+and a whole run 14% slower. The slots without terms are now copied in
+stretches, and so is the vector.
+
+**The assembly alone**, random staged values, median ns of 201 rounds
+(`assembly-driver rounds=201`), one lane and eight; "columns" pulls the held
+columns too, as a step does whose sources all move:
+
+| Case | Ratio, 1 lane | with columns | Ratio, 8 lanes |
+|---|---|---|---|
+| `tran_chain_1k` | 0.64 | 1.04 | 0.60 |
+| `tran_post_200` | 0.89 | 1.06 | 0.86 |
+| `logic_1k` | 0.75 | 0.97 | 0.70 |
+| `logic_10k` | 0.78 | 1.04 | 0.67 |
+| `sram_1k` | 0.81 | 1.03 | 0.68 |
+| `sram_10k` | 0.81 | 1.00 | 0.70 |
+
+**Counts and answers.** 40 cases of the testbed, gain and attack included,
+nine of them on GitHub (`runs.py counts`; commits 87c3437 and 241da11, before
+the stretches, which `tests/assemble.zig` holds to the same bits; raw output in
+`research/assembly/logs/`): accepted and rejected steps,
+iterations and rungs equal in every one. With `unknowns=whole` the bits are
+those of `main` in all 31 cases compared. The default moves the watched nodes by at most
+9.1e-11 V (`logic_100`), then 2.4e-11 (`logic_100_rc`) and 4.9e-12
+(`logic_100_t50`), and under 1e-13 on most; the gain cases by 0, 0 and 1.5e-12 V. ngspice's own
+added error is 8.3e-4 V on `logic_100` and 1.0e-5 V on `opamp_open`, so the
+share of the limit used is under a millionth. `mesh_100`, `mesh_600` and the two `op_mesh_1k`
+keep the whole matrix, because N2 may tear their supply mesh.
+
+**The long sums.** The longest list was the supply's diagonal: 13,000 terms
+on `tran_chain_1k`, 115,132 on `logic_10k`, 42% and 31% of the
+matrix's terms. It lies in a held column and is read only while its source moves.
+What is left is the supply's own row of the residual, its current: all the
+held rows together hold 3,502 terms on `tran_chain_1k`, 32,662 on `logic_10k`
+(44% of the residual's terms), summed one after another. A sum in eight parts
+would take an eighth of the additions' latency; its rounding error is bounded
+by (n / 8 + 3) units in the last place of the sum of magnitudes, against n - 1
+now, so it is the more accurate one, but it changes the bits of a published
+current. Proposed, not made.
+
+**On a card, priced and not run.** A work item a slot: the pull ends with its
+longest list. An addition waits for the one before it, about 4 cycles at 1.7 GHz
+(assumed), so `logic_10k`'s 115,132 terms take at least 270 us where the
+testbed's price of a kernel over its 36,761 slots is about 40 us and a launch
+7.5. Without the held columns the longest list of the matrix is 49 terms and the
+kernel is bound by its slots; the supply's row of the residual, at most
+32,662 terms, still takes up to 77 us and wants a segmented sum of its own,
+another launch or the eight parts above. The elimination is worth more there
+than here: about 230 us of 280 an assembly.

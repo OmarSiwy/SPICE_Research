@@ -26,7 +26,7 @@ IDEA(replay, "r5t-R1") {
             for (int k = 0; k < 4; k++) move = std::max(move, std::fabs(point[k] - at[k]));
             // The charges have a kink at Vds = 0, where every resting transistor sits.
             const bool crossed = (point[0] >= point[2]) != (at[0] >= at[2]);
-            if (!limited && !crossed && move <= threshold) { std::copy(point.begin(), point.end(), device.point); continue; }
+            if (!limited && !crossed && !lane.full_next && move <= threshold) { std::copy(point.begin(), point.end(), device.point); continue; }
             awake.push_back(i);
             points.push_back(point);
         }

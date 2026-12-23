@@ -9,7 +9,7 @@ ENGINE = $(patsubst engine/%.cpp,$(BUILD)/%.o,$(wildcard engine/*.cpp))
 IDEAS = $(patsubst ideas/%.cpp,$(BUILD)/idea_%.o,$(wildcard ideas/*.cpp))
 
 $(BUILD)/testbed: $(ENGINE) $(IDEAS) $(MODEL)/libmodel.so
-	g++ -fopenmp -o $@ $(ENGINE) $(IDEAS) $(KLU) $(MODEL)/libmodel.so -Wl,-rpath,$(MODEL) -lm
+	g++ -fopenmp -o $@ $(ENGINE) $(IDEAS) $(KLU) $(MODEL)/libmodel.so -Wl,-rpath,$(MODEL) -lm -ldl
 $(BUILD)/%.o: engine/%.cpp $(wildcard engine/*.hpp) | $(BUILD)
 	g++ $(FLAGS) -c $< -o $@
 $(BUILD)/idea_%.o: ideas/%.cpp $(wildcard engine/*.hpp) | $(BUILD)

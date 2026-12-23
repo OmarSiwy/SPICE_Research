@@ -1,0 +1,167 @@
+run paths-cap-2 for c-paths 0c98ffa at 21:33:48 | in_progress 
+--- job data: success
+--- job 5: in_progress
+--- job 3: success
+=== command: python3 ../campaign/paths/tally.py tran_post_2k 16,24,32 gmres apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_post_2k     16 gmres                              231   0     37     584    171      0    208  7.05e-08 1.24e-09  2.1e-13    0  0.0e+00
+tran_post_2k     16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     37     583     37    154    104  2.52e-07 3.82e-09  2.1e-13    3  1.0e-01  worst round 7, capped 0, given up 0
+tran_post_2k     16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     37     578     41    199    109  3.47e-09 6.41e-11  2.1e-13    2  8.0e-03  worst round 9, capped 0, given up 0
+tran_post_2k     24 gmres                              231   0     28     647    126      0    154  1.00e-07 1.89e-09  2.1e-13    0  0.0e+00
+tran_post_2k     24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     28     647     23    101     74  1.16e-07 1.62e-09  2.1e-13    2  5.4e-02  worst round 5, capped 0, given up 0
+tran_post_2k     24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     28     647     32    144     83  1.69e-08 2.69e-10  2.1e-13    2  3.4e-03  worst round 7, capped 0, given up 0
+tran_post_2k     32 gmres                              231   0     22     659    104      0    126  1.95e-07 2.96e-09  2.1e-13    0  0.0e+00
+tran_post_2k     32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     22     654     20     82     60  2.00e-07 2.97e-09  2.1e-13    2  2.0e-01  worst round 5, capped 0, given up 0
+tran_post_2k     32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     22     654     27    115     67  3.99e-09 5.13e-11  2.1e-13    2  1.3e-02  worst round 7, capped 0, given up 0
+=== exit 0
+--- job 6: success
+=== command: python3 ../campaign/evaluations/own.py make u_logic_10k u_sram_10k u_ring_10k > /tmp/m.txt 2>&1; tail -3 /tmp/m.txt; python3 ../campaign/evaluations/own.py --full --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=6 --set passes=1 --set cap=24 --set stop=1e-2 --only u_logic_10k u_sram_10k u_ring_10k
+u_sram_10k .fine {'cap_ps': 0.25, 'vntol': 1e-10, 'abstol': 1e-12, 'points': 1965, 'open_uV': [11.7471, 0.1297], 'ngspice_mV': {'at its points': [17.49462, 0.38136], 'along lines': [72.4848, 0.67587]}, 'share_open': 0.000671, 'sure': True}
+u_ring_10k .ngspice {'tran': {'steps': 111, 'rejected': 0, 'iterations': 308}}
+u_ring_10k .fine {'cap_ps': 0.25, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 1574, 'open_uV': [9.2821, 0.1668], 'ngspice_mV': {'at its points': [10.83586, 0.91905], 'along lines': [16.62817, 1.00758]}, 'share_open': 0.000857, 'sure': True}
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 16, 32 cores, card
+  u_logic_10k             102        2      294      294  3065244        0      294 |
+                          102        2       53     1567 16337542        0     1567 |  1.00x |  3.59   0.72  3.59  7.73 12.79
+  u_sram_10k              149        6      353      353  3559652        0      353 |
+                          149        6       35     1038 10467192        0     1038 |  1.00x |  0.76   0.36  0.76  1.32  1.78
+  u_ring_10k              111        0      308      308  3210592        0      308 |
+                          111        0       15      429  4471896        0      429 |  1.00x |  1.16   0.72  1.16  1.77  2.29
+  unseen, mean                                                                      |        |  1.47   0.57  1.47  2.62  3.73
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  u_logic_10k            grid kept   1.2e-04 1.8e-07, 1.4e-06 1.5e-09 |   0.00 
+  u_sram_10k             grid kept   9.0e-05 1.2e-07, 1.9e-06 3.5e-09 |   0.00 
+  u_ring_10k             grid kept   9.2e-05 5.6e-09, 5.0e-06 2.4e-10 |   0.00 
+  class: no worse on these cases; nearest its limit on u_logic_10k, 0.00 of it; not a class yet: the compulsory groups gain and attack were not run
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.full.json
+=== exit 0
+--- job 4: success
+=== command: python3 run.py --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=6 --set passes=1 --set cap=24 --set stop=1e-2
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 16, 32 cores, card
+  tran_chain_100          231        0      589      589    58900        0      589 |
+                          231        0       27      808    80800        0      808 |  1.01x |  1.84   0.72  1.84  3.82 15.33
+  tran_post_200           231        0      476      476    95200        0      476 |
+                          231        0       22      654   130800        0      654 |  1.01x |  2.10   0.78  2.10  4.10  5.53
+  ring_100                213        0      507      507    46644        0      507 |
+                          213        0       25      746    68632        0      746 |  1.01x |  1.89   0.68  1.89  3.98 14.48
+  logic_100               419        1     1110     1110   108780        0     1110 |
+                          419        1       90     2778   272244        0     2778 |  1.01x |  1.13   0.40  1.13  2.52  8.34
+  sram_100                140        3      352      352    32384        0      352 |
+                          140        3       37     1047    96324        0     1047 |  1.00x |  1.05   0.34  1.05  2.32  6.83
+  sampler_100             258        0      625      625    65000        0      625 |
+                          258        0       43     1267   131768        0     1267 |  1.00x |  1.42   0.50  1.42  3.03  9.70
+  logic_100_t50           337        5      928      928    90944        0      928 |
+                          337        5       89     2674   262052        0     2674 |  1.00x |  1.00   0.35  1.00  2.25  7.12
+  sampler_100_t50         125        2      368      368    38272        0      368 |
+                          125        2       55     1627   169208        0     1627 |  1.00x |  0.66   0.23  0.66  1.56  4.47
+  logic_100_rc            419        0     1114     1114   109172        0     1114 |
+                          419        0       84     2607   255486        0     2607 |  1.00x |  1.31   0.44  1.31  3.06  7.97
+  mesh_100                119        0      267      267    34176        0      267 |
+                          119        0       14      390    49920        0      390 |  1.00x | 12.01   2.03 12.01 24.42 17.24
+  tran_post_200_shuffled      231        0      476      476    95200        0      476 |
+                          231        0       22      654   130800        0      654 |  1.01x |  2.10   0.78  2.10  4.10  5.53
+  logic_1k                416        5     1180     1180  1234280        0     1180 |
+                          416        5      113     3513  3674598        0     3513 |  1.00x |  1.16   0.38  1.16  2.28  4.46
+  pulse_train             463       65     1576     1576     3152        0     1576 |
+                          463       65      511    15713    31426        0    15713 |  1.00x |  0.61   0.10  0.61  2.53  2.50
+  opamp_loop              419        0      847      847     5929        0      847 |
+                          419        0       38     1173     8211        0     1173 |  1.00x |  3.43   0.72  3.43  7.04 17.79
+  opamp_open              419        0      853      853     5971        0      853 |
+                          419        0       43     1320     9240        0     1320 |  0.99x |  3.09   0.64  3.09  6.75 15.86
+  chain_analog            419        0      911      911    14576        0      911 |
+                          419        0       52     1601    25616        0     1601 |  1.00x |  2.71   0.56  2.71  6.15 13.89
+  sleeper                 543        0     1150     1150    18400        0     1150 |
+                          543        0       49     1521    24336        0     1521 |  1.05x |  3.48   0.75  3.48  7.01 18.58
+  latch                   413        0      828      828     9936        0      828 |
+                          413        0       37     1131    13572        0     1131 |  1.09x |  2.97   0.63  2.97  6.01 15.58
+  crossing                511        0     1043     1043     6258        0     1043 |
+                          511        0       47     1479     8874        0     1479 |  1.00x |  3.16   0.70  3.16  6.76 17.36
+  snap                    172        0      406      406     4872        0      406 |
+                          172        0       22      639     7668        0      639 |  1.00x |  3.03   0.61  3.03  6.59 14.55
+  crowd                   343        0      920      920   772800        0      920 |
+                          343        0       40     1225  1029000        0     1225 |  1.03x |  1.19   0.74  1.19  1.99  7.71
+  quiet, mean                                                                       |        |  1.96   0.75  1.96  3.96  9.21
+  busy, mean                                                                        |        |  1.33   0.46  1.33  2.90  9.46
+  truncation, mean                                                                  |        |  0.81   0.28  0.81  1.87  5.64
+  linear, mean                                                                      |        |  3.97   0.94  3.97  8.64 11.72
+  shuffled, mean                                                                    |        |  2.10   0.78  2.10  4.10  5.53
+  large, mean                                                                       |        |  1.16   0.38  1.16  2.28  4.46
+  edges, mean                                                                       |        |  0.61   0.10  0.61  2.53  2.50
+  gain, mean                                                                        |        |  3.06   0.64  3.06  6.64 15.77
+  attack, mean                                                                      |        |  2.59   0.68  2.59  5.18 14.13
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  tran_chain_100         grid kept   1.4e-03 5.2e-08, 1.0e-04 4.2e-09 |   0.00 
+  tran_post_200          grid kept   3.8e-05 2.0e-07, 2.2e-06 9.4e-09 |   0.01 
+  ring_100               grid kept   2.5e-03 4.8e-08, 2.4e-04 3.4e-09 |   0.00 
+  logic_100              grid kept   8.3e-04 3.0e-07, 2.2e-05 2.3e-08 |   0.00 
+  sram_100               grid kept   1.6e-04 2.4e-09, 8.4e-06 1.6e-10 |   0.00 
+  sampler_100            grid kept   1.6e-04 3.0e-07, 9.7e-06 2.3e-08 |   0.00 
+  logic_100_t50          grid kept   6.4e-04 1.1e-06, 2.1e-05 3.3e-08 |   0.00 
+  sampler_100_t50        grid kept   1.2e-04 3.6e-07, 1.1e-05 2.3e-08 |   0.00 
+  logic_100_rc           grid kept   8.3e-04 4.1e-07, 2.1e-05 3.5e-08 |   0.00 
+  mesh_100               grid kept   1.5e-04 2.1e-06, 3.0e-05 1.1e-07 |   0.01 
+  tran_post_200_shuffled grid kept   3.8e-05 2.0e-07, 2.2e-06 9.4e-09 |   0.01 
+  logic_1k               grid kept   8.7e-04 3.6e-07, 5.7e-06 3.5e-09 |   0.00 
+  pulse_train            grid kept   1.1e-04 1.3e-06, 1.4e-05 4.1e-08 |   0.01 
+  opamp_loop             grid kept   6.2e-06 1.6e-07, 1.7e-06 1.9e-08 |   0.03 
+  opamp_open             grid kept   1.0e-05 2.1e-07, 5.7e-07 4.6e-08 |   0.08 
+  chain_analog           grid kept   1.1e-03 1.5e-05, 3.5e-05 4.6e-07 |   0.01 
+  sleeper                grid kept   4.5e-04 1.4e-07, 2.8e-05 6.4e-09 |   0.00 
+  latch                  grid kept   5.4e-04 1.4e-07, 5.9e-05 1.3e-08 |   0.00 
+  crossing               grid kept   7.7e-05 1.2e-07, 6.3e-06 1.9e-09 |   0.00 
+  snap                   grid kept   2.4e-03 8.2e-07, 3.5e-04 9.7e-08 |   0.00 
+  crowd                  grid kept   2.3e-04 7.4e-10, 6.4e-06 1.8e-11 |   0.00 
+  class: no worse on these cases; nearest its limit on opamp_open, 0.08 of it
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.fast.json
+=== exit 0
+--- job 2: success
+=== command: for c in sram_10k ring_10k; do python3 ../campaign/paths/tally.py $c 16,24,32 gmres apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3; done
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sram_10k         16 gmres                              141   3     39     570    225      0    264  4.98e-08 7.98e-10  4.8e-05    0  0.0e+00
+sram_10k         16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   141   3     40     585     49    214    122  3.05e-08 4.61e-10  5.3e-05    4  2.4e-01  worst round 8, capped 0, given up 0
+sram_10k         16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   141   3     40     571     66    250    138  1.90e-09 3.17e-11  5.2e-05    6  6.8e-03  worst round 9, capped 0, given up 0
+sram_10k         24 gmres                              141   3     33     676    191      0    224  2.01e-08 7.61e-10  0.00014    0  0.0e+00
+sram_10k         24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   141   3     33     675     31    173     92  2.74e-08 4.94e-10  4.7e-05    1  2.6e-02  worst round 7, capped 0, given up 0
+sram_10k         24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   141   3     32     651     48    197    106  1.72e-09 4.53e-11  5.6e-05    3  4.4e-03  worst round 9, capped 0, given up 0
+sram_10k         32 gmres                              141   3     30     797    172      0    202  4.60e-08 1.24e-09  7.3e-05    0  0.0e+00
+sram_10k         32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   141   3     30     798     33    158     88  1.33e-08 2.05e-10  6.9e-05    2  8.2e-02  worst round 8, capped 0, given up 0
+sram_10k         32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   141   3     30     796     49    181    103  1.41e-09 3.35e-11  5.4e-05    4  8.1e-03  worst round 9, capped 0, given up 0
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+ring_10k         16 gmres                              113   0     23     350    199      0    222  9.43e-08 5.05e-09        0    0  0.0e+00
+ring_10k         16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   113   0     23     345     35    162     77  1.79e-08 1.31e-09        0    2  2.8e-02  worst round 9, capped 0, given up 0
+ring_10k         16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   113   0     23     345     44    206     86  1.44e-08 8.81e-10        0    2  7.3e-03  worst round 12, capped 0, given up 0
+ring_10k         24 gmres                              113   0     17     362    146      0    163  1.33e-07 1.49e-08        0    0  0.0e+00
+ring_10k         24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   113   0     16     361     35    105     63  1.33e-07 9.21e-09        0    3  3.5e-02  worst round 10, capped 0, given up 0
+ring_10k         24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   113   0     17     362     43    129     73  1.86e-08 4.67e-10        0    3  7.6e-03  worst round 11, capped 0, given up 0
+ring_10k         32 gmres                              113   0     14     397    125      0    139  1.11e-07 8.18e-09        0    0  0.0e+00
+ring_10k         32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   113   0     14     396     38     94     62  4.81e-08 3.37e-09        0    3  5.0e-02  worst round 11, capped 0, given up 0
+ring_10k         32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   113   0     14     389     34    131     59  1.20e-08 7.04e-10        0    1  3.8e-03  worst round 13, capped 0, given up 0
+=== exit 0
+--- job 1: success
+=== command: for c in logic_10k tran_chain_10k; do python3 ../campaign/paths/tally.py $c 16,24,32 gmres apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3; done
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_10k        16 gmres                              101   0     36     522    277      0    313  3.45e-07 2.19e-09  1.3e-05    0  0.0e+00   23.8  32.8
+logic_10k        16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   101   0     36     522     40    256    107  3.39e-07 1.78e-09  1.3e-05    0  8.3e-03  worst round 9, capped 0, given up 0   16.7  23.6
+logic_10k        16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   101   0     36     522     60    315    126  3.39e-07 1.79e-09  1.3e-05    2  4.7e-03  worst round 12, capped 0, given up 0   18.6  26.0
+logic_10k        24 gmres                              101   0     27     574    208      0    235  4.57e-07 1.72e-09  1.3e-05    0  0.0e+00   21.6  31.0
+logic_10k        24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   101   0     27     574     36    182     85  4.51e-07 1.37e-09  1.3e-05    1  1.2e-02  worst round 9, capped 0, given up 0   15.5  22.6
+logic_10k        24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   101   0     27     574     41    237     91  4.44e-07 1.30e-09  1.3e-05    0  8.0e-04  worst round 11, capped 0, given up 0   17.1  24.7
+logic_10k        32 gmres                              101   0     23     649    175      0    198  7.85e-07 5.14e-09  1.3e-05    0  0.0e+00   21.5  31.8
+logic_10k        32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   101   0     23     649     33    155     75  8.05e-07 5.25e-09  1.3e-05    1  1.0e-02  worst round 9, capped 0, given up 0   15.9  23.7
+logic_10k        32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   101   0     23     649     42    188     84  7.91e-07 5.10e-09  1.3e-05    1  1.3e-03  worst round 12, capped 0, given up 0   17.3  25.6
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+tran_chain_10k   16 gmres                              231   0     47     736    344      0    391  3.37e-07 2.47e-09  2.1e-13    0  0.0e+00
+tran_chain_10k   16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     46     715     86    254    167  2.14e-07 8.81e-10  2.1e-13    8  4.4e-02  worst round 9, capped 0, given up 0
+tran_chain_10k   16 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     47     725    117    370    200  1.85e-08 1.83e-10  2.1e-13    8  5.3e-03  worst round 12, capped 0, given up 0
+tran_chain_10k   24 gmres                              231   0     34     772    261      0    295  5.77e-07 3.96e-09  2.1e-13    0  0.0e+00
+tran_chain_10k   24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     37     857     60    271    127  3.23e-07 2.64e-09  2.1e-13    2  3.3e-02  worst round 10, capped 0, given up 0
+tran_chain_10k   24 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     34     767     66    315    128  1.33e-08 1.04e-10  2.1e-13    2  2.0e-03  worst round 12, capped 0, given up 0
+tran_chain_10k   32 gmres                              231   0     27     816    225      0    252  2.39e-06 1.49e-08  2.1e-13    0  0.0e+00
+tran_chain_10k   32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-2   231   0     27     808     51    182     99  5.24e-08 4.31e-10  2.1e-13    3  1.5e-02  worst round 10, capped 0, given up 0
+tran_chain_10k   32 apply:poly=1:renew=1:learn=8:narrow=6:passes=1:cap=24:stop=1e-3   231   0     27     816     66    226    114  7.51e-09 7.34e-11  2.1e-13    3  3.3e-03  worst round 12, capped 0, given up 0
+=== exit 0

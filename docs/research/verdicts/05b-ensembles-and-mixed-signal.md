@@ -18,6 +18,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Improve or reopen.** As [cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken).
 - **Evidence.** measured, toy. [A13 1. Sensitivity-based](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#1-sensitivity-based-estimate-dc-match).
 
+**2026-12-22, campaign (machine).** Not now. Waits for dev-dfdp. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r1-A5 Control variate and shifted sampling from the linear model: TAKEN (the control); its shift is DISCARDED
 
 - **What it is.** Sample only the difference between the circuit and its linear model, whose mean and variance are known; reach a tail by shifting the samples to the linear model's failure point.
@@ -55,6 +57,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Assumed; does it still hold?** Proposed for consumer cards. The kernel in f32 at 16 lanes takes 38 ns against 78, so it would now halve the CPU cost of an ensemble too.
 - **Improve or reopen.** The toy ensemble with level 1 in f32: variance of the correction level. Dead over a hundredth of level 1's.
 - **Evidence.** argued; principle published for coarse meshes. [round 2 B4](../sources/lead/RESEARCH-challengers-v2.md#b4-iteration-level-multilevel-monte-carlo-on-a-shared-factor-new-estimator-fuses-a4-a5-a14-and-a6s-adjoint); [r5 evaluation 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates).
+
+**2026-12-22, campaign (machine).** Not now. An ensemble's idea. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-X4 Scrambled Sobol points: TAKEN
 
@@ -96,7 +100,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 **2026-12-22, campaign.** Killed by its line on every circuit: 1.05x on the offset, 1.0x with 120 parameters, 1.2 to 1.35x on the ring. The curvature that matters is not along the gradient and the strongest two parameters. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r3-X11 Predicted start of each lane: OPEN
+### r3-X11 Predicted start of each lane: DISCARDED
+
+**2026-12-22, campaign.** Eight circuits (PSP103, BSIM4 with resistances, diodes), 20 samples each, every width off by up to 5%. From the nominal solution every sample converges in exactly two iterations, one to move and one to confirm, though nodes move by up to 8 mV. One solve on the nominal factor before that changes nothing. At 50% it is 2.0 to 3.0 against 3.0 to 3.4. The toy's 1.27 counted a test that may accept without a second iteration. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Start a sample's Newton from the linear model's prediction of its whole solution.
 - **Reasoning.** 2.00 to 1.27 iterations on the four-unknown circuit.
@@ -132,6 +138,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Improve or reopen.** Spread of a ring's frequency against plain lanes, after [cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken).
 - **Evidence.** published, read; the audit could not re-open it. [r3 literature 1.7 Variance](../sources/r3/literature/REPORT.md#17-variance-reduction-mismatch-high-sigma-bears-on-b4-and-a5).
 
+**2026-12-22, campaign (machine).** Not now. Waits for dev-dfdp. [report](../../../research/campaign/machine/REPORT.md)
+
 ### cA13-pce Polynomial chaos: DISCARDED (as an estimator of its own)
 
 - **What it is.** Fit the output by orthogonal polynomials of the random parameters from solves at quadrature points.
@@ -149,6 +157,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Assumed; does it still hold?** Holds under the owner's question: it couples what was independent.
 - **Improve or reopen.** None.
 - **Evidence.** published. [A13 3. Polynomial](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#3-polynomial-chaos-expansion-pce); [A13 7. Complexity](../sources/collection/analyses/13-statistical-monte-carlo-pce.md#7-complexity).
+
+**2026-12-22, campaign (machine).** Discard. It couples samples that are independent. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-S2 Lookahead at the digital boundary: TAKEN (for correctness of a window and for the digital side's runs)
 
@@ -174,9 +184,11 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 - **What it is.** A divider by N tells the solver to wake it at the N-th edge, not at every edge.
 - **Reasoning.** On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.
-- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open) uses.
+- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open-not-testable-here) uses.
 - **Improve or reopen.** With [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs).
 - **Evidence.** argued from counts. [r4 dynamics 5. Candidates](../sources/r4/dynamics/REPORT.md#5-candidates); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results).
+
+**2026-12-22, campaign (machine).** Not now. With the digital boundary (r3-S2). [report](../../../research/campaign/machine/REPORT.md)
 
 ### dec-P9 Digital blocks as devices with committed bits: TAKEN
 
@@ -194,7 +206,11 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Improve or reopen.** When one does.
 - **Evidence.** measured in ESpice. [build brief 4.7](../sources/lead/circuit-core-build-prompt.md#47-the-time-loop-events-and-mixed-signal); [r3 timescales 4.1 What was read](../sources/r3/timescales/REPORT.md#41-what-was-read); [round 1 A9](../sources/lead/RESEARCH-challengers.md#a9-restart-free-one-step-integration-with-a-commitrollback-device-state-protocol).
 
-### r3-RNM Real-number and functional-form blocks: OPEN
+**2026-12-22, campaign (machine).** Not now. No Verilog block runs in the core. [report](../../../research/campaign/machine/REPORT.md)
+
+### r3-RNM Real-number and functional-form blocks: OPEN: NOT TESTABLE HERE
+
+**2026-12-22, campaign (a modelling choice).** **Not testable here:** its gain is that a block is replaced by a cheaper description, so it needs a block that exists in both forms and someone to say how wrong the cheap one may be; we have neither. What it needs from the core is what [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs) measured. The two switching-converter forms were counted: exact between edges is worth about 80x where a node rings and nothing where it does not ([r1-A12](04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-discarded-no-ringing-converter-among-the-targets)). [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Blocks whose signals are ramps, exponentials or sinusoids between events, advanced algebraically and joined to the circuit at their pins.
 - **Reasoning.** The contract can host them with three additions: a waveform descriptor with exact integrals, sampling at a located event, and the response delay of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs). Vendors claim 100 to 10,000 times and publish no matched-accuracy measurement.
@@ -209,6 +225,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Assumed; does it still hold?** Holds under 100,000 gates.
 - **Improve or reopen.** One levelised pass of 100,000 gates at 1 and 8,192 lanes.
 - **Evidence.** argued; published figures corrected by the audit. [r3 timescales 6. GPU](../sources/r3/timescales/REPORT.md#6-gpu-statements-no-measurement-possible); [round-3 audit 3. Citations](../sources/lead/round3-AUDIT.md#3-citations).
+
+**2026-12-22, campaign (machine).** Discard. Every clock depends on the analog state. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-S5pins Cost model of the boundary: TAKEN
 

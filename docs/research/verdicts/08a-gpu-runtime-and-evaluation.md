@@ -25,6 +25,8 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 ### CORE-45 A card path in the device stage: TAKEN (planned, nothing runs)
 
+**2026-12-22, campaign, both paths.** OPEN until run A. The stage that this asks for is written as a program of its own, loop.cu: nothing returns to the host but a few words a wait, and on a processor it takes every step of the testbed. That residency is needed is now also priced: evaluation alone is 16 to 18% of the loop, so a card that only evaluated could save no more than that of its own loop. The host's half stands as it is: the CPU has its stage. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 **What it is.** The path that lets a plan with work on a card execute: a batch's columns go up once, one launch per kernel, the staged outputs or the reduced planes come down, and the answers equal the host's.
 
 **Reasoning.** Everything around it exists: 31 entries proven bitwise on four card models, typed launches, calibrated files, a planner with card gates. The spine still refuses any plan that names a card (`run.unbuilt` returns `not_built`), so no bench case has ever run on one. The calibration shows the shape of the win for the cheap hand-written models: 27 to 261x one core a pass at a million instances, kernels only.
@@ -39,7 +41,9 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 **Evidence.** [core gpu: 4. First card placement](../../../research/gpu/REPORT.md#4-first-card-placement), [core gpu: 7. What remains](../../../research/gpu/REPORT.md#7-what-remains), [PLAN: Step 5. Close the gaps to the original architect](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan), [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)
 
-### CORE-46 Production models on a card: TAKEN (planned, nothing runs)
+### CORE-46 Production models on a card: TAKEN (one model measured on two cards)
+
+**2026-12-22, campaign, both paths.** Its kill line, over 3 ns an instance at 65,536 on an A100, is passed: 73.6 us with launch and wait, 1.12 ns, and 0 of 76,000 values differ from the host's build (measured, one container a card). Kernels for the CPU are what VerA's fork builds. Left: limiting, gather and sums on a card are written in loop.cu and have run on a processor only (run A). The kernel fills 255 registers and spills 504 to 528 bytes a thread, so R4-K4's census has something to watch.
 
 **What it is.** An evaluation entry per production model compiled for `nvptx64`, an oracle test each, and machine code for each card architecture embedded beside the PTX.
 
@@ -57,7 +61,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Added 2026-12-22 (check).** Budget the build. Compiling every device kernel of ESpice for a card took 41 minutes, some `ptxas` runs holding 10 to 11 GB each ([13, State of the checks](../sources/espice/13-implementation.md#state-of-the-checks)). A kernel per model and card shape multiplies that; build only the shapes a circuit uses, one at a time.
 
-### ES-G8 One thread per instance and lane: OPEN
+### ES-G8 One thread per instance and lane: TAKEN (the evaluation measured; a lane batch not run)
+
+**2026-12-22, campaign, both paths.** Taken, and the gain it argued is measured for the evaluation: with a thread for each transistor and lane, 16,384 take 26.8 us and 65,536 take 45.9 on an H100 (32.8 and 73.6 on an A100), launch and wait included, where a thread for each lane needed 2,490 us for 24,480. The loop for a card launches this way; stamps are pulled by lists, so no colours are needed. On a CPU the same choice, transistors and not circuits in a vector, is r5s-D2. A lane batch through a whole loop is run B.
 
 **What it is.** Launch one thread per (instance, lane). ESpice's lane kernel gives each lane one thread that walks its 24 transistors in turn.
 
@@ -85,7 +91,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 05: G5 A resident Newton loop where the host is the](../sources/espice/05-levers-gpu.md#g5-a-resident-newton-loop-where-the-host-is-the-bound), [r4 gpu: T1. Card, driver, start, launch](../sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)
 
-### ES-GR CUDA graphs for the launch chain: OPEN: re-judge
+### ES-GR CUDA graphs for the launch chain: OPEN: re-judge (closed beside a slow factor)
+
+**2026-12-22, campaign, both paths.** The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Launch graphs: ESpice removed them, since enqueueing took under 0.5% of a 6 to 17 ms call. Reopens when a launch chain has kernels of 100 us to 2 ms, which small batches on a card would.
 
@@ -151,6 +159,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### R4-RES Residual pass over instances x lanes: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN with r2-B4, which carried it and failed its line as a default (level ratios 0.49 to 1.35 against 0.25, counted). By itself it is a price: a pass for values alone is 61 of 78 ns on a CPU; on a card the evaluation is 16 to 18% of the loop, so values alone save at most 3 to 4% of it.
+
 **What it is.** In ensembles, the kernel that fills a card is the values-only pass over instances x lanes, not the solve.
 
 **Reasoning.** Round 3 re-priced B4 and found its absolute time 2.4x optimistic because this pass was priced at the pipe. Values cost 0.56 to 0.62 of a full evaluation in VerA, and 61 of 78 ns in the straight-line kernel, so the saving is smaller than any round assumed.
@@ -195,6 +205,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### R3-T1 One by-value argument block per kernel: OPEN
 
+**2026-12-22, campaign, both paths.** Answered by run A as a by-product: loop.cu passes one struct of about 90 addresses and counts by value to every kernel. It compiles for a card and has not been launched. No cost on a CPU, where nothing is launched.
+
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 **What it is.** Pass a kernel one by-value struct of addresses, a count and parameters, instead of 25 separate arguments.
@@ -207,6 +219,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### R4-CTR Hardware counters and kernel traces on a card: OPEN
 
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run F: a container may not read a card's counters. It would settle what this batch prices with least trust, the scattered reads.
+
 **What it is.** Read hardware counters (`ncu`, CUPTI) for bytes, cache hits and pipe use a kernel.
 
 **Reasoning.** Every "what binds" statement on a card is inferred from rates. Containers without privileges cannot read the counters.
@@ -216,6 +230,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [r4 gpu2: 8. Not measured, and why](../sources/r4/gpu2/REPORT.md#8-not-measured-and-why), [r3 hardware: 3. GPU measurement plan (ten measurements)](../sources/r3/hardware/REPORT.md#3-gpu-measurement-plan-ten-measurements)
 
 ### ES-HBS Harmonic-balance samples on the card: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run B's kernel answers most of it: samples times devices is one launch of independent transistors, 0.44 ns each on an H100 and 0.75 on an A100 (measured) against about 5 on 16 cores. What it can save is the evaluation's share of a balance, which nobody has measured in the core, and the dense factor (ES-G1) is the larger part in ESpice, 94%.
 
 **What it is.** Evaluate every time sample of a harmonic-balance period as one lane.
 
@@ -229,6 +245,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-FREQ Frequency lanes on the card: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: won there: frequencies as lanes of a processor's vector are the host's own path for AC and noise.
+
 **What it is.** One lane a frequency for AC, noise and S-parameters on the card.
 
 **Reasoning.** 99% of the wall was host work, so the card path ran at 0.30x.
@@ -239,7 +257,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 05: Where the GPU wall goes](../sources/espice/05-levers-gpu.md#where-the-gpu-wall-goes), [PLAN: Step 4. The linear solver](../sources/lead/PLAN.md#step-4-the-linear-solver)
 
-### ES-SSCARD Small-signal analyses on the card: OPEN
+### ES-SSCARD Small-signal analyses on the card: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: won there: small solves price to the host. On a card: closed, priced: these analyses are one factor and a few solves with it, and one right side on a card is 2.2 to 8.9 times slower than on one core even in the best form (measured, F1). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Transfer function, sensitivity and pole-zero through the card's factor.
 
@@ -249,7 +269,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 2. Analyses on the card today](../sources/espice/16-gpu-parity.md#2-analyses-on-the-card-today)
 
-### ES-DV Voltage clamp in the card's update kernel: OPEN
+### ES-DV Voltage clamp in the card's update kernel: TAKEN
+
+**2026-12-22, campaign.** The same rule as [ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken), which was measured: 5.7x fewer iterations, each a dependent round on a card, and the clamp needs nothing but the node's own update. No card has run the kernel. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** The voltage clamp `dv` inside the lane update kernel.
 
@@ -258,6 +280,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-LADDER Continuation ladder on lanes: OPEN
+
+**2026-12-22, campaign.** Not run on a card; counted for how often a lane would need it. With the clamp ([ES-DVOPT](09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken)) none of 17 PSP103 and ten diode circuits leaves plain Newton, nor do 160 samples at 5% mismatch (nor at 50%). Only points past a fold do. So the state machine a lane is not worth building first: send the failed lane to the host, whose ladder is there anyway, and keep device gmin for sweeps across a fold. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** gmin and source stepping as a state machine a lane: the host decides each lane's rung, the card runs every lane's Newton.
 
@@ -269,6 +293,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-UIC Start values and hold rows on lanes: OPEN
 
+**2026-12-22, campaign.** Not testable here: it is rows of the lane Newton, which runs only on a card. The rule itself was exercised on the host (a node held by a 1e10 row in the first solve, released after it) by the latch circuits of the operating-point harness: 5 iterations, the chosen state every time. [report](../../../research/campaign/iterations/REPORT.md).
+
 **What it is.** Start values, nodesets and hold rows in the lane Newton.
 
 **Reasoning.** Written, unbuilt; 46 corpus decks need it. In the core these are rows of the technique, so the card reduce may carry them for free.
@@ -278,6 +304,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Evidence.** [espice 16: State](../sources/espice/16-gpu-parity.md#state)
 
 ### ES-XSTATE Order 3 to 6 Gear, snapshots and coupled inductors on lanes: OPEN
+
+**2026-12-22, campaign, both paths.** Changes no cost: missing features of an ensemble on either path, one to three decks each.
 
 **What it is.** Gear orders 3 to 6, state snapshots and the coupled-inductor charge fix on lanes.
 
@@ -289,6 +317,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-DLINE Delay-line history as a ring per instance on the card: OPEN
 
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE: no model with a delay line and no deck of thousands of them. What bounds it: a lossy line's history is now a sum of exponentials, 59 ns a line and step at any length on a CPU and without a history to store (es-ltra, timed), so a ring buffer is left only for ideal delays, which copy one value a step.
+
 **What it is.** A ring buffer an instance on the card for delay lines and Laplace sources.
 
 **Reasoning.** 20 of 86 models are refused for lack of a state kernel from the model compiler.
@@ -299,6 +329,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-EMIR Current-density reduce on the card: OPEN
 
+**2026-12-22, campaign, both paths.** Changes no cost: a check that users may ask for, one more launch an accepted step. Priced for logic_10k, 101 launches of 3.33 us, 1.6% of the loop on an H100.
+
 **What it is.** Current-density checks by one reduce over the device planes on the card.
 
 **Reasoning.** Listed at about 200 lines; no evidence and no user yet.
@@ -307,13 +339,17 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-LCONF One confirm per factor inside the lane kernels: OPEN
 
+**2026-12-22, campaign, both paths.** On a card closed, counted: a circuit without devices needs no time loop there at all, since its whole run is one round of 24 independent solves (r3-X6). The host's form is ES-C3, which this page calls measured without gain and its own row calls untested; the iterations batch has run it, so this row waits for that verdict.
+
 **What it is.** Skip the confirming factor for linear circuits inside lane kernels.
 
 **Reasoning.** The host form measured no gain (ES-C3); no reason to expect one here.
 
 **Evidence.** [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch)
 
-### ES-ACOMB The reduce forms A = G + alpha C on the card: OPEN
+### ES-ACOMB The reduce forms A = G + alpha C on the card: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: inside the noise at 900 ns an evaluation, and the host's sums already write A in one pass where a window does not need C apart. On a card: closed, priced: a window needs C by itself to couple its steps, so both planes are read anyway; writing A as well would save 4 us of a round's 937 on an H100, 0.5%. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** The card's reduce writes `A = G + alpha C` directly.
 

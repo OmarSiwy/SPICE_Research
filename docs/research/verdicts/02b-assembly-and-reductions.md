@@ -12,9 +12,11 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** Kill line: assembly over 1 us an iteration on `tran_chain_100`, or any step or iteration count that differs from ngspice's.
 - **Evidence.** prototype. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model). Code: PLAN step 2; `src/vera/tables.zig`, `src/core/pattern.zig`.
 
+**2026-12-22, campaign (machine).** Take. Built for the kernels: 19 outputs instead of 142. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-S3 Source elimination: TAKEN
 
-**Settled 2026-12-22 (check): `planned`.** `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
+**Settled 2026-12-22: `built`** (DECISIONS AS1, BENCH 32): the assembly takes 0.59 to 0.91 of its time and a whole run 0.88 to 1.00 on 12 cases, with ngspice's counts kept on 40. Floating sources, doubly held nodes and sources in a loop were tried; the core has no current-controlled source. `r5-S3` is the solver report's AC kernel; source elimination comes from the small-circuit report.
 
 - **What it is.** Nodes tied to ground through ideal sources leave the matrix; a transistor on a rail then stamps 2 currents and 4 conductances.
 - **Reasoning.** It removes unknowns, zero pivots and the need for matching (the cause of the mesh's sensitivity to node names). Three details decide whether it matches ngspice. (1) The source's current must still pass the convergence test, or the run takes 571 iterations instead of 589. (2) On the first iterate of a step the device sees the predicted source voltage and the linear step carries the rest, as an MNA source row does. (3) The published point is the one last linearised at; publishing the final solve moved waveforms by 87 uV.
@@ -59,7 +61,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 - **What it is.** Tag every unknown linear-only or device-touched, every large linear mesh as a block, every coupling capacitor, every component of the DC graph.
 - **Reasoning.** The torn solver, the wave order, multirate and RC reduction all cut along these sets. Kept as sets, not baked into the ordering, so each can order as it likes.
-- **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-open-re-judge)).
+- **Assumed; does it still hold?** Holds. A sixth set is missing: the unknowns that carry state from step to step (see [cF05-hybrid](02a-formulations.md#cf05-hybrid-hybrid-analysis-that-lowers-the-dae-index-discarded)).
 - **Improve or reopen.** Add the state set when the window study needs it.
 - **Evidence.** built. [build brief 4.2 Data](../sources/lead/circuit-core-build-prompt.md#42-data); [round 1 C. Architecture hooks](../sources/lead/RESEARCH-challengers.md#c-architecture-hooks). Code: `src/core/classes.zig`.
 
@@ -73,6 +75,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Improve or reopen.** A deck with nanocoulomb charges at picosecond steps. Dead if the waveform does not move. It also decides whether charges can ever be narrower than f64.
 - **Evidence.** argued for f64; toy for f32. [round 2 B8](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed); [r3 literature 2. Novelty](../sources/r3/literature/REPORT.md#2-novelty-verdicts); [r3 literature DELTA New or changed hooks](../sources/r3/literature/DELTA.md#new-or-changed-hooks).
 
+**2026-12-22, campaign (machine).** Not now. Accuracy for nanocoulomb charges at picosecond steps, which are power circuits. For femtocoulombs the error is 1e-19 A. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r3-F4 Nodal companion form inside an inductive mesh: pointer to F4
 
 **Settled 2026-12-22.** One idea, one verdict: [F4](07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured counts; prior art read (INDUCTWISE); best number 37% fewer unknowns on the inductive variant (counts).
@@ -85,7 +89,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F1 Inverted supernode blocks in the solve: pointer to F1
 
-**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-discarded-for-whole-inverses). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; counts; stand-in kernels on cards; best number 582 to 70 dependent steps (synthetic counts); 2.2 to 8.8x on one right-hand side (stand-in kernel on cards).
 
 - **What it is.** Invert each supernode's pivot block after the factor, so a triangular solve takes one dense product a level instead of one step a column.
 - **Reasoning.** On the synthetic meshes the solve depth fell from 582 to 70 steps and 1,034 to 94, at 20 to 24% more entries. On real designs supernodal heights are 120 to 408, 4 to 12 times deeper than the synthetic family suggested, so the gain is 3.6 to 4.6x in dependent products.
@@ -95,7 +99,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F2 Warm-started Newton-Schulz fronts: pointer to F2
 
-**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; measured on one front; the rest argued; best number 2 to 6 iterations warm (one front).
 
 - **What it is.** Keep each front's inverse from the last Newton iteration and refresh it with two matrix products an iteration instead of eliminating.
 - **Reasoning.** The root front converged in 2 to 6 iterations from a warm start and 6 to 9 cold, for 4.2 to 4.8 times the factor's arithmetic at three iterations. Tested on one front with exact children; the audit marks the end-to-end claim as a model.
@@ -105,13 +109,17 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-F3 All-product torn preconditioner: DISCARDED
 
+**2026-12-22, campaign, both paths.** Its page left it closed "before a torn solver wins on a card". The loop written for a card is this idea with real blocks: no triangular solve at all, small blocks inverted each round, supply meshes inverted whole, GMRES around it. Iterations are 7.6 a round on `logic_10k` and 13.1 and 21.7 on two layouts, not the 33 to 57 counted here on synthetic cells, because the Krylov method also carries the window's coupling in time from one block's exact walk. Priced, not timed on a card.
+
 - **What it is.** Replace every triangular solve by one sparse product: explicit inverses of small cells and a local approximate inverse of the mesh.
 - **Reasoning.** Depth is flat in size (290 and 275 steps) but it needs 33 to 57 Krylov vectors and 13 times the arithmetic, and it ties the exact factor with inverted blocks. Its cells were exact 5 by 5 blocks, which real designs do not have.
 - **Assumed; does it still hold?** Holds; the base it improves (B1) fails on all six extracted designs.
 - **Improve or reopen.** None before a torn solver wins on a card.
 - **Evidence.** measured counts. [r3 formulations F3. All-product](../sources/r3/formulations/REPORT.md#f3-all-product-b1-per-block-explicit-inverses-for-the-cells-a-local-approximate-inverse-for-the-mesh); [round-3 audit (b) B1 on real designs](../sources/lead/round3-AUDIT.md#b-b1-on-real-designs-and-the-work-built-on-b1).
 
-### r3-product One-product replacements of a triangular solve: DISCARDED
+### r3-product One-product replacements of a triangular solve: TAKEN (on a card, as a kept polynomial; counted, not timed)
+
+**2026-12-22, campaign, both paths.** The old closing counted outer iterations, which is what a CPU pays for. A card pays for waits, and there a polynomial of the operator is products without a dot product or a word to the host between them. GMRES runs once every 8 rounds of the window, a little past its stop; its polynomial is kept and applied to the right sides of the other rounds, with one test of the true residual at the end, and GMRES finishes a round that fails. Waits at a window of 32: 198 to 74 on `logic_10k`, 252 to 106 on `tran_chain_10k`, 202 to 93 on `sram_10k`; products and applications together rise 1.28, 1.31 and 1.36 times. The test failed in 2 of 23, 6 of 27 and 5 of 30 rounds, at worst with 2.1e-2 of the residual left where 1e-3 is asked: gates that switch do age it. Added error at most 0.01 of the limit on the 21 fast cases. Priced, the loop of `logic_10k` gains 1.16x on an H100 and 1.13x on an A100, not more, since each product keeps its bytes and its chain through time. Of the other forms named here, Jacobi sweeps are lin-tri-jacobi; local inverses are what cg-couple's blocks are; FSAI and multigrid were not tried. **All parts together** (renewed after a failed round, solve stored in f32, one pass of Gram-Schmidt): the test of a round may then be loose where its aim is not. Tested at 1e-2 and aimed at 1e-3 it is no worse on the 21 cases, 0.10 of the limit at worst (`opamp_open`); at 1e-1 it is over, 1.02. At 1e-2 and a window of 32: 75, 99 and 88 waits on `logic_10k`, `tran_chain_10k` and `sram_10k` against 198, 252 and 202; `logic_10k` 21.5 to 15.9 ms on an H100, 1.35x, and 31.8 to 23.7 on an A100. **The final form** keeps the basis in f64 and caps a run of GMRES at 24 vectors, after which the round goes on from its true residual with two passes. The cap is needed: with an f32 basis and one pass at once, a learning round of `tran_chain_10k` at a window of 24 ran on for some 200 vectors, 523 waits against 295; with either alone, 128. In the final form no round of `logic_10k`, `tran_chain_10k`, `sram_10k`, `ring_10k` and `tran_post_2k` at widths 16, 24 and 32 costs over 11 products, none is given up, and the class is `no worse`, 0.08 of the limit at worst. The card's time as a range, H100, window of 32, plain GMRES against this: `logic_10k` 21 to 26 ms against 16 to 20, `tran_chain_10k` 27 to 32 against 19 to 24, `ring_10k` 14 to 17 against 10 to 12, `tran_post_2k` 16 to 28 against 10 to 21, `sram_10k` 44 to 63 against 35 to 55 ([ranges](../../../research/campaign/paths/ranges.txt); the low end counts every byte once, the high end charges scattered reads fourfold and walks large blocks at the measured pace of a card's factor). Twelve decks no setting was chosen on are `no worse` too, at most 0.01 of the limit; nine of them ran in the form before the cap. A program for the card's first run is `research/campaign/paths/kernel/sweep.cu`. On a CPU the closing stands. [counts](../../../research/campaign/paths/logs/apply-1.txt).
 
 - **What it is.** Jacobi sweeps, FSAI, ISAI, a multigrid cycle or a polynomial in place of one block's exact solve.
 - **Reasoning.** Outer iterations rose from 4 to between 10 and 98, or diverged, so none was shorter in total depth.
@@ -121,6 +129,8 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-port Port reduction as a formulation: DISCARDED
 
+**2026-12-22, campaign, both paths.** The card's half stays open with cF08.
+
 - **What it is.** A Schur complement onto device ports, once a topology.
 - **Reasoning.** 11,201 to 6,401 unknowns but 1.15 times the work, because the rails are touched by devices.
 - **Assumed; does it still hold?** On that family. See [cF08](02a-formulations.md#cf08-state-space-the-k-method-and-nodal-dk-open-re-judge) for the opposite result on RC ladders.
@@ -129,7 +139,7 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 
 ### r3-L1 Partitioned inverse: pointer to L1
 
-**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-for-mx-inverse). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; published; best number 16x fewer steps (published, other matrices).
 
 - **What it is.** Store the inverse of a triangular factor as a few sparse factors with no extra fill and solve by that many products.
 - **Reasoning.** Published: about 16 times fewer dependent steps on 11 structural matrices under minimum degree. Never measured on a circuit matrix by the literature lane; the core's own version without reordering gave 12,868 factors against 1,691 levels.
@@ -146,3 +156,12 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **Assumed; does it still hold?** Real grids need 3 to 4 refinement steps after Jacobi scaling, so the repair has not been needed.
 - **Improve or reopen.** A real mesh whose f32 factor takes over twice the f64 count.
 - **Evidence.** measured, toy. [r3 literature L2. Shifted](../sources/r3/literature/REPORT.md#l2-shifted-f32-mesh-factor-with-an-f64-constant-vector-correction); [round-4 audit Changes to the brief](../sources/lead/round4-AUDIT.md#changes-to-the-brief-verified).
+
+### cm-groups Eight slots of one length summed at once: TAKEN
+
+- **What it is.** The pull of the matrix and the residual walks each slot's own list of 1 to 18 terms, and the end of each short loop is mispredicted. Sort the slots by their number of terms and sum eight of one group side by side. Every sum keeps its order, so the bits are the same.
+- **Reasoning.** Assembly is 18 to 24% of a one-thread run on the chains and `logic_1k`, 20% on `sram_10k`, 10 to 12% on `logic_10k` (in core, runners). Against a copy of the core's loop on real decks: leaving out the ideal sources ([r5s-S3](#r5s-s3-source-elimination-taken)) gives x0.29 to 0.60, because one slot of a supply sums up to 80,000 terms in a row; grouping on top gives x0.17 to 0.36 together, and x0.19 to 0.32 alone on our own Xeon. Grouping alone failed its line (1.5x). The copy costs 1.1 to 1.6 times the core's own ns a slot, so expect less in the core.
+- **What it assumed.** One lane. The rows of the source currents, which ngspice's convergence test needs, were left out.
+- **On a card.** One thread sums one slot there; a launch over slots of mixed lengths waits for the longest. Sorting costs nothing at run time, but the pull is one of 27 launches a round.
+- **What would improve or reopen it.** Branch `assembly`. Kill under 1.5x of the core's `assemble` with the sources out.
+- **Evidence.** [report](../../../research/campaign/machine/REPORT.md).

@@ -72,6 +72,103 @@
                     .{ .size = 4096, .microseconds = 6476.0, .evidence = .measured },
                 },
             },
+            // The straight-line kernels: the whole device stage (gather, limit, kernel,
+            // staging) of one batch of the shape's own card, one thread, `zig build
+            // calibrate` at e922f87 on 2026-12-22, six turns of up to 500 runs a row.
+            // What disturbs this shared host only adds time, so a row is the least of the
+            // turns' medians, written only where a second turn is within 5% of it; most
+            // at 100,000 instances were not. Width 8 was the fastest in every turn, but
+            // for `bare` (one turn of six said 4) and `ptm45_flags`, which has no width
+            // here: its passes at 8 were not confirmed.
+            .{
+                .kernel = "bsim4va_bench",
+                .width = .{ .value = .w8, .evidence = .measured },
+                .widths = .{
+                    .{ .width = .w1, .size = 1000, .microseconds = 504.1, .evidence = .measured },
+                    .{ .width = .w2, .size = 1000, .microseconds = 225.1, .evidence = .measured },
+                    .{ .width = .w4, .size = 1000, .microseconds = 118.1, .evidence = .measured },
+                    .{ .width = .w8, .size = 1000, .microseconds = 100.6, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1, .microseconds = 0.691, .evidence = .measured },
+                    .{ .size = 100, .microseconds = 10.29, .evidence = .measured },
+                    .{ .size = 1000, .microseconds = 102, .evidence = .measured },
+                    .{ .size = 10000, .microseconds = 1081, .evidence = .measured },
+                },
+            },
+            .{
+                .kernel = "bsim4va_bare",
+                .width = .{ .value = .w8, .evidence = .measured },
+                .widths = .{
+                    .{ .width = .w1, .size = 1000, .microseconds = 479.2, .evidence = .measured },
+                    .{ .width = .w2, .size = 1000, .microseconds = 207.4, .evidence = .measured },
+                    .{ .width = .w4, .size = 1000, .microseconds = 108.6, .evidence = .measured },
+                    .{ .width = .w8, .size = 1000, .microseconds = 94.1, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1, .microseconds = 0.656, .evidence = .measured },
+                    .{ .size = 100, .microseconds = 9.697, .evidence = .measured },
+                    .{ .size = 1000, .microseconds = 97.5, .evidence = .measured },
+                    .{ .size = 10000, .microseconds = 1095, .evidence = .measured },
+                },
+            },
+            .{
+                .kernel = "bsim4va_ptm45",
+                .width = .{ .value = .w8, .evidence = .measured },
+                .widths = .{
+                    .{ .width = .w1, .size = 1000, .microseconds = 735.2, .evidence = .measured },
+                    .{ .width = .w2, .size = 1000, .microseconds = 322.9, .evidence = .measured },
+                    .{ .width = .w8, .size = 1000, .microseconds = 161.8, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1, .microseconds = 0.9425, .evidence = .measured },
+                    .{ .size = 100, .microseconds = 15.55, .evidence = .measured },
+                    .{ .size = 1000, .microseconds = 160.1, .evidence = .measured },
+                    .{ .size = 10000, .microseconds = 1785, .evidence = .measured },
+                    .{ .size = 100000, .microseconds = 2.27e+04, .evidence = .measured },
+                },
+            },
+            .{
+                .kernel = "bsim4va_bench_flags",
+                .width = .{ .value = .w8, .evidence = .measured },
+                .widths = .{
+                    .{ .width = .w1, .size = 1000, .microseconds = 670.1, .evidence = .measured },
+                    .{ .width = .w2, .size = 1000, .microseconds = 288.7, .evidence = .measured },
+                    .{ .width = .w4, .size = 1000, .microseconds = 155.6, .evidence = .measured },
+                    .{ .width = .w8, .size = 1000, .microseconds = 133.8, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1, .microseconds = 0.814, .evidence = .measured },
+                    .{ .size = 100, .microseconds = 13.79, .evidence = .measured },
+                    .{ .size = 1000, .microseconds = 133.7, .evidence = .measured },
+                    .{ .size = 10000, .microseconds = 1453, .evidence = .measured },
+                    .{ .size = 100000, .microseconds = 1.527e+04, .evidence = .measured },
+                },
+            },
+            .{
+                .kernel = "bsim4va_bare_flags",
+                .width = .{ .value = .w8, .evidence = .measured },
+                .widths = .{
+                    .{ .width = .w2, .size = 1000, .microseconds = 293.5, .evidence = .measured },
+                    .{ .width = .w4, .size = 1000, .microseconds = 155.9, .evidence = .measured },
+                    .{ .width = .w8, .size = 1000, .microseconds = 129.7, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1, .microseconds = 0.815, .evidence = .measured },
+                    .{ .size = 100, .microseconds = 13.47, .evidence = .measured },
+                    .{ .size = 1000, .microseconds = 131.4, .evidence = .measured },
+                    .{ .size = 10000, .microseconds = 1426, .evidence = .measured },
+                },
+            },
+            .{
+                .kernel = "bsim4va_ptm45_flags",
+                .widths = .{
+                    .{ .width = .w1, .size = 1000, .microseconds = 928.1, .evidence = .measured },
+                },
+                .evaluate = .{
+                    .{ .size = 1000, .microseconds = 241.7, .evidence = .measured },
+                },
+            },
         },
     },
 }

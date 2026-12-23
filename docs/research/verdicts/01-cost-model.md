@@ -28,6 +28,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Kill line: symbolic over 0.2 ms on `op_chain_100`. Branch `start` measured the case at 1.03 ms against ngspice's 2.15 on one worker.
 - **Evidence.** prototype, plus core measurements on branch `start`. [r5 small S5](../sources/r5/small/REPORT.md#s5-the-fixed-costs-of-op_chain_100); [r5 check 1. Corrections](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Code: PLAN step 2 "Set-up"; `src/kernel/library.zig` (`shift`), `src/technique/charge_flux_mna.zig`.
 
+**2026-12-22, campaign (machine).** Take. Unchanged. Of `op_chain_10k`'s cold run the symbolic step is 55%. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-S6 Lockstep team: DISCARDED
 
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (device: never tested). 1.07x at 8 workers on real cores.
@@ -41,6 +43,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D1 Straight-line code generated for one circuit: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted and measured: an index is 0.6% of a product's bytes with 28 steps side by side, and a driver needs 503 to 588 ms to compile one kernel from PTX.
+
 - **What it is.** Compile the factor and solve of this circuit's pattern into branch-free machine code.
 - **Reasoning.** At 50 unknowns it takes 0.15 us against a flat tape's 0.52, saving 0.2 ms of the run for 0.4 s of compiling. At 1,092 unknowns the code is 286 kB, outgrows the instruction cache and is no faster than the lane tape (5.90 against 5.96 us).
 - **Assumed; does it still hold?** Holds for one short run. It fails only by its fixed cost, so it is a question of run length: 0.37 us an iteration repays 0.4 s after about 1.1 million iterations, and a copy-and-patch compiler, reported about 100 times faster than LLVM, after about 10,000. A long oscillator run or a large ensemble of a small circuit passes that.
@@ -48,6 +52,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** prototype. [r5 small 5. Compiling](../sources/r5/small/REPORT.md#5-compiling-the-circuit-question-2).
 
 ### r5s-D2 SIMD across transistors in small transients: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** The CPU's side was closed on VerA's branching code and reopened by the straight-line kernel, which does what this asks for (95 to 112 ns against 740, plan item 1A). On a card the same kernel gives every transistor a thread: 0.555 ns each at 163,840 on an H100, 0.912 on an A100, measured. Taken on both, under R5-K1's name; nothing is left to test here.
 
 - **What it is.** Evaluate 4 or 8 transistors of one circuit per vector call.
 - **Reasoning.** Closed because the transistors left awake after replay sit in different regions, and VerA's batches rerun when points disagree: widths 4 and 8 were no faster than 1.
@@ -57,6 +63,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** prototype, superseded by a later prototype. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions). Code: PLAN 1A.
 
 ### r5s-D3 Eight-wide groups that mix regions of VerA's code: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch.
 
 - **What it is.** Fill a vector with transistors of any region and rerun the ones that disagree with the first.
 - **Reasoning.** 16.5 ms against 13.2 with the odd ones run alone.
@@ -74,21 +82,29 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Improve or reopen.** Only if pull assembly shows over 10% of an iteration at 10,000 transistors and 16 workers.
 - **Evidence.** argued from a measured cost. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [round 1 A13](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map).
 
+**2026-12-22, campaign (machine).** Discard. 18 and 68 colours at 10,000 (count). Processor: closed, counted: as ES-colour. Card: closed, priced: as ES-colour. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-D9 Asynchronous Newton: DISCARDED
 
 - **What it is.** Workers update shared voltages without waiting for each other, as stochastic gradient codes do.
 - **Reasoning.** The answer would depend on timing, which breaks the rule that one worker equals many.
 - **Assumed; does it still hold?** The rule holds, so the discard does. The speed was never estimated.
-- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-open-re-judge)). That one is worth a count; this one is not.
+- **Improve or reopen.** A deterministic relative exists: Jacobi over blocks with a fixed schedule (see [cA11-WR](04b-parallel-in-time.md#ca11-wr-waveform-relaxation-taken)). That one is worth a count; this one is not.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
+**2026-12-22, campaign (machine).** Discard. The answer would depend on timing. Its deterministic relative is what `ci-relax` does. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5s-D10 Topology cache on disk: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path.
 
 - **What it is.** Keep the ordering and pattern of a netlist between runs.
 - **Reasoning.** It would save about 0.1 ms after S5, less the cost of reading the file.
 - **Assumed; does it still hold?** Holds for the 13 cases. It was priced on 54 unknowns. A post-layout design with a dissection ordering spends seconds there, and corner runs repeat it.
 - **Improve or reopen.** Time the symbolic step of a 100,000-unknown design. Worth building if it exceeds 5% of a run that is repeated.
 - **Evidence.** argued. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
+
+**2026-12-22, campaign (machine).** Not now. The symbolic step is 3 to 6% of a one-thread run at 10,000 transistors, 35% on `tran_chain_100k` (in core, runners). Open again: at 50x its 25 to 120 ms are a third to all of what is allowed. First make the step cheaper; then a cache for repeated runs of one netlist. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5s-D11 Warm process: TAKEN (planned, for cards)
 
@@ -117,3 +133,5 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Lesson.** The audit found that items had been simplified while being ported (one stage of a two-stage factor kernel, a partitioner weaker than the one measured) and nobody had noticed for a round.
 - **Improve or reopen.** None: follow the plan.
 - **Evidence.** model. [FIDELITY 3. Ordered work list](../sources/lead/FIDELITY.md#3-ordered-work-list); [r5 check 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads). Code: PLAN steps 0 to 5.
+
+**2026-12-22, campaign (machine).** Take. A work list, superseded item by item; it closes with the items. [report](../../../research/campaign/machine/REPORT.md)

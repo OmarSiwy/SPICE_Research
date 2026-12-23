@@ -7,10 +7,10 @@
 //! - `pub const machine`: the machine file, its reader and its writer.
 //! - `pub const cost`: the prices a plan is decided on.
 //! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
-//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
+//! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `FixedNodes`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
-//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`
 
@@ -30,6 +30,7 @@ pub const Family = features.Family;
 pub const Hints = features.Hints;
 pub const ModelCount = features.ModelCount;
 pub const Factor = features.Factor;
+pub const FixedNodes = features.FixedNodes;
 pub const Features = features.Features;
 pub const thick_pairs_per_unknown = features.thick_pairs_per_unknown;
 pub const mesh_block_unknowns_min = features.mesh_block_unknowns_min;
@@ -49,6 +50,7 @@ pub const Bypass = planning.Bypass;
 pub const Estimator = planning.Estimator;
 /// How a sweep's points start: cold, or from the point before.
 pub const Sweep = planning.Sweep;
+pub const Unknowns = planning.Unknowns;
 pub const Ordering = planning.Ordering;
 pub const SolveForm = planning.SolveForm;
 pub const Combination = planning.Combination;
@@ -75,4 +77,5 @@ test {
     _ = registered;
     _ = planning;
     _ = placing;
+    _ = @import("factoring.zig");
 }

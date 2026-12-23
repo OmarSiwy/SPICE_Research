@@ -28,7 +28,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C3 Linear circuits: one confirm per factor: pointer to ES-C3
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00x (ESpice-measured).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C3](12f-time-loop-and-skipping-decisions.md#es-c3-one-solve-a-step-for-linear-circuits-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; inside the noise; best number 1.00x (ESpice-measured).
 
 **What it is.** Skip the confirming factor on a linear circuit.
 
@@ -108,6 +108,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C8b Rung budget and cycle watch in the ladder: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: its counts are a processor's: no budget serves both chains of 10,000, one circuit of 958 cycles, 11 of 30 nudged runs fail plain Newton.
+
 **What it is.** Shorter iteration budgets on stepping rungs of the operating-point ladder, and a watch that stops cycles.
 
 **Reasoning.** No budget serves both 10k chains; one circuit of 958 cycles. The cause is the unbounded update (ES-DVOPT).
@@ -116,7 +118,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 13: Wave 5 binary: C8 by part](../sources/espice/13-implementation.md#wave-5-binary-c8-by-part)
 
-### ES-DVOPT Bound on the Newton update (`dv`): OPEN
+### ES-DVOPT Bound on the Newton update (`dv`): TAKEN
+
+**2026-12-22, campaign.** Swept on PSP103 in a harness that repeats ngspice's Newton and ladder on the compiled model (its voltages agree with ngspice-OSDI to 0.2 tolerances, its iterations to two). 17 circuits, sum of iterations: none 952; clamp at 0.3, 0.5, 1 and 2 V: 202, 333, **167**, 182. No circuit is lost and none needs the ladder any more. On a regulated supply the ladder ends, as ngspice does, in the regulator's dead state (0.2 mV on the rail) and the clamp in its working one (1.199 V); both are operating points. On ten diode circuits without `pnjlim`: 2,101 to 257. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Clamp each node's change per Newton iteration (HSPICE's `DV`), counting a clamped iteration as limited, never accepted.
 
@@ -140,7 +144,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N2 FMA in the LU kernels: pointer to ES-N2
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-N2](06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; rounding class; breaks host and card bit equality; best number 2x arithmetic at most (argued).
+**Settled 2026-12-22.** One idea, one verdict: [ES-N2](06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; rounding class; breaks host and card bit equality; best number 2x arithmetic at most (argued).
 
 **What it is.** Fused multiply-add in the factor's kernels.
 
@@ -163,6 +167,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 **Evidence.** [espice 13: Wave 2, one ReleaseFast binary](../sources/espice/13-implementation.md#wave-2-one-releasefast-binary), [PLAN: Step 2. What is left around the model](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model)
 
 ### ES-N4 FMA bodies of exp, log and pow per CPU class: DISCARDED (replaced)
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: fused bodies are 1.24 to 1.64x a call faster, but the calls are gone: the straight-line kernel's own table-free functions made a transistor 76 ns where it was 900, with one set of bits. On a card: cannot exist there: a card has one class, and the kernel's functions are the host's source and the host's bits (0 of 76,000 values differ, measured).
 
 **Settled 2026-12-22 (check): `closed: argued`.** Lanes disagreed (linear: planned). The idea is one body per class of processor; the core takes table-free functions instead (r5-eval-K5), which give one set of bits.
 
@@ -198,6 +204,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N8 Lane-affine claims for stamp chunks: TAKEN (inside PLAN 1B)
 
+**2026-12-22, campaign, both paths.** Nothing for a card: its hardware deals out the threads. On the CPU it is the plan's fixed ownership; 1.00 to 1.04x, inside the noise (ESpice-measured).
+
 **What it is.** The worker that stamped a chunk also reduces it. Owner: `device`.
 
 **Reasoning.** Inside the noise in ESpice at 8 lanes. The core's plan gives each worker its devices and its rows for the whole analysis.
@@ -227,6 +235,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 **Evidence.** [espice 19: The variables](../sources/espice/19-environment.md#the-variables), [espice 19: Read with no doc](../sources/espice/19-environment.md#read-with-no-doc)
 
 ### ES-BUILD Build-speed fixes: OPEN
+
+**2026-12-22, campaign, both paths.** Changes no run time on either path. Handed to nobody yet: it is an hour of the machine's owner, `zig build test` twice unchanged and once from a second worktree.
 
 **What it is.** Keep absolute paths out of shared build options, and environments out of run steps, or nothing caches.
 
@@ -294,7 +304,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A7 Load-line junction limiter: pointer to r1-A7
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; toy; fails on MOS; best number 4 against 8 iterations (toy).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A7](03-operating-point-and-newton.md#r1-a7-load-line-junction-limiter-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; toy; fails on MOS; best number 4 against 8 iterations (toy).
 
 **What it is.** Limit a junction to the crossing of its curve with the circuit's load line. Owner: `solve`.
 
@@ -350,7 +360,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A14 Linearly implicit steps for ensembles: pointer to r1-A14
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
+**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
 
 **What it is.** One linear solve a step and no Newton loop, so lanes never idle. Owner: `solve`.
 
@@ -384,7 +394,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### Y1b Block low-rank as a preconditioner at 1e-2: pointer to Y1b
 
-**Settled 2026-12-22.** One idea, one verdict: [Y1b](07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; ranks measured on two factors; best number 0.60 to 0.74 of flops at 1e-4 (model).
+**Settled 2026-12-22.** One idea, one verdict: [Y1b](07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-discarded-for-mx-incomplete). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; ranks measured on two factors; best number 0.60 to 0.74 of flops at 1e-4 (model).
 
 **What it is.** Compress wide fronts to low rank at 1e-2 and use the factor as a preconditioner. Owner: `linear`.
 

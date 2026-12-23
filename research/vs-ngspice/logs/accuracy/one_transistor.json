@@ -1,0 +1,88 @@
+{
+ "case": "one_transistor",
+ "truth": {
+  "uncertainty": 2.1113544704243203e-08
+ },
+ "source": "collocation",
+ "ngspice": {
+  "worst": 0.010480247128411002,
+  "node": "drain",
+  "time": 6.349999999999999e-10,
+  "rms": 0.0012939430561831387,
+  "delay": 1.4101538416440408e-12,
+  "points": 120,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.010214707585928795,
+  "newton_part": 0.0005486270989519815
+ },
+ "core": {
+  "worst": 0.010480247129856402,
+  "node": "drain",
+  "time": 6.349999999999999e-10,
+  "rms": 0.0012939430562586198,
+  "delay": 1.410153841447208e-12,
+  "points": 120,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.010214707587374638,
+  "newton_part": 0.0005486270989528697
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 1.6434631433526192e-12,
+   "start": 2.220446049250313e-16,
+   "first": null
+  },
+  "ngspice_start": {
+   "volts": 1.6434631433526192e-12,
+   "start": 2.220446049250313e-16,
+   "first": null
+  },
+  "both_solved": {
+   "volts": 1.6434631433526192e-12,
+   "start": 2.220446049250313e-16,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.010480247129856402,
+   "node": "drain",
+   "time": 6.349999999999999e-10,
+   "rms": 0.0012939430562586198,
+   "delay": 1.410153841447208e-12,
+   "points": 120,
+   "iterations": 247
+  },
+  "reltol_1e-4": {
+   "worst": 0.010224283839111004,
+   "node": "drain",
+   "time": 6.349999999999999e-10,
+   "rms": 0.001262949054677037,
+   "delay": 1.4091631613983891e-12,
+   "points": 120,
+   "iterations": 264
+  },
+  "quarter_step": {
+   "worst": 0.0007608616293744985,
+   "node": "drain",
+   "time": 6.312500000000005e-10,
+   "rms": 0.00011516080061045479,
+   "delay": 1.0746206886479182e-13,
+   "points": 418,
+   "iterations": 834
+  }
+ },
+ "core_updated": {
+  "worst": 0.010214706246655547,
+  "node": "drain",
+  "time": 6.349999999999999e-10,
+  "rms": 0.0012613409418760564,
+  "delay": 1.4091157718896776e-12,
+  "points": 120,
+  "newton_part": 4.393469810182182e-09
+ },
+ "resolved": true,
+ "ratio": 1.0000000001379166,
+ "closer": "neither"
+}

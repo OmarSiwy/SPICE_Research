@@ -40,9 +40,9 @@ State: 2026-12-22. Reasoning per idea: [precision and toolchain](verdicts/09a-pr
 |---|---|---|---|
 | Unknowns, residual, charges and their history, time | answer | f64 | printed or differenced; f32 at a node of 1 uS errs by 60 `vntol` |
 | Jacobian and factor on a step that produces the next point | steers | f64 | the published point moves within tolerance, then is divided by the step |
-| Jacobian on the confirming iteration | verdict | f32 possible | the update is discarded ([ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-open), untested) |
+| Jacobian on the confirming iteration | verdict | f32 possible | the update is discarded ([ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-discarded-es-g4-needs-no-such-guard), untested) |
 | Linearisations for AC, noise, sensitivities | answer | f64 | printed |
-| Factor of a mesh block used as a preconditioner | preconditioner | f32 | built in N2; needs a scaled condition estimate ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-open)) |
+| Factor of a mesh block used as a preconditioner | preconditioner | f32 | built in N2; needs a scaled condition estimate ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-taken-run-once-outside-the-core)) |
 | First level of multilevel Monte Carlo | estimator | f32 possible | bias removed by a later level ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-open), untested) |
 
 Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-are-the-answer), [round 2](sources/lead/RESEARCH-challengers-v2.md#f-architecture-hooks-changes-and-additions-to-round-1s-list).
@@ -71,7 +71,7 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 - Pairs of f16 for f32, the owner's first question: 22 bits against 24, and a range without `gmin` ([ES-F16](verdicts/09a-precision-and-toolchain.md#es-f16-pairs-of-f16-for-f32-discarded)).
 - Three f32 words, or f64's exact bits from f32 words: one misrounding in about 8,192 operations ([ES-TS](verdicts/09a-precision-and-toolchain.md#es-ts-triples-of-f32-or-exact-f64-from-f32-words-discarded)).
 - f64 in the integer pipe: 30 instructions an operation, 2x at most ([ES-I64](verdicts/09a-precision-and-toolchain.md#es-i64-f64-in-the-integer-pipe-discarded)).
-- f32 derivatives on every iteration: accuracy, not speed ([ES-G4](verdicts/09a-precision-and-toolchain.md#es-g4-f32-derivative-lanes-on-fp64-poor-cards-discarded)).
+- f32 derivatives on every iteration: accuracy, not speed ([ES-G4](verdicts/09a-precision-and-toolchain.md#es-g4-f32-derivative-lanes-on-fp64-poor-cards-open-safe-with-ce-publish-small-on-a-datacenter-card)).
 - f32 factor of the whole matrix: slower, and singular at `gmin` nodes ([ES-LUF32](verdicts/09a-precision-and-toolchain.md#es-luf32-f32-factor-with-an-f64-residual-whole-jacobian-discarded)).
 - f32 step control: 1.07x at most, and every printed time changes ([ES-LTE32](verdicts/09a-precision-and-toolchain.md#es-lte32-step-control-in-f32-discarded)).
 - f32 early iterates: a third of the smaller part of the bill ([R5-F32](verdicts/09a-precision-and-toolchain.md#r5-f32-f32-for-early-newton-iterates-discarded)).
@@ -81,13 +81,13 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 
 ## Open
 
-- **The bit census** ([ES-H1](verdicts/09a-precision-and-toolchain.md#es-h1-the-bit-census-open)): one host build that rounds to k bits and runs the corpus. It decides [ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-open), [ES-DS](verdicts/09a-precision-and-toolchain.md#es-ds-pairs-of-f32-for-f64-values-open-re-judge-fp64-poor-cards-only) and [ES-G4](verdicts/09a-precision-and-toolchain.md#es-g4-f32-derivative-lanes-on-fp64-poor-cards-discarded) together. Named as the first step in the longest precision study we have, never run.
-- **No condition number of any of our matrices is known** ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-open)), though the f32 preconditioner's guard rests on one.
+- **The bit census** ([ES-H1](verdicts/09a-precision-and-toolchain.md#es-h1-the-bit-census-taken-run-it-decides-four-ideas)): one host build that rounds to k bits and runs the corpus. It decides [ES-H2](verdicts/09a-precision-and-toolchain.md#es-h2-f32-lanes-on-the-confirming-iteration-only-discarded-es-g4-needs-no-such-guard), [ES-DS](verdicts/09a-precision-and-toolchain.md#es-ds-pairs-of-f32-for-f64-values-open-re-judge-fp64-poor-cards-only) and [ES-G4](verdicts/09a-precision-and-toolchain.md#es-g4-f32-derivative-lanes-on-fp64-poor-cards-open-safe-with-ce-publish-small-on-a-datacenter-card) together. Named as the first step in the longest precision study we have, never run.
+- **No condition number of any of our matrices is known** ([ES-H3](verdicts/09a-precision-and-toolchain.md#es-h3-a-condition-census-in-the-solver-taken-run-once-outside-the-core)), though the f32 preconditioner's guard rests on one.
 - **f32 as the first Monte Carlo level** ([B4-f32](verdicts/09a-precision-and-toolchain.md#b4-f32-f32-as-an-estimator-level-open)). It was filed as a card idea; on the CPU it doubles the lanes for 87% of the samples.
-- **Fused operations in the factor's tiles** ([ES-N2](verdicts/06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-open)). Rejected for breaking equality with the card, which would fuse as well.
+- **Fused operations in the factor's tiles** ([ES-N2](verdicts/06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-discarded)). Rejected for breaking equality with the card, which would fuse as well.
 - Exact products for tall, narrow updates of rank 24 to 741: nobody has timed that shape ([B3](verdicts/09a-precision-and-toolchain.md#b3-exact-product-fronts-on-tensor-cores-open)).
 - Charge changes instead of charge subtraction: more accurate for nothing but an interface change; only nanocoulomb charges need it ([B8](verdicts/02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open)).
-- The delta-anchored f32 evaluation on production models ([A3](verdicts/10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-open)).
+- The delta-anchored f32 evaluation on production models ([A3](verdicts/10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-discarded)).
 - Whether table-free functions with fused operations give the same bits on a card ([R5-K5](verdicts/09a-precision-and-toolchain.md#r5-k5-table-free-exp-and-log-taken)).
 - One by-value argument block: never launched ([R3-T1](verdicts/08a-gpu-runtime-and-evaluation.md#r3-t1-one-by-value-argument-block-per-kernel-open)).
 - Zig 0.18: untested; the compiler exists on a mirror that round 4 used ([R3-Z18](verdicts/09a-precision-and-toolchain.md#r3-z18-move-to-zig-018-open)).

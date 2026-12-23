@@ -21,13 +21,15 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **The loop is checked on the processor**, against the testbed: `logic_100`, `logic_1k` and `logic_10k` at widths 1 and 32 take the same steps and rejections; voltages within 7.8e-7 V on `logic_10k` at width 32, 6.3e-5 V at worst (`logic_100`, width 1) ([log](../../../research/campaign/card/kernel/loop_host.txt)). Driver start, 260 and 152 ms, is outside the price.
 - **Variants.** `net` (one matrix for all steps of one length, no device's state in it) needs 295 on `logic_10k`, 1,307 on `digital_pll`, the same on chains: the fallback where a block grows large. Signal order inside an application: 110 + 2 x 726 waits against 943 on `logic_1k`; worth it only if a level costs under a tenth of an application. One matrix a supply mesh for the whole run: 1.15 to 1.38 times the waits in the three pairs counted (`block` on `digital_pll` was not), failed by count, open by price.
 - **Time must stay in the preconditioner, where blocks have more than two unknowns.** Left to the Krylov product (`chain=2`), waits rise 5.6 times on `sram_10k`, 6.5 on `tran_post_2k`, 3.1 on `caravel_clocking`, 2.1 on `digital_pll`; the line was 2.5. Kept only in blocks of up to 8: 2.4 and 1.7 on the layouts, no help on the other two ([counts](../../../research/campaign/card/chain.txt)).
-- **On `digital_pll` blocks are not the best matrix:** the whole device-free one (`pencil`) needs 445 waits against 1,000; on `caravel_clocking` 472 against 410. Its levels, or its chain through time, are then the price: [r1-A8](04b-parallel-in-time.md).
+- **For layouts the matrix is the whole device-free one**, supply mesh included, held for each step length as a thinned inverse in f32, with time coupled only in stretches of two steps. `caravel_clocking` 45 + 464 waits at width 12, 40 to 50 ms priced on an H100 against 58 allowed; `digital_pll` 86 + 653 at width 8, 56 to 66 against 65: undecided. Confirmed with the setting frozen on `gpio_control_block`, unseen: 510 waits against 417 of the exact matrix; blocks need 1,166. No worse on all three, at most 0.015 of the limit. The driver's start, 260 ms, is outside: at the lower prices 50x needs a kept process of 15 runs on the first and 29 on the second, at the higher 31 and none ([report 7](../../../research/campaign/card/REPORT.md), [prices](../../../research/campaign/card/layouts-price.txt)).
 - **Kill lines.** Passed: under 2,000 on `logic_1k` (943); under 25 applications a round on two layouts (21.7, 13.1). `block` FAILED two: 720 against 711 at stop 1e-1 on `logic_1k`, and 252 against 255 where 0.8 was asked on `tran_chain_10k`.
 - **Lesson.** The coupling in time was called the floor of a card's window. It is not: levels in space are, and small blocks have none.
 - **Reopen or kill.** Run 2: over 100 us an application on an H100. Run 3: the loop over 80 ms, or not the testbed's steps.
 - **Evidence.** [tables](../../../research/campaign/card/couple-2.txt), [layouts](../../../research/campaign/card/layouts.txt), `research/testbed/ideas/cg-couple.cpp`.
 
-### CORE-LEVEL A card refactor scheduled by level or by column: OPEN
+### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5. On a card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** A card refactor in which many threads work inside one lane: one launch per dependency level, a thread per (row, lane), each row subtracting its sources in the host's order.
 
@@ -67,7 +69,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [r4 gpu: 2. Claims: expected, measured, verdict](../sources/r4/gpu/REPORT.md#2-claims-expected-measured-verdict), [r4 audit: 2. `gpu`, from its files](../sources/lead/round4-AUDIT.md#2-gpu-from-its-files), [core gpu: 3. Calibration rows against round 4's](../../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s); code `plan/cost.zig` `lanePrice`
 
-### U3 Solve form by right-hand sides: OPEN
+### U3 Solve form by right-hand sides: DISCARDED (no triangular solve is left on a card)
+
+**2026-12-22, campaign, both paths.** On the CPU: won there for few right sides: one to 16 of them belong on the host (measured), which its solve forms by width already do. On a card: closed, priced: a rule to choose between forms of a triangular solve, and the card's loop has none; with a held matrix for 28 steps the best of these forms costs 206 us of launches an application against 7 for an inverse's two products. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Choose the card's solve form by the number of right-hand sides: host below 4, inverted supernode blocks from 4 to 16, plain rows only past 16 to 64.
 
@@ -79,7 +83,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted), [r4 audit: Do not adopt](../sources/lead/round4-AUDIT.md#do-not-adopt)
 
-### F1 Inverted supernode blocks as a solve form: OPEN
+### F1 Inverted supernode blocks as a solve form: DISCARDED (for whole inverses)
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: levels fall from 1,691 to 301, and one core does not wait for levels; the inverse adds entries and has to be made (core-K16). On a card: closed, measured and priced: 2.0 to 8.8x faster than rows and still 2.2 to 8.9x behind one core at one right side; for 28 steps on one held factor its 31 levels are 206 us of launches an application on an H100 against 7 for an inverse's two products. Taken to its end, whole blocks inverted, it is the card's loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: never tested). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -97,7 +103,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### L1 Partitioned inverse solve: pointer to L1
 
-**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-on-a-host-open-on-a-card). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; built on the host without reordering: 12,868 factors against 1,691 levels; best number 12.4x over cuSPARSE on a V100 (published).
+**Settled 2026-12-22.** One idea, one verdict: [L1](06c-linear-solver-reuse-solve-sweeps.md#l1-partitioned-inverse-products-only-discarded-for-mx-inverse). Below is this lane's reading, kept for its numbers. Its ledger row said: status hook; built on the host without reordering: 12,868 factors against 1,691 levels; best number 12.4x over cuSPARSE on a V100 (published).
 
 **What it is.** Partitioned inverse: write the inverse of L as a product of a few sparse factors, so a solve is that many sparse products.
 
@@ -109,7 +115,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [r4 hardware2: 1.3 Solve depth with inverted blocks or partitio](../sources/r4/hardware2/REPORT.md#13-solve-depth-with-inverted-blocks-or-partitioned-inverses), [r4 audit: 1. Rerun](../sources/lead/round4-AUDIT.md#1-rerun), [FIDELITY: 1. The fidelity table](../sources/lead/FIDELITY.md#1-the-fidelity-table)
 
-### R4-PANEL 16-row panels in the card solve: OPEN
+### R4-PANEL 16-row panels in the card solve: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: threads of a card holding rows in registers; a processor's form is its tiles. On a card: closed, priced: 1.7 to 2.7x on row solves with thousands of right sides. A window brings 28, and there the levels cost 206 us an application at best against 7 for an inverse's two products. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** In a card's triangular solve, one thread loads each `x[k]` once and applies it to up to 16 rows of a supernode held in registers.
 
@@ -119,7 +127,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [r4 gpu: 3. Notes on the measurements (tables T1 to T9 ar](../sources/r4/gpu/REPORT.md#3-notes-on-the-measurements-tables-t1-to-t9-are-at-the-end)
 
-### ES-G2 Supernode chunks as the card LU's ticket unit: OPEN
+### ES-G2 Supernode chunks as the card LU's ticket unit: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: how a card's threads take columns of one factor. On a card: closed, priced: even at its model's best, 0.4 ms a factor on an A100, the solves of the same kernel stay at 4.5 ms (measured), against 0.71 ms for a round's whole solve in the card's loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** The card's LU hands out chunks of consecutive columns of one supernode instead of single columns. Runs of source columns are applied with no barrier inside, then a short sweep finishes the chunk. One loaded L value feeds every column of the chunk, and every slot keeps the host's subtraction order, so bits hold.
 
@@ -131,7 +141,9 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **Evidence.** [espice 05: G2 Supernode panels in the device LU](../sources/espice/05-levers-gpu.md#g2-supernode-panels-in-the-device-lu), [espice 10: 5. Mapping onto `kernels/lu.zig` and `lu_tables.](../sources/espice/10-device-lu-chain.md#5-mapping-onto-kernelsluzig-and-lu_tableszig), [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched)
 
-### ES-G7 Dense tail of the card's triangular solves: OPEN
+### ES-G7 Dense tail of the card's triangular solves: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: the last blocks of a card's own triangular solve. On a card: closed, priced: it shortens the solves behind a whole factor, and that factor alone is 7.2 to 7.4 ms on an A100 (measured), ten times a round's whole solve in the card's loop, 0.71 ms. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** The last 2,048 to 3,072 rows of a thick factor are solved in blocks of 64, each waiting for the one before. Stage 1 loads the block before waiting and sweeps by dependency level; stage 2 stores the tail dense; stage 3 inverts the 64x64 diagonal blocks.
 
@@ -145,6 +157,8 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### ES-G9 Lanes of a thick circuit on the card: OPEN
 
+**2026-12-22, campaign, both paths.** OPEN, run B, for corners of one thick circuit only. For one circuit it is closed with CORE-LEVEL. For corners the rival is the card's loop with a corner as more lanes of the same launch, which has no levels at all; run B times that first.
+
 **What it is.** Lanes of a thick circuit: a block of threads takes one target column for W lanes with shared index tables.
 
 **Reasoning.** Tables, tickets and barriers are paid once for W lanes, and each load is contiguous. ESpice never built it. Its batched refactor is one thread per lane, and that measured 130 ms at 4 lanes against 0.58 ms on the host.
@@ -156,6 +170,8 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 **Evidence.** [espice 05: G9 Lanes of a thick circuit](../sources/espice/05-levers-gpu.md#g9-lanes-of-a-thick-circuit), [r4 gpu2: 6. The device LU, single call and batched](../sources/r4/gpu2/REPORT.md#6-the-device-lu-single-call-and-batched)
 
 ### ES-M0 Attribute one chain step: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run C, and no longer urgent: it explains the step of a whole factor on a card, and plans with such a factor now lose on launches or measured calls alone (CORE-LEVEL, ES-G2). It decides something only if cg-couple fails on a card. A CPU has no such step.
 
 **What it is.** Three tiny kernels that split one chain step into barrier, hand-off and work: the refactor without its growth test, two blocks passing a done stamp back and forth, and K barrier steps through shared and through global memory.
 
@@ -229,7 +245,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [r3 audit: (c) `hardware` against round 2](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims)
 
-### F2 Front refresh across Newton passes: OPEN
+### F2 Front refresh across Newton passes: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: 4.2 to 4.8 times the factor's arithmetic at three iterations, and arithmetic is what a processor pays for. On a card: closed, priced: refreshing the inverse of one mesh of 962 nodes for 28 steps by three iterations is 5.2 ms a round on an H100 at the rate of its dense products (18 on an A100), where caravel_clocking may spend 2.0 on everything. One matrix a mesh for the whole run costs 1.15 to 1.38 times the waits and no refresh (counted). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook; solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -243,7 +261,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [r3 audit: 4. Overclaims](../sources/lead/round3-AUDIT.md#4-overclaims), [brief: 2.5 The state of the research](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research)
 
-### F3 Chain-free solves of one block: DISCARDED
+### F3 Chain-free solves of one block: TAKEN (on a card, with r3-product; counted, not timed)
+
+**2026-12-22, campaign, both paths.** On the CPU: closed for sweeps, measured: 10 to 98 outer iterations against 4. As a thinned inverse of a held factor it is the matrix batch's mx-inverse, two products for 0.75 to 3.9 times the entries of the sweeps (counted there). On a card: won there, counted and priced: the blocks' solves are products with their inverses (cg-couple), and between them a kept polynomial (r3-product): 74 waits against 198 on logic_10k, 18.6 ms against 21.5 for the loop on an H100. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Replace a block's triangular solves by Jacobi sweeps, approximate inverses or local inverses, to remove the chain.
 
@@ -283,7 +303,9 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 **Evidence.** [round 2: B7. Order for depth on H2 (ESpice's M6, now meas](../sources/lead/RESEARCH-challengers-v2.md#b7-order-for-depth-on-h2-espices-m6-now-measured-on-the-synthetic-family); code `plan/place.zig`
 
-### R2-IDX Index compression in card kernels: OPEN
+### R2-IDX Index compression in card kernels: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: it packs the index tables of a card's kernels. Narrower indices in the host's scalar walk, 4 of its 12 bytes a pair, are another idea and untested. On a card: closed, counted: with 28 steps of a value side by side an index is 0.6% of the bytes of a product, so half of it is nothing. The 12 of 44 bytes were at one lane of a whole factor.
 
 **What it is.** Store a card kernel's index tables narrower: 16-bit relative destinations, or one row map per run of columns.
 
@@ -294,6 +316,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [round 2: C.2 Fit to each simulator kernel](../sources/lead/RESEARCH-challengers-v2.md#c2-fit-to-each-simulator-kernel), [r4 hardware2: 1.1 Lanes a batched sparse factorisation carries](../sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries), [espice 10: 2. Roofline for the refactor](../sources/espice/10-device-lu-chain.md#2-roofline-for-the-refactor)
 
 ### R2-SHARE A shared factor makes a card FP64-bound: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a claim about a card's f64 pipe. That one factor serves many right sides is taken on a CPU, 7 to 15 times faster than copies (lin-shared-factor, measured).
 
 **What it is.** The claim that a factor shared by many right-hand sides fills a card's FP64 pipe.
 
@@ -307,6 +331,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### R3-55 55 to 263 free lanes on one chain: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: lanes that ride free on another's chain are a card's; a processor's lanes are the width of its vector.
+
 **What it is.** "55 to 263 lanes ride free on one chain."
 
 **Reasoning.** That is where arithmetic equals chain time. The same source says bytes bind first, at 4 to 13 and 20 to 61 lanes.
@@ -319,6 +345,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### R3-H2 Three-ceiling lane price: DISCARDED (replaced)
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a price for a card's lanes; a processor's batch has its own rows in the machine file.
+
 **What it is.** Free lanes as the smallest of three ceilings: pipe, L2 and HBM.
 
 **Reasoning.** Right in structure. U2 with a measured price a pair says the same with one number instead of three rates.
@@ -326,6 +354,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [r3 hardware: 5. Candidates](../sources/r3/hardware/REPORT.md#5-candidates)
 
 ### R4-K1 Two free-lane counts: DISCARDED (replaced)
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: as R3-H2, a count of a card's free lanes.
 
 **What it is.** Two free-lane counts, one for lanes that own their factor and one for solves on a shared factor.
 
@@ -338,6 +368,8 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Evidence.** [r4 hardware2: 1.2 Shared factor with many right-hand sides](../sources/r4/hardware2/REPORT.md#12-shared-factor-with-many-right-hand-sides), [r4 gpu: T7. Triangular solve with a shared factor: (nonz](../sources/r4/gpu/REPORT.md#t7-triangular-solve-with-a-shared-factor-nonzero-right-hand-side-pairs-per-second-u-solve-unless-noted)
 
 ### R4-CUDSS cuDSS as the card's solver: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run D: a yardstick, not a candidate. What it must beat for a layout of 4,000 unknowns: factor and solve 28 steps in a row in 2.1 ms a round on an H100 (65 ms over 31 rounds).
 
 **What it is.** NVIDIA's closed sparse direct solver, with batches of one pattern.
 

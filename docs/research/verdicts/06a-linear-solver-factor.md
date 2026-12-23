@@ -28,7 +28,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** See `lin-many-orderings`: the published form tries ten.
 - **Evidence.** [DECISIONS SO2](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: `sparse_lu/numbering.zig`.
 
-### lin-many-orderings Try many orderings, keep the least fill (CKTSO): OPEN
+### lin-many-orderings Try many orderings, keep the least fill (CKTSO): DISCARDED
 
 - **What it is.** CKTSO runs ten orderings of the same matrix and keeps the one with the least fill, since circuit simulation factors one pattern thousands of times.
 - **Reasoning.** Named in round 5's survey of published solvers and never judged. Our spread between numberings is still 1.29x on the mesh, so the best of ten should sit below the best of two. The cost is ten orderings (about 1 ms each on the mesh) once per topology, and they are independent, so they can run on idle cores. It pays when refactors times pairs saved exceeds that: on the mesh, 10% of 1.4 ms repays 10 ms in about 70 refactors.
@@ -36,6 +36,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Lesson.** A survey row without a verdict is how an idea gets lost.
 - **What would improve or reopen it.** Next: count pairs over 10 seeds on the bench mesh, `gpio_control_block` and the round 4 patterns with `research/ordering/driver.zig`. Kill if the best of ten is under 5% better than the best of two. Weigh depth as well as pairs where a card or many cores factor.
 - **Evidence.** [r5 solver §2](../sources/r5/solver/REPORT.md#2-what-the-published-solvers-do-that-the-plan-does-not)
+
+**2026-12-22, campaign.** Ten numberings given to AMD save 0 to 17% of the products over two, so its line (5%) is not met on three of six. But nested dissection, which is counted anyway, beats the best of ten 1.8 times on `mgmt_protect` and 1.6 times on `RAM128`; against the better of it and two AMD runs, ten save 12% on `caravel_clocking`, 4% on `digital_pll`, 3% on `logic_10k`, nothing elsewhere. With a held factor all factors are 6 to 9% of the linear part, so at most 1% of it. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### core-K2 Each lane owns its pivot sequence: TAKEN
 
@@ -55,6 +57,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Evidence.** [bottlenecks §2](../../../research/bottlenecks/REPORT.md#2-ranked-fixes), [BENCH §18.1](../../BENCH.md#181-item-3-lane-batches-keep-simd-after-a-re-pivot-decisions-k22-k23), [DECISIONS K22 and K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `sparse_lu/root.zig`, `pivot.zig`.
 
 ### core-SO4 No threshold test on a reused pivot (ngspice's rule): OPEN
+
+**2026-12-22, campaign, both paths.** On a card: taken there by its form: a block of at most two unknowns is inverted without any threshold test, and the added error stays at most 0.07 of the limit on all nine groups (counted).
 
 - **What it is.** ngspice calls `klu_refactor`, which reuses pivots without a test, and pivots afresh only when a factor is singular. The core tests every reused pivot against `pivrel`.
 - **Reasoning.** The core keeps the test because the backward-error bound of its oracles uses it. The measured price is real only on a mesh that starts cold: 16 fallbacks at 24 ms each. On twelve of thirteen cases there were none. The torn-rail start now gives that mesh 2 iterations, so the plan rests nothing on it. The answers were the same at every setting tried.
@@ -83,6 +87,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-N1 Dense tail factored right-looking on every core: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a layout's matrix is held, so a run factors it 3 to 13 times (with R1-Drung and without) at 0.17 s on one core for mgmt_protect (measured): 1 to 4% of the 55 s allowed is all that a factor on a card could save. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** The last supernodes of a thick factor equal a dense LU of order 490 to 780. Factor that tail in tiles, a panel then a trailing update shared by all cores, each entry still taking its subtractions in step order, so it stays bitwise.
 - **Reasoning.** ESpice built it, saw 12% on one deck and never ran the deciding timing (its CPU-5). In our core the parallel factor was dropped with r5-S5 because our mesh has fronts of 125 at most and gained 2.5 to 4.1x where the line was 5x.
 - **What it assumed.** Meshes of 4,000 unknowns. Real extracted designs have fronts of 615 to 3,521 and need 0.9 to 61 billion pairs a refactor, 0.1 to 10 s at our rates, against about 12 ms of evaluation for 163k transistors at 76 ns. There the factor is nearly all the time.
@@ -90,7 +96,7 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** Next: tree-parallel plus tiled trunk on `housekeeping`'s pattern, 16 cores. Kill under 8x. This is the largest untaken gain for one thick circuit.
 - **Evidence.** [ESpice 09 N1](../sources/espice/09-after-the-levers.md#n1-the-dense-tail-as-a-tiled-factorization-on-every-lane), [ESpice 18](../sources/espice/18-lever-verdicts.md#verdicts), [r5 modal-batch](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan)
 
-### ES-N2 Fused multiply-add in the LU kernels: OPEN
+### ES-N2 Fused multiply-add in the LU kernels: DISCARDED
 
 - **What it is.** Every `w -= l * u` becomes one fused operation, in every path at once, so all paths keep the same bits as each other and every result moves in its last bits once.
 - **Reasoning.** ESpice deferred it until its kernel was compute bound, then deleted the switch because nothing used it. That condition is now met: our tile kernel runs at 99% of the no-FMA peak, so fusing would nearly halve its rectangle's time. The whole factor would gain less, since a fifth of peak is what it reaches. The width-1 oracle still works if it fuses too.
@@ -99,7 +105,11 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **What would improve or reopen it.** Next: compile the tile with `@mulAdd` and time a mesh replay. Kill under 1.15x whole factor. Owner's decision afterwards: every stored fixture moves once.
 - **Evidence.** [ESpice 09 N2](../sources/espice/09-after-the-levers.md#n2-fused-multiply-add-in-the-lu-kernels), [ESpice 18](../sources/espice/18-lever-verdicts.md#unbuilt-levers), [r5 audit-linear §2](../sources/r5/audit-linear/REPORT.md#2-verdicts)
 
+**2026-12-22, campaign.** The same dense fronts built with fused products and without (527 against 9 fused instructions in the two programs; an earlier test had compared two fused ones). On `mgmt_protect`, 4.1e9 products: 482 against 532 ms, 563 against 625, 499 against 575 by how supernodes are merged, 1.10 to 1.15x in the median, against a line of 1.15. On the two smaller factors the repeats spread by 1.3 to 1.5x and the order of the two changed, so no number is quoted. The kernel is bound by loads and stores as much as by arithmetic. A held run makes 12 to 24 factors, thinned and without tiles, so the whole run would not see it. [report](../../../research/campaign/matrix/REPORT.md).
+
 ### r5-S4 Multifrontal factor with 8-column panels and FMA: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: panels of 8 columns for a processor's registers. Wide fronts on a card: ES-N1.
 
 - **What it is.** Fronts in column-major order, 8-column panels, a 16 by 8 update block in registers, children added into parents.
 - **Reasoning.** It was proposed to replace an 11.5 ms factor. By the time it was checked, the `factor` branch's tiles did the same mesh in 1.3 to 1.4 ms, bitwise the column walk, which fronts are not. Its solve is also slower (0.27 against 0.23 ms), and factoring into a separate buffer costs 6 to 14%.
@@ -109,6 +119,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Evidence.** [r5 solver S4](../sources/r5/solver/REPORT.md#s4-and-s5-the-mesh-mfc-dagc-modalfront_parc), [r5 check §5](../sources/r5/check/REPORT.md#5-solver-s4-and-s5-on-the-mesh), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
 
 ### r5-S5 Fronts pipelined over cores by point-to-point flags: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: flags between a processor's cores. The card's relative, tickets and done stamps, takes 7.2 ms a factor (lin-glu3, measured).
 
 - **What it is.** Small subtrees are one task each; above them columns are dealt to workers, each panel publishes a flag, and its owner works one panel ahead. No barriers.
 - **Reasoning.** Simulation promised 10.7x at 16 cores with 8-column panels; real cores gave 2.5 to 4.1x, under the 5x line. The simulation left out traffic between cores and said so.

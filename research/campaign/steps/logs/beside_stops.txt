@@ -1,0 +1,61 @@
+sram_1k: exact factor 8.959 0.1957 mV
+  share=1e-2 155 steps, 3.79 sweeps a solve, 22.7 + 14.9 ms | error over the exact factor's: worst 1.001 rms 0.849
+  share=1e-3 155 steps, 4.58 sweeps a solve, 22.7 + 17.9 ms | error over the exact factor's: worst 1.000 rms 0.994
+  share=1e-4 155 steps, 5.21 sweeps a solve, 22.7 + 20.3 ms | error over the exact factor's: worst 1.000 rms 0.998
+  share=1e-5 155 steps, 5.80 sweeps a solve, 22.7 + 22.7 ms | error over the exact factor's: worst 1.000 rms 1.000
+mesh_600: exact factor 1.465 0.0641 mV
+  share=1e-2 125 steps, 3.64 sweeps a solve, 11.5 + 133.9 ms | error over the exact factor's: worst 1.006 rms 1.655
+  share=1e-3 124 steps, 4.25 sweeps a solve, 11.4 + 155.5 ms | error over the exact factor's: worst 1.000 rms 0.949
+  share=1e-4 124 steps, 4.86 sweeps a solve, 11.4 + 178.3 ms | error over the exact factor's: worst 1.000 rms 1.002
+  share=1e-5 124 steps, 5.61 sweeps a solve, 11.4 + 207.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+sampler_1k: exact factor 9.166 0.2480 mV
+  share=1e-2 291 steps, 4.76 sweeps a solve, 39.5 + 33.7 ms | error over the exact factor's: worst 1.017 rms 1.168
+  share=1e-3 291 steps, 6.32 sweeps a solve, 39.5 + 45.7 ms | error over the exact factor's: worst 1.000 rms 1.007
+  share=1e-4 291 steps, 7.89 sweeps a solve, 39.5 + 59.1 ms | error over the exact factor's: worst 1.000 rms 1.002
+  share=1e-5 291 steps, 9.38 sweeps a solve, 39.5 + 72.7 ms | error over the exact factor's: worst 1.000 rms 1.000
+ring_1k: exact factor 5.044 0.4790 mV
+  share=1e-2 247 steps, 4.18 sweeps a solve, 33.9 + 22.4 ms | error over the exact factor's: worst 1.077 rms 1.222
+  share=1e-3 248 steps, 5.02 sweeps a solve, 34.1 + 27.1 ms | error over the exact factor's: worst 1.000 rms 1.025
+  share=1e-4 248 steps, 5.93 sweeps a solve, 34.1 + 32.4 ms | error over the exact factor's: worst 1.000 rms 1.001
+  share=1e-5 248 steps, 6.66 sweeps a solve, 34.1 + 36.8 ms | error over the exact factor's: worst 1.000 rms 1.000
+tran_chain_1k: exact factor 3.244 0.1045 mV
+  share=1e-2 288 steps, 3.74 sweeps a solve, 40.8 + 25.2 ms | error over the exact factor's: worst 1.222 rms 1.238
+  share=1e-3 288 steps, 4.53 sweeps a solve, 40.8 + 30.4 ms | error over the exact factor's: worst 0.920 rms 0.950
+  share=1e-4 288 steps, 5.38 sweeps a solve, 40.8 + 36.3 ms | error over the exact factor's: worst 0.998 rms 0.997
+  share=1e-5 288 steps, 6.14 sweeps a solve, 40.8 + 41.9 ms | error over the exact factor's: worst 1.000 rms 1.000
+logic_1k: exact factor 4.921 0.0469 mV
+  share=1e-2 715 steps, 4.41 sweeps a solve, 105.5 + 130.7 ms | error over the exact factor's: worst 1.182 rms 2.631
+  share=1e-3 708 steps, 5.82 sweeps a solve, 104.6 + 172.0 ms | error over the exact factor's: worst 1.024 rms 1.116
+  share=1e-4 706 steps, 7.22 sweeps a solve, 104.3 + 216.0 ms | error over the exact factor's: worst 1.004 rms 0.999
+  share=1e-5 707 steps, 8.73 sweeps a solve, 104.5 + 266.7 ms | error over the exact factor's: worst 1.000 rms 1.008
+logic_1k_rc: exact factor 7.079 0.0457 mV
+  share=1e-2 690 steps, 4.25 sweeps a solve, 101.9 + 212.3 ms | error over the exact factor's: worst 0.827 rms 2.302
+  share=1e-3 689 steps, 5.61 sweeps a solve, 101.7 + 284.7 ms | error over the exact factor's: worst 0.986 rms 1.043
+  share=1e-4 686 steps, 7.06 sweeps a solve, 101.3 + 365.4 ms | error over the exact factor's: worst 1.000 rms 1.011
+  share=1e-5 685 steps, 8.58 sweeps a solve, 101.1 + 456.9 ms | error over the exact factor's: worst 1.000 rms 1.033
+snap: exact factor 3.820 0.5642 mV
+  share=1e-2 172 steps, 3.26 sweeps a solve, 0.3 + 0.1 ms | error over the exact factor's: worst 0.987 rms 1.015
+  share=1e-3 171 steps, 3.98 sweeps a solve, 0.3 + 0.1 ms | error over the exact factor's: worst 0.997 rms 1.001
+  share=1e-4 171 steps, 4.65 sweeps a solve, 0.3 + 0.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-5 171 steps, 5.26 sweeps a solve, 0.3 + 0.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+crossing: exact factor 6.996 0.1248 mV
+  share=1e-2 507 steps, 3.89 sweeps a solve, 0.4 + 0.4 ms | error over the exact factor's: worst 0.992 rms 0.982
+  share=1e-3 507 steps, 4.82 sweeps a solve, 0.4 + 0.5 ms | error over the exact factor's: worst 1.000 rms 1.005
+  share=1e-4 507 steps, 5.72 sweeps a solve, 0.4 + 0.6 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-5 507 steps, 6.40 sweeps a solve, 0.4 + 0.7 ms | error over the exact factor's: worst 1.000 rms 1.000
+pulse_train: exact factor 15.107 2.3564 mV
+  share=1e-2 549 steps, 2.60 sweeps a solve, 0.2 + 0.1 ms | error over the exact factor's: worst 1.001 rms 0.998
+  share=1e-3 549 steps, 2.86 sweeps a solve, 0.2 + 0.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-4 549 steps, 2.92 sweeps a solve, 0.2 + 0.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-5 549 steps, 2.98 sweeps a solve, 0.2 + 0.1 ms | error over the exact factor's: worst 1.000 rms 1.000
+line_200: exact factor 1.431 0.1498 mV
+  share=1e-2 227 steps, 1.92 sweeps a solve, 0.0 + 3.5 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-3 227 steps, 1.92 sweeps a solve, 0.0 + 3.5 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-4 227 steps, 1.96 sweeps a solve, 0.0 + 3.5 ms | error over the exact factor's: worst 1.000 rms 1.000
+  share=1e-5 227 steps, 2.39 sweeps a solve, 0.0 + 4.3 ms | error over the exact factor's: worst 1.000 rms 1.000
+opamp_loop: exact factor 0.240 0.0066 mV
+  share=1e-2 415 steps, 2.59 sweeps a solve, 0.4 + 0.2 ms | error over the exact factor's: worst 1.000 rms 1.558
+  share=1e-3 415 steps, 2.94 sweeps a solve, 0.4 + 0.2 ms | error over the exact factor's: worst 1.000 rms 1.044
+  share=1e-4 415 steps, 3.81 sweeps a solve, 0.4 + 0.2 ms | error over the exact factor's: worst 1.000 rms 1.002
+  share=1e-5 415 steps, 4.24 sweeps a solve, 0.4 + 0.3 ms | error over the exact factor's: worst 1.000 rms 1.000
+done

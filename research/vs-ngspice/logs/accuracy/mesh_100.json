@@ -1,0 +1,87 @@
+{
+ "case": "mesh_100",
+ "truth": {
+  "ngspice": 1.8723220622518522e-06,
+  "core": 1.872322253695935e-06,
+  "apart": 5.24013055169803e-11,
+  "uncertainty": 1.872322253695935e-06
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.0034599557067818143,
+  "node": "w0_2_3",
+  "time": 8.549999999999993e-10,
+  "rms": 0.0009971371913880256,
+  "delay": 4.25015450340486e-13,
+  "points": 120,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.003471885865318103,
+  "newton_part": null
+ },
+ "core": {
+  "worst": 0.003459955699133599,
+  "node": "w0_2_3",
+  "time": 8.549999999999993e-10,
+  "rms": 0.0009971371819535893,
+  "delay": 4.2501544938197374e-13,
+  "points": 120,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.003471885857976309,
+  "newton_part": 0.00015264682458260292
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 5.743427955451352e-11,
+   "start": 5.1259035950186536e-11,
+   "first": null
+  },
+  "ngspice_start": {
+   "volts": 9.96387705594484e-10,
+   "start": 9.96387705594484e-10,
+   "first": null
+  },
+  "both_solved": null,
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.003459955699133599,
+   "node": "w0_2_3",
+   "time": 8.549999999999993e-10,
+   "rms": 0.0009971371819535893,
+   "delay": 4.2501544938197374e-13,
+   "points": 120,
+   "iterations": 267
+  },
+  "reltol_1e-4": {
+   "worst": 0.0034431259099543254,
+   "node": "w0_2_3",
+   "time": 8.449999999999994e-10,
+   "rms": 0.0009852120061678684,
+   "delay": 4.2258981661693245e-13,
+   "points": 120,
+   "iterations": 314
+  },
+  "quarter_step": {
+   "worst": 0.00017775231884253895,
+   "node": "w0_2_3",
+   "time": 8.487500000000034e-10,
+   "rms": 5.351068368345367e-05,
+   "delay": 2.1971245417722334e-14,
+   "points": 418,
+   "iterations": 838
+  }
+ },
+ "core_updated": {
+  "worst": 0.0034718853749665657,
+  "node": "w0_2_3",
+  "time": 8.449999999999994e-10,
+  "rms": 0.000991982798680764,
+  "delay": 4.260231271266728e-13,
+  "points": 120,
+  "newton_part": 5.317479789823665e-10
+ },
+ "resolved": true,
+ "ratio": 0.9999999977895049,
+ "closer": "neither"
+}

@@ -1,0 +1,80 @@
+run paths-explicit-1 for c-paths 94f7e95 at 20:06:01 | completed success
+--- job data: success
+--- job 1: success
+=== command: make -s; python3 ../campaign/paths/explicit_error.py logic_100 sram_100 ring_100 tran_chain_100 sampler_100
+logic_100: ngspice 419 steps, 1110 iterations; errors error 0.04712 0.00334, error_at_fine 0.09815 0.00348
+   tol 3e-2          :   224 steps,   92 refused,  1264 evaluations in a row,  1040 with the last one used again; over ngspice's: error 1.34 1.47, error_at_fine 0.94 1.24
+   tol 1e-2          :   243 steps,   98 refused,  1364 evaluations in a row,  1121 with the last one used again; over ngspice's: error 0.73 0.77, error_at_fine 0.78 0.78
+   tol 3e-3          :   290 steps,  128 refused,  1672 evaluations in a row,  1382 with the last one used again; over ngspice's: error 0.40 0.32, error_at_fine 0.29 0.36
+   tol 1e-3          :   350 steps,  156 refused,  2024 evaluations in a row,  1674 with the last one used again; over ngspice's: error 0.17 0.12, error_at_fine 0.19 0.18
+   tol 1e-3 sweeps=4 :   353 steps,  160 refused,  2052 evaluations in a row,  1699 with the last one used again; over ngspice's: error 18.77 14.10, error_at_fine 9.02 13.57
+   tol 3e-4          :   472 steps,  205 refused,  2708 evaluations in a row,  2236 with the last one used again; over ngspice's: error 0.06 0.06, error_at_fine 0.11 0.09
+   tol 1e-4          :   677 steps,  260 refused,  3748 evaluations in a row,  3071 with the last one used again; over ngspice's: error 0.01 0.01, error_at_fine 0.06 0.04
+sram_100: ngspice 140 steps, 352 iterations; errors error 0.06875 0.00276, error_at_fine 0.09874 0.003221
+   tol 3e-2          :    58 steps,   21 refused,   316 evaluations in a row,   258 with the last one used again; over ngspice's: error 1.00 3.19, error_at_fine 1.24 2.08
+   tol 1e-2          :    67 steps,   30 refused,   388 evaluations in a row,   321 with the last one used again; over ngspice's: error 0.33 0.98, error_at_fine 0.52 0.75
+   tol 3e-3          :    77 steps,   34 refused,   444 evaluations in a row,   367 with the last one used again; over ngspice's: error 0.12 0.35, error_at_fine 0.23 0.36
+   tol 1e-3          :    91 steps,   37 refused,   512 evaluations in a row,   421 with the last one used again; over ngspice's: error 0.07 0.18, error_at_fine 0.27 0.24
+   tol 1e-3 sweeps=4 :    90 steps,   33 refused,   492 evaluations in a row,   402 with the last one used again; over ngspice's: error 0.28 0.91, error_at_fine 0.32 0.82
+   tol 3e-4          :   123 steps,   44 refused,   668 evaluations in a row,   545 with the last one used again; over ngspice's: error 0.02 0.05, error_at_fine 0.14 0.11
+   tol 1e-4          :   171 steps,   64 refused,   940 evaluations in a row,   769 with the last one used again; over ngspice's: error 0.01 0.02, error_at_fine 0.08 0.06
+ring_100: ngspice 213 steps, 507 iterations; errors error 0.01078 0.0008881, error_at_fine 0.01661 0.0009967
+   tol 3e-2          :   238 steps,  115 refused,  1412 evaluations in a row,  1174 with the last one used again; over ngspice's: error 4.07 7.20, error_at_fine 2.56 4.61
+   tol 1e-2          :   241 steps,  227 refused,  1872 evaluations in a row,  1631 with the last one used again; over ngspice's: error 1.11 1.72, error_at_fine 1.38 1.27
+   tol 3e-3          :   242 steps,  118 refused,  1440 evaluations in a row,  1198 with the last one used again; over ngspice's: error 0.42 0.72, error_at_fine 0.43 0.53
+   tol 1e-3          :   245 steps,  119 refused,  1456 evaluations in a row,  1211 with the last one used again; over ngspice's: error 0.13 0.27, error_at_fine 0.21 0.30
+   tol 1e-3 sweeps=4 :   243 steps,  118 refused,  1444 evaluations in a row,  1201 with the last one used again; over ngspice's: error 60.74 75.70, error_at_fine 39.43 67.25
+   tol 3e-4          :   245 steps,   96 refused,  1364 evaluations in a row,  1119 with the last one used again; over ngspice's: error 0.08 0.12, error_at_fine 0.23 0.26
+   tol 1e-4          :   253 steps,   66 refused,  1276 evaluations in a row,  1023 with the last one used again; over ngspice's: error 0.07 0.10, error_at_fine 0.19 0.24
+tran_chain_100: ngspice 231 steps, 589 iterations; errors error 0.006608 0.0005769, error_at_fine 0.01526 0.0007608
+   tol 3e-2          :   102 steps,   46 refused,   592 evaluations in a row,   490 with the last one used again; over ngspice's: error 7.94 11.10, error_at_fine 3.42 6.25
+   tol 1e-2          :   103 steps,   48 refused,   604 evaluations in a row,   501 with the last one used again; over ngspice's: error 3.97 4.53, error_at_fine 4.81 3.35
+   tol 3e-3          :   105 steps,   43 refused,   592 evaluations in a row,   487 with the last one used again; over ngspice's: error 2.11 1.87, error_at_fine 3.38 2.09
+   tol 1e-3          :   150 steps,   53 refused,   812 evaluations in a row,   662 with the last one used again; over ngspice's: error 0.82 0.96, error_at_fine 0.63 1.07
+   tol 1e-3 sweeps=4 :   149 steps,   54 refused,   812 evaluations in a row,   663 with the last one used again; over ngspice's: error 89.57 79.52, error_at_fine 38.79 59.88
+   tol 3e-4          :   213 steps,   79 refused,  1168 evaluations in a row,   955 with the last one used again; over ngspice's: error 0.25 0.27, error_at_fine 0.48 0.53
+   tol 1e-4          :   298 steps,   77 refused,  1500 evaluations in a row,  1202 with the last one used again; over ngspice's: error 0.12 0.07, error_at_fine 0.37 0.27
+sampler_100: ngspice 258 steps, 625 iterations; errors error 0.03337 0.001655, error_at_fine 0.04809 0.001765
+   tol 3e-2          :   993 steps,  559 refused,  6208 evaluations in a row,  5215 with the last one used again; over ngspice's: error 9.34 9.63, error_at_fine 6.46 8.66
+   tol 1e-2          :   999 steps,  548 refused,  6188 evaluations in a row,  5189 with the last one used again; over ngspice's: error 0.58 1.26, error_at_fine 0.39 0.85
+   tol 3e-3          :  1003 steps,  675 refused,  6712 evaluations in a row,  5709 with the last one used again; over ngspice's: error 0.15 0.31, error_at_fine 0.10 0.20
+   tol 1e-3          :  1007 steps,  632 refused,  6556 evaluations in a row,  5549 with the last one used again; over ngspice's: error 0.06 0.12, error_at_fine 0.06 0.09
+   tol 1e-3 sweeps=4 :   942 steps,  621 refused,  6252 evaluations in a row,  5310 with the last one used again; over ngspice's: error 2.05 3.41, error_at_fine 1.43 3.20
+   tol 3e-4          :  1009 steps,  506 refused,  6060 evaluations in a row,  5051 with the last one used again; over ngspice's: error 0.03 0.05, error_at_fine 0.05 0.06
+   tol 1e-4          :  1042 steps,  518 refused,  6240 evaluations in a row,  5198 with the last one used again; over ngspice's: error 0.01 0.02, error_at_fine 0.07 0.04
+=== exit 0
+--- job 2: success
+=== command: make -s; python3 ../campaign/paths/explicit_error.py logic_1k sram_1k ring_1k tran_chain_1k
+logic_1k: ngspice 416 steps, 1180 iterations; errors error 0.04221 0.0009578, error_at_fine 0.06487 0.00106
+   tol 3e-2          :   269 steps,  105 refused,  1496 evaluations in a row,  1227 with the last one used again; over ngspice's: error 1.40 1.98, error_at_fine 1.39 1.55
+   tol 1e-2          :   269 steps,  113 refused,  1528 evaluations in a row,  1259 with the last one used again; over ngspice's: error 0.61 1.05, error_at_fine 0.72 1.01
+   tol 3e-3          :   305 steps,  138 refused,  1772 evaluations in a row,  1467 with the last one used again; over ngspice's: error 0.37 0.35, error_at_fine 0.29 0.43
+   tol 1e-3          :   382 steps,  141 refused,  2092 evaluations in a row,  1710 with the last one used again; over ngspice's: error 0.13 0.17, error_at_fine 0.22 0.25
+   tol 1e-3 sweeps=4 :   386 steps,  151 refused,  2148 evaluations in a row,  1762 with the last one used again; over ngspice's: error 16.50 24.56, error_at_fine 10.73 22.13
+   tol 3e-4          :   544 steps,  202 refused,  2984 evaluations in a row,  2440 with the last one used again; over ngspice's: error 0.08 0.05, error_at_fine 0.16 0.12
+   tol 1e-4          :   824 steps,  334 refused,  4632 evaluations in a row,  3808 with the last one used again; over ngspice's: error 0.03 0.02, error_at_fine 0.05 0.06
+sram_1k: ngspice 141 steps, 346 iterations; errors error 0.0572 0.001416, error_at_fine 0.08139 0.001581
+   tol 3e-2          :    51 steps,   22 refused,   292 evaluations in a row,   241 with the last one used again; over ngspice's: error 0.92 4.16, error_at_fine 1.00 2.58
+   tol 1e-2          :    59 steps,   25 refused,   336 evaluations in a row,   277 with the last one used again; over ngspice's: error 0.29 1.33, error_at_fine 0.47 0.99
+   tol 3e-3          :    69 steps,   28 refused,   388 evaluations in a row,   319 with the last one used again; over ngspice's: error 0.18 0.89, error_at_fine 0.54 0.83
+   tol 1e-3          :    81 steps,   34 refused,   460 evaluations in a row,   379 with the last one used again; over ngspice's: error 0.08 0.27, error_at_fine 0.34 0.30
+   tol 1e-3 sweeps=4 :    83 steps,   37 refused,   480 evaluations in a row,   397 with the last one used again; over ngspice's: error 0.38 1.07, error_at_fine 0.28 0.96
+   tol 3e-4          :   106 steps,   38 refused,   576 evaluations in a row,   470 with the last one used again; over ngspice's: error 0.03 0.14, error_at_fine 0.13 0.16
+   tol 1e-4          :   150 steps,   54 refused,   816 evaluations in a row,   666 with the last one used again; over ngspice's: error 0.01 0.03, error_at_fine 0.12 0.07
+ring_1k: ngspice 213 steps, 507 iterations; errors error 0.01078 0.0008356, error_at_fine 0.01661 0.0009378
+   tol 3e-2          :   238 steps,  115 refused,  1412 evaluations in a row,  1174 with the last one used again; over ngspice's: error 4.07 7.20, error_at_fine 2.56 4.61
+   tol 1e-2          :   241 steps,  227 refused,  1872 evaluations in a row,  1631 with the last one used again; over ngspice's: error 1.11 1.72, error_at_fine 1.38 1.27
+   tol 3e-3          :   242 steps,  118 refused,  1440 evaluations in a row,  1198 with the last one used again; over ngspice's: error 0.42 0.72, error_at_fine 0.43 0.53
+   tol 1e-3          :   245 steps,  119 refused,  1456 evaluations in a row,  1211 with the last one used again; over ngspice's: error 0.13 0.27, error_at_fine 0.21 0.30
+   tol 1e-3 sweeps=4 :   243 steps,  118 refused,  1444 evaluations in a row,  1201 with the last one used again; over ngspice's: error 60.74 75.70, error_at_fine 39.43 67.25
+   tol 3e-4          :   245 steps,   96 refused,  1364 evaluations in a row,  1119 with the last one used again; over ngspice's: error 0.08 0.12, error_at_fine 0.23 0.26
+   tol 1e-4          :   253 steps,   66 refused,  1276 evaluations in a row,  1023 with the last one used again; over ngspice's: error 0.07 0.10, error_at_fine 0.19 0.24
+tran_chain_1k: ngspice 231 steps, 589 iterations; errors error 0.006608 0.0001857, error_at_fine 0.01526 0.0002449
+   tol 3e-2          :   102 steps,   46 refused,   592 evaluations in a row,   490 with the last one used again; over ngspice's: error 7.51 11.27, error_at_fine 3.22 6.22
+   tol 1e-2          :   103 steps,   47 refused,   600 evaluations in a row,   497 with the last one used again; over ngspice's: error 3.97 5.47, error_at_fine 4.81 4.03
+   tol 3e-3          :   105 steps,   43 refused,   592 evaluations in a row,   487 with the last one used again; over ngspice's: error 2.11 1.87, error_at_fine 3.38 2.09
+   tol 1e-3          :   150 steps,   53 refused,   812 evaluations in a row,   662 with the last one used again; over ngspice's: error 0.82 0.96, error_at_fine 0.63 1.07
+   tol 1e-3 sweeps=4 :   149 steps,   54 refused,   812 evaluations in a row,   663 with the last one used again; over ngspice's: error 89.57 79.52, error_at_fine 38.79 59.88
+   tol 3e-4          :   213 steps,   79 refused,  1168 evaluations in a row,   955 with the last one used again; over ngspice's: error 0.25 0.27, error_at_fine 0.48 0.53
+   tol 1e-4          :   298 steps,   77 refused,  1500 evaluations in a row,  1202 with the last one used again; over ngspice's: error 0.12 0.07, error_at_fine 0.37 0.27
+=== exit 0

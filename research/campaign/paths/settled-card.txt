@@ -1,0 +1,155 @@
+# The 62 ideas about cards nobody had judged. Runs are named as in REPORT.md: A the loop on a card, B lanes, C small kernels,
+# D the vendor's solver, E a card poor in f64, F a plain machine with a card, G two sockets, H an AMD card.
+== CORE-46
+status: building
+best: 0.555 ns a transistor on an H100 and 0.912 on an A100 at 163,840 a launch, 1.12 on an A100 at 65,536 against a line of 3 (measured); every bit the host's
+note: Its kill line, over 3 ns an instance at 65,536 on an A100, is passed: 73.6 us with launch and wait, 1.12 ns, and 0 of 76,000 values differ from the host's build (measured, one container a card). Kernels for the CPU are what VerA's fork builds. Left: limiting, gather and sums on a card are written in loop.cu and have run on a processor only (run A). The kernel fills 255 registers and spills 504 to 528 bytes a thread, so R4-K4's census has something to watch.
+head: TAKEN (one model measured on two cards)
+== CORE-45
+note: OPEN until run A. The stage that this asks for is written as a program of its own, loop.cu: nothing returns to the host but a few words a wait, and on a processor it takes every step of the testbed. That residency is needed is now also priced: evaluation alone is 16 to 18% of the loop, so a card that only evaluated could save no more than that of its own loop. The host's half stands as it is: the CPU has its stage.
+== ES-G8
+status: planned
+best: 24,480 transistors a launch in about 30 us on an H100 (measured, between rows) against 2.49 ms a tick for ESpice's 1,020 lanes of 24 on an A100
+note: Taken, and the gain it argued is measured for the evaluation: with a thread for each transistor and lane, 16,384 take 26.8 us and 65,536 take 45.9 on an H100 (32.8 and 73.6 on an A100), launch and wait included, where a thread for each lane needed 2,490 us for 24,480. The loop for a card launches this way; stamps are pulled by lists, so no colours are needed. On a CPU the same choice, transistors and not circuits in a vector, is r5s-D2. A lane batch through a whole loop is run B.
+head: TAKEN (the evaluation measured; a lane batch not run)
+== CORE-PIN
+status: planned
+best: 77 against 388 us for the waveform of logic_10k on an H100: 1.4% of the loop (priced)
+note: Taken, for what it is worth: loop.cu already keeps every word it exchanges in pinned memory. What is left to the bus is the finished waveform, 101 steps of 5,232 nodes, 388 us pageable against 77 pinned on an H100, 1.4% of the loop, and 1.5% on an A100 (priced at the measured rates). With evaluation resident the bus is no obstacle. Run A times the way home; the slow pinned copies of 64 KiB to 1 MiB seen on two containers belong there too. A CPU has no bus to cross.
+head: TAKEN (in loop.cu)
+== CORE-LEVEL
+status: closed: argued
+cpu: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5
+card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64
+reopen: If cg-couple fails its card run (over 100 us an application on an H100), or for corners of one thick circuit in one launch: time it at 16, 64 and 256 lanes on `tran_post_2k`
+head: DISCARDED (for blocks under GMRES)
+== CORE-FROWS
+status: closed: argued
+cpu: cannot exist: rows of a card's factor; the host's own rows are measured
+card: closed: rows for a factor that no plan puts on a card any more (CORE-LEVEL)
+head: DISCARDED (with CORE-LEVEL)
+reopen: With CORE-LEVEL
+== CORE-CACHE
+note: OPEN, run C. Still no rule reads the row. One question now does need a cache-rate number: 26% of the bytes of a round are scattered reads, priced between 3.9 and 6.3 ms of the loop on an H100, and no row says which. Run C times that read pattern itself, which answers this better than the row would. A CPU has its own cache rows.
+== CORE-DBG
+note: NOT TESTABLE HERE, run F: it needs a card on a machine without a sandbox. Changes no cost on either path.
+== ES-ACOMB
+status: closed: argued
+cpu: closed, measured: inside the noise at 900 ns an evaluation, and the host's sums already write A in one pass where a window does not need C apart
+card: closed, priced: a window needs C by itself to couple its steps, so both planes are read anyway; writing A as well would save 4 us of a round's 937 on an H100, 0.5%
+head: DISCARDED
+== ES-ARMS
+note: OPEN, run E. On a datacenter card the arithmetic fills under half of the time a transistor takes, so computing both arms is right there, and that form is measured (0.555 ns). On a CPU lanes compute both arms by construction. What is left is only a card poor in f64.
+== ES-BUILD
+note: Changes no run time on either path. Handed to nobody yet: it is an hour of the machine's owner, `zig build test` twice unchanged and once from a second worktree.
+== ES-CR
+status: closed: measured
+cpu: closed, measured: the kernel's own table-free functions already give one set of bits
+card: closed, measured: the card runs the same functions, and 0 of 76,000 values differ in any bit from the host's, so nothing needs a correctly rounded pair
+best: 0 of 76,000 values differ between host and card with the kernel's own functions (measured)
+== ES-DLINE
+note: NOT TESTABLE HERE: no model with a delay line and no deck of thousands of them. What bounds it: a lossy line's history is now a sum of exponentials, 59 ns a line and step at any length on a CPU and without a history to store (es-ltra, timed), so a ring buffer is left only for ideal delays, which copy one value a step.
+== ES-EMIR
+note: Changes no cost: a check that users may ask for, one more launch an accepted step. Priced for logic_10k, 101 launches of 3.33 us, 1.6% of the loop on an H100.
+== ES-FAKE
+note: Changes no cost: a way to test R3-H3's code with one card. Stands or falls with R3-H3.
+== ES-G1
+note: OPEN, run C. Stages 1 and 2 are the core's normal way. For stage 3 the flops are easy and the rate is not known: 100 unknowns at 32 harmonics are a dense matrix of 6,500, 1.8e11 operations, 3.2 ms at an H100's measured rate for products, but no row says what a card's dense factor reaches. Run C times batched factors of order 1,300 and 6,500. Beside it stands a rival that needs no dense matrix: all steps of a period at once (cA08-ms, 4 to 22 rounds, counted).
+== ES-G2
+status: closed: argued
+cpu: cannot exist: how a card's threads take columns of one factor
+card: closed, priced: even at its model's best, 0.4 ms a factor on an A100, the solves of the same kernel stay at 4.5 ms (measured), against 0.71 ms for a round's whole solve in the card's loop
+head: DISCARDED
+reopen: Only if a whole factor returns to the card's plan (CORE-LEVEL), after ES-M0
+== ES-G3
+note: Taken on both paths as it stands: operating points, pivots and all, are the host's, and the card's loop starts from the host's answer. Nothing is left to choose at run time, so the number 16 is not needed.
+== ES-G7
+status: closed: argued
+cpu: cannot exist: the last blocks of a card's own triangular solve
+card: closed, priced: it shortens the solves behind a whole factor, and that factor alone is 7.2 to 7.4 ms on an A100 (measured), ten times a round's whole solve in the card's loop, 0.71 ms
+head: DISCARDED
+== ES-G9
+note: OPEN, run B, for corners of one thick circuit only. For one circuit it is closed with CORE-LEVEL. For corners the rival is the card's loop with a corner as more lanes of the same launch, which has no levels at all; run B times that first.
+== ES-HBS
+note: OPEN, run B's kernel answers most of it: samples times devices is one launch of independent transistors, 0.44 ns each on an H100 and 0.75 on an A100 (measured) against about 5 on 16 cores. What it can save is the evaluation's share of a balance, which nobody has measured in the core, and the dense factor (ES-G1) is the larger part in ESpice, 94%.
+== ES-HK
+note: Changes no cost; it keeps a wrong row from being used. Smaller than it was: since no plan sends a factor to a card, the rows it guards decide nothing between CPU and card today.
+== ES-JG
+note: OPEN, run B: 8,192 lanes of 26 transistors, both sides on the straight-line kernels. The two rows it asks for are that run's output.
+== ES-LCONF
+note: On a card closed, counted: a circuit without devices needs no time loop there at all, since its whole run is one round of 24 independent solves (r3-X6). The host's form is ES-C3, which this page calls measured without gain and its own row calls untested; the iterations batch has run it, so this row waits for that verdict.
+== ES-M0
+note: OPEN, run C, and no longer urgent: it explains the step of a whole factor on a card, and plans with such a factor now lose on launches or measured calls alone (CORE-LEVEL, ES-G2). It decides something only if cg-couple fails on a card. A CPU has no such step.
+== ES-N8
+note: Nothing for a card: its hardware deals out the threads. On the CPU it is the plan's fixed ownership; 1.00 to 1.04x, inside the noise (ESpice-measured).
+== ES-PAR
+note: A rule and not a cost. The list it asks for, as it stands today: written for a card and checked on a processor are BSIM4, limiting, gather, sums, the window's solve for blocks of at most two unknowns, the step control and the publishing. Missing are resistors and capacitors in that loop, larger blocks and supply meshes, inductors, floating sources, every model but BSIM4, operating points, sweeps, small-signal and periodic analyses.
+== ES-PRE
+status: planned
+best: hides up to 260 ms on an H100, 152 on an A100, behind reading, set-up and the operating point (driver start measured; the overlap not)
+note: Taken by arithmetic, to be confirmed in run A or C. The start is 260 ms on an H100 and 152 on an A100 (measured), 12 and 5 times the priced loop of `logic_10k`, and nothing in it needs the netlist. Started at the first instruction it hides behind whatever the host does before the loop. It costs one thread and, when the run then stays on the CPU, a start nobody used. A CPU has nothing to start.
+head: TAKEN (not timed)
+== ES-SSCARD
+status: closed: argued
+cpu: won there: small solves price to the host
+card: closed, priced: these analyses are one factor and a few solves with it, and one right side on a card is 2.2 to 8.9 times slower than on one core even in the best form (measured, F1)
+head: DISCARDED
+== ES-XSTATE
+note: Changes no cost: missing features of an ensemble on either path, one to three decks each.
+== F1
+status: closed: measured
+cpu: closed, counted: levels fall from 1,691 to 301, and one core does not wait for levels; the inverse adds entries and has to be made (core-K16)
+card: closed, measured and priced: 2.0 to 8.8x faster than rows and still 2.2 to 8.9x behind one core at one right side; for 28 steps on one held factor its 31 levels are 206 us of launches an application on an H100 against 7 for an inverse's two products. Taken to its end, whole blocks inverted, it is the card's loop
+head: DISCARDED (for whole inverses)
+reopen: A held factor whose inverse does not fit, over about 100,000 unknowns, with many right sides
+== F2
+status: closed: argued
+cpu: closed, counted: 4.2 to 4.8 times the factor's arithmetic at three iterations, and arithmetic is what a processor pays for
+card: closed, priced: refreshing the inverse of one mesh of 962 nodes for 28 steps by three iterations is 5.2 ms a round on an H100 at the rate of its dense products (18 on an A100), where caravel_clocking may spend 2.0 on everything. One matrix a mesh for the whole run costs 1.15 to 1.38 times the waits and no refresh (counted)
+head: DISCARDED
+reopen: Meshes under about 500 nodes that change so fast that one matrix a run fails
+== R2-IDX
+status: closed: measured
+cpu: cannot exist: it packs the index tables of a card's kernels. Narrower indices in the host's scalar walk, 4 of its 12 bytes a pair, are another idea and untested
+card: closed, counted: with 28 steps of a value side by side an index is 0.6% of the bytes of a product, so half of it is nothing. The 12 of 44 bytes were at one lane of a whole factor
+head: DISCARDED
+== R3-H3
+note: OPEN, run B with a second card, and only for ensembles. One run cannot use it: its loop waits 198 times and each wait would cross between cards. A CPU's form is a range of lanes for each core, which is built.
+== R3-HIP
+note: NOT TESTABLE HERE, run H: nobody rents us an AMD card.
+== R3-T1
+note: Answered by run A as a by-product: loop.cu passes one struct of about 90 addresses and counts by value to every kernel. It compiles for a card and has not been launched. No cost on a CPU, where nothing is launched.
+== R3-Z18
+note: NOT TESTABLE HERE until Zig 0.18 is released.
+== R4-CTR
+note: NOT TESTABLE HERE, run F: a container may not read a card's counters. It would settle what this batch prices with least trust, the scattered reads.
+== R4-CUDSS
+note: OPEN, run D: a yardstick, not a candidate. What it must beat for a layout of 4,000 unknowns: factor and solve 28 steps in a row in 2.1 ms a round on an H100 (65 ms over 31 rounds).
+== R4-K2
+note: OPEN; the matrix batch's queued run on 1 to 32 cores gives the answer. Its first run already points to the idea: one held solve of mgmt_protect took 1,459 us on one core, 613 on 4, 470 on 16 and 515 on 32, so a cap on threads for one kernel is worth 1.1x at 32 (measured, one container). Nothing for a card, whose memory feeds its threads by its own dealing.
+== R4-K3
+note: OPEN, run G: no host with two sockets, and a rented guest does not show which memory it got. Cannot exist on a card; the copy of a shared factor on each of two cards is part of R3-H3.
+== R4-K4
+note: Has a first use: run 1 read the counts for BSIM4 on two cards from the driver, 255 registers and 504 to 528 bytes spilled a thread. The kernel spills, which is what this check was to catch. A check in the build that reads the same two numbers from `ptxas` would need no card. Nothing for the CPU path, where kernel size is seen in time.
+== R4-LANESET
+note: OPEN, run B. For a CPU it needs no card: time the core's set-up of 8,192 lanes; under 2% of the run closes it.
+== R4-PANEL
+status: closed: argued
+cpu: cannot exist: threads of a card holding rows in registers; a processor's form is its tiles
+card: closed, priced: 1.7 to 2.7x on row solves with thousands of right sides. A window brings 28, and there the levels cost 206 us an application at best against 7 for an inverse's two products
+head: DISCARDED
+reopen: Thousands of right sides on one factor that is too large to invert
+== R4-RES
+note: OPEN with r2-B4, which carried it and failed its line as a default (level ratios 0.49 to 1.35 against 0.25, counted). By itself it is a price: a pass for values alone is 61 of 78 ns on a CPU; on a card the evaluation is 16 to 18% of the loop, so values alone save at most 3 to 4% of it.
+== R4-RTX
+note: OPEN, run E or F: two commands on the owner's laptop, no rent.
+== U3
+status: closed: argued
+cpu: won there for few right sides: one to 16 of them belong on the host (measured), which its solve forms by width already do
+card: closed, priced: a rule to choose between forms of a triangular solve, and the card's loop has none; with a held matrix for 28 steps the best of these forms costs 206 us of launches an application against 7 for an inverse's two products
+head: DISCARDED (no triangular solve is left on a card)
+reopen: With F1 and R4-PANEL
+== B3
+cpu: closed, priced: 15 to 36 INT8 products stand for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best
+card: closed on A100 and H100, measured: 0.04 to 0.39 of native. Alive on an L4, 1.4 to 4.9x at orders 1,000 to 4,000: open there, run E
+note: The CPU is closed by price: 15 to 36 INT8 products for one of f64 at 8 times the lanes is 1.9 to 4.5 times slower. A100 and H100 are closed by measurement, 0.04 to 0.39 of native. Open only on a card poor in f64, where nobody has timed the narrow updates that real fronts make (run E); and since a layout's matrix is factored 3 to 13 times a run, that update is a small part of any run there too.

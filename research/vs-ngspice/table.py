@@ -43,8 +43,6 @@ def answers(record):
         return f"{agreement['max_volts']:.1e} V over {agreement['nodes']:,} nodes"
     if kind == "ac":
         return f"{agreement['max_relative']:.1e} rel. over {agreement['frequencies']:,} f"
-    if "core_error_volts" in agreement:
-        return f"errors {agreement['ngspice_error_volts']:.1e} / {agreement['core_error_volts']:.1e} V against the fine run"
     grid = "same grid" if agreement["same_grid"] else "interpolated"
     return f"{agreement['max_volts']:.1e} V, {grid}"
 
