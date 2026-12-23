@@ -254,7 +254,6 @@ const Spine = struct {
     fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         assert(view.pattern == sched.PatternId.from(0));
-        const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
         const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
@@ -299,7 +298,7 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine) orelse return .{ .published = asked.? };
+                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
@@ -331,13 +330,15 @@ const Spine = struct {
                     .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
+                // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
                     .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
                     .accuracy = spine.session.accuracy,
-                    .pool = kernels_pool,
+                    .pool = &team,
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
@@ -353,7 +354,7 @@ const Spine = struct {
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
                 // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
@@ -409,6 +410,8 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// batches; each batch is planned on its own, from its features, the
 /// machine file, the contract and the pins. Regions are charged to
 /// `ledger`, which must hold the pool's workers and the session's queries.
+/// The pool is the most a run may use: a batch wakes as many of its workers
+/// as its plan names (`plan.Plan.workers`), and a pin of `threads` overrides that.
 /// The bytes of every result do not depend on the pool's worker count.
 /// `gpa` must be safe to call from the pool's workers. Errors: memory, a
 /// dependency cycle, and the output layer's; a lane batch that fails on its

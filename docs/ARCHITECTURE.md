@@ -349,8 +349,11 @@ fallback is the caller's branch, in the spine.
 
 As built (`src/solver/linear/`): `apply(pattern, values, x, y, ...)` is
 `y = A x` for any values plane of a pattern, the same for every member.
-`direct` puts the two direct members behind one closed enum (`Kind`,
-`Symbolic`, `Numeric`, `factor`, `solve`), one switch per call; a lane's
+`direct` puts the members behind one closed enum (`Kind`,
+`Symbolic`, `Numeric`, `factor`, `solve`), one switch per call, below the split
+that takes the held nodes out (AS1); what an iterative member is given beside
+the matrix is `system.Values`, and the exact factor it falls back on
+`exact.zig`; a lane's
 failure is a per-lane flag, not an `F.Mask`, because a batch holds up to
 16,384 lanes.
 
@@ -549,7 +552,7 @@ two to the same bits, under its own step, `zig build test-release`, so
 | graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `addInstance` |
 | pool task | the function a run executes | every kernel, a window's owner for a whole transient | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 | device model | which physics a batch evaluates | eight hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
-| linear solver | which factor a Newton iteration uses | sparse LU, torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
+| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1), torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
 | plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
 | integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid, B5's step machine | 4 closed enum `tran.Integrator`, one choice per batch | `tests/transient.zig`, `tests/step_machine.zig` |
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
@@ -753,7 +756,7 @@ try placed.write(writer);   // ZON, for a test or the bench
 |---|---|
 | `machine.zig` | the machine file's schema, `parse`, `write`, `flaw` |
 | `features.zig` | `Features`, the planner's whole view of a problem |
-| `registered.zig` | the nine registered items, their classes and the features that admit them; the accuracy contract |
+| `registered.zig` | the ten registered items, their classes and the features that admit them; the accuracy contract |
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
 | `plan.zig` | the plan's types, `print` and `write` |
 | `place.zig` | `place` and `refusal` |
@@ -805,6 +808,7 @@ incumbent with exact levers only. A pin of a class the ceiling forbids is
 | P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
 | P4 wave-order start | mode | an operating point | `initialiser` |
 | S4 warped envelope | analysis | a transient with an oscillator hint | (an analysis) |
+| Y5c held factor | tolerance | a transient on the host whose matrix has a held factor cheaper than its exact one (`plan/holding.zig`, HF5) | `linear` |
 | H1 host-ceiling gate | exact | always | a rule of `locate` |
 
 **Where a part runs.** A card is considered in this order, and the first
@@ -889,7 +893,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
-| linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
+| linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
@@ -968,7 +972,8 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
-| 9 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
+| 9 | Y5c held factor | `src/solver/linear/held/`, `src/technique/mna/passive.zig` | tolerance | real; proven by default; chosen by counts (DECISIONS HF1 to HF5, BENCH section 33); a pin on a small circuit may use 0.86 of the accuracy limit |
+| 10 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 
 Each file's header carries its contract, codes, class, admitting features
 (the planner's `Item.admits`), fallback, oracle and kill experiment;

@@ -22,6 +22,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const solver = @import("solver");
 const device = @import("device");
 const assembly = @import("assembly");
@@ -29,6 +30,9 @@ const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const PullMap = device.staging.PullMap;
 const branches = solver.linear.held.branches;
+
+/// The slots one chunk of the pull fills, some tens of microseconds.
+const segments_a_chunk = 1024;
 
 /// A lane batch linearised at its iterates, on a technique's system and planes.
 pub fn Linearised(comptime System: type, comptime Planes: type) type {
@@ -48,7 +52,7 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
 
         // ---- private ----
 
-        fn fill(context: *const anyopaque, gpa: Allocator, lane: usize, weight: f64, out: []f64) Allocator.Error!void {
+        fn fill(context: *const anyopaque, gpa: Allocator, pool: *exec.Pool, lane: usize, weight: f64, out: []f64) Allocator.Error!void {
             const self: *const Self = @ptrCast(@alignCast(context));
             const system = self.system;
             const pattern = system.conductance.pattern;
@@ -60,35 +64,57 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             const conductance = memory[0..slots];
             const capacitance = memory[slots..][0..slots];
             const means = memory[2 * slots ..];
-            meansInto(self, lane, means);
+            const filling: Filling = .{ .of = self, .lane = lane, .means = means, .conductance = conductance, .capacitance = capacitance };
+            for (self.circuit.batches, 0..) |batch, index| if (batch.instance_count > 0) {
+                pool.run(@intCast(self.layout.staged[index].outputs.len), &Filling.Batch{ .filling = &filling, .index = index }, Filling.mean);
+            };
             for (conductance, 0..) |*value, slot| value.* = self.planes.conductance_step[laneIndex(slot, lane, lanes)];
             @memset(capacitance, 0);
             for (system.capacitance_slots, 0..) |slot, inner| capacitance[slot] = self.planes.capacitance_step[laneIndex(inner, lane, lanes)];
-            for (system.jacobian.slots, 0..) |slot, segment| {
-                for (termsOf(system.jacobian.conductance, segment)) |term| conductance[slot] += if (term.negate) -means[term.cell] else means[term.cell];
-                for (termsOf(system.jacobian.capacitance, segment)) |term| {
-                    const value = self.stage.cells[laneIndex(term.cell, lane, lanes)];
-                    capacitance[slot] += if (term.negate) -value else value;
-                }
-            }
+            pool.run(@intCast(@divCeil(system.jacobian.slots.len, segments_a_chunk)), &filling, Filling.pull);
             const entry_of: ?[]const u32 = if (system.reduced) |*reduced| reduced.split.entry_of else null;
             try branches(gpa, pattern, system.voltage, conductance, capacitance, weight, entry_of, out);
         }
 
-        /// Each conductance output's mean over its batch's instances, in every instance's cell.
-        fn meansInto(self: *const Self, lane: usize, means: []f64) void {
-            const lanes = self.planes.lane_count;
-            for (self.circuit.batches, 0..) |batch, index| {
-                if (batch.instance_count == 0) continue;
-                for (self.layout.staged[index].outputs, 0..) |output, at| {
-                    if (output.plane != .g) continue;
-                    const first = self.layout.cell(.from(index), @intCast(at), 0);
-                    var sum: f64 = 0;
-                    for (first..first + batch.instance_count) |cell| sum += self.stage.cells[laneIndex(cell, lane, lanes)];
-                    @memset(means[first..][0..batch.instance_count], sum / @as(f64, @floatFromInt(batch.instance_count)));
+        /// One lane's planes in the making. What a chunk writes is its own.
+        const Filling = struct {
+            of: *const Self,
+            lane: usize,
+            /// Per cell of a conductance output: the output's mean over its batch's instances.
+            means: []f64,
+            conductance: []f64,
+            capacitance: []f64,
+
+            const Batch = struct { filling: *const Filling, index: usize };
+
+            fn mean(batch: *const Batch, output: u32, _: u32) void {
+                const filling = batch.filling;
+                const self = filling.of;
+                if (self.layout.staged[batch.index].outputs[output].plane != .g) return;
+                const lanes = self.planes.lane_count;
+                const instances = self.circuit.batches[batch.index].instance_count;
+                const first = self.layout.cell(.from(batch.index), output, 0);
+                var sum: f64 = 0;
+                for (first..first + instances) |cell| sum += self.stage.cells[laneIndex(cell, filling.lane, lanes)];
+                @memset(filling.means[first..][0..instances], sum / @as(f64, @floatFromInt(instances)));
+            }
+
+            /// The devices' part of the slots of one chunk of segments, each slot a segment's own.
+            fn pull(filling: *const Filling, chunk: u32, _: u32) void {
+                const self = filling.of;
+                const jacobian = &self.system.jacobian;
+                const lanes = self.planes.lane_count;
+                const from = @as(usize, chunk) * segments_a_chunk;
+                const end = @min(jacobian.slots.len, from + segments_a_chunk);
+                for (jacobian.slots[from..end], from..) |slot, segment| {
+                    for (termsOf(jacobian.conductance, segment)) |term| filling.conductance[slot] += if (term.negate) -filling.means[term.cell] else filling.means[term.cell];
+                    for (termsOf(jacobian.capacitance, segment)) |term| {
+                        const value = self.stage.cells[laneIndex(term.cell, filling.lane, lanes)];
+                        filling.capacitance[slot] += if (term.negate) -value else value;
+                    }
                 }
             }
-        }
+        };
     };
 }
 

@@ -178,7 +178,9 @@ test "another machine's calibration is borrowed and widens every price" {
     var circuit = try chain(2);
     defer circuit.deinit();
     const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
-    const session = operatingPoint(&circuit, &calibration.machine);
+    var session = operatingPoint(&circuit, &calibration.machine);
+    // The pick between one thread and two weighs the set-up, which each answer times anew.
+    session.overrides.threads = 1;
     const own = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
     const lent = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = .{ .cpu = "another", .cores = 2 } });
     try testing.expectEqual(forecast.Basis.measured, own.pick().?.basis());
