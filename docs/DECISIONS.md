@@ -4243,7 +4243,13 @@ in place of one that picks blocks. The smallest, 1 MiB, always stays.
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
-**KM4. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
+**KM4. A run that fails keeps nothing.**
+`settle` asserts it, and a test refuses every request of a run in turn. That
+found two old faults: the spine's rows were allocated one by one with nothing
+to free the first when a later one was refused, and the technique's set-up
+kept a plane when the next was refused. Both now live in an arena.
+
+**KM5. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
 `vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
 *Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
 with huge pages asked for, 93.1 and 214.8 with nothing given back.
@@ -4253,12 +4259,6 @@ with huge pages asked for, 93.1 and 214.8 with nothing given back.
 3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
 4. the misses of the data TLB counted before and after, so that it is known why;
 5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
-
-**KM4. A run that fails keeps nothing.**
-`settle` asserts it, and a test refuses every request of a run in turn. That
-found two old faults: the spine's rows were allocated one by one with nothing
-to free the first when a later one was refused, and the technique's set-up
-kept a plane when the next was refused. Both now live in an arena.
 
 ## The assembly (round 5, plan step 2)
 
