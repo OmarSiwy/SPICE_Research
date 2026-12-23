@@ -32,6 +32,9 @@ pub fn Numeric(comptime width: comptime_int) type {
         /// The planes, laid out as the plan says.
         rows: lanes.Numeric(width),
         crew: Crew,
+        /// Worker 0 at the end of the last run, which has counted as far as each. It lies here and not in
+        /// the run's context, which the pool hands on as constant: an optimised caller reads that as it was.
+        last: Worker = undefined,
         /// Per unit what its passes gathered.
         gathered: []Pass,
         /// Per unit one row's entries, `width` wide, on lines of its own (rule O-NV).
@@ -75,18 +78,17 @@ pub fn Numeric(comptime width: comptime_int) type {
                 plan: *const Plan(width),
                 values: []const f64,
                 pivot_floor: f64,
-                last: Worker = undefined,
 
                 const Job = @This();
                 const Own = struct { run: *const Job, pass: Pass, buffer: [*]f64 };
 
-                fn work(run: *Job, index: u32, _: u32) void {
+                fn work(run: *const Job, index: u32, _: u32) void {
                     const crewed = run.numeric;
                     var worker: Worker = .of(&crewed.crew, index);
                     var own: Own = .{ .run = run, .pass = .{ .floor = run.pivot_floor }, .buffer = crewed.buffers.ptr + index * crewed.buffer };
                     worker.walk(&run.plan.shared.?.cut.shares, .up, &own, visit);
                     crewed.gathered[index] = own.pass;
-                    if (index == 0) run.last = worker;
+                    if (index == 0) run.numeric.last = worker;
                 }
 
                 fn visit(own: *Own, set: u32) void {
@@ -94,10 +96,10 @@ pub fn Numeric(comptime width: comptime_int) type {
                     own.run.numeric.rows.eliminate(plan_of, plan_of.shared.?.marks[set..][0..2].*, own.run.values, &own.pass, own.buffer);
                 }
             };
-            var run: Run = .{ .numeric = numeric, .plan = plan, .values = values, .pivot_floor = pivot_floor };
+            const run: Run = .{ .numeric = numeric, .plan = plan, .values = values, .pivot_floor = pivot_floor };
             const size = numeric.begin(plan, pool);
             pool.run(size, &run, Run.work);
-            numeric.crew.end(&run.last);
+            numeric.crew.end(&numeric.last);
             var whole = numeric.gathered[0];
             for (numeric.gathered[1..size]) |pass| whole.join(pass);
             return numeric.rows.verdict(&whole);
@@ -111,16 +113,15 @@ pub fn Numeric(comptime width: comptime_int) type {
                 numeric: *Self,
                 plan: *const Plan(width),
                 rhs: []f64,
-                last: Worker = undefined,
 
                 const Job = @This();
 
-                fn work(run: *Job, index: u32, _: u32) void {
+                fn work(run: *const Job, index: u32, _: u32) void {
                     var worker: Worker = .of(&run.numeric.crew, index);
                     const shares = &run.plan.shared.?.cut.shares;
-                    worker.walk(shares, .up, @as(*const Job, run), forward);
-                    worker.walk(shares, .down, @as(*const Job, run), backward);
-                    if (index == 0) run.last = worker;
+                    worker.walk(shares, .up, run, forward);
+                    worker.walk(shares, .down, run, backward);
+                    if (index == 0) run.numeric.last = worker;
                 }
 
                 fn forward(run: *const Job, set: u32) void {
@@ -136,9 +137,9 @@ pub fn Numeric(comptime width: comptime_int) type {
                     }
                 }
             };
-            var run: Run = .{ .numeric = numeric, .plan = plan, .rhs = rhs };
+            const run: Run = .{ .numeric = numeric, .plan = plan, .rhs = rhs };
             pool.run(numeric.begin(plan, pool), &run, Run.work);
-            numeric.crew.end(&run.last);
+            numeric.crew.end(&numeric.last);
         }
 
         // ---- private ----
