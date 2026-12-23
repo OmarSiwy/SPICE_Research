@@ -19,6 +19,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const exec = @import("exec");
 const abi = @import("device").abi;
+const moved = @import("moved.zig");
 
 /// A chunk entry of the library.
 pub const Entry = *const fn (*const abi.Chunk) callconv(.c) void;
@@ -34,6 +35,8 @@ pub const Run = struct {
     /// the columns outputs of merged unknowns share (`abi.Chunk`).
     iterate: ?[*]const [*]const f64 = null,
     places: ?[*]const u16 = null,
+    /// Where to say which lanes the evaluated points left their iterate in; needs `iterate`.
+    moved: ?moved.Flags = null,
     card: [*]const f64,
     /// Elements of every column: instances times lanes.
     count: usize,
@@ -60,6 +63,8 @@ pub fn run(pool: *exec.Pool, batch: Run, outputs: u32) void {
             const width: u32 = shared.width.lanes();
             if (shared.limit) |limit| limit.call(&.{ .inputs = limit.inputs, .outputs = limit.outputs, .card = shared.card, .first = first, .end = end, .width = width });
             const evaluate = shared.evaluate;
+            // An evaluation's first inputs are the point's unknowns.
+            if (shared.moved) |flags| moved.mark(flags, shared.iterate.?, evaluate.inputs, first, end);
             evaluate.call(&.{ .inputs = evaluate.inputs, .outputs = evaluate.outputs, .card = shared.card, .first = first, .end = end, .width = width, .iterate = shared.iterate, .places = shared.places });
         }
     }.chunk);

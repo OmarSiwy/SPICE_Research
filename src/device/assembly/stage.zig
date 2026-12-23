@@ -17,6 +17,7 @@
 //! - `pub const Stage = struct`: the planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
+//!     - `pub fn padded(stage: Stage) []f64`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
@@ -195,6 +196,10 @@ pub const Stage = struct {
     /// The lanes the next `linearize` starts cold (`assembly.seedJunctions`):
     /// every limiting batch at its model's cold-start point, unlimited.
     junction_lanes: []bool,
+    /// Whether each lane had a branch voltage moved, or a NaN iterate, in
+    /// the last `linearize`; what it says only while `moved_known`.
+    moved_lanes: []bool,
+    moved_known: bool = false,
     /// Whether `linearize` takes `limited` as the points to evaluate at, not
     /// as the previous ones: set only while a cold start is evaluated.
     unlimited: bool = false,
@@ -218,8 +223,10 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const cells = try gpa.alloc(f64, @as(usize, layout.cell_count) * lane_count);
-        errdefer gpa.free(cells);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1) * lane_count);
+        errdefer gpa.free(every_cell);
+        const cells = every_cell[0 .. every_cell.len - lane_count];
+        @memset(every_cell[cells.len..], 0);
         const limited = try gpa.alloc(f64, unknowns.len);
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
@@ -231,6 +238,9 @@ pub const Stage = struct {
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
         @memset(junction_lanes, false);
+        const moved_lanes = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(moved_lanes);
+        @memset(moved_lanes, false);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
@@ -239,7 +249,7 @@ pub const Stage = struct {
             .none => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -254,13 +264,20 @@ pub const Stage = struct {
     pub fn deinit(stage: *Stage, gpa: Allocator) void {
         gpa.free(stage.unknowns);
         gpa.free(stage.fields);
-        gpa.free(stage.cells);
+        gpa.free(stage.padded());
         gpa.free(stage.limited);
         gpa.free(stage.columns);
         gpa.free(stage.junction_lanes);
+        gpa.free(stage.moved_lanes);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         stage.* = undefined;
+    }
+
+    /// `cells` and one cell more, number `Layout.cell_count`, which holds
+    /// zero in every lane: what a list of terms is padded with.
+    pub fn padded(stage: Stage) []f64 {
+        return stage.cells.ptr[0 .. stage.cells.len + stage.lane_count];
     }
 
     /// Instance field `index` of the batch at `offsets`: one value per

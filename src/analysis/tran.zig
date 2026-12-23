@@ -552,7 +552,7 @@ fn Batch(comptime T: type) type {
 
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
-                assembly.limitedLanes(context.circuit, context.layout, self.stage, self.state.limited, context.pool, context.width);
+                assembly.limitedLanes(context.circuit, context.layout, self.stage, self.state.limited);
                 newton.accept(&self.state, unknowns, self.dx, context.system.voltage, .of(context.accuracy), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }

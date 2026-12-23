@@ -361,7 +361,7 @@ pub fn Flow(comptime T: type) type {
                 try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
                 const converged = probe.begin(site.io);
-                assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited, context.pool, context.width);
+                assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited);
                 newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
             }
@@ -378,10 +378,7 @@ pub fn Flow(comptime T: type) type {
             const n: usize = context.system.unknown_count;
             const lanes = flow.lane_count;
             // An opening's rate is a share of `w (q_g - q_0)` and holds no old rate.
-            const kept: f64, const share: f64 = switch (move) {
-                .opening => .{ 0, opening_share },
-                .step => .{ 1, 1 },
-            };
+            const kept: f64, const share: f64 = switch (move) { .opening => .{ 0, opening_share }, .step => .{ 1, 1 } };
             for (0..flow.columns) |j| {
                 const x, const cx, const rate = flow.planesOf(j);
                 for (flow.rhs, cx, rate, 0..) |*b, charge, slope, at| b.* = flow.weights[at % lanes] * charge + slope;

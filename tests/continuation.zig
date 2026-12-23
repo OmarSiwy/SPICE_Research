@@ -182,6 +182,7 @@ fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     return nodesets;
 }
 
+
 test "the 200-stage chain converges from a cold start: plain Newton runs out, gmin stepping carries it to the closed form" {
     // Oracle: each stage's output solved on its own from the last (`fixtures/ladder.py`,
     // a closed form to the last bit), which ngspice 45.2 reproduces with MOS level 1
@@ -326,7 +327,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
             batch.state.fail(batch.numeric.singular());
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, gpa, &pool, .w1);
-            assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited, &pool, .w1);
+            assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited);
             newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, .of(accuracy), &pool, .w1);
         }
         try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);

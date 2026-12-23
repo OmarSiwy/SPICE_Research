@@ -66,7 +66,7 @@ fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []
     defer pool.deinit(gpa);
     assembly.seedLimits(circuit, layout, &stage, previous, &pool);
     assembly.linearize(.iteration, circuit, layout, &stage, x, &pool, width, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
-    assembly.limitedLanes(circuit, layout, stage, flags, &pool, width);
+    assembly.limitedLanes(circuit, layout, stage, flags);
 }
 
 test "a device evaluated again at its own point is not refused, whichever way it conducts" {

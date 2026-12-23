@@ -15,6 +15,7 @@
 //! - `pub const limit`: junction limiting, `Limit(D)` and `Shift(D)`.
 //! - `pub const accept`: a stateful device's state update at an accepted point, `Accept(D)`.
 //! - `pub const library`: a production model's batch through its library, chunk by chunk.
+//! - `pub const moved`: which lanes a limiter moved.
 //! - `pub const sum`: element sums of two or three planes.
 //! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
 //!   `lu_factor`, `lu_solve`, `lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`.
@@ -43,6 +44,8 @@ pub const sum = @import("sum.zig");
 pub const accept = @import("accept.zig");
 /// A production model's batch: its library's entries over the batch's columns, chunk by chunk.
 pub const library = @import("library.zig");
+/// Which lanes a limiter moved, over the columns of a batch.
+pub const moved = @import("moved.zig");
 
 /// Every kernel a GPU compilation of this root exports, each a type with
 /// its `name` and `entry`: the list the bitwise oracle of the cards covers

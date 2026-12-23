@@ -261,7 +261,7 @@ pub fn Balance(comptime T: type) type {
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
             T.stampSources(system, &balance.planes, balance.base, balance.volts);
             assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
-            assembly.limitedLanes(context.circuit, context.layout, balance.stage, balance.limited, context.pool, context.width);
+            assembly.limitedLanes(context.circuit, context.layout, balance.stage, balance.limited);
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
             const assembled = probe.begin(context.site.io);
             T.capacitance(system, balance.stage, &balance.planes, context.pool, context.width);
@@ -340,6 +340,7 @@ pub fn Balance(comptime T: type) type {
 }
 
 // ---- private ----
+
 
 fn norm(values: []const f64) f64 {
     var sum: f64 = 0;

@@ -146,6 +146,8 @@ pub const System = struct {
     /// The slots of `conductance.pattern` a linear element or a step-size
     /// device stamps, of `G` or of `C`: all the residual's product reads.
     stepped: core.pattern.Subset,
+    /// The cell past the devices' own, which holds zero (`Stage.padded`).
+    zero_cell: u32,
     /// What an assembly pulls the residual and the whole Newton matrix by, and in which order.
     rows: Table,
     whole: Table,
@@ -262,7 +264,7 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     assert(system.reduced == null);
-    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows);
+    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell);
     return system.reduced != null;
 }
 
@@ -471,7 +473,7 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
         .charges = if (dynamics == .rest) null else .{ .offset = planes.charge_offset, .history = step.history, .out = planes.charge },
         .out = planes.residual,
     };
-    kernel.pull.system(pool, width, dynamics, if (reduced) |part| part.main() else system.order, stage.cells, step.weights, matrix_part, residual, lane_count);
+    kernel.pull.system(pool, width, dynamics, if (reduced) |part| part.main() else system.order, stage.padded(), step.weights, matrix_part, residual, lane_count);
     const part = reduced orelse return;
     for (part.split.sources, 0..) |source, k| {
         var moves = planes.form == .reduced_with_columns;
@@ -480,7 +482,7 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
             // The branch row's residual, as `kernel.pull` forms it.
             moves = moves or (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0;
         }
-        if (moves) kernel.pull.system(pool, width, dynamics, part.columnOf(k), stage.cells, step.weights, matrix_part, null, lane_count);
+        if (moves) kernel.pull.system(pool, width, dynamics, part.columnOf(k), stage.padded(), step.weights, matrix_part, null, lane_count);
     }
 }
 
@@ -518,8 +520,8 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     var q_list: Contributions = if (charged) try contributed.of(gpa, circuit, layout, .q) else .empty;
     defer q_list.deinit(gpa);
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
-    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration);
-    const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount());
+    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count);
+    const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count);
     const order = try kernel.grouping.inOrder(memory, whole, rows);
     const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}));
     // Last: the arena is copied into the result, so nothing may allocate after it.
@@ -536,6 +538,7 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
         .charges = charge_pulls,
         .source_rows = source_rows,
         .stepped = stepped,
+        .zero_cell = layout.cell_count,
         .rows = rows,
         .whole = whole,
         .order = order,
