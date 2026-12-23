@@ -2439,6 +2439,10 @@ Fundamental supernodes only: relaxed ones would put explicit zeros into
 the exact factor. They are amalgamated for the inverted-block solve form
 instead (K16), where a dense block costs nothing in exactness it has not
 already given up.
+*Amended 23 December, the factor only:* a solve goes by columns whatever the
+supernodes. With one right-hand side a block reuses nothing but an index, and
+its copying cost 7 to 24% on five middling factors (`research/espice/`); on the
+thick ones columns lose 3 to 12% of a solve that is a twelfth of the factor at most.
 
 **K13. A batch's first factors replay on trial on the symbolic step's own structure.**
 K10 left the planes' first structure to the first lane's fresh factor.
@@ -2523,7 +2527,7 @@ topological order to minimise the count; not built. As it stands the form
 pays on the host only through its reciprocal multiply, not its depth.
 
 **K18. Single precision: the replay bodies are generic over the float; no f32 factor runs in the spine yet.**
-`refactorSupernodes` and `solveSupernodes` compile for `Lanes(f32, W)` on
+`refactorSupernodes` and `solveLanes` compile for `Lanes(f32, W)` on
 f32 planes (the bit tricks of the estimates take the float's width); the
 factor is the double one within 2^-12 on the tests' matrices and its
 width-1 instantiation is its oracle. Only a preconditioner may hold it
@@ -3562,13 +3566,16 @@ Between the thin factors, which go in lanes, and the thick ones, which are
 held, lie circuits whose exact factor nobody shared: on four workers a
 quarter of `sram_10k`'s run before HF9. The plan's units are cut into chunks of at least
 2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
-a run of steps, waits for the chunk that finishes it. Its work and tile planes
+a run of steps, waits for the chunk that finishes it, 16 steps of the run at a
+time: in a dense trunk the run is every step before the tile, and waiting for all
+of it left `logic_10k` at 2.97 ms on four workers where it now takes 1.87. Its work and tile planes
 are its own; L, U and the pivots are written by the step's one worker, so the
 bits are one worker's. Two chunks can meet on one line of a plane at the border
 between them, once a factor.
 *Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
-pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
-four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+pipelined tail. Its `main` takes 1.10 to 2.8 times ours on four workers, its `development`, which
+subtracts whole runs, 1.10 to 1.4 times on four decks and 0.78 on `caravel_clocking`; its
+columns by ticket 1.2 to 4 times. Subtrees alone: 64 to 85% of the work is a trunk they all wait for.
 *What it is worth:* where the exact factor must stand (a contract without tolerance, an unknown that is no node, an operating point) whole
 runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
 *Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.

@@ -2,6 +2,8 @@
 
 ### D-K1 Full block triangular form (Tarjan) with minimum degree per block: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Counted on transient matrices, supplies out: see `ES-BTF`. ESpice's order by blocks fills as ours does on `ring_10k`, to the entry.
+
 - **What it is.** Order each strongly connected block alone; natural order where it fills less (ESpice #46).
 - **Reasoning.** KLU first splits the matrix into strongly connected blocks (Tarjan), orders each alone and factors only the diagonal blocks. The core took one piece of that: grounded branches and lone columns go first (K5, PA3). The rest was closed because extracted designs are one connected block (ESpice's census, and round 3 repeated it).
 - **What it assumed.** Post-layout circuits, where coupling capacitors join everything. At an operating point without capacitors a MOS gate draws no current, so logic is one-way and falls into many small blocks; that is why the wave-order start works. The new pattern without capacitors (ST7) has exactly that structure, and nobody has counted its factor by blocks.
@@ -33,6 +35,8 @@
 
 ### D-K6a Flat slot tape for small factors: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). `sram_100` (34 unknowns, 353 pairs) and `ring_100` (48, 170), a factor and a solve: ESpice's tape 0.9 and 1.0 us, our columns 1.2 and 1.2, our lanes 0.7 and 0.6, KLU 1.5 and 1.5. *Why a tape beats columns:* no loop bounds, no scatter and gather, 12 bytes a pair that stay in L1. *Why the lanes beat it:* four rows an instruction, though they do 1.7 to 2.3 times the operations. It writes the matrix into the zeroed L + U pattern, which O-NV bars in any case.
+
 **2026-12-22, campaign, both paths.** On a card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core.
 
 - **What it is.** For a small factor, unroll the elimination once into a flat list of (target, left, right) slot triples and run it as one loop, with no column bookkeeping.
@@ -42,7 +46,7 @@
 - **What would improve or reopen it.** Circuits under 32 unknowns get neither. At 54 unknowns the general factor takes 0.90 us and the prototype's tape 0.84, so there is little left: test only if a case under 32 unknowns ever matters.
 - **Evidence.** Left out at the port, then measured by round 5 beside the lane factor, which won. Best number: 1.8 to 2.1x KLU against 2.9 to 5.0x for lanes (prototype, one core). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [linear writer's verdict](../verdicts/06b-linear-solver-factor-2.md). Code: none.
 
-### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
+### D-K6b Subtree and multicore refactor: TAKEN (one lane's tiles on up to four workers)
 
 **2026-12-23: built** for one lane's tiles on up to four workers (DECISIONS SO11, `crew.zig`).
 
