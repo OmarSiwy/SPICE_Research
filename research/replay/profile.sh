@@ -30,7 +30,7 @@ for a in addresses:
     if ours:
         lines[ours[1].split("/")[-1].split(" ")[0]] += 1
 print(f"== {title}: {len(addresses)} samples")
-for name, table, most in (("outermost", outer, 16), ("innermost", inner, 16), ("line of replay.zig or budget.zig", lines, 30)):
+for name, table, most in (("outermost", outer, int(__import__("os").environ.get("MOST", "16"))), ("innermost", inner, int(__import__("os").environ.get("MOST", "16"))), ("line of replay.zig or budget.zig", lines, 30)):
     print(f"-- {name}: " + "; ".join(f"{100 * n / len(addresses):.1f}% {what}" for what, n in table.most_common(most)))
 # The hottest instructions of the function that packs and learns, each with the three before it.
 symbols = [line.split() for line in subprocess.run(["nm", "-C", "-n", program], capture_output=True, text=True).stdout.splitlines()]

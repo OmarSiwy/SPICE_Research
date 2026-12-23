@@ -18,7 +18,7 @@ const registry = @import("registry");
 const circuits = @import("circuits");
 const op = @import("analyses").Module(.op);
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "prelayout_single_small";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Pre-layout, single circuit";

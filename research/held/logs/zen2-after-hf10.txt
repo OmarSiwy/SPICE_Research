@@ -1,0 +1,23 @@
+logic_1k                  177.22 ms  held 0.942 (0.919-0.993) DIFF  exact 1.083 (1.053-1.481) DIFF
+sram_1k                    58.85 ms  held 1.000 (0.948-1.612) DIFF  exact 0.999 (0.955-1.078)
+ring_1k                    59.45 ms  held 1.122 (1.096-1.753) DIFF  exact 0.997 (0.972-1.006)
+mesh_600                   96.27 ms  held 1.004 (0.978-1.031)  exact 3.160 (3.047-3.191) DIFF
+logic_1k_t50    159.98 ms  held 0.975 (0.967-1.023) DIFF  exact 1.100 (1.088-1.115) DIFF
+logic_1k_rc    240.09 ms  held 0.895 (0.857-0.929) DIFF  exact 0.992 (0.976-1.043)
+u_logic_1v0    126.88 ms  held 0.973 (0.956-1.297) DIFF  exact 1.036 (1.005-1.049) DIFF
+v_logic_1v2    199.21 ms  held 0.960 (0.941-1.031) DIFF  exact 1.180 (1.152-1.224) DIFF
+v_logic_0v8    202.01 ms  held 0.958 (0.947-1.013) DIFF  exact 1.134 (1.128-1.258) DIFF
+u_ring_600     67.44 ms  held 1.141 (1.112-1.207) DIFF  exact 0.996 (0.959-1.035)
+geometric mean                      held 0.995  exact 1.178 {'cpus': '5', 'workers': '1', 'runs': '10', 'repeats': '2'}
+ALONE on 4-7 (others: 31% of a core)
+u_logic_2k    293.51 ms  held 1.006 (1.000-1.072)  exact 1.503 (1.441-1.599) DIFF
+v_logic_5k    340.94 ms  held 0.999 (0.962-1.041)  exact 3.145 (3.031-3.187) DIFF
+mesh_100     19.37 ms  held 1.021 (0.918-1.041)  exact 1.687 (1.541-1.737) DIFF
+u_wired_mesh     51.28 ms  held 1.002 (0.945-1.038)  exact 2.198 (2.005-2.289) DIFF
+v_wired_mesh     35.82 ms  held 0.998 (0.989-1.060)  exact 1.979 (1.968-1.992) DIFF
+sampler_1k_t50     78.41 ms  held 1.184 (1.078-1.202) DIFF  exact 0.998 (0.847-1.004)
+sampler_1k                116.39 ms  held 1.152 (1.136-1.240) DIFF  exact 1.000 (0.951-1.062)
+tran_chain_1k              28.54 ms  held 1.365 (1.320-1.392) DIFF  exact 0.993 (0.957-1.016)
+tran_post_2k              190.64 ms  held 4.819 (4.762-4.864) DIFF  exact 0.996 (0.983-1.020)
+geometric mean                      held 1.280  exact 1.481 {'cpus': '1', 'workers': '1', 'runs': '8', 'repeats': '1'}
+ALONE on 0-3 (others: 33% of a core)

@@ -8,14 +8,16 @@
 //! Contents:
 //! - `pub const Held = struct`: what a held factor is made on.
 //! - `pub const Topology = struct`
-//!     - `pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology`
+//!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
+//!     - `pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
@@ -45,6 +47,8 @@ pub const Topology = struct {
     /// The symbolic step under nested dissection, when the planner
     /// may want it: a thick block, or a pinned ordering.
     dissected: ?sparse_lu.Symbolic,
+    /// Whether `dissected` waits for `extend`, which knows by then whether a held factor leaves it anything to do.
+    put_off: bool,
     dense: ?dense_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
     lanes: ?admission.LanePlan = null,
@@ -61,10 +65,10 @@ pub const Topology = struct {
 
     /// The topology on the pattern the session's queries need: without the
     /// capacitors where none reads a charge, unless only their slots keep
-    /// the pattern whole. Caller owns it, puts it in its place, then calls `extend`.
-    pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
+    /// the pattern whole. Two workers of `pool` halve it, if it has them; `gpa` must take both. Caller owns it, puts it in its place, then calls `extend`.
+    pub fn init(gpa: Allocator, pool: *exec.Pool, session: Session) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
-        return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
+        return buildOn(gpa, pool, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, pool, session, false) else err;
     }
 
     /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
@@ -72,8 +76,25 @@ pub const Topology = struct {
         return factoredOf(&topology.system);
     }
 
+    /// The held factor's structure where the session pins it, or its
+    /// contract may choose it and the matrix's counts leave it a chance.
+    /// Call it before `extend`, and count its entries between the two.
+    pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
+        if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
+        const pattern = topology.factored();
+        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
+        for (0..pattern.unknownCount()) |row| {
+            // A branch current or a device's internal unknown: no node, so no branch of the held matrix.
+            if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
+        }
+        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, topology.laneCounts())) return;
+        const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
+        topology.held = .{ .structure = structure orelse return };
+    }
+
     /// The parts of the topology that borrow its own fields, built once it
-    /// has its place: the schedules of a pinned rounding-class solve form,
+    /// has its place and `held` is settled: nested dissection's symbolic step, where a
+    /// held factor put it off and does not make it idle (DECISIONS HF11); the schedules of a pinned rounding-class solve form,
     /// and, where the session pins N2 or its contract allows N2's class and a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,
@@ -81,11 +102,16 @@ pub const Topology = struct {
     /// factor for its fallback and the iteration bound the 2g + 4 rule sets
     /// on it.
     pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void {
+        if (topology.put_off) {
+            const entries = if (topology.held) |held| held.entries else null;
+            const idle = if (entries) |count| admission.holdsWhateverOrder(topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
+            if (!idle) topology.dissected = try admission.dissectedOf(gpa, topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
+            topology.put_off = false;
+        }
         if (session.overrides.solve_form) |form| if (form != .replay) {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
-        try topology.hold(gpa, session);
         const pinned = session.overrides.linear == .torn_krylov;
         if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
@@ -107,7 +133,8 @@ pub const Topology = struct {
     /// Frees everything built. Call it on the one that is in its place.
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
         if (topology.held) |*held| held.structure.deinit();
-        inline for (.{ &topology.torn, &topology.lanes, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
+        if (topology.lanes) |*laid| laid.deinit();
+        inline for (.{ &topology.torn, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
         for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
         topology.system.deinit();
@@ -116,44 +143,62 @@ pub const Topology = struct {
 
     // ---- private ----
 
-    /// The held factor's structure where the session pins it, or its
-    /// contract may choose it and the matrix's counts leave it a chance.
-    fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
-        if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
-        const pattern = topology.factored();
-        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
-        for (0..pattern.unknownCount()) |row| {
-            // A branch current or a device's internal unknown: no node, so no branch of the held matrix.
-            if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
-        }
-        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.counts else null)) return;
-        const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
-        topology.held = .{ .structure = structure orelse return };
+    fn laneCounts(topology: *const Topology) ?sparse_lu.row_lanes.Counts {
+        return if (topology.lanes) |*laid| laid.counts else null;
     }
 
     fn factoredOf(system: *const techniques.Module(.charge_flux_mna).System) Pattern {
         return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
     }
 
-    fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
+    fn buildOn(gpa: Allocator, pool: *exec.Pool, session: Session, static: bool) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        var begun = try technique.begin(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        // The order needs the pattern alone, and the assembly's tables nothing of the order.
+        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = begun.factored() };
+        pool.run(2, &halves, Halves.half);
+        var system = halves.system catch |err| {
+            if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
+            begun.deinit(gpa);
+            return err;
+        };
         errdefer system.deinit();
+        var sparse = try halves.sparse;
+        errdefer sparse.deinit(gpa);
         if (system.replayed == null) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = factoredOf(&system);
-        var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-        errdefer sparse.deinit(gpa);
-        // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
-        var dissected = try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
+        // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
+        const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
+        var dissected = if (put_off) null else try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
-        errdefer if (lanes) |*made| made.deinit(gpa);
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
+        errdefer if (lanes) |*made| made.deinit();
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+    }
+};
+
+/// The two halves of a build that share nothing but the pattern, one a worker.
+const Halves = struct {
+    gpa: Allocator,
+    circuit: *const core.circuit.Circuit,
+    layout: assembly.Layout,
+    begun: *techniques.Module(.charge_flux_mna).Begun,
+    /// `begun`'s, which its finishing leaves in place.
+    pattern: Pattern,
+    sparse: sparse_lu.Error!sparse_lu.Symbolic = error.OutOfMemory,
+    system: Allocator.Error!techniques.Module(.charge_flux_mna).System = error.OutOfMemory,
+
+    fn half(halves: *Halves, index: u32, _: u32) void {
+        switch (index) {
+            0 => halves.sparse = .init(halves.gpa, halves.pattern, .minimum_degree),
+            1 => halves.system = halves.begun.finish(halves.gpa, halves.circuit, halves.layout),
+            else => unreachable,
+        }
     }
 };

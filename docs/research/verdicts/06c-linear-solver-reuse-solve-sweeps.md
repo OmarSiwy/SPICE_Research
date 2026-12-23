@@ -236,6 +236,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### lin-recycle Krylov subspace recycling (GCRO-DR) and block GMRES: DISCARDED
 
+**2026-12-23, in the core** ([research/espice](../../../research/espice/README.md)). ESpice's `gcrodr.zig` keeps directions only when a solve restarts; ours take 6 to 9 and never do, so it would recycle nothing. The cheapest form left, each solve started on the updates of the last 1 to 8, leaves 0.99 to 1.05 of the directions swept on three circuits and more on the use decks, some solves then falling back. Closed.
+
 - **What it is.** Carry a few harmonic Ritz vectors from one linear solve to the next, or solve several right-hand sides in one space.
 - **Reasoning.** ESpice's `main` has `gcrodr.zig`, 638 lines, and no report says what it measured. The teaching collection quotes up to 40x from recycling across frequencies for periodic AC. N2 needs 17 to 42 vectors a solve on real designs and solves nearly the same system several times a step.
 - **Lesson.** A working module nobody asked about.
@@ -296,6 +298,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 **2026-12-22, campaign.** It makes factors repeat by freezing conductances over ranges of voltage. Y5c needs no repetition: no device enters its factor, and one is made for each length of step, which SILCA would need as well. So it cannot need fewer factors, and it changes the matrix that is solved. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-bbd Bordered block diagonal form with block bypass: DISCARDED (the border costs more than the whole factor)
+
+**2026-12-23, by the clock** ([research/espice](../../../research/espice/README.md)). Given the best partition a flat circuit has (blocks to 64, a border to 511), ESpice's engine takes 3.1 to 23 times its own flat factor; it can cut four of eleven decks.
 
 **2026-12-22, campaign, both paths.** Counted with METIS's cuts on `gpio_control_block`, `digital_pll`, `caravel_clocking`, two meshes and `RAM128`. The border is 2 to 28% of the unknowns and nearly dense once the blocks are gone: 1.0 to 14 times the pairs of a whole nested-dissection factor, against a line of 0.3. Its good half, skipping blocks that did not change, is what a held factor does with no border at all. [counts](../../../research/campaign/last/logs/blocks.txt).
 

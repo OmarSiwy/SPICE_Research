@@ -116,35 +116,80 @@ const Queue = struct {
     }
 };
 
-/// The working column of one worker: `dense` where `mark` bears its row.
+/// The working column of one worker: `dense` is zero but at the rows whose
+/// byte in `met` is 1, and so is the byte in `blocks` of every 64 rows with one.
+/// Bytes, for a store waits for no other; read 64 at once they are a
+/// mask, so a column's rows come out ascending and nothing is sorted.
 const Scratch = struct {
     gpa: Allocator,
-    mark: []u32,
     dense: []f64,
-    touched: std.ArrayList(u32) = .empty,
+    bytes: []u8,
+    met: []u8,
+    blocks: []u8,
 
     fn init(gpa: Allocator, n: usize) Allocator.Error!Scratch {
-        const mark = try gpa.alloc(u32, n);
-        errdefer gpa.free(mark);
-        @memset(mark, none);
-        return .{ .gpa = gpa, .mark = mark, .dense = try gpa.alloc(f64, n) };
+        const rows = std.mem.alignForward(usize, n, 64);
+        const dense = try gpa.alloc(f64, n);
+        errdefer gpa.free(dense);
+        const bytes = try gpa.alloc(u8, rows + std.mem.alignForward(usize, rows / 64, 64));
+        const scratch: Scratch = .{ .gpa = gpa, .dense = dense, .bytes = bytes, .met = bytes[0..rows], .blocks = bytes[rows..] };
+        scratch.clear();
+        return scratch;
     }
 
     fn deinit(working: *Scratch) void {
-        working.touched.deinit(working.gpa);
-        working.gpa.free(working.mark);
+        working.gpa.free(working.bytes);
         working.gpa.free(working.dense);
         working.* = undefined;
     }
 
-    /// Adds `value` at row `row` of column `column`.
-    fn add(working: *Scratch, column: u32, row: u32, value: f64) Allocator.Error!void {
-        if (working.mark[row] != column) {
-            working.mark[row] = column;
-            working.dense[row] = 0;
-            try working.touched.append(working.gpa, row);
-        }
+    fn clear(working: *const Scratch) void {
+        @memset(working.dense, 0);
+        @memset(working.bytes, 0);
+    }
+
+    /// Adds `value` at row `row`.
+    inline fn add(working: *const Scratch, row: u32, value: f64) void {
         working.dense[row] += value;
+        working.met[row] = 1;
+        working.blocks[row / 64] = 1;
+    }
+
+    /// Ends the list in the making of `columns` with the working column over `pivot`,
+    /// less what is under `cut` of it, and leaves the working column empty.
+    fn take(working: *const Scratch, gpa: Allocator, columns: *Rows, pivot: f64, cut: f64) Allocator.Error!void {
+        const least = cut * pivot;
+        var first: usize = 0;
+        while (first < working.blocks.len) : (first += 64) {
+            var blocks = setOf(working.blocks[first..][0..64]);
+            while (blocks != 0) : (blocks &= blocks - 1) {
+                const from = 64 * (first + @ctz(blocks));
+                try columns.others.ensureUnusedCapacity(gpa, 64);
+                try columns.values.ensureUnusedCapacity(gpa, 64);
+                const others = columns.others.unusedCapacitySlice();
+                const values = columns.values.unusedCapacitySlice();
+                var kept: usize = 0;
+                var rows = setOf(working.met[from..][0..64]);
+                while (rows != 0) : (rows &= rows - 1) {
+                    const row = from + @ctz(rows);
+                    const value = working.dense[row];
+                    working.dense[row] = 0;
+                    others[kept] = @intCast(row);
+                    values[kept] = @floatCast(value / pivot);
+                    kept += @intFromBool(!(@abs(value) < least or value == 0));
+                }
+                columns.others.items.len += kept;
+                columns.values.items.len += kept;
+            }
+        }
+        columns.end();
+    }
+
+    /// Which of 64 bytes are 1, a bit each; they are 0 after.
+    inline fn setOf(bytes: *[64]u8) u64 {
+        const set: u64 = @bitCast(@as(@Vector(64, u8), bytes.*) != @as(@Vector(64, u8), @splat(0)));
+        bytes.* = @splat(0);
+        return set;
     }
 };
 
@@ -217,12 +262,13 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
 
 /// The columns of node `node`, its branches being done; not `made` where
 /// one of theirs is not, or a pivot is not positive.
-fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
+fn make(gpa: Allocator, scratch: *const Scratch, queue: *const Queue, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
     const tree = &structure.tree;
     const of = tree.nodes[node];
     const lo = of.rows.from;
     const hi = of.rows.to;
     const piece = &pieces[node];
+    errdefer scratch.clear();
     if (of.children) |children| for (children) |child| {
         if (pieces[child].state != .made) return;
         for (pieces[child].waiting.items) |k| try wait(gpa, queue, tree, pieces, node, k, queue.at[k]);
@@ -231,10 +277,9 @@ fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *cons
     const columns = &piece.lists.own;
     for (lo..hi) |step| {
         const j: u32 = @intCast(step);
-        scratch.touched.clearRetainingCapacity();
         var pivot = values[structure.diagonal[j]];
         for (structure.lower_rows[structure.lower_starts[j]..structure.lower_starts[j + 1]], structure.lower_slots[structure.lower_starts[j]..structure.lower_starts[j + 1]]) |i, slot| {
-            if (i < hi or tree.above(tree.node_of[i], node)) try scratch.add(j, i, values[slot]);
+            if (i < hi or tree.above(tree.node_of[i], node)) scratch.add(i, values[slot]);
         }
         var k = queue.first[j];
         while (k != none) {
@@ -244,29 +289,20 @@ fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *cons
             const end = list.starts.items[k - tree.nodes[tree.node_of[k]].rows.from + 1];
             const scaled = @as(f64, list.values.items[from]) * queue.pivots[k];
             pivot -= scaled * list.values.items[from];
-            for (list.others.items[from + 1 .. end], list.values.items[from + 1 .. end]) |i, value| try scratch.add(j, i, -scaled * value);
+            for (list.others.items[from + 1 .. end], list.values.items[from + 1 .. end]) |i, value| scratch.add(i, -scaled * value);
             piece.products += end - from;
             try wait(gpa, queue, tree, pieces, node, k, from + 1);
             k = after;
         }
+        // Taken before the pivot is judged, so that a refused one leaves the working column empty.
+        const start: u32 = @intCast(columns.others.items.len);
+        try scratch.take(gpa, columns, pivot, cut);
         if (!(pivot > 0) or !std.math.isFinite(pivot)) {
             piece.state = .no_pivot;
             return;
         }
         queue.pivots[j] = pivot;
         inverse[j] = @floatCast(1 / pivot);
-        // Few of the rows touched stay, so they are chosen before they are sorted.
-        var kept: usize = 0;
-        for (scratch.touched.items) |i| {
-            const size = @abs(scratch.dense[i]);
-            if (size < cut * pivot or size == 0) continue;
-            scratch.touched.items[kept] = i;
-            kept += 1;
-        }
-        std.sort.pdq(u32, scratch.touched.items[0..kept], {}, std.sort.asc(u32));
-        const start: u32 = @intCast(columns.others.items.len);
-        for (scratch.touched.items[0..kept]) |i| try columns.add(gpa, i, scratch.dense[i] / pivot);
-        columns.end();
         try wait(gpa, queue, tree, pieces, node, j, start);
     }
     if (node >= tree.parts) try invert(gpa, piece, lo, hi);

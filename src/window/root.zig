@@ -116,6 +116,8 @@ pub const Totals = struct {
     moves: u32,
     /// Crossings settled.
     events: u32,
+    /// The last unknown some lane's factor took under `pivtol`, by its number, or null.
+    small_pivot: ?u32 = null,
 };
 
 /// What became of a window: what it did, or why it did not run (nothing is
@@ -329,8 +331,7 @@ fn Window(comptime T: type) type {
             @memcpy(point.x[0..n], values);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
-            T.deviceCharges(context.system, lane.stage, &lane.planes, context.pool, context.width);
-            T.charges(context.system, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
+            T.charges(context.system, lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
             window.charges.start(context.circuit, lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
@@ -490,6 +491,7 @@ fn Window(comptime T: type) type {
             for (window.lanes) |lane| {
                 sum.iterations += lane.evaluations;
                 sum.moves += lane.moves;
+                sum.small_pivot = lane.numeric.smallPivot(window.context.linear, 0) orelse sum.small_pivot;
             }
             return sum;
         }

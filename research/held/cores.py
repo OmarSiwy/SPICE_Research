@@ -70,8 +70,11 @@ def main():
                     if name != "before":
                         chosen = pairs.linear(out)
                         answers.setdefault(name, (out["rows"], out["steps"]))
+                    else:
+                        older = out["rows"], out["steps"]
         same = all(a == answers[str(teams[0])] for a in answers.values())
         failed = "" if same else "  <-- BITS DIFFER"
+        print(f"{case}: the bits of the program before are {'the same' if older == answers[str(teams[0])] else 'others'}")
         print(f"{case}: {chosen}; bits on {options.get('workers', '1,2')} workers {'equal' if same else 'DIFFER'}{failed}")
         for name, rows in took.items():
             print("  " + f"{name:>6s}: " + ", ".join(f"{n} {statistics.median(r[n] for r in rows):.1f}" for n in rows[0]) + " ms")

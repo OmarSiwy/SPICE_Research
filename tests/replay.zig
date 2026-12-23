@@ -216,10 +216,10 @@ test "only the transistors whose terminals left the budget are evaluated, limite
 }
 
 test "a transistor's own block is its partials' sum, and its rows' entries its currents and charges, whoever formed it, at every width, worker count and lane count" {
-    // Oracle: the pull maps of the partials themselves, summed one term at a time. Along a walk in
-    // which some transistors wake and some do not, the weight kept from one iterate to the next and
-    // then moved, the blocks that stood are, bit for bit, those formed afresh from the partials. A
-    // second system reads the blocks, the first the partials.
+    // Oracle: the pull maps of the partials themselves, summed one term at a time, and the rows of a
+    // stage that stages currents and charges. Along a walk in which some transistors wake and some
+    // do not, the weight kept from one iterate to the next and then moved, the blocks and lines that
+    // stood are, bit for bit, those formed afresh.
     const gpa = testing.allocator;
     var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
     defer circuit.deinit();
@@ -246,9 +246,16 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
         for (std.enums.values(exec.Width)) |width| for ([_]u32{ 1, 3 }) |workers| {
             var pool: exec.Pool = try .init(gpa, testing.io, workers);
             defer pool.deinit(gpa);
-            var stage: assembly.Stage = try .init(gpa, &circuit, bench.layout, lanes, .budget);
-            defer stage.deinit(gpa);
-            try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
+            // One told the weights; one told them too, its blocks all formed anew every time; one that forms none.
+            var stages: [3]assembly.Stage = undefined;
+            for (&stages, 0..) |*each, made| {
+                errdefer for (stages[0..made]) |*before| before.deinit(gpa);
+                each.* = try .init(gpa, &circuit, bench.layout, lanes, .budget);
+                errdefer each.deinit(gpa);
+                try each.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
+            }
+            defer for (&stages) |*each| each.deinit(gpa);
+            const stage, const anew, const plain = .{ &stages[0], &stages[1], &stages[2] };
             var planes: technique.Planes = try .init(gpa, &bench.system, lanes);
             defer planes.deinit(gpa);
             @memset(planes.memory, 0);
@@ -258,35 +265,36 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
             const random = random_state.random();
             for (x) |*value| value.* = 1.1 * random.float(f64);
             @memset(x[n * lanes ..], 0);
-            assembly.seedLimits(&circuit, bench.layout, &stage, x, &pool);
+            for (&stages) |*each| assembly.seedLimits(&circuit, bench.layout, each, x, &pool);
             var weights = [3]f64{ 1e10, 3e10, 2e11 };
             for (0..6) |round| {
                 if (round == 3) weights[lanes - 1] *= 1.5;
                 if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
                 @memset(stage.kept.?.evaluations, 0);
-                // Told the weight, the evaluation forms every block when it moves; not told, the assembly does.
-                if (workers == 3) stage.expect(weights[0..lanes]);
-                assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, width, site);
+                for ([_]*assembly.Stage{ stage, anew }) |each| each.expect(weights[0..lanes]);
+                @memset(anew.block_weights, std.math.nan(f64));
+                for (&stages) |*each| assembly.linearize(.iteration, &circuit, bench.layout, each, x, &pool, width, site);
                 if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
-                technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, plain.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 @memcpy(residual, planes.residual);
                 @memset(planes.jacobian, std.math.nan(f64));
-                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
-                try expectPartialsSummed(&bench, stage, planes, weights[0..lanes]);
-                try expectSameRows(&bench.system, stage, weights[0..lanes], residual, planes.residual);
+                technique.assembleTransient(&replaying, stage.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                try expectPartialsSummed(&bench, plain.*, planes, weights[0..lanes]);
+                try expectSameRows(&bench.system, plain.*, weights[0..lanes], residual, planes.residual);
                 @memcpy(again, planes.jacobian);
                 @memcpy(residual, planes.residual);
-                @memset(stage.block_weights, std.math.nan(f64));
-                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, anew.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
                 try testing.expectEqualSlices(u64, @ptrCast(residual), @ptrCast(planes.residual));
             }
             if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.memory)) else first = try gpa.dupe(f64, planes.memory);
-            // At rest the blocks, which hold charges, are not read.
-            technique.assemble(&bench.system, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            // At rest the blocks, which hold charges, are not read: told so, the stage stages its currents again.
+            stage.expect(&.{});
+            assembly.linearize(.iteration, &circuit, bench.layout, stage, x, &pool, width, site);
+            technique.assemble(&bench.system, stage.*, &planes, x[0 .. n * lanes], &pool, width, site);
             @memcpy(again, planes.jacobian);
-            technique.assemble(&replaying, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            technique.assemble(&replaying, stage.*, &planes, x[0 .. n * lanes], &pool, width, site);
             try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
         };
     }
@@ -382,6 +390,19 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+    // A noise analysis is linear about the run's points, and no run with replay was compared with a refined one as it reads them (TN1).
+    const read = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = rows[0..1], .tnoise = &.{.{ .output = .from(1), .instants = &.{1e-9} }} },
+        .machine = &machine,
+        .contract = contract,
+    });
+    try testing.expectEqual(null, read.refusal);
+    for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {
+        try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+        try testing.expectEqual(plan.Reason.replay_not_judged, row.plan.reasonOf(.bypass));
+    };
 }
 
 test "a lane that replays beside others has the bytes it has alone" {

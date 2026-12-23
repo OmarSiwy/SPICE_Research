@@ -234,8 +234,7 @@ pub fn run(
     for (lanes.rows, 0..) |row, lane| {
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
-        outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
-        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = batch.numeric.totals();
+        outcome.tellSolves(row, batch.iterations[lane], batch.numeric.totals(), batch.numeric.smallPivot(context.linear, lane));
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],
@@ -275,7 +274,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     }, &outcome.waveforms[id], outcome.values[id * context.system.unknown_count ..][0..context.system.unknown_count]);
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
-    outcome.iterations[id] = @intCast(@min(totals.iterations, std.math.maxInt(u16)));
+    outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
     outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
@@ -468,8 +467,7 @@ fn Batch(comptime T: type) type {
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
-            T.charges(context.system, &self.planes, unknowns, self.dx, context.pool, context.width);
+            T.charges(context.system, self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
             self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
@@ -554,8 +552,7 @@ fn Batch(comptime T: type) type {
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
                 const solved = probe.begin(site.io);
-                for (self.dx, self.planes.residual) |*entry, residual| entry.* = -residual;
-                try direct.solve(context.linear, &self.numeric, self.dx, gpa, context.pool, context.width);
+                try direct.step(context.linear, &self.numeric, self.planes.residual, self.dx, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, self.lane_count);
 
                 const converged = probe.begin(site.io);
@@ -576,7 +573,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null) T.charges(context.system, self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
@@ -658,21 +655,20 @@ fn Batch(comptime T: type) type {
         /// and the charges into `defects[0]`; the dense output under `region`.
         fn residualAt(self: *Self, context: Context(T), theta: []const f64, starts: []const f64, region: probe.Region) void {
             const count = self.lane_count;
-            const n: usize = context.system.unknown_count;
             const site = context.site;
-            const at = self.interpolated[0 .. n * count];
+            const at = self.interpolated[0 .. @as(usize, context.system.unknown_count) * count];
             const interpolated = probe.begin(site.io);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], starts, self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
+            self.stage.expect(&.{});
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
             const charged = probe.begin(site.io);
             T.capacitance(context.system, self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
-            T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
-            T.charges(context.system, &self.planes, at, self.defects[0], context.pool, context.width);
+            T.charges(context.system, self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
         }
 

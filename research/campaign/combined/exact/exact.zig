@@ -91,7 +91,7 @@ export fn exact_order(n: u32, starts: [*]const u32, columns: [*]const u32, elimi
 export fn exact_factor(exact: *Exact, values: [*]const f64) bool {
     for (exact.values, exact.entry_of_slot) |*value, entry| value.* = values[entry];
     switch (exact.form) {
-        .thin => |*thin| return thin.numeric.factor(&thin.plan, exact.values, 1e-13),
+        .thin => |*thin| return thin.numeric.factor(&thin.plan, exact.values, 1e-13, null),
         .thick => |*thick| {
             var condition: [1]f64 = undefined;
             var growth: [1]f64 = undefined;
@@ -104,7 +104,7 @@ export fn exact_factor(exact: *Exact, values: [*]const f64) bool {
 /// `y` holds the right side and receives the solution.
 export fn exact_solve(exact: *Exact, y: [*]f64) void {
     switch (exact.form) {
-        .thin => |*thin| thin.numeric.solve(&thin.plan, y[0..thin.plan.n]),
+        .thin => |*thin| thin.numeric.solve(&thin.plan, y[0..thin.plan.n], null),
         .thick => |*thick| {
             const n: usize = thick.symbolic.n;
             const planes = .{ .lower = thick.lower, .upper = thick.upper, .diagonal = thick.diagonal, .work = thick.work };

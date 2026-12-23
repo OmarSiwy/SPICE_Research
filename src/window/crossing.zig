@@ -55,8 +55,7 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     T.assemble(context.system, lane.stage, &lane.planes, at[0..n], context.pool, context.width, site);
     T.capacitance(context.system, lane.stage, &lane.planes, context.pool, context.width);
     solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.moved, lane.dx[0..n], 1, context.pool, context.width);
-    T.deviceCharges(context.system, lane.stage, &lane.planes, context.pool, context.width);
-    T.charges(context.system, &lane.planes, at[0..n], lane.history, context.pool, context.width);
+    T.charges(context.system, lane.stage, &lane.planes, at[0..n], lane.history, context.pool, context.width);
     return events.locate.decide(theta, solver.integrate.watch.passes(lane.planes.residual, lane.dx[0..n], context.system.voltage, context.accuracy, 0));
 }
 

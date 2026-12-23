@@ -4,7 +4,7 @@ set -eEuo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); decks=/tmp/decks
 prepare() {
   mkdir -p "$decks" "$root/zig-pkg"
-  (cd "$here/../window" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Doptimize=ReleaseFast)
+  (cd "$root" && python3 -m ziglang build window-added window-memory -Doptimize=ReleaseFast --prefix research/window/zig-out)
   case "$*" in *_use*)
     bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking
     bash "$root/research/campaign/matrix/in_use_cases.sh"

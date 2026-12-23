@@ -11,7 +11,9 @@
 //!     - `pub fn init(gpa: Allocator, part: Exact, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn refactor(numeric: *Numeric, part: Exact, plane: []const f64, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //!     - `pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -101,8 +103,22 @@ pub const Numeric = struct {
         return pairs;
     }
 
+    /// The last unknown of lane `lane` that a factor took under `pivtol`, or `digits.none`.
+    pub fn smallEver(numeric: *const Numeric, lane: usize) u32 {
+        return if (numeric.lanes) |*own| own.smallEver(lane) else numeric.factor.small_ever[lane];
+    }
+
     /// Solves `A x = rhs` in place for every lane with the last factors. Allocates nothing.
     pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
         if (numeric.lanes) |*own| own.solve(part.lanes.?, rhs, pool, width) else sparse_lu.solveApplied(&numeric.factor, numeric.form, rhs, pool, width);
+    }
+
+    /// Solves the step of a larger system where it lies (`thin.Numeric.solveStep`), or says that the last factor
+    /// cannot and does nothing. Allocates nothing.
+    pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool {
+        const own = if (numeric.lanes) |*made| made else return false;
+        if (!own.solvesStep(part.lanes.?)) return false;
+        own.solveStep(part.lanes.?, residual, places, x, pool);
+        return true;
     }
 };

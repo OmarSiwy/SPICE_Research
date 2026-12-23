@@ -17,6 +17,8 @@
 //! - `pub const noise_sources`: the circuit's noise sources and their densities (`noise_sources.zig`).
 //! - `pub const flicker`: the 1/f part of a density, at a frequency and between two (`flicker.zig`).
 //! - `pub const changed`: a circuit with one device parameter moved, and its differences (`changed.zig`).
+//! - `pub const sampled_noise`: the variance noise gives an unknown at an instant of a transient (`sampled_noise.zig`).
+//! - `pub const bilinear`: what devices' admittances do between two phasors, and its gradient by the operating point (`bilinear.zig`).
 //! - `pub const parameters`: the circuit's parameters and the derivatives the core has of them (`parameters.zig`).
 
 /// `G` and `C` at a lane batch of operating points.
@@ -35,6 +37,10 @@ pub const noise_sources = @import("noise_sources.zig");
 pub const flicker = @import("flicker.zig");
 /// A circuit with one device parameter moved.
 pub const changed = @import("changed.zig");
+/// What devices' admittances do between two phasors, and its gradient.
+pub const bilinear = @import("bilinear.zig");
+/// The variance noise gives an unknown at an instant of a transient.
+pub const sampled_noise = @import("sampled_noise.zig");
 /// The circuit's parameters and their derivatives.
 pub const parameters = @import("parameters.zig");
 
@@ -47,6 +53,8 @@ test {
     _ = @import("sweep.zig");
     _ = noise_sources;
     _ = flicker;
+    _ = sampled_noise;
     _ = parameters;
     _ = changed;
+    _ = bilinear;
 }

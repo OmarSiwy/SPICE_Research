@@ -7,7 +7,7 @@
 //! device's limiting and ngspice's acceptance, nodesets held until it first
 //! passes and then released; a lane plain Newton does not settle within
 //! `itl1` climbs the ladder (gmin stepping, then source stepping) on its
-//! own. Each lane is solved on its own, so its bytes equal its run alone.
+//! own, and the last rungs alone (`late.zig`). Each lane is solved on its own, so its bytes equal its run alone.
 //! With the wave-order start (P4, registered item 7) Newton starts from
 //! the point its pass gives (`waves.zig`), under the same acceptance; a
 //! lane that start does not bring home within `itl4` climbs from zero.
@@ -39,6 +39,7 @@
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
+//!     - `pub fn nameSmallPivots(batch: *Self, context: Context(T)) void`
 //!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
 
@@ -57,6 +58,7 @@ const newton = solver.nonlinear.newton;
 const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
+const late = @import("late.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -199,7 +201,9 @@ pub fn Batch(comptime T: type) type {
             errdefer numeric.deinit(gpa);
             var state: newton.State = try .init(gpa, lane_count, context.accuracy.itl1);
             errdefer state.deinit(gpa);
-            var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, .of(context.accuracy));
+            var climbs: continuation.Options = .of(context.accuracy);
+            for (context.circuit.batches) |given| climbs.device_gmin = climbs.device_gmin or device.productionOf(device.kindOf(given)) != null;
+            var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, climbs);
             errdefer ladder.deinit(gpa);
             const system = context.system;
             var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, if (context.linear.split) |split| split.entry_of else null, system.voltage, system.source_rows);
@@ -336,7 +340,7 @@ pub fn Batch(comptime T: type) type {
         }
 
         /// Iterates until no lane runs: each lane converges, or fails on
-        /// every rung of the ladder; with the wave-order start, from the
+        /// every rung of the ladder, the last of them climbed alone; with the wave-order start, from the
         /// point P4's pass gives. Allocates only where a lane's sparse
         /// factor chooses its pivots afresh, and P4's tables. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
@@ -352,6 +356,8 @@ pub fn Batch(comptime T: type) type {
                 assert(iteration < iterations_max);
                 try batch.iterate(gpa, context);
             }
+            try late.climb(T, gpa, context, batch);
+            batch.nameSmallPivots(context);
             assert(!batch.state.running());
         }
 
@@ -401,6 +407,15 @@ pub fn Batch(comptime T: type) type {
                 if (!waves_left or !ladder.moved[0]) continue;
                 waves_left = false;
                 try batch.startWaves(gpa, context);
+            }
+            try late.climb(T, gpa, context, batch);
+            batch.nameSmallPivots(context);
+        }
+
+        /// Notes in every lane's record the unknown its factors took under `pivtol`, if any.
+        pub fn nameSmallPivots(batch: *Self, context: Context(T)) void {
+            for (batch.ladder.records, 0..) |*record, lane| {
+                record.small_pivot = batch.numeric.smallPivot(context.linear, lane) orelse record.small_pivot;
             }
         }
 
@@ -580,4 +595,5 @@ pub fn Batch(comptime T: type) type {
 
 test {
     _ = waves;
+    _ = late;
 }

@@ -24,8 +24,10 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn singular(numeric: *const Numeric) []const bool`
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
+//!     - `pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32`
 //!     - `pub fn totals(numeric: *const Numeric) system.Totals`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
 const std = @import("std");
@@ -34,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const dense_lu = @import("dense_lu.zig");
+const digits = @import("digits.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const exact = @import("exact.zig");
 const held = @import("held/root.zig");
@@ -134,6 +137,19 @@ pub const Numeric = struct {
         };
     }
 
+    /// The last unknown whose pivot some factor of lane `lane` took under
+    /// `pivtol`, in the whole system's numbers, or null (DECISIONS K26).
+    pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32 {
+        const unknown = switch (numeric.member) {
+            .sparse_lu => |*member| member.smallEver(lane),
+            .dense_lu => |*member| member.small_ever[lane],
+            .torn_krylov => |*member| member.smallEver(lane),
+            .held_factor => |*member| member.smallEver(lane),
+        };
+        if (unknown == digits.none) return null;
+        return if (symbolic.split) |split| split.unknowns[unknown] else unknown;
+    }
+
     /// What the solves of a member that iterates did; zero for the others.
     pub fn totals(numeric: *const Numeric) system.Totals {
         return switch (numeric.member) {
@@ -178,6 +194,18 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
         .torn_krylov => |*member| return torn_krylov.factor(symbolic.member.torn_krylov.symbolic, member, read, accuracy, gpa, pool, width),
         .held_factor => |*member| return held.factor(symbolic.member.held_factor, member, read, accuracy, gpa, pool, width),
     }
+}
+
+/// Newton's step: solves `A x = -residual` for every lane into `x`, as `solve` does of the negated
+/// residual and with its bits. The workers who share one lane's thin factor read the residual where it lies
+/// while no source moves, each its own rows: nothing is copied (SO9).
+pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
+    assert(residual.len == x.len);
+    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
+        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) return split.leaveStep(numeric.entries, residual, x);
+    };
+    for (x, residual) |*entry, right| entry.* = -right;
+    return solve(symbolic, numeric, x, gpa, pool, width);
 }
 
 /// Solves `A x = rhs` in place for every lane with the factors of the last

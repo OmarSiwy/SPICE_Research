@@ -103,6 +103,11 @@ pub const Report = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for each query's lane batch; zero where it did not run.
     krylov: []registry.analysis.Krylov,
+    /// The unknown whose pivot each query's factors, or those of the
+    /// operating point or transient it stands on, took under `pivtol`, where
+    /// ngspice warns of a small pivot; null for none. The matrix had digits
+    /// all the same, or the query would have failed (DECISIONS K26).
+    small_pivots: []?core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -173,6 +178,7 @@ const Spine = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for row `r`'s batch.
     krylov: []registry.analysis.Krylov,
+    small_pivots: []?core.UnknownId,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     published: []?publishing.Published,
@@ -200,14 +206,15 @@ const Spine = struct {
     /// system, the sparse LU's symbolic step under minimum degree, under
     /// nested dissection too where its counts repay it or the ordering is
     /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
-    /// region with the Jacobian's slots as items; then, where N2 is torn
-    /// but not pinned, its trial solve (DECISIONS OR4), whose evaluation and
-    /// assembly are their own regions.
+    /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
+    /// region what they leave to build (`Topology.extend`); then, where N2 is torn
+    /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
+    /// assemblies of both are their own regions.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, whole_pool orelse &spine.solo[worker], spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -217,11 +224,10 @@ const Spine = struct {
                 return;
             },
         };
-        spine.topology.?.extend(spine.gpa, spine.session) catch |err| switch (err) {
-            error.StructurallySingular => spine.structurally_singular = true,
-            error.OutOfMemory => spine.out_of_memory = true,
-        };
         const topology = &spine.topology.?;
+        topology.hold(spine.gpa, spine.session) catch {
+            spine.out_of_memory = true;
+        };
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
@@ -229,6 +235,12 @@ const Spine = struct {
             spine.out_of_memory = true;
             break :blk null;
         };
+        const extended = probe.begin(spine.io);
+        topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
+            error.StructurallySingular => spine.structurally_singular = true,
+            error.OutOfMemory => spine.out_of_memory = true,
+        };
+        probe.end(extended, spine.io, spine.ledger, worker, .from(0), .symbolic, 0);
         const torn = if (topology.torn) |*built| built else return;
         if (spine.session.overrides.linear == .torn_krylov) return;
         topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
@@ -276,7 +288,7 @@ const Spine = struct {
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
-                } else .none else .none;
+                } else if (spine.session.parameters.tnoise.len != 0) .noise_read else .none else .none;
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
@@ -392,6 +404,7 @@ const Spine = struct {
                     .waveforms = spine.waveforms,
                     .steps = spine.steps,
                     .krylov = spine.krylov,
+                    .small_pivots = spine.small_pivots,
                 };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 return null;
@@ -517,6 +530,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
         .steps = try held.alloc(registry.analysis.Steps, row_count),
         .krylov = try held.alloc(registry.analysis.Krylov, row_count),
+        .small_pivots = try held.alloc(?core.UnknownId, row_count),
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
@@ -530,6 +544,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
     spine.schedule = &schedule;
     @memset(spine.published, null);
+    @memset(spine.small_pivots, null);
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
     for (solo, 1..) |*one, built| {
@@ -552,6 +567,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
+        .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -566,6 +582,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
+        report.small_pivots[query] = smallPivotOf(&schedule, spine.small_pivots, row);
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];
@@ -626,10 +643,10 @@ fn tagByName(name: []const u8) u16 {
     unreachable;
 }
 
-/// The held factor's prices of the matrix `problem` counts, as the solver takes them.
+/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
 fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
     const price = plan.holding.price(problem);
-    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = price.vector_entry };
+    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
 }
 
 /// Whether analysis `A` on its default technique needs a code that the
@@ -638,6 +655,16 @@ fn unmet(comptime A: type, provides: core.requirements.Set) bool {
     const T = techniques.Module(analyses.entries[@backingInt(@field(analyses.Tag, A.name))].default_technique);
     const required = A.requires.differenceWith(device_scope);
     return !required.subsetOf(T.provides.unionWith(provides));
+}
+
+/// Row `row`'s small pivot, or that of a row it needed first.
+fn smallPivotOf(schedule: *const sched.Schedule, small_pivots: []const ?core.UnknownId, row: core.QueryId) ?core.UnknownId {
+    if (small_pivots[row.index()]) |unknown| return unknown;
+    if (schedule.prerequisite_starts.len == 0) return null;
+    for (schedule.prerequisites[schedule.prerequisite_starts[row.index()]..schedule.prerequisite_starts[row.index() + 1]]) |needed| {
+        if (smallPivotOf(schedule, small_pivots, needed)) |unknown| return unknown;
+    }
+    return null;
 }
 
 /// Writes every result through the output layer, in query order, when the

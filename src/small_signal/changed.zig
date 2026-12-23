@@ -19,8 +19,8 @@
 //!     - `pub fn move(changed: *Changed, stage: *assembly.Stage, parameter: Parameter, by: f64) void`
 //!     - `pub fn restore(changed: *Changed, stage: *assembly.Stage, parameter: Parameter) void`
 //!     - `pub fn instances(changed: Changed, parameter: Parameter) [2]u32`
-//!     - `pub fn slope(changed: *Changed, at: At, parameter: Parameter, out: []f64) void`: `df/dp`.
-//!     - `pub fn slopeAlong(changed: *Changed, at: At, parameter: Parameter, y: []const f64) f64`: `y . df/dp`.
+//!     - `pub fn difference(changed: *Changed, at: At, parameter: Parameter) []const f64`
+//!     - `pub fn slopeAlong(changed: Changed, differences: []const f64, parameter: Parameter, y: []const f64, lane: usize, lanes: usize) f64`
 //! - `pub fn stepOf(circuit: *const Circuit, named: []const Named, parameter: Parameter) CardError!f64`
 //! - `pub fn faultOf(gpa: Allocator, circuit: *const Circuit, named: []const Named) Allocator.Error!?Fault`
 
@@ -91,14 +91,20 @@ pub const Changed = struct {
     batches: []Batch,
     /// Room for the largest card.
     words: []f64,
+    /// Room for what the largest batch stages.
+    cells: []f64,
 
     /// The circuit as it is, with room to move any parameter of it. Caller
     /// must `deinit` it with `gpa`, and never the circuit inside it.
     pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, named: []const Named) Allocator.Error!Changed {
         const words = try roomOf(gpa, circuit);
         errdefer gpa.free(words);
+        var staged: usize = 0;
+        for (circuit.batches, layout.staged) |batch, stages| staged = @max(staged, stages.outputs.len * batch.instance_count);
+        const cells = try gpa.alloc(f64, staged);
+        errdefer gpa.free(cells);
         const batches = try gpa.dupe(Batch, circuit.batches);
-        var changed: Changed = .{ .circuit = circuit.*, .original = circuit, .layout = layout, .named = named, .batches = batches, .words = words };
+        var changed: Changed = .{ .circuit = circuit.*, .original = circuit, .layout = layout, .named = named, .batches = batches, .words = words, .cells = cells };
         changed.circuit.batches = batches;
         return changed;
     }
@@ -107,6 +113,7 @@ pub const Changed = struct {
     pub fn deinit(changed: *Changed, gpa: Allocator) void {
         gpa.free(changed.batches);
         gpa.free(changed.words);
+        gpa.free(changed.cells);
         changed.* = undefined;
     }
 
@@ -146,59 +153,53 @@ pub const Changed = struct {
         return .{ one, one + 1 };
     }
 
-    /// Adds `df/dp`, the devices' currents leaving each unknown's row at the
-    /// four points of `offsets`, to `out`, one value per unknown.
-    pub fn slope(changed: *Changed, at: At, parameter: Parameter, out: []f64) void {
-        assert(out.len == changed.original.unknown_count);
-        changed.differentiate(at, parameter, out, addAt);
-    }
-
-    /// `y . df/dp`, `y` one value per unknown, from the devices' own rows alone.
-    pub fn slopeAlong(changed: *Changed, at: At, parameter: Parameter, y: []const f64) f64 {
-        assert(y.len == changed.original.unknown_count);
-        var along: Along = .{ .y = y };
-        changed.differentiate(at, parameter, &along, Along.add);
-        return along.sum;
-    }
-
-    /// Every current's share of `df/dp` by its unknown's row, to `add`.
-    fn differentiate(changed: *Changed, at: At, parameter: Parameter, context: anytype, comptime add: fn (@TypeOf(context), usize, f64) void) void {
+    /// What `parameter`'s devices stage at `at`, by the parameter: the
+    /// five-point difference of every output with nothing else moved, output by
+    /// output, a device each. It lasts until the next.
+    pub fn difference(changed: *Changed, at: At, parameter: Parameter) []const f64 {
         assert(at.stage.lane_count == 1);
-        const batch = changed.original.batches[parameter.batch];
-        const record = device.layoutOf(device.kindOf(batch));
         const step = stepOf(changed.original, changed.named, parameter) catch unreachable;
         const first, const end = changed.instances(parameter);
+        const outputs = changed.layout.staged[parameter.batch].outputs.len;
+        const differences = changed.cells[0 .. outputs * (end - first)];
+        @memset(differences, 0);
         for (offsets, weights) |offset, weight| {
             changed.move(at.stage, parameter, offset * step);
             assembly.linearizeInstances(&changed.circuit, changed.layout, at.stage, at.x, parameter.batch, first, end, at.pool, at.width, at.site);
-            for (changed.layout.staged[parameter.batch].outputs, 0..) |output, index| {
-                if (output.plane != .f) continue;
-                var buffer: [assembly.places_max]assembly.Place = undefined;
-                for (assembly.placesOf(record, output, &buffer)) |place| for (first..end) |instance| {
-                    const row = batch.unknownOf(place.row, @intCast(instance));
-                    if (row == .none) continue; // ground's
-                    const current = at.stage.cells[changed.layout.cell(.from(parameter.batch), @intCast(index), @intCast(instance))];
-                    add(context, row.index(), (if (place.minus) -weight else weight) / step * current);
-                };
+            for (0..outputs) |output| {
+                const staged = at.stage.cells[changed.layout.cell(.from(parameter.batch), @intCast(output), first)..][0 .. end - first];
+                for (differences[output * (end - first) ..][0 .. end - first], staged) |*sum, cell| sum.* += weight / step * cell;
             }
         }
         changed.restore(at.stage, parameter);
+        return differences;
+    }
+
+    /// `y . df/dp`, from `differences` of `parameter`: `y` is lane `lane` of a
+    /// plane of `lanes`, one value per unknown.
+    pub fn slopeAlong(changed: Changed, differences: []const f64, parameter: Parameter, y: []const f64, lane: usize, lanes: usize) f64 {
+        assert(y.len == changed.original.unknown_count * lanes);
+        const batch = changed.original.batches[parameter.batch];
+        const record = device.layoutOf(device.kindOf(batch));
+        const first, const end = changed.instances(parameter);
+        var sum: f64 = 0;
+        for (changed.layout.staged[parameter.batch].outputs, 0..) |output, index| {
+            if (output.plane != .f) continue;
+            const currents = differences[index * (end - first) ..][0 .. end - first];
+            var buffer: [assembly.places_max]assembly.Place = undefined;
+            for (assembly.placesOf(record, output, &buffer)) |place| for (currents, first..) |current, instance| {
+                const row = batch.unknownOf(place.row, @intCast(instance));
+                if (row == .none) continue; // ground's
+                sum += (if (place.minus) -current else current) * y[core.lanes.laneIndex(row.index(), lane, lanes)];
+            };
+        }
+        return sum;
     }
 
     fn setField(changed: Changed, stage: *assembly.Stage, parameter: Parameter, value: f64) void {
         for (0..stage.lane_count) |lane| {
             stage.setField(.from(parameter.batch), changed.layout.offsets[parameter.batch], @intCast(parameter.field), core.lanes.laneIndex(parameter.row, lane, stage.lane_count), value);
         }
-    }
-};
-
-/// A sum of shares along `y`.
-const Along = struct {
-    y: []const f64,
-    sum: f64 = 0,
-
-    fn add(along: *Along, row: usize, share: f64) void {
-        along.sum += along.y[row] * share;
     }
 };
 
@@ -249,10 +250,6 @@ fn movedCard(batch: Batch, words: []f64, name: []const u8, by: f64) CardError![]
     @memcpy(card, batch.card);
     try device.changeCard(batch, card, name, try device.parameterOf(batch, name) + by);
     return card;
-}
-
-fn addAt(out: []f64, row: usize, share: f64) void {
-    out[row] += share;
 }
 
 fn whyNot(circuit: *const Circuit, words: []f64, one: Named) ?Why {

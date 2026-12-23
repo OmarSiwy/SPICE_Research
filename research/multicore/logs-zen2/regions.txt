@@ -1,0 +1,117 @@
+# main 861a4156 with the probe, median ms of 7 and 5 runs, fresh copies every run; wN: N workers allowed, on processors 0-15; g: confined to the first one or two L3s. Both parts undisturbed
+logic_10k
+  w1   run   352.4 | evaluate  130.5  assemble   36.9  factor   41.9  solve   64.8  step_control   27.1  symbolic   29.1  rest   20.5
+  w2   run   250.7 | evaluate   78.7  assemble   25.4  factor   40.5  solve   49.6  step_control   17.0  symbolic   18.0  rest   18.3
+  w4   run   187.7 | evaluate   44.7  assemble   15.9  factor   36.5  solve   41.2  step_control   11.2  symbolic   18.6  rest   19.8
+  w4g  run   189.9 | evaluate   44.2  assemble   15.8  factor   38.3  solve   39.3  step_control   11.3  symbolic   19.2  rest   19.5
+  w8   run   213.5 | evaluate   45.2  assemble   17.5  factor   37.8  solve   60.6  step_control   13.3  symbolic   18.0  rest   20.5
+  w8g  run   234.3 | evaluate   53.4  assemble   17.3  factor   39.4  solve   74.5  step_control   14.3  symbolic   18.5  rest   20.4
+  w16  run   249.4 | evaluate   53.0  assemble   17.9  factor   35.9  solve   82.8  step_control   17.6  symbolic   18.3  rest   19.7
+ring_10k
+  w1   run   314.5 | evaluate  219.3  assemble   29.7  factor    8.9  solve    7.0  step_control   25.0  symbolic   12.9  rest   10.9
+  w2   run   217.2 | evaluate  141.4  assemble   22.3  factor    6.3  solve    5.7  step_control   17.2  symbolic   12.3  rest   11.3
+  w4   run   146.4 | evaluate   84.6  assemble   14.2  factor    4.8  solve    5.1  step_control   13.1  symbolic   12.2  rest   11.6
+  w4g  run   138.3 | evaluate   80.9  assemble   12.7  factor    4.4  solve    4.5  step_control   11.0  symbolic   12.6  rest   11.9
+  w8   run   122.0 | evaluate   62.7  assemble   12.7  factor    5.4  solve    5.8  step_control   13.7  symbolic   12.3  rest   11.6
+  w8g  run   147.3 | evaluate   84.7  assemble   12.0  factor    5.3  solve    5.8  step_control   14.5  symbolic   12.6  rest   12.5
+  w16  run   142.8 | evaluate   72.6  assemble   15.1  factor    5.7  solve    6.1  step_control   17.6  symbolic   13.1  rest   12.4
+sram_10k
+  w1   run   555.2 | evaluate  370.8  assemble   46.3  factor   15.0  solve   59.6  step_control   34.0  symbolic   12.9  rest   16.2
+  w2   run   379.4 | evaluate  242.5  assemble   31.6  factor   14.2  solve   46.3  step_control   22.3  symbolic   10.6  rest   16.0
+  w4   run   244.3 | evaluate  132.6  assemble   19.5  factor   13.1  solve   36.4  step_control   15.6  symbolic   10.5  rest   15.7
+  w4g  run   228.9 | evaluate  124.3  assemble   17.8  factor   12.7  solve   31.7  step_control   13.8  symbolic   11.0  rest   16.0
+  w8   run   231.6 | evaluate  111.9  assemble   19.3  factor   12.7  solve   43.2  step_control   17.0  symbolic   11.2  rest   16.4
+  w8g  run   233.2 | evaluate  112.0  assemble   19.4  factor   12.3  solve   44.6  step_control   17.2  symbolic   11.0  rest   16.7
+  w16  run   251.9 | evaluate  108.4  assemble   23.3  factor   13.1  solve   56.7  step_control   21.5  symbolic   10.5  rest   15.8
+tran_chain_10k
+  w1   run   239.7 | evaluate   64.8  assemble   51.9  factor   19.1  solve   13.8  step_control   59.3  symbolic   12.8  rest   18.1
+  w2   run   170.7 | evaluate   41.0  assemble   35.1  factor   12.5  solve   10.2  step_control   37.7  symbolic   11.8  rest   19.7
+  w4   run   136.9 | evaluate   28.7  assemble   25.3  factor   11.0  solve   10.4  step_control   31.2  symbolic   11.4  rest   19.0
+  w4g  run   118.9 | evaluate   23.6  assemble   22.8  factor    8.0  solve    7.6  step_control   27.5  symbolic   11.9  rest   17.4
+  w8   run   126.1 | evaluate   25.2  assemble   23.1  factor   11.7  solve   11.2  step_control   26.9  symbolic   11.7  rest   19.2
+  w8g  run   135.9 | evaluate   27.6  assemble   21.1  factor   11.2  solve   11.6  step_control   28.7  symbolic   12.1  rest   20.0
+  w16  run   148.1 | evaluate   30.9  assemble   23.3  factor   12.7  solve   12.8  step_control   34.6  symbolic   11.5  rest   21.4
+digital_pll
+  w1   run   504.6 | evaluate  203.7  assemble   59.3  factor   20.1  solve  160.2  step_control   24.5  symbolic   19.4  rest   17.6
+  w2   run   350.0 | evaluate  128.6  assemble   37.5  factor   17.5  solve  119.6  step_control   18.1  symbolic   12.2  rest   18.2
+  w4   run   261.2 | evaluate   82.6  assemble   22.8  factor   14.9  solve   99.2  step_control   14.2  symbolic   12.2  rest   18.1
+  w4g  run   249.7 | evaluate   76.5  assemble   20.5  factor   14.6  solve   90.6  step_control   12.6  symbolic   13.2  rest   18.8
+  w8   run   288.3 | evaluate   69.6  assemble   31.7  factor   13.8  solve  124.6  step_control   17.8  symbolic   12.0  rest   19.2
+  w8g  run   300.3 | evaluate   68.6  assemble   29.2  factor   13.8  solve  138.8  step_control   17.5  symbolic   12.1  rest   19.6
+  w16  run   373.3 | evaluate   84.1  assemble   33.6  factor   14.3  solve  188.0  step_control   21.3  symbolic   12.0  rest   19.8
+caravel_clocking
+  w1   run   481.8 | evaluate  173.2  assemble   59.5  factor   23.4  solve  152.9  step_control   27.3  symbolic   21.9  rest   20.9
+  w2   run   351.5 | evaluate  110.5  assemble   40.0  factor   21.3  solve  127.3  step_control   20.5  symbolic   13.4  rest   22.3
+  w4   run   272.2 | evaluate   68.9  assemble   29.6  factor   16.5  solve  104.6  step_control   16.9  symbolic   13.4  rest   22.2
+  w4g  run   237.9 | evaluate   61.4  assemble   20.7  factor   16.8  solve   84.7  step_control   14.6  symbolic   15.4  rest   21.1
+  w8   run   263.5 | evaluate   56.9  assemble   30.6  factor   14.9  solve  110.0  step_control   17.4  symbolic   13.7  rest   22.9
+  w8g  run   303.3 | evaluate   67.4  assemble   30.0  factor   16.3  solve  136.2  step_control   18.6  symbolic   13.6  rest   23.0
+  w16  run   321.3 | evaluate   64.7  assemble   33.4  factor   15.4  solve  147.5  step_control   23.1  symbolic   13.8  rest   22.8
+ALONE on 0-15 (others: 45% of a core)
+logic_1k
+  w1   run   180.1 | evaluate  105.2  assemble   13.7  factor   16.5  solve   26.7  step_control   10.4  symbolic    2.2  rest    5.5
+  w2   run   137.8 | evaluate   66.1  assemble   10.2  factor   16.1  solve   26.8  step_control   10.9  symbolic    2.0  rest    6.1
+  w4   run   127.0 | evaluate   48.2  assemble   11.5  factor   16.6  solve   27.5  step_control   12.3  symbolic    1.9  rest    6.3
+  w4g  run   107.6 | evaluate   41.3  assemble    8.9  factor   15.9  solve   26.7  step_control    9.4  symbolic    1.9  rest    5.8
+  w8   run   133.5 | evaluate   53.4  assemble   14.4  factor   15.8  solve   26.8  step_control   13.4  symbolic    1.9  rest    6.5
+  w8g  run   122.4 | evaluate   51.1  assemble   11.5  factor   15.2  solve   25.9  step_control   12.3  symbolic    1.9  rest    6.0
+  w16  run   128.0 | evaluate   49.3  assemble   15.1  factor   15.8  solve   26.7  step_control   13.6  symbolic    1.9  rest    6.7
+ring_1k
+  w1   run    60.6 | evaluate   43.3  assemble    5.6  factor    1.8  solve    1.7  step_control    4.7  symbolic    1.4  rest    2.2
+  w2   run    47.1 | evaluate   29.9  assemble    4.7  factor    1.8  solve    1.9  step_control    5.2  symbolic    1.4  rest    2.3
+  w4   run    44.8 | evaluate   27.2  assemble    4.6  factor    1.8  solve    1.8  step_control    6.2  symbolic    1.3  rest    2.4
+  w4g  run    33.6 | evaluate   18.9  assemble    3.7  factor    1.7  solve    1.7  step_control    4.3  symbolic    1.3  rest    2.0
+  w8   run    42.8 | evaluate   23.6  assemble    5.9  factor    1.8  solve    1.9  step_control    6.7  symbolic    1.3  rest    2.4
+  w8g  run    44.0 | evaluate   24.2  assemble    5.9  factor    1.8  solve    1.8  step_control    6.3  symbolic    1.5  rest    2.3
+  w16  run    44.7 | evaluate   24.6  assemble    5.8  factor    1.8  solve    1.9  step_control    6.4  symbolic    1.3  rest    2.4
+sram_1k
+  w1   run    61.4 | evaluate   42.4  assemble    4.8  factor    1.4  solve    5.9  step_control    3.5  symbolic    1.4  rest    2.1
+  w2   run    51.4 | evaluate   32.6  assemble    4.0  factor    1.3  solve    6.2  step_control    3.8  symbolic    1.3  rest    2.1
+  w4   run    44.3 | evaluate   24.3  assemble    4.2  factor    1.3  solve    6.3  step_control    4.4  symbolic    1.3  rest    2.4
+  w4g  run    33.3 | evaluate   17.8  assemble    2.3  factor    1.1  solve    5.9  step_control    3.1  symbolic    1.2  rest    2.0
+  w8   run    39.6 | evaluate   19.8  assemble    4.2  factor    1.3  solve    6.3  step_control    4.4  symbolic    1.3  rest    2.2
+  w8g  run    37.6 | evaluate   19.3  assemble    3.1  factor    1.3  solve    6.1  step_control    4.3  symbolic    1.3  rest    2.1
+  w16  run    38.6 | evaluate   18.1  assemble    4.6  factor    1.3  solve    6.3  step_control    4.7  symbolic    1.3  rest    2.3
+sampler_1k
+  w1   run   118.5 | evaluate   92.6  assemble    8.0  factor    3.2  solve    2.2  step_control    6.0  symbolic    2.2  rest    3.0
+  w2   run    76.9 | evaluate   54.5  assemble    5.7  factor    3.2  solve    2.3  step_control    6.1  symbolic    2.1  rest    3.2
+  w4   run    69.4 | evaluate   42.4  assemble    6.9  factor    3.2  solve    2.3  step_control    7.5  symbolic    2.1  rest    3.5
+  w4g  run    54.1 | evaluate   33.1  assemble    5.3  factor    3.2  solve    2.3  step_control    5.5  symbolic    2.1  rest    3.1
+  w8   run    67.8 | evaluate   40.3  assemble    8.2  factor    3.2  solve    2.6  step_control    8.5  symbolic    2.1  rest    3.5
+  w8g  run    65.7 | evaluate   40.1  assemble    6.8  factor    3.2  solve    2.3  step_control    8.1  symbolic    2.1  rest    3.3
+  w16  run    68.8 | evaluate   41.5  assemble    8.7  factor    3.2  solve    2.6  step_control    8.7  symbolic    2.1  rest    3.6
+mesh_600
+  w1   run    91.1 | evaluate   21.4  assemble   10.1  factor   11.2  solve   31.6  step_control    4.2  symbolic    6.3  rest    6.1
+  w2   run    71.5 | evaluate   13.7  assemble    6.3  factor    9.8  solve   27.1  step_control    4.0  symbolic    4.9  rest    5.7
+  w4   run    77.9 | evaluate   12.5  assemble    6.0  factor    9.3  solve   32.2  step_control    5.0  symbolic    4.9  rest    6.2
+  w4g  run    57.9 | evaluate    9.5  assemble    4.3  factor    9.1  solve   22.0  step_control    3.6  symbolic    4.8  rest    5.5
+  w8   run    78.7 | evaluate   11.6  assemble    5.7  factor    9.3  solve   36.0  step_control    5.4  symbolic    4.9  rest    6.2
+  w8g  run    87.1 | evaluate   11.7  assemble    5.3  factor    9.5  solve   42.8  step_control    4.8  symbolic    5.0  rest    6.2
+  w16  run    80.8 | evaluate   11.7  assemble    5.5  factor   10.2  solve   37.6  step_control    5.5  symbolic    4.9  rest    6.4
+tran_post_2k
+  w1   run   178.7 | evaluate   12.2  assemble   39.1  factor   34.3  solve   21.1  step_control   28.8  symbolic   15.6  rest   27.4
+  w2   run   129.8 | evaluate    9.4  assemble   24.6  factor   19.2  solve   13.7  step_control   21.4  symbolic   13.0  rest   28.4
+  w4   run   102.4 | evaluate    7.1  assemble   15.8  factor   12.3  solve    9.6  step_control   15.9  symbolic   13.3  rest   28.3
+  w4g  run    92.5 | evaluate    5.8  assemble   13.6  factor   11.3  solve    8.0  step_control   13.2  symbolic   13.3  rest   27.5
+  w8   run   124.5 | evaluate   10.4  assemble   18.4  factor   16.9  solve   12.7  step_control   23.0  symbolic   13.3  rest   30.6
+  w8g  run   126.3 | evaluate   11.3  assemble   18.5  factor   16.7  solve   13.3  step_control   22.9  symbolic   13.3  rest   29.5
+  w16  run   133.6 | evaluate   11.9  assemble   19.2  factor   18.0  solve   14.5  step_control   26.0  symbolic   13.4  rest   30.5
+ALONE on 0-15 (others: 43% of a core)
+# bounds from it
+time over main with 16                        small  10k   layouts all12
+main 16 (all)                                 1.000 1.000 1.000 1.000   worst against KR7 1.29
+KR7 (8)                                       0.986 0.870 0.796 0.912   worst against KR7 1.00
+four, free                                    0.974 0.912 0.770 0.916   worst against KR7 1.20
+four on one L3                                0.773 0.856 0.704 0.787   worst against KR7 1.13
+best count, free                              0.927 0.842 0.758 0.868   worst against KR7 1.00
+trial's bound: 1 or 16 by region              0.959 0.968 0.960 0.962   worst against KR7 1.22
+best by region, free                          0.884 0.834 0.737 0.841   worst against KR7 1.01
+rule by region: evaluation 8, rest one L3     0.852 0.817 0.676 0.808   worst against KR7 0.98
+best by region, any placement                 0.788 0.801 0.672 0.771   worst against KR7 0.97
+evaluation 8 over 4 on one L3: {'logic_1k': 1.24, 'ring_1k': 1.25, 'sram_1k': 1.08, 'sampler_1k': 1.21, 'mesh_600': 1.22, 'tran_post_2k': 1.78, 'logic_10k': 1.02, 'ring_10k': 0.78, 'sram_10k': 0.9, 'tran_chain_10k': 1.07, 'digital_pll': 0.9, 'caravel_clocking': 0.93}
+solve 16 over 1: {'logic_1k': 1.0, 'ring_1k': 1.15, 'sram_1k': 1.07, 'sampler_1k': 1.19, 'mesh_600': 1.19, 'tran_post_2k': 0.69, 'logic_10k': 1.28, 'ring_10k': 0.87, 'sram_10k': 0.95, 'tran_chain_10k': 0.93, 'digital_pll': 1.17, 'caravel_clocking': 0.97}
+four on one L3 over free four, by region: {'evaluate': 0.84, 'assemble': 0.8, 'factor': 0.94, 'solve': 0.87, 'step_control': 0.81}
+the trial on top of KR7 (1 or 8 by region), over KR7: {'logic_1k': 0.96, 'ring_1k': 0.96, 'sram_1k': 0.96, 'sampler_1k': 0.96, 'mesh_600': 0.93, 'tran_post_2k': 1.01, 'logic_10k': 1.0, 'ring_10k': 1.02, 'sram_10k': 1.0, 'tran_chain_10k': 1.02, 'digital_pll': 1.0, 'caravel_clocking': 1.01} 0.986
+1 or 4 by region over 4: 0.987
+1 or 2 by region over 2: 1.001 {'logic_1k': 0.76, 'ring_1k': 0.78, 'sram_1k': 0.84, 'sampler_1k': 0.65, 'mesh_600': 0.78, 'tran_post_2k': 0.73, 'logic_10k': 0.71, 'ring_10k': 0.69, 'sram_10k': 0.68, 'tran_chain_10k': 0.71, 'digital_pll': 0.69, 'caravel_clocking': 0.73}
+best whole count, free: {'logic_1k': 'w4', 'ring_1k': 'w8', 'sram_1k': 'w16', 'sampler_1k': 'w8', 'mesh_600': 'w2', 'tran_post_2k': 'w4', 'logic_10k': 'w4', 'ring_10k': 'w8', 'sram_10k': 'w8', 'tran_chain_10k': 'w8', 'digital_pll': 'w4', 'caravel_clocking': 'w8'} KR7 over it: {'logic_1k': 1.05, 'ring_1k': 1.0, 'sram_1k': 1.03, 'sampler_1k': 1.0, 'mesh_600': 1.1, 'tran_post_2k': 1.22, 'logic_10k': 1.14, 'ring_10k': 1.0, 'sram_10k': 1.0, 'tran_chain_10k': 1.0, 'digital_pll': 1.1, 'caravel_clocking': 1.0}

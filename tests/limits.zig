@@ -141,6 +141,8 @@ test "a transient on a resistive supply mesh takes ngspice's steps" {
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-9, .print_step = 10e-12, .published = .linearised }} },
         .machine = &machine,
+        // ngspice solves exactly; the planner would hold this mesh's factor, and take 283.
+        .overrides = .{ .linear = .sparse_lu },
     });
     try testing.expectEqual(.complete, report.statuses[0]);
     try testing.expectEqual(@as(u32, 119), report.steps[0].accepted);

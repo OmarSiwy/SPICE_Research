@@ -69,6 +69,7 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void
 /// there (`replay.moveCharges`), across `pool`.
 pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
     assert(step.len == @as(usize, layout.entry_count) * stage.lane_count);
+    // The currents stay behind where they were.
     if (stage.kept != null) replay.moveCharges(circuit, layout, stage, step, pool, width);
     for (0..circuit.batches.len) |index| {
         if (stage.kept) |kept| if (kept.replays(index)) continue;

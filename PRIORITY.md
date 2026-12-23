@@ -1,8 +1,14 @@
 # Priority: what waits for cloud credit
 
-Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logged runs. Nothing starts there until the owner adds credit. Runs stand in the order in which they decide the most for a dollar; each is one command and stops itself. Costs are estimates.
+**The owner's rule, 23 December 2026.** Credits are few. Nothing runs on Modal unless the owner is there: the lead asks, the owner connects it, and both watch the run.
+A paid run only *verifies*. Before it is asked for, everything it needs is built, runs on the owner's own machine, and the options that lose there are gone.
+Before asking, the lead shows: what the run decides, what each outcome changes, its cost and its cap, the same command's output on the RTX 3070, and why this machine cannot answer it.
 
-**The first three, about $15, decide the design.** The six with a price: about $43.
+**What the owner's machine took off the list** (Ryzen 9 3950X, 16 real cores; RTX 3070). Runs 2, 3, 4 and 6 can be made there for nothing (not made yet, but for a first part of 4: `HANDOFF.md`, section 4);
+what they would leave for the cloud is AVX-512 and more than 16 cores, and nobody has asked for either. So **one paid run is left, run 1**, and it moves behind the core's own card path: then it judges the program people would use and not only research programs.
+It must start from a new branch: `run/card-first` holds a `barrier.cu` that would fail its line for a wrong reason (`research/campaign/card/3070/README.md`).
+
+The table is the list as it stood before that, costs estimated.
 
 | # | Run | Where | Cost | What it settles | Ready |
 |---|---|---|---|---|---|
@@ -43,7 +49,8 @@ Not on the list because nobody can rent it for us today: any AMD card. Our code 
 | Question | Until he answers |
 |---|---|
 | Match ngspice's accuracy at full speed, or spend some speed on being clearly more accurate? A tenth of the worst error costs 1.6 to 3.4 times the iterations on most small circuits | Match |
-| **Asked on 23 Dec.** May transients of 500 transistors and more skip resting transistors by default? It needs the better solved point of each step to be saved, not ngspice's. Ten circuits of about 1,000 transistors: 7.9x ngspice instead of 5.5x on one core, 6.4x instead of 3.9x on two. Worst error against the truth 0.97 to 1.01 of ngspice's; along the waveform the two lie at most 5.6 mV apart in nine circuits of about 1,000 transistors; on that circuit each is 33 mV from the truth at worst. `published=linearised` gives ngspice's point and no skipping | Off: ngspice's point |
 | May a CPU and a card differ in the last digits, both inside the accuracy limit? | Yes. On one machine every thread count gives the same bits |
 | Stop Newton slightly early (1.1 to 1.4x less work)? It missed its line and reads close to an active patent | Off |
 | Hold one factor for a whole time step (2.4x, modelled)? The matrix method gives the same without changing Newton | Off |
+
+Decided by the lead agent, to whom the owner left it: large transients (500 transistors and more) skip resting transistors by default and save the better solved point of each step (23 December, docs/DECISIONS.md RB6).

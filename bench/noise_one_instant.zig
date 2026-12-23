@@ -1,8 +1,8 @@
 //! Case: noise at one instant. An 11-stage ring, whose crossing jitter is
-//! noise sampled at one instant of a transient. Known gap: A6's backward
-//! sweep is built (`adjoint_noise.variance`) but the transient records no
-//! trajectory for it (docs/REQUESTS.md, request 32); until it does the case
-//! runs plain noise at the operating point the transient starts from, the
+//! noise sampled at one instant of a transient. Known gap: the
+//! analysis is built (`tnoise`, docs/DECISIONS.md TN1), but the bench hands a
+//! case the parameters of one analysis and this one needs its transient's
+//! too; until it does the case runs plain noise at the operating point the transient starts from, the
 //! output of stage 0 from 1 MHz to 100 GHz at 10 points per decade: one
 //! complex factor and one transposed solve per frequency, the stages A6
 //! repeats per step.
@@ -24,7 +24,7 @@ const registry = @import("registry");
 const circuits = @import("circuits");
 const noise = @import("analyses").Module(.noise);
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "noise_one_instant";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Noise at one instant";
@@ -45,7 +45,7 @@ pub const evidence = "brief 2.5 (register item 3): A6 adjoint sampled noise; RES
     "run, then one backward sweep of transposed solves, O(T_s z_LU)";
 
 /// The piece the case waits for.
-pub const status: registry.case.Status = .{ .gap = "the transient's trajectory for A6 (request 32; A6's backward sweep is built); plain noise at the operating point runs in its place" };
+pub const status: registry.case.Status = .{ .gap = "`tnoise` (DECISIONS TN1) needs its transient's parameters beside its own, and the bench hands a case one table; plain noise at the operating point runs in its place" };
 
 /// The ring, bare.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

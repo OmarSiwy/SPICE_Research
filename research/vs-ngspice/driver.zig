@@ -11,7 +11,8 @@
 //! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`), the
 //! point a transient publishes named (docs/DECISIONS.md SC7), its method and
 //! its start; `noise=<node>` asks an AC description for the noise at that node
-//! over the same sweep, every column written.
+//! over the same sweep, and a transient one for it at the run's end (`tnoise`),
+//! every column written.
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
 //! The description's text is `src/description.zig`'s.
@@ -93,7 +94,7 @@ pub fn main(init: std.process.Init) !void {
     var file = try std.Io.Dir.cwd().createFile(io, arguments[2], .{});
     defer file.close(io);
     var writer = file.writer(io, &buffer);
-    try writeAnswers(&writer.interface, &circuit, timed, last.?, &regions, if (session.parameters.noise.len > 0) &.{} else parsed.watched, workers);
+    try writeAnswers(&writer.interface, &circuit, timed, last.?, &regions, if (session.parameters.noise.len + session.parameters.tnoise.len > 0) &.{} else parsed.watched, workers);
     if (probe.enabled) for (rows[0..bottleneck.ledgerRows(session)], 0..) |row, index| {
         try writer.interface.print("ledger_row {d} {d} {d}\n", .{ index, row[0], row[1] });
     };
@@ -107,12 +108,19 @@ fn valueOf(argument: []const u8, key: []const u8) ?[]const u8 {
 }
 
 /// Turns the AC query of `session` into the noise at the node `argument`
-/// names; false when it names none, or the session asks no AC sweep.
+/// names, a transient one into the noise there at its end; false when it names
+/// none, or the session asks neither.
 fn askNoise(arena: Allocator, session: *run.Session, names: []const []const u8, argument: []const u8) !bool {
     const wanted = valueOf(argument, "noise=") orelse return false;
-    if (session.parameters.ac.len != 1) return false;
-    const row = session.parameters.ac[0];
+    const transient = session.parameters.tran.len == 1;
+    if (!transient and session.parameters.ac.len != 1) return false;
     for (names, 0..) |name, index| if (std.mem.eql(u8, name, wanted)) {
+        if (transient) {
+            session.parameters.tnoise = try arena.dupe(@typeInfo(@TypeOf(session.parameters.tnoise)).pointer.child, &.{.{ .output = Circuit.unknownOf(.from(@intCast(index))), .instants = try arena.dupe(f64, &.{session.parameters.tran[0].end}) }});
+            session.queries = try arena.dupe(core.Query, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }});
+            return true;
+        }
+        const row = session.parameters.ac[0];
         session.parameters.noise = try arena.dupe(@typeInfo(@TypeOf(session.parameters.noise)).pointer.child, &.{.{ .output = Circuit.unknownOf(.from(@intCast(index))), .source = row.source, .sweep = row.sweep }});
         session.queries = try arena.dupe(core.Query, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }});
         return true;
@@ -174,7 +182,8 @@ fn writeAnswers(
     };
     try report.evaluations.print(writer, "");
     try writer.print("plan\n", .{});
-    try report.plans[0].?.print(writer);
+    // A refused query has none.
+    if (report.plans[0]) |placed| try placed.print(writer);
     const result = report.results[0];
     const parts: usize = if (result.is_complex) 2 else 1;
     const stride = result.varnames.len * parts;

@@ -13,6 +13,7 @@
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
+//!     - `pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void`
 //! - `pub const Krylov`: what N2's solves of a batch did (`solver.linear.torn_krylov.Totals`).
 //! - `pub fn Entry(comptime Technique: type) type`: the registry's row of one analysis.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Technique: type) Entry(Technique)`
@@ -94,6 +95,7 @@ pub const Waveform = struct {
         const entries = values.len / lane_count;
         try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
         waveform.points.appendAssumeCapacity(time);
+        if (lane_count == 1) return waveform.points.appendSliceAssumeCapacity(values);
         for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
     }
 };
@@ -150,6 +152,19 @@ pub const Outcome = struct {
     /// each of its rows), for an analysis that factors with the member the
     /// plan names; zero where N2 did not run.
     krylov: []Krylov = &.{},
+    /// The last unknown whose pivot some factor of row `r` took under
+    /// `pivtol`, or null (DECISIONS K26); an analysis that iterates writes it.
+    small_pivots: []?core.UnknownId = &.{},
+
+    /// Writes what row `row`'s Newton iterations and their solver did: the
+    /// iterations, saturated, N2's totals, and the number of the unknown
+    /// whose pivot a factor took under `pivtol`; the last two where the
+    /// session has a table for them.
+    pub fn tellSolves(outcome: Outcome, row: core.QueryId, iterations: u64, krylov: Krylov, small_pivot: ?u32) void {
+        outcome.iterations[row.index()] = @intCast(@min(iterations, std.math.maxInt(u16)));
+        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = krylov;
+        if (outcome.small_pivots.len != 0) outcome.small_pivots[row.index()] = if (small_pivot) |unknown| .from(unknown) else null;
+    }
 };
 
 /// What N2's solves of one lane batch did: Krylov steps, solves, direct fallbacks, multiply-adds.

@@ -342,14 +342,15 @@ pub const Plan = struct {
     /// this plan wakes. A pinned `threads` is that many; a count a measured
     /// row chose is too, but never fewer than the window has steps, whose
     /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them.
+    /// workers asleep: all of them, but at most eight for the steps of a transient,
+    /// which gains less from more than their meetings cost (DECISIONS KR7).
     /// Asserts that there is a worker.
     pub fn workers(plan: Plan, available: u32) u32 {
         assert(available >= 1);
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
             .measured_row => @max(plan.where.threads, plan.where.window),
-            else => available,
+            else => if (plan.what.integrator == .none) available else @max(8, plan.where.window),
         };
         assert(wanted >= 1);
         return @min(wanted, available);
@@ -485,6 +486,18 @@ test "Plan.write reads back to the same plan, and a changed field changes the by
     defer moved_text.deinit();
     try moved.write(&moved_text.writer);
     try std.testing.expect(!std.mem.eql(u8, text.written(), moved_text.written()));
+}
+
+test "a transient nobody counted for wakes at most eight workers, another analysis or a pin what there is" {
+    // Oracle: KR7 by hand.
+    var plan = samplePlan();
+    plan.where.threads = 12;
+    for ([_]u32{ 1, 8, 16 }, [_]u32{ 1, 8, 8 }) |available, woken| try std.testing.expectEqual(woken, plan.workers(available));
+    plan.reasons[@backingInt(Field.threads)] = .pinned;
+    try std.testing.expectEqual(12, plan.workers(16));
+    plan.reasons[@backingInt(Field.threads)] = .unmeasured_default;
+    plan.what.integrator = .none;
+    try std.testing.expectEqual(16, plan.workers(16));
 }
 
 /// A plan with a card, a rent-or-buy factor and two priced regions.

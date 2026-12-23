@@ -20,6 +20,7 @@ const nodes = @import("nodes.zig");
 const thinned = @import("thinned.zig");
 const tree = @import("tree.zig");
 const Crew = @import("crew.zig").Crew;
+const digits = @import("../digits.zig");
 const exact = @import("../exact.zig");
 const sparse_lu = @import("../sparse_lu/root.zig");
 const system = @import("../system.zig");
@@ -30,8 +31,10 @@ const laneIndex = core.lanes.laneIndex;
 /// A square grid of nodes joined by capacitances of 1 to 2, each with one
 /// to ground, and "devices": from every node but the first a channel to its
 /// neighbour, controlled by a third node, which makes the matrix asymmetric.
+/// The node `weak`, if any, holds on by 1e-17 of all that: a pivot under `pivtol`.
 const Grid = struct {
     side: u32,
+    weak: ?usize = null,
     built: core.pattern.Assembly,
     capacitance: []f64,
     device: []f64,
@@ -84,6 +87,25 @@ const Grid = struct {
             memory[slots + slot] += g;
         }
         return .{ .side = side, .built = built, .capacitance = memory[0..slots], .device = memory[slots..], .gpa = gpa };
+    }
+
+    /// `grid` with node `node` all but afloat, its own row and what others hold it by.
+    fn weaken(grid: *Grid, node: usize) void {
+        const pattern = grid.built.pattern;
+        for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const own = pattern.row_of[slot].index() == node;
+            if (own or column == node) grid.capacitance[slot] *= 1e-17;
+            if (own) grid.device[slot] *= 1e-17;
+        };
+        grid.weak = node;
+    }
+
+    /// Lane `lane`'s right-hand side, drawn from `seed`.
+    fn draw(grid: *const Grid, weight: f64, seed: u64, lane: usize, lanes: usize, rhs: []f64) void {
+        var random: std.Random.DefaultPrng = .init(seed);
+        for (0..grid.built.pattern.unknownCount()) |row| {
+            rhs[laneIndex(row, lane, lanes)] = weight * (random.random().float(f64) - 0.5) * @as(f64, if (row == grid.weak) 1e-17 else 1);
+        }
     }
 
     fn deinit(grid: *Grid) void {
@@ -153,8 +175,7 @@ fn play(gpa: Allocator, grid: *const Grid, symbolic: held.Symbolic, lanes: u32, 
     for (steps, 0..) |step, index| {
         for (0..lanes) |lane| {
             grid.stamp(step.weights[lane], step.drives[lane], lane, lanes, plane);
-            var random: std.Random.DefaultPrng = .init(seeds[lane] + index);
-            for (0..n) |row| rhs[laneIndex(row, lane, lanes)] = step.weights[lane] * (random.random().float(f64) - 0.5);
+            grid.draw(step.weights[lane], seeds[lane] + index, lane, lanes, rhs);
         }
         const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = step.weights, .iterate = x, .running = step.running, .passive = grid.passive() };
         _ = try held.factor(symbolic, &numeric, values, .{}, gpa, &pool, .w1);
@@ -213,13 +234,16 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
         for (all, 0..) |*row, k| row.* = @intCast(k);
         const half = random.uintAtMost(u32, n);
         const way: slices.Direction = if (up) .up else .down;
-        const side: slices.Side = try .init(arena, gpa, n, all, own_starts, own_others, own_values, way);
+        // Now and then rows of a vector so long that its indices take four bytes.
+        const last: u32 = if (round % 5 == 4) 70_000 else n;
+        const side: slices.Side = try .init(arena, gpa, last, all, own_starts, own_others, own_values, way);
+        try testing.expectEqual(last > n, side.others == .wide);
         for (side.slices) |slice| wide += @intFromBool(slice.rows > 1);
-        const lower_half: slices.Side = try .init(arena, gpa, n, all[0..half], own_starts[0 .. half + 1], own_others, own_values, way);
-        const upper_half: slices.Side = try .init(arena, gpa, n, all[half..], own_starts[half..], own_others, own_values, way);
-        const w = try arena.alloc(f32, n + 1);
+        const lower_half: slices.Side = try .init(arena, gpa, last, all[0..half], own_starts[0 .. half + 1], own_others, own_values, way);
+        const upper_half: slices.Side = try .init(arena, gpa, last, all[half..], own_starts[half..], own_others, own_values, way);
+        const w = try arena.alloc(f32, last + 1);
         for (w) |*value| value.* = random.float(f32) - 0.5;
-        w[n] = 0;
+        w[last] = 0;
         const want = try arena.dupe(f32, w);
         for (0..n) |k| {
             const i = if (up) n - 1 - k else k;
@@ -327,11 +351,20 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
     // Newton's test; and each lane's run alone on one worker, bit for bit, where two lanes
     // have run beside it on three, one of them ended early. The steps: a length of its own,
     // one that leans, devices strong enough that a solve makes a factor of its own matrix,
-    // and a step so long that the capacitances no longer matter.
+    // and a step so long that the capacitances no longer matter. Then all of it again with
+    // a node that all but floats, whose pivot the exact factor takes under `pivtol` in seven of the sixteen solves (K26).
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0x9e1d);
     var grid: Grid = try .init(gpa, 12, prng.random());
     defer grid.deinit();
+    for ([_]?usize{ null, 77 }) |weak| {
+        if (weak) |node| grid.weaken(node);
+        try agree(gpa, &grid);
+    }
+}
+
+/// The body of the test above, on one grid.
+fn agree(gpa: Allocator, grid: *const Grid) !void {
     const pattern = grid.built.pattern;
     const n: usize = pattern.unknownCount();
     var factors: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
@@ -351,7 +384,7 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
     const seeds = [lanes]u64{ 100, 200, 300 };
     const out = try gpa.alloc(f64, steps.len * lanes * n);
     defer gpa.free(out);
-    const together = try play(gpa, &grid, symbolic, lanes, &seeds, &steps, 3, out);
+    const together = try play(gpa, grid, symbolic, lanes, &seeds, &steps, 3, out);
     try testing.expect(together.own_factors > 0);
     try testing.expect(together.held_factors > lanes);
     const alone = try gpa.alloc(f64, steps.len * n);
@@ -364,19 +397,21 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
     defer direct.deinit(gpa);
     const want = try gpa.alloc(f64, n);
     defer gpa.free(want);
+    var small: u32 = 0;
     for (0..lanes) |lane| {
         var own: [steps.len]Step = undefined;
         for (steps, &own) |step, *one| one.* = .{ .weights = step.weights[lane..][0..1], .drives = step.drives[lane..][0..1], .running = if (step.running) |running| running[lane..][0..1] else null };
-        _ = try play(gpa, &grid, symbolic, 1, seeds[lane..][0..1], &own, 1, alone);
+        _ = try play(gpa, grid, symbolic, 1, seeds[lane..][0..1], &own, 1, alone);
         for (steps, 0..) |step, index| {
             const running = if (step.running) |all| all[lane] else true;
             const got = out[(index * lanes + lane) * n ..][0..n];
             try testing.expectEqualSlices(u64, @ptrCast(alone[index * n ..][0..n]), @ptrCast(got));
             if (!running) continue;
             grid.stamp(step.weights[lane], step.drives[lane], 0, 1, plane);
-            var random: std.Random.DefaultPrng = .init(seeds[lane] + index);
-            for (want) |*value| value.* = step.weights[lane] * (random.random().float(f64) - 0.5);
+            grid.draw(step.weights[lane], seeds[lane] + index, 0, 1, want);
             _ = try direct.refactor(symbolic.exact, plane, .{}, gpa, &pool, .w1);
+            try testing.expect(!direct.factor.singular[0]);
+            small += @intFromBool(direct.factor.small_unknown[0] != digits.none);
             direct.solve(symbolic.exact, want, &pool, .w1);
             // Newton's test at an iterate of one volt: 1e-3 relative and 1e-6.
             var reach: f64 = 1;
@@ -384,6 +419,7 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
             for (want, got) |expected, value| try testing.expectApproxEqAbs(expected, value, 1e-2 * 1.001e-3 * reach);
         }
     }
+    try testing.expectEqual(grid.weak != null, small > 0);
 }
 
 test "a tree holds every row once, each part's own until it meets another's, in whole lines" {

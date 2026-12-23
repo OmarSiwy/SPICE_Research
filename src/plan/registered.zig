@@ -145,9 +145,12 @@ pub const Contract = struct {
     /// at matched accuracy, T10, T11; `tests/digital.zig`: the counter's
     /// crossings; decision OR5), and so is the held factor (`tests/held.zig`,
     /// `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md
-    /// section 33: the testbed's counts and added error); every other item is empty until its builder
+    /// section 33: the testbed's counts and added error), and so is replay on
+    /// a budget (`tests/replay.zig`: the loop's steps, the added error, the
+    /// lanes and workers; docs/BENCH.md section 35 and `research/replay`:
+    /// the testbed's counts and added error); every other item is empty until its builder
     /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine, .held_factor }),
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine, .held_factor, .replay_budget }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -285,7 +288,7 @@ test "Item.admits follows the features each item is registered for" {
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
     // The held factor by `holding`'s own table: 500,000 pairs and 10,000 entries cost
-    // 153,000 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 112,800.
+    // 116,500 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 47,280.
     var held = thick;
     held.family = .transient;
     held.held_entries = 2_000;
