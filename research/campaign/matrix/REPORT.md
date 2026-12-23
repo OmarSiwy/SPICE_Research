@@ -278,3 +278,18 @@ Second try, committed before its run: (1) alone, and with `low` = 0.05, 0.1, 0.2
 
 **Second result, 21:35 (`logs/wr-budget2.txt`): `low=0.2` is taken.** Up to 0.2 V every setting stands (at most 0.185 of the limit, `opamp_open`); 0.4 V does not (0.28). No step or rejection moves on 25 circuits, iterations within 0.4%. Evaluations: `digital_pll` and `caravel_clocking` 0.58, `sram_10k` 0.62, `logic_10k` 0.68, `ring_10k` 0.69, `tran_chain_10k` 0.83. Ground alone gives 0.93 on `logic_10k`, not the 43% that broke there: with ground gone, another row of the same device breaks nearly as soon. Next, once, the twelve unseen circuits.
 
+
+**By the clock** (25 back-to-back pairs, alone, `logs/wr-pairs.txt`; the machine changed speed much, so the quartiles are wide): the whole loop gains 1.16x on `digital_pll` (1.06 to 1.23), 1.11 on `caravel_clocking` (0.96 to 1.17), 1.10 on `logic_10k` (1.04 to 1.12). The line is met.
+
+**What is left on `digital_pll`** (`logs/wakings-after.txt`): 424,656 evaluations, three times the floor in place of five. Own switching in the first iteration 34%, in later ones 8%; coupling 34%, ripple 5%; a later iteration with under one of Newton's tests 20%.
+
+**Can one core reach 50x there?** Not by replay, however good, and not because of the floor: 140,370 evaluations are 14 ms at 100 ns (27 at the 191 ns that `digital_pll` takes an evaluation on an EPYC 9V45). It is everything else. On that machine, from the `combined` batch's profile and the two gains measured here (a price, not a run), in ms, where 50x allows 72 to 99 by ngspice's 3.6 to 4.9 s there and 65 on the 9655P:
+
+| Linear part | Evaluations | Assembly | Test of every transistor | Step control, publishing | Sum |
+|---|---|---|---|---|---|
+| 200, now about 165 | 140, now about 81 | 52 | 50 | 30 | about 380 |
+
+With evaluations free, the other four are still about 300. Assembly, test and step control alone (132) are over the budget. So one core needs the linear part, the assembly and the test each three to five times cheaper at once; cores or a card must carry these layouts.
+
+- *Assembly and test touch every transistor in every iteration: 2.1 million visits for 0.42 million evaluations.* Four in five add up a model that has not changed. Blocks that rest whole would save up to four fifths of both, about 80 ms. The owner's rule O-BA (nothing is summed ahead over the devices that keep their model) forbids that for the assembly; it is his to lift, so nothing was built. For the test alone the bound is 40 ms.
+- *The activity is ours.* All 35 inputs toggle all the time, with 50 ps edges and periods of 0.6 to 1.2 ns, in a run of one nanosecond: 810 of 2,893 signal nets swing. How active the block is in its real use is not known here, and it decides what resting is worth.
