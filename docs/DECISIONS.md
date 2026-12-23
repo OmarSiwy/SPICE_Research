@@ -4497,6 +4497,16 @@ two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
 gets no replay; `bypass=none` turns it off by itself.
 What was not judged steps back by name (RB5).
 
+**RB7. A step moves nothing it need not, and pulls every row's charge once.**
+Three changes, the same bytes: (1) an accepted step moves no lane that is not flagged
+(it went entry by entry to find that out), (2) one lane's update and point are copied whole,
+(3) every row's charge comes from one grouped pull, `C_step x` and the devices' together
+(`charge_flux_mna.charges`), for whoever asks; `deviceCharges`, a scalar walk, and a second product are gone.
+*Measured* (Ryzen 9 3950X, 15 decks, fresh copies of the programs every turn): 0.967 of the time on one
+worker, 0.943 of it on four, best `tran_post_2k` 0.86 and 0.82, none slower. `src/` is 28 lines shorter.
+*Dropped:* reading the charges, forming their rates and taking the step's bound in one pass, stretch by
+stretch (some 115 lines): on top of (1) and (2) it gave nothing on one worker (0.975 with it, 0.977 without).
+*The line had failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was asked (`research/rest/README.md`).
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
 Its planes start on cache lines inside an arena whose nodes started

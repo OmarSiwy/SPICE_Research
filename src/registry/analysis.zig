@@ -95,6 +95,7 @@ pub const Waveform = struct {
         const entries = values.len / lane_count;
         try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
         waveform.points.appendAssumeCapacity(time);
+        if (lane_count == 1) return waveform.points.appendSliceAssumeCapacity(values);
         for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
     }
 };

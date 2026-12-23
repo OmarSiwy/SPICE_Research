@@ -1,0 +1,8 @@
+| Case | step_control | commit_snapshot | output | converge | outside | sum, ms: old, new | new over old (least; most) | whole, ms: old, new | old over new (least; most) |
+|---|---|---|---|---|---|---|---|---|---|
+| `digital_pll` | 38.8, 33.4 | 3.9, 0.0 | 6.7, 5.7 | 1.5, 1.5 | 6.1, 6.1 | 56.8, 46.8 | 0.80 (0.72; 1.01) | 573.8, 594.8 | 1.01 (0.77; 1.05) |
+| `digital_pll_use` | 224.1, 181.1 | 24.4, 0.2 | 39.1, 48.2 | 9.3, 9.2 | 8.8, 8.8 | 305.0, 247.5 | 0.82 (0.55; 1.09) | 2790.3, 2700.4 | 1.02 (0.71; 1.55) |
+| `caravel_clocking` | 41.6, 33.2 | 5.0, 0.0 | 7.8, 6.9 | 1.7, 1.6 | 6.9, 6.8 | 63.1, 48.6 | 0.78 (0.66; 0.82) | 584.6, 562.2 | 1.03 (0.98; 1.27) |
+| `caravel_clocking_use` | 450.9, 386.4 | 61.4, 0.4 | 72.6, 99.3 | 18.2, 16.8 | 14.0, 14.7 | 614.5, 516.7 | 0.83 (0.53; 1.17) | 5359.5, 5313.0 | 1.01 (0.76; 1.59) |
+part 1 and the bytes: FAIL: digital_pll: 0.80 of the old; digital_pll_use: 0.82 of the old; caravel_clocking: 0.78 of the old; caravel_clocking_use: 0.83 of the old
+DISTURBED: others used 78% of a core over 134 s | 93 s /home/claude/work/ngosdi/ng/bin/ngspice -b /tmp/nn/vt.cir in /tmp/nn

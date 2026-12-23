@@ -193,10 +193,13 @@ fn predictEntries(comptime G: type, of: *const Prediction, lane: usize, first: u
 }
 
 /// `destination = source` on every lane whose flag is set, entry by entry.
+/// Most steps flag none for some of the moves, and every lane is then left alone.
 fn moveLanes(destination: []f64, source: []const f64, lanes: []const bool) void {
     const lane_count = lanes.len;
     assert(destination.len == source.len);
     assert(destination.len % lane_count == 0);
+    if (std.mem.findScalar(bool, lanes, true) == null) return;
+    if (std.mem.findScalar(bool, lanes, false) == null) return @memcpy(destination, source);
     for (0..destination.len / lane_count) |entry| for (lanes, 0..) |set, lane| {
         const at = laneIndex(entry, lane, lane_count);
         if (set) destination[at] = source[at];
