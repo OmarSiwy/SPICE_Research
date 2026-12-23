@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What each function of a vs-driver does to the processor: its share of the cycles, instructions a cycle, and per thousand
 instructions its mispredicted branches, L1 and L2 misses of data, and lines from memory and from the third cache or another core.
-Usage: spice-env python3 research/audit/hw.py <driver> <case> [cpus=4] [workers=1] [repeats=6] [pin=value]...
+Usage: spice-env python3 research/audit/hw.py <driver> <case> [workers=1] [repeats=6] [pin=value]...
 Sampled by perf, one event a run, user space alone. The events are Zen 2's (perf list); other processors name theirs otherwise."""
 import collections
+import os
 import re
 import subprocess
 import sys
@@ -13,7 +14,7 @@ if len(sys.argv) < 3:
     sys.exit(__doc__)
 args = sys.argv[1:]
 prog, case = args[:2]
-o = {"cpus": "4", "workers": "1", "repeats": "6"}
+o = {"cpus": os.environ.get("CPUS", "4-7"), "workers": "1", "repeats": "6"}
 pins = []
 for a in args[2:]:
     k, _, v = a.partition("=")

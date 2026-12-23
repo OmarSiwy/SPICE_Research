@@ -4411,6 +4411,15 @@ that settles on one number has one.
 *The line* (the lead's, before the code): any change of the number between
 steps keeps the bits, one worker within 1%.
 
+**HF10. An indexed load is a gather only where gathers are fast, and an index takes two bytes where it can.**
+The sweeps and the product of a held solve took `vgatherdps` on every host with AVX2. AMD's are microcode: on Zen 2 some
+16 cycles for eight `f32`, where eight loads put together in registers take 6. The compiler knows which hosts gather fast
+(`fast_gather`); the others now load. Then the loop stood at 34 loads for 16 entries, two a cycle; indices of up to 65,535 unknowns
+in two bytes (`slices.Places`), four taken in one load, leave 22, and a quarter of the bytes. Longer vectors keep four bytes.
+*Measured* (Ryzen 9 3950X, one worker, same bytes): layouts 0.86 of the time with the first, 0.94 of that with the second; `logic_10k` 0.93
+and 0.96; circuits with an exact factor unmoved. The EPYCs of the earlier tables are AMD's too, so those tables stand too low for the core.
+*On a card* neither says anything about loads, but two-byte indices are two thirds of a kernel's bytes an entry in `f32`, where bandwidth binds.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
@@ -4506,6 +4515,16 @@ then make a new request in its second run, and the test that fails each request 
 saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
+
+**RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
+Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
+tests every block and carries every element along its own line; the awake are collected batch by batch and dealt in packs of 64, a first cache of
+columns, and an evaluated one writes its own entries at the iterate. The bytes do not depend on who evaluates. A sleeper's row entries are
+its block's rows times the voltages on top of one number a terminal, the line `i + w q` at zero volts, formed with the block: 12 numbers read
+where the staged current and charge took 30; those now stay behind until a step publishes (`Stage.expect`).
+*Measured* (Ryzen 9 3950X): the dealing, four workers, `digital_pll` 0.94 and `logic_10k` 0.97 of the whole run, evaluation 0.82 and 0.86;
+one worker 0.99 to 1.02. The lines alone gave nothing by the clock (0.99 to 1.005), against what the count of numbers promised; they stay since they are no more code.
+*Bits.* The rows round otherwise: at most 1.6e-9 V over 14 decks, the same steps.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 

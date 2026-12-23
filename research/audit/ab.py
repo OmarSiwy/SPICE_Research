@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Two vs-drivers (or one under two sets of pins) in turns on the same processors: whether B is faster than A, and has its bytes.
-Usage: timed.sh spice-env python3 research/audit/ab.py <A>[,pin=value...] <B>[,pin=value...] [cpus=4] [workers=1] [runs=9] [repeats=3] <case>...
-A run is the least of its process's repeats; the ratio is the median over the pairs, its order reversed each time. Cases: decks.py.
+Usage: timed.sh spice-env python3 research/audit/ab.py <A>[,pin=value...] <B>[,pin=value...] [workers=1] [runs=9] [repeats=3] <case>...
+A run is the least of its process's repeats; the ratio is the median over the pairs, its order reversed each time. Cases: decks.py. The
+processors are $CPUS, which timed.sh gives.
 Every turn runs fresh copies of the programs: one file keeps its physical pages, and the same bytes ran 1.39 times slower on unlucky ones."""
 import hashlib
 import math
+import os
 import re
 import shutil
 import statistics
@@ -27,7 +29,7 @@ def run(program, case, options, folder):
 
 
 def main():
-    options, programs, cases = {"cpus": "4", "workers": "1", "runs": "9", "repeats": "3"}, [], []
+    options, programs, cases = {"cpus": os.environ.get("CPUS", "4-7"), "workers": "1", "runs": "9", "repeats": "3"}, [], []
     for word in sys.argv[1:]:
         key, equals, value = word.partition("=")
         if equals and key in options:
