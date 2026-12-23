@@ -182,6 +182,7 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
     errdefer pivots.deinit(gpa);
     const minimum = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, incumbent.column_of_step);
     const nested = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, pivots.column_of_step);
+    std.debug.print("dissected symmetric pairs {d} over {d}\n", .{ nested.pairs, minimum.pairs });
     if (plan.ordering.pays(.{
         .refactors = refactors,
         .pairs = incumbent.counts.pairs,
@@ -304,6 +305,7 @@ pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: 
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
     };
+    { const f = holdingFeatures(pattern, incumbent, lanes, entries); std.debug.print("held entries {d} ns {d:.0} exact md {d:.0} nonzeros {d} pairs {d} nnzA {d} n {d}\n", .{ entries, plan.holding.directionsNanoseconds(&f, entries), plan.holding.price(&f).exact, incumbent.nonzeros, incumbent.pairs, pattern.slotCount(), pattern.unknownCount() }); }
     return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(pattern, incumbent, lanes, entries));
 }
 
