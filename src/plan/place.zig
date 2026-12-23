@@ -284,7 +284,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const thread_choice: Choice(u32) = if (overrides.threads) |pin|
         .{ .value = pin, .reason = .pinned }
     else
-        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
+        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else if (problem.family == .transient) .tried_in_run else .unmeasured_default };
     set(&located, .threads, thread_choice);
     const threads = located.values.threads;
 

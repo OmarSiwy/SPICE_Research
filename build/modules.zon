@@ -178,6 +178,8 @@
         .{ .name = "static_pattern", .path = "tests/static_pattern.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "assembly", "techniques", "circuits", "bench_cards" } },
         .{ .name = "wave_lanes", .path = "tests/wave_lanes.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "operating_point", "circuits", "bench_cards" } },
         .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
+        // The workers a transient tries for each region: whatever is chosen, one worker's bytes.
+        .{ .name = "tried_workers", .path = "tests/tried_workers.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits", "bench_cards" } },
         // A window of time steps: one lane against the loop, workers, each step certified, what it refuses.
         .{ .name = "time_window", .path = "tests/window.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "registry", "plan", "sched", "run", "analyses", "techniques", "circuits", "bench_cards", "window" } },
         // Replay on a budget: a kept linear model read at another point, the loop with it, what is refused.

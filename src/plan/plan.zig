@@ -20,6 +20,7 @@
 //! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
 //!     - `pub fn text(basis: Basis) []const u8`
 //! - `pub const Overrides = struct`: the caller's pins.
+//!     - `pub fn onAll(overrides: Overrides, count: u32) Overrides`
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
@@ -222,6 +223,8 @@ pub const Reason = enum(u8) {
     measured_row,
     /// No row measures it; the build's default stands.
     unmeasured_default,
+    /// No machine-file row covers the choice; the run tries it by the clock, on its own regions (`exec.trial`).
+    tried_in_run,
     /// The binding model has no row of its own in the machine file: its price is a fallback, its width the build's default.
     model_has_no_row,
 
@@ -259,6 +262,7 @@ pub const Reason = enum(u8) {
             .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
+            .tried_in_run => "no measured row; tried in the run",
             .model_has_no_row => "the binding model has no row; a fallback price and the build's default",
         };
     }
@@ -311,6 +315,15 @@ pub const Overrides = struct {
     model_width: ?exec.Width = null,
     threads: ?u32 = null,
     window: ?u32 = null,
+
+    /// The same pins with `threads` at `count` where the caller pinned none:
+    /// a run on every one of `count` workers, with nothing tried.
+    pub fn onAll(overrides: Overrides, count: u32) Overrides {
+        assert(count >= 1);
+        var pinned = overrides;
+        if (pinned.threads == null) pinned.threads = count;
+        return pinned;
+    }
 };
 
 /// The plan of one query, or of one lane batch placed whole.
@@ -342,7 +355,8 @@ pub const Plan = struct {
     /// this plan wakes. A pinned `threads` is that many; a count a measured
     /// row chose is too, but never fewer than the window has steps, whose
     /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them.
+    /// workers asleep: all of them, and a transient then tries which of its
+    /// regions are worth them (`Reason.tried_in_run`).
     /// Asserts that there is a worker.
     pub fn workers(plan: Plan, available: u32) u32 {
         assert(available >= 1);

@@ -55,7 +55,7 @@ fn runOne(gpa: Allocator, arena: Allocator, pool: *exec.Pool, one: Run) !Ran {
         .parameters = .{ .op = &.{.{}}, .tran = &.{one.transient} },
         .accuracy = one.accuracy,
         .machine = &machine,
-        .overrides = .{ .integrator = one.integrator },
+        .overrides = (plan.Overrides{ .integrator = one.integrator }).onAll(pool.workerCount()),
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     return .{ .result = report.results[0], .steps = report.steps[0], .events = report.events[0] };

@@ -103,6 +103,10 @@ pub const Report = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for each query's lane batch; zero where it did not run.
     krylov: []registry.analysis.Krylov,
+    /// How many workers each region of a transient's step was given after a
+    /// trial, by the clock and so not alike from run to run; zero trials
+    /// where the plan or a pin said it.
+    workers: []exec.trial.Record,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -173,6 +177,8 @@ const Spine = struct {
     steps: []registry.analysis.Steps,
     /// What N2's solves did for row `r`'s batch.
     krylov: []registry.analysis.Krylov,
+    /// What row `r`'s batch tried of its workers.
+    workers: []exec.trial.Record,
     /// The schedule the run follows; its prerequisite lists reach the analyses.
     schedule: ?*const sched.Schedule = null,
     published: []?publishing.Published,
@@ -335,7 +341,7 @@ const Spine = struct {
                         .minimum_degree, .independent_sets => &topology.sparse,
                         .nested_dissection => &topology.dissected.?,
                     },
-                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
+                    .form = @fromBackingInt(@intCast(@backingInt(placed.where.solve_form))),
                     .schedule = if (form_schedule.*) |*built| built else null,
                     .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
@@ -365,6 +371,8 @@ const Spine = struct {
                     inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
+                // Only the batch that has the pool tries what each region of its step is worth.
+                if (@hasField(@TypeOf(context), "tries_workers")) context.tries_workers = whole_pool != null and placed.reasonOf(.threads) == .tried_in_run;
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one
@@ -392,6 +400,7 @@ const Spine = struct {
                     .waveforms = spine.waveforms,
                     .steps = spine.steps,
                     .krylov = spine.krylov,
+                    .workers = spine.workers,
                 };
                 A.run(technique, spine.gpa, context, lanes, rows, outcome) catch return .out_of_memory;
                 return null;
@@ -517,6 +526,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
         .steps = try held.alloc(registry.analysis.Steps, row_count),
         .krylov = try held.alloc(registry.analysis.Krylov, row_count),
+        .workers = try held.alloc(exec.trial.Record, row_count),
         .published = try held.alloc(?publishing.Published, row_count),
         .plans = try held.alloc(?plan.Plan, row_count),
         .refusals = try held.alloc(?Refusal, row_count),
@@ -527,7 +537,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     @memset(spine.solutions, std.math.nan(f64));
     @memset(spine.converged, false);
     @memset(spine.iterations, 0);
-    inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
+    inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov, spine.workers }) |rows_of| @memset(rows_of, .{});
     spine.schedule = &schedule;
     @memset(spine.published, null);
     @memset(spine.plans, null);
@@ -552,6 +562,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .continuation = try arena.alloc(solver.nonlinear.continuation.Record, query_count),
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
+        .workers = try arena.alloc(exec.trial.Record, query_count),
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -566,6 +577,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         report.continuation[query] = spine.continuation[row.index()];
         report.steps[query] = spine.steps[row.index()];
         report.krylov[query] = spine.krylov[row.index()];
+        report.workers[query] = spine.workers[row.index()];
         report.events[query] = try arena.dupe(f64, spine.waveforms[row.index()].events.items);
         report.published[query] = spine.published[row.index()];
         report.plans[query] = spine.plans[row.index()];

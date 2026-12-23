@@ -124,7 +124,7 @@ fn solvePinned(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *con
         .parameters = .{ .op = points },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = pins,
+        .overrides = pins.onAll(pool.workerCount()),
     });
 }
 
@@ -181,7 +181,6 @@ fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     for (nodesets, outputs, 0..) |*nodeset, volts, stage| nodeset.* = .{ .node = .from(first_output + stage), .volts = volts };
     return nodesets;
 }
-
 
 test "the 200-stage chain converges from a cold start: plain Newton runs out, gmin stepping carries it to the closed form" {
     // Oracle: each stage's output solved on its own from the last (`fixtures/ladder.py`,
@@ -514,6 +513,7 @@ test "the converge region counts every lane's iterations on every rung, the same
             .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("op"), .params = 1 } },
             .parameters = .{ .op = &points },
             .machine = &machine,
+            .overrides = (plan.Overrides{}).onAll(pool.workerCount()),
         });
         var expected: u64 = 0;
         for (report.continuation) |record| expected += record.total();

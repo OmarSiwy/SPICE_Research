@@ -41,7 +41,7 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, bes
         .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1e6, .stop = 1e6 } }} },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = .{},
+        .overrides = (plan.Overrides{}).onAll(pool.workerCount()),
     });
 }
 

@@ -57,7 +57,7 @@ fn runTransients(gpa: Allocator, arena: Allocator, pool: *exec.Pool, session: Se
         .parameters = .{ .op = session.points, .tran = session.transients },
         .accuracy = session.accuracy,
         .machine = &machine,
-        .overrides = session.overrides,
+        .overrides = session.overrides.onAll(pool.workerCount()),
     });
 }
 
