@@ -568,3 +568,17 @@ A guess to be tested, which explains the miss and does not undo it: today's form
 
 **`digital_pll^100`:** 120 runs of each form, `share` moved, by the rule of `@30`; and 240 of each with the tolerances moved.
 
+**(a) and (b), read** (`looked.py`, Xeon, `digital_pll@30`, 1,175 and 1,161 solves; `caravel_clocking@30` shows the same).
+
+| | today's | new |
+|---|---|---|
+| closing solves, largest error at a node, tolerances | 1.3e-3 | 6.3e-4 |
+| others: median, 90%, largest | 0.024, 0.31, 36 | 0.014, 0.36, **562** |
+| devices woken by the found point or the exact one alone | 146 in 74 solves | 299 in 56 solves |
+
+(a) The solves that close a step are not the cause: the new form's are the better ones. But among the others the stop has been blind some ten times in a run: at step 151 it allowed 0.06 tolerances and left 562 (1.3 mV at that node, 14 mV at another). All these are on a whole factor made at an earlier state, nearly all at a step's first iteration. A node that a device held then and holds no longer is firm in the factor and loose in the matrix: the correction the stop looks at is small there and the error is not. The device-free factor errs to the other side. (b) By its reading guilty, 0.26 devices a solve against 0.12, if by two in ten thousand of all that wake.
+
+So a sixth reading, before its runs: (f) `by_row=1`, the stop also looks at the residual over the row's own diagonal, which is at hand. Sixty runs with `share` moved, against today's 120. *Gone* or *still there* as above. Gone: this was the cause. Still there: a defect mended all the same, and the cause is elsewhere.
+
+**`by_row=1`, counted once before its sixty:** it hardly mends the tail. `digital_pll@30`: 13 solves left over three thousandths of their reach with it and without, the largest 247 tolerances for 562; on `caravel_clocking@30` 7 for 9. Today's form with the same stop always on (`by_row=2`) has 8 to 15 such solves too, up to 510 tolerances. So the picture above is incomplete: the error stands on whole nets, strong wires inside and little that holds them, which no row's own residual shows; and both forms have it.
+
