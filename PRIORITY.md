@@ -1,8 +1,14 @@
 # Priority: what waits for cloud credit
 
-Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logged runs. Nothing starts there until the owner adds credit. Runs stand in the order in which they decide the most for a dollar; each is one command and stops itself. Costs are estimates.
+**The owner's rule, 23 December 2026.** Credits are few. Nothing runs on Modal unless he is there: the lead asks him, he connects it, and they watch the run together.
+A paid run only *verifies*. Before it is asked for, everything it needs is built, runs on the owner's own machine, and the options that lose there are gone.
+Before asking, the lead shows: what the run decides, what each outcome changes, its cost and its cap, the same command's output on the RTX 3070, and why this machine cannot answer it.
 
-**The first three, about $15, decide the design.** The six with a price: about $43.
+**What the owner's machine took off the list** (Ryzen 9 3950X, 16 real cores; RTX 3070). Runs 2, 3, 4 and 6 are done there for nothing on an AMD processor; what they leave for the cloud
+is AVX-512 and more than 16 cores, and nobody has asked for either. So **one paid run is left, run 1**, and it moves behind the core's own card path: then it judges the program people would use and not only research programs.
+It must start from a new branch: `run/card-first` holds a `barrier.cu` that would fail its line for a wrong reason (`research/campaign/card/3070/README.md`).
+
+The table is the list as it stood before that, costs estimated.
 
 | # | Run | Where | Cost | What it settles | Ready |
 |---|---|---|---|---|---|

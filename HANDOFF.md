@@ -29,7 +29,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Skipping (replay) by default from 500 transistors | He left it to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
 | Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask him first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
 | VerA | Changes go only to branch `claude/straight-line-kernels` of Scouren/VerA. `main` there is untouched, no pull request. Never publish a commit before VerA's whole `zig build test` ran (one step, the assembly probe `fill_f64`/`meet_plain`, failed before us) |
-| Modal (cloud) | **Closed until he adds credit.** Then ask for the amount, stay under it, start with run 1 of `PRIORITY.md` |
+| Modal (cloud) | **Only with him there** (23 Dec): few credits. Build and prune everything on his RTX 3070 first; a paid run only verifies. Ask him when it is ready, with cost, cap and what it decides (`PRIORITY.md`) |
 | Repository | Public by his choice; runner minutes are free. No credentials, none of his attachments |
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
@@ -48,7 +48,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 **Open with him**
 
 - Author names and venue for the paper.
-- Modal credit (about $0.50, at most $1.70, for the first card run; about $15 for the first three runs).
+- Nothing on Modal now: the one paid run left waits for the card path in the core (`PRIORITY.md`).
 - Defaults that stand until he says otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The merge queue
@@ -156,7 +156,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 1. The audit goes on (`research/audit/`: `ab.py` for pairs, `hw.py` for what each function does to the processor): the held solve on four cores, an awake transistor's bookkeeping (some 90 ns beside the 145 of its kernel), huge pages (0.96 to 0.98 in a first look). Then `third` (section 3), perhaps 1.6 times fewer steps.
 2. mx-whole's factor on the pool's team in the core.
-3. The GPU path in the core: today only research programs and the PTX and HSACO images. Run 1 of `PRIORITY.md` first, once there is credit.
+3. The GPU path in the core, built and pruned on the RTX 3070 (branch `card-core`); then the one paid run, with the owner there.
 4. 16 and 32 real cores, with credit.
 5. Known gaps: switch models do not build into the core (64-bit integer state, request 52); flicker in `pnoise`; VerA's OSDI noise slopes (request 54); `docs/REQUESTS.md` has the rest.
 6. The paper.
