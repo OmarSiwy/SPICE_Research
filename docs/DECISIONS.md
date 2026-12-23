@@ -3600,22 +3600,31 @@ iterations a step, which `n` solves a step outweigh there, on a card too. At
 count is a lane's, never the batch's: a lane's bits do not depend on its
 neighbours; 8 MB and not more, because a batch multiplies it. The row reports
 the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
-*Open: where GMRES stops.* The oscillator's balance keeps 0.58 mV because GMRES
-stops at `reltol` of the residual, which its tank answers with a large move.
-Stopped 1,000 times further it is 0.32 uV off, for 41 GMRES iterations in place
-of 30, and 1.2 to 1.7 times as many on the other four (one Newton iteration
-fewer on two). Not taken here: it is another cost and another line.
+*The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
 
-**SC11. Harmonic balance solves its last Newton step further than the others.** (Line written before it was built.)
-GMRES stops at `reltol` of the residual (P4) in every iteration, and since
-SC10 the last step is published. On the oscillator that leaves 0.58 mV.
-*The line.* On every case of `tests/periodic_truth.zig`: within 1 uV of what a
-stop 1,000 times tighter in every iteration gives, and at most 1.1 times the
-present GMRES iterations (39, 27, 215, 87, 30). One case over either and this
-is not the fix.
-*What is built.* Two stops, as the held solver's `share` and `loose` (HF3): a
-loose one for a step that cannot be the last, and, when the step it gives
-passes Newton's own test, the same Krylov space carried on to the tight one.
+**SC11. Harmonic balance gives the phase row its residual.**
+Since SC10 the oscillator's balance was the one case still far off, 0.58 mV
+from its own harmonics solved fully. A stop of GMRES 1,000 times tighter took
+it to 0.004 uV, so the stop was blamed.
+*The line* (written before anything was built): on every case of
+`tests/periodic_truth.zig` within 1 uV of what that tighter stop gives, and at
+most 1.1 times the present GMRES iterations (39, 27, 215, 87, 30).
+*What it was.* Two stops, loose for a step that cannot be the last and tight
+for one that passes Newton's test, as the held solver has them (HF3), were
+built first and did nothing: 0.58 mV at every tight stop, and 66 mV with a
+looser loose one, under a test that passed. The error had the shape of the
+orbit's own slope: the orbit was right and late. The phase row's right-hand
+side was written as zero, as if `x_0[entry]` still stood at its level; GMRES
+leaves a share of the residual in that row, each step adds its own, and nothing
+saw it or took it back. The row now has its residual, `level - x_0[entry]`.
+*Result.* The line holds: 582 uV to 0.015 for the same 4 Newton and 30 GMRES
+iterations; the driven cases have no such row and are as they were.
+*Its price.* The drift now counts in Newton's test: at 12 and 24 harmonics a
+fifth iteration is run, 39 of GMRES to 30, for 0.9 and 1.7 mV down to 1e-6 uV.
+*Alternative:* turn the finished orbit in time until its pin stands at the
+level, an exact symmetry of a circuit with no clock: never an iteration more,
+0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
+*For any error left after a tight last step:* look at its shape first.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

@@ -204,7 +204,7 @@ pub fn Balance(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
             const site = context.site;
             for (0..context.accuracy.itl1) |iteration| {
-                balance.residualAt(context, omega);
+                balance.residualAt(context, omega, phase);
                 try balance.precondition(gpa, context, omega);
                 const solved = probe.begin(site.io);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
@@ -248,8 +248,10 @@ pub fn Balance(comptime T: type) type {
         // ---- private ----
 
         /// The sources at the sample times, the devices at every sample
-        /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`.
-        fn residualAt(balance: *Self, context: anytype, omega: f64) void {
+        /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`, the phase
+        /// row's too: GMRES leaves a share of the residual in that row, and
+        /// each step would add its own (DECISIONS SC11).
+        fn residualAt(balance: *Self, context: anytype, omega: f64, phase: ?Phase) void {
             const system = context.system;
             const samples_count = balance.sample_count;
             const plane = balance.derived.len;
@@ -268,7 +270,7 @@ pub fn Balance(comptime T: type) type {
             @memset(balance.derived, 0);
             plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
-            if (balance.autonomous) balance.rhs[plane] = 0;
+            if (phase) |pinned| balance.rhs[plane] = pinned.level - balance.x[pinned.entry * samples_count];
             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
         }
 

@@ -38,9 +38,10 @@ const Before = struct {
     iterations: u32,
     /// Newton iterations of the time steps, or GMRES iterations.
     inner: u32,
-    /// The share of `from_solved` that may be left: an update later the error is of second order.
-    left: f64 = 0.1,
 };
+
+/// The share of `from_solved` that may be left: an update later the error is of second order.
+const left = 0.1;
 
 /// How much further from the truth than before a run may be, as a share: Newton's
 /// part and the steps' part of the error may cancel, and did on the rectifier's
@@ -95,8 +96,7 @@ const cases = [_]Case{
     .{
         .name = "oscillator", .build = bench.oscillator, .period = bench.fixture.oscillator.guess_period, .nodes = 1,
         .steps = 500, .harmonics = 8, .exact = 24, .doubt = 3e-12, .settle = 0, .start = .{ .initial = &.{ bench.fixture.oscillator.guess_volts, 0 } }, .oscillator = .{ .entry = .from(1), .level = 0 },
-        // GMRES stops at reltol of the residual, and the tank answers a small one with a large move.
-        .balance = .{ .from_truth = 5.86461e-4, .from_solved = 5.86637e-4, .iterations = 4, .inner = 30, .left = 1 },
+        .balance = .{ .from_truth = 5.86461e-4, .from_solved = 5.86637e-4, .iterations = 4, .inner = 30 },
         .shooting = .{ .from_truth = 8.4926e-5, .from_solved = 8.5695e-5, .iterations = 4, .inner = 4008 },
     },
 };
@@ -231,7 +231,7 @@ test "harmonic balance and shooting at the default tolerances are no further fro
             const from_truth = distance(result, exact, case.nodes);
             errdefer std.debug.print("{s}, {t}: {e} V from the truth (before {e}), {e} V from the solved grid (before {e}), {d} and {d} iterations\n", .{ case.name, steady, from_truth, before.from_truth, from_solved, before.from_solved, report.iterations[0], report.steps[0].iterations });
             try testing.expect(from_truth <= (1 + cancelling) * before.from_truth + case.doubt);
-            try testing.expect(from_solved <= before.left * before.from_solved);
+            try testing.expect(from_solved <= left * before.from_solved);
             try testing.expect(report.iterations[0] <= before.iterations);
             try testing.expect(report.steps[0].iterations <= before.inner);
         }
@@ -268,8 +268,30 @@ test "an orbit moved along its kept sensitivities and one run again from its mov
                 worst = @max(worst, @abs(full.data[at_node] - result.data[at_node]));
             };
             errdefer std.debug.print("{s}, {t}: {e} V from the solved grid\n", .{ case.name, way, worst });
-            try testing.expect(worst <= case.shooting.left * case.shooting.from_solved);
+            try testing.expect(worst <= left * case.shooting.from_solved);
             try testing.expectApproxEqRel(periodOf(full), periodOf(result), 1e-9);
         }
+    }
+}
+
+test "an oscillator's harmonic balance starts where its phase condition puts it, whatever the harmonics" {
+    // Oracle: the pinned current's level, zero, and the same harmonics solved fully. The
+    // phase row's own residual left out of Newton's right-hand side, the pin drifts by 6e-6
+    // to 2e-5 A and the whole orbit is 0.6 to 1.7 mV late, under a test that passes (SC11).
+    const gpa = testing.allocator;
+    const case = cases[cases.len - 1];
+    var circuit = try case.build(gpa);
+    defer circuit.deinit();
+    for ([_]u16{ 8, 12, 24 }) |harmonics| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        const full = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, harmonics, solved)).results[0];
+        const result = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, harmonics, .{})).results[0];
+        const pin = result.data[1 + case.oscillator.?.entry.index()];
+        const late = distance(result, full, case.nodes);
+        errdefer std.debug.print("{d} harmonics: {e} V from the solved orbit, the pin at {e} A\n", .{ harmonics, late, pin });
+        try testing.expect(late <= 1e-6);
+        try testing.expect(@abs(pin) <= 1e-9);
     }
 }
