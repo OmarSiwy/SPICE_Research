@@ -437,3 +437,48 @@ Line, against `a-timed` as it is at 796c9f40:
 4. Accuracy as for `a-wires`: by total error where the grid moves, at most today's plus 0.5% of ngspice's own; `digital_pll@100` cannot judge. On the ordinary cases no step moves, iterations within 1% (but for what the clock's choice moves), at most 1.1 times today's share of the limit or under 0.01.
 
 Added after the first counting run, before any timing: on plain `digital_pll` the distance of 1% of the rows is 0.87 to 1.15 at its longest step, so ten such factors were made there to save 239 directions of 4,231, less than they cost. When a factor tires, what a solve cost on it, its making included, is now compared with the mean on the device-free one at that length, both in directions; if it is no less, that length keeps the device-free one from then on (`dropped`). `digital_pll`: one such factor instead of ten.
+
+### Result (23 Dec): the line holds
+
+Times are of the whole loop, the program with `whole_matrix=1` (now the default) over `a-timed` at 796c9f40, back to back in seven pairs on a runner (AMD EPYC 9V74, AVX2, the quartiles of a deck within 3%). Both keep the clock's choice between held and exact. ms are the least of seven.
+
+| long steps | one core, ms | gain | two cores, ms | gain |
+|---|---|---|---|---|
+| `digital_pll@10` | 1963 to 1255 | 1.56 | 1368 to 737 | 1.86 |
+| `digital_pll@30` | 4201 to 2297 | 1.86 | 3478 to 1340 | 2.59 |
+| `digital_pll@100` | 11261 to 5747 | 1.96 | 9725 to 3345 | 2.91 |
+| `digital_pll^10` | 2366 to 1858 | 1.28 | 1488 to 1088 | 1.38 |
+| `digital_pll^100` | 11752 to 6398 | 1.84 | 10091 to 3719 | 2.71 |
+| `caravel_clocking@10` | 1887 to 1275 | 1.47 | 1521 to 752 | 2.02 |
+| `caravel_clocking@30` | 3904 to 2263 | 1.74 | 3287 to 1338 | 2.48 |
+| `caravel_clocking@100` | 5726 to 3486 | 1.62 | 5136 to 2329 | 2.19 |
+| `caravel_clocking^10` | 2081 to 1634 | 1.28 | 1508 to 956 | 1.58 |
+| `caravel_clocking^100` | 7158 to 3895 | 1.84 | 6267 to 2289 | 2.72 |
+| **sum** | **52300 to 30108** | **0.58 of it** | **43870 to 17894** | **0.41 of it** |
+
+| other decks | one core, ms | two cores, ms |
+|---|---|---|
+| `digital_pll` (old) | 549.5 to 556.7 | 322.2 to 326.1 |
+| `caravel_clocking` (old) | 487.0 to 489.8 | 280.3 to 280.1 |
+| `digital_pll_use` | 2670 to 2693 | 1592 to 1598 |
+| `caravel_clocking_use` | 3570 to 3602 | 2079 to 2087 |
+| `logic_10k` | 275.8 to 275.8 | 163.5 to 163.6 |
+| `sram_10k` | 489.1 to 495.4 | 253.9 to 254.4 |
+
+1. **Time, long steps: met.** At most 0.70 was asked; no deck is over 0.79. HOMELINE
+2. **Time, elsewhere: met.** At most 1.013 by the least time and 1.023 by the median, with the counts unchanged but on `digital_pll`, which tries one such factor and drops it. What is paid is the look at each solve, about 1% on the layouts. None of these decks gains.
+3. **Bits: met.** The same hash of every point on one thread, two and four on twelve layout decks, and before the last change of `make` on `logic_10k` and `sram_10k` as well (`bits.py`). Across machines the bits differ, as they did: the vector width decides them.
+4. **Accuracy: met.** Total error on nine of the long decks is at most today's plus 0.006% of ngspice's own (`digital_pll@30`: 0.0348 V rms against 0.0353, ngspice 0.0344); `digital_pll@100` cannot judge, its reference still moves by 6% of that error. Rejections move on `digital_pll` at `@30`, `@100` and `^100`, where two exact solvers differ among themselves by as much. On 27 ordinary cases and 12 unseen ones, with `factor=held`, no step moves, no iteration, and the worst share of the limit is what it was (0.099; 0.017 on the large ones; 0.039 unseen).
+
+Why two cores gain more: an exact factor of a layout hardly speeds up on two, sweeps and products do, and there are now at most 265 exact factors a run in place of up to 2,677.
+
+**The factor's price.** On `digital_pll@10` making one took 5.7 million ticks at home against 4.1 to 4.4 in the one-thread form; without two sorts of its lists, whose order the tree already fixes, and with what is small dropped before the rest is sorted, it takes 4.6, with the same bits. I had expected 40 directions to be its price; `whole_price=40`, that with `renew=40`, and that with `many=16` were 3 to 5% slower in the sum, so 25 stays.
+
+**What it does not say.** The ten decks are two layouts whose times were stretched; `renew`, `many` and the rule for dropping were chosen on them. On layouts as the chip uses them (`_use`) and on the plain ones the steps are short and it does nothing. No other real layout has been timed at long steps on the tree.
+
+Files: `engine/held_linear.hpp` (`PartLU`, `prepare`, `make_whole`), `ideas/a-timed.cpp`; `tree_pairs.sh`, `bits.py`, `held_rows.py --tree`; logs `ws-*.txt`.
+
+### Two decks that nobody tuned on: the line (23 Dec, before their first run)
+
+`logic_10k@30` and `gpio_control_block@30`: neither was stretched before, and no setting was chosen on them. Settings frozen (`whole=1 renew=25 many=12`, 25 as the price). Against `a-timed` at 796c9f40 with the clock's choice, one core and two: neither deck over 1.03 of its loop. A gain is hoped for, not asked: `logic_10k` has few wires, and its exact factor is cheap. Accuracy as for the ten: total error at most today's plus 0.5% of ngspice's own, or added error where the grid stays. If either misses, `whole_matrix` goes back to an option.
+

@@ -277,8 +277,8 @@ struct HeldLinear {
     double now_a = 0;
     int whole_on = -1, at_length = -1;      // the whole one in use, or -1
     bool ask = false, fill_free = false, build = false;
-    long whole_factors = 0, whole_solves = 0, renewed = 0, dropped = 0;
-    unsigned long long whole_ticks = 0;
+    long whole_factors = 0, whole_solves = 0, renewed = 0, dropped = 0, asked = 0;
+    unsigned long long whole_ticks = 0, asked_ticks = 0;
     Vec triangle, part;
     Lines<double> x;
     Vec held;
@@ -402,6 +402,7 @@ struct HeldLinear {
             if (fill_free) seen[at_length].free.assign(rows.column.size(), 0);
         });
         if (!ask) return;
+        const unsigned long long from = __rdtsc();
         if (fill_free) { device_free(seen[at_length].a, seen[at_length].free, t); team.wait(t); }
         const Vec& free = seen[at_length].free;
         my_rows(t, [&](int lo, int hi) {
@@ -414,6 +415,7 @@ struct HeldLinear {
         team.alone(t, 0, [&] {
             const size_t at = (size_t)(.99 * off.size());
             std::nth_element(off.begin(), off.begin() + at, off.end());
+            asked++; asked_ticks += __rdtsc() - from;
             if (!(off[at] > whole)) return;
             place_whole();
             build = wholes[whole_on].tired;

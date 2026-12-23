@@ -1007,6 +1007,7 @@ IDEA(program, "a-timed") {
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
+        if (program.linear.asked) { notes["asked"] = program.linear.asked; notes["asked_gticks"] = 1e-9 * program.linear.asked_ticks; }
         if (program.linear.whole_factors) { notes["whole_factors"] = program.linear.whole_factors; notes["whole_solves"] = program.linear.whole_solves; notes["renewed"] = program.linear.renewed; notes["dropped"] = program.linear.dropped; notes["whole_gticks"] = 1e-9 * program.linear.whole_ticks; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
         if (program.team.trace.on) {
