@@ -1,0 +1,101 @@
+diff --git a/src/solver/linear/held/gcr.zig b/src/solver/linear/held/gcr.zig
+index 7fc9bd85..ad8c6535 100644
+--- a/src/solver/linear/held/gcr.zig
++++ b/src/solver/linear/held/gcr.zig
+@@ -48,6 +48,7 @@ const Span = @import("tree.zig").Span;
+ const Structure = @import("structure.zig").Structure;
+ const Layout = @import("sweeps.zig").Layout;
+ 
++extern "c" fn getenv(name: [*:0]const u8) ?[*:0]const u8;
+ /// The most directions one factor is given.
+ pub const directions_max = 100;
+ 
+@@ -147,6 +148,9 @@ pub fn Space(comptime T: type) type {
+         /// How far the update reaches, and the directions of the last run.
+         reach: f64 = 1,
+         used: u32 = 0,
++        /// The updates of the last solves, newest first (research/espice).
++        kept: [8][]T = @splat(&.{}),
++        kept_count: u32 = 0,
+ 
+         /// Allocates the vectors every solve needs. Caller owns the result
+         /// and must `deinit` it with `gpa`.
+@@ -204,11 +208,22 @@ pub fn Space(comptime T: type) type {
+             assert(asked.system.rhs.len == space.n * asked.system.lanes and asked.system.iterate_at.len == space.n);
+             if (!asked.resumed) space.reach = 1;
+             try space.grow(gpa, 0);
+-            var run: Run = .{ .space = space, .gpa = gpa, .structure = structure, .sweeps = sweeps, .asked = asked, .reach_before = space.reach, .crew = crew };
++            const keep: u32 = if (getenv("RECYCLE")) |text| std.fmt.parseInt(u32, std.mem.span(text), 10) catch unreachable else 0;
++            const given = if (asked.resumed) 0 else @min(keep, space.kept_count);
++            for (0..given) |k| try space.grow(gpa, k);
++            var run: Run = .{ .given = given, .space = space, .gpa = gpa, .structure = structure, .sweeps = sweeps, .asked = asked, .reach_before = space.reach, .crew = crew };
+             if (crew.size == 1) run.work(0, 0) else pool.run(crew.size, &run, Run.work);
+             crew.end(&run.last);
+             if (run.out_of_memory) return error.OutOfMemory;
+-            space.used = run.k + @intFromBool(run.ending == .solved);
++            space.used = run.k + @intFromBool(run.ending == .solved) - given; // swept ones alone: the shelf prices by them
++            if (run.ending == .solved and keep > 0) {
++                assert(crew.size == 1);
++                if (space.kept[keep - 1].len == 0) space.kept[keep - 1] = try gpa.alloc(T, space.length);
++                std.mem.rotate([]T, space.kept[0..keep], keep - 1);
++                if (space.kept[0].len == 0) space.kept[0] = try gpa.alloc(T, space.length);
++                for (space.kept[0], space.solution) |*to, from| to.* = @floatCast(from);
++                space.kept_count = @min(keep, space.kept_count + 1);
++            }
+             if (run.ending == .spent) for (0..structure.tree.parts) |part| {
+                 space.reach = @max(space.reach, space.sums[part * sums_stride]);
+             };
+@@ -242,6 +257,7 @@ pub fn Space(comptime T: type) type {
+ 
+         /// One run, shared by its workers. What a meeting's end writes, worker 0 alone does.
+         const Run = struct {
++            given: u32,
+             space: *Self,
+             gpa: Allocator,
+             structure: *const Structure,
+@@ -286,8 +302,10 @@ pub fn Space(comptime T: type) type {
+                 while (true) : (k += 1) {
+                     // The rows of a node that others own are read once its branches are through: no meeting before the way up.
+                     const making: Making = .{ .run = run, .k = k, .swept = if (T == f32) space.directions.items[k] else space.single };
+-                    worker.walk(shares, .up, &making, Making.rise);
+-                    worker.walk(shares, .down, &making, Making.fall);
++                    if (k < run.given) @memcpy(space.directions.items[k], space.kept[k]) else {
++                        worker.walk(shares, .up, &making, Making.rise);
++                        worker.walk(shares, .down, &making, Making.fall);
++                    }
+                     making.measure(spans, first);
+                     worker.meet(run, Run.judge);
+                     if (run.ending != null) break;
+@@ -363,10 +381,12 @@ pub fn Space(comptime T: type) type {
+                     largest = @max(largest, space.sums[first + 1]);
+                     furthest = @max(furthest, space.sums[first + 2]);
+                 }
+-                if (k > 0 and k <= reach_reads) space.reach = @max(run.reach_before, furthest);
+-                run.shrunk[k] = largest;
++                if (k > 0 and k <= reach_reads + run.given) space.reach = @max(run.reach_before, furthest);
++                run.shrunk[k] = if (k < run.given) finite_max else largest;
+                 run.ending = if (!sound)
+                     .unsound
++                else if (k < run.given)
++                    null
+                 else if (largest <= @max(run.asked.stop.share * space.reach, if (space.reach > reach_far) run.asked.stop.loose else 0))
+                     .solved
+                 else if (!(largest < finite_max) or (k >= stall_from and largest > 0.5 * run.shrunk[k - stall_back]))
+@@ -427,7 +447,7 @@ pub fn Space(comptime T: type) type {
+                 run.turn = @floatCast(inverse);
+                 run.step = @floatCast(part * inverse);
+                 run.k += 1;
+-                if (run.k <= reach_reads) space.weigh(run.k, &run.weights);
++                if (run.k <= reach_reads + run.given) space.weigh(run.k, &run.weights);
+                 space.grow(run.gpa, run.k) catch {
+                     run.out_of_memory = true;
+                 };
+@@ -500,7 +520,7 @@ pub fn Space(comptime T: type) type {
+             fn measure(making: *const Making, spans: []const []const Span, first: usize) void {
+                 const space = making.run.space;
+                 const direction = space.directions.items[making.k];
+-                const looks = making.k > 0 and making.k <= reach_reads;
++                const looks = making.k > 0 and making.k <= reach_reads + making.run.given;
+                 var most: V = @splat(0);
+                 var furthest: V = @splat(0);
+                 var wild: @Vector(width, bool) = @splat(false);

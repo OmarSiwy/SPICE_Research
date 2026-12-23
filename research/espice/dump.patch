@@ -1,0 +1,58 @@
+diff --git a/src/solver/linear/direct.zig b/src/solver/linear/direct.zig
+index 8537d22a..e6b468ad 100644
+--- a/src/solver/linear/direct.zig
++++ b/src/solver/linear/direct.zig
+@@ -168,6 +168,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
+         read.jacobian = values.jacobian[0 .. @as(usize, split.pattern.slotCount()) * numeric.lane_count];
+         read.unknowns = split.unknowns;
+     }
++    dumped_plane = read.jacobian;
+     switch (numeric.member) {
+         .sparse_lu => |*member| return member.refactor(symbolic.member.sparse_lu, read.jacobian, accuracy, gpa, pool, width),
+         .dense_lu => |*member| {
+@@ -188,6 +189,7 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator,
+     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+     const right = if (symbolic.split != null) numeric.inner else rhs;
+     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
++    dump(symbolic, numeric, right);
+     switch (numeric.member) {
+         .sparse_lu => |*member| member.solve(symbolic.member.sparse_lu, right, pool, width),
+         .dense_lu => |*member| dense_lu.solve(member, right, pool, width),
+@@ -197,6 +199,37 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator,
+     if (symbolic.split) |split| split.leave(numeric.entries, right, rhs, pool, width);
+ }
+ 
++// research/espice only: every DUMP_EVERYth system of a run, from the DUMP_FROMth on, into DUMP_TO.
++extern "c" fn getenv(name: [*:0]const u8) ?[*:0]const u8;
++extern "c" fn fopen(path: [*:0]const u8, mode: [*:0]const u8) ?*anyopaque;
++extern "c" fn fwrite(from: [*]const u8, size: usize, count: usize, file: *anyopaque) usize;
++extern "c" fn fflush(file: ?*anyopaque) c_int;
++var dumped_plane: []const f64 = &.{};
++var dump_count: u64 = 0;
++var dump_file: ?*anyopaque = null;
++
++fn put(comptime T: type, values: []const T) void {
++    if (fwrite(std.mem.sliceAsBytes(values).ptr, @sizeOf(T), values.len, dump_file.?) != values.len) @panic("dump");
++}
++
++fn dump(symbolic: Symbolic, numeric: *const Numeric, right: []const f64) void {
++    const path = getenv("DUMP_TO") orelse return;
++    defer dump_count += 1;
++    const every = std.fmt.parseInt(u64, std.mem.span(getenv("DUMP_EVERY") orelse "1"), 10) catch unreachable;
++    const from = std.fmt.parseInt(u64, std.mem.span(getenv("DUMP_FROM") orelse "0"), 10) catch unreachable;
++    if (numeric.lane_count != 1 or dump_count < from or (dump_count - from) % every != 0) return;
++    const pattern = if (symbolic.split) |split| split.pattern else return;
++    if (dump_file == null) {
++        dump_file = fopen(path, "wb") orelse @panic("dump");
++        put(u32, &.{ @intCast(pattern.unknownCount()), @intCast(pattern.slotCount()) });
++        put(u32, pattern.column_starts);
++        put(u32, @ptrCast(pattern.row_of));
++    }
++    put(f64, dumped_plane[0..pattern.slotCount()]);
++    put(f64, right[0..pattern.unknownCount()]);
++    _ = fflush(null);
++}
++
+ // ---- tests ----
+ 
+ const testing = std.testing;
