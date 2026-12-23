@@ -233,7 +233,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides.bypass));
+    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides));
 
     at.* = .estimator;
     set(&combined, .estimator, if (features.samples == 1)
@@ -403,13 +403,22 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
 /// Which transistors an iteration evaluates: the pin where it applies and the
 /// contract allows its class; else replay on a budget, else bit-equal
 /// bypass, each where it is admitted and proven. The step machine publishes
-/// the point of its own stages, which a replay's budget was not judged with.
-fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?planning.Bypass) Error!Choice(planning.Bypass) {
-    const applies = features.family == .transient and integrator == .trapezoid_gear2;
+/// the point of its own stages, which a replay's budget was not judged with,
+/// and a window of steps runs without replay: beside either a pin of it is
+/// refused and the planner does not choose it. Where it steps back so, and nothing takes its place, the reason says it.
+fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, overrides: Overrides) Error!Choice(planning.Bypass) {
+    const pin = overrides.bypass;
+    const applies = features.family == .transient and integrator == .trapezoid_gear2 and (overrides.window orelse 1) == 1;
     if (pin == .budget and !applies) return error.PinNotApplicable;
     const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
     if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
-    return registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
+    var chosen = try registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
+    var unbarred = features.*;
+    unbarred.replay_bar = .none;
+    if (pin == null and chosen.value == .none and contract.chooses(.replay_budget, &unbarred)) {
+        chosen.reason = if (features.replay_bar == .ngspice_point) .ngspice_point_asked else .replay_not_judged;
+    }
+    return chosen;
 }
 
 /// How many time steps are iterated together: the pin where the contract
