@@ -148,7 +148,7 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### ES-ARMS Speculation policy of costly arms as a build fact: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run E. On a datacenter card the arithmetic fills under half of the time a transistor takes, so computing both arms is right there, and that form is measured (0.555 ns). On a CPU lanes compute both arms by construction. What is left is only a card poor in f64.
+**2026-12-22, campaign, both paths.** On the CPU: built by construction: lanes compute both arms. On a card: settled on data-centre cards: both arms, measured at 0.555 ns a transistor; open only on a card poor in f64, run E: up to 28% of the kernel's f64 work (model).
 
 **Renamed 2026-12-22**: this was `ES-SPEC`, which differed only by case from another idea, `ES-spec` (speculative retries).
 
@@ -192,7 +192,9 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 **Evidence.** [round 2: B8. Cancellation-free charge contract (new; all](../sources/lead/RESEARCH-challengers-v2.md#b8-cancellation-free-charge-contract-new-all-classes-accuracy-not-speed), [espice 14: Where it stops](../sources/espice/14-precision.md#where-it-stops); [precision_double_word.py](../examples/precision_double_word.py)
 
-### B4-f32 f32 as an estimator level: OPEN
+### B4-f32 f32 as an estimator level: DISCARDED with r2-B4 (it works; what it speeds does not)
+
+**2026-12-22, campaign, both paths.** Run on the amplifier's offset with real BSIM4, 10 and 120 parameters, 1.5 to 7.5 mV. The bias it needs to remove is tiny: one or two samples in f64 pay for it. It takes 1.2 to 1.6x off the work of the levels. The levels themselves beat plain control variates (r1-A5) only at 120 parameters: 1.9 to 3.2x with f32 at 1.5 to 3 mV, 0.12x at 7.5 mV, and never at 10 parameters. That window is where both reopen together. [counts](../../../research/campaign/last/logs/single.txt).
 
 **What it is.** In multilevel Monte Carlo, run the first level (87% of lanes) in f32 and let a small f64 level remove its bias.
 
@@ -376,7 +378,7 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-Z18 Move to Zig 0.18: OPEN
 
-**2026-12-22, campaign, both paths.** NOT TESTABLE HERE until Zig 0.18 is released.
+**2026-12-22, campaign, both paths.** Upkeep, not testable until Zig 0.18 is released. All of Gompute sits in `src/exec`, so the move is one directory. Then: the codegen probe and the full tests on both.
 
 **What it is.** Move to Zig 0.18 and the Gompute that needs it.
 

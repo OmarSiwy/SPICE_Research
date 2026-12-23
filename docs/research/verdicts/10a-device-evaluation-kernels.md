@@ -181,7 +181,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Discard. X0.98 to 1.02 with subnormals flushed, at 1.2 to 1,000 V (timed). The 161 and 250 ns were the C prototype's; the kernel built today does not show them. Processor: closed, timed: no slowdown up to 1,000 V on Granite Rapids, Ice Lake and Zen 4; flushing moves no output. Card: closed: a card computes f64 subnormals at full speed. [report](../../../research/campaign/machine/REPORT.md)
 
-### r5-eval-PSP Kernels for PSP103 and other models: OPEN
+### r5-eval-PSP Kernels for PSP103 and other models: TAKEN (fast enough; waits for request 48 to VerA)
+
+**2026-12-22, campaign, both paths.** The reason that commit 0c32a9e did not give is in DECISIONS VK7: a root of a negative number in an arm that a product switches off. Its time passes the line. Nothing is left to test here until VerA follows liveness through products (request 48); then the 5,000 points decide.
 
 - **What it is.** The same compilation on PSP103, HiSIM, BSIM-CMG and the rest. PSP103's defaults compile to 3,322 operations; the reader is the same. BSIM4 with gate leakage and resistances (PTM 45 nm, 7 free nodes) takes 136 ns.
 - **Reasoning.** PSP103 took 164 ns against VerA's 1,450 (prototype, defaults). Branch `vera` had PSP103 shapes and removed them: "PSP103 keeps VerA's evaluation" (0c32a9e). No reason is recorded there. The known numerical fact is that conductances differ by 5e-8 on 8% of points, where VerA itself is off by 2e-8.
@@ -260,7 +262,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. Limit 6 to 10 ns, gather 1.4 to 2.5, carry 2 to 3 (in core, runners). Built as passes over a chunk, not as one loop a block. One loop a block was timed here: 0.4 to 5% slower. Leave it. [report](../../../research/campaign/machine/REPORT.md)
 
-### cm-tied A shape for transistors whose bulk is their source: OPEN
+### cm-tied A shape for transistors whose bulk is their source: TAKEN (small; the kernel builder's)
+
+**2026-12-22, campaign, both paths.** Timed at last: 89.9 ns a transistor becomes 83.8 with bulk tied to source, 70.8 with Vds in the usual sense too; all eleven outputs it keeps have the same bits. 62 to 100% of the transistors of the cases are tied. With blocks chosen as they come, evaluation falls by 11 to 14% on chains and wired chains, 8 to 10% on logic and SRAM: at its line of 10%, not far over it. It also stages 11 outputs in place of 19, which assembly gains by and this does not count. With skipping (ce-budget) the share of evaluation falls, and this with it. [times](../../../research/campaign/last/logs/tied.txt).
 
 - **What it is.** 62 to 100% of the transistors in our decks have vbs = 0. With vb = vs put in, 7% of the kernel's operations go; with Vds of the usual sign as well, 25% and 11 outputs instead of 19.
 - **Reasoning.** Counted only. Awake transistors have Vds in the usual sense 61 to 88% of the time, and a block of eight tied and forward occurs in 24 to 50% of awake blocks. So the bound is about 14% of evaluation with lists sorted by sign, some 5% without.

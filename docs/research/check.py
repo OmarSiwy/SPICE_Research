@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LOCK = "/home/claude/work/build/heavy.lock"
 STATUS = {"built", "building", "planned", "hook", "pinned only", "closed: measured", "closed: argued",
-          "never tested", "owner ruled out"}
+          "never tested", "owner ruled out", "waits for hardware", "feature", "upkeep", "owner's decision"}
 bad = []
 
 

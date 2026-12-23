@@ -270,6 +270,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es12-M6 Lazy costly arms, and f32 derivative lanes on consumer cards (G4): OPEN
 
+**2026-12-22, campaign, both paths.** Two ideas, both with their own rows by now: arms are ES-ARMS, slopes in f32 are ES-G4, safe on 21 cases. Only a card poor in f64 can say what they are worth: run E.
+
 - **What it is.** On a card with slow f64, branch around `exp` and carry derivatives in f32. VerA evaluates both arms on a card. ESpice's static count puts 63 to 69% of the f64 work in the lanes and up to 28% of the rest in arms not needed.
 - **Reasoning.** Both are inferred from counts, neither was run. With eliminated partials there are fewer derivative operations than forward lanes had, so the lane share falls and the counts need redoing.
 - **What it assumed.** Forward duals on an RTX 4060.

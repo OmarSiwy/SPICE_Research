@@ -69,6 +69,8 @@
 
 ### REF-P6 Patents seen by title only: OPEN
 
+**2026-12-22, campaign, both paths.** Not an idea that a run can judge. Marked as the owner's and counted as such.
+
 - **What it is.** US 7,765,497, 8,200,470, 9,002,692, 7,373,289, 9,348,957, 6,480,816 and others.
 - **Reasoning.** One title search per registered item was made in round 4. PLAN's rules on US 10,002,217 and US 9,170,836 come from round 5. The items that now carry the plan (straight-line kernels, awake threads, replay, the lane factor, the stage memo) have no search recorded in the sources on this list, beyond those two.
 - **What would improve or reopen it.** The owner's call. A search is facts only; no conclusion.

@@ -176,6 +176,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### SH-diode Self-heating diode as a compiled variant: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list, when a thermal circuit is asked for. The core must offer: a device unknown that is not a voltage (a temperature rise) with its own tolerance, and a model variant with one more port. Self-heating of any other model needs the same two.
+
 - **What it is.** `diode_t`: a third port carrying the temperature rise in kelvin, compiled from the same source. `ifdef SELFHEATING` in `diode.va`: `tk = tamb + Temp(tj)`, `Pwr(tj) <+ Temp(tj)/(rth0 m) - P`, `ddt(cth0/m Temp(tj))` outside the truncation test. Chosen only when the card has the node, the `thermal` flag and a non-zero `rth0`, which is ngspice's own condition, measured on six cards.
 - **Reasoning.** A full design with 14 tests, for ESpice; nothing was built, in ESpice or here. The variant exists so that the plain diode pays nothing: with heating, the temperature map depends on an unknown and can no longer be hoisted to set-up. For a kernel that means a second shape, and a larger one: every temperature-dependent constant returns to the body.
 - **What it assumed.** ngspice 44.2 as oracle. Its AC has no thermal pole, a bug: use the analytic pole.
