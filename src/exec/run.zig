@@ -18,6 +18,7 @@
 //! - `pub fn map(comptime K: type, pool: *Pool, width: Width, args: HostArgs(K)) void`
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
 const Lanes = @import("core").lanes.Lanes;
 const Pool = @import("pool.zig").Pool;
@@ -36,6 +37,23 @@ pub const Width = enum(u8) {
 
     /// The lane count of this width.
     pub fn lanes(width: Width) u8 {
+        return @backingInt(width);
+    }
+
+    /// The width as one that this program holds, for the switch that instantiates a body: a narrower
+    /// one becomes the narrowest there is, since a width changes no result.
+    pub fn built(width: Width) Built {
+        return @fromBackingInt(@max(@backingInt(width), @typeInfo(Built).@"enum".field_values[0]));
+    }
+};
+
+/// The widths a program holds: not those under the vector of a host that has a wider one, which were a fifth of its code and
+/// nobody's choice. Tests hold every width to one lane's bits, so they have them all.
+const Built = if (builtin.is_test or builtin.mode == .debug or @backingInt(width_suggested) < 4) Width else enum(u8) {
+    w4 = 4,
+    w8 = 8,
+
+    pub fn lanes(width: @This()) u8 {
         return @backingInt(width);
     }
 };
@@ -65,7 +83,7 @@ pub fn HostArgs(comptime K: type) type {
 pub fn map(comptime K: type, pool: *Pool, width: Width, args: HostArgs(K)) void {
     const count = elementCount(K, args);
     if (count == 0) return;
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| mapAt(K, comptime w.lanes(), pool, args, count),
     }
 }

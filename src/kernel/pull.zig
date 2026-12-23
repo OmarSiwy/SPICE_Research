@@ -108,7 +108,7 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
     const active: u32 = @intCast(@min(pool.workerCount(), @max(1, work / share_least)));
     const context: Context = .{ .order = order, .stage = stage, .weights = weights, .matrix = matrix, .residual = residual, .lane_count = lane_count, .active = active };
     switch (dynamics) {
-        inline else => |d| switch (width) {
+        inline else => |d| switch (width.built()) {
             inline else => |w| systemAt(comptime w.lanes(), d, pool, &context),
         },
     }

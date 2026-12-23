@@ -310,7 +310,7 @@ const Task = struct {
     fn linearize(task: *const Task, comptime reads: Reads, from: usize, end: usize, worker: u32) u32 {
         const awake = task.kept.awake[block_len * worker ..][0..block_len];
         const points = task.kept.points[block_len * worker ..][0..block_len];
-        const found = switch (task.width) {
+        const found = switch (task.width.built()) {
             inline else => |width| task.testAt(comptime width.lanes(), from, end, awake),
         };
         var first: usize = 0;
@@ -394,7 +394,7 @@ const Task = struct {
         var columns: [directions][]const f64 = undefined;
         for (&columns, partials) |*column, partial| column.* = if (task.cells(partial)) |cell| cell[from..end] else still[0..out.len];
         const zero = task.own(base)[from..end];
-        switch (task.width) {
+        switch (task.width.built()) {
             inline else => |width| {
                 const W = comptime width.lanes();
                 var at: usize = 0;
@@ -440,7 +440,7 @@ const Task = struct {
             point[at] = volts;
         };
         const made: Made = .{ .task = task, .point = pointers[rows..][0..rows], .outputs = pointers[outputs..] };
-        switch (task.width) {
+        switch (task.width.built()) {
             inline else => |lanes| {
                 const W = comptime lanes.lanes();
                 var at: usize = 0;

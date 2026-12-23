@@ -161,7 +161,7 @@ pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [direction
 pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void {
     assert(end - from <= part_len);
     assert(weights.len == stage.lane_count);
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| formAt(comptime w.lanes(), stage, blocked, from, end, weights),
     }
 }
@@ -172,7 +172,7 @@ pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end:
 pub fn formRows(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void {
     assert(end - from <= part_len);
     assert(weights.len == stage.lane_count);
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| rowsAt(comptime w.lanes(), stage, blocked, from, end, weights),
     }
 }
