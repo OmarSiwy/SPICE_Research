@@ -1325,10 +1325,12 @@ cost rule a tuner reads. The known gap `step_machine` is closed.
 
 **T11. B5 against the incumbent, measured.**
 On round 2's pulse trains at matched accuracy (the incumbent at reltol
-1e-7 as reference, log-log interpolation), B5 takes 1.58 to 1.73 times
-fewer steps at 1.11 to 1.36 times the iterations on the settling deck
-(period 2 ms) and 1.53 to 1.91 times fewer at 1.01 to 1.28 times on the
-ringing deck (200 us). The test asserts fewer steps and under twice the
+1e-7 as reference, log-log interpolation, both at reltol 1e-2 to 1e-5), B5
+takes 1.72 to 3.29 times fewer steps at 0.60 to 1.02 times the iterations on
+the settling deck (period 2 ms) and 1.43 to 1.91 times fewer at 1.01 to 1.27
+times on the ringing deck (200 us). Before SC8 it was 1.58 to 1.73 at 1.11 to
+1.36 on the settling deck: B5's error at 1e-2 and at 1e-3 was the operating
+point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewer steps and under twice the
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
@@ -3390,6 +3392,9 @@ linearise again at the point published, so they are right with it: on a BSIM4
 chain within 1e-9 of those on the solved point (`tests/ngspice_static.zig`),
 where the dropped update left 2.5e-9, 7.3e-9 and 2.1e-9, and its sweep 0.75 mV
 off to ngspice's 0.11.
+*What else it moved.* The step machine's comparison (T11). A deck that settles
+carries its start's error, so a transient's figures below 1e-3 V taken before
+this may hold some of it.
 *The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
 `src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
 converge on. ngspice has no case beside them here, and no error was measured.
