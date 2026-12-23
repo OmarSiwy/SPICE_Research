@@ -4117,8 +4117,11 @@ would pay for and every reader would have to choose between.
 The matrix is pulled from every transistor's own cells at each iteration.
 Nothing is summed ahead over those that replay (the owner's rule O-BA).
 
-**RB2. Test, evaluation and carry go block by block, packs in whole vectors.**
-A block is 1,024 transistors, some 340 bytes each. The awake are copied
+**RB2. One parallel run over blocks of every replaying batch, packs in whole vectors.**
+A block is at most 256 transistors of one batch: gathered, tested, evaluated
+where awake, carried. All batches' blocks go in one run, since a layout has a
+batch a card and a card some hundred transistors: with a run a batch and
+blocks of 1,024, two workers gained nothing on `caravel_clocking`. The awake are copied
 together 128 at a time, since a kernel at full width costs a fifth of one
 at a time, and the last vector is filled with copies of the last one. The
 curvature table is turned eight by eight between the transistors' order and
