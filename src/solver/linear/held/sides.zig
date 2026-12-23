@@ -14,10 +14,9 @@
 //! docs/DECISIONS.md HF7.
 //!
 //! Contents:
-//! - `pub const Columns = struct`: what a node's factor left.
 //! - `pub const Sides = struct`: the two sweeps of one set.
 //!     - `pub fn whole(gpa: Allocator, n: u32, lower: *const Rows, upper: *const Rows) Allocator.Error!Sides`
-//!     - `pub fn init(gpa: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Columns) Allocator.Error!Sides`
+//!     - `pub fn init(gpa: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Lists) Allocator.Error!Sides`
 //!     - `pub fn deinit(sides: *Sides) void`
 //!     - `pub fn rise(sides: *const Sides, w: []f32, aside: []f32) void`, `pub fn fall(sides: *const Sides, w: []f32, aside: []f32) void`
 
@@ -29,11 +28,8 @@ const slices = @import("slices.zig");
 const Side = slices.Side;
 const Direction = slices.Direction;
 const Rows = @import("rows.zig").Rows;
+const Lists = @import("sweeps.zig").Lists;
 const Tree = @import("tree.zig").Tree;
-
-/// A node's columns of L below the diagonal, by step, and for a node above
-/// the parts those of its own triangle's inverse, by place, with the sign turned.
-pub const Columns = struct { own: *const Rows, inverse: *const Rows };
 
 /// The two sweeps of one set, in an arena of their own.
 pub const Sides = struct {
@@ -59,7 +55,7 @@ pub const Sides = struct {
 
     /// The sweeps of `set`, `columns` holding every node of it and under it.
     /// Caller owns the result and must `deinit` it.
-    pub fn init(gpa: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Columns) Allocator.Error!Sides {
+    pub fn init(gpa: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Lists) Allocator.Error!Sides {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
         var draft: Draft = try .init(gpa, arena.allocator(), n, tree, set, columns);
@@ -129,7 +125,7 @@ const Draft = struct {
     memory: Allocator,
     n: u32,
     tree: *const Tree,
-    columns: []const Columns,
+    columns: []const Lists,
     words: []u32,
     /// The set's rows, node by node, and per row its place among them.
     rows: []u32,
@@ -141,7 +137,7 @@ const Draft = struct {
     values: []f32,
 
     /// Turns the columns of the set's nodes and those under it to rows, the set's.
-    fn init(gpa: Allocator, memory: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Columns) Allocator.Error!Draft {
+    fn init(gpa: Allocator, memory: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Lists) Allocator.Error!Draft {
         const m: usize = set.row_count;
         const words = try gpa.alloc(u32, n + 3 * m + 1);
         errdefer gpa.free(words);
@@ -154,7 +150,7 @@ const Draft = struct {
             at += 1;
         };
         @memset(draft.starts, 0);
-        for (tree.nodes, columns) |node, list| {
+        for (tree.nodes, columns) |node, *list| {
             if (node.lo < set.lo or node.hi > set.hi) continue;
             for (list.own.others.items) |row| if (draft.place[row] != no_row) {
                 draft.starts[draft.place[row] + 1] += 1;
@@ -165,7 +161,7 @@ const Draft = struct {
         draft.others = try gpa.alloc(u32, draft.starts[m]);
         errdefer gpa.free(draft.others);
         draft.values = try gpa.alloc(f32, draft.starts[m]);
-        for (tree.nodes, columns) |node, list| {
+        for (tree.nodes, columns) |node, *list| {
             if (node.lo < set.lo or node.hi > set.hi) continue;
             for (node.rows.from..node.rows.to, 0..) |column, j| for (list.own.starts.items[j]..list.own.starts.items[j + 1]) |k| {
                 const own = draft.place[list.own.others.items[k]];
@@ -213,7 +209,7 @@ const Draft = struct {
         var lists: Rows = try .init(gpa, rows.len, count);
         defer lists.deinit(gpa);
         for (nodes) |node| {
-            const inverse = draft.columns[node].inverse;
+            const inverse = &draft.columns[node].inverse;
             const span = draft.tree.nodes[node].rows;
             const m = span.to - span.from;
             const base = lists.others.items.len;
@@ -277,7 +273,7 @@ const Draft = struct {
     }
 
     fn listOf(draft: *const Draft, node: u32, taken: Taken) *const Rows {
-        return if (taken == .inverse) draft.columns[node].inverse else draft.columns[node].own;
+        return if (taken == .inverse) &draft.columns[node].inverse else &draft.columns[node].own;
     }
 };
 
