@@ -41,6 +41,8 @@ pub const Sizes = struct {
     factor_side: u32,
     /// Unknowns of the clique whose factor sets the pair's.
     factor_front: u32,
+    /// Doubles written before each timed factor and solve.
+    between_elements: u32,
     /// Elements of each of the three columns of the stream kernel.
     stream_elements: usize,
     /// Timed runs of each measurement.
@@ -195,35 +197,40 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     var result: machine.HostFactor = .{};
     var fastest = std.math.inf(f64);
     for (std.enums.values(exec.Width)) |width| {
-        const timed = try replayTime(gpa, io, &symbolic, square.pattern, width_lanes, one, width, sizes.repeats);
+        const timed = try replayTime(gpa, io, &symbolic, square.pattern, width_lanes, one, width, sizes.repeats, &.{});
         if (timed.nanoseconds >= fastest) continue;
         fastest = timed.nanoseconds;
         result.width = .{ .value = width, .evidence = .measured, .sample = timed.sample };
     }
     const width = result.width.?.value;
+    // A run factors after an evaluation, which leaves the factor little of the near caches.
+    const between = try gpa.alloc(f64, sizes.between_elements);
+    defer gpa.free(between);
 
     var front = try problems.clique(gpa, sizes.factor_front);
     defer front.deinit(gpa);
     var single: timing.Timed = undefined;
+    var hot: f64 = undefined;
     var points: [3]fit.Point = undefined;
     for (&points, [_]core.pattern.Pattern{ square.pattern, square.pattern, front.pattern }, [_]sparse_lu.Ordering{ .nested_dissection, .minimum_degree, .minimum_degree }, 0..) |*point, pattern, order, index| {
         var shape = try sparse_lu.Symbolic.init(gpa, pattern, order);
         defer shape.deinit(gpa);
-        const timed = try replayTime(gpa, io, &shape, pattern, 1, one, width, sizes.repeats);
+        const timed = try replayTime(gpa, io, &shape, pattern, 1, one, width, sizes.repeats, between);
+        if (index == 0) hot = (try replayTime(gpa, io, &shape, pattern, 1, one, width, sizes.repeats, &.{})).nanoseconds;
         if (index == 0) single = timed;
         point.* = .{ .counts = .{ @floatFromInt(shape.counts.nonzeros), @floatFromInt(shape.counts.pairs) }, .nanoseconds = timed.nanoseconds };
     }
     const entry, const pair = fit.two(&points);
     result.nanoseconds_per_entry = priced(entry, single.sample);
     result.nanoseconds_per_pair = priced(pair, single.sample);
-    result.nanoseconds_per_solve_entry = try solveEntry(gpa, io, &symbolic, square.pattern, one, width, sizes.repeats);
+    result.nanoseconds_per_solve_entry = try solveEntry(gpa, io, &symbolic, square.pattern, one, width, sizes.repeats, between);
 
     var on_lanes: [3]fit.Point = undefined;
     var sample: machine.Sample = undefined;
     for (&on_lanes, 0..) |*point, index| {
         var thin = if (index == 0) try problems.path(gpa, sizes.factor_side * sizes.factor_side) else try problems.grid(gpa, sizes.factor_side / @as(u32, if (index == 1) 4 else 2));
         defer thin.deinit(gpa);
-        const timed = try lanesTime(gpa, io, thin.pattern, sizes.repeats, &point.counts);
+        const timed = try lanesTime(gpa, io, thin.pattern, sizes.repeats, between, &point.counts);
         point.nanoseconds = timed.nanoseconds;
         if (index == 0) sample = timed.sample;
     }
@@ -231,8 +238,8 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     result.nanoseconds_per_lane_operation = priced(operation, sample);
     result.nanoseconds_per_lane_unknown = priced(unknown, sample);
     if (all.workerCount() > 1) {
-        const shared = try replayTime(gpa, io, &symbolic, square.pattern, 1, all, width, sizes.repeats);
-        result.scaling = try arena.dupe(machine.ScalingRow, &.{.{ .threads = all.workerCount(), .gain = single.nanoseconds / shared.nanoseconds, .evidence = .measured, .sample = shared.sample }});
+        const shared = try replayTime(gpa, io, &symbolic, square.pattern, 1, all, width, sizes.repeats, &.{});
+        result.scaling = try arena.dupe(machine.ScalingRow, &.{.{ .threads = all.workerCount(), .gain = hot / shared.nanoseconds, .evidence = .measured, .sample = shared.sample }});
     }
     return result;
 }
@@ -243,7 +250,7 @@ fn priced(value: f64, sample: machine.Sample) ?Known(f64) {
 }
 
 /// The price of an entry of the factor in both solves of one right-hand side.
-fn solveEntry(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, one: *exec.Pool, width: exec.Width, repeats: u32) !?Known(f64) {
+fn solveEntry(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, one: *exec.Pool, width: exec.Width, repeats: u32, between: []f64) !?Known(f64) {
     const values = try problems.values(gpa, pattern, 1, 0xfac7);
     defer gpa.free(values);
     var numeric: sparse_lu.Numeric = try .init(gpa, 1);
@@ -263,13 +270,13 @@ fn solveEntry(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
         }
     };
     const solve: Solve = .{ .numeric = &numeric, .x = x, .pool = one, .width = width };
-    const timed = try timing.time(io, repeats, &solve, Solve.run);
+    const timed = try timing.timeAfter(io, repeats, between, &solve, Solve.run);
     return priced(timed.nanoseconds / @as(f64, @floatFromInt(symbolic.counts.nonzeros)), timed.sample);
 }
 
 /// One factor of `pattern` on its lane plan, on this thread; `counts` takes
 /// the plan's operations and the unknowns.
-fn lanesTime(gpa: Allocator, io: std.Io, pattern: core.pattern.Pattern, repeats: u32, counts: *[2]f64) !timing.Timed {
+fn lanesTime(gpa: Allocator, io: std.Io, pattern: core.pattern.Pattern, repeats: u32, between: []f64, counts: *[2]f64) !timing.Timed {
     const row_lanes = sparse_lu.row_lanes;
     var plan_of = try row_lanes.Plan(row_lanes.host_width).init(gpa, pattern);
     defer plan_of.deinit(gpa);
@@ -287,12 +294,13 @@ fn lanesTime(gpa: Allocator, io: std.Io, pattern: core.pattern.Pattern, repeats:
         }
     };
     const made: Factor = .{ .numeric = &numeric, .plan = &plan_of, .values = values };
-    return timing.time(io, repeats, &made, Factor.run);
+    return timing.timeAfter(io, repeats, between, &made, Factor.run);
 }
 
 /// A replay of `lane_count` lanes of `symbolic` on `pool` at `width`: the
-/// first factor pivots and is not timed, every timed one replays.
-fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, lane_count: u32, pool: *exec.Pool, width: exec.Width, repeats: u32) !timing.Timed {
+/// first factor pivots and is not timed, every timed one replays, each
+/// after a write of `between`.
+fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, pattern: core.pattern.Pattern, lane_count: u32, pool: *exec.Pool, width: exec.Width, repeats: u32, between: []f64) !timing.Timed {
     const values = try problems.values(gpa, pattern, lane_count, 0xfac7);
     defer gpa.free(values);
     var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
@@ -311,7 +319,7 @@ fn replayTime(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
     const replay: Replay = .{ .gpa = gpa, .symbolic = symbolic, .numeric = &numeric, .values = values, .pool = pool, .width = width };
     try Replay.run(&replay);
     if (std.debug.runtime_safety) for (numeric.singular) |failed| assert(!failed);
-    return timing.time(io, repeats, &replay, Replay.run);
+    return timing.timeAfter(io, repeats, between, &replay, Replay.run);
 }
 
 /// Every model's and every kernel's rows: each width's pass on one thread

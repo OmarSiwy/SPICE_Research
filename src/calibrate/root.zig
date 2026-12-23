@@ -54,6 +54,7 @@ pub const full: Options = .{
         .instances = &.{ 1, 100, 1000, 10000, 100000, 1048576 },
         .factor_side = 64,
         .factor_front = 512,
+        .between_elements = 1 << 17,
         .stream_elements = 1 << 24,
         .repeats = 7,
         .short_repeats = 500,
@@ -80,7 +81,7 @@ pub const full: Options = .{
 
 /// A small set that runs in seconds: for this module's tests and a quick look.
 pub const quick: Options = .{
-    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 16, .factor_front = 96, .stream_elements = 1 << 16, .repeats = 3, .short_repeats = 3 },
+    .host = .{ .instances = &.{ 1, 16, 256 }, .factor_side = 16, .factor_front = 96, .between_elements = 1 << 10, .stream_elements = 1 << 16, .repeats = 3, .short_repeats = 3 },
     .card = .{
         .repeats = 3,
         .launch_repeats = 50,
