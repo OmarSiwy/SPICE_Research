@@ -2,3 +2,4 @@
 zig-out
 zig-pkg
 .foundation-done
+__pycache__/

@@ -56,7 +56,7 @@ pub const Steady = enum(u8) { none, shooting, harmonic_balance };
 /// or the registered wave-order pass. `none` for any other family.
 pub const Initialiser = enum(u8) { none, continuation, wave_order };
 /// Whether device evaluations with bit-equal inputs are evaluated once.
-pub const Bypass = enum(u8) { none, bit_equal };
+pub const Bypass = enum(u8) { none, bit_equal, budget };
 /// How an ensemble's samples are combined. `none` for a single run.
 pub const Estimator = enum(u8) { none, independent, multilevel };
 /// How the points of a sweep start: each from zero on the ladder (`cold`,
