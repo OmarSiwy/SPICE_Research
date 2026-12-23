@@ -76,3 +76,22 @@ More foreign reads did not slow the assembly. That is not proof that they are fr
 so fewer of the lines it reads are fresh from the other core, and the two effects are not told apart here. But on the layouts, too, rewriting
 a third as many partials bought 0.02 to 0.03. These are ratios from a shared runner, two cores under one L3; cores that share no L3 were not measured.
 What holds the layouts at 1.45 is not known.
+
+## The test that settles it: who wrote the cells
+
+**The line, committed before the first run** (the lead's, 23 December). The same assembly, main 5d17be3 with `groups`, on `digital_pll`
+and `caravel_clocking`, on two real cores, its cells rewritten before every assembly by the core that reads them (*same*), by the other
+one (*other*), or by nobody (*still*). Medians of the assembly's time:
+
+- the largest of the three over the smallest is at most 1.05 on both layouts: any partition for the data's sake is closed, for many
+  cores too, "unless cores share no L3", and that case goes into the 16-core run's list with this program;
+- else: *other* over *same* is the most that a partition could give the assembly, and that is said.
+
+`reads.zig` gives every worker a copy of its own of the cells and of what it writes, so that no line has two readers and *same* is what a
+perfect partition would have. Every cell is rewritten, which is the loop's case; replay rewrites fewer. Threads are pinned, one a core, and a
+round in which another thread took a share is thrown away. A job whose *same* spreads by more than 20% between turns is void.
+
+Beside it, without a line: *all same* and *all other*, where a core also reads what the assembly wrote, as the solver does; and, to name
+what holds the assembly if data does not: each worker's own time in its share (an uneven cut, or waiting), the time of every chunk
+on one worker (long rows), and each worker doing the whole assembly for itself at once (what the cores share: L3, memory, clock).
+Line A's number is measured in the same job, in whole runs (`../replay/cores.py`): one worker over two, at least 1.6 was asked.
