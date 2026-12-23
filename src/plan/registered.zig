@@ -285,7 +285,7 @@ test "Item.admits follows the features each item is registered for" {
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
     // The held factor by `holding`'s own table: 500,000 pairs and 10,000 entries cost
-    // 153,000 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 112,800.
+    // 116,500 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 59,280.
     var held = thick;
     held.family = .transient;
     held.held_entries = 2_000;

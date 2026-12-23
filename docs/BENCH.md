@@ -2274,7 +2274,23 @@ factor and solve 1.000 on `logic_10k` and 0.996 on `mesh_600`, whole runs 0.999 
 line (within 1%) holds. One over two workers: factor and solve 1.30 and 1.28, whole runs 1.58 and 1.16.
 The solve alone gains 1.42 and 1.31, the factor region 1.10 and 1.19.
 
-@@MORE@@
+**What the core lacks for more than two cores**, by counts, until there are 16. Milliseconds of one
+worker at home on `logic_10k` / `digital_pll`, by ticks (one counted run), against the 74 / 194 of its sweeps, products and sums:
+
+1. *The symbolic step is serial:* 80 / 58, of which nested dissection 37 / 29, the system 26 / 16, minimum
+   degree 15 / 11; the trial of a held factor and its cut 15 / 18 more. At 16 workers this is
+   more than all directions together (20 / 59 by the trace). Where the held factor is chosen, the dissection was for nothing.
+2. *The making of factors gains 1.10 on two* (above): of its 33 / 47 the operating point's exact factor not counted,
+   the matrix of branches is 15 / 18, and of that copying its planes and `branches` (6 / 8) are serial; the
+   elimination by nodes (11 / 19) and the layout (4 / 6) are shared, but wait at the nodes above the parts.
+3. *The path through the nodes above the parts:* the trace's 16 units take 20 / 59 where a sixteenth of the
+   work would be 5 / 12. From 8 to 16 `digital_pll` gains 1.08 and `caravel_clocking` nothing.
+4. *Lines that cross:* at 16 units a product reads 194 / 113 lines of the others' for 20 / 15 of its own. At 0.6 us for 101 lines on an
+   EPYC that is some 1.1 us a direction where the path has 12; on the Xeon 6975P-C, 2.0 us for 101, some 4.
+5. *Two meetings a direction,* each a wait of all for the last: 0.1 to 0.3 us for two workers, unknown for 16.
+6. *Alone on one worker:* a factor of a solve's own matrix and its sweeps (long steps), the f64 second
+   try, `partsOf`'s bound of 16 parts.
+
 
 *Not measured:* more than two real cores.
 
@@ -2452,3 +2468,19 @@ more, by over two standard errors; *met* if it is under 0.5% by as much, or not 
 undecided, and said so. The held factor is pinned, so that no length turns exact and hides the
 question; the same 120 pairs with the program's own choice say what it does today.
 On a miss renewal goes off for long steps until its cause is known.
+
+**Met: with renewal the error is smaller** (240 runs each way, all complete, `logs/renewal-*.jsonl`; ngspice's own
+rms error there 0.03444 V, the exact solver's in the research program 0.03493; the reference still moved by 0.53%):
+
+| `digital_pll@30`, 120 runs each | mean rms error, V | with renewal, of ngspice's own | directions a run | fallbacks | run, ms |
+|---|---|---|---|---|---|
+| held pinned, `renew=0` | 0.03431 (sd 0.00031) | | 37,734 | 700 | 4,202 |
+| held pinned, `renew=25` | 0.03380 (sd 0.00009) | **-1.46%**, standard error 0.09% | 16,231 | 162 | 2,214 |
+| the program's choice, `renew=0` | 0.03382 | | 1,008 | 8 | 3,005 |
+| the program's choice, `renew=25` | 0.03382 | 0.00%, standard error 0.02% | 1,060 | 8 | 3,006 |
+
+The worst error does not move either (-0.07%, standard error 0.07%). So the research program's
+2.0% is not in the core's form, and renewal stays on. Times are of runners of unlike processors, both sides in each job.
+Two things seen beside it. Today's choice solves 1,090 of 1,156 systems exactly there, and a held factor by the same rules
+takes 0.74 of its time. And 162 of 1,154 solves of the pinned held factor still end in the exact one: what they cost
+before that is lost, and `shelf.settle` does not count it.
