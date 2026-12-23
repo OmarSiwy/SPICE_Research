@@ -3,7 +3,7 @@
 
     python3 rings.py <case>,... "<name=value ...>"        cases without a ring that runs are passed over
 
-Of every node that crosses the middle of its swing upwards at least four times in the reference, after the first tenth of the
+Of every node that crosses the middle of its swing upwards at least twice in the reference, after the first tenth of the
 run: period = the mean distance of those crossings, first to last, each placed by a cubic; amplitude = the mean over the cycles
 of highest less lowest, read off the cubic at eight places a step. Errors: relative, of the worst node; and of each node's
 last crossing, in ps (the drift).
@@ -46,7 +46,7 @@ def hermite(t, x, s, k, u):
 def read(t, x, s, middle, begin):
     """Upward crossings of `middle`, and the mean swing between them."""
     up = np.flatnonzero((x[:-1] < middle) & (x[1:] >= middle) & (t[:-1] > begin))
-    if len(up) < 4:
+    if len(up) < 2:
         return None
     at = []
     for k in up:
@@ -65,11 +65,11 @@ def read(t, x, s, middle, begin):
 def main():
     for case in sys.argv[1].split(","):
         path = os.path.join(DATA, "cases", case)
-        if "ring" not in case or not os.path.exists(path + ".fine"):
+        if ("ring" not in case and "tank" not in case) or not os.path.exists(path + ".fine"):
             continue
         t, x = table(path + ".fine")
         begin = t[-1] / 10
-        some = [n for n in range(x.shape[1]) if np.ptp(x[t > begin, n]) > .2][::max(1, x.shape[1] // 60)]
+        some = [n for n in range(x.shape[1]) if np.ptp(x[t > begin, n]) > .02][::max(1, x.shape[1] // 60)]
         fine = {}
         slopes = spline_slopes(t, x[:, some]) if some else None
         for j, n in enumerate(some):
@@ -78,7 +78,7 @@ def main():
             if got:
                 fine[n] = (middle, got)
         if not fine:
-            print(f"{case}: no node crosses four times"); continue
+            print(f"{case}: no node goes round once"); continue
         print(f"{case}: {len(fine)} nodes, {min(len(g[0]) for _, g in fine.values())} to {max(len(g[0]) for _, g in fine.values())} cycles, period {1e12 * np.median([(g[0][-1] - g[0][0]) / (len(g[0]) - 1) for _, g in fine.values()]):.1f} ps")
         for name, options in (("A", ""), (sys.argv[2], sys.argv[2])):
             out = f"/tmp/rings_{os.getpid()}"
