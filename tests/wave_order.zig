@@ -114,7 +114,7 @@ fn censusOf(gpa: Allocator, circuit: *const Circuit) !op.Census {
         .circuit = circuit,
         .layout = layout,
         .system = &system,
-        .linear = .{ .sparse_lu = .{ .symbolic = &symbolic } },
+        .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } } },
         .accuracy = .{},
         .pool = &pool,
         .width = .w1,

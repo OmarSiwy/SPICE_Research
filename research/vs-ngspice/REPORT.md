@@ -284,28 +284,52 @@ Counted at `5d86465` on an x86-64 server; no time was taken.
 
 ## 11. How far each simulator is from the truth
 
-`accuracy.py`, 2026-12-22, the core at `666c309` (its driver; ngspice's point is its default at one step at a time). Records in `logs/accuracy/`. The truth is a closed form, or a fifth-order integrator of our own on the model's charges and currents (`exact.py`), or both simulators refined to a step of zero (`truth.py`). The refined two agree within 2.4 nV on the cases below, but for `mesh_16_stiff` (1.5 uV) and `logic_100_m4` (2.2 uV); "sure to" is wider, since it also asks how far the last halving moved each.
+`accuracy.py`, 2026-12-22, the core at `666c309`, the 1k and 10k cases at `f94af3e`, those without a time step at `5ce0d72` (the driver; ngspice's point is its default at one step at a time). Records in `logs/accuracy/`. The truth is a closed form, or a fifth-order integrator of our own on the model's charges and currents (`exact.py`), or both simulators refined to a step of zero (`truth.py`). The refined two agree within 2.4 nV on the cases below, but for `logic_100_m4` (2.2 uV), `mesh_16_stiff` (1.5), `sram_10k` (0.93), `tran_chain_10k` (0.62), `tran_post_2k` (0.11) and `tran_chain_1k` (0.08); "sure to" is wider, since it also asks how far the last halving moved each.
 
-**On the same steps neither is more accurate.** The worst errors are equal to five digits on every transient. **Nearly all of the error is the steps' length.** The updated point (docs/DECISIONS.md SC7) takes Newton's part from up to 1,500 uV to under 0.06 uV and hardly moves the total: the root mean square falls 5% on the rings and 2% on `one_transistor`, and moves by about 1% or less elsewhere.
+In ten lines (the defaults; a tenth of the error by the cheapest of the settings tried, in Newton iterations against the default's):
 
-**Two rows are worse in the core.** On `dc_sweep_1024` its worst error is 0.93 mV to ngspice's 0.37 (on `dc_sweep_64` it is the other way round, 0.07 to 0.15). On `ac_amp_100` it is 5e-6 of the magnitude to 1e-11. With Newton solved in both, they agree there to 1e-9 V and 3e-11, so it is where each stops, not what it solves; why the core stops further off was not looked into.
+| Case | Core, worst; rms | ngspice, worst; rms | A tenth of it costs |
+|---|---|---|---|
+| `op_chain_10k` | 2e-16; 2e-17 V | 4e-16; 3e-16 V | exact already |
+| `op_mesh_1k_shuffled` | 1.0e-13; 5.8e-14 V | 1.3e-11; 4.6e-13 V | exact already |
+| `dc_sweep_1024` | 0.0087; 0.00014 mV | 0.37; 0.0063 mV | x0.96 (`sweep=cold`: 1.2e-6 mV) |
+| `ac_amp_100` | 1.4e-11 of the magnitude | 1.5e-11 | exact already |
+| `tran_chain_10k` | 6.61; 1.50 mV | 6.61; 1.50 mV | x2.8 |
+| `tran_post_2k` | 2.28; 0.72 mV | 2.28; 0.72 mV | not reached: a 7th for x3.5 |
+| `ring_10k` | 10.8; 1.79 mV | 10.8; 1.79 mV | x3.1 |
+| `logic_10k` | 9.99; 0.91 mV | 9.99; 0.91 mV | x2.1 |
+| `sram_10k` | 31.9; 3.44 mV | 31.9; 3.44 mV | x1.6 |
+| `sampler_10k` | 18.9; 1.13 mV | 18.9; 1.13 mV | x2.9 |
 
-**What a tenth of the error costs**: a quarter of the longest step on most cases, 2 to 3.4 times the iterations; `reltol` 1e-4 where the truncation test sets the steps (`sram_100`, 1.6 times). `reltol` alone does nothing where the longest step rules.
+**On the same steps neither is more accurate.** The worst errors are equal to five digits on every transient. **Nearly all of the error is the steps' length.** The updated point (docs/DECISIONS.md SC7) takes Newton's part from up to 1,500 uV to at most 0.32 uV (`tran_post_2k`; 0.06 elsewhere) and hardly moves the total: the root mean square falls 5% on the two smaller rings and 2% on `one_transistor`, and moves by about 1% or less elsewhere.
 
-**The bug detector finds nothing.** Where the two part by more than 1 nV, it is at one steep step, in Newton's last iterate: solved equally far they are 2.5 nV apart or less.
+**Two rows were worse in the core, and are not now** (docs/DECISIONS.md SC8). `dc_sweep_1024` was 0.93 mV off to ngspice's 0.37, `ac_amp_100` 5.4e-6 of the magnitude to 1.5e-11. The core dropped the update it had just computed: it starts nearer its answer than ngspice does, stops at the first iterate the test allows, and published the point before it. With the update kept the sweep is 0.0087 mV off and the amplifier 1.4e-11, for the same iterations. On all nine cases without a time step the core is now no further from the truth than ngspice, worst and root mean square, or both are inside the truth's own doubt. The other analyses at an operating point follow it.
+
+**What a tenth of the error costs**: a quarter of the longest step on most cases, 2 to 3.4 times the iterations; `reltol` 1e-4 where the truncation test sets the steps (`sram_100`, 1.6 times). `reltol` alone does nothing where the longest step rules. Neither setting reaches a tenth on `tran_post`, `logic_1k`, `rc` and `ladder_20`: a quarter of the step divides their error by 3 to 8.
+
+**The bug detector finds nothing.** Where the two part by more than 1 nV, it is at one steep step, in Newton's last iterate: solved equally far they are 2.5 nV apart or less, 8.9 on `sram_10k`. On `mesh_600` it did report a difference, of 0.3 mV, and that was the reference: at 1e4 times tighter and its own iteration limits ngspice fails on every one of its ladders and starts from an unsolved point. Its solved runs now have 1,000 iterations; with them the two starts are 1.4e-13 V apart. The case is not in the tables until it has run again.
 
 Worst error in mV; its root mean square over time in mV; the largest delay error of an edge in ps.
 
 | Case | Truth sure to, uV | Worst at | ngspice | Core, ngspice's point | Core, updated point | Closer |
 |---|---|---|---|---|---|---|
 | `tran_chain_100` | 5 (both simulators refined) | `o0`, 1645 ps | 6.608; 1.5; +0.45 | 6.608; 1.5; +0.45 | 6.63; 1.51; +0.45 | neither |
+| `tran_chain_1k` | 5 (both simulators refined) | `o0`, 1645 ps | 6.608; 1.5; +0.45 | 6.608; 1.5; +0.45 | 6.63; 1.51; +0.45 | neither |
+| `tran_chain_10k` | 5 (both simulators refined) | `o0`, 1645 ps | 6.608; 1.5; +0.45 | 6.608; 1.5; +0.45 | 6.63; 1.51; +0.45 | neither |
 | `tran_post_200` | 15 (both simulators refined) | `o0`, 1653 ps | 2.276; 0.719; +0.90 | 2.276; 0.719; +0.90 | 2.282; 0.727; +0.92 | neither |
+| `tran_post_2k` | 15 (both simulators refined) | `o0`, 1653 ps | 2.276; 0.719; +0.90 | 2.276; 0.719; +0.90 | 2.282; 0.727; +0.92 | neither |
 | `ring_100` | 0.97 (both simulators refined) | `r0s0`, 65 ps | 10.78; 1.41; +0.65 | 10.78; 1.41; +0.65 | 10.84; 1.34; +0.66 | neither |
 | `ring_1k` | 0.97 (both simulators refined) | `r0s0`, 65 ps | 10.78; 1.41; +0.65 | 10.78; 1.41; +0.65 | 10.84; 1.34; +0.66 | neither |
+| `ring_10k` | 0.51 (both simulators refined) | `r0s0`, 65 ps | 10.78; 1.79; +0.65 | 10.78; 1.79; +0.65 | 10.84; 1.81; +0.66 | neither |
 | `logic_100` | 57 (both simulators refined) | `g1_3_x`, 1485 ps | 43.29; 3.43; +3.93 | 43.29; 3.43; +3.93 | 43.28; 3.47; +3.94 | neither |
+| `logic_1k` | 1.5e+02 (both simulators refined) | `g0_20_x`, 900 ps | 20.92; 1.75; +1.92 | 20.92; 1.75; +1.92 | 20.92; 1.75; +1.92 | neither |
+| `logic_10k` | 12 (both simulators refined) | `g0_82`, 350 ps | 9.986; 0.914; +0.66 | 9.986; 0.914; +0.66 | 9.989; 0.914; +0.66 | neither |
 | `sram_100` | 15 (both simulators refined) | `bl0`, 695 ps | 68.75; 4.27; +0.57 | 68.75; 4.27; +0.57 | 68.75; 4.28; +0.57 | neither |
+| `sram_1k` | 2.2 (both simulators refined) | `bl9`, 695 ps | 57.2; 3.76; +0.77 | 57.2; 3.76; +0.77 | 57.21; 3.77; +0.78 | neither |
+| `sram_10k` | 22 (both simulators refined) | `bl10`, 695 ps | 31.88; 3.44; +1.05 | 31.88; 3.44; +1.05 | 31.88; 3.44; +1.05 | neither |
 | `sampler_100` | 13 (both simulators refined) | `t2`, 265 ps | 14.31; 0.827; +0.21 | 14.31; 0.827; +0.21 | 14.32; 0.828; +0.21 | neither |
 | `sampler_1k` | 29 (both simulators refined) | `t18`, 265 ps | 19.03; 1.22; +0.99 | 19.03; 1.22; +0.99 | 19.04; 1.22; +0.98 | neither |
+| `sampler_10k` | 5.1 (both simulators refined) | `t185`, 265 ps | 18.87; 1.13; +0.79 | 18.87; 1.13; +0.79 | 18.88; 1.13; +0.79 | neither |
 | `mesh_16` | 20 (both simulators refined) | `o0_0`, 645 ps | 5.866; 1.64; +0.47 | 5.866; 1.64; +0.47 | 5.878; 1.66; +0.47 | neither |
 | `mesh_16_stiff` | 20 (both simulators refined) | `o0_0`, 645 ps | 5.864; 1.64; +0.47 | 5.864; 1.64; +0.47 | 5.876; 1.66; +0.47 | neither |
 | `mesh_100` | 1.9 (both simulators refined) | `w0_2_3`, 855 ps | 3.46; 0.997; +0.43 | 3.46; 0.997; +0.43 | 3.472; 0.992; +0.43 | neither |
@@ -321,13 +345,22 @@ Where the error comes from, and the bug detector.
 | Case | Steps' part, mV, ngspice; core | Newton's part, uV, ngspice; core; updated point | ngspice mode, V: own start; ngspice's; both solved | |
 |---|---|---|---|---|
 | `tran_chain_100` | 6.63; 6.63 | 181; 181; 0.0311 | 1.9e-11; 1.9e-11; 1.9e-11 | agrees |
+| `tran_chain_1k` | 6.63; 6.63 | 181; 181; 0.0311 | 1.9e-11; 1.9e-11; 1.9e-11 | agrees |
+| `tran_chain_10k` | 6.63; 6.63 | -; 181; 0.0311 | 1.9e-11; 1.9e-11; other steps | agrees |
 | `tran_post_200` | 2.28; 2.28 | 37.6; 37.7; 0.000954 | 7.8e-12; 7.7e-12; 7.8e-12 | agrees |
+| `tran_post_2k` | 2.28; 2.28 | 35.7; 37.6; 0.318 | 7.8e-12; 7.8e-12; 7.8e-12 | agrees |
 | `ring_100` | 10.8; 10.8 | 1.5e+03; 1.5e+03; 0.0511 | 1.5e-07; 1.5e-07; 8.4e-11 | agrees |
 | `ring_1k` | 10.8; 10.8 | 1.5e+03; 1.5e+03; 0.0511 | 1.5e-07; 8.5e-11; 8.4e-11 | agrees |
+| `ring_10k` | 10.8; 10.8 | 92.1; 92; 0.0148 | 1.3e-07; 6.5e-12; 5.2e-12 | agrees |
 | `logic_100` | 43.3; 43.3 | -; -; - | 1.1e-06; other steps; 2.5e-09 | agrees |
+| `logic_1k` | 20.9; 20.9 | -; -; - | 6.0e-11; 5.3e-05; 6.0e-11 | agrees |
+| `logic_10k` | 9.99; 9.99 | -; -; - | 2.1e-11; 2.7e-06; 2.1e-11 | agrees |
 | `sram_100` | 68.8; 68.8 | -; -; - | 1.3e-08; 1.3e-08; 8.7e-12 | agrees |
+| `sram_1k` | 57.2; 57.2 | -; -; - | 9.3e-12; 4.9e-11; 9.3e-12 | agrees |
+| `sram_10k` | 31.9; 31.9 | -; -; - | 8.9e-09; 8.9e-09; 8.9e-09 | agrees |
 | `sampler_100` | 14.3; 14.3 | 40.9; 40.9; 0.0089 | 8.9e-09; 7.5e-10; 1.7e-12 | agrees |
 | `sampler_1k` | 19; 19 | 49.6; 49.6; 0.00859 | 8.6e-09; 1.7e-12; 1.9e-12 | agrees |
+| `sampler_10k` | 18.9; 18.9 | 54.8; 54.8; 0.00682 | 6.7e-09; 2.6e-12; 2.2e-12 | agrees |
 | `mesh_16` | 5.88; 5.88 | 605; 605; 0.0117 | 3.6e-11; 2.8e-09; 3.6e-11 | agrees |
 | `mesh_16_stiff` | 5.88; 5.88 | 614; -; - | 3.7e-11; 2.8e-09; other steps | agrees |
 | `mesh_100` | 3.47; 3.47 | -; 153; 0.000532 | 5.7e-11; 1.0e-09; other steps | agrees |
@@ -343,13 +376,22 @@ What a smaller error costs: worst in mV; rms in mV; points; Newton iterations ag
 | Case | Default | `reltol` 1e-4 | A quarter of the longest step | Cheapest to a tenth of the worst error | `c-ros3p` |
 |---|---|---|---|---|---|
 | `tran_chain_100` | 6.608; 1.5; 232; x1.00 | 6.628; 1.51; 232; x1.10 | 0.3322; 0.0745; 830; x2.83 | quarter_step, x2.83 | - |
+| `tran_chain_1k` | 6.608; 1.5; 232; x1.00 | 6.628; 1.51; 232; x1.10 | 0.3322; 0.0745; 830; x2.83 | quarter_step, x2.83 | x0.21; factors x0.50 |
+| `tran_chain_10k` | 6.608; 1.5; 232; x1.00 | 6.628; 1.51; 232; x1.10 | 0.3322; 0.0745; 830; x2.83 | quarter_step, x2.83 | - |
 | `tran_post_200` | 2.276; 0.719; 232; x1.00 | 2.267; 0.723; 232; x1.05 | 0.3199; 0.0429; 830; x3.49 | neither | - |
+| `tran_post_2k` | 2.276; 0.719; 232; x1.00 | 2.267; 0.723; 232; x1.05 | 0.3199; 0.0429; 830; x3.49 | neither | - |
 | `ring_100` | 10.78; 1.41; 214; x1.00 | 10.93; 1.36; 216; x1.17 | 0.6001; 0.0847; 812; x3.21 | quarter_step, x3.21 | - |
-| `ring_1k` | 10.78; 1.41; 214; x1.00 | 10.93; 1.36; 216; x1.17 | 0.6001; 0.0847; 812; x3.19 | quarter_step, x3.19 | - |
+| `ring_1k` | 10.78; 1.41; 214; x1.00 | 10.93; 1.36; 216; x1.17 | 0.6001; 0.0847; 812; x3.19 | quarter_step, x3.19 | x0.30; factors x0.49 |
+| `ring_10k` | 10.78; 1.79; 114; x1.00 | 10.93; 1.82; 116; x1.20 | 0.6001; 0.114; 412; x3.05 | quarter_step, x3.05 | - |
 | `logic_100` | 43.29; 3.43; 420; x1.00 | 19.3; 1.54; 522; x1.46 | 3.432; 0.204; 1004; x1.99 | quarter_step, x1.99 | - |
+| `logic_1k` | 20.92; 1.75; 417; x1.00 | 13.61; 0.632; 585; x1.57 | 3.042; 0.139; 1004; x1.94 | neither | x0.08; factors x0.61 |
+| `logic_10k` | 9.986; 0.914; 102; x1.00 | 8.271; 0.534; 134; x1.48 | 0.6991; 0.0949; 253; x2.05 | quarter_step, x2.05 | - |
 | `sram_100` | 68.75; 4.27; 141; x1.00 | 4.168; 0.511; 197; x1.60 | 5.058; 0.316; 439; x2.64 | reltol_1e-4, x1.60 | - |
+| `sram_1k` | 57.2; 3.76; 142; x1.00 | 2.949; 0.245; 192; x1.59 | 4.385; 0.291; 439; x2.64 | reltol_1e-4, x1.59 | x0.11; factors x0.45 |
+| `sram_10k` | 31.88; 3.44; 142; x1.00 | 2.88; 0.343; 196; x1.61 | 2.495; 0.278; 439; x2.63 | reltol_1e-4, x1.61 | - |
 | `sampler_100` | 14.31; 0.827; 259; x1.00 | 4.223; 0.325; 300; x1.33 | 0.9186; 0.0839; 857; x2.86 | quarter_step, x2.86 | - |
-| `sampler_1k` | 19.03; 1.22; 259; x1.00 | 4.665; 0.454; 293; x1.25 | 1.324; 0.0954; 857; x2.73 | quarter_step, x2.73 | - |
+| `sampler_1k` | 19.03; 1.22; 259; x1.00 | 4.665; 0.454; 293; x1.25 | 1.324; 0.0954; 857; x2.73 | quarter_step, x2.73 | x0.18; factors x0.44 |
+| `sampler_10k` | 18.87; 1.13; 129; x1.00 | 3.485; 0.267; 146; x1.23 | 1.304; 0.0753; 427; x2.85 | quarter_step, x2.85 | - |
 | `mesh_16` | 5.866; 1.64; 120; x1.00 | 5.871; 1.65; 120; x1.13 | 0.4855; 0.0857; 418; x3.01 | quarter_step, x3.01 | - |
 | `mesh_16_stiff` | 5.864; 1.64; 120; x1.00 | 5.869; 1.65; 120; x1.14 | 0.4911; 0.0857; 418; x3.03 | quarter_step, x3.03 | - |
 | `mesh_100` | 3.46; 0.997; 120; x1.00 | 3.443; 0.985; 120; x1.18 | 0.1778; 0.0535; 418; x3.14 | quarter_step, x3.14 | - |
@@ -360,12 +402,14 @@ What a smaller error costs: worst in mV; rms in mV; points; Newton iterations ag
 | `logic_100_m4` | 43.29; 3.43; 420; x1.00 | 19.3; 1.54; 522; x1.46 | 3.432; 0.204; 1004; x1.98 | quarter_step, x1.98 | - |
 | `tran_post_200_shuffled` | 2.276; 0.719; 232; x1.00 | 2.267; 0.723; 232; x1.05 | 0.3199; 0.0429; 830; x3.49 | neither | - |
 
-| Case | Truth sure to | ngspice, worst | Core, worst |
+| Case | Truth sure to | ngspice, worst; rms | Core, worst; rms |
 |---|---|---|---|
-| `op_chain_100` | 4.4e-16 V | 7.8e-15 | 4.4e-16 |
-| `op_chain_1k` | 4.4e-16 V | 4.4e-16 | 2.2e-16 |
-| `dc_sweep_64` | 5.7e-10 V | 1.5e-04 | 7.1e-05 |
-| `dc_sweep_1024` | 1.1e-09 V | 3.7e-04 | 9.3e-04 |
-| `ac_cs_1001` | 5.6e-12 of the magnitude | 2.8e-12 | 2.8e-12 |
-| `ac_amp_100` | 2.8e-11 of the magnitude | 1.4e-11 | 5.4e-06 |
-| `op_mesh_1k` | 2.4e-13 V | 1.2e-13 | 6.7e-14 |
+| `op_chain_100` | 6.7e-16 V | 7.8e-15; 1.1e-15 | 2.2e-16; 3.4e-17 |
+| `op_chain_1k` | 4.4e-16 V | 4.4e-16; 3.1e-16 | 2.2e-16; 2.1e-17 |
+| `op_chain_10k` | 6.7e-16 V | 4.4e-16; 3.1e-16 | 2.2e-16; 1.6e-17 |
+| `dc_sweep_64` | 9.5e-10 V | 1.5e-04; 1.0e-05 | 3.6e-08; 2.5e-09 |
+| `dc_sweep_1024` | 1.2e-09 V | 3.7e-04; 6.3e-06 | 8.7e-06; 1.4e-07 |
+| `ac_cs_1001` | 5.6e-12 of the magnitude | 2.8e-12; 9.2e-13 | 2.8e-12; 9.2e-13 |
+| `ac_amp_100` | 2.8e-11 of the magnitude | 1.5e-11; 5.4e-12 | 1.4e-11; 5.5e-12 |
+| `op_mesh_1k` | 2.5e-13 V | 1.3e-13; 7.3e-14 | 6.4e-14; 3.2e-14 |
+| `op_mesh_1k_shuffled` | 2.2e-13 V | 1.3e-11; 4.6e-13 | 1.0e-13; 5.8e-14 |

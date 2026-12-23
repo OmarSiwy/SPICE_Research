@@ -4,9 +4,10 @@
 //! nothing of this core's: a lane converges at iteration `k` when no device
 //! limited it in that iteration's load, `k` is not the first, and every
 //! unknown moved by at most `reltol * max(|new|, |old|)` plus `vntol` on a
-//! voltage or `abstol` on a current, NaN failing. A converged lane keeps
-//! the point it was linearised at, as ngspice publishes it, and stops
-//! changing; the others take the step, scaled as a whole by `scale` (the
+//! voltage or `abstol` on a current, NaN failing. A converged lane stops
+//! changing: at the point it was linearised at, as ngspice publishes it, or
+//! after its last step where the caller asks (`Options.keeps_last_step`, as
+//! an operating point does); the others take the step, scaled as a whole by `scale` (the
 //! step-scale hook, 1 for plain Newton). Each lane runs its own solve with
 //! its own iteration limit, so lanes of one batch may be on different
 //! solves (rungs of the continuation ladder); the first iteration of a solve
@@ -52,6 +53,11 @@ pub const Options = struct {
     /// Every lane's step is multiplied by this before it is taken: the hook
     /// a deflation or damping scheme sets. 1 is plain Newton.
     scale: f64 = 1,
+    /// Whether a lane takes the step it converges on. The step is there, and
+    /// the point after it errs by its square where the point before errs by
+    /// it (DECISIONS SC8). False where the caller moves more than the
+    /// unknowns with it, as a transient does its charges, or wants ngspice's point.
+    keeps_last_step: bool = false,
 
     /// The options of a solve under `accuracy`.
     /// Asserts that the tolerances are positive.
@@ -167,7 +173,8 @@ pub const State = struct {
 /// from its iterate `x`, its Newton step `step` and `state.limited`, and
 /// moves each lane that is still active to `x + options.scale * step`. A
 /// lane on the first iteration of its solve, or limited, is not accepted.
-/// A lane that converges keeps `x`; one still active once its solve has
+/// A lane that converges keeps `x`, or with `options.keeps_last_step` takes
+/// its last step too; one still active once its solve has
 /// taken its limit fails; each active lane counts the iteration. `voltage`
 /// says, per unknown, whether its row is tested on `vntol` (true) or on
 /// `abstol`. Allocates nothing.
@@ -200,7 +207,8 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
 /// The GPU entry of `accept`'s kernel: one thread per lane, at width 1.
 /// `active` and `refused` hold 1 or 0 per lane, `refused` set on a lane
 /// limited in this iteration or on the first iteration of its solve;
-/// `converged` receives 1 or 0.
+/// `converged` receives 1 or 0. A lane that converges keeps `x`: the entry
+/// has no `keeps_last_step`, and no operating point runs through it.
 pub fn newton_update(
     x: exec.device.Global(f64),
     step: exec.device.Global(f64),
@@ -261,7 +269,8 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
         }
     }.pass);
     const converged = !context.moved.load(.monotonic);
-    if (!converged) elements.run(pool, width, 1, x.len, &context, struct {
+    // Where the caller keeps the last step a converged lane takes it too, as in `update`.
+    if (!converged or options.keeps_last_step) elements.run(pool, width, 1, x.len, &context, struct {
         fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
             var unknown = first;
             while (unknown < end) : (unknown += G.step) {
@@ -298,7 +307,7 @@ fn update(
     }
     const eligible = F.both(active, F.not(refused));
     const converged = F.both(eligible, within);
-    const moving = F.both(active, F.not(converged));
+    const moving = if (options.keeps_last_step) active else F.both(active, F.not(converged));
     for (0..voltage.len) |unknown| {
         const index = laneIndex(unknown, first, lane_count);
         const old = F.load(x, index);
@@ -328,13 +337,13 @@ comptime {
 test "a lane alone gets ngspice's verdict and moves as one unknown after another would" {
     // Oracle: `niconv.c` written as one scalar loop: every unknown that moved by more than
     // `reltol max(|new|, |old|) + floor` refuses the lane, a NaN too; a refused lane takes its
-    // step, an accepted one keeps its point. The row that refuses lies in a vector, past the
+    // step, an accepted one keeps its point, or takes its last step where the caller asks. The row that refuses lies in a vector, past the
     // last vector, in the last chunk, or is only refused by its own floor (a current's).
     const gpa = std.testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xacc);
     const random = prng.random();
-    const options: Options = .{ .reltol = 1e-3, .abstol = 1e-12, .vntol = 1e-6 };
-    for ([_]usize{ 1, 9, 2 * exec.chunk_len + 3 }) |count| for (0..7) |case| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+    for ([_]bool{ false, true }) |keeps| for ([_]usize{ 1, 9, 2 * exec.chunk_len + 3 }) |count| for (0..7) |case| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        const options: Options = .{ .reltol = 1e-3, .abstol = 1e-12, .vntol = 1e-6, .keeps_last_step = keeps };
         const memory = try gpa.alloc(f64, 4 * count);
         defer gpa.free(memory);
         const x, const step, const want, const got = .{ memory[0..count], memory[count..][0..count], memory[2 * count ..][0..count], memory[3 * count ..][0..count] };
@@ -368,7 +377,7 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
             new.* = old + by;
             within = within and @abs(new.* - old) <= options.reltol * @max(@abs(new.*), @abs(old)) + if (is_voltage) options.vntol else options.abstol;
         }
-        if (within) @memcpy(want, x);
+        if (within and !keeps) @memcpy(want, x);
         var pool: exec.Pool = try .init(gpa, std.testing.io, workers);
         defer pool.deinit(gpa);
         const before = state.iterations[0];
@@ -379,4 +388,35 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
         try std.testing.expectEqual(before + 1, state.iterations[0]);
         try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
     };
+}
+
+test "a lane takes the step it converges on where the caller asks, and is then off by its square" {
+    // Oracle: x^2 = 2 by Newton from 1.5. The error after a step from error e is
+    // e^2 / (2 x); at reltol 2e-3 the iteration accepts a step of 2.5e-3, so the point
+    // before it is off by 2.5e-3 and the point after it by 2.1e-6. A lane limited in the
+    // same iteration goes on, and moves alike either way.
+    const testing = std.testing;
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const root = @sqrt(2.0);
+    var after: [2][2]f64 = undefined;
+    for ([_]bool{ false, true }, &after) |keeps, *x| {
+        var state: State = try .init(gpa, 2, 10);
+        defer state.deinit(gpa);
+        x.* = @splat(1.5);
+        const options: Options = .{ .reltol = 2e-3, .abstol = 1e-12, .vntol = 1e-6, .keeps_last_step = keeps };
+        for ([_]Verdict{ .active, .converged }) |wanted| {
+            var step: [2]f64 = undefined;
+            for (&step, x) |*entry, at| entry.* = -(at * at - 2) / (2 * at);
+            state.limited[1] = state.iterations[1] == 1;
+            accept(&state, x, &step, &.{true}, options, &pool, .w1);
+            try testing.expectEqual(wanted, state.verdicts[0]);
+            try testing.expectEqual(Verdict.active, state.verdicts[1]);
+        }
+    }
+    try testing.expectApproxEqRel(2.453e-3, after[0][0] - root, 1e-3);
+    try testing.expectApproxEqRel(2.124e-6, after[1][0] - root, 1e-3);
+    try testing.expectEqual(after[0][1], after[1][1]);
+    try testing.expectEqual(after[1][0], after[1][1]);
 }
