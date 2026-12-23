@@ -327,6 +327,7 @@ fn refactor(symbolic: Symbolic, numeric: *Numeric, index: usize, gpa: Allocator,
 // ---- tests ----
 
 test {
+    _ = @import("branches.zig");
     _ = @import("slices.zig");
     _ = @import("structure.zig");
     _ = thinned;
