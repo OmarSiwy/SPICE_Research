@@ -28,6 +28,7 @@ Gate on the exit code, never on a piped tail.
 
 | What can go wrong | Oracle | Where | Tier |
 |---|---|---|---|
+| A replayed transistor read off a wrong line, one that sleeps outside its budget, a step or an answer that replay or the worker count moves | plain sums over a stage that evaluates everything; the remainder of a quadratic device in closed form; the loop publishing the same point; the grid solved again to convergence | `tests/replay.zig`, `src/solver/nonlinear/budget.zig` | merge |
 | A session's kept memory that changes an answer, is shared wrongly by two sessions, or keeps what a failed run asked for | the same run on the test allocator, bytes compared; a system allocator that counts; every request of a run refused in turn | `tests/kept_memory.zig`, `src/run/memory.zig` | merge |
 | A hot path that allocates a step, hands its memory back between runs, runs scalar, or answers by worker count; an analysis that no longer completes on a kind of circuit | counts, never a clock: allocator calls at one and two lengths, page faults and system calls of every run after the first, the disassembly's loops by source function, the answer's bytes at 1 and 2 workers, over 6 circuits and 14 analyses; today's fails listed by name, the list compared with branch `main`'s | `tools/hotpath/` (`zig build hotpath`) | merge |
 | A wrong number on the shared circuit: a device | fixtures generated from the collection's `scripts/` (`tests/fixtures/generate.py`), never retyped | `tests/devices.zig`, `tests/assembly.zig` | merge |
