@@ -15,11 +15,11 @@
 //!     - `pub fn cellCount(map: SlotMap) u32`, `pub fn summedCellCount(map: SlotMap) u32`
 //! - `pub const Assembly = struct`: an owned `Pattern` and `SlotMap`.
 //!     - `pub fn deinit(assembly: *Assembly, gpa: Allocator) void`
-//! - `pub fn build(gpa: Allocator, unknown_count: u32, rows: []const UnknownId, columns: []const UnknownId) Allocator.Error!Assembly`
+//! - `pub const Subset = struct`: a pattern made of some slots of another.
 //! - `pub const Ends = struct`: the rows and columns of a list of contributions.
 //! - `pub const Located = struct`: a pattern and the slot of every contribution.
+//! - `pub fn build(gpa: Allocator, unknown_count: u32, rows: []const UnknownId, columns: []const UnknownId) Allocator.Error!Assembly`
 //! - `pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]Ends) Allocator.Error!Located`
-//! - `pub const Subset = struct`: a pattern made of some slots of another.
 //! - `pub fn subset(memory: Allocator, gpa: Allocator, outer: Pattern, slots: []u32) Allocator.Error!Subset`
 
 const std = @import("std");
@@ -96,6 +96,19 @@ pub const Assembly = struct {
 pub const Subset = struct {
     pattern: Pattern,
     outer_slots: []const u32,
+};
+
+/// The rows and columns of a list of contributions, `none` for ground.
+pub const Ends = struct {
+    rows: []const UnknownId,
+    columns: []const UnknownId,
+};
+
+/// A pattern and the slot of every contribution (`locate`).
+pub const Located = struct {
+    pattern: Pattern,
+    /// One a contribution, `maxInt(u32)` for ground's.
+    slots: []u32,
 };
 
 /// Builds the pattern and slot map of a matrix of `unknown_count` unknowns.
@@ -182,19 +195,6 @@ pub fn build(
         .slot_map = .{ .segment_starts = segment_starts, .cell_of = cell_of },
     };
 }
-
-/// The rows and columns of a list of contributions, `none` for ground.
-pub const Ends = struct {
-    rows: []const UnknownId,
-    columns: []const UnknownId,
-};
-
-/// A pattern and the slot of every contribution (`locate`).
-pub const Located = struct {
-    pattern: Pattern,
-    /// One a contribution, `maxInt(u32)` for ground's.
-    slots: []u32,
-};
 
 /// The pattern `build` gives the contributions of `lists` together, and
 /// each one's slot in it, the first list's and then the second's: for a
