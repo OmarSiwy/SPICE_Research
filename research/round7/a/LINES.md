@@ -1,0 +1,14 @@
+# Lines of the three experiments, committed before their first run (23 December 2026)
+
+Circuits: `logic_10k`, `sram_10k`, `digital_pll_use`, and `islands` (islands.py): six blocks of random logic behind supply resistors, of which one switches at a time.
+
+**A. Slices from bits** (`ideas/r7a-forget.cpp`). ngspice's run is cut at a quarter, a half and three quarters of its length. From each cut a second run starts on the same grid, its charges at rest, from (bits) every node moved to its nearer rail, and (late) the state of five steps earlier. Distance to the first run, worst node and rms over nodes, step by step.
+With 16 slices of a run of length L a slice is L/16 and its warm-up F, the time after which the distance is under ngspice's own error (rms); 16 cores then give L / (L/16 + F).
+Dead if from bits F is over L/16 on both `digital_pll_use` and `islands` at two of the three cuts: under 8x on 16 cores is no better than parts in space. If `late` passes where `bits` fails, only a scout with phases can save it, and that is said.
+
+**B. The big step for all, small ones where an edge runs** (`clocks.py`, on ngspice's waveforms). For every node and every aligned stretch of 2, 4, 8, 16, 32 steps: may the points inside be dropped and read off the parabola through the stretch's ends and middle (off a line for 2) to within `tau`? The longest stretch that holds, its parts holding too, is the node's own step. A transistor's step is the shortest of its terminals'; a row's the shortest of its own and of the nodes it hangs on.
+Dead if, with `tau` = 0.1 mV, rows and transistors together take over a third of today's node-steps and device-steps on `digital_pll_use`, or over a half on `islands`: borders, interpolation and repayment cost as much again, and 1.5x is not worth a new time loop. `tau` = 1 mV and 0.01 mV are printed beside it. This is a bound by the answer: no error of a real run is in it.
+
+**C. Eight steps in a vector, on one core** (`combined.py`, rows at-once-W8-budget-held and A-thin; price in `lanes.py`). The window's rounds, lanes, evaluations and applications, with ngspice's grid, added error in class.
+Price, from A's measured parts: evaluation by count; assembly, bound, test and publishing by lanes, eight lanes of one transistor side by side at a third of eight single visits (a guess on the good side: its cells are read once); the solve by applications, each eight sweeps at the 0.28 measured for eight right sides (9.5 us for 33.5).
+Dead if the price is over 0.7 of A's loop on `digital_pll_use`.
