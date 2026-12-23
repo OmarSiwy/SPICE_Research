@@ -1,12 +1,12 @@
 # Handoff: where the SPICE engine stands and how to go on
 
-Written 23 December 2026, 08:30 (America/Toronto), when work paused because usage limits were close. It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
+Written 23 December 2026, brought up to date the same evening on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
-2. Set up the workspace (section 8).
-3. Check that `main` is green, then do the merge queue (section 3) from row 2.
+2. `nix develop` (section 8). How to build and test quickly, and the performance rules: `AGENTS.md`.
+3. Check that `main` is green, then go on with the queue (section 3).
 4. Send the owner a short update (section 2 says how he likes them).
 
 ## 1. What this is
@@ -40,6 +40,11 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 **How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy unchanged. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
 
+**His rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
+where data cannot fit; branchless; many cores; the card in mind; the right allocator; SIMD; **minimal code**. Builds stay incremental, models are
+compiled once and shared, one test entry with a filter, `build.zig` extremely small. ESpice (Scouren/ESpice) may be used for ideas: test them, and
+write every one down in `docs/research`, better or worse, with the reason.
+
 **Open with him**
 
 - Author names and venue for the paper.
@@ -48,18 +53,22 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 ## 3. The merge queue
 
-`main` holds everything merged so far. Its last full gate was green at fd9fc960; after it came this file and row 1, itself green on its own branch. Merge one at a time with `merge.sh`, push, wait for 14 of 14 green.
+`main` holds everything merged so far. Its last full gate was green at fd9fc960; after it came this file and row 1, itself green on its own branch. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate and pushes.
 
-| # | Branch, commit | What it brings | State | Before merging |
-|---|---|---|---|---|
-| 1 | `replay-on-default` 29552666 | Skipping on by default from 500 transistors (RB6) | **Merged** 23 Dec, 08:28. With `blocks` in, every large case held, up to 100,000 transistors: added error at most 2.5% of its limit (`run/replay-blocks2`) | Only this: that `main`'s own gate came back 14 of 14 green (`ci.sh show main`) |
-| 2 | `rest-step` 10cf3825 | Cheaper step control and publishing (RB7); the judges of replay now pin `bypass=none` on the plain side | Its line failed (0.74 to 0.80 of the time, more was asked), a small gain stays: whole runs 0.98 to 1.06x, same bytes | Its gate; merge after 1 |
-| 3 | `held-prices` 865a4a8a | New prices for held or exact factor (HF9) | **Line holds**: circuits that change run 1.16x (seen) and 1.28x (never seen) faster, slowest 0.994. Gate green | `docs/BENCH.md` section 38 still has a placeholder `@@PAIRS@@`: run or drop the pairs reading. One file in progress on `park/cc-factor` |
-| 4 | `trial` 7b9be0be | KR6: a run tries how many workers each region is worth | In its last logged runs every case holds: 1.000 to 1.002 of the better choice on average, worst 1.010 (allowed 1.01 and 1.03) | A merge there was once committed with conflict markers (c6b0c20b, mended after): full gate. Judge once with skipping on |
-| 5 | `analyses-noise` 5af0215f | Noise of BSIM3, SOI, power MOS, resistor within 0.04% of ngspice; BSIM4's missing channel noise at `tnoimod=1`; power MOS model corrected (NO3) | Pins VerA c77a6999. Gate was 13 of 14 and running | Gate; and time it: no whole run slower than 1.01 (logic_1k, logic_10k, digital_pll, a BSIM3 and an SOI deck). Say whether BSIM4's bits moved |
-| 6 | `setup` 23352015 | Set-up without work done for nobody, two workers | Gate green. On one core its line holds: `symbolic` 0.39 of the time on logic_10k, 0.46 on digital_pll, whole runs 0.92 and 0.96, same bytes, none slower (`research/setup/logs/home-1696d0ca.txt`) | Point 4 of its line (two real cores) is not reported; write the result into `research/setup/README.md` |
-| 7 | `thin` f3546a30 | The exact thin factor on several threads (SO9), supply current in blocks (SO10) | Gate green. Line: 1.6x on chain and post, 1.5x on ring, two real cores, one worker within 2% | The line has not been reported as read. Run `cores.py` / `thin-crew` on runners |
-| 8 | `analyses-gaps` 5b05bc0c | After noise: operating point's last two rungs (fc07673f), pole-zero past 200 unknowns (547f60c1), transient noise `tnoise` (67740759) | The three passed the suite together on a runner | `tnoise` must bar replay by name for the run it reads until compared with a refined run |
+| # | Branch | What it brings | State |
+|---|---|---|---|
+| 1 | `replay-on-default` | Skipping on by default from 500 transistors (RB6) | Merged |
+| | `nix-and-build` | One build for all, models compiled once, run-time test filter, the flake, the rules (ML11) | Merged |
+| 2 | `rest-step` | A step moves nothing it need not, one pull for the rows' charges (RB7) | Merged: 0.967 on one core, 0.943 on four, 28 lines less |
+| 5 | `analyses-noise` | Noise of BSIM3, SOI, power MOS, resistor (NO3) | Merged: nothing slower than 1.01 |
+| | `fewer-widths` with `audit-2` | Loads where gathers are microcode, two-byte indices (HF10); awake transistors dealt evenly (RB8); release builds 0.72 (ML12) | Merged: layouts 0.81, `logic_10k` 0.89 on one core |
+| 6 | `setup` | Set-up without work done for nobody (HF11) | Next to merge: 0.98 on one core, 0.94 on four, `logic_10k` 0.80 |
+| 7 | `thin` | The exact thin factor on several threads (SO9) | Rewritten at half the lines; 1.7 to 1.9x on two cores; 4 to 16 are being timed |
+| 3 | `held-prices` | Prices of a held or exact factor (HF9) | Being judged on this processor (512 KB of L2 a core) |
+| 4 | `trial` | How many workers a region is worth | A rule from the L3 groups (KR7) in place of 770 lines of trial (KR6): being judged |
+| 8 | `analyses-gaps` | Operating point's last rungs, large pole-zero, transient noise | Being cut down; `tnoise` must bar replay until compared with a refined run |
+| | `card-3070` | The first card run, on the RTX 3070: relative times, absolute bits | Running |
+| | `espice-solvers` | ESpice's solvers against ours on our matrices | Running |
 
 **In progress, not ready**
 
@@ -76,6 +85,21 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 ## 4. Where we stand in numbers
 
+**On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0,
+`research/vs-ngspice/logs/zen2`, medians of 3; `digital_pll_use` ran once):
+
+| Circuit | Transient, 1 core | 4 cores | Whole run, 1 core | 4 cores |
+|---|---|---|---|---|
+| `logic_10k` | 38x | **71x** | 33x | **50x** |
+| `digital_pll_use` (a layout as the chip uses it) | 15.7x | **33x** | 15.3x | 31x |
+| `digital_pll` | 11.7x | 19.7x | 10.9x | 16.2x |
+
+**What the first machine with real cores showed.** Four cores of one L3 group are the best team for the solve, the assembly and step control: two workers in two
+groups solve slower than one alone. Evaluation gains beyond a group. Past 4 cores whole runs gain little or lose, so what is left for layouts is, in this order: the
+held solve on several cores (1.8x on four), set-up (`setup`), step control. BSIM4's kernel is bound by its own chains of dependence (1.4 to 1.8 instructions a cycle, no cache misses), not by data.
+
+**Before that machine**, on GitHub's runners:
+
 **The core against ngspice** (fastest build, transient, geometric means; before `blocks`, which takes another 5 to 12% off layout runs). Table and logs: `research/vs-ngspice/FASTEST.md`.
 
 | Circuits | Without skipping, 1 core | 2 cores | With it (the default now), 1 core | 2 cores |
@@ -88,7 +112,7 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 **The research program (candidate A, `research/testbed/ideas/a-timed.cpp`), two cores each**: logic_10k 46 to 57x, tran_chain_10k 41 to 56x, ring_10k 13 to 17x, caravel 10 to 16x, digital_pll 10 to 15x, sram_10k 11 to 14x.
 
-**What this means.** On layouts the core is within about a fifth of candidate A (rough, not timed side by side), so porting more of A will not reach 50x there. That needs 8 to 16 cores or a card. On paper a card passes 50x on `digital_pll_use` (254 to 344 ms and 260 ms of start, against 25 to 37 s); nobody has run it. 16 cores are priced at 40 to 58 times ONE-thread ngspice: do not promise it.
+**What this meant then.** On layouts the core was within about a fifth of candidate A (rough, not timed side by side), so porting more of A will not reach 50x there. That needs 8 to 16 cores or a card. On paper a card passes 50x on `digital_pll_use` (254 to 344 ms and 260 ms of start, against 25 to 37 s); nobody has run it. 16 cores are priced at 40 to 58 times ONE-thread ngspice: do not promise it.
 
 **Where the time goes** (skipping, one core, rough): logic_10k evaluate 29%, set-up 20, solve 18; digital_pll solve 31, evaluate 25, assemble 12, set-up 8.
 
@@ -123,7 +147,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 ## 7. After the queue
 
-1. The second audit of the hot paths (section 3, `carry`).
+1. The audit goes on (`research/audit/`: `ab.py` for pairs, `hw.py` for what each function does to the processor): the held solve on four cores, an awake transistor's bookkeeping (some 90 ns beside the 145 of its kernel), huge pages (0.96 to 0.98 in a first look). Then `third` (section 3), perhaps 1.6 times fewer steps.
 2. mx-whole's factor on the pool's team in the core.
 3. The GPU path in the core: today only research programs and the PTX and HSACO images. Run 1 of `PRIORITY.md` first, once there is credit.
 4. 16 and 32 real cores, with credit.
@@ -132,52 +156,28 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 ## 8. Setting up the workspace
 
-The scripts expect these paths. The machine had 2 cores, 7 GB of memory and a disk that filled three times.
+NixOS: `nix develop` has every tool, `nix develop .#gpu` CUDA too; `nix develop -c spice-setup` once fills `spice-work/claude` beside the clone with ngspice, the
+testbed's transistor, every deck and layout (about an hour), and the scripts below. `nix develop -c spice-env <command>` runs a command where the scripts of `research/` expect to be
+(`/home/claude/work`, `/bin/bash`). `flake.nix` says the rest. Then `spice-env python3 research/audit/decks.py all` writes the timing decks.
 
-```sh
-mkdir -p /home/claude/work && cd /home/claude/work
-git clone https://github.com/OmarSiwy/spice_research circuit-core
-cd circuit-core && git remote rename origin github && cd ..
-git -C circuit-core worktree add ../handoff-files github/handoff-files
-cp -r handoff-files/build build && mkdir -p out && cp handoff-files/PLAN.md out/
-python3 -m pip install --break-system-packages ziglang==0.17.1
-git clone -b claude/straight-line-kernels https://github.com/Scouren/VerA vera-fork     # at c77a6999
-```
+- A branch to work on: `git worktree add spice-work/claude/work/cc-<name> -b <name> main`. All worktrees share one build cache.
+- The owner's coding standards: `AGENTS.md`; his skills are in the session's skill list.
 
-- A branch to work on: `git -C circuit-core worktree add ../cc-<name> -b <name> github/<name>`. Every branch of the old workspace is on GitHub under its own name (`held-red`'s local form as `held-red-local`).
-- ngspice, the test circuits and the testbed's data: `research/testbed/README.md` and `research/testbed/remote/setup.sh` build them from public sources, hashes in `cases.json`.
-- The owner's coding standards: `AGENTS.md` here; ESpice's `AGENTS.md` at 9578555. His skills folder was given to the old session; ask him if a new one lacks it.
-
-**Scripts** (`build/`, on branch `handoff-files`)
+**Scripts** (`build/`, on branch `handoff-files`; they live in `spice-work/claude/work/build`)
 
 | Script | Use |
 |---|---|
-| `ci.sh start \| show <branch>` | The whole gate on GitHub, 14 jobs. `start main` pushes main |
-| `remote.sh start \| show \| get` | Counts and research runs on GitHub's runners |
-| `program.sh start \| show \| get` | Release programs compiled on GitHub for this machine's processor (`host.cpu`: write it anew on another machine) |
-| `YES=1 KEEP=1 merge.sh <commit> "<message>"` | Merge into main; `KEEP=1` leaves conflicts open. Look at `git status` afterwards |
-| `rows.py`, `union.py` | Merge the ideas' tables; keep both sides of a text conflict |
-| `timed.sh <command>` | Anything whose result is a time. It ends with ALONE or DISTURBED; DISTURBED is void |
-| `count.sh`, `build.sh` | Any other long command; builds, one at a time |
-| `room.sh 20` | Frees disk to 20 GB |
 | `SHARED.md` | House rules every helper agent must read first |
-| `campaign/BRIEF.md`, `campaign/ROUND7.md` | How ideas are tested |
+| `merge.sh <branch> "<message>"` | The lead's one way into `main`: merges, checks, runs the gate, pushes |
+| `busy.sh <command>` | Every build, test or count: on all cores but those a timed run holds |
+| `timed.sh [all] <command>` | Every timing: on a group of 4 cores of one L3 (named in `$CPUS`), or on the whole machine while the builds stand still. DISTURBED is void |
+| `at.sh <commit> <name>` | The timing driver of a commit into `bin/<name>`, built apart from your edits |
+| `ci.sh`, `remote.sh`, `program.sh` | The gate and research runs on GitHub's machines, as before |
 
-Also on `handoff-files`: `PLAN.md`, the dated log of the whole project; the briefs each agent was given (`build/*.md`); `archive/`, raw notes and scripts of the research rounds that were never in this repository. Not on GitHub, because scripts make them again: compiled programs, test data, ngspice's tree.
+Also there: `PLAN.md`, the dated log up to 23 December; the older agents' briefs; `archive/`, raw notes of the research rounds.
 
-**Pushing.** `check/**` and `main` start the gate, `run/**` research runs, `program/**` builds; any other branch name starts nothing. Many branches in one push are refused by the proxy: push one at a time. Remote branches cannot be deleted from here.
+**Timing.** Pairs only, fresh copies of both programs every turn (the pages a file sits in move the time by up to 1.39x), one L3 group. The older logs come from Xeons and
+EPYCs: never compare a time across machines.
 
-**Helpers.** Nine agents worked at once: that used the limits up. Two or three are enough. The old agents' ids do not survive the session; give a new one `SHARED.md`, its row of section 3 and its branch. One worktree each, only the lead merges, pushes VerA and talks to the owner.
-
-| Role | Files it knows | Branches |
-|---|---|---|
-| Analyses | `src/analysis`, `src/small_signal`, `src/vera` | analyses-noise, analyses-gaps, park/cc-base |
-| Kernel | `src/device`, `src/plan/place.zig`, vs-ngspice | trial, fastest-2 |
-| Window and replay | `src/window`, `src/analysis/tran.zig`, `src/solver/nonlinear/budget.zig` | replay-on-default, rest-step |
-| Solver | `src/solver/linear/held`, `src/plan/holding.zig` | held-prices, park/cc-factor |
-| Combined | `src/solver/linear/sparse_lu`, a-timed | thin |
-| Machine | `src/device/assembly`, `src/run/topology.zig` | setup, park/cc-c-machine |
-| Matrix | `research/campaign/matrix` | pairs |
-| Paths | `research/campaign/third`, round7/a | third |
-| Forecast | `src/plan`, estimate | forecast-replay |
-| Card | `research/campaign/card`, round7/b | (run 1 ready) |
+**Helpers.** Five agents work at once here without standing in each other's way: `steps` (rows 3, 4), `solver` (6, 7), `analyses` (8), `card`, `espice`. Their ids do not survive the session; give a new one `SHARED.md`, its row
+and its branch. Only the lead merges, pushes `main` and VerA, and talks to the owner.
