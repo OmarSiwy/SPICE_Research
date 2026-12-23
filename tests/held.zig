@@ -81,9 +81,11 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
 
 /// `nodes` nodes in a line of resistors behind a pulse, each with a
 /// capacitor to ground, `chords` to nodes drawn at random, and one
-/// square-law transistor: few entries that fill in to a thick factor.
-fn tangle(gpa: Allocator, nodes: u32, chords: u32) !Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 1, .name_bytes = 8 * nodes, .voltage_sources = 1, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 1 });
+/// square-law transistor: few entries that fill in to a thick factor. With
+/// `currents` an ammeter behind the pulse, one between two nodes and a
+/// coil; or two ammeters across one pair of nodes, whose currents no equation tells apart.
+fn tangle(gpa: Allocator, nodes: u32, chords: u32, currents: enum { none, taken, looped }) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 2, .name_bytes = 8 * nodes, .voltage_sources = 3, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 2 });
     errdefer b.deinit();
     const ids = try gpa.alloc(core.circuit.NodeId, nodes);
     defer gpa.free(ids);
@@ -92,8 +94,13 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32) !Circuit {
     var name: [8]u8 = undefined;
     for (ids, 0..) |*id, index| id.* = b.node(std.fmt.bufPrint(&name, "n{d}", .{index}) catch unreachable);
     var prng: std.Random.DefaultPrng = .init(0x7a9);
+    const fed = if (currents == .taken) b.node("fed") else in;
+    if (currents == .taken) b.voltageSource(in, fed, 0);
+    if (currents != .none) b.voltageSource(ids[7], ids[90], 0);
+    if (currents == .looped) b.voltageSource(ids[7], ids[90], 0);
+    if (currents == .taken) (try device.card(&b, .lrs, .{}, 1)).instance(&b, .{ ids[20], ids[200] }, .{ .l = 1e-9, .rs = 0.5 });
     for (ids, 0..) |id, index| {
-        b.resistor(if (index == 0) in else ids[index - 1], id, 100);
+        b.resistor(if (index == 0) fed else ids[index - 1], id, 100);
         b.capacitor(id, core.circuit.ground, 1e-15);
         for (0..chords) |_| {
             const other = prng.random().uintLessThan(u32, nodes);
@@ -188,6 +195,29 @@ test "each lane of a supply sweep behind held factors has the bytes of its run a
     };
 }
 
+test "a coil and two ammeters leave a circuit its held factor, and two sources across one pair of nodes are named" {
+    // Oracle: the same run with sparse LU pinned, every current's column included, as in the first
+    // test; and by hand: the second of three sources' currents, or the third, which close a loop, is
+    // the unknown the report names, since no solver takes either out.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var circuit = try tangle(testing.allocator, 400, 3, .taken);
+    defer circuit.deinit();
+    const params: tran.Params = .{ .end = 40e-12, .print_step = 2e-12 };
+    const did = try expectSame(arena.allocator(), &circuit, params, .{}, 1e-5);
+    try testing.expectEqual(@as(u64, 0), did.fallbacks + did.chosen_exact);
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{params} };
+    const chosen = try solve(arena.allocator(), &circuit, &one_tran, parameters, .{}, .{}, 1);
+    try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
+    try testing.expectEqual(null, chosen.held_refused);
+    var looped = try tangle(testing.allocator, 400, 3, .looped);
+    defer looped.deinit();
+    const refused = try solve(arena.allocator(), &looped, &one_tran, parameters, .{ .linear = .held_factor }, .{}, 1);
+    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, refused.refusals[0].?);
+    const first = looped.voltage_sources.first_branch.index();
+    try testing.expect(refused.held_refused.?.index() == first + 1 or refused.held_refused.?.index() == first + 2);
+}
+
 test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a report replays" {
     // Oracle: `plan.holding`'s prices: 400 nodes with 3 random couplings each fill in to a
     // factor of over a million pairs, 250 us and more an iteration against some 70 for the held one;
@@ -195,7 +225,7 @@ test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a 
     // and with the reported choices as pins.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    var thick = try tangle(testing.allocator, 400, 3);
+    var thick = try tangle(testing.allocator, 400, 3, .none);
     defer thick.deinit();
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 40e-12, .print_step = 2e-12 }} };
     const chosen = try solve(arena.allocator(), &thick, &one_tran, parameters, .{}, .{}, 1);
@@ -218,8 +248,8 @@ test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a 
 test "a held factor pinned where there is none is refused by name, and reaches a transient alone" {
     // Oracle: the rules by hand. The reference contract holds exact choices only, so nothing
     // is built for the pin; a session that reads the whole matrix has every source's branch
-    // in it, whose row has no diagonal. The operating point of the same
-    // session keeps the exact factor, whatever the pin.
+    // in it, and those are taken out before a held solve as an ammeter's is. The operating point of
+    // the same session keeps the exact factor, whatever the pin.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 4, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
@@ -235,5 +265,7 @@ test "a held factor pinned where there is none is refused by name, and reaches a
     const beside_ac = [_]core.Query{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const whole = try solve(arena.allocator(), &chain, &beside_ac, parameters, pins, .{}, 1);
     try testing.expectEqual(null, whole.refusals[0]);
-    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, whole.refusals[1].?);
+    try testing.expectEqual(plan.Linear.held_factor, whole.plans[1].?.what.linear);
+    const alone = taken.results[1].data;
+    for (whole.results[1].data, alone) |value, want| try testing.expectApproxEqAbs(want, value, 1e-5 * 1.2);
 }

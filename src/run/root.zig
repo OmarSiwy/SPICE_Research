@@ -108,6 +108,9 @@ pub const Report = struct {
     /// ngspice warns of a small pivot; null for none. The matrix had digits
     /// all the same, or the query would have failed (DECISIONS K26).
     small_pivots: []?core.UnknownId,
+    /// The current that kept the session's transients from a held factor its matrix is
+    /// large enough for: it cannot be taken out of it (DECISIONS HF13). Null for none.
+    held_refused: ?core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -231,7 +234,7 @@ const Spine = struct {
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -356,7 +359,7 @@ const Spine = struct {
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
-                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
+                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
@@ -575,6 +578,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
+        .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),

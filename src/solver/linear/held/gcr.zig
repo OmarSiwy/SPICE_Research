@@ -8,7 +8,7 @@
 //!
 //! The stop is the next direction, which estimates the error unknown by
 //! unknown: it ends the solve, and is added, once it is under `share` of how
-//! far the update reaches, in those units and at least one. The published
+//! far the update reaches, in those units and at least one (`Stop.least`). The published
 //! point is Newton's last update, so that one has to be good; an update that
 //! reaches past three tests cannot be the last and stops at `loose` of the
 //! test itself. The whole loop runs in f32; the same code runs in f64 where f32 stagnates.
@@ -57,6 +57,8 @@ pub const Stop = struct {
     share: f64 = 1e-5,
     /// Against the test itself, where the update reaches past `reach_far` of them.
     loose: f64 = 1e-3,
+    /// The least an update is taken to reach, in tests.
+    least: f64 = 1,
 };
 
 /// How a run of directions ended.
@@ -202,7 +204,7 @@ pub fn Space(comptime T: type) type {
         pub fn solve(space: *Self, gpa: Allocator, pool: *exec.Pool, crew: *Crew, structure: *const Structure, sweeps: *const Layout, asked: Asked) Allocator.Error!Ending {
             assert(asked.limit >= 1 and asked.limit <= directions_max);
             assert(asked.system.rhs.len == space.n * asked.system.lanes and asked.system.iterate_at.len == space.n);
-            if (!asked.resumed) space.reach = 1;
+            if (!asked.resumed) space.reach = asked.stop.least;
             try space.grow(gpa, 0);
             var run: Run = .{ .space = space, .gpa = gpa, .structure = structure, .sweeps = sweeps, .asked = asked, .reach_before = space.reach, .crew = crew };
             if (crew.size == 1) run.work(0, 0) else pool.run(crew.size, &run, Run.work);
