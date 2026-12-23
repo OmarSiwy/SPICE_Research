@@ -49,6 +49,69 @@ inline __m256d along_rows(const double* f, const double* g, __m256d d) {
     return f ? _mm256_add_pd(_mm256_loadu_pd(f), sum) : sum;
 }
 
+// SparseLU's factor without its queue: what lies before the diagonal is a sorted list, and it is short.
+struct Thin {
+    int n = 0;
+    Ints step_of, lower_start, lower, upper_start, upper;
+    std::vector<float> lower_value, upper_value, inverse, w;
+    Vec work, pivots;
+    Ints mark, next, above;
+    bool factor(const Rows& rows, const double* values, const Ints& order, double cut) {
+        n = rows.n;
+        step_of.resize(n); inverse.resize(n); w.resize(n); work.resize(n); pivots.resize(n); mark.assign(n, -1); next.resize(n + 1); above.resize(n);
+        lower_start.resize(n + 1); upper_start.resize(n + 1);
+        for (int k = 0; k < n; k++) step_of[order[k]] = k;
+        const size_t room = 16 * (size_t)n + 4096;
+        if (lower.size() < room) { lower.resize(room); lower_value.resize(room); upper.resize(room); upper_value.resize(room); }
+        int nl = 0, nu = 0;
+        lower_start[0] = upper_start[0] = 0;
+        for (int i = 0; i < n; i++) {
+            int first = i, count = 0;                   // `i` ends the list
+            mark[i] = i; work[i] = 0;
+            const int u = order[i];
+            for (int p = rows.start[u]; p < rows.start[u + 1]; p++) {
+                const int j = step_of[rows.column[p]];
+                if (mark[j] == i) { work[j] += values[p]; continue; }
+                mark[j] = i; work[j] = values[p];
+                if (j > i) { above[count++] = j; continue; }
+                if (j < first) { next[j] = first; first = j; }
+                else { int k = first; while (next[k] < j) k = next[k]; next[j] = next[k]; next[k] = j; }
+            }
+            for (int k = first; k < i; k = next[k]) {
+                const double l = work[k] * pivots[k];
+                if (std::fabs(l) < cut) continue;
+                if (nl + 1 >= (int)lower.size()) { lower.resize(2 * nl + 64); lower_value.resize(2 * nl + 64); }
+                lower[nl] = k; lower_value[nl++] = float(l);
+                int at = k;
+                for (int p = upper_start[k]; p < upper_start[k + 1]; p++) {
+                    const int j = upper[p];
+                    const double v = l * upper_value[p];
+                    if (mark[j] == i) { work[j] -= v; continue; }
+                    mark[j] = i; work[j] = -v;
+                    if (j > i) { above[count++] = j; continue; }
+                    if (at > j) at = k;
+                    while (next[at] < j) at = next[at];
+                    next[j] = next[at]; next[at] = j; at = j;
+                }
+            }
+            const double pivot = work[i], least = cut * std::fabs(pivot);
+            double largest = std::fabs(pivot);
+            if (nu + count >= (int)upper.size()) { upper.resize(2 * nu + n + 64); upper_value.resize(2 * nu + n + 64); }
+            for (int k = 0; k < count; k++) { const double v = work[above[k]]; largest = std::max(largest, std::fabs(v)); if (std::fabs(v) >= least && v != 0) { upper[nu] = above[k]; upper_value[nu++] = float(v); } }
+            if (!std::isfinite(pivot) || !(std::fabs(pivot) > 1e-3 * largest)) return false;
+            pivots[i] = 1 / pivot; inverse[i] = float(1 / pivot);
+            lower_start[i + 1] = nl; upper_start[i + 1] = nu;
+        }
+        return true;
+    }
+    void solve(double* y) {
+        for (int i = 0; i < n; i++) w[step_of[i]] = float(y[i]);
+        for (int i = 0; i < n; i++) { float t = w[i]; for (int p = lower_start[i]; p < lower_start[i + 1]; p++) t -= lower_value[p] * w[lower[p]]; w[i] = t; }
+        for (int i = n - 1; i >= 0; i--) { float t = w[i]; for (int p = upper_start[i]; p < upper_start[i + 1]; p++) t -= upper_value[p] * w[upper[p]]; w[i] = t * inverse[i]; }
+        for (int i = 0; i < n; i++) y[i] = w[step_of[i]];
+    }
+};
+
 struct Own {
     Run& run;
     const Circuit& c;
@@ -488,7 +551,7 @@ struct Own {
         Rows m;
         Ints spot, diagonal, elimination;               // pattern slot -> entry of m
         size_t shaped = 0, factored = 0;                // rows that the shape, the factor are of; 0: none
-        SparseLU lu;
+        Thin lu;
     } sys, side;                                        // of the tick; of a net that catches up
     Vec a, b, dx, weight;
     void shape() {
