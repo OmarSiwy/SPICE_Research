@@ -22,6 +22,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### core-SO2 Minimum degree on two numberings, cheaper kept: TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). The same algorithm, ported from there; what differs is ours: the matching before it and a second numbering where the factor is thick, and theirs: the blocks. Neither order is the better one: 5.55 against 6.11 M pairs on `digital_pll`, 33.4 against 28.8 on `logic_10k`, equal on seven of twelve decks. *Why:* ties of equal degree, which the numbering breaks. In time ours takes 0.65 to 0.86 up to `sram_10k` (no search for blocks) and 1.09 to 1.13 on the three thick ones (the second numbering). KLU's whole analysis is faster than either, 2.1 ms on `logic_10k` against 4.2 and 3.8, and keeps no structure for its replay.
+
 - **What it is.** Run minimum degree on the given numbering and on the reversed breadth-first one, and keep the order with fewer pairs. Only where the factor has 64 pairs an entry or more.
 - **Reasoning.** After SO1 the mesh still cost 1.40x between its best and worst numbering because minimum degree breaks ties by number. The second run costs 1.8 ms on the mesh and is repaid by a few 1.4 ms refactors; chains never pay it.
 - **What it assumed.** One circuit that refactors tens of times. With a batch or a long transient the budget for ordering grows in proportion to the refactors, so more tries pay.
@@ -69,6 +71,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-C1a Supernode runs in the replay (C1 stage 1): TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). ESpice's own runs (`development`) against its columns: 1.86 to 2.45x on three thick factors, nothing under some 100 pairs a row. Our tiles are 1.10 to 1.25x ahead of them on the same matrices: a run reads L once for one target column, a tile once for four.
+
 - **What it is.** Apply a run of consecutive source columns of one supernode to one target column as a dense triangle and a dense rectangle, gathering the target once a run instead of once a pair.
 - **Reasoning.** ESpice measured its replay at 5% of a core's peak because each pair streams 12 bytes, of which 4 are an index. Runs remove the index stream. It is bitwise the column walk, because each row's subtractions keep step order. It pays only where a supernode is at least 16 steps wide: 0.86 to 0.91x on thin rings, where the staging costs more than it saves.
 - **What it assumed.** A 1.9 pairs a nanosecond baseline on an AVX2 laptop.
@@ -78,6 +82,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-C1b Register-blocked tiles (C1 stage 2): TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *A fault AVX-512 hid.* Where only some of a tile's columns name a step, the difference was selected and stored; LLVM makes that a masked store, which a Zen 2 runs in microcode. Now the product is masked, a zero is taken away, and the store is plain: 0.53 of the time on `logic_10k`, 0.75 on `digital_pll`, the same bits. The 16 registers of AVX2 hold the block of 8 rows by 4 columns.
+
 - **What it is.** Factor up to eight consecutive target columns together: each source value is read once for all of them, and a 16-row by 8-column block of the target stays in registers while the whole source run passes over it. A column that does not name a source is masked, never given a subtraction of zero, so the result is bitwise the column walk.
 - **Reasoning.** A pair costs 12 bytes in the column walk and about 1 byte in the tile, so the loop stops being memory bound. The audit counted 128 flops in 8.1 cycles for the kernel, 99% of the no-FMA peak. The whole factor reaches only 15 to 21% of it: a quarter of the mesh's pairs lie outside the rectangle (triangle 13%, tail rows 6%, the tile's own steps 6%) and L is divided one entry at a time.
 - **What it assumed.** AVX-512 with 32 registers. The example shows the same block losing to the plain walk when compiled for AVX2, so the block must come from the machine file.
@@ -86,6 +92,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Evidence.** [ESpice 04 C1](../sources/espice/04-levers-cpu.md#c1-supernode-panels-in-the-refactor-replay), [r5 audit-linear §2](../sources/r5/audit-linear/REPORT.md#2-verdicts), [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), BENCH 25.1 on branch `factor`. Code: `sparse_lu/tile.zig`, `examples/supernode_tile.c`.
 
 ### ES-N1 Dense tail factored right-looking on every core: OPEN: re-judge
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). ESpice's own version (lever `n1`) was at last timed: 14.4, 8.8, 6.8 and 6.3 ms on `logic_10k` at 2, 4, 8 and 16 cores, where its runs without it take 9.4, 7.6, 11.2 and 12.0. It is the one form there that gains from a second L3, and its subtrees (2.3 ms on four cores) and our chunks (1.9) are still far ahead. *Why:* right-looking tiles rewrite the whole tail for every panel, so each line of it crosses between cores once a panel; left-looking columns are written once. The open question, fronts of thousands on 16 cores, stands.
 
 **2026-12-22, campaign, both paths.** On a card: closed, priced: a layout's matrix is held, so a run factors it 3 to 13 times (with R1-Drung and without) at 0.17 s on one core for mgmt_protect (measured): 1 to 4% of the 55 s allowed is all that a factor on a card could save. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
@@ -138,3 +146,22 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **2026-12-22, on `main`.** Built for a lone circuit and for every lane of a batch, on one order and one body, bitwise equal at every width (DECISIONS SO5 to SO7). 9.0 to 9.6 us against 26, and 0.81 to 0.90x of the old batch at 64 lanes. Whole runs showed no gain above noise yet: evaluation still covers it.
 - **What would improve or reopen it.** Judge it against batches. With 64 matrices of one pattern the vector runs across matrices, no level trick is needed, and minimum degree's four times smaller factor wins back its place; 64-lane replay measured 79 + 34 us a lane at 10,994 unknowns against 88 us for S1, both limited by memory. Next: fuse the forward sweep into the wide replay and block it by steps for L2. Kill if S1 still wins per matrix at 16 lanes.
 - **Evidence.** [r5 solver S1](../sources/r5/solver/REPORT.md#s1-thin-factor-by-isomorphic-lanes-lanesh-thinc), [r5 check §2](../sources/r5/check/REPORT.md#2-solver-s1-and-s6), [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), [PLAN](../sources/lead/PLAN.md#step-4-the-linear-solver). Code: branch `factor` (6195a26): `sparse_lu/lanes.zig`, `independent_sets.zig`, DECISIONS SO5 and SO6; `examples/thin_factor_lanes.py`.
+
+### lin-thin-crew Thin factor shared by up to four workers (core SO9): TAKEN
+
+- **What it is.** The rows of r5-S1's lane plan lie in sets: set `u` is a stretch of the matrix of even work, and a row belongs to the lowest set of a binary tree over all it reads and all that reads it, found in one pass over L and U. The held factor's crew walks the sets up and down.
+- **Reasoning.** SO7 had shown that a row's bits depend on nothing but its own operations, so only the place of a row may follow the number of workers. The parts are stretches of the *matrix* because a worker assembled that stretch: with the elimination tree's own parts 1,986 rows of a chain changed hands, with stretches two.
+- **What it assumed.** That more workers help. They do not past one L3: with the first version one worker over two, four, eight and sixteen was 1.8, 2.7, 1.2 and 0.76 on `tran_chain_10k`.
+- **Lesson.** The first version kept a plan for every number of workers and chose by operations, which would have picked sixteen. One plan walked by any number needed half the code. And a reading is of its cores and its moment: `tran_chain_10k` over two workers read 1.74, 1.52 and 1.68 in three valid runs, its line being 1.6; the version beside it moved alike.
+- **Dead end on the way.** One worker of several reads the residual more slowly in the order of elimination, straight from the cores that wrote it, than it copies it in a row first; so only workers who share the rows read it in place.
+- **What would improve or reopen it.** The cap of four is one number, for hosts with a larger L3.
+- **Evidence.** [DECISIONS SO9](../../DECISIONS.md#the-linear-solver-plan-step-4), [log](../../../research/thin-crew/logs/zen2.txt). Code: `sparse_lu/lane_order.zig` (`setsOf`), `lane_crew.zig`; `tests/thin_crew.zig`.
+
+### lin-held-sum A held node's current summed in blocks of eight lanes (core SO10): DISCARDED
+
+- **What it is.** The current of an ideal source is its node's row times the step: 5,000 products on `tran_chain_10k`, each waiting for the subtraction before. Summed in eight lanes folded in one order, a lone circuit and a lane of a batch alike.
+- **Reasoning.** On a Xeon it was 5.3 us of a round of 46, and serial behind lin-thin-crew.
+- **What it assumed.** Under a third of the time. On a Ryzen 9 3950X it took 0.45 (1.7 us for 3.8): eight loads of the step are put together one by one, and that is most of what is left.
+- **Lesson.** Its line was committed first, so the miss closed it. It would have saved some 1% of a chain's run on four cores (estimated) and cost the claim that every row has the same bits as before.
+- **What would improve or reopen it.** A net that touches ten times the unknowns.
+- **Evidence.** [DECISIONS SO10](../../DECISIONS.md#the-linear-solver-plan-step-4), [log](../../../research/thin-crew/logs/zen2.txt).

@@ -17,6 +17,7 @@
 //!     - `pub fn settle(memory: *Memory) void`
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Alignment = std.mem.Alignment;
@@ -28,7 +29,7 @@ pub const Memory = struct {
     system: Allocator,
     io: std.Io,
     mutex: std.Io.Mutex = .init,
-    blocks: [blocks_max][]align(page) u8 = undefined,
+    blocks: [blocks_max][]align(huge_page) u8 = undefined,
     block_count: u32 = 0,
     /// The block pieces are cut from, and where in it the next one starts.
     current: u32 = 0,
@@ -65,7 +66,7 @@ pub const Memory = struct {
         const held = lengthOf(memory.blocks[0..memory.block_count]);
         const used = lengthOf(memory.blocks[0..memory.current]) + memory.end;
         assert(used <= held);
-        if (held > block_min and used < held / kept_max) memory.release();
+        if (held > huge_page and used < held / kept_max) memory.release();
         memory.current = 0;
         memory.end = 0;
         memory.freed = @splat(null);
@@ -81,7 +82,7 @@ pub const Memory = struct {
         memory.block_count = 0;
     }
 
-    fn lengthOf(blocks: []const []align(page) u8) usize {
+    fn lengthOf(blocks: []const []align(huge_page) u8) usize {
         var total: usize = 0;
         for (blocks) |block| total += block.len;
         return total;
@@ -123,8 +124,10 @@ pub const Memory = struct {
             memory.end = 0;
         }
         if (memory.block_count == blocks_max) return null;
-        const longest = @max(len, lengthOf(memory.blocks[0..memory.block_count]), block_min);
-        const block = memory.system.alignedAlloc(u8, .fromByteUnits(page), longest) catch return null;
+        const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
+        const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
+        // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
+        if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
@@ -155,10 +158,11 @@ pub const Memory = struct {
 
 /// Shortest piece: a cache line, so that no two workers' pieces share one.
 const piece_min = 64;
-/// How a block is aligned, and the most a request may ask for.
+/// The most alignment a request may ask for.
 const page = 4096;
-/// Shortest block; memory up to this long is never given back between runs.
-const block_min = 1 << 20;
+/// How a block is aligned, what it is a multiple of, and the shortest one, which is never given back between runs: the
+/// kernel maps so much at once, and a processor finds it by one entry of its table.
+const huge_page = 2 << 20;
 /// Longest piece: past any address space's reach.
 const piece_max = 1 << 47;
 const class_count = std.math.log2_int(usize, piece_max / piece_min) + 1;

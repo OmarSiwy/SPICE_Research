@@ -128,7 +128,7 @@ fn residualPosition(record: *const abi.Layout, index: usize) usize {
 }
 
 test "a BSIM4 inverter from its cards, at its operating point" {
-    // Oracle: ngspice 45.2 loading the same bsim4va.va through OSDI
+    // Oracle: ngspice 47 loading the same bsim4va.va through OSDI
     // (`fixtures/models.zon`, circuit `bsim4_inverter_060`), within its tolerance.
     const gpa = testing.allocator;
     var builder: Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 2, .batches = 2 });
@@ -160,7 +160,7 @@ test "a BSIM4 inverter from its cards, at its operating point" {
 }
 
 test "operating points of BSIM4 and PSP103 circuits match ngspice" {
-    // Oracles, per circuit (`fixtures/models.zon`): ngspice 45.2 loading the
+    // Oracles, per circuit (`fixtures/models.zon`): ngspice 47 loading the
     // same `.va` through OSDI, and for BSIM4 also ngspice's own C BSIM4 on the
     // deck's original card. Tolerances are the fixture's, from ngspice's
     // reltol 1e-10 and vntol 1e-13. The rung of the continuation ladder each
@@ -175,7 +175,7 @@ test "operating points of BSIM4 and PSP103 circuits match ngspice" {
 }
 
 test "a chain whose transistors share two cards matches the chain with a card per transistor" {
-    // Oracle: ngspice 45.2 through OSDI on the fixture's `bsim4_chain`, which
+    // Oracle: ngspice 47 through OSDI on the fixture's `bsim4_chain`, which
     // the fixture builds with one batch per transistor; here each card is
     // one batch of five instances, so only the batching differs.
     const gpa = testing.allocator;
@@ -613,7 +613,7 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
 }
 
 test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's within the fixture's tolerance" {
-    // Oracle: ngspice 45.2's own C BSIM4 on the round-4 card, the deck of
+    // Oracle: ngspice 47's own C BSIM4 on the round-4 card, the deck of
     // `fixtures/ngspice_ac.py`: the output phasor at 26 frequencies from
     // 1 MHz to 100 GHz, each within the fixture's relative tolerance of
     // its magnitude, and the operating point under it.

@@ -2413,6 +2413,21 @@ slower than that; the same bytes in every run; three lines of code. The two layo
 **four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
 0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
 
+**KR8. A transient of up to 8,000 transistors keeps to one last-level cache, and its helpers follow the caller from one to another.**
+KR7's scan says that the place is worth more than the count: four workers on one L3 take 0.79 of the time of sixteen, four that the system places 0.92, KR7's eight 0.91. KR7's first form
+kept the helpers where the caller had been when the pool was made, and the caller wandered off. Here the caller stays free. A pool, or a view of one, of no more workers than an L3 has cores looks every 64 runs where it is
+(one `getcpu`, 122 ns, so 2 ns a run); its helpers move themselves there at their next run. Two simulators on one L3 part when the system moves either caller, for only helpers are held.
+*Its line* (Ryzen 9 3950X, 16 workers allowed, no affinity set, undisturbed, against KR7): (1) at most 0.90 of the time over the 15 decks, no deck over 1.02; (2) two simulators started together, each no slower than two of today's;
+(3) on a host with one L3, and for a caller with an affinity of its own, nothing changes; (4) the same bytes; (5) about 90 lines in `src/`, and at 120 it stops. Beside it: what asking the kernel costs, and whether four or eight is then the count.
+*It holds* (0ef9e63a against f94d8910; `research/multicore/logs-zen2/follow.txt`): (1) the 15 decks 0.87, those to 2,000 transistors 0.74 to 0.88, the layouts 0.78 to 0.90, the four of 10,000 unchanged (0.99 to 1.00; a first reading had 1.00 to 1.02);
+(2) two together 0.65 to 0.74 of the time of two of today's, four together 0.49 to 0.60, `logic_10k` 0.99 to 1.01; (3) confined to processors 0 to 15, 1.00 on the mean of five; (4) the same bytes at 2, 4, 8 and 16 workers;
+(5) 105 lines, and 28 of tests: 133 if the stop at 120 counts those. With 2, 4 and 8 allowed 0.95, 0.90 and 0.88 on five decks. Four that follow reach what `taskset` gives, within 1%.
+*Four or eight?* Four that follow to 8,000 transistors. At 10,000 four gain 7 to 11% on `logic_10k` and `tran_chain_10k` and lose 3 to 5% on `ring_10k`, and at 30,000 and more they lose 7 to 40%: there KR7's eight stay, free.
+*After a small circuit* the first helpers stay on their L3 when the same pool runs a large one on eight. `logic_10k` after `logic_1k` takes 1.011 of its time alone (13 runs), and 1.034 when the caller is forced to another L3 in between: left so.
+Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
+*Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
+batch) and slower than KR7's eight at 30,000 (with sixteen evaluating it won one deck, `tran_chain_100k`, 0.94), I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
@@ -2439,6 +2454,10 @@ Fundamental supernodes only: relaxed ones would put explicit zeros into
 the exact factor. They are amalgamated for the inverted-block solve form
 instead (K16), where a dense block costs nothing in exactness it has not
 already given up.
+*Amended 23 December, the factor only:* a solve goes by columns whatever the
+supernodes. With one right-hand side a block reuses nothing but an index, and
+its copying cost 7 to 24% on five middling factors (`research/espice/`); on the
+thick ones columns lose 3 to 12% of a solve that is a twelfth of the factor at most.
 
 **K13. A batch's first factors replay on trial on the symbolic step's own structure.**
 K10 left the planes' first structure to the first lane's fresh factor.
@@ -2523,7 +2542,7 @@ topological order to minimise the count; not built. As it stands the form
 pays on the host only through its reciprocal multiply, not its depth.
 
 **K18. Single precision: the replay bodies are generic over the float; no f32 factor runs in the spine yet.**
-`refactorSupernodes` and `solveSupernodes` compile for `Lanes(f32, W)` on
+`refactorSupernodes` and `solveLanes` compile for `Lanes(f32, W)` on
 f32 planes (the bit tricks of the estimates take the float's width); the
 factor is the double one within 2^-12 on the tests' matrices and its
 width-1 instantiation is its oracle. Only a preconditioner may hold it
@@ -3562,13 +3581,16 @@ Between the thin factors, which go in lanes, and the thick ones, which are
 held, lie circuits whose exact factor nobody shared: on four workers a
 quarter of `sram_10k`'s run before HF9. The plan's units are cut into chunks of at least
 2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
-a run of steps, waits for the chunk that finishes it. Its work and tile planes
+a run of steps, waits for the chunk that finishes it, 16 steps of the run at a
+time: in a dense trunk the run is every step before the tile, and waiting for all
+of it left `logic_10k` at 2.97 ms on four workers where it now takes 1.87. Its work and tile planes
 are its own; L, U and the pivots are written by the step's one worker, so the
 bits are one worker's. Two chunks can meet on one line of a plane at the border
 between them, once a factor.
 *Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
-pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
-four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+pipelined tail. Its `main` takes 1.10 to 2.8 times ours on four workers, its `development`, which
+subtracts whole runs, 1.10 to 1.4 times on four decks and 0.78 on `caravel_clocking`; its
+columns by ticket 1.2 to 4 times. Subtrees alone: 64 to 85% of the work is a trunk they all wait for.
 *What it is worth:* where the exact factor must stand (a contract without tolerance, an unknown that is no node, an operating point) whole
 runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
 *Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
@@ -3845,6 +3867,19 @@ of the steps could be enough there (at best; `logic_10k` and the short layouts 0
 whole runs of `digital_pll_use` and `caravel_clocking_use` at most 0.80 of `main`'s, on one core and on four; rms and worst error against the fine
 reference no greater than that of ngspice's own steps, on every case; with `grid` left alone the same bytes and no time lost. 300 lines in `src/` is a stop.
 (3) A circuit with an inductor keeps ngspice's steps and the report says so: the rule feeds a lossless oscillation, 1.0010 a period at 40 steps.
+
+**SC13. The last two steps before a corner are equal, and the oracle is ngspice 47.** (23 December 2026, the lead's decision; found by the `rivals` helper.)
+ngspice takes half of what is left before a breakpoint, since release 46, where a whole step would leave less than nine tenths of itself: an edge of 20 ps goes 1 2 4 6.5 6.5 for 1 2 4 8 5. `events.breakpoints.clip` does the same on every grid
+whose steps the error chooses: ngspice's, B5's, the window's. On a fixed grid the steps are the user's and stay (`LastTwo.proposed`): the periodic suite, which extrapolates from 400 and 800 equal steps, fell when they did not.
+*What it gives* (`research/vs-ngspice/logs/release-47/decks.txt`, one run each against the fine tables): 0.70 of the rms error on the geometric mean of 19 decks, 0.45 on `ring_100` and `ring_10k`, none worse; as many points within one, but for `logic_100` and `logic_1k` (3 and 6 more) and `logic_10k` (102 to 106).
+*What it costs* (`cost.txt`, pairs, Zen 2): 1.003 of the time on one worker and 1.001 on four over 15 decks; `logic_10k` 1.04, for its points.
+*Against 47.* "ngspice's steps" (SC12) means the current release, so the oracle and every fixture moved from 45.2 to 47, no tolerance changed. In ngspice's mode 14 of the 17 generated decks have 47's points, rejections and iterations, with times to 1e-22 s and volts to between 1e-14 and 8e-7; `logic_1k` and `sram_10k` have its points and one iteration more, and volts to 2e-6.
+`ring_1k`'s rms, 0.452 mV for 0.352, is not its steps: they are the same to the bit, 508 iterations in both, and in ngspice's mode the volts agree to 1.3e-10. It is the published point (SC7, RB3), Newton's last update taken. With smaller errors of the steps that point shows: 0.103 for 0.095 on `tran_chain_1k`, 0.478 for 0.495 on `ring_10k`, equal elsewhere.
+*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too).
+*What else 47 changed, and moves results.* (1) Newton goes on until every device's own current has settled (0638aaa16, new in 47). With BSIM4 it asked for nothing on the decks tried; on the MOS level 1 chain it takes 942 iterations for our 938 and one step is 0.07 ps shorter, so that deck's points are a known gap (`settled_device_currents`).
+(2) **BSIM4 is wrong under stress in 47** (the change came with 46): with `ku0` set and `sa`, `sb` given the drain current is 17.1 uA for 27.9 in 45.2 and in the head since 51741af74 (`stress.txt`). No card of ours has `ku0`; no such circuit may be judged by 47. (3) By its source, not run: `SFFM` takes FC and FM in the other order, and a pulse of width 0 is one.
+(4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
+*On a card* nothing: which step is taken is the host's.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
@@ -4271,7 +4306,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest, 1 MiB, always stays.
+in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
@@ -4280,6 +4315,35 @@ in the middle of a caller's own work.
 found two old faults: the spine's rows were allocated one by one with nothing
 to free the first when a later one was refused, and the technique's set-up
 kept a plane when the next was refused. Both now live in an arena.
+
+**KM5. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
+`vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
+*Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
+with huge pages asked for, 93.1 and 214.8 with nothing given back.
+*The line* (the lead's), fresh copies of the programs, same bytes, a caller's own allocator as it was:
+1. `tran_chain_10k` at most 0.86 of main's time on four workers;
+2. whole runs over the deck set at most 0.98 of main's time on one worker, or at most 0.97 on four;
+3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
+4. the misses of the data TLB counted before and after, so that it is known why;
+5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
+*Read* (`research/memory/logs/zen2.txt`; same bytes in every pair):
+
+| Against main f94d8910 | 4 workers | 1 worker | `tran_chain_10k` on 4 |
+|---|---|---|---|
+| kept memory alone (4 circuits, 2) | 0.971 | 0.973 | 0.950 |
+| and huge pages (the same) | 0.947 | 0.957 | 0.926 |
+| and long pieces staggered in a page (the same) | 0.942 | 0.954 | 0.913 |
+| huge pages, 11 circuits; 4 layouts | 0.948; 0.971 | 0.960; 0.969 | 0.931 |
+
+1. **Missed:** 0.926 on `tran_chain_10k` where 0.86 was asked. glibc's own huge pages, which gave 0.82 on an older main, gave 0.903 on this one.
+2. Holds, and no circuit of the fifteen is slower on one worker or on four; 0.955 on eight and 0.961 on sixteen (four circuits).
+3. Holds: `tran_chain_1k` 0.992 of main before `thin` (with the stagger), 23 page faults in a repeated run where main had 393.
+4. On `tran_chain_10k`, a repeated run on four workers: 4.96 million misses of the first data TLB become 0.63, those that walk the page table 726,000 become 30,000.
+   A first run faults 3,229 times for 10,625. The misses of the first cache stay as they were, 153 million.
+5. The stagger is out: beside huge pages alone it gave 1.012 and 0.988.
+
+*The price:* memory. A piece is a power of two and a page is 2 MiB, so a run holds more: `tran_chain_10k` 73 MB for 43, `logic_10k` 85 for 53, `digital_pll_use` 179 for 91.
+A caller's own allocator works as before. `vs-driver` and `circuit-core` are callers like any other.
 
 ## The assembly (round 5, plan step 2)
 
@@ -4522,9 +4586,17 @@ the rows of a part that others read lie at its end.
 *Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
-clock at 2, 8 or 16 units); waiters that never yield (2% at best).
+clock at 2, 8 or 16 units); waiters that never yield (2% at best); slices cut by their
+measured prices, padding included (0.998 of a run on four workers over six circuits, `mx-slices-cheapest`).
 *Prices:* a direction is priced by the entries of L (HF5), whatever form its
 sweeps have; what one costs since then is in HF9.
+*Not taken: the top shared by every worker* (branch `held-cores`, 1fc50e3a). Counted with a cycle counter in every worker (Ryzen 9 3950X, four workers,
+`digital_pll`): of the 19 us a direction takes, one worker spends 5.4 on the nodes above the parts while the others wait 4.5 to 6.5. The top alone holds
+21,000 entries, a worker's own parts about 22,000. Its three products have every row independent, so each worker took a stretch of whole cache lines, with a
+barrier after each. The bits stay. A direction is 4% shorter on `digital_pll` and 9% on `logic_10k`; the top takes 2.4 us where it took 3.1, for the
+three barriers cost 0.8. Whole runs on four workers: 0.990, 0.986 (`caravel_clocking`), 0.994 and 1.002 (`sram_10k`), 21 pairs each: 0.993, under the 1% that adds code.
+*What is left there on four:* the parts' sweeps, 6.0 us a direction where one worker's time over four is 3.9; about 2 of waiting at the two
+meetings, most of it for the worker with the most to do and not for the meeting; and lines from the other cores.
 
 **HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
 The sweeps were laid out for the workers there were when a factor was made, and a

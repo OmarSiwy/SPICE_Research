@@ -8,7 +8,7 @@
     python3 cases.py check           the stored decks and references against cases.json
 
 A transient case leaves in $TESTBED_DATA/cases: `<case>.txt` (what the testbed reads), `<case>.ngspice` (stock ngspice
-45.2 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at its most accurate, taken to a
+47 at its defaults, every node: the start and the grid to match), `<case>.fine` (ngspice at its most accurate, taken to a
 step of zero: the judge of every error; fine.py says how, and how sure it is stands in cases.json). An operating point leaves `<case>.op`, a sweep `<case>.ngspice`. The counts
 ngspice reports and the hash of every file go into cases.json, which is in the repository.
 
