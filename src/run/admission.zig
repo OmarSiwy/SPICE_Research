@@ -92,7 +92,8 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
-    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class())) {
+    // N2 may tear a mesh out of the whole matrix; a session whose transient may hold a factor has the better of it without.
+    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class()) and !mayHold(circuit, overrides, contract, queries)) {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         if (blocks.count() != 0) return .mesh_may_tear;

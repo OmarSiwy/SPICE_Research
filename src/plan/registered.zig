@@ -137,9 +137,11 @@ pub const Contract = struct {
     /// test; decision RM6), and so is the step machine (`tests/step_machine.zig`:
     /// its error against the closed forms and fewer steps than the incumbent
     /// at matched accuracy, T10, T11; `tests/digital.zig`: the counter's
-    /// crossings; decision OR5); every other item is empty until its builder
+    /// crossings; decision OR5), and so is the held factor (`tests/held.zig`,
+    /// `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md
+    /// section 33: the testbed's counts and added error); every other item is empty until its builder
     /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine }),
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine, .held_factor }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
