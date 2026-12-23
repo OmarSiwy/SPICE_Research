@@ -116,7 +116,7 @@ the wrong border: it is the machine that decides. No layout ran on the 7763 and 
 and machine are not told apart there.
 
 **The most a partition could give.** With *same*, two workers do the layouts' assembly 1.89 to 1.99 times as fast as one on the Xeon.
-In whole runs there it takes 72 to 79 ms on two workers, 1.32 to 1.39x. At *same*'s ratio it would take some 21 to 25 ms less, of runs of
+In whole runs there it takes 72 to 79 ms on two workers, 1.32 to 1.39x. At *same*'s ratio it would take some 21 to 23 ms less, of runs of
 531 to 567 ms: **4% of a run at most**, 5% with replay. On the EPYC under 1% on `digital_pll`. That is the assembly alone; what the held
 solve would gain was not tested. It has the same symptom, more of the run, and the same split by machine: 1.11 to 1.13x on the Xeon, 1.38 to 1.48x on the EPYC.
 
@@ -128,7 +128,7 @@ solve would gain was not tested. It has the same symptom, more of the run, and t
 | Xeon 8573C | 1.47; 1.52 | 1.46; 1.51 | fails |
 | Xeon 6975P-C, two jobs | 1.36, 1.39; 1.40, 1.42 | 1.32, 1.36; 1.39, 1.41 | fails |
 
-**What else holds the assembly.** Not long rows: the dearest chunk costs 1.1 to 2 times the mean a unit of work, and there are 25 to 28 of
+**What else holds the assembly.** Not long rows: the dearest chunk costs 1.1 to 1.8 times the mean a unit of work, and there are 25 to 28 of
 them. The split leaves the longer share 2 to 12% over the mean. Two whole assemblies at once cost each worker 7 to 10% on the
 Xeon and nothing on the EPYC: clock, L3 or memory, not told apart. The runs lie below even *other* on the Xeon (1.39 against 1.54), and the assembly takes
 a fifth longer there than here, on one worker too: other parts of an iteration push its data out of the near caches.
