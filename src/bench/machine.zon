@@ -31,10 +31,15 @@
         // One thread, 256 MiB arrays, the faster of copy and triad (research/bottlenecks/stream).
         .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
         .factor = .{
-            // One lane, one thread, the thick SRAM array's 147M pairs by supernode
-            // runs (docs/BENCH.md section 15.3: 0.434; the column walk 0.662, the
-            // 32 to 316 meshes of section 8 0.74 to 0.89).
-            .nanoseconds_per_pair = .{ .value = 0.434, .evidence = .measured },
+            // An exact factor's price (DECISIONS KR4): fitted to every other one of
+            // 60 factors of whole runs, one lane, one thread, the machine alone,
+            // 2026-12-22 and 23, the least of each one's turns.
+            .nanoseconds_per_entry = .{ .value = 4.81, .evidence = .measured },
+            .nanoseconds_per_pair = .{ .value = 0.107, .evidence = .measured },
+            .nanoseconds_per_lane_operation = .{ .value = 0.609, .evidence = .measured },
+            .nanoseconds_per_lane_unknown = .{ .value = 5.23, .evidence = .measured },
+            // Both solves of one right-hand side, `zig build calibrate`, the median of nine turns.
+            .nanoseconds_per_solve_entry = .{ .value = 1.18, .evidence = .measured },
             // Width 4 against 1: 3.8x on the 64-lane transient sweep; width 8 adds
             // nothing there and 1.2 to 1.3x on 101 and 1,024 lanes (logs/width_*).
             .width = .{ .value = .w4, .evidence = .measured },

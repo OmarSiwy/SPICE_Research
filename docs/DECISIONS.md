@@ -2292,6 +2292,73 @@ unmeasured" would take a caller's cores away for want of a calibration. A
 batch that runs beside others has one worker, as before. The bytes do not
 change (`tests/spine.zig`). The reference runs of a calibration pin their count.
 
+**KR4. A factor's price has a term for its entries and one for its pairs (request 49).** (The line below was committed before the runs it judges.)
+One price a pair cannot serve both ends. Real factors took 0.9 to 2.5 ns a
+pair on the cases of 1,000 transistors, whose columns are short, and 0.16 to
+0.23 on `logic_10k`; the file said 0.43. A second row for fronts of 256 and
+more, tried first (branch `planner-prices`), reached 9% of `logic_10k`'s pairs
+and left it at 0.37: taken out. Now a factor costs so much for each entry (or
+column) it visits and so much for each pair, both from counts the symbolic
+step has, and one made in lanes so much an operation of its plan and an
+unknown.
+*The runs.* The factor region of whole one-thread runs, a call, with the
+probe in, the machine alone, the cases interleaved over the turns; the least
+turn of each case (this clock has two speeds). The transistor cases and
+meshes of `compare.py`, each under minimum degree and under nested
+dissection by a pin, and in lanes where the planner takes them.
+*Fit and check.* A case and ordering is one point. In the order of their
+names every other point is fitted, the first one included, and the rest are
+never looked at before the form and the prices are committed. Whether the
+first term counts entries or columns is chosen on the fitted half.
+*The line.*
+- Every point of the other half is told within 1.3 times what it took, either way.
+- The prices calibrated on generated matrices (`zig build calibrate`), which
+  is what any other host has, hold the same line on the same half.
+- The choice between a held and an exact factor (`plan/holding.zig`, branch
+  `held`), made with these prices in place of its own, is the same on every
+  case of the testbed, or shown to be the faster one. To be judged when that
+  branch is in main; until then it keeps its constants.
+A point that misses is written down with its cause, and the request stays open.
+*Fixed on the fitted half, before the other was opened* (30 of 60 points: 20
+column by column, 10 on lane plans). Entries and pairs: 4.81 ns and 0.107 ns,
+told over taken 0.80 to 1.24. Columns in place of entries miss by up to 2.4,
+supernodes by 2.9, and all three together give columns nothing. On a lane plan
+0.609 ns an operation and 5.23 an unknown, 0.81 to 1.24; operations alone miss
+by 2.7. The prices are those whose largest miss is least, since the line is
+about the largest. Calibrated on generated matrices: the grid of side 64 under
+both orders and the clique of 512 for the columns, a path and two small grids
+for the lanes, each timed after a write of 2 MiB, this processor's second-level
+cache, because a run factors after an evaluation has emptied it. The least of
+nine turns: 4.44 and 0.113, 0.76 to 1.26 on the fitted half; 0.587 and 3.93,
+0.72 to 1.17. The clock here has two speeds, 1.4 apart, and one turn alone
+misses by 1.3 to 2.1.
+*The other half, opened after that commit (484572a0): 28 of its 30 points
+hold, one misses, one is out of the line's reach.*
+
+| Told over taken | Fitted prices | Calibrated, the least of nine turns |
+|---|---|---|
+| Column by column, 20 points | 0.83 to 1.19, all hold | 0.77 to 1.13, all hold, the worst 1.298 |
+| of them `logic_10k`, nested dissection | 0.92 (the old price: about 2) | 0.92 |
+| On lane plans, 9 points | 0.72 to 1.23, `tran_chain_100` misses | 0.62 to 1.16, `tran_chain_100` and `sampler_100` miss |
+
+- *The miss.* A factor of some fifty unknowns takes 0.1 to 0.2 us more than
+  its counts say, a call and its clock; the four smallest circuits are all
+  told short by that. A third term would carry it. Not built: over a whole
+  transient it is a tenth of a millisecond.
+- *Out of reach.* `logic_10k` pinned to a lane plan is told 0.36: 30 million
+  operations, whose tape is far past every cache. The line covers lane plans
+  where the planner takes them, and there it never does. It was in the set by
+  my mistake and is shown because it was opened.
+- *Held or exact* (36 transients of the testbed, `digital_pll` and
+  `caravel_clocking` among them): with these prices in place of
+  `holding.zig`'s the choice is the same on every one, held on `logic_10k`,
+  `mesh_600` and the two layouts. So `holding.zig` keeps its constants, in
+  the same form (`FactorPrice`): they decide the bits of an answer and must
+  be one set on every host.
+- *One calibration here is not enough.* The second column is the least of
+  nine; the tool makes one. On a host whose clock moves, take the least of
+  several; on a steady one the question does not arise. No other host was tried.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**

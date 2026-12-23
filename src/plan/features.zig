@@ -165,6 +165,8 @@ pub const Features = struct {
     rows_in_lanes: bool = false,
     /// The lane plan's operations of one factor and solve, where there is one.
     lane_operations: u64 = 0,
+    /// Whether the plan's order makes the factor on that plan (`factoring.pricedUnder`).
+    factor_in_lanes: bool = false,
     /// The entries both sweeps of a held factor read, once a trial made one
     /// (`run.admission.heldEntries`); null where this matrix takes none.
     held_entries: ?u64 = null,
