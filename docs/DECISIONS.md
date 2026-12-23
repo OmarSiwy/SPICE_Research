@@ -4231,17 +4231,6 @@ every length a growing list passed through and moves all of it to a new
 block at the first reset; a pool inside `run.run`, which would outlive the
 call with no owner.
 
-**KM2. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
-`vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
-*Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
-with huge pages asked for, 93.1 and 214.8 with nothing given back.
-*The line* (the lead's), fresh copies of the programs, same bytes, a caller's own allocator as it was:
-1. `tran_chain_10k` at most 0.86 of main's time on four workers;
-2. whole runs over the deck set at least 0.98 on one worker or 0.97 on four, or better;
-3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
-4. the misses of the data TLB counted before and after, so that it is known why;
-5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
-
 **KM2. A piece is a power of two long, from 64 bytes, and starts on a page from 4 KiB on.**
 A freed piece then serves any later request of its class, and a list that
 doubles grows in place up to its class. The cost is address space, at most
@@ -4253,6 +4242,17 @@ All of them, and the next run asks for what it needs: a rule with one number
 in place of one that picks blocks. The smallest, 1 MiB, always stays.
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
+
+**KM4. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
+`vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
+*Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
+with huge pages asked for, 93.1 and 214.8 with nothing given back.
+*The line* (the lead's), fresh copies of the programs, same bytes, a caller's own allocator as it was:
+1. `tran_chain_10k` at most 0.86 of main's time on four workers;
+2. whole runs over the deck set at most 0.98 of main's time on one worker, or at most 0.97 on four;
+3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
+4. the misses of the data TLB counted before and after, so that it is known why;
+5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
 
 **KM4. A run that fails keeps nothing.**
 `settle` asserts it, and a test refuses every request of a run in turn. That
