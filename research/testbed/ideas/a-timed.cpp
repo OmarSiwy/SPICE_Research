@@ -56,9 +56,18 @@ const int W = 8;
 // Terminals: drain, gate, bulk, each against the source; the source's row and column are minus the sums of the others.
 struct alignas(64) Asked { double at[3][W]; float weight[3][W], travelled[3][W]; int node[4][W]; };     // node: d, g, b, s
 struct alignas(64) Cells { double f[3][W], q[3][W]; float g[9][W], c[9][W]; };                         // f, q: at zero volts of the line
-// What a round pulls: a device's 4 x 4 of the matrix, the currents into its four nodes, their charges (d g b s).
+// What a round pulls of a device: its 4 x 4 of the matrix (d g b s).
 struct alignas(64) Stamp { float m[16][W]; };
-struct alignas(64) Flow { double into[4][W]; };
+
+// Eight devices side by side, written as vectors: left to the compiler, the short loops stayed scalar.
+typedef double D8 __attribute__((vector_size(64), may_alias));
+typedef float F8 __attribute__((vector_size(32), may_alias));
+typedef int I8 __attribute__((vector_size(32), may_alias));
+inline D8 at_nodes(const double* x, const int* n) { return D8{x[n[0]], x[n[1]], x[n[2]], x[n[3]], x[n[4]], x[n[5]], x[n[6]], x[n[7]]}; }
+inline F8 narrow(D8 v) { return __builtin_convertvector(v, F8); }
+inline D8 wide(F8 v) { return __builtin_convertvector(v, D8); }
+inline F8 size_of(F8 v) { return (F8)((I8)v & 0x7fffffff); }
+inline F8 larger(F8 a, F8 b) { return a > b ? a : b; }
 
 // Held or exact? First from counts, before the first step: what an iteration costs either way, in us on one thread.
 //   exact   products x 0.25 ns (tiles) + 2 entries x 1.4 ns; vector operations x 0.8 ns + unknowns x 9 ns (lanes)
@@ -118,7 +127,7 @@ struct Program {
     std::vector<Wire> wires, capacitors;        // by part
     Ints wire_from, capacitor_from;
     size_t wire_at = 0, capacitor_at = 0, capacitor_site = 0;   // where they begin in `flow`; in the sites
-    // The matrix, then behind `entries` the rows of the source nodes, by column.
+    // The matrix, then behind `entries` the rows of the source nodes, by column, then a zero.
     int entries = 0;
     Ints source_row, source_column, extra_from; // source, unknown's place; by part
     Lines<double> A, wire_g, wire_c;            // wire_g, wire_c: the wires' own part of a slot, the same all run
@@ -177,7 +186,7 @@ struct Program {
         for (Past_& q : past) { q.h = first.h; q.x = x; q.I.assign(N, 0); q.current.assign(charge.size(), 0); q.charge = charge; q.Q.assign(N, 0); }
         team.run([&](int t) { sum_charges(x, t); });
         for (Past_& q : past) { q.charge = charge; q.Q = node_charge; }
-        linear.analyse(rows);
+        linear.analyse(rows, A.size() - 1);
         linear.device_free = [this](double a_, Vec& held, int t) { device_free(a_, held, t); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
         bool l = false;
@@ -320,7 +329,7 @@ struct Program {
             return int(std::lower_bound(rows.column.begin() + rows.start[i], rows.column.begin() + rows.start[i + 1], k) - rows.column.begin());
         };
         const int slots = entries + source_row.size();
-        A.assign(slots, 0); wire_g.assign(slots, 0); wire_c.assign(slots, 0);
+        A.assign(slots + 1, 0); wire_g.assign(slots, 0); wire_c.assign(slots, 0);
         for (const auto* list : {&wires, &capacitors}) for (const Wire& w : *list) for (auto [i, k, v] : {std::tuple<int, int, double>{w.a, w.a, w.value}, {w.a, w.b, -w.value}, {w.b, w.a, -w.value}, {w.b, w.b, w.value}})
             if (const int s = slot(i, k); s >= 0) (list == &wires ? wire_g : wire_c)[s] += v;
         std::vector<Ints> terms(slots), into(N);
@@ -347,6 +356,7 @@ struct Program {
             lists.clear();
             for (int k : nodes) lists.push_back(into[k]);
             pulled[p].nodes.build(nodes, lists);
+            pulled[p].matrix.loads = pulled[p].nodes.loads = run.option("loads", 0);
             // A source's sum is made by part, from the part's own devices and wires.
             pulled[p].sources.resize(sources);
             for (int s = 0; s < sources; s++) for (int term : into[U + 1 + s]) if (stage_part(term) == p) pulled[p].sources[s].push_back(term);
@@ -473,22 +483,26 @@ struct Program {
         const float volt = run.tolerance.volt;
         for (int b_ = block_from[part_]; b_ < block_from[part_ + 1]; b_++) {
             const Asked& a = asked[b_];
-            double d[3][W];
-            for (int l = 0; l < W; l++) { const double s = x[a.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = x[a.node[k][l]] - s; }
-            // Moves in f32, and one 32-bit word a lane, so that eight devices go through together.
-            float m0[W], m1[W], m2[W], most[W];
-            int awake[W], any = 0;
-            for (int l = 0; l < W; l++) { m0[l] = std::fabs(float(d[0][l] - a.at[0][l])); m1[l] = std::fabs(float(d[1][l] - a.at[1][l])); m2[l] = std::fabs(float(d[2][l] - a.at[2][l])); }
-            for (int l = 0; l < W; l++) { const float two = m1[l] > m2[l] ? m1[l] : m2[l]; most[l] = m0[l] > two ? m0[l] : two; }
-            for (int l = 0; l < W; l++) awake[l] = (d[0][l] >= 0) != (a.at[0][l] >= 0);
-            if (replay) { for (int l = 0; l < W; l++) awake[l] |= (replay == 2) | !(most[l] <= volt); }
-            else for (int l = 0; l < W; l++) {
-                const float f0 = m0[l] > volt ? 1.f : 0.f, f1 = m1[l] > volt ? 1.f : 0.f, f2 = m2[l] > volt ? 1.f : 0.f;
-                const float used = f0 * a.weight[0][l] * m0[l] + f1 * a.weight[1][l] * m1[l] + f2 * a.weight[2][l] * m2[l];
-                const float t0 = f0 * (a.travelled[0][l] + most[l]), t1 = f1 * (a.travelled[1][l] + most[l]), t2 = f2 * (a.travelled[2][l] + most[l]);
-                awake[l] |= (t0 > cap) | (t1 > cap) | (t2 > cap) | !(most[l] <= cap) | !(used * most[l] <= 1);
+            const D8 source = at_nodes(x.data(), a.node[3]);
+            F8 move[3], most{};                                 // moves in f32
+            I8 awake{};
+            for (int k = 0; k < 3; k++) {
+                const D8 d = at_nodes(x.data(), a.node[k]) - source, was = *(const D8*)a.at[k];
+                move[k] = size_of(narrow(d - was));
+                most = larger(most, move[k]);
+                if (k == 0) awake = __builtin_convertvector((d >= 0) != (was >= 0), I8);
             }
-            for (int l = 0; l < W; l++) any |= awake[l];
+            if (replay) awake |= replay == 2 ? I8{} - 1 : ~(most <= volt);
+            else {
+                F8 used{};
+                for (int k = 0; k < 3; k++) {
+                    const I8 far = move[k] > volt;
+                    used += (F8)(far & (I8)(*(const F8*)a.weight[k] * move[k]));
+                    awake |= far & (*(const F8*)a.travelled[k] + most > cap);
+                }
+                awake |= ~(most <= cap) | ~(used * most <= 1);
+            }
+            const int any = _mm256_movemask_ps((__m256)awake);
             if (!any) continue;
             for (int l = 0; l < W; l++) if (awake[l] && device_at[b_ * W + l] >= 0) {
                 const int p = b_ * W + l;
@@ -551,20 +565,27 @@ struct Program {
                 const Cells& e = cells[b_];
                 Stamp& to = stamp[b_];
                 double* into = &flow[4 * W * (size_t)b_];
-                alignas(64) double d[3][W], m[16][W], into_[4][W];
-                for (int l = 0; l < W; l++) { const double s = target[q.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = target[q.node[k][l]] - s; }
-                for (int l = 0; l < W; l++) { into_[3][l] = 0; m[12][l] = m[13][l] = m[14][l] = m[15][l] = 0; }
+                D8* into_ = (D8*)into;
+                F8* m = (F8*)to.m;                              // the solver reads f32, whatever is kept here
+                const D8 source = at_nodes(target.data(), q.node[3]);
+                D8 d[3], left{};
+                for (int k = 0; k < 3; k++) d[k] = at_nodes(target.data(), q.node[k]) - source;
+                F8 column[3] = {}, corner{};
                 for (int r = 0; r < 3; r++) {
-                    for (int l = 0; l < W; l++) { into_[r][l] = e.f[r][l] + a * e.q[r][l]; m[4 * r + 3][l] = 0; }
-                    for (int k = 0; k < 3; k++) for (int l = 0; l < W; l++) {
-                        const double v = e.g[3 * r + k][l] + a * e.c[3 * r + k][l];
-                        m[4 * r + k][l] = v; m[4 * r + 3][l] -= v; m[12 + k][l] -= v; m[15][l] += v;
-                        into_[r][l] += v * d[k][l];
+                    D8 all = *(const D8*)e.f[r] + a * *(const D8*)e.q[r];
+                    F8 row{};
+                    for (int k = 0; k < 3; k++) {
+                        const D8 v = wide(*(const F8*)e.g[3 * r + k]) + a * wide(*(const F8*)e.c[3 * r + k]);
+                        const F8 w = narrow(v);
+                        all += v * d[k];
+                        m[4 * r + k] = w; row -= w; column[k] -= w;
                     }
-                    for (int l = 0; l < W; l++) into_[3][l] -= into_[r][l];
+                    m[4 * r + 3] = row; corner -= row;
+                    into_[r] = all; left -= all;
                 }
-                for (int k = 0; k < 16; k++) for (int l = 0; l < W; l++) to.m[k][l] = float(m[k][l]);
-                std::memcpy(into, into_, sizeof into_);
+                for (int k = 0; k < 3; k++) m[12 + k] = column[k];
+                m[15] = corner;
+                into_[3] = left;
             }
             pairs(wires, wire_from, wire_at, 1, p, target.data(), flow.data(), nullptr);
             pairs(capacitors, capacitor_from, capacitor_at, a, p, target.data(), flow.data(), nullptr);
@@ -592,14 +613,15 @@ struct Program {
                 const Asked& q = asked[b_];
                 const Cells& e = cells[b_];
                 double *s = &charge[3 * W * (size_t)b_], *into = &charge_flow[4 * W * (size_t)b_];
-                double d[3][W], rest[W] = {};
-                for (int l = 0; l < W; l++) { const double v = at[q.node[3][l]]; for (int k = 0; k < 3; k++) d[k][l] = at[q.node[k][l]] - v; }
-                for (int r = 0; r < 3; r++) for (int l = 0; l < W; l++) {
-                    double v = e.q[r][l];
-                    for (int k = 0; k < 3; k++) v += e.c[3 * r + k][l] * d[k][l];
-                    s[r * W + l] = into[r * W + l] = v; rest[l] -= v;
+                const D8 source = at_nodes(at.data(), q.node[3]);
+                D8 d[3], rest{};
+                for (int k = 0; k < 3; k++) d[k] = at_nodes(at.data(), q.node[k]) - source;
+                for (int r = 0; r < 3; r++) {
+                    D8 v = *(const D8*)e.q[r];
+                    for (int k = 0; k < 3; k++) v += wide(*(const F8*)e.c[3 * r + k]) * d[k];
+                    ((D8*)s)[r] = ((D8*)into)[r] = v; rest -= v;
                 }
-                for (int l = 0; l < W; l++) into[3 * W + l] = rest[l];
+                ((D8*)into)[3] = rest;
             }
             pairs(capacitors, capacitor_from, capacitor_at, 1, p, at.data(), charge_flow.data(), &charge[capacitor_site]);
         });

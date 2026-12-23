@@ -142,7 +142,8 @@ struct HeldLinear {
     template <class F> void my_rows(int t, F&& f) const { mine(t, [&](int p) { parts.each(p, f); }); }
     int top_owner() const { return team.size - 1; }
 
-    void analyse(const Rows& pattern) {
+    // `nothing`: where the caller's values hold a zero.
+    void analyse(const Rows& pattern, int nothing) {
         rows = pattern; n = rows.n;
         x.assign(n, 0); held.assign(rows.column.size(), 0);
         diagonal.resize(n);
@@ -151,7 +152,7 @@ struct HeldLinear {
         sums.resize(parts.count);
         for (auto* v : {&rf, &scale_f, &inverse_scale, &test_inverse}) v->assign(n + 1, 0);
         matrix.resize(parts.count);
-        for (int p = 0; p < parts.count; p++) { Ints which; parts.each(p, [&](int lo, int hi) { for (int i = lo; i < hi; i++) which.push_back(i); }); matrix[p].build(rows, which); }
+        for (int p = 0; p < parts.count; p++) { Ints which; parts.each(p, [&](int lo, int hi) { for (int i = lo; i < hi; i++) which.push_back(i); }); matrix[p].build(rows, which, nothing); }
         zf.resize(most); cf.resize(most);
         room(0);
         shelf.reserve(41);
@@ -206,17 +207,19 @@ struct HeldLinear {
         else { k.solves++; k.mean += (used - k.mean) / k.solves; }
     }
 
-    static double dot(const float* a, const float* b, int m) {
-        double all = 0;
+    static double dot(const float* a, const float* b, int m) { double all = 0, other = 0; dots(a, b, b, m, all, other, false); return all; }
+    // all += v a, other += v b, in f32 over 1,024 places and in f64 beyond.
+    static void dots(const float* v, const float* a, const float* b, int m, double& all, double& other, bool both = true) {
         for (int at = 0; at < m; at += 1024) {
             const int to = std::min(m, at + 1024);
-            float t[32] = {};
+            float t[32] = {}, u[32] = {};
             int i = at;
-            for (; i + 32 <= to; i += 32) for (int k = 0; k < 32; k++) t[k] += a[i + k] * b[i + k];
-            for (; i < to; i++) t[0] += a[i] * b[i];
-            for (float v : t) all += v;
+            if (both) for (; i + 32 <= to; i += 32) for (int k = 0; k < 32; k++) { t[k] += v[i + k] * a[i + k]; u[k] += v[i + k] * b[i + k]; }
+            else for (; i + 32 <= to; i += 32) for (int k = 0; k < 32; k++) t[k] += v[i + k] * a[i + k];
+            for (; i < to; i++) { t[0] += v[i] * a[i]; if (both) u[0] += v[i] * b[i]; }
+            for (float w : t) all += w;
+            for (float w : u) other += w;
         }
-        return all;
     }
 
     void sweep(const Sliced& f, float* z, int t) {
@@ -258,16 +261,19 @@ struct HeldLinear {
                 float *scale_ = scale_f.data(), *back_ = inverse_scale.data(), *r_ = rf.data(), *of = test_inverse.data();
                 double* x_ = x.data();
                 const int* d_ = diagonal.data();
-#pragma omp simd reduction(max : most_) reduction(+ : wild)
+                float high = most_;                             // the loop's own: a captured variable would stay in memory
+                int odd = 0;
+#pragma omp simd reduction(max : high) reduction(+ : odd)
                 for (int i = lo; i < hi; i++) {
                     const double units = std::fabs(values[d_[i]]) * test[i], s = 1 / units;
                     scale_[i] = float(s); back_[i] = float(units);
                     r_[i] = float(b[i] * s);
                     of[i] = float(1 / test[i]);
-                    most_ = std::max(most_, std::fabs(r_[i]));
-                    wild += !(std::fabs(r_[i]) < 1e38f);
+                    high = std::max(high, std::fabs(r_[i]));
+                    odd += !(std::fabs(r_[i]) < 1e38f);
                     x_[i] = 0;
                 }
+                most_ = high; wild += odd;
             });
             sums[p].v[0] = wild ? 1e300 : most_;
         });
@@ -284,17 +290,21 @@ struct HeldLinear {
                 float most_ = 1, worst_ = 0;
                 int wild = 0;
                 parts.each(p, [&](int lo, int hi) {
+                    float reached = most_, high = worst_;
+                    int odd = 0;
                     if (look) for (int at = lo; at < hi; at += 64) {
                         const int here = std::min(64, hi - at);
                         float u_[64] = {};
                         for (int j = 0; j < k; j++) { const float f = float(y[j]), *v = &zf[j][at]; for (int i = 0; i < here; i++) u_[i] += f * v[i]; }
                         const float* of = &test_inverse[at];
-#pragma omp simd reduction(max : most_)
-                        for (int i = 0; i < here; i++) most_ = std::max(most_, std::fabs(u_[i]) * of[i]);
+#pragma omp simd reduction(max : reached)
+                        for (int i = 0; i < here; i++) reached = std::max(reached, std::fabs(u_[i]) * of[i]);
                     }
                     const float* of = test_inverse.data();
-#pragma omp simd reduction(max : worst_) reduction(+ : wild)
-                    for (int i = lo; i < hi; i++) { const float d = std::fabs(z_[i]) * of[i]; worst_ = std::max(worst_, d); wild += !(d < 1e30f); }
+                    const float* now = z_;
+#pragma omp simd reduction(max : high) reduction(+ : odd)
+                    for (int i = lo; i < hi; i++) { const float d = std::fabs(now[i]) * of[i]; high = std::max(high, d); odd += !(d < 1e30f); }
+                    most_ = reached; worst_ = high; wild += odd;
                 });
                 sums[p].v[1] = most_; sums[p].v[2] = wild ? 1e300 : worst_;
             });
@@ -319,9 +329,8 @@ struct HeldLinear {
                 parts.each(p, [&](int lo, int hi) {
                     for (int at = lo; at < hi; at += 4096) {
                         const int here = std::min(4096, hi - at);
-                        for (int j = 0; j < k; j++) { own[j] += dot(&c_[at], &cf[j][at], here); own[k + 2 + j] += dot(&rf[at], &cf[j][at], here); }
-                        own[k] += dot(&c_[at], &c_[at], here);
-                        own[k + 1] += dot(&c_[at], &rf[at], here);
+                        for (int j = 0; j < k; j++) dots(&cf[j][at], &c_[at], &rf[at], here, own[j], own[k + 2 + j]);
+                        dots(&c_[at], &c_[at], &rf[at], here, own[k], own[k + 1]);
                     }
                 });
                 std::copy(own, own + 2 * k + 2, sums[p].v);
@@ -342,7 +351,7 @@ struct HeldLinear {
             for (int j = 0; j < k; j++) { steps[j] = triangle[j * most + k]; rests[j] = left[j]; }
             const auto take = [&](int lo, int hi) {
                 const float turn = float(1 / length), step = float(along);
-                float* r_ = rf.data();
+                float *r_ = rf.data(), *c_ = cf[k].data();
                 for (int at = lo; at < hi; at += 1024) {
                     const int to = std::min(hi, at + 1024);
                     for (int j = 0; j < k; j++) { const float f = float(steps[j]), g = float(rests[j]), *v = cf[j].data(); for (int i = at; i < to; i++) { c_[i] -= f * v[i]; r_[i] -= g * v[i]; } }
@@ -359,8 +368,9 @@ struct HeldLinear {
         team.alone(t, 0, [&] { combine(k); });
         const bool good = state == good_end;
         my_rows(t, [&](int lo, int hi) {
-            for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x[i] += f * v[i]; }
-            if (good && largest > 0) for (int i = lo; i < hi; i++) x[i] += zf[k][i];
+            double* x_ = x.data();
+            for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x_[i] += f * v[i]; }
+            if (good && largest > 0) { const float* v = zf[k].data(); for (int i = lo; i < hi; i++) x_[i] += v[i]; }
         });
         team.alone(t, 0, [&] {
             converged = good; used = k + (good && largest > 0);

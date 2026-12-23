@@ -131,9 +131,10 @@ struct Sliced {
 struct SlicedMatrix {
     static const int S = 16, window = 64;
     int n = 0, rows_here = 0;
-    Ints row, start, length, other, from;       // from: place -> entry of the caller's matrix, or -1
+    Ints row, start, length, other, from;       // from: place -> entry of the caller's values
     std::vector<float> value;
-    void build(const Rows& rows, const Ints& which) {
+    // `nothing`: a place among the caller's values that holds zero.
+    void build(const Rows& rows, const Ints& which, int nothing) {
         n = rows.n;
         row = which;
         const int m = rows_here = row.size();
@@ -148,28 +149,29 @@ struct SlicedMatrix {
                 const int r = row[k + l], p = r < n ? rows.start[r] + e : 0;
                 const bool there = r < n && p < rows.start[r + 1];
                 other.push_back(there ? rows.column[p] : n);
-                from.push_back(there ? p : -1);
+                from.push_back(there ? p : nothing);
             }
         }
         value.assign(other.size(), 0);
     }
     void fill(const double* values) {
-        const int *at = from.data(), end = other.size();
+        const int* at = from.data();
         float* to = value.data();
-#pragma omp simd
-        for (int k = 0; k < end; k++) { const float v = float(values[std::max(at[k], 0)]); to[k] = at[k] < 0 ? 0 : v; }     // loaded either way: no branch
+        for (size_t k = 0, end = other.size(); k < end; k++) to[k] = float(values[at[k]]);
     }
     // x and y have n + 1 places; x[n] is zero. y = scale (A x).
     void multiply(const float* x, const float* scale, float* y) const {
-        for (size_t s = 0; s < start.size(); s++) {
+        const int whole = rows_here / S, all_ = start.size();
+        const auto product = [&](int s, float* sum) {
             const float* v = &value[start[s]];
-            const int *o = &other[start[s]], *r = &row[s * S];
+            const int* o = &other[start[s]];
             Sixteen all = Sixteen::zero();
             for (int e = 0; e < length[s]; e++, v += S, o += S) all.more(v, Sixteen::gather(x, o));
-            float sum[S];
             all.store(sum);
-            const int here = std::min<int>(S, rows_here - s * S);
-            for (int l = 0; l < here; l++) y[r[l]] = sum[l] * scale[r[l]];
-        }
+        };
+        float sum[S];
+        for (int s = 0; s < whole; s++) { product(s, sum); const int* r = &row[s * S]; for (int l = 0; l < S; l++) y[r[l]] = sum[l] * scale[r[l]]; }
+        // The rows that fill the last slice up are nobody's.
+        if (whole < all_) { product(whole, sum); const int* r = &row[whole * S]; for (int l = 0; l < rows_here - whole * S; l++) y[r[l]] = sum[l] * scale[r[l]]; }
     }
 };
