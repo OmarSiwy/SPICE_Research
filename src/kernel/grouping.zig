@@ -30,6 +30,7 @@
 //!     - `pub inline fn words(row: Row) usize`
 //! - `pub const Run = struct`: neighbours in a chunk of one shape.
 //!     - `pub const mixed`: marks destinations of any shape, summed one at a time.
+//!     - `pub const listed`: marks destinations summed from the pull maps themselves.
 //!     - `pub inline fn rowCount(run: Run) usize`
 //! - `pub const Stretch = struct`: entries no list belongs to, copied from slots side by side too.
 //! - `pub const Chunk = struct`: runs and stretches one worker pulls.
@@ -81,7 +82,9 @@ pub const Row = enum(u8) {
 /// A run of groups has a `Row` for each, from `rows` on, and `size` words a
 /// group. A run whose `rows` is `mixed` holds destinations of any shape, one
 /// after another, each its own three lengths and then its words, a term a
-/// `staging.Term`; `counts` and `size` say nothing there.
+/// `staging.Term`; `counts` and `size` say nothing there. Nor in a run whose
+/// `rows` is `listed`: its words are the segments of the pull maps the table
+/// was built from, one a destination, and the lists are walked there.
 pub const Run = struct {
     counts: [3]u32,
     first: u32,
@@ -92,6 +95,8 @@ pub const Run = struct {
 
     /// Marks destinations of any shape, summed one at a time.
     pub const mixed = std.math.maxInt(u32);
+    /// Marks destinations summed one at a time from the pull maps themselves.
+    pub const listed = mixed - 1;
 
     /// Rows of a group.
     pub inline fn rowCount(run: Run) usize {
@@ -118,9 +123,14 @@ pub const Table = struct {
     chunks: []const Chunk,
     /// The first chunk past each cut the table was built with.
     chunk_ends: []const u32,
+    /// The pull maps it was built from, which outlive it: what `Run.listed` reads.
+    first: PullMap,
+    second: PullMap,
 
     /// The table of no entry, for an order of a residual alone.
-    pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .rows = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .chunk_ends = &.{0} };
+    pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .rows = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .chunk_ends = &.{0}, .first = none, .second = none };
+
+    const none: PullMap = .{ .segment_starts = &.{0}, .terms = &.{} };
 };
 
 /// Chunks in the order a team shares them: a worker takes neighbours.
@@ -260,7 +270,7 @@ const Maker = struct {
             const taken = @min(group, keys.len - next);
             for (members[0..taken], keys[next..][0..taken]) |*entry, key| entry.* = entries[key % places_max];
             const grouped = taken == group and try maker.addGroup(members, first_run, &work);
-            if (!grouped) work += try maker.addMixed(members[0], first_run);
+            if (!grouped) work += try maker.addAlone(members[0], first_run);
             next += if (grouped) group else 1;
         }
         return work;
@@ -305,7 +315,7 @@ const Maker = struct {
         // A run goes on while the rows are named alike.
         if (maker.runs.items.len > first_run) {
             const last = &maker.runs.items[maker.runs.items.len - 1];
-            if (last.rows != Run.mixed and std.meta.eql(last.counts, shape) and std.mem.eql(Row, maker.rows.items[last.rows..][0..rows.len], rows)) {
+            if (last.rows < Run.listed and std.meta.eql(last.counts, shape) and std.mem.eql(Row, maker.rows.items[last.rows..][0..rows.len], rows)) {
                 maker.rows.shrinkRetainingCapacity(first_row);
                 last.count += group;
                 return true;
@@ -329,16 +339,18 @@ const Maker = struct {
         maker.words.appendAssumeCapacity(signs);
     }
 
-    /// Adds `entry` to the chunk's last run, if that is a mixed one, or to a new one; returns its work.
-    fn addMixed(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
+    /// Adds `entry` to the chunk's last run, if that is one of its kind, or to
+    /// a new one; returns its work. Its lists are copied beside the groups',
+    /// but not where they are long: those are read where they are.
+    fn addAlone(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
         const lists = maker.lists;
         const slot = lists.from[entry];
         const terms = lists.termsOf(slot);
         const products = lists.productCount(slot);
+        const longest = @max(terms[0].len, terms[1].len);
+        if (lists.products == null and longest >= long_from) return maker.addListed(entry, first_run);
         const size = 3 + 2 * @as(usize, products) + terms[0].len + terms[1].len;
-        const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == Run.mixed;
-        if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = Run.mixed });
-        maker.runs.items[maker.runs.items.len - 1].count += 1;
+        try maker.enter(entry, Run.mixed, first_run);
         const words = try maker.words.addManyAsSlice(maker.memory, size);
         words[0..3].* = .{ products, @intCast(terms[0].len), @intCast(terms[1].len) };
         if (products > 0) for (0..products, lists.products.?.starts[slot]..) |k, at| {
@@ -347,16 +359,35 @@ const Maker = struct {
         const first = 3 + 2 * @as(usize, products);
         @memcpy(words[first..][0..terms[0].len], @as([]const u32, @ptrCast(terms[0])));
         @memcpy(words[first + terms[0].len ..], @as([]const u32, @ptrCast(terms[1])));
-        try maker.to.append(maker.memory, entry);
-        try maker.from.append(maker.memory, slot);
-        const longest = @max(terms[0].len, terms[1].len);
         return if (longest >= long_from) 4 * longest else 8 + 2 * (size - 3);
+    }
+
+    /// Adds `entry` by the segment of its lists; returns its work. Asserts that it has some and no products.
+    fn addListed(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
+        const slot = maker.lists.from[entry];
+        const terms = maker.lists.termsOf(slot);
+        assert(maker.lists.products == null);
+        assert(maker.lists.segment_of[slot] != Lists.none);
+        try maker.enter(entry, Run.listed, first_run);
+        try maker.words.append(maker.memory, maker.lists.segment_of[slot]);
+        return 8 + 4 * @max(terms[0].len, terms[1].len);
+    }
+
+    /// Names `entry` in the chunk's last run, if that is one of `kind`, or in a new one.
+    fn enter(maker: *Maker, entry: u32, kind: u32, first_run: usize) Allocator.Error!void {
+        const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == kind;
+        if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = kind });
+        maker.runs.items[maker.runs.items.len - 1].count += 1;
+        try maker.to.append(maker.memory, entry);
+        try maker.from.append(maker.memory, maker.lists.from[entry]);
     }
 };
 
 /// The table of the plane `lists` describes, in `memory`, scratch
 /// in `gpa`. No chunk holds entries of both sides of a cut; `cuts` ascend and end
-/// with the entry count. Asserts that the lists' sizes agree.
+/// with the entry count. What lies past the first cut is read seldom (a held
+/// column, while its source moves), so it is not grouped: its destinations
+/// are listed. Asserts that the lists' sizes agree.
 pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table {
     assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
     assert(lists.first.slotCount() == lists.second.slotCount());
@@ -373,7 +404,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
     const keys = try gpa.alloc(u64, places_max);
     defer gpa.free(keys);
     var entry: u32 = 0;
-    for (cuts, chunk_ends) |cut, *chunk_end| {
+    for (cuts, chunk_ends, 0..) |cut, *chunk_end, stretch| {
         assert(entry <= cut);
         while (entry < cut) {
             const first_run = maker.runs.items.len;
@@ -381,6 +412,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
             var expected: u64 = 0;
             var copied: u64 = 0;
             var places: u32 = 0;
+            var work: u64 = 0;
             while (entry < cut and expected + copied / group < work_per_chunk and places < places_max) : (entry += 1) {
                 const slot = lists.from[entry];
                 if (lists.segment_of[slot] == Lists.none and lists.products == null) {
@@ -391,11 +423,15 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
                 const terms = lists.termsOf(slot);
                 const products = lists.productCount(slot);
                 expected += 4 + 2 * @as(u64, products) + terms[0].len + terms[1].len;
+                if (stretch > 0) {
+                    work += try maker.addListed(entry, first_run);
+                    continue;
+                }
                 scratch[places] = entry;
                 keys[places] = keyOf(products, terms, places);
                 places += 1;
             }
-            const work = try maker.addDestinations(keys[0..places], scratch[0..places]);
+            work += try maker.addDestinations(keys[0..places], scratch[0..places]);
             try maker.chunks.append(gpa, .{
                 .runs = .{ @intCast(first_run), @intCast(maker.runs.items.len) },
                 .bare = .{ @intCast(first_bare), @intCast(maker.bare.items.len) },
@@ -413,6 +449,8 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
         .bare = try memory.dupe(Stretch, maker.bare.items),
         .chunks = try memory.dupe(Chunk, maker.chunks.items),
         .chunk_ends = chunk_ends,
+        .first = lists.first,
+        .second = lists.second,
     };
 }
 
