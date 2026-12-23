@@ -229,7 +229,7 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
         const spent = while (true) {
             switch (pass) {
                 .seed_limits => assembly.seedLimits(circuit, layout, &stage, x, &pool),
-                .row_charges => technique.charges(system, &planes, x[0..n], memory[n + 1 ..], &pool, width),
+                .row_charges => technique.charges(system, stage, &planes, x[0..n], memory[n + 1 ..], &pool, width),
                 .read => charges.read(circuit, stage, x, past.at[0], &pool, width),
                 .history => solver.integrate.companion.history(&pool, width, read, past.reads(), charges.history),
                 .rate => past.rate(&weights, charges.history, &pool, width),

@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import gap  # noqa: E402
 
-SIDES = {"loop": ("published=updated",), "replay": ("bypass=budget",)}
+SIDES = {"loop": ("bypass=none", "published=updated"), "replay": ("bypass=budget",)}
 
 
 def real_cores():
