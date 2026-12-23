@@ -234,7 +234,7 @@ pub fn run(
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
-        if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
+        if (outcome.krylov.len != 0 and batch.numeric.member == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.member.torn_krylov.totals;
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],

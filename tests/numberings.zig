@@ -337,7 +337,7 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
     defer symbolic.deinit(gpa);
     var laid: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
     defer laid.deinit(gpa);
-    const member: direct.Symbolic = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } };
+    const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } } };
     const accuracy: core.Accuracy = .{};
 
     var trial: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &laid);

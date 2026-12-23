@@ -76,12 +76,12 @@ const Technique = techniques.Module(.charge_flux_mna);
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
 /// serves the whole session, so every query's analysis must factor through
 /// `linear.direct` and nothing else, as its file declares (`reduces`); the
-/// contract must allow rounding class; and a solver that splits the whole
-/// matrix, or a supply mesh one may tear out of it, keeps it whole.
+/// contract must allow rounding class; and N2, which splits the whole
+/// matrix itself, or a supply mesh one may tear out of it, keeps it whole.
 pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
     if (!contract.allows(.rounding)) return .contract_forbids;
-    if (overrides.linear) |pin| if (pin != .sparse_lu) return .other_solver;
+    if (overrides.linear) |pin| if (pin == .torn_krylov) return .other_solver;
     if ((overrides.factor orelse .cpu) != .cpu) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,

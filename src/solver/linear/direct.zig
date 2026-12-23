@@ -16,10 +16,10 @@
 //! - `pub const Kind = enum(u8)`: the members.
 //! - `pub const Sparse = struct`: the sparse factor's symbolic step and its solve form.
 //! - `pub const Torn = struct`: N2's symbolic part and its mesh factor's float.
-//! - `pub const Symbolic = union(Kind)`: a member and its symbolic part, borrowed.
-//!     - `pub fn split(symbolic: Symbolic) ?*const Reduction`
+//! - `pub const Member = union(Kind)`: a member's symbolic part, borrowed.
+//! - `pub const Symbolic = struct`: a member and the split of the system it is solved under.
 //! - `pub const Values`: what a factor reads (`torn_krylov.Values`).
-//! - `pub const Numeric = union(Kind)`: a member's factors of one lane batch.
+//! - `pub const Numeric = struct`: a member's factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn singular(numeric: *const Numeric) []const bool`
@@ -54,10 +54,6 @@ pub const Sparse = struct {
     /// factored and solved, `symbolic` the fallback of a lane whose pivot
     /// fails there. Only under replay.
     lanes: ?*const thin.Plan = null,
-    /// The split of the system `symbolic` is the remaining pattern's of:
-    /// the factor then reads the first entries of its plane, and a solve
-    /// takes and gives the whole system's vectors. Null where nothing was taken out.
-    split: ?*const Reduction = null,
 };
 
 /// N2's symbolic part and the float of its mesh factor (the plan's
@@ -67,53 +63,67 @@ pub const Torn = struct {
     precision: core.precision.Precision,
 };
 
-/// A member and its symbolic part, which lives as long as the topology.
-pub const Symbolic = union(Kind) {
+/// A member's symbolic part.
+pub const Member = union(Kind) {
     sparse_lu: Sparse,
     dense_lu: *const dense_lu.Symbolic,
     torn_krylov: Torn,
-
-    /// The split the Newton matrix is assembled and factored on, or null for the whole one.
-    pub fn split(symbolic: Symbolic) ?*const Reduction {
-        return switch (symbolic) {
-            .sparse_lu => |part| part.split,
-            .dense_lu, .torn_krylov => null,
-        };
-    }
 };
 
-/// What a factor reads: the Newton matrix and, for N2, its step-size plane
-/// and the lanes' step weights. The direct members read `jacobian` alone,
-/// which lies as the symbolic part's split says, where it has one.
+/// What a system is solved with: a member and its symbolic part, which
+/// lives as long as the topology, and the split of the system that it is the
+/// remaining pattern's of. Under a split the member never sees the whole
+/// system: a factor reads the first entries of the assembled plane, and a
+/// solve takes and gives the whole system's vectors. N2 splits the whole
+/// matrix itself and takes none.
+pub const Symbolic = struct {
+    member: Member,
+    /// Null where nothing was taken out.
+    split: ?*const Reduction = null,
+};
+
+/// What a factor reads. Under a split `jacobian` lies as the split says:
+/// the remaining pattern's slots first.
 pub const Values = torn_krylov.Values;
 
-/// A member's factors of one lane batch.
-pub const Numeric = union(Kind) {
-    sparse_lu: SparseNumeric,
-    dense_lu: dense_lu.Numeric,
-    torn_krylov: torn_krylov.Numeric,
+/// A member's factors of one lane batch, and what a split adds to them.
+pub const Numeric = struct {
+    member: Factors,
+    lane_count: u32,
+    /// Under a split: the remaining unknowns' vector, and the plane of the
+    /// last factor, whose held rows and columns a solve reads; borrowed
+    /// until the next. So `factor` is called for every matrix solved with,
+    /// also where the member keeps an older one's factor.
+    inner: []f64 = &.{},
+    entries: []const f64 = &.{},
 
     /// Allocates the factors of `lane_count` lanes on `symbolic`. Caller
     /// owns the result and must `deinit` it with `gpa`.
     pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric {
         assert(lane_count >= 1);
-        return switch (symbolic) {
+        assert(symbolic.split == null or symbolic.member != .torn_krylov);
+        const inner: []f64 = if (symbolic.split) |split| try gpa.alloc(f64, split.unknowns.len * lane_count) else &.{};
+        errdefer gpa.free(inner);
+        const member: Factors = switch (symbolic.member) {
             .sparse_lu => |part| .{ .sparse_lu = try .init(gpa, part, lane_count) },
             .dense_lu => |part| .{ .dense_lu = try .init(gpa, part.*, lane_count) },
             .torn_krylov => |part| .{ .torn_krylov = try .init(gpa, part.symbolic, part.precision, lane_count) },
         };
+        return .{ .member = member, .lane_count = lane_count, .inner = inner };
     }
 
     /// Frees the factors with the `gpa` that `init` allocated them from.
     pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
-        switch (numeric.*) {
+        gpa.free(numeric.inner);
+        switch (numeric.member) {
             inline else => |*member| member.deinit(gpa),
         }
+        numeric.* = undefined;
     }
 
     /// Per lane: whether the last `factor` left the lane no usable factor.
     pub fn singular(numeric: *const Numeric) []const bool {
-        return switch (numeric.*) {
+        return switch (numeric.member) {
             .sparse_lu => |member| member.factor.singular,
             .dense_lu => |member| member.singular,
             .torn_krylov => |member| member.singular,
@@ -123,12 +133,19 @@ pub const Numeric = union(Kind) {
     /// Per lane: the last factor's largest magnitude in U over the largest
     /// in A; N2's is its cell block's.
     pub fn growth(numeric: *const Numeric) []const f64 {
-        return switch (numeric.*) {
+        return switch (numeric.member) {
             .sparse_lu => |member| member.factor.growth,
             .dense_lu => |member| member.growth,
             .torn_krylov => |member| member.cell.growth,
         };
     }
+};
+
+/// A member's factors.
+const Factors = union(Kind) {
+    sparse_lu: SparseNumeric,
+    dense_lu: dense_lu.Numeric,
+    torn_krylov: torn_krylov.Numeric,
 };
 
 /// The sparse member's factors and, under a rounding-class form, the
@@ -142,20 +159,8 @@ const SparseNumeric = struct {
     /// The factors on the lane plan, which then replace `factor`'s; its
     /// verdicts and growths are still told in `factor`'s arrays.
     lanes: ?thin.Numeric = null,
-    /// Under a split: the remaining unknowns' vector, and the plane the last
-    /// factor read, whose held rows and columns a solve reads; borrowed
-    /// until the next factor.
-    inner: []f64 = &.{},
-    entries: []const f64 = &.{},
 
     fn init(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
-        var made: SparseNumeric = try .initFactor(gpa, part, lane_count);
-        errdefer made.deinit(gpa);
-        if (part.split) |split| made.inner = try gpa.alloc(f64, split.unknowns.len * lane_count);
-        return made;
-    }
-
-    fn initFactor(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
         if (part.form == .replay) {
@@ -190,7 +195,6 @@ const SparseNumeric = struct {
     fn deinit(numeric: *SparseNumeric, gpa: Allocator) void {
         if (numeric.lanes) |*made| made.deinit(gpa);
         gpa.free(numeric.memory);
-        gpa.free(numeric.inner);
         numeric.factor.deinit(gpa);
         numeric.* = undefined;
     }
@@ -204,26 +208,29 @@ const SparseNumeric = struct {
 /// Errors: `OutOfMemory`, after which no lane's factor is to be used.
 /// Asserts that `numeric` belongs to the member `symbolic` names.
 pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
-    assert(std.meta.activeTag(symbolic) == std.meta.activeTag(numeric.*));
-    switch (numeric.*) {
+    assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+    var read = values;
+    if (symbolic.split) |split| {
+        assert(values.jacobian.len >= split.from.len * @as(usize, numeric.lane_count));
+        numeric.entries = values.jacobian;
+        read.jacobian = values.jacobian[0 .. @as(usize, split.pattern.slotCount()) * numeric.lane_count];
+    }
+    switch (numeric.member) {
         .sparse_lu => |*member| {
-            const part = symbolic.sparse_lu;
-            // A split's plane begins with the remaining pattern's slots.
-            member.entries = values.jacobian;
-            const matrix = values.jacobian[0 .. @as(usize, part.symbolic.step_of_slot.len) * member.factor.lane_count];
-            assert(part.split != null or matrix.len == values.jacobian.len);
-            if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, matrix, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
-            const pairs = try sparse_lu.factor(part.symbolic, &member.factor, matrix, .of(accuracy), gpa, pool, width);
+            const part = symbolic.member.sparse_lu;
+            if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, read.jacobian, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
+            const pairs = try sparse_lu.factor(part.symbolic, &member.factor, read.jacobian, .of(accuracy), gpa, pool, width);
             // The planes keep the structure the form's schedule was built for (`reseats`).
             assert(member.form == .replay or member.factor.structure() == part.symbolic);
             sparse_lu.invert(&member.factor, part.symbolic, member.form, pool, width);
             return pairs;
         },
         .dense_lu => |*member| {
-            dense_lu.factor(symbolic.dense_lu.*, member, values.jacobian, accuracy.pivtol, pool, width);
-            return symbolic.dense_lu.factorPairs() * member.lane_count;
+            const part = symbolic.member.dense_lu;
+            dense_lu.factor(part.*, member, read.jacobian, accuracy.pivtol, pool, width);
+            return part.factorPairs() * member.lane_count;
         },
-        .torn_krylov => |*member| return torn_krylov.factor(symbolic.torn_krylov.symbolic, member, values, accuracy, gpa, pool, width),
+        .torn_krylov => |*member| return torn_krylov.factor(symbolic.member.torn_krylov.symbolic, member, read, accuracy, gpa, pool, width),
     }
 }
 
@@ -232,18 +239,18 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 /// `OutOfMemory`, after which the lanes' results are not to be used.
 /// Asserts that `numeric` belongs to the member `symbolic` names.
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
-    assert(std.meta.activeTag(symbolic) == std.meta.activeTag(numeric.*));
-    switch (numeric.*) {
+    assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+    const right = if (symbolic.split != null) numeric.inner else rhs;
+    if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
+    switch (numeric.member) {
         .sparse_lu => |*member| {
-            const part = symbolic.sparse_lu;
-            const right = if (part.split != null) member.inner else rhs;
-            if (part.split) |split| split.enter(member.entries, rhs, right, pool, width);
+            const part = symbolic.member.sparse_lu;
             if (member.lanes) |*own| own.solve(part.lanes.?, right, pool, width) else sparse_lu.solveApplied(&member.factor, member.form, right, pool, width);
-            if (part.split) |split| split.leave(member.entries, right, rhs, pool, width);
         },
-        .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
-        .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
+        .dense_lu => |*member| dense_lu.solve(member, right, pool, width),
+        .torn_krylov => |*member| try torn_krylov.solve(symbolic.member.torn_krylov.symbolic, member, right, gpa, pool, width),
     }
+    if (symbolic.split) |split| split.leave(numeric.entries, right, rhs, pool, width);
 }
 
 // ---- tests ----
@@ -289,7 +296,7 @@ test "a lane under a rounding-class form has the bits of its run alone whatever 
     const own = core.take(&rest, slots);
     const y = core.take(&rest, n);
     for ([_]solve_forms.Form{ .inverted_blocks, .inverse_products }) |form| {
-        const member: Symbolic = .{ .sparse_lu = .{ .symbolic = &symbolic, .form = form, .schedule = &schedule } };
+        const member: Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .form = form, .schedule = &schedule } } };
         var batch: Numeric = try .init(gpa, member, lanes);
         defer batch.deinit(gpa);
         var alone: [lanes]Numeric = undefined;

@@ -307,7 +307,7 @@ const Spine = struct {
                 const form_schedule = &topology.schedules[ordered];
                 // A rounding-class form runs where its schedule was built: under a pin.
                 if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
-                const linear: direct.Symbolic = switch (placed.what.linear) {
+                const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = .{
                         .symbolic = switch (placed.where.ordering) {
                             .minimum_degree, .independent_sets => &topology.sparse,
@@ -316,7 +316,6 @@ const Spine = struct {
                         .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                         .schedule = if (form_schedule.*) |*built| built else null,
                         .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
-                        .split = if (topology.system.reduced) |*reduced| &reduced.split else null,
                     } },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
@@ -326,7 +325,7 @@ const Spine = struct {
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
-                    .linear = linear,
+                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
                     .accuracy = spine.session.accuracy,
                     .pool = kernels_pool,
                     .width = placed.where.lane_width,
