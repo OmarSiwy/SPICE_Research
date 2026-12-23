@@ -18,3 +18,22 @@ Looked at beforehand while writing the programs, so not evidence: logic_100, rin
 **A price nobody had asked for, 05:45.** On `digital_pll_use` half of all transistor visits land on a parabola: 7.4 million tangents written to save 1.3 million evaluations. `lazy=1`: a tangent serves as a straight line from where it touched while its rest and the parabola's together fit the budget. **Line, before a runner has seen it** (looked at: logic_1k, `digital_pll`): against `market=1` alone, on `digital_pll_use`, logic_10k, u_ring_0v7, opamp_open, latch, c_chip: no step moves, added error inside the limit, evaluations within 2%, and at most half the tangents on `digital_pll_use` and logic_10k.
 
 **Read 23 Dec, 06:35** (`logs/c-second.txt`). Together: FAILS. No step moves, every added error is inside its limit (0.094 at worst), no screened charge would have set a step, evaluations 1.66x and directions 1.46x on `caravel_clocking_use`; but iterations there grow by 2.7%. Taken apart: the rate alone gives +1.2%, the patches alone +0.1%, bend with market 0. The rate is out. Lazy: FAILS on logic_10k (0.59 of the tangents, half asked), passes on `digital_pll_use` (0.38); accuracy and evaluations hold everywhere.
+
+# Idea 6, one loop a step (r7c-one), 23 Dec
+
+**The method.** Flexible GCR over all of a step, its residual replaced by the true one between directions, the images of the kept directions brought exactly to the present matrix through the awake transistors' cells. It is not the chord nor Anderson, which were closed at one full evaluation an application and a matrix guessed from differences: here a refresh evaluates awake transistors only, comes a few times a step, and every image is that of the exact Jacobian of the present models.
+
+**What a refresh is.** One round of the testbed: test every transistor, evaluate the awake, assemble each device's own cells, one residual. So refreshes a step are iterations a step, and they are not cheap: in candidate A assembly and test take 170 us a round on `digital_pll_use` (EPYC 7763: 443 + 80 ms over 3,074 rounds), 2.7 directions of 63 us, without the evaluations.
+
+**Lines, committed before the first run of this program anywhere** (it has not been compiled when this is written).
+
+*Choice.* `eta` of 0.1, 0.03, 0.01 on circuits that judge nothing: logic_1k, sram_1k, ring_1k, sampler_1k and the old `digital_pll`. Of those with every added error inside the limit and evaluations at most 1.15 of the control's in each case, the one with the least directions + 2.7 refreshes, geometric mean over the five against the control. `keep=0` beside it says what keeping the directions gives beyond the looser stop. Control: candidate A's solve (r7c-rate with `rate=0`).
+
+*The line.* The chosen setting, once, on `digital_pll_use`, `caravel_clocking_use`, logic_10k, sram_10k, ring_10k, c_chip, ring_100, logic_100, sram_100, sampler_100, gain, attack, and the six small unseen decks of the first turn. It stands if
+1. directions a step are at most 0.7 of the control's on both layouts;
+2. evaluations are at most 1.15 of the control's on every case;
+3. steps and rejections are the control's on every case;
+4. the added error is inside ngspice's own distance on the same grid on every case.
+Refreshes a step are reported and priced; they are in no line, so the price decides whether it is worth building: the loop in ms must fall by a tenth on `digital_pll_use`.
+
+*Patches on top* (`far=.3`), the same cases. They add to the one loop if directions fall by a further 1.15x on both layouts, with 2 to 4 held against the control; under 1.05x they eat the same gain; between, both are said. Beside it their own line, for the patches alone in candidate A (`rate=0 far=.3`): the first turn has seen the two layouts, so it is judged on circuits it has not: `caravel_clocking` and `digital_pll` as they toggle, u_logic_2k, u_ring_600, u_ring_10k, u_logic_10k: iterations within 1%, 2 to 4 held, and directions 1.15x fewer on both layouts.
