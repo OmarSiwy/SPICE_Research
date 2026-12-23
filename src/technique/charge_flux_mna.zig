@@ -423,17 +423,25 @@ pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Pl
 /// evaluation, with no other: `x + step`, the rows' charges `charge + C
 /// step` and the staged ones of the devices (`assembly.moveCharges`).
 /// `step` is laid out as `linearize`'s `x`, ground's entries zero. Leaves
-/// `C step` in `moved` and `C` in `planes.capacitance`. Allocates nothing.
+/// `C step` in `moved` and `C` in `planes.capacitance`, but where the stage
+/// replays: there both are left as they were. Allocates nothing.
 /// Asserts the planes' sizes.
 pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void {
     const entries = @as(usize, system.unknown_count) * planes.lane_count;
     assert(step.len == entries + planes.lane_count);
     assert(x.len == entries and charge.len == entries and moved.len == entries);
+    if (stage.kept != null) {
+        // Every kept model's charges are read again where it stands, and the rows' summed from them: no matrix is.
+        exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
+        assembly.moveCharges(circuit, layout, stage, step, pool, width);
+        deviceCharges(system, stage.*, planes, pool, width);
+        return charges(system, planes, x, charge, pool, width);
+    }
     capacitance(system, stage.*, planes, pool, width);
     solver.linear.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ charge, moved }, .outputs = .{charge}, .params = .{} });
-    assembly.moveCharges(circuit, layout, stage, step);
+    assembly.moveCharges(circuit, layout, stage, step, pool, width);
 }
 
 /// Writes `C` at the point the iteration batches of `stage` were last

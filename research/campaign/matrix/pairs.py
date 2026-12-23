@@ -4,7 +4,7 @@
     build/timed.sh python3 pairs.py <pairs> <case>[,<case>] "<program> [name=value ...]" "<program> [name=value ...]" ...
 
 The first side is what the others are measured against. A machine whose speed drifts slows both of a pair; the order turns
-from pair to pair. Times are ms: `linear` is the held solves with their factors (held_s), `loop` the whole transient.
+from pair to pair. Times are ms: `linear` is all solves with their factors (held_s, exact_s); factor=held unless a side says otherwise, `loop` the whole transient.
 """
 import json
 import os
@@ -13,18 +13,19 @@ import subprocess
 import sys
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
+IDEA = os.environ.get("IDEA", "a-wires")      # or a-timed
 model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
 print(f"{model}; load {os.getloadavg()[0]:.2f}", flush=True)
 
 
 def one(case, side):
     program, *settings = side.split()
-    done = subprocess.run(["taskset", "-c", "0", program, "tran", case, f"data={DATA}", "ideas=a-timed", "factor=held", "profile=1", *settings], capture_output=True, text=True)
+    done = subprocess.run(["taskset", "-c", "0", program, "tran", case, f"data={DATA}", f"ideas={IDEA}", *(["factor=held"] if not any(s.startswith("factor=") for s in settings) else []), "profile=1", *settings], capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(done.stderr[-1000:])
     r = json.loads(done.stdout)
     c, n = r["counts"], r["notes"]
-    return (1e3 * n["held_s"], 1e3 * n["loop_s"], 1e3 * n["held_factor_s"]), (c["steps"], c["rejected"], c["iterations"], c["solves"], c["factors"])
+    return (1e3 * (n["held_s"] + n["exact_s"]), 1e3 * n["loop_s"], 1e3 * n["held_factor_s"]), (c["steps"], c["rejected"], c["iterations"], c["solves"], c["factors"])
 
 
 pairs, sides = int(sys.argv[1]), sys.argv[3:]

@@ -18,6 +18,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn padded(stage: Stage) []f64`
+//!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
@@ -39,6 +40,7 @@ const solver = @import("solver");
 const exec = @import("exec");
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
+const Kept = @import("replay.zig").Kept;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -193,6 +195,8 @@ pub const Stage = struct {
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
+    /// Replay's planes, when the lane batch keeps linear models on a budget (`replay`).
+    kept: ?Kept = null,
     /// The lanes the next `linearize` starts cold (`assembly.seedJunctions`):
     /// every limiting batch at its model's cold-start point, unlimited.
     junction_lanes: []bool,
@@ -246,7 +250,7 @@ pub const Stage = struct {
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
         }
         const remembered: ?Remembered = switch (bypass) {
-            .none => null,
+            .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
         var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
@@ -271,6 +275,7 @@ pub const Stage = struct {
         gpa.free(stage.moved_lanes);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
+        if (stage.kept) |*kept| kept.deinit(gpa);
         stage.* = undefined;
     }
 
@@ -278,6 +283,16 @@ pub const Stage = struct {
     /// zero in every lane: what a list of terms is padded with.
     pub fn padded(stage: Stage) []f64 {
         return stage.cells.ptr[0 .. stage.cells.len + stage.lane_count];
+    }
+
+    /// From here on `linearize` evaluates only the transistors that `rule`
+    /// wakes (`replay.zig`), for a run on a pool of `worker_count` workers.
+    /// `circuit` and `layout` are the stage's. The planes are freed with the
+    /// stage. Asserts that no bypass runs in it.
+    pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void {
+        assert(stage.bypass == null and stage.kept == null);
+        stage.kept = try .init(gpa, circuit, layout, stage.lane_count, worker_count);
+        stage.kept.?.rule = rule;
     }
 
     /// Instance field `index` of the batch at `offsets`: one value per
@@ -299,6 +314,7 @@ pub const Stage = struct {
     pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void {
         const column = stage.field(offsets, index);
         assert(element < column.len);
+        assert(stage.kept == null); // a kept model is of the fields it was made with
         column[element] = value;
         if (stage.bypass) |*remembered| {
             remembered.remembered[batch.index()] = false;
@@ -318,9 +334,10 @@ pub const Stage = struct {
     }
 };
 
-/// Whether a lane batch's `linearize` evaluates every instance (`none`)
-/// or runs bit-equal bypass (`bit_equal`); `plan.Bypass` names the same choice.
-pub const Bypass = enum { none, bit_equal };
+/// Whether a lane batch's `linearize` evaluates every instance (`none`),
+/// runs bit-equal bypass (`bit_equal`) or keeps linear models on a budget
+/// (`budget`, once `Stage.replay` gave it one); `plan.Bypass` names the same choice.
+pub const Bypass = enum { none, bit_equal, budget };
 
 /// What bit-equal bypass keeps for one lane batch: the unknown plane each
 /// value plane was last linearized at; per batch, the held inputs its

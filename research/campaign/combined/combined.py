@@ -87,7 +87,7 @@ def stock_ms(case, base, cores):
 
 CASES = ("logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "tran_post_2k", "logic_1k", "opamp_loop", "opamp_open", "chain_analog", "sleeper", "latch", "crossing", "snap", "crowd")
 # They bring a loop of their own that takes ngspice's step rule: judged by added error where they take as many steps.
-NGSPICE_RULE = {"ci-relax", "ci-relax-timed", "a-timed"}
+NGSPICE_RULE = {"ci-relax", "ci-relax-timed", "a-timed", "a-wires"}
 SHOWN = {"steps": "steps", "rejected": "rej", "rounds": "rounds", "iterations": "lanes", "evaluations": "evals", "value_evaluations": "values", "factors": "factors", "solves": "sweeps"}
 
 
@@ -99,7 +99,7 @@ def one(case, row, prices, settings):
         return {"refused": str(why)}
     rounds = r.pop("rounds")
     attempts = r["counts"]["steps"] + r["counts"]["rejected"]
-    if set(ideas) & {"a-timed", "ci-relax-timed"}:
+    if set(ideas) & {"a-timed", "a-wires", "ci-relax-timed"}:
         r["modelled"] = dict.fromkeys(("1", "16", "32", "card"), math.nan)      # nothing is modelled where a program is timed
     elif "ms_1" in r["notes"]:
         r["modelled"] = {"1": r["notes"]["ms_1"], "16": r["notes"]["ms_16_barriers"], "32": r["notes"]["ms_32_barriers"], "card": math.nan}
