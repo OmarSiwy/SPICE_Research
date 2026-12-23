@@ -497,7 +497,7 @@ fn Batch(comptime T: type) type {
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
             // What it costs to replay every device, as evaluations: a tenth of one each (KR6).
-            const replaying = 1 + assembly.evaluations(context.circuit, null, 0, count) / 10;
+            const replaying = 1 + assembly.evaluations(context.circuit, null, 0, self.lane_count) / 10;
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             for (0..context.accuracy.itl4) |_| {
@@ -519,15 +519,10 @@ fn Batch(comptime T: type) type {
 
                 const solved = probe.begin(site.io);
                 for (self.dx, self.planes.residual) |*entry, residual| entry.* = -residual;
-<<<<<<< HEAD
                 const swept = self.numeric.totals().pairs;
                 try direct.solve(context.linear, &self.numeric, self.dx, gpa, self.trial.begin(.solve), context.width);
                 self.trial.end(.solve, self.numeric.totals().pairs - swept);
-                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, count);
-=======
-                try direct.solve(context.linear, &self.numeric, self.dx, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, self.lane_count);
->>>>>>> main
 
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
