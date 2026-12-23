@@ -422,3 +422,16 @@ The line was a loop of 0.9 at most on `logic_10k` and `digital_pll_use`, same bi
 ### One structure for both factors: the parts cost the whole matrix's factor nothing
 
 For `mx-whole` on several threads: may the parts and tops that `combined` cuts from the thinned device-free L serve a thinned L U of the matrix itself? `crossing.cpp`, on two matrices each of `@30` and `@100` of both layouts, the parts cut once at the plain deck's first length as in a run, 2, 8 and 16 parts: at most 2 of 35,000 entries join two parts, under 1e-5 of the diagonal, and GMRES takes the same 3 to 8 directions with them left out (device-free: 16 to 43). Cut instead at each matrix's own length up to 628 entries cross, some larger than the diagonal, and it still costs at most one direction. So the cut may be kept for the run.
+
+## `mx-whole` on the tree, for several threads: the line (23 Dec, before its first run)
+
+In `a-timed` (from `combined` 796c9f40), on its tree and in its team: a thinned L U of the matrix itself where steps are long, chosen, renewed and dropped as in `a-wires` (`whole=1 renew=25 many=12`). What decides is counted, never timed, at a meeting of all threads.
+
+What the tree leaves out of the exact matrices was counted again for the new tree, with 2 and 16 parts, in minimum degree and in a METIS order, on two systems each of `@10`, `@30`, `@100` of both layouts, the tree cut at an early step of the plain deck: at most 8 of 34,908 entries, none over 4e-5 of its row's diagonal, and the same 3 to 9 directions with and without them.
+
+Line, against `a-timed` as it is at 796c9f40:
+
+1. The loops of the ten stretched decks summed are at most 0.70 of its, on one core and on two; no deck over 1.03 on either.
+2. The plain decks, the two in use, `logic_10k`, `sram_10k`: at most 1.03, and the counts unchanged where no such factor is made.
+3. With `factor=held` the waveform is the same to the bit on one thread, two and four.
+4. Accuracy as for `a-wires`: by total error where the grid moves, at most today's plus 0.5% of ngspice's own; `digital_pll@100` cannot judge. On the ordinary cases no step moves, iterations within 1% (but for what the clock's choice moves), at most 1.1 times today's share of the limit or under 0.01.
