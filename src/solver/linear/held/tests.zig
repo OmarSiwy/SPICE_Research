@@ -425,6 +425,26 @@ test "a tree holds every row once, each part's own until it meets another's, in 
             from = node.rows.to;
         }
         try testing.expectEqual(@as(u32, @intCast(n)), from);
+        // Its sweeps, with the triangles above the parts inverted, solve as nearly as one
+        // part's do: the residual recomputed by plain loops, under a tenth.
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var crew: Crew = try .init(gpa, parts);
+        defer crew.deinit(gpa);
+        crew.begin(&pool, 1);
+        var sweeps = (try nodes.symmetric(gpa, &structure, plane, 1e-3, &pool, &crew)).?;
+        defer sweeps.deinit();
+        const vectors = try gpa.alloc(f64, 2 * n);
+        defer gpa.free(vectors);
+        const b = vectors[0..n];
+        for (b) |*value| value.* = prng.random().float(f64) - 0.5;
+        const single = try gpa.alloc(f32, 2 * (n + 1));
+        defer gpa.free(single);
+        single[n] = 0;
+        for (structure.unknown_of, single[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
+        sweeps.apply(single[0 .. n + 1], single[n + 1 ..]);
+        for (structure.unknown_of, single[0..n]) |unknown, value| vectors[n + unknown] = value;
+        try testing.expect(try residual(gpa, pattern, plane, vectors[n..], b) < 0.1);
         // On the same order as one part nothing is left out for joining branches.
         var whole = (try Structure.init(gpa, pattern, structure.unknown_of)).?;
         defer whole.deinit();
