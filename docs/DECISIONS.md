@@ -3366,6 +3366,23 @@ in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
 
+**SC8. An operating point and a sweep's point keep Newton's last update.** (Line written before the change was run.)
+Found by the accuracy report: the core was further from the truth than
+ngspice on `dc_sweep_1024` (0.93 mV to 0.37) and `ac_amp_100` (5e-6 of the
+magnitude to 1e-11). Both cores solve the same equations (solved fully they
+agree to 1e-9 V and 3e-11) under the same acceptance test, and both publish
+the point before the last update (L2). ngspice reaches it from a cold start,
+or along the slope of the last two points, and often lands far inside the
+test; the core starts near its answer, stops at the first iterate the test
+allows, and drops an update it has computed.
+*The line.* On every comparison case and on noise and sensitivity over the
+same operating points: no further from the truth than ngspice, worst and
+root mean square, but for the reference's own doubt. One case over it and
+this is not the fix.
+*What changes.* `newton.accept` takes the step on the lanes it converges when
+its caller asks; the operating point asks, the transient does not (it
+moves charges with the point, SC7). No iteration, factor or evaluation more.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
