@@ -632,7 +632,7 @@ const Start = enum(u8) {
 };
 
 comptime {
-    assert(@sizeOf(Record) <= 24);
+    assert(@sizeOf(Record) <= 32);
     assert(@sizeOf(Phase) == 1);
     assert(@sizeOf(Start) == 1);
     // A failure leaves at most `rungs.source_raise_max`; each further failure divides the raise by

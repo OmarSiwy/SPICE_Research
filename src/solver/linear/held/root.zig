@@ -46,6 +46,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
+const digits = @import("../digits.zig");
 const exact = @import("../exact.zig");
 const system = @import("../system.zig");
 const gcr = @import("gcr.zig");
