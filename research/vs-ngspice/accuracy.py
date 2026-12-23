@@ -37,6 +37,9 @@ import truth
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, "logs", "accuracy")
 SOLVED = (1e4, 1e3, 1e2)
+STATIC = 1e6  # the same for the cases without a time step
+# From 1e3 on ngspice settles on the shuffled mesh by no ladder, and is up to 1.5e-6 V off; at 1e2 it is within 2.2e-13 of the core at 1e6.
+STATIC_NGSPICE = {"op_mesh_1k_shuffled": 1e2}
 AGREES = 1e-9
 AGREES_SOLVED = 1e-8  # with Newton solved in both: rounding of two differently ordered eliminations
 HALF = 0.6
@@ -74,9 +77,11 @@ def solved_run(name, description, work, simulator):
 def defaults(name, description, work, simulator, solved=1.0, pins=()):
     """One run at the default step control, Newton `solved` times tighter: the
     truncation test's product of tolerance and factor stays what it was. None
-    when it does not reach the end; ngspice says so nowhere but in its last point."""
+    when it does not reach the end; ngspice says so nowhere but in its last point.
+    The operating point's limits rise with it: at ngspice's own every one of its
+    ladders fails on `mesh_600` at 1e4, and it starts 0.3 mV off."""
     import compare
-    scaled = {} if solved == 1.0 else dict(reltol=1e-3 / solved, abstol=1e-12 / solved, vntol=1e-6 / solved, trtol=7 * solved, itl4=200)
+    scaled = {} if solved == 1.0 else dict(reltol=1e-3 / solved, abstol=1e-12 / solved, vntol=1e-6 / solved, trtol=7 * solved, itl1=1000, itl2=1000, itl4=200)
     tag = f"{name}.{simulator}.{solved:g}.{len(pins)}"
     if simulator == "ngspice":
         out = os.path.join(work, tag)
@@ -211,10 +216,11 @@ def measure(name, say):
 
 def static_values(description, name, work, simulator, tight):
     """An operating point's, a sweep's or an AC response's values, one row a
-    point. An AC value is divided by its magnitude later, so it stays complex."""
+    point. An AC value is divided by its magnitude later, so it stays complex.
+    `tight` is how many times tighter than the defaults Newton is solved."""
     import compare
     kind = description.analysis[0]
-    options = dict(reltol=1e-9, vntol=1e-12, abstol=1e-15, itl1=1000, itl2=1000) if tight else {}
+    options = {} if tight == 1 else dict(reltol=1e-3 / tight, vntol=1e-6 / tight, abstol=max(1e-12 / tight, 1e-15), itl1=1000, itl2=1000)
     tag = f"{name}.{simulator}.{tight}"
     if simulator == "ngspice":
         out = os.path.join(work, tag)
@@ -240,20 +246,22 @@ def measure_static(name):
     import compare
     description = compare.CASES[name]()
     with tempfile.TemporaryDirectory() as work:
-        solved = {who: static_values(description, name, work, who, True) for who in ("ngspice", "core")}
+        solved = {who: static_values(description, name, work, who, STATIC_NGSPICE.get(name, STATIC) if who == "ngspice" else STATIC) for who in ("ngspice", "core")}
         exactly = (solved["ngspice"] + solved["core"]) / 2
         scale = np.abs(exactly) if description.analysis[0] == "ac" else 1.0
         worst = lambda a, b: float((np.abs(a - b) / scale).max())
         record = {"case": name, "kind": description.analysis[0], "uncertainty": worst(solved["ngspice"], solved["core"])}
-        record |= {who: worst(static_values(description, name, work, who, False), exactly) for who in ("ngspice", "core")}
+        for who in ("ngspice", "core"):
+            shares = np.abs(static_values(description, name, work, who, 1) - exactly) / scale
+            record |= {who: float(shares.max()), who + "_rms": float(np.sqrt((shares ** 2).mean()))}
     return record
 
 
 def static_table(records):
-    print("\n| Case | Truth sure to | ngspice, worst | Core, worst |\n|---|---|---|---|")
+    print("\n| Case | Truth sure to | ngspice, worst; rms | Core, worst; rms |\n|---|---|---|---|")
     for r in records:
         unit = "of the magnitude" if r["kind"] == "ac" else "V"
-        print(f"| `{r['case']}` | {r['uncertainty']:.1e} {unit} | {r['ngspice']:.1e} | {r['core']:.1e} |")
+        print(f"| `{r['case']}` | {r['uncertainty']:.1e} {unit} | {r['ngspice']:.1e}; {r['ngspice_rms']:.1e} | {r['core']:.1e}; {r['core_rms']:.1e} |")
 
 
 def other_method():
