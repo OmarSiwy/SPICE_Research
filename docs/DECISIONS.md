@@ -1600,9 +1600,9 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now ee73946 (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, now 515593c (VK10), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 19 commits over it with the core's requests (VK6,
+home, `OpenFAT` before), 20 commits over it with the core's requests (VK6,
 VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
