@@ -1,6 +1,6 @@
 #!/bin/bash
 # Round 7 a, B: on a runner, in research/testbed: own.sh <case>,... "<name=value ...>" ...
-# Makes both references of a layout in use or of an own deck, then scores each setting against both.
+# ONCE=1: only the fine reference. Makes both references of a layout in use or of an own deck, then scores each setting against both.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}; export MATRIX_DATA=$TESTBED_DATA
 cases=$1; shift; D=$TESTBED_DATA/cases; twice=
@@ -12,10 +12,10 @@ esac; done
 for c in ${cases//,/ }; do case $c in *_use|islands)
   twice=$twice,$c
   [ -e "$D/$c.fine" ] || python3 -I ../campaign/matrix/stock.py "$c" --fine | cut -c1-120 &
-  [ -e "$D/$c.finer" ] || python3 -I ../campaign/matrix/stock.py "$c" --finer | cut -c1-120 &
+  [ -n "${ONCE:-}" ] || [ -e "$D/$c.finer" ] || python3 -I ../campaign/matrix/stock.py "$c" --finer | cut -c1-120 &
 esac; done; wait
 JOBS=${JOBS:-2} python3 "$here/own_steps.py" "$cases" "$@"
-[ -n "$twice" ] || exit 0
+[ -n "$twice" ] && [ -z "${ONCE:-}" ] || exit 0
 for c in ${twice//,/ }; do python3 -I "$here/references.py" "$c"; done
 second=$TESTBED_DATA-second; mkdir -p "$second/cases"
 for f in "$TESTBED_DATA"/*; do [ "$(basename "$f")" = cases ] || ln -sfn "$f" "$second/"; done

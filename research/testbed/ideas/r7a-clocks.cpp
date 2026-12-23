@@ -13,9 +13,9 @@
 //          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
 //          nothing); cut=0.01 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
 //          source, at least); unit=64 (nodes of a
-//          net that steps as one); fit=2 (wires and channels damped over a long step and for calm=2 visits after it; 1: wires
-//          alone; 0: the trapezoid throughout);
-//          mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
+//          net that steps as one); fit=1 (wires by the damped rule; 2: channels too over a rest
+//          and calm=2 visits after it; 0: the trapezoid throughout);
+//          mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=1 (0: a mesh visits its transistors);
 //          rounds_of_wakes=2 (after so many solves of a tick a net joins only when it is 4 times further off)
 // kill: research/round7/a/B.md, Line
@@ -37,14 +37,14 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds, calm;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
     // An element is a transistor, a resistor or a capacitor. Of each terminal: the static charge that went through it up to
     // `seen`, the static current then, and what its node expects of it from the node's last solve on.
-    struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, base = 0, rate = 0, beyond = 0, from = 0; };
-    struct Element { double seen = 0, seen0 = 0; int damped = 0, roused = 0; int legs = 0; int first = 0; };
+    struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, older = 0, older0 = 0, base = 0, rate = 0, beyond = 0, from = 0; };
+    struct Element { double seen = 0, seen0 = 0, step = 0, step0 = 0; int damped = 0, roused = 0; int legs = 0; int first = 0; };
     std::vector<Element> element;
     std::vector<Leg> leg;
     Ints node_of_leg;
@@ -79,8 +79,8 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 32)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)),
-        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 2)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)),
+        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
     double time_of(Tick k) const {
@@ -160,26 +160,29 @@ struct Clocks {
         const double y = e < devices + resistors ? weight * conductance(e) : farads(e);
         return r == k ? y : -y;
     }
-    // The weight of the new current in the charge that passed in h: a half (the trapezoid) for transistors. A wire's two ends
-    // relax onto each other far faster than any step, where the trapezoid swings; its weight is the one that is exact for
-    // a relaxation (1 / (1 - e^-s) - 1 / s, s = h g (1/Ca + 1/Cb)).
-    double theta(int e, double h) const {
-        if (element[e].damped > 0) return 1;
-        if (e >= devices + resistors) return .5;
-        // Step after step at one length the trapezoid does not swing by itself: it is damped where a rest ends or is long.
-        if (fit && element[e].roused <= 0 && h <= floor_length * (1 + 1e-9)) return .5;
-        if (e < devices && fit > 1) {
-            // A channel that holds a node at rest does the same over a long step: no more of the old current than what keeps
-            // the node from swinging over (1 - (1 - w) s >= 0). Under s = 2, so on every edge, it is the trapezoid.
-            double s = 0;
-            for (int r : {0, 2}) { const int n = node(e, r); if (!known(n)) s += h * held_g[n] / std::max(held_c[n], 1e-19); }
-            return s <= 2 ? .5 : 1 - 1 / s;
+    // The charge that passed in h: h (w i(t) + (1 - w) i(t - h)) - h bend (i(t - h) - i(before)). A transistor's is the trapezoid,
+    // w = 1/2. A wire's two ends relax onto each other far faster than any step, where the trapezoid swings for ever: the
+    // new current alone, less what it rose by in half a step as told by the step before. That is of second order too, and
+    // what it leaves shrinks by .7 a step at least at any stiffness (z^2 (1 + s) = z (1 + s / 2) - s / 2).
+    struct Rule { double w, bend; };
+    Rule rule_of(int e, double h, bool twice = false) const {
+        const Element& s = element[e];
+        if (s.damped > 0) return {1, 0};
+        const double before = twice ? s.step0 : s.step;
+        const Rule bent{1, before > 0 ? std::min(.5 * h / before, .5) : 0};
+        if (e >= devices) {
+            if (!fit || e >= devices + resistors) return {.5, 0};
+            double stiff = 0;
+            for (int r = 0; r < 2; r++) { const int n = node(e, r); if (!known(n)) stiff += h * conductance(e) / std::max(held_c[n], 1e-19); }
+            return stiff > 2 ? bent : Rule{.5, 0};      // under 2 the trapezoid does not swing over
         }
-        if (e < devices || !fit) return .5;
-        if (e >= devices + resistors) return .5;
-        double s = 0;
-        for (int r = 0; r < 2; r++) { const int n = node(e, r); if (!known(n)) s += h * conductance(e) / std::max(held_c[n], 1e-19); }
-        return s < 1e-3 ? .5 + s / 12 : s > 40 ? 1 - 1 / s : 1 / (1 - std::exp(-s)) - 1 / s;
+        const bool rest = s.roused > 0 || h > floor_length * (1 + 1e-9);
+        return fit > 1 && rest ? bent : Rule{.5, 0};
+    }
+    // What does not wait for the new current.
+    static double old_part(const Rule& k, const Leg& l, double h, bool twice) {
+        const double now = twice ? l.current0 : l.current, before = twice ? l.older0 : l.older;
+        return (twice ? l.through0 : l.through) + h * ((1 - k.w) * now - k.bend * (now - before));
     }
 
     // The transistors of `list` stand at lane.x from now on: replayed where the budget allows. `limit` false: no limiting.
@@ -402,23 +405,23 @@ struct Clocks {
     // Twice at one t, because a second net caught up to it: the first answer is taken back.
     void pass(int e, double t, const double* i) {
         Element& s = element[e];
-        if (t > s.seen) {
-            for (int r = 0; r < s.legs; r++) { Leg& l = leg[s.first + r]; l.through0 = l.through; l.current0 = l.current; }
-            s.seen0 = s.seen; s.seen = t;
-            const double h = t - s.seen0, w = theta(e, h);
-            for (int r = 0; r < s.legs; r++) { Leg& l = leg[s.first + r]; l.through = l.through0 + h * ((1 - w) * l.current0 + w * i[r]); l.current = i[r]; }
-            if (s.damped > 0) s.damped--;
-            if (h > floor_length * (1 + 1e-9)) s.roused = calm; else if (s.roused > 0) s.roused--;
-            return;
+        const bool first = t > s.seen;
+        if (first) {
+            for (int r = 0; r < s.legs; r++) { Leg& l = leg[s.first + r]; l.through0 = l.through; l.current0 = l.current; l.older0 = l.older; }
+            s.step0 = s.step; s.seen0 = s.seen; s.seen = t; s.step = t - s.seen0;
         }
-        const double h = t - s.seen0, w = theta(e, h);
+        const double h = t - s.seen0;
+        const Rule k = rule_of(e, h, true);
         for (int r = 0; r < s.legs; r++) {
             Leg& l = leg[s.first + r];
-            const double through = l.through0 + h * ((1 - w) * l.current0 + w * i[r]);
+            const double through = old_part(k, l, h, true) + h * k.w * i[r];
             const int n = node(e, r);
-            if (!known(n) && moving[n] < 0 && knots[n].back().t == t) debt[n] += through - l.through;     // solved before with the old one
-            l.through = through; l.current = i[r];
+            if (!first && !known(n) && moving[n] < 0 && knots[n].back().t == t) debt[n] += through - l.through;     // solved before with the old one
+            l.through = through; l.current = i[r]; l.older = l.current0;
         }
+        if (!first) return;
+        if (s.damped > 0) s.damped--;
+        if (h > floor_length * (1 + 1e-9)) s.roused = calm; else if (s.roused > 0) s.roused--;
     }
     double left_owing(int n) const {
         const double most = repay * tau * (held_c[n] + .5 * (now - knots[n].back().t) * (held_g[n] + held_w[n]));
@@ -447,13 +450,15 @@ struct Clocks {
             for (int r = 0; r < s.legs; r++) v[r] = lane.x[node(e, r)];
             values(e, v, i, q);
             const bool twice = s.seen == now;
-            const double h = now - (twice ? s.seen0 : s.seen), w = theta(e, h);
+            const double h = now - (twice ? s.seen0 : s.seen);
+            const Rule rule_e = rule_of(e, h, twice);
+            const double w = rule_e.w;
             const int* slots = e < devices ? c.device_slots[e].data() : e < devices + resistors ? c.resistor_slots[e - devices].data() : c.capacitor_slots[e - devices - resistors].data();
             for (int r = 0; r < s.legs; r++) {
                 const int row = moving[node(e, r)];
                 if (row < 0) continue;
                 const Leg& l = leg[s.first + r];
-                b[row] -= q[r] + (twice ? l.through0 : l.through) + h * ((1 - w) * (twice ? l.current0 : l.current) + w * i[r]);
+                b[row] -= q[r] + old_part(rule_e, l, h, twice) + h * w * i[r];
                 if (e < devices && mesh[node(e, r)]) b[row] += l.base + l.rate * (now - l.from);
                 for (int k = 0; k < s.legs; k++) if (moving[node(e, k)] >= 0) a[place[slots[s.legs * r + k]]] += partial(e, r, k, h * w);
             }
@@ -530,13 +535,15 @@ struct Clocks {
             for (int r = 0; r < s.legs; r++) v[r] = lane.x[node(e, r)];
             values(e, v, i, q);
             const bool twice = s.seen == now;
-            const double h = now - (twice ? s.seen0 : s.seen), w = theta(e, h);
+            const double h = now - (twice ? s.seen0 : s.seen);
+            const Rule rule_e = rule_of(e, h, twice);
+            const double w = rule_e.w;
             for (int r = 0; r < s.legs; r++) {
                 const int n = node(e, r);
                 if (moving[n] >= 0 || known(n)) continue;
                 Leg& l = leg[s.first + r];
                 const bool word = e < devices && mesh[n];
-                const double beyond = q[r] + (twice ? l.through0 : l.through) + h * ((1 - w) * (twice ? l.current0 : l.current) + w * i[r]) - l.base - l.rate * (now - (word ? l.from : since[n]));
+                const double beyond = q[r] + old_part(rule_e, l, h, twice) + h * w * i[r] - l.base - l.rate * (now - (word ? l.from : since[n]));
                 if (!is_touched[n]) { is_touched[n] = 1; touched_nodes.push_back(n); trial[n] = imbalance[n] + (commit ? 0 : off0[n] + off1[n] * now); }
                 if (word) { if (!commit) trial[n] += beyond; continue; }
                 trial[n] += beyond - l.beyond;
@@ -577,7 +584,7 @@ struct Clocks {
                 for (int e : at[k]) if (e >= devices && e < devices + resistors) {
                     const int m = node(e, 0) == k ? node(e, 1) : node(e, 0);
                     if (known(m) || in_unit[unit_of[m]]) continue;
-                    const double h = now - last, given = theta(e, h) * h * conductance(e) * move;
+                    const double h = now - last, given = h * conductance(e) * move;
                     const double moved = given / (held_c[m] + span * grip * held_g[m] + h * held_w[m]);
                     if (moved > patience * wake * tau) { join(unit_of[m]); for (int l : unit[unit_of[m]]) pushed.push_back({l, moved}); }
                 }
@@ -692,7 +699,7 @@ struct Clocks {
                 double beyond = is_touched[n] ? trial[n] : imbalance[n];
                 std::fprintf(stderr, "%.6g %s x %.6g curve %.6g order %d due %.6g from %.6g debt %.3g imbalance %.3g over C %.3g V  C %.3g G %.3g W %.3g unit %d of %zu\n", now * 1e9, moving[n] >= 0 ? (due[unit_of[n]] <= to ? "due" : "woken") : "rests", lane.x[n], ahead(n, now), way[n].order, time_of(due[unit_of[n]]) * 1e9, knots[n].back().t * 1e9, debt[n], beyond, beyond / held_c[n], held_c[n], held_g[n], held_w[n], unit_of[n], unit[unit_of[n]].size());
                 if (moving[n] >= 0) for (int e : reads[n]) { double v[4] = {}, i[4] = {}, q[4] = {}; for (int r = 0; r < element[e].legs; r++) v[r] = lane.x[node(e, r)]; values(e, v, i, q);
-                    for (int r = 0; r < element[e].legs; r++) if (node(e, r) == n) { const Leg& l = leg[element[e].first + r]; std::fprintf(stderr, "     e %d leg %d seen %.6g v %.4g %.4g %.4g %.4g through %.4g q %.4g i was %.3g is %.3g w %.3f node %s %s %s\n", e, r, element[e].seen * 1e9, v[0], v[1], v[2], v[3], l.through, q[r], l.current, i[r], theta(e, now - element[e].seen), c.node_names[node(e, 0)].c_str(), c.node_names[node(e, 1)].c_str(), element[e].legs > 2 ? c.node_names[node(e, 2)].c_str() : ""); } }
+                    for (int r = 0; r < element[e].legs; r++) if (node(e, r) == n) { const Leg& l = leg[element[e].first + r]; std::fprintf(stderr, "     e %d leg %d seen %.6g v %.4g %.4g %.4g %.4g through %.4g q %.4g i was %.3g is %.3g w %.3f node %s %s %s\n", e, r, element[e].seen * 1e9, v[0], v[1], v[2], v[3], l.through, q[r], l.current, i[r], rule_of(e, now - element[e].seen).w, c.node_names[node(e, 0)].c_str(), c.node_names[node(e, 1)].c_str(), element[e].legs > 2 ? c.node_names[node(e, 2)].c_str() : ""); } }
             }
             // Are the curves long enough for this?
             Vec length(units_in.size());
@@ -704,7 +711,7 @@ struct Clocks {
                 int best;
                 for (int n : unit[u]) {
                     worst = std::max(worst, missed(n));
-                    far = std::min(far, reach_of(n, h, tau, best)); next_order[n] = best;
+                    far = std::min(far, reach_of(n, h, mesh[n] ? mesh_tau * tau : tau, best)); next_order[n] = best;
                     edge_far = std::min(edge_far, reach_of(n, h, edge, best));
                 }
                 const double full = std::max(h, std::min(want[u], 4 * h));
