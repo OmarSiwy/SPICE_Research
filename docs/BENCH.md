@@ -2272,7 +2272,7 @@ meetings and the crossing of lines not in it; Intel at 2.3 GHz at home; millisec
 
 ## 35. Replay on a budget (DECISIONS RB1 to RB4)
 
-Pinned, `bypass=budget`; off otherwise. Lines, prices and logs: `research/replay/README.md`.
+Measured with the pin `bypass=budget`; chosen by the plan from 500 transistors on since 23 December (RB6). Lines, prices and logs: `research/replay/README.md`.
 
 **Counts and error**, commit 582ec73, on GitHub's runners (`counts.py`), against the testbed's `a-timed`: evaluations equal to
 0.1% on all 25 cases (0.01% at 10,000 transistors), steps and rejections equal to the loop's, the added error at most a tenth of
