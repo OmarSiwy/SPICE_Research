@@ -43,18 +43,16 @@ pub fn Numeric(comptime width: comptime_int) type {
         /// Per unit of the plan one row's entries, `width` wide, `buffer` doubles apart: where a group is eliminated (rule O-NV).
         buffers: []f64,
         buffer: usize,
-        /// Per unit what its last pass gathered.
-        gathered: []Pass,
+        /// Per unit what its last pass gathered, on lines of its own.
+        gathered: []Gathered,
         /// The largest magnitude eliminated over the largest in A, of the last factor.
         growth: f64 = 0,
-        crew: Crew,
-        /// Worker 0 at the end of the last run, which has counted as far as each. It lies here and not in
-        /// the run's context, which the pool hands on as constant: an optimised caller reads that as it was.
-        last: Worker = undefined,
+        team: Team,
 
         const Self = @This();
         const Wide = Lanes(f64, width);
         const Pass = kernel.Elimination(Wide);
+        const Gathered = struct { pass: Pass align(exec.line_pair) };
         const alike: kernel.AlikeRows(Wide) = .{};
         const alone: kernel.AlikeRows(Lanes(f64, 1)) = .{};
 
@@ -68,7 +66,7 @@ pub fn Numeric(comptime width: comptime_int) type {
             const buffer = std.mem.alignForward(usize, @as(usize, plan.counts.widest_row) * width, line);
             const memory = try gpa.alignedAlloc(f64, .fromByteUnits(alignment), values + unknowns + units * buffer);
             errdefer gpa.free(memory);
-            const gathered = try gpa.alloc(Pass, units);
+            const gathered = try gpa.alloc(Gathered, units);
             errdefer gpa.free(gathered);
             return .{
                 .memory = memory,
@@ -77,13 +75,13 @@ pub fn Numeric(comptime width: comptime_int) type {
                 .buffers = memory[values + unknowns ..],
                 .buffer = buffer,
                 .gathered = gathered,
-                .crew = try .init(gpa, units),
+                .team = .{ .crew = try .init(gpa, units) },
             };
         }
 
         /// Frees the planes with the `gpa` that `init` allocated them from.
         pub fn deinit(numeric: *Self, gpa: Allocator) void {
-            numeric.crew.deinit(gpa);
+            numeric.team.crew.deinit(gpa);
             gpa.free(numeric.gathered);
             gpa.free(numeric.memory);
             numeric.* = undefined;
@@ -112,11 +110,11 @@ pub fn Numeric(comptime width: comptime_int) type {
 
                 fn work(run: *const Job, index: u32, _: u32) void {
                     const made = run.numeric;
-                    var worker: Worker = .of(&made.crew, index);
+                    var worker: Worker = .of(&made.team.crew, index);
                     var own: Own = .{ .run = run, .pass = .{ .floor = run.pivot_floor }, .buffer = made.buffers.ptr + index * made.buffer };
                     worker.walk(&run.plan.shares, .up, &own, eliminate);
-                    made.gathered[index] = own.pass;
-                    if (index == 0) made.last = worker;
+                    made.gathered[index].pass = own.pass;
+                    made.team.leave(&worker);
                 }
 
                 /// The groups of set `set`. What they read is factored already.
@@ -144,8 +142,8 @@ pub fn Numeric(comptime width: comptime_int) type {
             };
             const run: Run = .{ .numeric = numeric, .plan = plan, .values = values, .pivot_floor = pivot_floor };
             numeric.share(pool, &run, Run.work);
-            var pass = numeric.gathered[0];
-            for (numeric.gathered[1..numeric.crew.size]) |other| pass.join(other);
+            var pass = numeric.gathered[0].pass;
+            for (numeric.gathered[1..numeric.team.crew.size]) |other| pass.join(other.pass);
             numeric.growth = largestOf(Wide, pass.largest_factor) / largestOf(Wide, pass.largest_input);
             return !Wide.any(pass.bad);
         }
@@ -180,10 +178,10 @@ pub fn Numeric(comptime width: comptime_int) type {
                 const Job = @This();
 
                 fn work(run: *const Job, index: u32, _: u32) void {
-                    var worker: Worker = .of(&run.numeric.crew, index);
+                    var worker: Worker = .of(&run.numeric.team.crew, index);
                     worker.walk(&run.plan.shares, .up, run, forward);
                     worker.walk(&run.plan.shares, .down, run, backward);
-                    if (index == 0) run.numeric.last = worker;
+                    run.numeric.team.leave(&worker);
                 }
 
                 fn forward(run: *const Job, set: u32) void {
@@ -236,24 +234,38 @@ pub fn Numeric(comptime width: comptime_int) type {
         /// Runs `work` on the crew: as many workers of `pool` as there are units. Those who would have to sleep to
         /// wait for each other cost more than they save, so then, or without a pool, this one alone.
         fn share(numeric: *Self, pool: ?*exec.Pool, run: anytype, comptime work: anytype) void {
-            const team = pool orelse return numeric.byOne(run, work);
-            if (!team.awake()) return numeric.byOne(run, work);
-            const size: u32 = @intCast(@min(numeric.gathered.len, team.workerCount()));
-            if (size == 1) return numeric.byOne(run, work);
-            numeric.crew.begin(team, size);
-            team.run(size, run, work);
-            numeric.crew.end(&numeric.last);
-        }
-
-        fn byOne(numeric: *Self, run: anytype, comptime work: anytype) void {
-            numeric.crew.size = 1;
-            work(run, 0, 0);
-            numeric.crew.end(&numeric.last);
+            const team = &numeric.team;
+            const workers = if (pool) |some| if (some.awake()) some.workerCount() else 1 else 1;
+            const size: u32 = @intCast(@min(numeric.gathered.len, workers));
+            if (size == 1) {
+                if (team.crew.size != 1) team.crew.size = 1;
+                return work(run, 0, 0);
+            }
+            team.crew.begin(pool.?, size);
+            pool.?.run(size, run, work);
+            team.crew.end(&team.last);
         }
     };
 }
 
 // ---- private ----
+
+/// What a crew writes at every run, on lines of its own: the factor lies in a record that every worker reads.
+const Team = struct {
+    crew: Crew align(exec.line_pair),
+    /// Worker 0 at the end of the last run, which has counted as far as each. It lies here and not in
+    /// the run's context, which the pool hands on as constant: an optimised caller reads that as it was.
+    last: Worker = undefined,
+
+    /// A worker's end of a run. One alone has counted for nobody and writes nothing.
+    fn leave(team: *Team, worker: *const Worker) void {
+        if (worker.index == 0 and team.crew.size > 1) team.last = worker.*;
+    }
+
+    comptime {
+        std.debug.assert(@sizeOf(Team) % exec.line_pair == 0);
+    }
+};
 
 /// The largest lane of `v`.
 fn largestOf(comptime F: type, v: F.V) f64 {
