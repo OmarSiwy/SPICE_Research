@@ -92,7 +92,7 @@ pub const Memory = struct {
     fn classOf(len: usize, alignment: Alignment) ?usize {
         assert(len > 0);
         const needed = @max(len, alignment.toByteUnits(), piece_min);
-        if (needed > piece_max or alignment.toByteUnits() > alignment_max) return null;
+        if (needed > piece_max or alignment.toByteUnits() > page) return null;
         return std.math.log2_int_ceil(usize, needed) - std.math.log2_int(usize, piece_min);
     }
 
@@ -114,31 +114,25 @@ pub const Memory = struct {
     fn cut(memory: *Memory, len: usize) ?[*]u8 {
         assert(std.math.isPowerOfTwo(len));
         while (memory.current < memory.block_count) : (memory.current += 1) {
-            if (memory.placed(len)) |piece| return piece;
+            const block = memory.blocks[memory.current];
+            const at = std.mem.alignForward(usize, memory.end, @min(len, page));
+            if (at + len <= block.len) {
+                memory.end = at + len;
+                return block.ptr + at;
+            }
             if (memory.current + 1 == memory.block_count) break;
             memory.end = 0;
         }
         if (memory.block_count == blocks_max) return null;
-        const longest = std.mem.alignForward(usize, @max(len + stagger, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
+        const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
         // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
         if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
-        memory.end = 0;
-        return memory.placed(len).?;
-    }
-
-    /// The next `len` bytes of the current block, if it has them. A long piece starts `stagger` past the end of the one
-    /// before: side by side they would all start alike in a page, and what lies at one place of each
-    /// would compete for the same few lines of the first cache.
-    fn placed(memory: *Memory, len: usize) ?[*]u8 {
-        const block = memory.blocks[memory.current];
-        const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + @as(usize, if (len >= page) stagger else 0);
-        if (at + len > block.len) return null;
-        memory.end = at + len;
-        return block.ptr + at;
+        memory.end = len;
+        return block.ptr;
     }
 
     fn resize(_: *anyopaque, bytes: []u8, alignment: Alignment, new_len: usize, _: usize) bool {
@@ -164,11 +158,8 @@ pub const Memory = struct {
 
 /// Shortest piece: a cache line, so that no two workers' pieces share one.
 const piece_min = 64;
-/// The most alignment a request may ask for: a pair of cache lines, which no two workers should share.
-const alignment_max = 128;
-/// What the first cache tells addresses apart by, and how far a piece that long starts from the end of the one before.
+/// The most alignment a request may ask for.
 const page = 4096;
-const stagger = 5 * alignment_max;
 /// How a block is aligned, what it is a multiple of, and the shortest one, which is never given back between runs: the
 /// kernel maps so much at once, and a processor finds it by one entry of its table.
 const huge_page = 2 << 20;
@@ -196,7 +187,7 @@ test "requests of every size and alignment keep their bytes while others come an
             const list = &lists[which];
             for (list.items) |byte| try testing.expectEqual(@as(u8, @intCast(which)), byte);
             if (random.uintLessThan(u32, 4) == 0) list.clearAndFree(gpa) else try list.appendNTimes(gpa, @intCast(which), random.uintLessThan(usize, 3000));
-            const alignment: Alignment = @fromBackingInt(@intCast(step % 8));
+            const alignment: Alignment = @fromBackingInt(@intCast(step % 13));
             const line = (gpa.rawAlloc(1 + step % 700, alignment, 0) orelse return error.OutOfMemory)[0 .. 1 + step % 700];
             try testing.expect(alignment.check(@intFromPtr(line.ptr)));
             @memset(line, 0xff);

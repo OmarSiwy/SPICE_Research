@@ -302,3 +302,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Not needed: the loop there holds each field of all steps side by side and its threads read whole rows.
 - **What would improve or reopen it.** Slopes in single precision (two lines): x0.3 against x0.5 of the old record at 32 steps on the synthetic net; not tried on the deck.
 - **Evidence.** [report](../../../research/campaign/machine/REPORT.md).
+
+### setup-no-sorts Set-up and held factor without comparison sorts: TAKEN
+
+- **What it is.** Four places where a comparison sort went. Contributions are dealt to their rows and then to their columns, so a column's rows arrive ascending (the final form of D-A3s). A held factor's working column marks its rows with bytes, 64 of which are one mask, so they come out in order. Minimum degree appends without a branch and sums a member's hash while it prunes. The held tree's subtrees stay in the order they already had.
+- **Reasoning.** Sorts are mispredicted branches: 8 to 11 a thousand instructions, at 1.2 to 1.3 instructions a cycle. Most were not needed at all: two of the tree's three sorts served a binary search or sorted what was sorted.
+- **What it assumed.** That the time was in minimum degree, as the profile's names said. By caller the tree's and the factor's sorts were larger.
+- **Lesson.** One symbol name covers every instance of a sort; ask for the caller before choosing what to rewrite. A bit set was tried on paper first and dropped: neighbouring rows would wait for each other's store to the same word, bytes do not.
+- **What would improve or reopen it.** The light subtrees are still sorted at each of a cut's tries, about 120 sorts of all rows on `logic_10k`: sort only the new ones and merge.
+- **Evidence.** [research/setup](../../../research/setup/README.md). Same bytes on 15 circuits.

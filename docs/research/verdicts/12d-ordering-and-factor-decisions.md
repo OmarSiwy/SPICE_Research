@@ -218,3 +218,12 @@
 - **What it assumed.** A ladder of many iterations from zero volts. The wave and torn starts avoid most of it, where they apply.
 - **What would improve or reopen it.** The core's shuffled mesh from a cold start (61 iterations, 2.4 s) is the test. Kill if the torn start covers every case where fill grows over 1.5x.
 - **Evidence.** Fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s. Best number: 1.4x of a run (measured, ESpice). [02-baseline, The operating point](../sources/espice/02-baseline.md#the-operating-point), [ESpice index, Ranking](../sources/espice/README.md#ranking). Code: missing.
+
+### D-HF11 No dissection for an exact factor that the held one leaves idle (core HF11): TAKEN
+
+- **What it is.** The held factor is made and its entries counted before the dissection is ordered. If it is the cheaper even against the best share of minimum degree's pairs that a dissection ever gave, no dissection is made.
+- **Reasoning.** D-OR3 asks whether an ordering repays itself; nobody asked whether anyone would factor under it. On `logic_10k`, `digital_pll` and `caravel_clocking` it was 43, 42 and 50% of the symbolic step, and every transient ran behind the held factor.
+- **What it assumed.** A bound for small matrices: eleven of 541 to 20,934 unknowns gave 0.67 of minimum degree's pairs at best and 3.98 at worst, so 0.6 stands for them and 0.38 above. A bound is not a proof.
+- **What it costs.** Whatever does factor exactly then has minimum degree's order: `logic_10k`'s operating point, 33 million pairs for 23, twice. The `factor` region took 43.7 ms for 36.4 on one core.
+- **What would improve or reopen it.** A circuit whose held factor falls back often.
+- **Evidence.** [DECISIONS HF11](../../DECISIONS.md#the-held-factor-candidate-as-linear-part), [research/setup](../../../research/setup/README.md).

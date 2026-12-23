@@ -275,3 +275,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Round 6. See `01-cost-model.md` and `04-transient-and-time.md`.
 - **Evidence.** [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** none.
+
+### setup-once Set-up: each entry written once, the order beside the tables on two workers: TAKEN
+
+- **What it is.** Two changes of the symbolic step. Each transistor's 16 matrix entries are listed once, and the pull maps of its 18 partials choose among them. And the elimination order, which needs only the pattern, runs on one worker while another lays out the assembly's tables.
+- **Reasoning.** 72 places a transistor were written with row, column, kind, term and value, then dealt and sorted, for 16 distinct entries.
+- **What it assumed.** 1.3 times as fast on two cores on `logic_10k`. **Missed:** 29.67 ms on one worker and 22.59 on two, 1.293, in the first valid run. Five later valid runs gave 1.47 to 1.58; the line stays as read.
+- **Lesson.** A second worker is worth the longer half: on `tran_chain_10k` and `ring_10k` the order takes a millisecond and there is nothing to gain (0.96, 0.98).
+- **What would improve or reopen it.** `symbolic` is still 18 to 20 ms of `logic_10k`'s 185 on four cores, and does not shrink past two. A third worker could take minimum degree's second numbering.
+- **Evidence.** [research/setup](../../../research/setup/README.md), [log](../../../research/setup/logs/zen2-setup.txt).
