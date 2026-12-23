@@ -190,8 +190,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
     T.stampLinear(&system, circuit, stage, &planes, volts, pool, width, site);
     assembly.seedLimits(circuit, layout, &stage, x, pool);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-    T.deviceCharges(&system, stage, &planes, pool, width);
-    T.charges(&system, &planes, x[0..n], charge, pool, width);
+    T.charges(&system, stage, &planes, x[0..n], charge, pool, width);
 
     var options: newton.Options = .of(context.accuracy);
     options.keeps_last_step = false;
@@ -224,7 +223,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
             continue;
         }
         @memcpy(x, next);
-        T.charges(&system, &planes, x[0..n], charge, pool, width);
+        T.charges(&system, stage, &planes, x[0..n], charge, pool, width);
         if (h >= step_last) return true;
         h *= 2;
     }
