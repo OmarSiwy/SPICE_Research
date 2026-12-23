@@ -2265,6 +2265,34 @@ default, to 8 wherever a BSIM4 is on one of those five shapes, and the
 evaluate estimate from VerA's row (about 1,000 ns an instance) to about 100.
 `lane_width` stays 4 and `threads` 1.
 
+**KR4. A factor's price has a term for its entries and one for its pairs (request 49).** (The line below was committed before the runs it judges.)
+One price a pair cannot serve both ends. Real factors took 0.9 to 2.5 ns a
+pair on the cases of 1,000 transistors, whose columns are short, and 0.16 to
+0.23 on `logic_10k`; the file said 0.43. A second row for fronts of 256 and
+more, tried first (branch `planner-prices`), reached 9% of `logic_10k`'s pairs
+and left it at 0.37: taken out. Now a factor costs so much for each entry (or
+column) it visits and so much for each pair, both from counts the symbolic
+step has, and one made in lanes so much an operation of its plan and an
+unknown.
+*The runs.* The factor region of whole one-thread runs, a call, with the
+probe in, the machine alone, the cases interleaved over the turns; the least
+turn of each case (this clock has two speeds). The transistor cases and
+meshes of `compare.py`, each under minimum degree and under nested
+dissection by a pin, and in lanes where the planner takes them.
+*Fit and check.* A case and ordering is one point. In the order of their
+names every other point is fitted, the first one included, and the rest are
+never looked at before the form and the prices are committed. Whether the
+first term counts entries or columns is chosen on the fitted half.
+*The line.*
+- Every point of the other half is told within 1.3 times what it took, either way.
+- The prices calibrated on generated matrices (`zig build calibrate`), which
+  is what any other host has, hold the same line on the same half.
+- The choice between a held and an exact factor (`plan/holding.zig`, branch
+  `held`), made with these prices in place of its own, is the same on every
+  case of the testbed, or shown to be the faster one. To be judged when that
+  branch is in main; until then it keeps its constants.
+A point that misses is written down with its cause, and the request stays open.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
