@@ -69,7 +69,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 - [cA06](verdicts/05a-small-signal-periodic-envelope.md#ca06-loop-gain-by-two-injections-tian-open) loop gain by two injections: one extra solve a frequency.
 - [cA08-ppv](verdicts/05a-small-signal-periodic-envelope.md#ca08-ppv-oscillator-phase-noise-by-the-projection-vector-open) oscillator phase noise. Periodic noise is wrong at an oscillator's carrier and nothing refuses it.
 - [cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken) multiple shooting.
-- [cA07-volterra](verdicts/05a-small-signal-periodic-envelope.md#ca07-volterra-distortion-from-three-linear-solves-open) distortion from three linear solves; [cA05-tradj](verdicts/05a-small-signal-periodic-envelope.md#ca05-tradj-transient-sensitivities-by-a-backward-sweep-open) transient sensitivities.
+- [cA07-volterra](verdicts/05a-small-signal-periodic-envelope.md#ca07-volterra-distortion-from-three-linear-solves-discarded) distortion from three linear solves; [cA05-tradj](verdicts/05a-small-signal-periodic-envelope.md#ca05-tradj-transient-sensitivities-by-a-backward-sweep-open) transient sensitivities.
 
 **Argued, never tested**
 

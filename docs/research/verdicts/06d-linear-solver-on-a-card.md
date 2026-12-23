@@ -136,6 +136,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Belongs to the GPU path of the plan: a batch end to end.
 - **Evidence.** [ESpice 10 M5](../sources/espice/10-device-lu-chain.md#m5-resident-newton-loop), [ESpice 09](../sources/espice/09-after-the-levers.md#class-6-an-fp64-class-card), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5.
 
+**2026-12-22, campaign (machine).** Not now. Belongs to the card batch: its `block` idea is this loop, for blocks instead of one factor. [report](../../../research/campaign/machine/REPORT.md)
+
 ### ES-warps Full FP64 warps on a consumer card: DISCARDED
 
 - **What it is.** Pad each lane's trip count so no FP64 warp runs half empty.

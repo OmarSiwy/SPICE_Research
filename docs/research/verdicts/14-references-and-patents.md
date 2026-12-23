@@ -17,6 +17,8 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** US 10,002,217. Best number: no number. [DECISIONS O-BA](../../DECISIONS.md#the-linear-solver-plan-step-4). Code: PLAN binding rule.
 
+**2026-12-22, campaign (machine).** The machine batch built a block equation summed over replayed transistors before it had read this rule; the lead caught it. It is deleted from the loops and no result rests on it. A block solver is bound by the rule as replay is: each visit reads each device's own cells.
+
 ### D-O-NV New matrix written into the zeroed L+U pattern: DISCARDED
 
 - **What it is.** Eliminate in place in the factor's own storage.
@@ -45,12 +47,16 @@
 - **What would improve or reopen it.** Claims not read.
 - **Evidence.** The method S4 implements; shown expired, 2019-10-29. Best number: no number. [r4 references, 3.3](../sources/r4/references/REPORT.md#33-other-patents-near-registered-items). Code: PLAN 5 S4.
 
-### REF-P4 US 6,577,992 and shared evaluation: OPEN
+**2026-12-22, campaign (machine).** Take. Recorded; its claims were not read. Nothing to build. [report](../../../research/campaign/machine/REPORT.md)
+
+### REF-P4 US 6,577,992 and shared evaluation: TAKEN
 
 - **What it is.** Instances of a subcircuit share an evaluation at identical voltages.
 - **Reasoning.** Shown expired, so nothing is asked of us. It is listed because the memo of solved stages copies a whole subcircuit's solution at near-equal boundaries, which is nearer to this patent than device-level sharing was, and the records should say so.
 - **What would improve or reopen it.** Add one line to DECISIONS when ST5 merges.
 - **Evidence.** Shown expired, 2019-05-07. Best number: no number. [r4 references, 3.3](../sources/r4/references/REPORT.md#33-other-patents-near-registered-items). Code: branch `start`.
+
+**2026-12-22, campaign (machine).** Take. One line in DECISIONS with the memo of solved stages. Shown expired. [report](../../../research/campaign/machine/REPORT.md)
 
 ### REF-P5 US 7,650,271 and transient noise: TAKEN
 
@@ -59,12 +65,16 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Shown expired by lapse 2018-01-19; A6 injects nothing random. Best number: no number. [r4 references, 3.3](../sources/r4/references/REPORT.md#33-other-patents-near-registered-items). Code: PLAN 5 A6.
 
+**2026-12-22, campaign (machine).** Take. Recorded; nothing to build. [report](../../../research/campaign/machine/REPORT.md)
+
 ### REF-P6 Patents seen by title only: OPEN
 
 - **What it is.** US 7,765,497, 8,200,470, 9,002,692, 7,373,289, 9,348,957, 6,480,816 and others.
 - **Reasoning.** One title search per registered item was made in round 4. PLAN's rules on US 10,002,217 and US 9,170,836 come from round 5. The items that now carry the plan (straight-line kernels, awake threads, replay, the lane factor, the stage memo) have no search recorded in the sources on this list, beyond those two.
 - **What would improve or reopen it.** The owner's call. A search is facts only; no conclusion.
 - **Evidence.** Title search, one query an item, not a clearance search. Best number: no number. [r4 references, 3.3](../sources/r4/references/REPORT.md#33-other-patents-near-registered-items). Code: none.
+
+**2026-12-22, campaign (machine).** Not now. Not ours to decide. What carries the plan now (straight-line kernels, relaxation in signal-flow order over a window, the block solve on a card) has had no patent search that the sources record. The owner should know before the paper. [report](../../../research/campaign/machine/REPORT.md)
 
 ### T-Lic Licence of the BSIM4 source: TAKEN
 

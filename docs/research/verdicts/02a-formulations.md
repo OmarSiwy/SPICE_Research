@@ -43,13 +43,15 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** None.
 - **Evidence.** measured counts, one mesh. [r3 formulations 2.1 Same circuit](../sources/r3/formulations/REPORT.md#21-same-circuit-four-formulations-f1_formspy); [F05 7. Complexity](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#7-complexity).
 
-### cF05-hybrid Hybrid analysis that lowers the DAE index: OPEN: re-judge
+### cF05-hybrid Hybrid analysis that lowers the DAE index: DISCARDED
 
 - **What it is.** Choose voltages for some branches and currents for others so that the equations left to integrate hold only the tree's capacitor voltages and the links' inductor currents. A capacitor across a source is then not a state at all; its current is computed afterwards. Under MNA that current is an unknown equal to the derivative of an input and the trapezoid makes it ring at twice its true size for ever.
 - **Reasoning.** Rejected with the loop form as "3.4 times the work on a mesh; a causality switch equals a limiter", plus the cost of choosing the partition. The ringing it cures is cured more cheaply: by backward Euler after a breakpoint, by TR-BDF2, or by source elimination, which removes the branch.
 - **Assumed; does it still hold?** The arithmetic verdict holds. **What was never considered is that this partition finds the true states**, the only values one time step passes to the next. In a window the sequential sweep needs to carry only those. In CMOS nearly every node has a capacitor, so the gain may be small there; on a post-layout net with resistive nodes it is not known.
 - **Improve or reopen.** Count the states against the unknowns on the 13 cases, the busy set and one extraction (rank of `C`, minutes of work). Worth pursuing if states are under a third of the unknowns.
 - **Evidence.** argued; index theory published (Takamatsu and Iwata, Estévez Schwarz and Tischendorf). [F05 What hybrid analysis](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#what-hybrid-analysis-does-differently); [F05 By-hand example](../sources/collection/formulations/05-loop-cutset-hybrid-and-index.md#by-hand-example-a-cv-loop); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
+
+**2026-12-22, campaign (machine).** Discard. The question it left, how many unknowns are true states, is counted now: in 24 cases of vs-ngspice, post-layout and the mesh among them, not one node is without a capacitor or a transistor's charge, against its own line of a third. A step must carry them all. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-causality Junctions written current-controlled: OPEN: re-judge
 
@@ -87,6 +89,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** The build-time index check ([r4-Y4](02a-formulations.md#r4-y4-structural-index-check-at-build-time-open)) would tell when it is needed.
 - **Evidence.** argued. [F07 5. Walk-through](../sources/collection/formulations/07-acausal-equation-based-dae.md#5-walk-through-index-reduction-on-the-cv-loop); [DECISIONS BA1](../../DECISIONS.md#round-5-step-0-a-clean-base).
 
+**2026-12-22, campaign (machine).** Discard. One damped step after an event costs less. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r4-Y4 Structural index check at build time: OPEN
 
 - **What it is.** Decide from the netlist graph whether a circuit has a capacitor-source loop or an inductor-current-source cutset, and which variables will ring.
@@ -94,6 +98,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Assumed; does it still hold?** Holds. It costs nothing to a run and would replace guesses about ringing by a warning.
 - **Improve or reopen.** Run it on the 13 cases and on a deck with controlled sources. Build it if any user circuit is found to ring.
 - **Evidence.** prototype, toy circuits. [r4 crossfield2 4. Structural analysis](../sources/r4/crossfield2/REPORT.md#4-structural-analysis-of-chargeflux-mna); [round-4 audit 4. Over-reach](../sources/lead/round4-AUDIT.md#4-over-reach); [build brief 2.5](../sources/lead/circuit-core-build-prompt.md#25-the-state-of-the-research).
+
+**2026-12-22, campaign (machine).** Not now. A warning, 39 ms at 153k unknowns; no case rings. [report](../../../research/campaign/machine/REPORT.md)
 
 ### cF08 State space, the K-method and nodal DK: OPEN: re-judge
 
@@ -120,6 +126,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** See [cF09-SIM](02a-formulations.md#cf09-sim-wave-domain-iteration-with-adapted-port-resistances-discarded), the part worth a count.
 - **Evidence.** argued; toy counts. [F09 5. When the tree](../sources/collection/formulations/09-wave-digital-filters.md#5-when-the-tree-is-not-enough); [F09 6. SIM](../sources/collection/formulations/09-wave-digital-filters.md#6-sim-and-wave-domain-newtonraphson-by-hand); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
 
+**2026-12-22, campaign (machine).** Discard. The junction of a real netlist is the whole linear network, and its sweeps are dependent rounds. [report](../../../research/campaign/machine/REPORT.md)
+
 ### cF09-SIM Wave-domain iteration with adapted port resistances: DISCARDED
 
 - **What it is.** Solve every device alone against a port resistance, scatter all waves through one constant matrix, repeat; setting each resistance to the device's own slope gives quadratic convergence.
@@ -135,6 +143,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Assumed; does it still hold?** Holds. Nothing becomes independent. Its exact balance (mismatch 1e-21 J on the shared circuit) is attractive for lossless tanks, where the trapezoid is already neutral.
 - **Improve or reopen.** None for speed. The energy balance could serve as an audit of oscillator runs.
 - **Evidence.** argued; toy measured. [F10 4. Walk-through](../sources/collection/formulations/10-port-hamiltonian.md#4-walk-through-discrete-gradient-steps); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
+
+**2026-12-22, campaign (machine).** Discard. BSIM4 has no energy function. [report](../../../research/campaign/machine/REPORT.md)
 
 ### cF11 Complementarity: DISCARDED
 
@@ -162,6 +172,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** If board-level or long on-chip lines appear, cut the circuit there and step the halves in parallel. No source proposes it.
 - **Evidence.** argued by equivalence, not run. [F12 B. Transmission-Line](../sources/collection/formulations/12-explicit-and-other-formulations.md#b-transmission-line-modelling-tlm-with-link-and-stub-elements).
 
+**2026-12-22, campaign (machine).** Discard. It is the trapezoid; a resistive solve a step remains. [report](../../../research/campaign/machine/REPORT.md)
+
 ### cF12-sym Symbolic analysis and nullors: DISCARDED
 
 - **What it is.** Keep element values as symbols and derive a formula for the response.
@@ -170,6 +182,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** None.
 - **Evidence.** argued. [F12 C. Symbolic](../sources/collection/formulations/12-explicit-and-other-formulations.md#c-symbolic-analysis-and-nullors).
 
+**2026-12-22, campaign (machine).** Discard. Expressions grow factorially. [report](../../../research/campaign/machine/REPORT.md)
+
 ### cF12-comp Compiled simulation: TAKEN
 
 - **What it is.** Turn models, and possibly the whole netlist, into specialised machine code.
@@ -177,6 +191,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Assumed; does it still hold?** Holds.
 - **Improve or reopen.** The kernel's kill lines are plan item 1A's.
 - **Evidence.** prototype. [F12 D. Compiled](../sources/collection/formulations/12-explicit-and-other-formulations.md#d-compiled-simulation); [r5 evaluation 1. Where the nanoseconds](../sources/r5/evaluation/REPORT.md#1-where-the-nanoseconds-go); [r5 small 5. Compiling](../sources/r5/small/REPORT.md#5-compiling-the-circuit-question-2). Code: PLAN 1A.
+
+**2026-12-22, campaign (machine).** Take. 86 to 91 ns a transistor in the core at width 8 (AVX-512, runners). Built for BSIM4 on `main`. The kernel is 85 to 92% of the core's evaluate region. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-tear Flat tearing: bordered block diagonal: DISCARDED
 

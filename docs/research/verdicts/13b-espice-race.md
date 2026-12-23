@@ -58,7 +58,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **2026-12-22, campaign.** **Order: 6 of 6.** 1.2x to 1.8x on fresh pivoted factors, of which a transient makes none with Y5c and an operating point few since the torn-rail and wave starts. Count the fresh factors on `logic_10k` before building it. [report](../../../research/campaign/matrix/REPORT.md).
 
-### sv-pool-gate Pool waits only for helpers that entered: TAKEN into the awake team (1B)
+### sv-pool-gate Pool waits only for helpers that entered: TAKEN
 
 **Idea.** The caller waits for helpers that entered the region; a waiter counts itself asleep before parking, and the waker makes a system call only if someone sleeps.
 
@@ -72,6 +72,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **Lesson.** Overhead on two busy CPUs says nothing about speed-up.
 
+**2026-12-22, campaign (machine).** Take. Part of the awake team (1B). [report](../../../research/campaign/machine/REPORT.md)
+
 ### sv-dense-panels Dense LU by panels of eight: TAKEN (fifth)
 
 **Idea.** Factor a dense system by eight-column panels, dividing by the pivot as today.
@@ -84,7 +86,7 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 **2026-12-22, campaign.** **Order: 5 of 6.** 1.65x to 2.9x from 65 unknowns up, for harmonic balance, shooting and dense pole-zero only. [report](../../../research/campaign/matrix/REPORT.md).
 
-### sv-qz QZ for pole-zero: TAKEN for accuracy
+### sv-qz QZ for pole-zero: TAKEN
 
 **Idea.** The generalised eigenproblem by QZ, with no shift and no magnitude cut-off; sparse shift-invert Arnoldi above 200 unknowns.
 
@@ -93,6 +95,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Why.** Our route needs a shift and a cut-off for infinite poles; both are choices a user can lose a pole to.
 
 **Kill or reopen.** Kill if a pole of the shared circuit moves past its tolerance.
+
+**2026-12-22, campaign (machine).** Take. For accuracy: 7.5e-13 against 3.8e-11 at equal time, and no cut-off that can lose a pole. [report](../../../research/campaign/machine/REPORT.md)
 
 ### sv-refactor-guards Fill cap and reorder on pivot drift: TAKEN (the cap third; the reorder half untested)
 
@@ -107,4 +111,3 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **Lesson.** A safeguard is judged by the worst case it prevents.
 
 **2026-12-22, campaign.** **Order: 3, the cap alone of 6.** It bounds a worst case (34 times the fill) for one comparison. Y5c does not remove the need: an operating point has no capacitances to hold a device-free factor by, so pivoted factors stay there. The reorder half waits for a deck where the cap fires. [report](../../../research/campaign/matrix/REPORT.md).
-

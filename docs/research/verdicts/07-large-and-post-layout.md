@@ -67,12 +67,14 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Next: production-model Jacobians on a flattened design; largest block against a gm threshold. Kill if it exceeds 10% of the unknowns or median g exceeds 40. Its factor is thousands of equal small blocks, the best batch a card could get.
 - **Evidence.** [r4 bigdesigns G2](../sources/r4/bigdesigns/REPORT.md#g2-n3i-the-one-way-preconditioner-with-exact-capacitance-inside-each-block), [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design)
 
-### G3 Growth-rate probe before choosing a preconditioner: OPEN
+### G3 Growth-rate probe before choosing a preconditioner: DISCARDED
 
 - **What it is.** Apply the dropped part of the preconditioner 24 times to a random vector; use it only if the growth rate stays under 10.
 - **Reasoning.** Cheap and right, but it costs about what one GMRES solve costs, so "try it and fall back after 40" may be as good. Our core does the latter once per topology.
 - **What would improve or reopen it.** Kill if the trial solve alone is as right on changing device states.
 - **Evidence.** [r4 bigdesigns G3](../sources/r4/bigdesigns/REPORT.md#g3-growth-rate-probe-as-the-planners-test-for-a-lumped-preconditioner)
+
+**2026-12-22, campaign (machine).** Discard. The probe costs what the trial solve costs, and the core falls back once a topology. [report](../../../research/campaign/machine/REPORT.md)
 
 ### Y5c Device-free symmetric factor as preconditioner: TAKEN (where a factor is dear; counted, timed on one core)
 

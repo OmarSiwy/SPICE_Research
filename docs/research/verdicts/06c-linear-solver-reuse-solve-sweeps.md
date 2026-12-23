@@ -248,6 +248,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Next: bits needed per L entry of N2's cell factor when used as preconditioner; f32 already halves it. Kill if f16 costs over 2 extra iterations.
 - **Evidence.** [round 2 C](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [r4 crossfield2 §6](../sources/r4/crossfield2/REPORT.md#6-notes-outside-the-five)
 
+**2026-12-22, campaign (machine).** Not now. NOT DONE in this batch: bits an entry of the preconditioner's factor. Belongs beside the matrix batch's block preconditioners. [report](../../../research/campaign/machine/REPORT.md)
+
 ### lin-batch-gmres Batched GMRES over many small systems: DISCARDED
 
 - **What it is.** One iterative solver over 20,000 independent systems.
@@ -288,6 +290,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Lesson.** `pz` also failed at three stages because poles and zeros shared one singularity test.
 - **What would improve or reopen it.** Check against the dense path under 200 unknowns.
 - **Evidence.** [r5 audit-linear §0](../sources/r5/audit-linear/REPORT.md#0-bugs-in-the-code-these-outrank-the-rest), [PLAN](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: PLAN step 5.
+
+**2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
 ### lin-anderson Anderson mixing as Newton's fallback: DISCARDED
 

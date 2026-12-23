@@ -150,7 +150,7 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### A3 Delta-anchored f32 evaluation: pointer to r1-A3
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A3](10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; accuracy on a 4-unknown toy only; best number 7.5e-12 A error against 5.6e-10 plain f32 (toy).
+**Settled 2026-12-22.** One idea, one verdict: [r1-A3](10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; accuracy on a 4-unknown toy only; best number 7.5e-12 A error against 5.6e-10 plain f32 (toy).
 
 **What it is.** Keep an f64 anchor (last accepted point) per device and evaluate only the change since then, in f32, with rules a compiler can apply: `d(ab) = a db + b da + da db`, `d(exp a) = exp(a) expm1(da)`.
 
@@ -332,7 +332,7 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-T2 Lane-exact packed f64 log1p: pointer to r3-T2
 
-**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; call count measured; gain not; best number width 4 gained only 1.96x with 4 scalar calls an iteration (measured).
+**Settled 2026-12-22.** One idea, one verdict: [r3-T2](10b-device-evaluation-math.md#r3-t2-lane-exact-packed-log1p-expm1-tanh-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; call count measured; gain not; best number width 4 gained only 1.96x with 4 scalar calls an iteration (measured).
 
 **What it is.** A vector `log1p` (also `expm1`, `tanh`) with the scalar's bits.
 

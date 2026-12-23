@@ -69,13 +69,15 @@
 - **What would improve or reopen it.** The kernels stage 24 outputs in place of 142, so the maps shrink again (PLAN step 2: 5.0 to 0.14 ms in a prototype).
 - **Evidence.** Bit suite with signed zeros and NaN. Best number: assemble 2.08x, wall 1.25x on `tran_postlayout_thin` (core). [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/kernel/pull.zig`.
 
-### D-A1p Fold the product `J x` into the slot pass: OPEN: re-judge
+### D-A1p Fold the product `J x` into the slot pass: DISCARDED
 
 - **What it is.** One pass fewer over the matrix.
 - **Reasoning.** The residual needs `J_step x`, a second walk over the matrix. Doing it inside the slot pass was refused because a column product writes to many rows, so at one lane the pass could not be cut into chunks for the pool.
 - **What it assumed.** That assembly runs on several workers. Circuits under about 1,000 devices now run on one worker, where the objection is void.
 - **What would improve or reopen it.** One loop for the one-worker path, writing both. Assembly is 3 to 6% after PLAN step 2, so kill under 0.5 us an iteration on `tran_chain_1k`.
 - **Evidence.** A column product scatters into rows, so at one lane the slot pass loses its chunks across the pool. Best number: no number. [DECISIONS A1](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: missing.
+
+**2026-12-22, campaign (machine).** Discard. At most 2% of an iteration (count and timed loop). The verdict's own line (0.5 us an iteration) is passed, the campaign's 3% is not. Processor: closed, counted: a walk over 3,006 slots and rows on `tran_chain_1k` is some 3 us of an iteration of 180. Card: closed, priced: one launch of 27 a round, 3.3 us of some 110. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-A3 One pattern build per topology: pointer to bott-11
 
@@ -93,6 +95,8 @@
 - **What it assumed.** Symbolic at 0.63 ms was a small part of a 2 ms run. After PLAN steps 1 to 3 it is the largest part of `op_chain_100`.
 - **What would improve or reopen it.** Try it when the set-up item of PLAN step 2 is built. Kill under 10% of the symbolic region.
 - **Evidence.** Named as the alternative, not done. Best number: no number. [DECISIONS A3](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `core.pattern.build`; PLAN 2 set-up.
+
+**2026-12-22, campaign (machine).** Not now. Building the pattern and its pull maps is 60 to 90% of the symbolic step at 10,000 transistors (in core, runners). Aimed at the right place, but r5s-S3 comes first: it takes the terms from 375,000 to 90,000 on `tran_chain_10k` and from 442,000 to 174,000 on `logic_10k`. Split what is left then. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-TK1 Mesh block by supply component, taps included: TAKEN
 
@@ -130,4 +134,3 @@
 - **Evidence.** Said to equal stale-factor GMRES in rank + 1 iterations. Best number: no number. [round 1, D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected). Code: none.
 
 **2026-12-22, campaign.** Bounded by counts. Each changed column costs a solve, so it must beat the 4 to 7 sweeps an iteration of Y5c with fewer than 4 to 7 changed columns. Replay (the `evaluations` batch) leaves 10,444 / 4.41 = 2,370 devices awake on `logic_10k`, 11 on `tran_post_2k`, each with about three columns. [report](../../../research/campaign/matrix/REPORT.md).
-

@@ -31,21 +31,25 @@
 - **What would improve or reopen it.** PLAN step 5: shift-invert Arnoldi on the sparse factor, checked against the dense path under 200.
 - **Evidence.** The dense path refuses above 200. Best number: no number. [DECISIONS SS8](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3), [DECISIONS BA5](../../DECISIONS.md#round-5-step-0-a-clean-base). Code: `src/analysis/pz.zig`.
 
-### D-SS9 Flicker noise: OPEN
+### D-SS9 Flicker noise: TAKEN
 
 - **What it is.** 1/f device noise.
 - **Reasoning.** The contract gives one density a source and no frequency, so flicker noise cannot be said. A noise run on such a model gives NaN and not a wrong number.
 - **What would improve or reopen it.** PLAN step 5. An amplitude and an exponent beside the white part are enough for ngspice's models.
 - **Evidence.** The contract's `noise` takes no frequency; a correlated or flicker term reads NaN. Best number: not a speed item. [DECISIONS SS9](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3), [DECISIONS M10](../../DECISIONS.md#the-production-models). Code: missing (contract).
 
-### D-SS9t Circuit temperature: OPEN
+**2026-12-22, campaign (machine).** Take. The same gap as V18; one work item. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-SS9t Circuit temperature: TAKEN
 
 - **What it is.** `.temp` and per-instance temperature.
 - **Reasoning.** No reason recorded beyond "the circuit has no temperature". Resistor noise uses 300 K; ngspice's default is 300.15 K.
 - **What would improve or reopen it.** Not in PLAN. One field on the circuit, read by noise and by the cards' preparation. Needed before any deck with `.temp`.
 - **Evidence.** Resistor noise is fixed at 300 K; the circuit has no temperature. Best number: not a speed item. [DECISIONS SS9](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: missing.
 
-### D-SS10 Device parameter derivatives: OPEN
+**2026-12-22, campaign (machine).** Take. Any deck with `.temp` is wrong without it. Cards are prepared at one temperature today; one field on the circuit. [report](../../../research/campaign/machine/REPORT.md)
+
+### D-SS10 Device parameter derivatives: TAKEN
 
 - **What it is.** Sensitivity to card and instance fields.
 - **Reasoning.** Sensitivities exist for sources, resistors and capacitors only, since a model does not declare how its current depends on its parameters. Device fields read NaN.
@@ -53,6 +57,8 @@
 - **Lesson.** The dependency between two open items (device sensitivity and Monte Carlo) is written in no plan.
 - **What would improve or reopen it.** PLAN step 5, done before B4. A central difference of the kernel per mismatch parameter is enough for a control variate, because a biased surrogate costs samples and not correctness.
 - **Evidence.** NaN today; AC's second derivative is a central difference. Best number: no number. [DECISIONS SS10](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: missing (contract, request 33).
+
+**2026-12-22, campaign (machine).** Take. The same item as dev-dfdp. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-SS11 A6 on a trapezoid trajectory with events: TAKEN
 
@@ -96,13 +102,15 @@
 - **What would improve or reopen it.** Only if periodic noise becomes a target. The element-generic factor (SS1) shows the way: one body over two element types.
 - **Evidence.** "fewer iterations, at most twice", at the price of a second body. Best number: up to 2x fewer (argued). [DECISIONS P6](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: missing.
 
-### D-P8o PNOISE of an oscillator: OPEN
+### D-P8o PNOISE of an oscillator: TAKEN
 
 - **What it is.** Phase noise on an autonomous orbit.
 - **Reasoning.** On an oscillator the periodic noise matrix is singular at the carrier. The code runs and publishes numbers. The decision itself says nothing refuses it.
 - **Lesson.** A known wrong answer was written into the decisions and not into a test or a refusal.
 - **What would improve or reopen it.** Refuse it now; it is a one-line check. Phase noise proper needs the projection vector of Demir, Mehrotra and Roychowdhury.
 - **Evidence.** Singular at the carrier, and nothing refuses it: a silent wrong answer. Best number: no number. [DECISIONS P8](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/analysis/pnoise.zig`.
+
+**2026-12-22, campaign (machine).** Take. A silent wrong answer: `pnoise` on an oscillator divides by a matrix that is singular at the carrier, the file's own header says so, and nothing refuses it. One check on the orbit's phase condition. First of this list. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-P9 Digital events: delays, clocks, device crossings: OPEN
 
@@ -118,6 +126,8 @@
 - **Reasoning.** A divider's bits must return after a period, not be restored. `pss` refuses such circuits.
 - **What would improve or reopen it.** Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
 - **Evidence.** Known gap `periodic_digital_state`; `pss` refuses. Best number: no number. [DECISIONS P9](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/flow.zig`.
+
+**2026-12-22, campaign (machine).** Not now. Refused loudly today. [report](../../../research/campaign/machine/REPORT.md)
 
 ### D-P13 Warped envelope (S4): TAKEN
 
@@ -153,7 +163,7 @@
 - **What would improve or reopen it.** PLAN step 4: the same driver for noise, S-parameters and sensitivity. They still run the old way.
 - **Evidence.** Commit e39b476; decision never written. Best number: `ac_cs_1001` 3.1x ngspice (PLAN table). [PLAN, What it should reach](../sources/lead/PLAN.md#what-it-should-reach). Code: `src/analysis/ac.zig`, `src/plan/cost.zig`.
 
-### D-B11 An ensemble with device mismatch: OPEN
+### D-B11 An ensemble with device mismatch: TAKEN
 
 - **What it is.** Draw each transistor's threshold and gain, not the supply.
 - **Reasoning.** One supply sample shifts every transistor the same way, so all lanes stay close to the nominal solution and share its factor easily. Mismatch moves each transistor its own way, by tens of millivolts, and flips the balance of pairs. "No lane left the shared factor" and "2 iterations" were measured on the easy case.
@@ -161,6 +171,8 @@
 - **Lesson.** A stand-in was chosen for lack of an interface and kept after the interface came.
 - **What would improve or reopen it.** 256 lanes, sigma 10 mV on every threshold, on the amplifier and the SRAM. Report lanes that leave the factor and the variance ratio of the levels.
 - **Evidence.** Every measured ensemble and the shared-factor result move the supply, which moves all devices alike. Best number: no number. [DECISIONS B11](../../DECISIONS.md#the-bench), [BENCH, 21](../../BENCH.md#21-b4s-shared-factor-registered-item-4-request-19-the-ensemble-against-the-per-lane-path). Code: `bench/ensemble_op.zig`; `operating_point.Field` can set one field a lane.
+
+**2026-12-22, campaign (machine).** Take. The shared-factor result for ensembles was measured on the one kind of sample that moves every transistor alike. It needs no new code but per-lane fields. Not a large-circuit item: after the trial. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Tan Tangents along a transient: TAKEN (needs nothing from the model for mismatch)
 

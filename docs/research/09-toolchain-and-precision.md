@@ -87,7 +87,7 @@ Source of the table: [espice 14](sources/espice/14-precision.md#1-which-numbers-
 - **Fused operations in the factor's tiles** ([ES-N2](verdicts/06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-open)). Rejected for breaking equality with the card, which would fuse as well.
 - Exact products for tall, narrow updates of rank 24 to 741: nobody has timed that shape ([B3](verdicts/09a-precision-and-toolchain.md#b3-exact-product-fronts-on-tensor-cores-open)).
 - Charge changes instead of charge subtraction: more accurate for nothing but an interface change; only nanocoulomb charges need it ([B8](verdicts/02b-assembly-and-reductions.md#r2-b8-charge-change-since-the-last-accepted-point-open)).
-- The delta-anchored f32 evaluation on production models ([A3](verdicts/10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-open)).
+- The delta-anchored f32 evaluation on production models ([A3](verdicts/10b-device-evaluation-math.md#r1-a3-delta-anchored-evaluation-in-f32-discarded)).
 - Whether table-free functions with fused operations give the same bits on a card ([R5-K5](verdicts/09a-precision-and-toolchain.md#r5-k5-table-free-exp-and-log-taken)).
 - One by-value argument block: never launched ([R3-T1](verdicts/08a-gpu-runtime-and-evaluation.md#r3-t1-one-by-value-argument-block-per-kernel-open)).
 - Zig 0.18: untested; the compiler exists on a mirror that round 4 used ([R3-Z18](verdicts/09a-precision-and-toolchain.md#r3-z18-move-to-zig-018-open)).

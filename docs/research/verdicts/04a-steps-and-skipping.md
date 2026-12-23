@@ -39,6 +39,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** Plan step 2: bitwise. One lane's passes in vectors and rotated planes landed with the step-control work.
 - **Evidence.** prototype; partly in core. [r5 small 1. Where](../sources/r5/small/REPORT.md#1-where-the-time-goes-today-and-the-floor); [r5 check 8. Combined](../sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads); [PLAN Step 2](../sources/lead/PLAN.md#step-2-what-is-left-around-the-model); [DECISIONS SC3](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/integrate/elements.zig`, `past.zig`.
 
+**2026-12-22, campaign (machine).** Take. Unchanged, but judge it again after the architecture is chosen: a window of steps runs these passes for many steps at once. [report](../../../research/campaign/machine/REPORT.md)
+
 ### r5t-R1 First-order replay: TAKEN
 
 - **What it is.** A transistor whose terminals moved at most vntol since it was last evaluated keeps its linear model: current and charge are `ref + slope x move`, and its conductances stay as they are. One reference point, current and charge an element, and a flag. After the gather compute the largest move over the unknowns it reads. Quiet: write the replayed current and charge. Otherwise append it to a pending list, evaluate the list in full vector groups and store the references. Always evaluate when it was limited or when the sign of Vds changed, since charges kink there. The reference is the last **evaluated** point, so errors do not accumulate.
