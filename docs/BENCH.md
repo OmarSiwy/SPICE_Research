@@ -2577,6 +2577,17 @@ bits as the choice, so 2% is what this reading resolves. Old prices' time over t
 
 The other pin costs 2.1 to 5.3 times the choice on the large decks that are held (`logic_10k`, `digital_pll`, `caravel_clocking`), 1.2 to 5.6 on `tran_post_2k`, the chains and the rings, which are solved exactly.
 
+**After HF10** (held solves without gathers and with two-byte indices: `mesh_600` 0.81 of its time, `digital_pll` 0.80) the same reading on 08f86e62 finds the choice behind every solve held by
+5.8% on `logic_1k`, 10.5 on `logic_1k_rc`, 4.0 and 4.2 on `v_logic_1v2` and `v_logic_0v8` (`logs/zen2-after-hf10.txt`). So an unknown is 5 ns instead of 7 (HF9, amended). Against
+7 ns, one worker, 27 circuits and eight never tried on (`logs/zen2-amended.txt`), old over new where the choice or a count moves:
+
+| `logic_1k` | `logic_1k_t50` | `logic_1k_rc` | `sram_1k` | `sram_10k` | `u_logic_1v0` | `v_logic_1v2` | `v_logic_0v8` | *never tried on:* `u_sram_10k` |
+|---|---|---|---|---|---|---|---|---|
+| 1.03 | 1.02 | 1.05 | 1.00 | 1.02 | 1.02 | 1.06 | 1.06 | 1.02 |
+
+Mean 1.029, none slower than 0.997, steps, rejections and iterations the exact solver's, no fallback, at most 1.8e-4 of the added error allowed. Against the pins two of 35 are still over 3%: with every solve
+held `logic_1k` takes 0.967 and `logic_1k_rc` 0.914 of the time. The line's first part fails on them.
+
 **Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
 warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
 ngspice's own rms error more on `digital_pll@30` than the form without one. The core

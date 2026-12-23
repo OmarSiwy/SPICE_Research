@@ -4429,12 +4429,15 @@ would run on `sram_10k` for nothing.
 *In the run* the same prices say when a length of step turns exact (HF5). A
 direction is cheaper there too, so long steps stay held longer, behind factors of a solve's own matrix (HF4): 160 pairs
 on `digital_pll@30` show no error added by them (BENCH 38).
-*On 512 KB of L2* (Zen 2) the choice loses over 3% to a pinned solver on none of 27 circuits.
-*Amended, line before the run:* HF10 made the held solve faster still on AMD, and the choice then lost 4 to 10% to every solve held on `logic_1k`,
+*On 512 KB of L2* (Zen 2) the choice lost over 3% to a pinned solver on none of 27 circuits, before HF10.
+*Amended* (line before the run, 23 Dec): HF10 made the held solve faster still on AMD, and the choice then lost 4 to 10% to every solve held on `logic_1k`,
 `logic_1k_rc`, `v_logic_1v2` and `v_logic_0v8` (Zen 2). An unknown is therefore 5 ns, not 7 (`vector_entry` 0.25), at which the price also agrees with the
 clock on every one of the 36 circuits as the two Xeons measured them, where it had been wrong on three. *Line* (Zen 2, one worker, against 7 ns): the choice loses over 3% to a pin on none of the 27 circuits
 nor of eight it was never tried on (`u_sram_10k`, `u_logic_10k`, `u_sram_500`, `v_sram_0v8`, `u_logic_wires`, `v_logic_wires`, `v_mixed_chain`, `u_mixed_chain`); no circuit slower than 3%; the mean over
 those that move at least 1.02x; there the steps, iterations and added error as section 38's point 4 asks.
+*Its first part fails, the rest holds* (BENCH 38): the choice still loses to every solve held on two of 35, `logic_1k` 3.3% and `logic_1k_rc` 8.6%, for the run turns lengths of step
+exact there (271 of 1,180 solves, 747 of 1,199). Nine circuits move, 1.029x on the mean, none slower. The 5 ns stay, being better than 7 everywhere; what is
+left is the rule in the run, whose price should not hold the making of a factor that a length already has.
 *Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
 better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
