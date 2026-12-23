@@ -74,7 +74,7 @@ pub fn main(init: std.process.Init) !void {
             .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{asked_row} },
             .machine = &bottleneck.machine,
             .accuracy = accuracy,
-            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null, .bypass = if (replays) .budget else null },
+            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null, .bypass = if (replays) .budget else .none },
         });
         if (report.statuses[0] != .complete) return error.RunFailed;
         const steps = report.steps[0];
