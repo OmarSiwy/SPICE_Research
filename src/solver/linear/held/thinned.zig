@@ -23,6 +23,7 @@ const Allocator = std.mem.Allocator;
 const crews = @import("crew.zig");
 const Shares = crews.Shares;
 const Structure = @import("structure.zig").Structure;
+const Heap = @import("heap.zig").Heap;
 const Rows = @import("rows.zig").Rows;
 const Sides = @import("sides.zig").Sides;
 
@@ -67,41 +68,6 @@ const none = std.math.maxInt(u32);
 
 /// The least a pivot may be of its row's largest entry.
 const pivot_share = 1e-3;
-
-/// The steps still to be eliminated from a row, least first.
-const Heap = struct {
-    items: std.ArrayList(u32) = .empty,
-
-    fn push(heap: *Heap, gpa: Allocator, step: u32) Allocator.Error!void {
-        try heap.items.append(gpa, step);
-        const all = heap.items.items;
-        var at = all.len - 1;
-        while (at > 0) {
-            const parent = (at - 1) / 2;
-            if (all[parent] <= all[at]) break;
-            std.mem.swap(u32, &all[parent], &all[at]);
-            at = parent;
-        }
-    }
-
-    fn pop(heap: *Heap) ?u32 {
-        const last = heap.items.pop() orelse return null;
-        const all = heap.items.items;
-        if (all.len == 0) return last;
-        const least = all[0];
-        all[0] = last;
-        var at: usize = 0;
-        while (true) {
-            var child = 2 * at + 1;
-            if (child >= all.len) break;
-            if (child + 1 < all.len and all[child + 1] < all[child]) child += 1;
-            if (all[at] <= all[child]) break;
-            std.mem.swap(u32, &all[at], &all[child]);
-            at = child;
-        }
-        return least;
-    }
-};
 
 /// The thinned factor of lane `lane` of `plane`, a Newton matrix on the
 /// pattern, by rows; null where a pivot leaves the diagonal. An entry of L
