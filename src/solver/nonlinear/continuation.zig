@@ -8,10 +8,14 @@
 //! easy rung, shrunk on a hard one, and its fourth root taken on a failed
 //! one, which restarts from the last converged rung; more than 1: the fixed
 //! spice3 ladder), each rung at most `itl2` iterations and the last solve,
-//! with no diagonal, at most `itl1`; then source stepping (`srcsteps` 1:
+//! with no diagonal, at most `itl1`; then, with dynamic gmin, the same
+//! steps taken in the devices' own `gmin` (ngspice's `new_gmin`), on a lane
+//! by itself (`Phase.waiting`); then source stepping (`srcsteps` 1:
 //! Gillespie's, every source at zero, under ten decades of gmin if that
 //! fails, then raised by an adaptive step; more than 1: the fixed spice3
-//! ladder), each solve at most `itl2`. A step count of 0 skips its rung.
+//! ladder), each solve at most `itl2`; and last a solve from where the
+//! caller let the circuit settle in time (ngspice's `OPtran`), by itself
+//! too. A step count of 0 skips its rung.
 //! A lane that starts near its answer (P4's start) has `itl4` iterations to
 //! reach it before it climbs from zero as above.
 //! A lane that converged may climb again for a sweep's next point: warm,
@@ -23,20 +27,17 @@
 //! only its own entries, and a lane that has finished never changes again,
 //! so its bytes equal its run alone. The ladder records, per lane, the rung
 //! it converged on and the iterations each rung took.
-//! Cites: ngspice `cktop.c` (`CKTop`, `dynamic_gmin`, `spice3_gmin`,
-//! `gillespie_src`, `spice3_src`) and `niiter.c` (`ipass`: the released
+//! Cites: ngspice `cktop.c` (`CKTop`, `dynamic_gmin`, `new_gmin`, `spice3_gmin`,
+//! `gillespie_src`, `spice3_src`), `optran.c` and `niiter.c` (`ipass`: the released
 //! nodesets force one more iteration), read at ngspice 45.2; ESpice `main`
 //! `src/analysis/dc/op_ladder.zig` and `src/solver/converger.zig` at
 //! 9578555 (a held solve, the restart point of both stepping rungs)
-//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C8.
+//! (docs/PROVENANCE.md); docs/DECISIONS.md C1 to C11.
 //!
 //! Contents:
-//! - `pub const Rung = enum(u8)`: plain Newton, gmin stepping, source stepping.
-//! - `pub const Record = struct`: how one lane's operating point was reached.
-//!     - `pub fn total(record: Record) u64`
-//! - `pub const Options = struct`: the accuracy options the ladder reads.
-//!     - `pub fn of(accuracy: core.Accuracy) Options`
-//!     - `pub fn iterationsMax(options: Options) u64`
+//! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
+//! - `pub const Record`: how one lane's operating point was reached.
+//! - `pub const Options`: the accuracy options the ladder reads.
 //! - `pub const Ladder = struct`: the ladder state of every lane of a batch.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32, unknown_count: u32, options: Options) Allocator.Error!Ladder`
 //!     - `pub fn deinit(ladder: *Ladder, gpa: Allocator) void`
@@ -45,6 +46,10 @@
 //!     - `pub fn settle(ladder: *Ladder, lane: usize, iterations: u32) void`
 //!     - `pub fn warmStart(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn coldStart(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn copyLane(ladder: *Ladder, lane: usize, other: *const Ladder, other_lane: usize) void`
+//!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
+//!     - `pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn startSettled(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn loading(ladder: Ladder) bool`
 //!     - `pub fn advance(ladder: *Ladder, state: *newton.State, x: []f64) bool`
@@ -55,83 +60,14 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const newton = @import("newton.zig");
+const rungs = @import("rungs.zig");
 
-/// A rung of the ladder: what made a lane's operating point.
-pub const Rung = enum(u8) { plain, gmin, source };
-
+/// A rung of the ladder: what made a lane's operating point (`rungs.zig`).
+pub const Rung = rungs.Rung;
 /// How one lane's operating point was reached.
-pub const Record = struct {
-    /// The rung the lane converged on; null while it has not.
-    converged_on: ?Rung = null,
-    /// Newton iterations each rung took; a nodeset hold's are plain Newton's.
-    iterations: std.enums.EnumArray(Rung, u32) = .initFill(0),
-
-    /// Newton iterations of every rung together.
-    pub fn total(record: Record) u64 {
-        var sum: u64 = 0;
-        for (record.iterations.values) |count| sum += count;
-        assert(sum >= record.iterations.get(.plain));
-        return sum;
-    }
-};
-
+pub const Record = rungs.Record;
 /// The accuracy options the ladder reads, SPICE's own.
-pub const Options = struct {
-    gmin: f64,
-    gminsteps: u16,
-    srcsteps: u16,
-    gminfactor: f64,
-    itl1: u16,
-    itl2: u16,
-    itl4: u16,
-
-    /// The ladder's options under `accuracy`.
-    /// Asserts that the options are in range (`core.accuracy.invalidOption`).
-    pub fn of(accuracy: core.Accuracy) Options {
-        assert(accuracy.gmin > 0);
-        assert(accuracy.gminfactor > 1);
-        assert(accuracy.itl2 >= 1);
-        return .{
-            .gmin = accuracy.gmin,
-            .gminsteps = accuracy.gminsteps,
-            .srcsteps = accuracy.srcsteps,
-            .gminfactor = accuracy.gminfactor,
-            .itl1 = accuracy.itl1,
-            .itl2 = accuracy.itl2,
-            .itl4 = accuracy.itl4,
-        };
-    }
-
-    /// The most Newton iterations one lane can take on the whole ladder:
-    /// every solve its rules allow, each at its limit. The rules bound it,
-    /// not a cap of this core's: dynamic gmin divides its diagonal by at
-    /// least the fourth root of 1.00005 on every converged rung and gives
-    /// up after a run of fourth roots takes its factor under 1.00005;
-    /// Gillespie's raise advances the sources by at least 1e-7 / 1.5 on
-    /// every converged solve but the one after a failure, and gives up once
-    /// failures take the raise under 1e-7.
-    pub fn iterationsMax(options: Options) u64 {
-        const itl1: u64 = options.itl1;
-        const itl2: u64 = options.itl2;
-        const floor = @log(dynamic_factor_min) / 4.0;
-        const descent = @max(0, @log(dynamic_gmin_start / options.gmin));
-        const gmin_successes: u64 = @intFromFloat(@ceil(descent / floor) + 2);
-        const gmin_failures: u64 = @intFromFloat(@ceil(std.math.log(f64, 4, @log(options.gminfactor) / @log(dynamic_factor_min))) + 2);
-        const gmin_solves: u64 = switch (options.gminsteps) {
-            0 => 0,
-            1 => gmin_successes * (gmin_failures + 1),
-            else => @as(u64, options.gminsteps) + 1,
-        };
-        const advances: u64 = @intFromFloat(@ceil(1.5 / source_raise_min) + 1);
-        const source_solves: u64 = switch (options.srcsteps) {
-            0 => 0,
-            1 => 1 + sources_off_decades + 1 + advances * (2 * source_failures_max + 1),
-            else => @as(u64, options.srcsteps) + 1,
-        };
-        const final: u64 = if (options.gminsteps == 0) 0 else itl1;
-        return itl1 + gmin_solves * itl2 + final + source_solves * itl2;
-    }
-};
+pub const Options = rungs.Options;
 
 /// The ladder state of every lane of one batch, one array per field.
 /// Hot: `diagonal`, `scale` and `held`, which the homotopy load reads every
@@ -149,6 +85,9 @@ pub const Ladder = struct {
     scale: []f64,
     /// Whether each lane's solve holds its nodesets.
     held: []bool,
+    /// The `gmin` each lane's solve has its devices read, in siemens; 0 for
+    /// their cards' own. The caller sets the cards.
+    device_gmin: []f64,
     /// Gmin stepping's factor, or source stepping's raise.
     step: []f64,
     /// The last diagonal, or the last source share, a rung converged at.
@@ -176,17 +115,17 @@ pub const Ladder = struct {
         assert(unknown_count >= 1);
         const phases = try gpa.alloc(Phase, lane_count);
         errdefer gpa.free(phases);
-        const floats = try gpa.alloc(f64, (4 + @as(usize, unknown_count)) * lane_count);
+        const floats = try gpa.alloc(f64, (5 + @as(usize, unknown_count)) * lane_count);
         errdefer gpa.free(floats);
         const flags = try gpa.alloc(bool, 2 * @as(usize, lane_count));
         errdefer gpa.free(flags);
-        const rungs = try gpa.alloc(u32, lane_count);
-        errdefer gpa.free(rungs);
+        const taken = try gpa.alloc(u32, lane_count);
+        errdefer gpa.free(taken);
         const records = try gpa.alloc(Record, lane_count);
         @memset(phases, .plain);
         @memset(floats, 0);
         @memset(flags, false);
-        @memset(rungs, 0);
+        @memset(taken, 0);
         @memset(records, .{});
         const lanes: usize = lane_count;
         const ladder: Ladder = .{
@@ -198,10 +137,11 @@ pub const Ladder = struct {
             .scale = floats[lanes..][0..lanes],
             .step = floats[2 * lanes ..][0..lanes],
             .good = floats[3 * lanes ..][0..lanes],
-            .saved = floats[4 * lanes ..],
+            .device_gmin = floats[4 * lanes ..][0..lanes],
+            .saved = floats[5 * lanes ..],
             .held = flags[0..lanes],
             .moved = flags[lanes..],
-            .rungs = rungs,
+            .rungs = taken,
             .records = records,
             .loading_lanes = 0,
             .floats = floats,
@@ -232,8 +172,6 @@ pub const Ladder = struct {
         ladder.loading_lanes += 1;
     }
 
-    /// Whether some lane's solve loads a diagonal, scaled sources or holds:
-    /// whether the homotopy load has anything to do this iteration.
     /// Records that `lane` converged on plain Newton in `iterations`
     /// iterations run outside the ladder's own solves (B4's shared nominal
     /// factor): its phase is final and its record names plain Newton, as
@@ -291,6 +229,49 @@ pub const Ladder = struct {
         return ladder.options.itl1;
     }
 
+    /// Makes `lane` stand where `other`'s lane `other_lane`, whose climb left
+    /// it or ended, does: its record and its last converged rung with it.
+    /// Asserts ladders of one circuit and a lane that loads nothing.
+    pub fn copyLane(ladder: *Ladder, lane: usize, other: *const Ladder, other_lane: usize) void {
+        assert(ladder.unknown_count == other.unknown_count);
+        assert(!other.loads(other_lane) and !ladder.loads(lane));
+        ladder.phases[lane] = other.phases[other_lane];
+        ladder.records[lane] = other.records[other_lane];
+        for (0..ladder.unknown_count) |unknown| {
+            ladder.saved[laneIndex(unknown, lane, ladder.lane_count)] = other.saved[laneIndex(unknown, other_lane, other.lane_count)];
+        }
+    }
+
+    /// Whether `lane` has left the batch's climb for the rung that steps the
+    /// devices' own `gmin`: cards are a batch's, so it is climbed by itself.
+    pub fn waits(ladder: Ladder, lane: usize) bool {
+        return ladder.phases[lane] == .waiting;
+    }
+
+    /// Starts `lane`, which waits, on its devices' own `gmin`, from zero:
+    /// the caller sets a zero iterate, a zero previous point and, before
+    /// every solve from now on, the cards `device_gmin` asks for. Returns
+    /// the limit of the solve it starts. If the rung fails, source stepping follows.
+    pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16 {
+        assert(ladder.waits(lane));
+        ladder.phases[lane] = .device_gmin;
+        ladder.step[lane] = ladder.options.gminfactor;
+        ladder.good[lane] = rungs.dynamic_gmin_start;
+        ladder.device_gmin[lane] = rungs.dynamic_gmin_start / ladder.options.gminfactor;
+        return ladder.options.itl2;
+    }
+
+    /// Starts `lane`, whose climb failed on every rung, on plain Newton from
+    /// where the caller let the circuit settle in time, within `itl1`; the
+    /// caller sets the iterate and its devices' previous point. Returns the
+    /// limit of the solve.
+    pub fn startSettled(ladder: *Ladder, lane: usize) u16 {
+        assert(ladder.phases[lane] == .failed);
+        assert(!ladder.loads(lane));
+        ladder.phases[lane] = .settled;
+        return ladder.options.itl1;
+    }
+
     /// Whether `lane` has just been moved to a plain Newton from zero, which
     /// begins as the first solve of a session does, junctions included. The
     /// ladder's own rungs from zero do not.
@@ -298,6 +279,8 @@ pub const Ladder = struct {
         return ladder.moved[lane] and ladder.phases[lane] == .cold;
     }
 
+    /// Whether some lane's solve loads a diagonal, scaled sources or holds:
+    /// whether the homotopy load has anything to do this iteration.
     pub fn loading(ladder: Ladder) bool {
         assert(ladder.loading_lanes <= ladder.lane_count);
         return ladder.loading_lanes > 0;
@@ -320,7 +303,7 @@ pub const Ladder = struct {
         for (0..ladder.lane_count) |lane| {
             const verdict = state.verdicts[lane];
             const phase = ladder.phases[lane];
-            if (verdict == .active or phase == .converged or phase == .failed) continue;
+            if (verdict == .active or phase == .converged or phase == .failed or phase == .waiting) continue;
             ladder.records[lane].iterations.getPtr(rungOf(phase)).* += state.iterations[lane];
             const iterations = state.iterations[lane];
             const was_loading = ladder.loads(lane);
@@ -352,9 +335,9 @@ pub const Ladder = struct {
         const limit = switch (ladder.phases[lane]) {
             // Released nodesets: the hold's iterations came out of the same `itl1`.
             .plain => ladder.options.itl1 - state.iterations[lane],
-            .gmin_final, .cold => ladder.options.itl1,
-            .warm, .gmin_dynamic, .gmin_fixed, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
-            .held, .converged, .failed => unreachable,
+            .gmin_final, .device_gmin_final, .cold => ladder.options.itl1,
+            .warm, .gmin_dynamic, .gmin_fixed, .device_gmin, .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => ladder.options.itl2,
+            .held, .settled, .waiting, .converged, .failed => unreachable,
         };
         assert(limit >= 1);
         return limit;
@@ -383,7 +366,10 @@ pub const Ladder = struct {
                 ladder.phases[lane] = .cold;
                 return .zero;
             },
-            .gmin_dynamic => return ladder.dynamicGmin(lane, converged, iterations, x),
+            .gmin_dynamic => return ladder.dynamicGmin(lane, &ladder.diagonal[lane], rungs.dynamic_factor_min, converged, iterations, x),
+            .device_gmin => return ladder.dynamicGmin(lane, &ladder.device_gmin[lane], rungs.device_factor_min, converged, iterations, x),
+            .device_gmin_final => return if (converged) ladder.finish(lane, .device_gmin) else ladder.startSource(lane),
+            .settled => return ladder.finish(lane, if (converged) .transient else null),
             .gmin_fixed => {
                 ladder.rungs[lane] += 1;
                 if (converged and ladder.rungs[lane] <= options.gminsteps) {
@@ -392,12 +378,17 @@ pub const Ladder = struct {
                 }
                 return ladder.finalGmin(lane);
             },
-            .gmin_final => return if (converged) ladder.finish(lane, .gmin) else ladder.startSource(lane),
+            .gmin_final => {
+                if (converged) return ladder.finish(lane, .gmin);
+                if (options.gminsteps != 1 or !options.device_gmin) return ladder.startSource(lane);
+                ladder.phases[lane] = .waiting;
+                return .finish;
+            },
             .source_zero => {
                 if (converged) return ladder.raiseSources(lane, x);
                 // gillespie_src: the sources-off solve again under ten decades of gmin, from 1e10 gmin.
                 ladder.phases[lane] = .source_zero_gmin;
-                ladder.diagonal[lane] = options.gmin * sources_off_gmin_ratio;
+                ladder.diagonal[lane] = options.gmin * rungs.sources_off_gmin_ratio;
                 ladder.rungs[lane] = 0;
                 return .keep;
             },
@@ -405,7 +396,7 @@ pub const Ladder = struct {
                 if (!converged) return ladder.finish(lane, null);
                 ladder.rungs[lane] += 1;
                 ladder.diagonal[lane] /= 10;
-                if (ladder.rungs[lane] <= sources_off_decades) return .keep;
+                if (ladder.rungs[lane] <= rungs.sources_off_decades) return .keep;
                 ladder.diagonal[lane] = 0;
                 return ladder.raiseSources(lane, x);
             },
@@ -414,20 +405,22 @@ pub const Ladder = struct {
                 if (!converged) return ladder.finish(lane, null);
                 ladder.rungs[lane] += 1;
                 if (ladder.rungs[lane] > options.srcsteps) return ladder.finish(lane, .source);
-                const rungs: f64 = @floatFromInt(ladder.rungs[lane]);
-                ladder.scale[lane] = rungs / @as(f64, @floatFromInt(options.srcsteps));
+                const taken: f64 = @floatFromInt(ladder.rungs[lane]);
+                ladder.scale[lane] = taken / @as(f64, @floatFromInt(options.srcsteps));
                 return .keep;
             },
-            .converged, .failed => unreachable,
+            .waiting, .converged, .failed => unreachable,
         }
     }
 
-    /// One rung of `dynamic_gmin` ended.
-    fn dynamicGmin(ladder: *Ladder, lane: usize, converged: bool, iterations: u16, x: []f64) Start {
+    /// One rung of `dynamic_gmin` ended, or of `new_gmin`: `stepped` is the
+    /// diagonal of the one, the devices' own gmin of the other, whose factor
+    /// a hard rung takes no lower than `hard_factor_min`.
+    fn dynamicGmin(ladder: *Ladder, lane: usize, stepped: *f64, hard_factor_min: f64, converged: bool, iterations: u16, x: []f64) Start {
         const options = ladder.options;
         const target = options.gmin;
         const factor = &ladder.step[lane];
-        const diagonal = &ladder.diagonal[lane];
+        const diagonal = stepped;
         assert(factor.* >= 1);
         assert(diagonal.* > 0);
         defer assert(factor.* >= 1);
@@ -435,7 +428,7 @@ pub const Ladder = struct {
             if (diagonal.* <= target) return ladder.finalGmin(lane);
             ladder.save(lane, x);
             if (iterations <= options.itl2 / 4) factor.* = @min(factor.* * @sqrt(factor.*), options.gminfactor);
-            if (iterations > 3 * @as(u32, options.itl2) / 4) factor.* = @max(@sqrt(factor.*), dynamic_factor_min);
+            if (iterations > 3 * @as(u32, options.itl2) / 4) factor.* = @max(@sqrt(factor.*), hard_factor_min);
             ladder.good[lane] = diagonal.*;
             if (diagonal.* < factor.* * target) {
                 factor.* = diagonal.* / target;
@@ -445,7 +438,7 @@ pub const Ladder = struct {
             }
             return .keep;
         }
-        if (factor.* < dynamic_factor_min) return ladder.finalGmin(lane);
+        if (factor.* < rungs.dynamic_factor_min) return ladder.finalGmin(lane);
         factor.* = @sqrt(@sqrt(factor.*));
         diagonal.* = ladder.good[lane] / factor.*;
         return .restore;
@@ -468,14 +461,14 @@ pub const Ladder = struct {
             if (iterations <= itl2 / 4) raise.* *= 1.5;
             if (iterations > 3 * @as(u32, itl2) / 4) raise.* *= 0.5;
         } else {
-            if (scale.* - good.* < source_gap_min) return ladder.finish(lane, null);
-            raise.* = @min(raise.* / 10, source_raise_max);
+            if (scale.* - good.* < rungs.source_gap_min) return ladder.finish(lane, null);
+            raise.* = @min(raise.* / 10, rungs.source_raise_max);
             scale.* = good.*;
             start = .restore;
         }
         scale.* = @min(scale.*, 1);
         if (good.* >= 1) return ladder.finish(lane, .source);
-        if (raise.* < source_raise_min) return ladder.finish(lane, null);
+        if (raise.* < rungs.source_raise_min) return ladder.finish(lane, null);
         return start;
     }
 
@@ -489,8 +482,8 @@ pub const Ladder = struct {
             1 => {
                 ladder.phases[lane] = .gmin_dynamic;
                 ladder.step[lane] = options.gminfactor;
-                ladder.good[lane] = dynamic_gmin_start;
-                ladder.diagonal[lane] = dynamic_gmin_start / options.gminfactor;
+                ladder.good[lane] = rungs.dynamic_gmin_start;
+                ladder.diagonal[lane] = rungs.dynamic_gmin_start / options.gminfactor;
                 return .zero;
             },
             else => {
@@ -503,12 +496,16 @@ pub const Ladder = struct {
         }
     }
 
-    /// Gmin stepping's last solve: no diagonal, `itl1` iterations, from
-    /// where the stepping stopped.
+    /// Gmin stepping's last solve: no diagonal and the devices' own cards,
+    /// `itl1` iterations, from where the stepping stopped.
     fn finalGmin(ladder: *Ladder, lane: usize) Start {
-        assert(ladder.phases[lane] == .gmin_dynamic or ladder.phases[lane] == .gmin_fixed);
-        ladder.phases[lane] = .gmin_final;
+        ladder.phases[lane] = switch (ladder.phases[lane]) {
+            .gmin_dynamic, .gmin_fixed => .gmin_final,
+            .device_gmin => .device_gmin_final,
+            else => unreachable,
+        };
         ladder.diagonal[lane] = 0;
+        ladder.device_gmin[lane] = 0;
         return .keep;
     }
 
@@ -542,8 +539,8 @@ pub const Ladder = struct {
         ladder.save(lane, x);
         ladder.phases[lane] = .source_dynamic;
         ladder.good[lane] = 0;
-        ladder.step[lane] = source_raise_first;
-        ladder.scale[lane] = source_raise_first;
+        ladder.step[lane] = rungs.source_raise_first;
+        ladder.scale[lane] = rungs.source_raise_first;
         return .keep;
     }
 
@@ -602,6 +599,12 @@ const Phase = enum(u8) {
     gmin_fixed,
     /// Gmin stepping's last solve, with no diagonal.
     gmin_final,
+    /// Out of the batch, for the caller to climb by itself from here.
+    waiting,
+    /// A rung of ngspice's `new_gmin`.
+    device_gmin,
+    /// Its last solve, on the devices' own cards.
+    device_gmin_final,
     /// Gillespie's sources-off solve.
     source_zero,
     /// Gillespie's sources-off solve under ten decades of gmin.
@@ -610,6 +613,8 @@ const Phase = enum(u8) {
     source_dynamic,
     /// A rung of spice3 source stepping (`srcsteps` above 1).
     source_fixed,
+    /// Plain Newton from where the circuit settled in time.
+    settled,
     converged,
     failed,
 };
@@ -626,32 +631,13 @@ const Start = enum(u8) {
     finish,
 };
 
-/// `dynamic_gmin`'s first good gmin; its first rung is this over `gminfactor`.
-const dynamic_gmin_start = 1e-2;
-/// The smallest factor `dynamic_gmin` steps by before it gives up.
-const dynamic_factor_min = 1.00005;
-/// `gillespie_src`'s sources-off gmin, over `gmin`: ten decades.
-const sources_off_gmin_ratio = 1e10;
-/// The decades below that the sources-off solve steps through (eleven solves).
-const sources_off_decades = 10;
-/// `gillespie_src`'s first raise.
-const source_raise_first = 0.001;
-/// The largest raise a failure leaves.
-const source_raise_max = 0.01;
-/// The raise under which source stepping gives up.
-const source_raise_min = 1e-7;
-/// The smallest failed step from the last good source share before it gives up.
-const source_gap_min = 1e-8;
-/// Failures in a row a raise can take before it falls under `source_raise_min`.
-const source_failures_max = 8;
-
 comptime {
-    assert(@sizeOf(Record) <= 16);
+    assert(@sizeOf(Record) <= 24);
     assert(@sizeOf(Phase) == 1);
     assert(@sizeOf(Start) == 1);
-    // A failure leaves at most `source_raise_max`; each further failure divides the raise by
+    // A failure leaves at most `rungs.source_raise_max`; each further failure divides the raise by
     // 10, and the re-solve at the last good share between two grows it by 1.5 at most.
-    assert(std.math.pow(f64, 0.15, source_failures_max - 1) * source_raise_max < source_raise_min);
+    assert(std.math.pow(f64, 0.15, rungs.source_failures_max - 1) * rungs.source_raise_max < rungs.source_raise_min);
 }
 
 // ---- private ----
@@ -661,8 +647,10 @@ fn rungOf(phase: Phase) Rung {
     return switch (phase) {
         .held, .plain, .warm, .cold => .plain,
         .gmin_dynamic, .gmin_fixed, .gmin_final => .gmin,
+        .device_gmin, .device_gmin_final => .device_gmin,
         .source_zero, .source_zero_gmin, .source_dynamic, .source_fixed => .source,
-        .converged, .failed => unreachable,
+        .settled => .transient,
+        .waiting, .converged, .failed => unreachable,
     };
 }
 
@@ -697,14 +685,14 @@ test "dynamic gmin stepping follows cktop.c's schedule: growth, shrink, a failed
     try testing.expectEqual(@as(f64, 0.001), ladder.diagonal[0]);
     try testing.expectEqual(options.itl2, state.limits[0]);
     const Step = struct { verdict: newton.Verdict, iterations: u16, diagonal: f64, factor: f64, x: f64 };
-    const rungs = [_]Step{
+    const steps = [_]Step{
         .{ .verdict = .converged, .iterations = 20, .diagonal = 0.0001, .factor = 10.0, .x = 1 },
         .{ .verdict = .converged, .iterations = 40, .diagonal = 4e-05, .factor = 2.5, .x = 2 },
         .{ .verdict = .failed, .iterations = 50, .diagonal = 7.952707287670506e-05, .factor = 1.2574334296829355, .x = 2 },
         .{ .verdict = .converged, .iterations = 5, .diagonal = 5.6401089662064175e-05, .factor = 1.4100272415516044, .x = 4 },
         .{ .verdict = .converged, .iterations = 20, .diagonal = 4e-05, .factor = 1.4100272415516042, .x = 5 },
     };
-    for (rungs, 1..) |rung, marker| {
+    for (steps, 1..) |rung, marker| {
         const moved = end(&ladder, &state, &x, rung.verdict, rung.iterations, @floatFromInt(marker));
         try testing.expectEqual(rung.verdict == .failed, moved);
         try testing.expectEqual(rung.diagonal, ladder.diagonal[0]);
@@ -723,6 +711,62 @@ test "dynamic gmin stepping follows cktop.c's schedule: growth, shrink, a failed
     try testing.expectEqual(@as(?Rung, .gmin), record.converged_on);
     try testing.expectEqual(@as(u32, 100), record.iterations.get(.plain));
     try testing.expectEqual(@as(u32, 20 + 40 + 50 + 5 + 20 + 3 + 4), record.iterations.get(.gmin));
+}
+
+test "the devices' own gmin steps by cktop.c's new_gmin: a hard rung's factor is 3 at the least; then the last solve on their cards" {
+    // Oracle: `new_gmin` of ngspice 45.2's cktop.c, transcribed by hand into Python and run
+    // on this sequence of rung outcomes (itl2 50, gminfactor 10, gmin 4e-6); each printed
+    // value typed below. The lane leaves its batch when diagonal gmin has failed, and
+    // nothing is loaded into the matrix while the devices' own is stepped.
+    const gpa = testing.allocator;
+    var options: Options = .of(.{ .gmin = 4e-6 });
+    options.srcsteps = 0;
+    options.device_gmin = true;
+    var ladder: Ladder = try .init(gpa, 1, 2, options);
+    defer ladder.deinit(gpa);
+    var state: newton.State = try .init(gpa, 1, options.itl1);
+    defer state.deinit(gpa);
+    var x = [_]f64{ 0, 0 };
+    _ = end(&ladder, &state, &x, .failed, 100, 7);
+    while (!ladder.waits(0)) _ = end(&ladder, &state, &x, .failed, 50, 7);
+    try testing.expectEqual(newton.Verdict.failed, state.verdicts[0]);
+    @memset(&x, 0);
+    state.restart(0, ladder.startDeviceGmin(0));
+    try testing.expectEqual(@as(f64, 0.001), ladder.device_gmin[0]);
+    const Step = struct { verdict: newton.Verdict, iterations: u16, gmin: f64, factor: f64, x: f64 };
+    const steps = [_]Step{
+        .{ .verdict = .converged, .iterations = 40, .gmin = 0.00031622776601683794, .factor = 3.1622776601683795, .x = 1 },
+        .{ .verdict = .converged, .iterations = 40, .gmin = 0.00010540925533894598, .factor = 3, .x = 2 },
+        .{ .verdict = .failed, .iterations = 50, .gmin = 0.00024028114141347545, .factor = 1.3160740129524924, .x = 2 },
+        .{ .verdict = .converged, .iterations = 5, .gmin = 0.00015914727829399543, .factor = 1.509803648477105, .x = 4 },
+        .{ .verdict = .converged, .iterations = 20, .gmin = 0.00010540925533894601, .factor = 1.509803648477105, .x = 5 },
+        .{ .verdict = .converged, .iterations = 5, .gmin = 5.681958265949359e-05, .factor = 1.8551571554236665, .x = 6 },
+        .{ .verdict = .converged, .iterations = 5, .gmin = 2.2486764976611242e-05, .factor = 2.5268011080558868, .x = 7 },
+        .{ .verdict = .converged, .iterations = 5, .gmin = 5.5984833742364136e-06, .factor = 4.016581540653097, .x = 8 },
+        .{ .verdict = .converged, .iterations = 3, .gmin = 4e-06, .factor = 1.3996208435591035, .x = 9 },
+    };
+    for (steps, 1..) |step, marker| {
+        const moved = end(&ladder, &state, &x, step.verdict, step.iterations, @floatFromInt(marker));
+        try testing.expectEqual(step.verdict == .failed, moved);
+        try testing.expectEqual(step.gmin, ladder.device_gmin[0]);
+        try testing.expectEqual(step.factor, ladder.step[0]);
+        try testing.expectEqualSlices(f64, &.{ step.x, step.x }, &x);
+        try testing.expect(!ladder.loading());
+    }
+    _ = end(&ladder, &state, &x, .converged, 3, 10);
+    try testing.expectEqual(@as(f64, 0), ladder.device_gmin[0]);
+    try testing.expectEqual(options.itl1, state.limits[0]);
+    _ = end(&ladder, &state, &x, .converged, 4, 11);
+    try testing.expectEqual(@as(?Rung, .device_gmin), ladder.records[0].converged_on);
+    // Where that fails too and no source is stepped, the climb has failed, and Newton from rest is the last.
+    ladder.phases[0] = .device_gmin_final;
+    ladder.records[0] = .{};
+    state.verdicts[0] = .active;
+    _ = end(&ladder, &state, &x, .failed, 100, 9);
+    try testing.expectEqual(newton.Verdict.failed, state.verdicts[0]);
+    state.restart(0, ladder.startSettled(0));
+    _ = end(&ladder, &state, &x, .converged, 5, 10);
+    try testing.expectEqual(@as(?Rung, .transient), ladder.records[0].converged_on);
 }
 
 test "a start near the answer has itl4 iterations, then the lane climbs from zero as if it had none" {

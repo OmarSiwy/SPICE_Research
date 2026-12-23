@@ -67,7 +67,7 @@ cases.
 | `operating_point` | `src/operating_point/root.zig` (and `waves.zig`, P4's pass with its memo, `wave_graph.zig`, what it knows of a circuit, and `supplies.zig`, the supply nets it tears) | `core`, `probe`, `exec`, `solver`, `device`, `assembly` | the operating-point Newton batch `op` and `dc` share: `Batch`, `Context`, `Point` (a source value, a field value and nodesets per lane), `prepare`, `solve` (DECISIONS SS6) | real |
 | `small_signal` | `src/small_signal/root.zig` | as `operating_point` | what the small-signal analyses share: `G` and `C` at a lane batch of operating points, `G + jwC` of frequency lanes, sweeps, noise sources, parameters, the pivot order at the operating point (section 18) | real |
 | `periodic` | `src/periodic/root.zig` | as `operating_point`, and `small_signal` | what the periodic analyses share: shooting's flow over one period with its sensitivities (`Flow`), harmonic balance on collocation samples (`Balance`), the conversion matrix of PAC and PNOISE (`Conversion`) (section 19) | real |
-| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `sens`, `pss`, `pac`, `pnoise`, `charge_flux_mna`, every case under `bench/` |
+| `analyses`, `techniques`, `cases` | generated | `registry`, one module per globbed file | the tag enum, the entry table, `Module(tag)` | real: `op`, `tran`, `dc`, `ac`, `tf`, `pz`, `sp`, `noise`, `sens`, `pss`, `pac`, `pnoise`, `tnoise`, `charge_flux_mna`, every case under `bench/` |
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
 | `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
@@ -486,6 +486,7 @@ linearised at; "after" is `x + dx`.
 | `pss` by shooting: every step, and the start and period | after; the last move of the start moves the whole orbit | `periodic/flow.zig`, `advance` and `moveBy` |
 | `pss` by harmonic balance: samples and period | after | `periodic/balance.zig`, `solve` |
 | `pac`, `pnoise` | none of their own: linearised again at the `pss` row's points | `periodic/conversion.zig` |
+| `tnoise` | none of its own: linearised again on the line between two of the `tran` row's points | `small_signal/sampled_noise.zig` |
 
 A step moves its charges with its point, along the same linear model, so
 that what the next step reads belongs to what was published.
@@ -695,11 +696,12 @@ is docs/TESTING.md; the rows above are the foundation's and the slice's.
   chunk (DECISIONS ML1, ML2); widths 4 and 8 for the `batch_ok` models are
   not built (V6, request 44 to VerA).
 - One bench case waits for a piece that has no row in the table:
-  `noise_one_instant` runs plain noise at the operating point in place of
-  A6 on a transient's trajectory (request 32); its status names the
-  request, not a marker (request 23).
-- A6 runs under backward Euler only; the trapezoid and Gear-2 return
-  `MethodNotBuilt` (DECISIONS SS11).
+  `noise_one_instant` runs plain noise at the operating point, where
+  `tnoise` now gives the noise of its transient (DECISIONS TN1); the
+  bench hands a case one table of parameters, and it needs two.
+- `adjoint_noise.variance`, the first form of A6, runs under backward Euler
+  only, on a store that a caller fills (DECISIONS SS11); `tnoise` does not
+  call it.
 - What a run does outside every region is the probe's own clock reads,
   about 33 ns per region call (DECISIONS V4): 15% to 19% of wall on the
   small transient and periodic cases with 60,000 to 80,000 region calls
@@ -923,7 +925,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
-| ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), source stepping (Gillespie, fixed) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
+| ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 
 ## 16. The bench (`bench/`, `src/bench/`, `tools/bench.zig`)
 
@@ -992,7 +994,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 |---|---|---|---|---|
 | 1 | Nested dissection | `src/solver/linear/sparse_lu/nested_dissection/` | exact | real; proven by default; the spine builds it for thick blocks of sessions that refactor many times, or when pinned (DECISIONS K14) |
 | 2 | B5 step machine | `src/solver/integrate/step_machine.zig` | mode | real (DECISIONS T10, T11) |
-| 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a recorded store; the transient records none yet (DECISIONS SS11, request 32) |
+| 3 | A6 adjoint sampled noise | `src/solver/integrate/adjoint_noise.zig` | analysis | real under backward Euler, no events, on a store a caller fills (DECISIONS SS11); the analysis `tnoise` answers the same question on the published run by `src/small_signal/sampled_noise.zig` (TN1) |
 | 4 | B4 multilevel Monte Carlo | `src/estimate/multilevel.zig`; the shared factor `src/operating_point/root.zig` (`chord`), `sparse_lu.solveShared` | estimator | real; the shared factor under a pin (DECISIONS RM8) |
 | 5 | N2 torn Krylov | `src/solver/linear/torn_krylov/` (and `gmres.zig`) | tolerance | real; proven by default; runs where the session pins it, since g is not measured per circuit (DECISIONS TK1 to TK9, BENCH section 16) |
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
@@ -1011,7 +1013,7 @@ each.
 ## 18. The small-signal analyses
 
 Each is a globbed analysis that depends on a row of the `op` table and runs
-on what `src/small_signal/` shares (DECISIONS SS1 to SS12). Frequencies,
+on what `src/small_signal/` shares (DECISIONS SS1 to SS13). Frequencies,
 sweep points and parameters are lanes; a lane's bytes equal its run alone.
 
 | Analysis | Params | Runs | Publishes | Oracle |
@@ -1019,13 +1021,14 @@ sweep points and parameters are lanes; a lane's bytes equal its run alone.
 | `dc` | swept source or instance field, start, stop, step | every point a lane of one operating-point batch (SS5) | "DC transfer characteristic", scale `sweep` | `models.dcop` stepped from u = 1, each point's op alone bitwise; a load sweep against the collection's sensitivity |
 | `tf` | operating point, output node, source | one factor of `G`, one transposed solve (gain, output resistance), one solve (input resistance) | gain, input and output resistance | `s01_dc.py`'s gain and output resistance; an open gate's infinite input resistance |
 | `ac` | operating point, source, magnitude, sweep (linear, decade, octave) | complex factor of `G + jwC`, frequencies as lanes, on the order of SS3 | "AC Analysis", complex | `s04_ac.py` at 7 frequencies, the closed form over a decade sweep, the gain peak |
-| `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8) | poles and zeros, complex | the closed form's pole pair, no finite zero; the size limit an error |
+| `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8); past 200 unknowns, or where a row asks, the nearest to a point by one sparse factor (SS13) | poles and zeros, complex | the closed form's pole pair, no finite zero; ladders of thousands of unknowns in closed form, small circuits against the dense path |
 | `sp` | two port sources, reference impedance, sweep | two solves per frequency, `Y` then `Z`, `S` (SS7) | 12 columns: Y, Z, S | `s04_ac.py`'s `ypar` at 1 and 10 kHz, `S` from it |
 | `noise` | operating point, output node, input source, sweep | one transposed solve per frequency, each source's density times the adjoint's squared magnitude (SS9) | output and input-referred spectra, their integrals, a column per source | `s04_ac.py`'s adjoint noise table source by source, `4kTR`, `kT/C` |
 | `sens` | operating point, output node, optional source and sweep, the production models' parameters by name | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10); a device's parameter by the difference of its evaluation (SN1) | one row per parameter; one with no derivative refuses the row | `s04_ac.py`'s adjoint, differences of op and op plus AC |
 
-A6 (registered item 3) is `adjoint_noise.variance` on a trajectory store,
-not an analysis file yet (section 17).
+`tnoise` depends on a `tran` row instead: the standard deviation of one
+output at chosen instants, white noise only, by one sweep back over the
+published points for each (TN1).
 
 ### 18.1 Which model carries which noise
 
