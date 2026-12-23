@@ -1,0 +1,56 @@
+# copies of one driver on ring_1k, each against an ordinary copy in turn; the counters of a copy that was slow in nine pairs of nine (Ryzen 9 3950X, user space, 4 runs)
+SLOW FILE /dev/shm/luck/b1-10 [1.154, 1.16, 1.162, 1.163, 1.164, 1.164, 1.165, 1.165, 1.165]
+ordinary L1-icache-load-misses:u 319837
+ordinary ic_oc_mode_switch.ic_oc_mode_switch:u 1204652
+ordinary ic_oc_mode_switch.oc_ic_mode_switch:u 1202107
+ordinary ic_fw32:u 214778041
+ordinary ic_fw32_miss:u 319837
+ordinary de_dis_uops_from_decoder.decoder_dispatched:u 1045811157
+ordinary de_dis_uops_from_decoder.opcache_dispatched:u 1031402207
+ordinary bp_l1_tlb_miss_l2_hit:u 69893
+ordinary bp_l1_tlb_miss_l2_tlb_miss:u 2116
+ordinary ex_ret_brn_misp:u 729618
+ordinary cycles:u 952511025
+ordinary instructions:u 2085225130
+ordinary L1-icache-load-misses:u 318145
+ordinary ic_cache_fill_l2:u 65325594
+ordinary ic_cache_fill_sys:u 3079433
+ordinary l2_cache_misses_from_ic_miss:u 3372422
+ordinary ic_cache_inval.fill_invalidated:u 72680301
+ordinary ic_cache_inval.l2_invalidating_probe:u 615078
+ordinary ic_fetch_stall.ic_stall_any:u 580836822
+ordinary ic_fetch_stall.ic_stall_back_pressure:u 554209526
+ordinary ic_fetch_stall.ic_stall_dq_empty:u 3360970
+ordinary l2_cache_req_stat.ls_rd_blk_c:u 9478091
+ordinary l2_cache_req_stat.ic_fill_miss:u 3371349
+ordinary l2_cache_req_stat.ic_fill_hit_x:u 183
+ordinary l2_cache_req_stat.ic_fill_hit_s:u 65022077
+ordinary bp_l1_btb_correct:u 14062253
+b1-10 L1-icache-load-misses:u 18438023
+b1-10 ic_oc_mode_switch.ic_oc_mode_switch:u 1184417
+b1-10 ic_oc_mode_switch.oc_ic_mode_switch:u 1181874
+b1-10 ic_fw32:u 213542851
+b1-10 ic_fw32_miss:u 18438023
+b1-10 de_dis_uops_from_decoder.decoder_dispatched:u 1041503002
+b1-10 de_dis_uops_from_decoder.opcache_dispatched:u 1034758575
+b1-10 bp_l1_tlb_miss_l2_hit:u 69953
+b1-10 bp_l1_tlb_miss_l2_tlb_miss:u 2078
+b1-10 ex_ret_brn_misp:u 728227
+b1-10 cycles:u 1108892510
+b1-10 instructions:u 2085224781
+b1-10 L1-icache-load-misses:u 18435270
+b1-10 ic_cache_fill_l2:u 55044006
+b1-10 ic_cache_fill_sys:u 3071828
+b1-10 l2_cache_misses_from_ic_miss:u 3636746
+b1-10 ic_cache_inval.fill_invalidated:u 62630149
+b1-10 ic_cache_inval.l2_invalidating_probe:u 673282
+b1-10 ic_fetch_stall.ic_stall_any:u 645551412
+b1-10 ic_fetch_stall.ic_stall_back_pressure:u 485907834
+b1-10 ic_fetch_stall.ic_stall_dq_empty:u 3300538
+b1-10 l2_cache_req_stat.ls_rd_blk_c:u 9658447
+b1-10 l2_cache_req_stat.ic_fill_miss:u 3671339
+b1-10 l2_cache_req_stat.ic_fill_hit_x:u 0
+b1-10 l2_cache_req_stat.ic_fill_hit_s:u 54446574
+b1-10 bp_l1_btb_correct:u 13984265
+again [1.163, 1.162, 1.166, 1.163, 1.159]
+51 copies, 1 slow files, 1 slow only for a moment

@@ -2454,6 +2454,10 @@ Fundamental supernodes only: relaxed ones would put explicit zeros into
 the exact factor. They are amalgamated for the inverted-block solve form
 instead (K16), where a dense block costs nothing in exactness it has not
 already given up.
+*Amended 23 December, the factor only:* a solve goes by columns whatever the
+supernodes. With one right-hand side a block reuses nothing but an index, and
+its copying cost 7 to 24% on five middling factors (`research/espice/`); on the
+thick ones columns lose 3 to 12% of a solve that is a twelfth of the factor at most.
 
 **K13. A batch's first factors replay on trial on the symbolic step's own structure.**
 K10 left the planes' first structure to the first lane's fresh factor.
@@ -2538,7 +2542,7 @@ topological order to minimise the count; not built. As it stands the form
 pays on the host only through its reciprocal multiply, not its depth.
 
 **K18. Single precision: the replay bodies are generic over the float; no f32 factor runs in the spine yet.**
-`refactorSupernodes` and `solveSupernodes` compile for `Lanes(f32, W)` on
+`refactorSupernodes` and `solveLanes` compile for `Lanes(f32, W)` on
 f32 planes (the bit tricks of the estimates take the float's width); the
 factor is the double one within 2^-12 on the tests' matrices and its
 width-1 instantiation is its oracle. Only a preconditioner may hold it
@@ -3577,13 +3581,16 @@ Between the thin factors, which go in lanes, and the thick ones, which are
 held, lie circuits whose exact factor nobody shared: on four workers a
 quarter of `sram_10k`'s run before HF9. The plan's units are cut into chunks of at least
 2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
-a run of steps, waits for the chunk that finishes it. Its work and tile planes
+a run of steps, waits for the chunk that finishes it, 16 steps of the run at a
+time: in a dense trunk the run is every step before the tile, and waiting for all
+of it left `logic_10k` at 2.97 ms on four workers where it now takes 1.87. Its work and tile planes
 are its own; L, U and the pivots are written by the step's one worker, so the
 bits are one worker's. Two chunks can meet on one line of a plane at the border
 between them, once a factor.
 *Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
-pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
-four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+pipelined tail. Its `main` takes 1.10 to 2.8 times ours on four workers, its `development`, which
+subtracts whole runs, 1.10 to 1.4 times on four decks and 0.78 on `caravel_clocking`; its
+columns by ticket 1.2 to 4 times. Subtrees alone: 64 to 85% of the work is a trunk they all wait for.
 *What it is worth:* where the exact factor must stand (a contract without tolerance, an unknown that is no node, an operating point) whole
 runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
 *Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
@@ -4566,9 +4573,17 @@ the rows of a part that others read lie at its end.
 *Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
-clock at 2, 8 or 16 units); waiters that never yield (2% at best).
+clock at 2, 8 or 16 units); waiters that never yield (2% at best); slices cut by their
+measured prices, padding included (0.998 of a run on four workers over six circuits, `mx-slices-cheapest`).
 *Prices:* a direction is priced by the entries of L (HF5), whatever form its
 sweeps have; what one costs since then is in HF9.
+*Not taken: the top shared by every worker* (branch `held-cores`, 1fc50e3a). Counted with a cycle counter in every worker (Ryzen 9 3950X, four workers,
+`digital_pll`): of the 19 us a direction takes, one worker spends 5.4 on the nodes above the parts while the others wait 4.5 to 6.5. The top alone holds
+21,000 entries, a worker's own parts about 22,000. Its three products have every row independent, so each worker took a stretch of whole cache lines, with a
+barrier after each. The bits stay. A direction is 4% shorter on `digital_pll` and 9% on `logic_10k`; the top takes 2.4 us where it took 3.1, for the
+three barriers cost 0.8. Whole runs on four workers: 0.990, 0.986 (`caravel_clocking`), 0.994 and 1.002 (`sram_10k`), 21 pairs each: 0.993, under the 1% that adds code.
+*What is left there on four:* the parts' sweeps, 6.0 us a direction where one worker's time over four is 3.9; about 2 of waiting at the two
+meetings, most of it for the worker with the most to do and not for the meeting; and lines from the other cores.
 
 **HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
 The sweeps were laid out for the workers there were when a factor was made, and a
