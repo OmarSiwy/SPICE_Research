@@ -385,15 +385,11 @@ rounds of independent sets (`independent_sets.zig`), sorted by level and
 shape (`lane_order.zig`), eliminated in a work buffer (O-NV, SO5): eight alike rows at a time
 for one circuit, a row at a time at eight lanes for a batch
 (`lane_batch.zig`), one body (`lane_kernel.zig`) and so the same bits (SO7).
-It is `plan.Ordering.independent_sets`, rounding class. For one transient on
-several workers the topology holds a second layout of the same rows in the
-same order (SO9): the elimination tree cut into parts by the held factor's
-tree (`lane_cut.zig` over `held/tree.zig`), every part's groups together,
-walked by the held factor's crew (`lane_crew.zig` over `held/crew.zig`), the
-same bits again. `plan.ThinFactor` says whether they share it. A lane whose pivots
-fail its test takes a general factor of its own (`thin.zig`). One lane on
-the caller's thread, without a pool or an allocation, is
-`row_lanes.Numeric.factor` and `solve`.
+It is `plan.Ordering.independent_sets`, rounding class. The rows lie in the sets
+of a binary tree over stretches of the matrix (`Order.setsOf`, SO9), one set for one worker, and one
+lane's factor and solves are the held factor's crew walking them (`lane_crew.zig` over
+`held/crew.zig`): the same bits for any number of workers, one of them without a pool. A lane whose pivots
+fail its test takes a general factor of its own (`thin.zig`).
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's
@@ -802,7 +798,7 @@ machines against one with no row and no card.
 | Half | Choices |
 |---|---|
 | `Combination` (what) | technique, nonlinear, linear, integrator, steady, initialiser, bypass, estimator |
-| `Placement` (where and how) | ordering, thin_factor, evaluate, factor, solve_form, preconditioner, lane_width, threads, window; plus the card index and `factor_buy_after` |
+| `Placement` (where and how) | ordering, evaluate, factor, solve_form, preconditioner, lane_width, threads, window; plus the card index and `factor_buy_after` |
 
 Every choice carries a `Class` (`exact`, `rounding`, `tolerance`, `mode`,
 `analysis`, `estimator`) and a `Reason`. `estimate_nanoseconds` holds one

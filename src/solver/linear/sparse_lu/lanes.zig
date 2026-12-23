@@ -65,6 +65,8 @@ const Shapes = orders.Shapes;
 const ByShape = orders.ByShape;
 const counted_rows = orders.counted_rows;
 const groupEnd = orders.groupEnd;
+/// One circuit's factor on a `Plan(width)`, by any number of workers.
+pub const Numeric = @import("lane_crew.zig").Numeric;
 
 /// The rows a group holds on this target: its widest vector of doubles.
 pub const host_width = front.tileWidth(f64);
@@ -114,9 +116,6 @@ pub const Counts = struct {
 /// planes. The backward sweep's tape runs the other way, so there it is
 /// where the groups before this place begin.
 pub const Mark = struct { group: u32 = 0, factor: u32 = 0, forward: u32 = 0, backward: u32 = 0, value: u32 = 0, position: u32 = 0 };
-
-/// One circuit's factor on a `Plan(width)`, by any number of workers.
-pub const Numeric = @import("lane_crew.zig").Numeric;
 
 /// The groups of a thin structure for lanes of `width` rows, and the tapes
 /// its factor and sweeps read front to back. A group is `width` rows of one
