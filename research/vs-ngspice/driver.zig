@@ -6,10 +6,12 @@
 //! file, as the bench runs a case, so the planner chooses as it would for a
 //! caller. Nothing of the core is changed or bypassed.
 //!
-//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...] [published=updated|linearised]`,
+//! Usage: `vs-driver <description> <answers> workers=<n> repeats=<n> [<plan field>=<value>...] [accuracy.<option>=<number>...] [published=updated|linearised] [method=trapezoid|gear2] [start=rest] [noise=<node>]`,
 //! a plan field pinned as `zig build bench` pins one (`initialiser=continuation`),
 //! an option of `core.Accuracy` set by its name (`accuracy.itl1=200`), the
-//! point a transient publishes named (docs/DECISIONS.md SC7).
+//! point a transient publishes named (docs/DECISIONS.md SC7), its method and
+//! its start; `noise=<node>` asks an AC description for the noise at that node
+//! over the same sweep, every column written.
 //! The first run of the process is cold (`run_ns` lists every run in order).
 //!
 //! The description's text is `src/description.zig`'s.
@@ -67,7 +69,7 @@ pub fn main(init: std.process.Init) !void {
     defer pool.deinit(gpa);
     var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
     for (arguments[5..]) |argument| {
-        if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument)) return error.Usage;
+        if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
     }
 
     var last: ?run.Report = null;
@@ -92,7 +94,7 @@ pub fn main(init: std.process.Init) !void {
     var file = try std.Io.Dir.cwd().createFile(io, arguments[2], .{});
     defer file.close(io);
     var writer = file.writer(io, &buffer);
-    try writeAnswers(&writer.interface, &circuit, timed, last.?, &regions, parsed.watched, workers);
+    try writeAnswers(&writer.interface, &circuit, timed, last.?, &regions, if (session.parameters.noise.len > 0) &.{} else parsed.watched, workers);
     if (probe.enabled) for (rows[0..bottleneck.ledgerRows(session)], 0..) |row, index| {
         try writer.interface.print("ledger_row {d} {d} {d}\n", .{ index, row[0], row[1] });
     };
@@ -102,14 +104,27 @@ pub fn main(init: std.process.Init) !void {
 /// The circuit `text` describes, through the core's builder. The parsed
 /// lines live in `arena`; caller owns the circuit.
 pub fn circuitOf(gpa: Allocator, arena: Allocator, text: []const u8) !Circuit {
-    const census = try count(text);
-    return build(gpa, try parse(arena, text, census), census);
+    return description.build(gpa, try description.parse(arena, text));
 }
 
 // ---- private ----
 
 fn valueOf(argument: []const u8, key: []const u8) ?[]const u8 {
     return if (std.mem.startsWith(u8, argument, key)) argument[key.len..] else null;
+}
+
+/// Turns the AC query of `session` into the noise at the node `argument`
+/// names; false when it names none, or the session asks no AC sweep.
+fn askNoise(arena: Allocator, session: *run.Session, names: []const []const u8, argument: []const u8) !bool {
+    const wanted = valueOf(argument, "noise=") orelse return false;
+    if (session.parameters.ac.len != 1) return false;
+    const row = session.parameters.ac[0];
+    for (names, 0..) |name, index| if (std.mem.eql(u8, name, wanted)) {
+        session.parameters.noise = try arena.dupe(@typeInfo(@TypeOf(session.parameters.noise)).pointer.child, &.{.{ .output = Circuit.unknownOf(.from(@intCast(index))), .source = row.source, .sweep = row.sweep }});
+        session.queries = try arena.dupe(core.Query, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }});
+        return true;
+    };
+    return false;
 }
 
 fn elapsed(from: std.Io.Timestamp, to: std.Io.Timestamp) u64 {
