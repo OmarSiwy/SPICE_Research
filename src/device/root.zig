@@ -19,7 +19,7 @@
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `sameCard`, `ProductionCard`,
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
@@ -82,6 +82,8 @@ pub const example = batch.example;
 pub const parameterOf = batch.parameterOf;
 /// A copy of a production batch's card with one parameter moved.
 pub const changeCard = batch.changeCard;
+/// A copy of a production batch's card under another `gmin`.
+pub const setGmin = batch.setGmin;
 /// Whether such a copy still holds the batch's values.
 pub const sameCard = batch.sameCard;
 /// Hands a prepared card back to its model's own evaluation.

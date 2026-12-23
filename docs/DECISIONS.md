@@ -1218,6 +1218,25 @@ converged rung, the limiting devices' previous point must be the new
 iterate, as ngspice restores `CKTstate0`; `assembly.seedLimits` seeds every
 lane, so `op` repeats its walk for the lanes the ladder moved (request 26).
 
+**C11. The two rungs of ngspice's ladder that were missing.** (In; the line was written before their first run.)
+`new_gmin` steps the `gmin` inside the devices where dynamic gmin on the
+diagonal has failed, and `OPtran` lets the circuit settle in time where every
+rung has. Cards are a batch's and an operating point has no charges, so a lane
+that needs either leaves its batch and climbs alone (`operating_point/late.zig`):
+its bytes are its own run's by construction, and a batch without one pays nothing.
+*Not as ngspice:* `OPtran` runs 10 us at 100 ns and calls the voltages it has
+then the operating point. Here the step doubles until charges weigh nothing,
+so the circuit's own times do not matter, and plain Newton on `f(x) = 0` from
+there must accept the point, or the lane has failed.
+*The line.* The schedule is `cktop.c`'s, value for value; a circuit each rung
+carries gives the operating point every other rung gives, within the acceptance
+bound, and its record names the rung; a lane in a batch has its bytes alone; and
+a circuit without an operating point still fails, where ngspice reports one.
+*Held* (`tests/late_rungs.zig`). At SPICE's limits no small circuit of ours
+needs either rung, so the suite sets the limits low: BSIM4 inverters and a chain
+that way stand within 1e-14 V of ngspice's points on the devices' own gmin and
+on the settling both. A node between two capacitors fails.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**

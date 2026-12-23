@@ -923,7 +923,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
-| ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), source stepping (Gillespie, fixed) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
+| ladder rung | which solve a lane runs next | plain Newton, gmin stepping (dynamic, fixed), the devices' own gmin, source stepping (Gillespie, fixed), Newton from rest in time; the third and the last by the lane alone (`operating_point/late.zig`, C11) | closed enum `Phase` with an exhaustive switch, per lane at a solve's end |
 
 ## 16. The bench (`bench/`, `src/bench/`, `tools/bench.zig`)
 

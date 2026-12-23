@@ -1,0 +1,238 @@
+//! The last rungs of an operating point's ladder, climbed by one lane alone:
+//! a batch and a lane its climb left (`continuation.Ladder.waits`) or gave up
+//! in; that lane's verdict, iterate and record as a batch of its own reaches
+//! them out. Two rungs need more than a batch shares. ngspice's `new_gmin`
+//! steps the `gmin` inside the devices, which is in their cards, one a batch:
+//! here a copy of the circuit takes each step's (`DeviceGmin`). And its
+//! `OPtran` lets the circuit settle in time, which needs the charges an
+//! operating point's own matrix has not: here in its own system, by backward
+//! Euler from the last point source stepping reached, the sources at once at
+//! their values. The step doubles on every one Newton solves and falls to an
+//! eighth where it does not, up to where the charges weigh nothing: a rest
+//! point, reached whatever the circuit's own times are, where `OPtran` stops
+//! at 10 us and gives the voltages it has then. No answer is taken from the
+//! run itself: plain Newton on `f(x) = 0` starts there, under the acceptance
+//! every rung has, or the lane fails.
+//! Cites: ngspice 45.2 `cktop.c` (`new_gmin`) and `optran.c`; Kelley and
+//! Keyes 1998 (pseudo-transient continuation, the growing step);
+//! docs/DECISIONS.md C11.
+//!
+//! Contents:
+//! - `pub const DeviceGmin = struct`: a circuit whose devices read another `gmin`.
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!DeviceGmin`
+//!     - `pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void`
+//!     - `pub fn set(devices: *DeviceGmin, siemens: f64) void`
+//! - `pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
+//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64) Allocator.Error!bool`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const probe = @import("probe");
+const solver = @import("solver");
+const device = @import("device");
+const assembly = @import("assembly");
+const direct = solver.linear.direct;
+const newton = solver.nonlinear.newton;
+const sparse_lu = solver.linear.sparse_lu;
+const Batch = core.circuit.Batch;
+const Circuit = core.circuit.Circuit;
+const laneIndex = core.lanes.laneIndex;
+
+/// A circuit that shares everything with another but its production models'
+/// cards, which read a `gmin` of its own.
+pub const DeviceGmin = struct {
+    circuit: Circuit,
+    original: *const Circuit,
+    batches: []Batch,
+    /// Every production card, one after the other.
+    words: []f64,
+
+    /// The circuit as it is. Caller must `deinit` it with `gpa`, and never
+    /// the circuit inside it.
+    pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!DeviceGmin {
+        var count: usize = 0;
+        for (circuit.batches) |batch| if (isProduction(batch)) {
+            count += batch.card.len;
+        };
+        const words = try gpa.alloc(f64, count);
+        errdefer gpa.free(words);
+        const batches = try gpa.dupe(Batch, circuit.batches);
+        var devices: DeviceGmin = .{ .circuit = circuit.*, .original = circuit, .batches = batches, .words = words };
+        devices.circuit.batches = batches;
+        return devices;
+    }
+
+    /// Frees what `init` allocated, with the same `gpa`.
+    pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void {
+        gpa.free(devices.batches);
+        gpa.free(devices.words);
+        devices.* = undefined;
+    }
+
+    /// Has every production device read `siemens`; a card that cannot, for
+    /// its model then has another shape, stays as it was given.
+    pub fn set(devices: *DeviceGmin, siemens: f64) void {
+        var first: usize = 0;
+        for (devices.original.batches, devices.batches) |given, *batch| if (isProduction(given)) {
+            const card = devices.words[first..][0..given.card.len];
+            first += card.len;
+            @memcpy(card, given.card);
+            batch.card = if (device.setGmin(given, card, siemens)) card else |_| given.card;
+        };
+    }
+};
+
+/// The first step, in seconds: ngspice's, a tenth of its 100 ns.
+const step_first = 1e-8;
+/// The step at which a circuit is at rest: any charge a circuit of volts and
+/// farads holds then drives under a millionth of a gmin's current a volt.
+const step_last = 1e6;
+/// The steps tried, taken or not, before the run gives up.
+const steps_max = 400;
+
+/// Climbs on with every lane of `batch` (`operating_point.Batch`) that its
+/// climb left waiting or failed, each as a batch of one: the devices' own
+/// `gmin` where it waits, source stepping if that fails, and Newton from
+/// where the circuit comes to rest in time if every rung before did. Its
+/// verdict, iterate and record are then the batch's. A batch without such a
+/// lane is untouched, and nothing is allocated for it.
+/// Errors: `OutOfMemory`. Asserts that no lane runs.
+pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
+    assert(!batch.state.running());
+    const lanes = batch.lane_count;
+    for (0..lanes) |lane| {
+        if (batch.state.verdicts[lane] == .converged) continue;
+        var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
+        defer alone.deinit(gpa);
+        alone.own_fields[0] = batch.own_fields[lane];
+        inline for (.{ .{ alone.volts, batch.volts }, .{ alone.stage.fields, batch.stage.fields } }) |pair| {
+            for (pair[0], 0..) |*value, entry| value.* = pair[1][laneIndex(entry, lane, lanes)];
+        }
+        alone.ladder.copyLane(0, &batch.ladder, lane);
+        alone.state.verdicts[0] = .failed;
+        @memset(alone.x, 0);
+        alone.stampStepSize(context);
+        if (alone.ladder.waits(0)) {
+            var devices: DeviceGmin = try .init(gpa, context.circuit);
+            defer devices.deinit(gpa);
+            var stepped = context;
+            stepped.circuit = &devices.circuit;
+            alone.state.restart(0, alone.ladder.startDeviceGmin(0));
+            assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+            var read: f64 = 0;
+            while (alone.state.running()) {
+                const asked = alone.ladder.device_gmin[0];
+                if (asked != 0 and asked != read) devices.set(asked);
+                read = asked;
+                try alone.iterate(gpa, if (asked != 0) stepped else context);
+            }
+        }
+        if (alone.state.verdicts[0] != .converged) {
+            // From the last share of the sources that was solved, or from zero.
+            @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
+            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x)) {
+                alone.state.restart(0, alone.ladder.startSettled(0));
+                assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
+                while (alone.state.running()) try alone.iterate(gpa, context);
+            }
+        }
+        batch.ladder.copyLane(lane, &alone.ladder, 0);
+        batch.state.verdicts[lane] = alone.state.verdicts[0];
+        for (alone.x, 0..) |value, unknown| batch.x[laneIndex(unknown, lane, lanes)] = value;
+    }
+}
+
+/// Lets the one lane at `x` (its unknowns, then ground) settle in time with
+/// its sources at `volts` and its instance fields `fields`, every one from
+/// now on as it is: `x` then holds the last point reached. Returns whether
+/// it came to rest; false leaves `x` where the steps gave up. Builds the
+/// technique's system with its charges, and frees it.
+/// Errors: `OutOfMemory`. Asserts one lane's planes.
+pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64) Allocator.Error!bool {
+    const circuit = context.circuit;
+    const layout = context.layout;
+    const pool = context.pool;
+    const width = context.width;
+    const site = context.site;
+    const n: usize = circuit.unknown_count;
+    assert(x.len == n + 1 and x[n] == 0);
+    var system = try T.unknowns(gpa, circuit, layout);
+    defer system.deinit();
+    const pattern = system.conductance.pattern;
+    var symbolic = sparse_lu.Symbolic.init(gpa, pattern, .minimum_degree) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.StructurallySingular => return false, // not at rest with its charges either
+    };
+    defer symbolic.deinit(gpa);
+    var numeric: sparse_lu.Numeric = try .init(gpa, 1);
+    defer numeric.deinit(gpa);
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    assert(stage.fields.len == fields.len);
+    @memcpy(stage.fields, fields);
+    var planes: T.Planes = try .init(gpa, &system, 1);
+    defer planes.deinit(gpa);
+    var state: newton.State = try .init(gpa, 1, context.accuracy.itl4);
+    defer state.deinit(gpa);
+    const room = try gpa.alloc(f64, 4 * n + 1 + pattern.slotCount());
+    defer gpa.free(room);
+    const charge = room[0..n];
+    const history = room[n..][0..n];
+    const step = room[2 * n ..][0..n];
+    const next = room[3 * n ..][0 .. n + 1];
+    const jacobian_step = room[4 * n + 1 ..];
+
+    // The step-size planes at zero; then the charges at the start.
+    @memset(next, 0);
+    assembly.linearize(.step_size, circuit, layout, &stage, next, pool, width, site);
+    T.stampLinear(&system, circuit, stage, &planes, volts, pool, width, site);
+    assembly.seedLimits(circuit, layout, &stage, x, pool);
+    assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
+    T.deviceCharges(&system, stage, &planes, pool, width);
+    T.charges(&system, &planes, x[0..n], charge, pool, width);
+
+    var options: newton.Options = .of(context.accuracy);
+    options.keeps_last_step = false;
+    var h: f64 = step_first;
+    for (0..steps_max) |_| {
+        const weight = [1]f64{1 / h};
+        T.stampCompanion(&system, &planes, &weight, jacobian_step, pool, width);
+        for (history, charge) |*past, q| past.* = -weight[0] * q;
+        @memcpy(next, x);
+        assembly.seedLimits(circuit, layout, &stage, next, pool);
+        if (state.verdicts[0] != .active) state.restart(0, context.accuracy.itl4);
+        while (state.running()) {
+            assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
+            T.assembleTransient(&system, stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
+            const factored = probe.begin(site.io);
+            const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
+            state.fail(numeric.singular);
+            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
+            const solved = probe.begin(site.io);
+            for (step, planes.residual) |*entry, residual| entry.* = -residual;
+            sparse_lu.solve(&numeric, step, pool, width);
+            assembly.limitedLanes(circuit, layout, stage, state.limited);
+            newton.accept(&state, next[0..n], step, system.voltage, options, pool, width);
+            probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
+        }
+        if (state.verdicts[0] != .converged) {
+            h /= 8;
+            // ngspice gives up at 1e-9 of its largest step; so does this, of its first.
+            if (h < step_first * 1e-9) return false;
+            continue;
+        }
+        @memcpy(x, next);
+        T.charges(&system, &planes, x[0..n], charge, pool, width);
+        if (h >= step_last) return true;
+        h *= 2;
+    }
+    return false;
+}
+
+// ---- private ----
+
+fn isProduction(batch: Batch) bool {
+    return device.productionOf(device.kindOf(batch)) != null;
+}
