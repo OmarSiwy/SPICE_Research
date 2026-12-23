@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Letter c's counts, for runners (build/remote.sh), in research/testbed:
 
-    python3 ../round7/c_judge.py bend|oracle|rate|together|lazy|choose|one|certain|patches <case> ...
+    python3 ../round7/c_judge.py bend|oracle|rate|together|lazy|choose|one|certain|program|patches <case> ...
 
 Cases: the testbed's, digital_pll_use (made by ../campaign/matrix/in_use_cases.sh), c_chip (c_chip.py) and the small decks of
 ../campaign/evaluations/own.py (UNSEEN), made here with stock ngspice's run alone. Added error is the distance from the converged
@@ -34,6 +34,7 @@ SETTINGS = {
     "choose": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.1"), ("r7c-one", "eta=.03"), ("r7c-one", "eta=.01"), ("r7c-one", "eta=.03 keep=0"))],
     "one": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.01"), ("r7c-one", "eta=.01 far=.3"), ("r7c-one", "eta=.01 keep=0"), ("r7c-one", "eta=.01 keep=0 far=.3"))],
     "certain": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.01 keep=0 certain=1"), ("r7c-one", "eta=.01 keep=0 certain=1 far=.3"))],
+    "program": [(i, ["factor=held", *o.split()]) for i, o in (("a-timed", ""), ("a-one", ""), ("a-one", "eta=.01"), ("a-one", "far=.3"), ("a-one", "eta=.01 far=.3"))],
     "patches": [("ce-budget,ce-publish,r7c-rate", ["incomplete=1e-3", *o.split()]) for o in ("rate=0", "rate=0 far=.3")],
     "rate": [("ce-budget,ce-publish,r7c-rate", ["incomplete=1e-3", *o.split()]) for o in ("rate=0", "rate=.1", "rate=.1 far=.3", "rate=0 far=.3")]}
 
@@ -71,5 +72,5 @@ for case in sys.argv[2:]:
         c = r["counts"]
         same = all(c[k] == truth["counts"][k] for k in ("steps", "rejected"))
         share = max(r["added"][n] / truth["added"][n] for n in ("worst", "rms")) if "added" in r and "added" in truth else None
-        print(f"{case} {ideas} {' '.join(options)}: grid {'kept' if same else 'MOVED'} iterations {c['iterations']} evaluations {c['evaluations']} solves {c['solves']} share {share} added {r.get('added')} "
+        print(f"{case} {ideas} {' '.join(options)}: grid {'kept' if same else 'MOVED'} iterations {c['iterations']} evaluations {c['evaluations']} solves {c['solves']} share {share} bits {r['answer']} added {r.get('added')} "
               + json.dumps({k: round(v, 4) for k, v in r["notes"].items()}), flush=True)
