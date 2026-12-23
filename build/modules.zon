@@ -139,7 +139,7 @@
         // The matrix without the nodes ideal sources fix, against the same run with the whole one, source by source and analysis by analysis.
         .{ .name = "reduced", .path = "tests/reduced.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
         // Transients behind a held factor against exact ones: steps, answers, windows, lanes, refusals.
-        .{ .name = "held", .path = "tests/held.zig", .imports = .{ "core", "exec", "probe", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
+        .{ .name = "held", .path = "tests/held.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
         .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
         // The small-signal analyses on the shared example against the collection's scripts.

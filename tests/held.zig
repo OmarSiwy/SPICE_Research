@@ -14,6 +14,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const probe = @import("probe");
+const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
 const registry = @import("registry");
@@ -76,6 +77,32 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, params: tran.Params, pi
         while (row < want.results[0].data.len) : (row += stride) try testing.expectApproxEqAbs(want.results[0].data[row], got.results[0].data[row], share * greatest + 1e-9);
     }
     return got.krylov[0];
+}
+
+/// `nodes` nodes in a line of resistors behind a pulse, each with a
+/// capacitor to ground, `chords` to nodes drawn at random, and one
+/// square-law transistor: few entries that fill in to a thick factor.
+fn tangle(gpa: Allocator, nodes: u32, chords: u32) !Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes + 1, .name_bytes = 8 * nodes, .voltage_sources = 1, .waveform_values = 7, .resistors = nodes, .capacitors = nodes * (1 + chords), .batches = 1 });
+    errdefer b.deinit();
+    const ids = try gpa.alloc(core.circuit.NodeId, nodes);
+    defer gpa.free(ids);
+    const in = b.node("in");
+    b.voltageWaveform(in, core.circuit.ground, .{ .pulse = .{ .low = 0, .high = 1, .delay = 5e-12, .rise = 5e-12, .fall = 5e-12, .width = 1, .period = 2 } });
+    var name: [8]u8 = undefined;
+    for (ids, 0..) |*id, index| id.* = b.node(std.fmt.bufPrint(&name, "n{d}", .{index}) catch unreachable);
+    var prng: std.Random.DefaultPrng = .init(0x7a9);
+    for (ids, 0..) |id, index| {
+        b.resistor(if (index == 0) in else ids[index - 1], id, 100);
+        b.capacitor(id, core.circuit.ground, 1e-15);
+        for (0..chords) |_| {
+            const other = prng.random().uintLessThan(u32, nodes);
+            if (other != index) b.capacitor(id, ids[other], 0.2e-15);
+        }
+    }
+    const m = try device.card(&b, .sql, .{ .vth = 0.4, .lambda = 0.05 }, 1);
+    m.instance(&b, .{ ids[nodes / 2], ids[0], core.circuit.ground }, .{ .k = 1e-4 });
+    return b.finish();
 }
 
 test "a transient behind a held factor takes the exact one's steps to its answers" {
@@ -154,6 +181,33 @@ test "each lane of a supply sweep behind held factors has the bytes of its run a
             try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(one.results[0].data), std.mem.sliceAsBytes(result.data));
         }
     };
+}
+
+test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a report replays" {
+    // Oracle: `plan.holding`'s prices: 400 nodes with 3 random couplings each fill in to a
+    // factor of over a million pairs, 250 us and more an iteration against some 70 for the held one;
+    // a chain of 12 stages has a thin factor and keeps it. The same bytes on three workers,
+    // and with the reported choices as pins.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var thick = try tangle(testing.allocator, 400, 3);
+    defer thick.deinit();
+    const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 40e-12, .print_step = 2e-12 }} };
+    const chosen = try solve(arena.allocator(), &thick, &one_tran, parameters, .{}, .{}, 1);
+    try testing.expectEqual(.complete, chosen.statuses[0]);
+    try testing.expectEqual(plan.Linear.held_factor, chosen.plans[0].?.what.linear);
+    try testing.expectEqual(plan.Reason.registered, chosen.plans[0].?.reasonOf(.linear));
+    try testing.expect(chosen.krylov[0].held_factors >= 1);
+    for ([_]plan.Overrides{ .{}, .{ .linear = .held_factor } }) |pins| {
+        const again = try solve(arena.allocator(), &thick, &one_tran, parameters, pins, .{}, 3);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(chosen.results[0].data), std.mem.sliceAsBytes(again.results[0].data));
+    }
+    const undone = try solve(arena.allocator(), &thick, &one_tran, parameters, .{ .linear = .sparse_lu }, .{}, 1);
+    try testing.expectEqual(plan.Linear.sparse_lu, undone.plans[0].?.what.linear);
+    var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 12, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer chain.deinit();
+    const thin = try solve(arena.allocator(), &chain, &one_tran, parameters, .{}, .{}, 1);
+    try testing.expectEqual(plan.Linear.sparse_lu, thin.plans[0].?.what.linear);
 }
 
 test "a held factor pinned where there is none is refused by name, and reaches a transient alone" {

@@ -172,19 +172,21 @@ test "a channel leaves its output conductance, a transconductance nothing, a hel
     // branch). A channel from drain to the held node: row 0 is (g + 0, 5, -(g + 5)) with
     // g = 2 S, its source's row the negative; the smaller direction between 0 and 2 is 2,
     // between 0 and 1 nothing. Capacitances of 3 F between 0 and 1 and 4 F from 1 to
-    // ground at weight 10. Only 0 and 1 are factored.
+    // ground at weight 10. A charge of the held node moves with 1 alone, 2 F with no entry
+    // back: half of it is a branch, the rest column 1's to ground. Only 0 and 1 are factored.
     const gpa = testing.allocator;
     const rows = [_]core.UnknownId{ .from(0), .from(1), .from(2), .from(0), .from(1), .from(2), .from(0), .from(2), .from(3), .from(2) };
     const columns = [_]core.UnknownId{ .from(0), .from(0), .from(0), .from(1), .from(1), .from(1), .from(2), .from(2), .from(2), .from(3) };
     var built = try core.pattern.build(gpa, 4, &rows, &columns);
     defer built.deinit(gpa);
     const conductance = [_]f64{ 2, 0, -2, 5, 0, -5, -7, 7, 1, 1 };
-    const capacitance = [_]f64{ 3, -3, 0, -3, 7, 0, 0, 0, 0, 0 };
+    const capacitance = [_]f64{ 3, -3, 0, -3, 7, -2, 0, 0, 0, 0 };
     // Slots by column: 0: (0, 1, 2); 1: (0, 1, 2); 2: (0, 2, 3); 3: (2). Entries of 0 and 1's four slots first.
     const entry_of = [_]u32{ 0, 1, 4, 2, 3, 5, 6, 7, none, none };
     var out: [4]f64 = undefined;
     try branches(gpa, built.pattern, &.{ true, true, true, false }, &conductance, &capacitance, 10, &entry_of, &out);
-    // Row 0: 2 to the held node, 30 to the gate. Row 1: 30 and 40 to ground.
+    // Row 0: 2 to the held node, 30 to the gate. Row 1: 30, 10 to the held node, and to
+    // ground the mean of its row's 4 F and its column's 2 F.
     const want = [4]f64{ 32 + floor_siemens, -30, -30, 70 + floor_siemens };
     for (want, out) |expected, value| try testing.expectApproxEqAbs(expected, value, 1e-12);
 }
