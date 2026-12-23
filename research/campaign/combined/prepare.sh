@@ -10,7 +10,7 @@ export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
     layouts) bash ../iterations/layout_cases.sh digital_pll caravel_clocking ;;
     before=*)
       git fetch -q --depth 1 origin "${what#before=}"; mkdir -p /tmp/before/tree /tmp/before/build
-      git archive "${what#before=}" research/testbed | tar x -C /tmp/before/tree
+      git -C "$(git rev-parse --show-toplevel)" archive "${what#before=}" research/testbed | tar x -C /tmp/before/tree
       find /tmp/before/tree/research/testbed/ideas -name '*.cpp' ! -name a-timed.cpp -delete
       make -s -j4 -C /tmp/before/tree/research/testbed BUILD=/tmp/before/build ;;
     openmp)
