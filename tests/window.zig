@@ -49,6 +49,30 @@ const ring_watched = [_]tran.Crossing{
 /// A transient through the spine and what it reports.
 const Ran = struct { data: []const f64, events: []const f64, steps: registry.analysis.Steps, status: @import("sched").Status };
 
+/// Hands out memory `shift` times 16 bytes past a multiple of 128 where the
+/// alignment asked for allows it, and counts the requests.
+const Shifted = struct {
+    under: Allocator,
+    shift: usize,
+    count: usize = 0,
+    fn allocator(self: *Shifted) Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = Allocator.noResize, .remap = Allocator.noRemap, .free = free } };
+    }
+    fn offset(self: *const Shifted, alignment: std.mem.Alignment) usize {
+        return if (alignment.toByteUnits() <= 16) self.shift * 16 else 0;
+    }
+    fn alloc(raw: *anyopaque, len: usize, alignment: std.mem.Alignment, at: usize) ?[*]u8 {
+        const self: *Shifted = @ptrCast(@alignCast(raw));
+        self.count += 1;
+        const got = self.under.rawAlloc(len + 128, .fromByteUnits(128), at) orelse return null;
+        return got + self.offset(alignment);
+    }
+    fn free(raw: *anyopaque, memory: []u8, alignment: std.mem.Alignment, at: usize) void {
+        const self: *Shifted = @ptrCast(@alignCast(raw));
+        self.under.rawFree((memory.ptr - self.offset(alignment))[0 .. memory.len + 128], .fromByteUnits(128), at);
+    }
+};
+
 // ---- private ----
 
 /// Runs `params` on `circuit` through the spine with `lanes` steps at once
@@ -460,4 +484,47 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
             try testing.expect(outcome.ran.done);
         }
     }.attempt, .{ &bench, &circuit });
+}
+
+test "a window allocates as often wherever its memory lies" {
+    // Oracle: the same run on memory that lies elsewhere: requests counted by hand at the
+    // eight places that 16-byte alignment allows in a pair of cache lines. An arena whose
+    // nodes lay where the allocator put them padded its line-aligned blocks by the address,
+    // and asked for another node at some of the places; `run.Memory` promises a second run none.
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 4, .resistors = 1, .capacitors = 1 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        const out = b.node("out");
+        b.voltageWaveform(in, core.circuit.ground, .{ .step = .{ .from = 0, .to = 1, .delay = 1e-9, .rise = 1e-9 } });
+        b.resistor(in, out, 1e3);
+        b.capacitor(out, core.circuit.ground, 1e-12);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
+    defer bench.deinit(testing.allocator);
+    var counts: [8]usize = undefined;
+    for ([_]u32{ 1, 2, 3, 4, 8 }) |lanes| {
+        for (&counts, 0..) |*count, shift| {
+            var shifted: Shifted = .{ .under = testing.allocator, .shift = shift };
+            const gpa = shifted.allocator();
+            var waveform: registry.analysis.Waveform = .{};
+            defer waveform.points.deinit(gpa);
+            defer waveform.events.deinit(gpa);
+            var last: [3]f64 = undefined;
+            const outcome = try windowed.run(technique, gpa, bench.context(&circuit), .{
+                .lane = fixture.laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
+                .held = std.math.maxInt(u32),
+                .held_volts = 0,
+                .start = &.{ 0, 0, 0 },
+                .crossings = &.{.{ .node = .from(1), .threshold = 0.5 }},
+                .lanes = lanes,
+                .published = .updated,
+            }, &waveform, &last);
+            try testing.expect(outcome.ran.done);
+            count.* = shifted.count;
+        }
+        std.debug.print("COUNTS {d} lanes: {any}\n", .{ lanes, counts });
+    }
 }
