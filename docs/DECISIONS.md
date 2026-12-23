@@ -4537,6 +4537,13 @@ those that move at least 1.02x; there the steps, iterations and added error as s
 *Its first part fails, the rest holds* (BENCH 38): the choice still loses to every solve held on two of 35, `logic_1k` 3.3% and `logic_1k_rc` 8.6%, for the run turns lengths of step
 exact there (271 of 1,180 solves, 747 of 1,199). Nine circuits move, 1.029x on the mean, none slower. The 5 ns stay, being better than 7 everywhere; what is
 left is the rule in the run, whose price should not hold the making of a factor that a length already has.
+*In the run an unknown is 3 ns* (line before the run). By the probe (Zen 2, one worker) a direction behind a made factor takes 0.77 to 0.85 of its price on `logic_1k` and `logic_1k_rc`, and an exact iteration 1.18 to 1.23
+of its own, so a solve there may take 13.1 and 10.3 directions before it is dearer than an exact one; the run gave up at 9.0 and 6.7. At 3 ns (`vector_entry_alone`) it gives up at 11.4 and 8.7.
+The choice before the run keeps 5 ns. *Line* (against 5 ns, one worker, the 35 circuits and `digital_pll` and `caravel_clocking` at 10 and 30 times their length): both within 3% of every solve held; no circuit slower than 3%;
+the mean over those that move at least 1.01x; there steps and rejections equal, iterations within 1%, no fallback more, the added error under its limit.
+*Its first part fails on one circuit, the rest holds* (54b1e8d4 against 0077b012; `research/held/logs/zen2-in-run.txt`): `logic_1k_rc` 0.932 of the time, `logic_1k` 0.961, `u_logic_1v0` 0.980, `logic_1k_t50` 0.995, 1.034x on the mean. The other 21 circuits read, the
+long ones among them, keep their bits and lie within 0.5%; the fourteen that are solved exactly never ask this price and were not timed. `logic_1k` is held throughout now. `logic_1k_rc` still solves 268 of 1,199 systems exactly and loses 4.0% to every solve held (15 pairs): an exact
+iteration there costs 1.18 of its price. Steps, rejections and iterations are the exact solver's, no fallback, at most 2.2e-4 of the added error allowed.
 *Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
 better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
