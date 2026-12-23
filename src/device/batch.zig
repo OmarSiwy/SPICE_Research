@@ -24,6 +24,7 @@
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
+//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -204,6 +205,16 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
 pub fn kindOf(batch: Batch) Kind {
     assert(batch.kind < std.enums.values(Kind).len);
     return @fromBackingInt(batch.kind);
+}
+
+/// Whether `whole` holds a hand-written model that declares `State`: the
+/// digital primitives, whose bits move along a run.
+pub fn holdsDigitalState(whole: *const circuit.Circuit) bool {
+    for (whole.batches) |batch| {
+        const kind = kindOf(batch);
+        if (models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
+    }
+    return false;
 }
 
 /// The card of `batch` as the hand-written model's own struct.

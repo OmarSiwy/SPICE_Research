@@ -140,6 +140,8 @@
         .{ .name = "late_rungs", .path = "tests/late_rungs.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "run", "operating_point", "analyses" } },
         // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.
         .{ .name = "pole_zero", .path = "tests/pole_zero.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
+        // The noise of a transient at an instant: kT/C from a quiet start, the spectrum's integral at rest, the covariance recursion where it moves.
+        .{ .name = "tran_noise", .path = "tests/tran_noise.zig", .imports = .{ "core", "exec", "probe", "device", "circuits", "sched", "plan", "analyses", "run" } },
         // Derivatives by the devices' parameters against the circuit solved with each moved, and the parameters that have none, refused.
         .{ .name = "device_sensitivity", .path = "tests/device_sensitivity.zig", .imports = .{ "core", "exec", "probe", "device", "small_signal", "sched", "plan", "analyses", "run" } },
         // What an operating point and a sweep are off by, against ngspice's own distance from the solved answer.

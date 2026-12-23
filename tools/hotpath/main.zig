@@ -49,7 +49,7 @@ const Structure = enum {
 };
 
 /// Every analysis of the registry, sensitivity and the periodic steady state in both their forms.
-const Ask = enum { op, tran, dc, ac, tf, pz, sp, noise, sens, sens_ac, pss, balance, pac, pnoise };
+const Ask = enum { op, tran, dc, ac, tf, pz, sp, noise, sens, sens_ac, pss, balance, pac, pnoise, tnoise };
 
 /// How a pair runs.
 const Knobs = struct { workers: u32 = 1, repeats: u32 = 1, scale: u32 = 1, memory: enum { kept, fresh } = .kept };
@@ -110,6 +110,8 @@ fn applies(structure: Structure, ask: Ask) bool {
     return switch (ask) {
         .sp, .dc, .ac, .tf, .pz, .sens_ac, .pac => structure != .ring,
         .op, .tran, .noise, .sens, .pss, .balance, .pnoise => true,
+        // A digital circuit is refused by name (DECISIONS TN1).
+        .tnoise => structure != .ripple,
     };
 }
 
@@ -155,7 +157,7 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, structure: Structure, as
         .oscillator = .{ .entry = .from(1), .level = circuits.supply_volts / 2 },
     }});
     const name: []const u8 = switch (ask) {
-        .op, .tran, .dc, .ac, .tf, .pz, .sp, .noise, .sens, .pss, .pac, .pnoise => @tagName(ask),
+        .op, .tran, .dc, .ac, .tf, .pz, .sp, .noise, .sens, .pss, .pac, .pnoise, .tnoise => @tagName(ask),
         .sens_ac => "sens",
         .balance => "pss",
     };
@@ -172,6 +174,10 @@ fn sessionOf(arena: Allocator, circuit: *const Circuit, structure: Structure, as
         .sens_ac => parameters.sens = try arena.dupe(Row("sens"), &.{.{ .output = output, .alternating = .{ .source = .from(sources - 1), .sweep = sweep } }}),
         .pac => parameters.pac = try arena.dupe(Row("pac"), &.{.{ .source = .from(sources - 1), .sweep = sweep }}),
         .pnoise => parameters.pnoise = try arena.dupe(Row("pnoise"), &.{.{ .output = output, .sweep = sweep }}),
+        .tnoise => {
+            parameters.tran = try arena.dupe(Row("tran"), &.{.{ .end = period * @as(f64, @floatFromInt(scale)), .print_step = period / 100 }});
+            parameters.tnoise = try arena.dupe(Row("tnoise"), &.{.{ .output = output, .instants = try arena.dupe(f64, &.{period / 2}) }});
+        },
     }
     const tag = inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
         if (std.mem.eql(u8, field, name)) break run.tagOf(field);
