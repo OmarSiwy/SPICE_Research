@@ -27,6 +27,7 @@ import runs  # noqa: E402
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 SHOWN = ("evaluate", "assemble", "factor", "solve", "converge", "symbolic")
+ROUNDING = 1e-9     # volts: a circuit that hardly moves has a total error of rounding, and no share of it means anything
 own_write = runs.write
 
 
@@ -75,7 +76,7 @@ def counts(driver, given, against, cases):
             nodes = [k for k, name in enumerate(a.get("columns", [])) if name.startswith("v(")] or list(range(p.shape[1]))
             apart = float(np.max(np.abs(p[:, nodes] - q[:, nodes]))) if np.array_equal(p.shape, q.shape) else math.inf
         error = total_error(case, a) if a["steps"]["accepted"] else math.nan
-        share = apart / (.01 * error) if error else math.nan
+        share = 0.0 if apart < ROUNDING else apart / (.01 * error) if error else math.nan
         failed += not (steps and near and not share > 1)
         print(f"{case}: {linear(b)} | steps {'equal' if steps else f'DIFFER {x} {y}'} {y['accepted']}+{y['rejected']} | iterations {its[0]} {its[1]}{'' if near else ' OVER 1%'} | "
               f"apart {apart:.1e} V, total error {error:.1e}, share of the limit {share:.1e} | {b.get('krylov', '')}", flush=True)
