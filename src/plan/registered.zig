@@ -72,9 +72,6 @@ pub const Item = enum(u8) {
     torn_krylov,
     /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
     bit_equal_bypass,
-    /// `ce-budget`: a transistor keeps its linear model while its terminals
-    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
-    replay_budget,
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
     /// operating point whose devices are dear to evaluate (`dearEvaluation`).
     wave_order_start,
@@ -82,6 +79,9 @@ pub const Item = enum(u8) {
     warped_envelope,
     /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
     host_ceiling_gate,
+    /// `ce-budget`, the first past the brief's nine: a transistor keeps its linear model while its terminals
+    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
+    replay_budget,
 
     /// The class this item is registered under.
     pub fn class(item: Item) Class {
