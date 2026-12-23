@@ -42,6 +42,7 @@ const solver = @import("solver");
 const planes = @import("stage.zig");
 const budget = solver.nonlinear.budget;
 const blocks = @import("blocks.zig");
+const turned = @import("turned.zig").turned;
 const Shape = blocks.Shape;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
@@ -461,16 +462,9 @@ const Task = struct {
     /// Writes the blocks of `elements` from their partials, at the weights the others' stand at.
     inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V)) void {
         const stage = task.stage;
-        const blocked = task.blocked.?;
-        const lanes: usize = stage.lane_count;
         var weights: [F.width]f64 = undefined;
-        inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % lanes];
-        const block = blocks.of(F, now.g, now.c, F.load(&weights, 0));
-        const entries = stage.pulled[blocked.first_entry * lanes ..];
-        inline for (0..rows) |r| inline for (0..rows) |k| {
-            const column = blocked.column[r][k];
-            if (column != Shape.absent) scatter(F, entries[column * task.elements ..][0..task.elements], elements, block[r][k]);
-        };
+        inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % stage.lane_count];
+        task.blocked.?.put(F, stage, elements, blocks.of(F, now.g, now.c, F.load(&weights, 0)));
     }
 
     fn take(into: [*]f64, column: []const f64, elements: []const u32) void {
@@ -503,7 +497,7 @@ const Made = struct {
             known.travelled[k] = gathered(F, task.own(.of("travelled", k)), elements);
             var held: [W]@Vector(2 * rows, f32) = undefined;
             inline for (&held, elements) |*of, element| of.* = shown[element][k];
-            const lanes = turned(W, 2 * rows, held);
+            const lanes = turned(f32, W, 2 * rows, held);
             inline for (0..rows) |r| {
                 known.current[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[r][0] else lanes[r]));
                 known.charge[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[rows + r][0] else lanes[rows + r]));
@@ -534,7 +528,7 @@ const Made = struct {
                 lanes[r] = narrowed(W, known.current[k][r]);
                 lanes[rows + r] = narrowed(W, known.charge[k][r]);
             }
-            const held = turned(2 * rows, W, lanes);
+            const held = turned(f32, 2 * rows, W, lanes);
             inline for (elements, held) |element, of| shown[element][k] = of;
         }
     }
@@ -599,43 +593,6 @@ fn shapeOf(batch: Batch) ?Shape {
     return Shape.of(batch);
 }
 
-/// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`.
-inline fn turned(comptime count: usize, comptime length: usize, from: [count]@Vector(length, f32)) [length]@Vector(count, f32) {
-    if (count == 8 and length == 8) {
-        // Three rounds of interleaving the first half with the second, as a deck is shuffled, give the transpose.
-        const low = comptime interleaving(0);
-        const high = comptime interleaving(4);
-        var now = from;
-        inline for (0..3) |_| {
-            var next: [8]@Vector(8, f32) = undefined;
-            inline for (0..4) |i| {
-                next[2 * i] = @shuffle(f32, now[i], now[i + 4], low);
-                next[2 * i + 1] = @shuffle(f32, now[i], now[i + 4], high);
-            }
-            now = next;
-        }
-        return now;
-    }
-    var out: [length][count]f32 = undefined;
-    inline for (0..count) |i| {
-        const numbers: [length]f32 = from[i];
-        inline for (0..length) |j| out[j][i] = numbers[j];
-    }
-    var vectors: [length]@Vector(count, f32) = undefined;
-    inline for (&vectors, out) |*vector, numbers| vector.* = numbers;
-    return vectors;
-}
-
-/// The shuffle that takes `first`, `first + 1`, .. of two vectors in turn.
-fn interleaving(comptime first: i32) @Vector(8, i32) {
-    var mask: [8]i32 = undefined;
-    for (0..4) |i| {
-        mask[2 * i] = first + @as(i32, @intCast(i));
-        mask[2 * i + 1] = ~(first + @as(i32, @intCast(i)));
-    }
-    return mask;
-}
-
 inline fn narrowed(comptime W: usize, values: core.lanes.Lanes(f64, W).V) @Vector(W, f32) {
     const single: core.lanes.Lanes(f32, W).V = @floatCast(values);
     return if (W == 1) @splat(single) else single;
@@ -655,23 +612,4 @@ inline fn scatter(comptime F: type, column: []f64, elements: *const [F.width]u32
 comptime {
     assert(@sizeOf(Shown) == 96);
     assert(pack % 8 == 0 and block_len % pack == 0);
-}
-
-// ---- tests ----
-
-test turned {
-    // Oracle: the definition, number by number, at every width a pack has.
-    inline for (.{ 1, 2, 4, 8 }) |count| {
-        var from: [count]@Vector(8, f32) = undefined;
-        for (&from, 0..) |*vector, i| {
-            var numbers: [8]f32 = undefined;
-            for (&numbers, 0..) |*number, j| number.* = @floatFromInt(10 * i + j);
-            vector.* = numbers;
-        }
-        const columns = turned(count, 8, from);
-        for (columns, 0..) |column, j| for (@as([count]f32, column), 0..) |number, i| {
-            try std.testing.expectEqual(@as(f32, @floatFromInt(10 * i + j)), number);
-        };
-        try std.testing.expectEqual(from, turned(8, count, columns));
-    }
 }
