@@ -624,11 +624,15 @@ test turned {
     // Oracle: the definition, number by number, at every width a pack has.
     inline for (.{ 1, 2, 4, 8 }) |count| {
         var from: [count]@Vector(8, f32) = undefined;
-        for (0..count) |i| for (0..8) |j| {
-            from[i][j] = @floatFromInt(10 * i + j);
-        };
+        for (&from, 0..) |*vector, i| {
+            var numbers: [8]f32 = undefined;
+            for (&numbers, 0..) |*number, j| number.* = @floatFromInt(10 * i + j);
+            vector.* = numbers;
+        }
         const columns = turned(count, 8, from);
-        for (0..count) |i| for (0..8) |j| try std.testing.expectEqual(from[i][j], columns[j][i]);
+        for (columns, 0..) |column, j| for (@as([count]f32, column), 0..) |number, i| {
+            try std.testing.expectEqual(@as(f32, @floatFromInt(10 * i + j)), number);
+        };
         try std.testing.expectEqual(from, turned(8, count, columns));
     }
 }
