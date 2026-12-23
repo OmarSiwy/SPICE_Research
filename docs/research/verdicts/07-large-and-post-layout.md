@@ -101,6 +101,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 **2026-12-22, core.** Built as the member `held_factor` (DECISIONS HF1 to HF5) with the devices read by outputs in place of BSIM4's terminals, chosen by counts at fixed prices in place of a clock, so that a run repeats bit for bit. One core: factor and solve 11.4 times less on `logic_10k`, 3.2 on `digital_pll`, 3.6 on `caravel_clocking`; whole runs 2.9, 1.6 and 1.9 times; no case slower ([BENCH 33](../../BENCH.md#33-the-held-factor-decisions-hf1-to-hf5)). Pinned on small circuits it stays within the limit but near it (0.86, 0.73).
 
+**2026-12-23, core, several workers.** The solve is shared out over a tree of parts cut once from the first factor (DECISIONS HF6, HF7), with equal bits for any number of workers. Two real cores give 1.4 to 1.6 times on EPYCs and 1.0 to 1.15 on two Xeons: the vectors' lines and the meetings cross between cores in every direction ([BENCH 34](../../BENCH.md#34-the-held-factor-on-several-cores-decisions-hf6)). One worker gained a fifth on the way, from the thinned inverse of the triangles above the parts.
+
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix.
