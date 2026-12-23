@@ -2423,9 +2423,10 @@ kept the helpers where the caller had been when the pool was made, and the calle
 (2) two together 0.65 to 0.74 of the time of two of today's, four together 0.49 to 0.60, `logic_10k` 0.99 to 1.01; (3) confined to processors 0 to 15, 1.00 on the mean of five; (4) the same bytes at 2, 4, 8 and 16 workers;
 (5) 105 lines, and 28 of tests: 133 if the stop at 120 counts those. With 2, 4 and 8 allowed 0.95, 0.90 and 0.88 on five decks. Four that follow reach what `taskset` gives, within 1%.
 *Four or eight?* Four that follow to 8,000 transistors. At 10,000 four gain 7 to 11% on `logic_10k` and `tran_chain_10k` and lose 3 to 5% on `ring_10k`, and at 30,000 and more they lose 7 to 40%: there KR7's eight stay, free.
+*After a small circuit* the first helpers stay on their L3 when the same pool runs a large one on eight. `logic_10k` after `logic_1k` takes 1.011 of its time alone (13 runs), and 1.034 when the caller is forced to another L3 in between: left so.
 Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
 *Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
-batch) and slower than KR7's eight at 30,000, I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
+batch) and slower than KR7's eight at 30,000 (with sixteen evaluating it won one deck, `tran_chain_100k`, 0.94), I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
