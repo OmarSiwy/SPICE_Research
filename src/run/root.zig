@@ -632,10 +632,10 @@ fn tagByName(name: []const u8) u16 {
     unreachable;
 }
 
-/// The held factor's prices of the matrix `problem` counts, as the solver takes them.
+/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
 fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
     const price = plan.holding.price(problem);
-    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = price.vector_entry };
+    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
 }
 
 /// Whether analysis `A` on its default technique needs a code that the

@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Price = struct`: an exact solve, and an entry of each part of a direction.
+//! - `pub const vector_entry_alone`: what an entry of a vector costs without that.
 //! - `pub fn price(features: *const Features) Price`
 //! - `pub fn directionsNanoseconds(features: *const Features, sweep_entries: u64) f64`: one iteration's solve behind a held factor.
 //! - `pub fn pays(features: *const Features) bool`
@@ -41,6 +42,9 @@ pub const directions_a_solve = 6;
 /// The vector entries an unknown takes part in, a direction. Their price
 /// holds what a solve does once and the making of the factors, too.
 const vectors = 20;
+
+/// The same entry in the run, where a length of step that has its factor no longer pays for the making.
+pub const vector_entry_alone: f64 = 0.15;
 
 /// The least entries a held factor's sweeps have been seen to read, as a
 /// share of the matrix's off the diagonal: what `mayPay` grants it unseen.
