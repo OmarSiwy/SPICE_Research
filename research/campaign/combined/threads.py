@@ -5,8 +5,8 @@
 
 --same: the same number of cores for both: ngspice's plain build on one thread and its OpenMP build on each of these, all in
 the same turn, and at each number the faster of what ngspice has (its plain build too) over a-timed.
-Runs are interleaved, REPEATS (5) of each; medians, with least and most. `before`: another build, on one thread.
-The bits are compared at every number of threads, the parts being the same. Then, for each of --parts, one thread's trace
+Runs are interleaved, REPEATS (5) of each; medians, with least and most. `before`: another build, on the same threads.
+The bits are compared at every number of threads. Then, for each of --parts, one thread's trace
 (engine/team.hpp): the longest part between two meetings and what one thread does alone, added up over the run, are what so
 many cores would take, but for the meetings themselves and for memory that has to cross between cores.
 """
@@ -50,7 +50,6 @@ def main():
     model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
     siblings = [open(f"/sys/devices/system/cpu/cpu{k}/topology/thread_siblings_list").read().strip() for k in range(os.cpu_count())]
     print(f"{model}; {os.cpu_count()} processors on {len(set(siblings))} cores; load {os.getloadavg()[0]:.2f}; factor={a.factor}", flush=True)
-    fixed = f"parts={max(2, *teams)}"
     for case in a.cases.split(","):
         took, answers = {}, {}
         for _ in range(int(os.environ.get("REPEATS", "5"))):
@@ -59,13 +58,14 @@ def main():
             for t in same:
                 took.setdefault(f"ngspice OpenMP {t}", []).append(turns.ngspice(case, t, openmp=True)[0])
             if a.before:
-                took.setdefault("before, 1 thread", []).append(run(a.before, case, 1, f"factor={a.factor}")["notes"]["loop_s"])
+                for t in teams:
+                    took.setdefault(f"before, {t} thread{'s' * (t > 1)}", []).append(run(a.before, case, t, f"factor={a.factor}")["notes"]["loop_s"])
             for t in teams:
-                r = run(turns.PROGRAM, case, t, f"factor={a.factor}", fixed)
+                r = run(turns.PROGRAM, case, t, f"factor={a.factor}")
                 took.setdefault(f"{t} thread{'s' * (t > 1)}", []).append(r["notes"]["loop_s"])
                 answers.setdefault(r["answer"], []).append(t)
         one = statistics.median(took["1 thread"])
-        print(f"{case}; {fixed}; bits at {a.threads} threads: " + ("equal" if len(answers) == 1 else f"{len(answers)} different answers"))
+        print(f"{case}; {r['notes'].get('parts', 0):.0f} parts; bits at {a.threads} threads: " + ("equal" if len(answers) == 1 else f"{len(answers)} different answers"))
         for name, v in took.items():
             m = statistics.median(v)
             stock = f"  ngspice over it {statistics.median(took['ngspice KLU']) / m:.1f}" if a.stock else ""
@@ -79,18 +79,20 @@ def main():
             continue
         parts = {}
         for t in ([0] if a.before else []) + teams:
-            parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1", *([fixed] if t else []))["notes"]
+            parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1")["notes"]
         names = ("test", "evaluate", "assemble", "held", "held_factor", "exact", "publish", "bound", "loop")
         print("    ms by part   " + "".join(f"{x:>12s}" for x in names))
         for t, n in parts.items():
             print(f"    {'before' if t == 0 else str(t) + ' threads':12s} " + "".join(f"{n[x + '_s'] * 1e3:12.1f}" for x in names))
         print("    trace of 1 thread, ms: all the parts / the longest + one alone, meetings")
-        for p in a.parts.split(","):
-            r = run(turns.PROGRAM, case, 1, f"factor={a.factor}", f"parts={p}", "trace=1")
+        for program, p in [(program, p) for p in a.parts.split(",") for program in ([a.before] if a.before else []) + [turns.PROGRAM]]:
+            r = run(program, case, 1, f"factor={a.factor}", f"parts={p}", "trace=1")
             n = r["notes"]
             row = {x: [n[f"trace_{x}_{k}"] for k in ("parts", "path", "alone", "meetings")] for x in PHASES}
             whole = [sum(v[k] for v in row.values()) for k in range(4)]
-            print(f"    {p:>3s} parts, top {n['top_rows']:.0f}: " + "  ".join(f"{x} {v[0]:.1f}/{v[1]:.1f}+{v[2]:.1f} {v[3]:.0f}" for x, v in row.items())
+            if "trace_test_path" not in n:
+                continue
+            print(f"    {'before ' * (program == a.before)}{p:>3s} parts, top {n['top_rows']:.0f}: " + "  ".join(f"{x} {v[0]:.1f}/{v[1]:.1f}+{v[2]:.1f} {v[3]:.0f}" for x, v in row.items())
                   + f" | all {whole[0] + whole[2]:.1f} -> {whole[1] + whole[2]:.1f} ms, {whole[3]:.0f} meetings; {r['counts']['iterations']} iterations, {r['counts']['solves']} directions, {r['counts']['evaluations']} evaluations", flush=True)
     if table:
         print("the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give\n  case               cores   plain KLU   OpenMP KLU    a-timed    ratio")
