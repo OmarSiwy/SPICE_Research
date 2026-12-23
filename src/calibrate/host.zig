@@ -200,6 +200,11 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         fastest = timed.nanoseconds;
         result.width = .{ .value = width, .evidence = .measured, .sample = timed.sample };
     }
+    for (std.enums.values(exec.Width)) |each| {
+        const alone = try replayTime(gpa, io, &symbolic, square.pattern, 1, one, each, sizes.repeats);
+        const wide = try widePair(gpa, io, one, each, alone.nanoseconds / pairs, sizes);
+        std.debug.print("{t}: thin {d:.4}, wide {d:.4} ns a pair\n", .{ each, alone.nanoseconds / pairs, wide.?.value });
+    }
     const width = result.width.?.value;
     const single = try replayTime(gpa, io, &symbolic, square.pattern, 1, one, width, sizes.repeats);
     const thin = single.nanoseconds / pairs;
