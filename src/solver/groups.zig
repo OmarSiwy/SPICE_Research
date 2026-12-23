@@ -29,7 +29,7 @@ pub const lanes_per_chunk = 64;
 /// Asserts that `lane_count >= 1`.
 pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, context: anytype, comptime group: anytype) void {
     assert(lane_count >= 1);
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| {
             const W = comptime w.lanes();
             const Chunks = struct {

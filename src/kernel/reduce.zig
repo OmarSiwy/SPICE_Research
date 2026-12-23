@@ -45,7 +45,7 @@ pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64
     assert(plane.len == @as(usize, slot_count) * lane_count);
     assert(stage.len % lane_count == 0);
     if (slot_count == 0) return;
-    switch (width) {
+    switch (width.built()) {
         inline else => |w| runAt(comptime w.lanes(), pool, map, stage, plane, lane_count),
     }
 }

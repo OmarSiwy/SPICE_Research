@@ -213,13 +213,16 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
         for (all, 0..) |*row, k| row.* = @intCast(k);
         const half = random.uintAtMost(u32, n);
         const way: slices.Direction = if (up) .up else .down;
-        const side: slices.Side = try .init(arena, gpa, n, all, own_starts, own_others, own_values, way);
+        // Now and then rows of a vector so long that its indices take four bytes.
+        const last: u32 = if (round % 5 == 4) 70_000 else n;
+        const side: slices.Side = try .init(arena, gpa, last, all, own_starts, own_others, own_values, way);
+        try testing.expectEqual(last > n, side.others == .wide);
         for (side.slices) |slice| wide += @intFromBool(slice.rows > 1);
-        const lower_half: slices.Side = try .init(arena, gpa, n, all[0..half], own_starts[0 .. half + 1], own_others, own_values, way);
-        const upper_half: slices.Side = try .init(arena, gpa, n, all[half..], own_starts[half..], own_others, own_values, way);
-        const w = try arena.alloc(f32, n + 1);
+        const lower_half: slices.Side = try .init(arena, gpa, last, all[0..half], own_starts[0 .. half + 1], own_others, own_values, way);
+        const upper_half: slices.Side = try .init(arena, gpa, last, all[half..], own_starts[half..], own_others, own_values, way);
+        const w = try arena.alloc(f32, last + 1);
         for (w) |*value| value.* = random.float(f32) - 0.5;
-        w[n] = 0;
+        w[last] = 0;
         const want = try arena.dupe(f32, w);
         for (0..n) |k| {
             const i = if (up) n - 1 - k else k;

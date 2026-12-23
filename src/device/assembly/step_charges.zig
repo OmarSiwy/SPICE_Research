@@ -180,7 +180,7 @@ pub const StepCharges = struct {
         assert(out.len == charges.history.len);
         const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .x = x, .out = out, .lanes = lanes };
         const count = out.len / lanes;
-        switch (width) {
+        switch (width.built()) {
             inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch())), &reading, struct {
                 fn chunk(of: *const Reading, index: u32, _: u32) void {
                     const first = index * of.stretch();
