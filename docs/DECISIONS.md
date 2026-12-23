@@ -4242,3 +4242,16 @@ its card sets KF, and the record is read before any card. Too many names, never
 too few. *Not named:* a source the model file itself does not have, as
 `diode.va` has no KF. A correlated white source needs no name: it reads NaN
 (M10), and so does the sum. *It goes* when flicker is carried (V18).
+
+**NO2. A noise generator declares its kind, and a flicker one its exponent.** (Line written before it was built.)
+The owner allowed this one addition to the device interface on 23 December: a
+kind for each generator, an exponent for a flicker one, optional, existing
+devices unchanged. It answers V18 but for tables and correlation.
+*The line.* Against ngspice with Newton solved, 1 Hz to 1 GHz, on a BSIM4
+amplifier, a diode and a BSIM4 mirror: the output density within 0.1% at every
+point where both have the same generators, and the integrated noise within
+0.1%; a circuit without flicker keeps its bytes; the kernels' evaluation is
+not slower. One miss and it does not go in as it is.
+*Between two points the 1/f part is integrated exactly*, not by the trapezoid,
+which on a decade sweep overstates it.
+
