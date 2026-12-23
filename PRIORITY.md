@@ -1,11 +1,11 @@
 # Priority: what waits for cloud credit
 
-**The owner's rule, 23 December 2026.** Credits are few. Nothing runs on Modal unless he is there: the lead asks him, he connects it, and they watch the run together.
+**The owner's rule, 23 December 2026.** Credits are few. Nothing runs on Modal unless the owner is there: the lead asks, the owner connects it, and both watch the run.
 A paid run only *verifies*. Before it is asked for, everything it needs is built, runs on the owner's own machine, and the options that lose there are gone.
 Before asking, the lead shows: what the run decides, what each outcome changes, its cost and its cap, the same command's output on the RTX 3070, and why this machine cannot answer it.
 
-**What the owner's machine took off the list** (Ryzen 9 3950X, 16 real cores; RTX 3070). Runs 2, 3, 4 and 6 are done there for nothing on an AMD processor; what they leave for the cloud
-is AVX-512 and more than 16 cores, and nobody has asked for either. So **one paid run is left, run 1**, and it moves behind the core's own card path: then it judges the program people would use and not only research programs.
+**What the owner's machine took off the list** (Ryzen 9 3950X, 16 real cores; RTX 3070). Runs 2, 3, 4 and 6 can be made there for nothing (not made yet, but for a first part of 4: `HANDOFF.md`, section 4);
+what they would leave for the cloud is AVX-512 and more than 16 cores, and nobody has asked for either. So **one paid run is left, run 1**, and it moves behind the core's own card path: then it judges the program people would use and not only research programs.
 It must start from a new branch: `run/card-first` holds a `barrier.cu` that would fail its line for a wrong reason (`research/campaign/card/3070/README.md`).
 
 The table is the list as it stood before that, costs estimated.
