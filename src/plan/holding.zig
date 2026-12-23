@@ -13,9 +13,12 @@
 //! - `pub fn directionsNanoseconds(features: *const Features, sweep_entries: u64) f64`: one iteration's solve behind a held factor.
 //! - `pub fn pays(features: *const Features) bool`
 //! - `pub fn mayPay(features: *const Features) bool`: whether it is worth finding out.
+//! - `pub fn paysWhateverOrder(features: *const Features) bool`: whether it is so before any other order is made.
 //! - `pub const directions_a_factor`, `pub const factors_a_run`, `pub const directions_a_solve`: what making the held factors comes to.
 
 const std = @import("std");
+const assert = std.debug.assert;
+const ratio_best = @import("ordering.zig").ratio_best;
 const Features = @import("features.zig").Features;
 const FactorPrice = @import("factor_price.zig").FactorPrice;
 
@@ -66,6 +69,18 @@ pub fn pays(features: *const Features) bool {
 /// Whether it could be with a factor of no entries off the diagonal.
 pub fn mayPay(features: *const Features) bool {
     return directionsNanoseconds(features, 0) < price(features).exact;
+}
+
+/// Whether the held factor is the cheaper whatever an order not yet made
+/// would give the exact one: no fewer entries and pairs than the best share
+/// of minimum degree's that nested dissection has given on a real block.
+/// Asserts that no such order was made.
+pub fn paysWhateverOrder(features: *const Features) bool {
+    assert(features.dissected == null);
+    var best = features.*;
+    best.factor_pairs = @intFromFloat(ratio_best * real(features.factor_pairs));
+    best.factor_nonzeros = @intFromFloat(ratio_best * real(features.factor_nonzeros));
+    return pays(&best);
 }
 
 // ---- private ----

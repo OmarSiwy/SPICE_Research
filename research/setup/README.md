@@ -22,8 +22,10 @@ others used 40% of a core, so shares and not times), ms:
 Outside the region but part of the set-up: the trial that counts a held factor's entries, 13, 7 and 8 ms on the first three.
 
 **What is built for nobody.** On the three with a dissection the transient runs behind a held factor, whose structure takes minimum degree's
-order. The exact factor is its fallback and never ran (`chosen_exact=0`, `fallbacks=0`, `own_factors=0` in all of them and in `digital_pll_use`), and the
-operating point factors under minimum degree. So the dissection, 43, 42 and 50% of the region, serves nothing there.
+order. The exact factor is its fallback and never ran (`chosen_exact=0`, `fallbacks=0`, `own_factors=0` in all of them and in `digital_pll_use`). So the
+dissection, 43, 42 and 50% of the region, serves no transient there. The operating point before `logic_10k` does factor under it: twice, 23.4 million
+pairs each, where minimum degree has 33.7 (I first took them for minimum degree's; a run with each order pinned showed it, and that all three give the same
+bytes). 20 million pairs are some 5 ms, against the 28 it takes to save them.
 
 **What is done twice.** A transistor's 4 by 4 enters the lists as 36 places of G and as many of C, each written out with row, column, kind, term and value, then
 each dealt to its column and its slot: 72 for 16. The iteration's terms are laid into one map and copied into another. The matching is made for each order, but costs 0.07 ms.
