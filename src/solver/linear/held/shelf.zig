@@ -13,24 +13,20 @@
 //!     - `pub fn direction(price: Price, sweep_entries: u64, matrix_entries: u64, unknowns: u64) f64`
 //! - `pub const vectors_a_direction`: the vector entries of a direction, an unknown.
 //! - `pub const Using = union(enum)`: what a lane solves behind.
-//! - `pub const Hands = struct`: who makes a held factor.
 //! - `pub const Made = struct`: factors made.
 //! - `pub const Shelf = struct`: one lane's factors and what it learnt.
 //!     - `pub fn deinit(shelf: *Shelf, gpa: Allocator) void`
 //!     - `pub fn count(shelf: *const Shelf) Made`
 //!     - `pub fn sweeps(shelf: *const Shelf) *const Sweeps`
-//!     - `pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64, hands: Hands) Allocator.Error!u64`
+//!     - `pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64) Allocator.Error!u64`
 //!     - `pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool`
 //!     - `pub fn learn(shelf: *Shelf, used: u32) void`, `pub fn settle(shelf: *Shelf) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const exec = @import("exec");
 const system = @import("../system.zig");
-const nodes = @import("nodes.zig");
 const thinned = @import("thinned.zig");
-const Crew = @import("crew.zig").Crew;
 const Stop = @import("gcr.zig").Stop;
 const Structure = @import("structure.zig").Structure;
 const Sweeps = thinned.Sweeps;
@@ -51,8 +47,6 @@ pub const Options = struct {
     renew: u32 = 25,
     /// The most held factors kept.
     most: u32 = 40,
-    /// The workers of a lone lane's solves; null for as many as they repay. It moves no bit.
-    crew: ?u32 = null,
 };
 
 /// What an exact solve of this matrix costs on this host, and an entry of
@@ -75,9 +69,6 @@ pub const vectors_a_direction = 20;
 
 /// What a lane solves behind; an index into the shelf's lists.
 pub const Using = union(enum) { none, held: usize, own: usize, exact };
-
-/// Who makes a held factor, the crew's size set.
-pub const Hands = struct { pool: *exec.Pool, crew: *Crew };
 
 /// Factors made: of the matrix without the devices' state, and of a solve's own.
 pub const Made = struct { held: u64 = 0, own: u64 = 0 };
@@ -133,7 +124,7 @@ pub const Shelf = struct {
     /// Decides what the next solve of lane `lane` goes behind, at the weight
     /// `weight` of its step, and makes the factor if there is none. Returns
     /// the products done. Errors: `OutOfMemory`. Asserts a positive weight.
-    pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64, hands: Hands) Allocator.Error!u64 {
+    pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64) Allocator.Error!u64 {
         assert(weight > 0);
         shelf.weight = weight;
         shelf.price = price;
@@ -180,8 +171,8 @@ pub const Shelf = struct {
         }
         if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
         const passive = values.passive.?;
-        try passive.fill(passive.context, gpa, hands.pool, lane, weight, shelf.passive);
-        const sweeps_of = try nodes.symmetric(gpa, structure, shelf.passive, options.cut, hands.pool, hands.crew) orelse {
+        try passive.fill(passive.context, gpa, lane, weight, shelf.passive);
+        const sweeps_of = try thinned.symmetric(gpa, structure, shelf.passive, options.cut) orelse {
             // No such factor of this matrix: the exact one, at this length for good.
             shelf.lengths.items[shelf.length].exact = true;
             shelf.using = .exact;

@@ -4,7 +4,7 @@
 //! against its run alone, with every way out of the held factor taken: a
 //! length that leans, a factor of a solve's own matrix, the exact one by
 //! price and as the last resort.
-//! Cites: docs/DECISIONS.md HF1 to HF6.
+//! Cites: docs/DECISIONS.md HF1 to HF5.
 //!
 //! Contents: tests only.
 
@@ -16,10 +16,7 @@ const exec = @import("exec");
 const held = @import("root.zig");
 
 const slices = @import("slices.zig");
-const nodes = @import("nodes.zig");
 const thinned = @import("thinned.zig");
-const tree = @import("tree.zig");
-const Crew = @import("crew.zig").Crew;
 const exact = @import("../exact.zig");
 const sparse_lu = @import("../sparse_lu/root.zig");
 const system = @import("../system.zig");
@@ -99,7 +96,7 @@ const Grid = struct {
     /// The matrix without the devices.
     fn passive(grid: *const Grid) system.Passive {
         return .{ .context = grid, .fill = struct {
-            fn fill(context: *const anyopaque, _: Allocator, _: *exec.Pool, _: usize, weight: f64, out: []f64) Allocator.Error!void {
+            fn fill(context: *const anyopaque, _: Allocator, _: usize, weight: f64, out: []f64) Allocator.Error!void {
                 const self: *const Grid = @ptrCast(@alignCast(context));
                 for (self.capacitance, out) |c, *value| value.* = weight * c;
             }
@@ -208,15 +205,8 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
             }
             own_starts[n] = at;
         }
-        // Whole, and in two sets of rows of which the second reads the first.
-        const all = try arena.alloc(u32, n);
-        for (all, 0..) |*row, k| row.* = @intCast(k);
-        const half = random.uintAtMost(u32, n);
-        const way: slices.Direction = if (up) .up else .down;
-        const side: slices.Side = try .init(arena, gpa, n, all, own_starts, own_others, own_values, way);
+        const side: slices.Side = try .init(arena, gpa, own_starts, own_others, own_values, if (up) .up else .down);
         for (side.slices) |slice| wide += @intFromBool(slice.rows > 1);
-        const lower_half: slices.Side = try .init(arena, gpa, n, all[0..half], own_starts[0 .. half + 1], own_others, own_values, way);
-        const upper_half: slices.Side = try .init(arena, gpa, n, all[half..], own_starts[half..], own_others, own_values, way);
         const w = try arena.alloc(f32, n + 1);
         for (w) |*value| value.* = random.float(f32) - 0.5;
         w[n] = 0;
@@ -225,11 +215,8 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
             const i = if (up) n - 1 - k else k;
             for (own_starts[i]..own_starts[i + 1]) |entry| want[i] -= own_values[entry] * want[own_others[entry]];
         }
-        const in_two = try arena.dupe(f32, w);
         side.sweep(w);
         try testing.expectEqualSlices(u32, @ptrCast(want), @ptrCast(w));
-        for (if (up) [_]*const slices.Side{ &upper_half, &lower_half } else [_]*const slices.Side{ &lower_half, &upper_half }) |part| part.sweep(in_two);
-        try testing.expectEqualSlices(u32, @ptrCast(want), @ptrCast(in_two));
 
         // The product of the triangle with a diagonal, so that no row is empty, in f32 and f64, one lane and two.
         const row_starts = try arena.alloc(u32, n + 1);
@@ -249,19 +236,17 @@ test "the sliced sweeps and product are the plain loops', bit for bit" {
         }
         row_starts[n] = at;
         for (slots, 0..) |*slot, k| slot.* = @intCast(slots.len - 1 - k);
-        const cut = random.uintLessThan(u32, n) / 16 * 16;
-        const spans = [2]tree.Span{ .{ .from = 0, .to = cut }, .{ .from = cut, .to = n } };
-        const matrix: slices.Matrix = try .init(arena, row_starts, columns, slots, &spans);
+        const matrix: slices.Matrix = try .init(arena, row_starts, columns, slots);
         inline for (.{ f32, f64 }) |T| for ([_]usize{ 1, 2 }) |lanes| {
             const filled = try arena.alloc(T, matrix.slots.len);
-            for (spans) |span| matrix.fill(T, plane[0 .. slots.len * lanes], lanes - 1, lanes, span, filled);
+            matrix.fill(T, plane[0 .. slots.len * lanes], lanes - 1, lanes, filled);
             const vectors = try arena.alloc(T, 3 * (@as(usize, n) + 1));
             for (vectors) |*value| value.* = random.float(T) - 0.5;
             const x = vectors[0 .. n + 1];
             const scale = vectors[n + 1 ..][0 .. n + 1];
             x[n] = 0;
             const y = vectors[2 * (@as(usize, n) + 1) ..];
-            for (spans) |span| matrix.multiply(T, filled, x, scale, span, y);
+            matrix.multiply(T, filled, x, scale, y);
             for (0..n) |i| {
                 var sum: T = 0;
                 for (row_starts[i]..row_starts[i + 1]) |k| sum += @as(T, @floatCast(plane[slots[k] * lanes + lanes - 1])) * x[columns[k]];
@@ -294,29 +279,22 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     defer gpa.free(x);
     const w = try gpa.alloc(f32, n + 1);
     defer gpa.free(w);
-    const aside = try gpa.alloc(f32, n + 1);
-    defer gpa.free(aside);
     var entries: [2]u32 = undefined;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var crew: Crew = try .init(gpa, 1);
-    defer crew.deinit(gpa);
-    crew.begin(&pool, 1);
     for ([_]bool{ true, true, false, false }, [_]f64{ 0, 1e-3, 0, 1e-3 }, [_]f64{ 1e-5, 0.1, 1e-5, 0.1 }, 0..) |is_symmetric, cut, bound, case| {
         grid.stamp(1, if (is_symmetric) 0 else 0.3, 0, 1, plane);
-        var sweeps = (if (is_symmetric) try nodes.symmetric(gpa, &structure, plane, cut, &pool, &crew) else try thinned.whole(gpa, &structure, plane, 0, 1, cut)).?;
+        var sweeps = (if (is_symmetric) try thinned.symmetric(gpa, &structure, plane, cut) else try thinned.whole(gpa, &structure, plane, 0, 1, cut)).?;
         defer sweeps.deinit();
         if (is_symmetric) entries[case] = sweeps.entries;
         for (b) |*value| value.* = prng.random().float(f64) - 0.5;
         for (structure.unknown_of, w[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
         w[n] = 0;
-        sweeps.apply(w, aside);
+        sweeps.apply(w);
         for (structure.unknown_of, w[0..n]) |unknown, value| x[unknown] = value;
         try testing.expect(try residual(gpa, pattern, plane, x, b) < bound);
     }
     try testing.expect(entries[1] < entries[0]);
     plane[structure.diagonal[3]] = -1;
-    try testing.expectEqual(null, try nodes.symmetric(gpa, &structure, plane, 0, &pool, &crew));
+    try testing.expectEqual(null, try thinned.symmetric(gpa, &structure, plane, 0));
     grid.stamp(1, 0, 0, 1, plane);
     plane[structure.diagonal[0]] = 0;
     try testing.expectEqual(null, try thinned.whole(gpa, &structure, plane, 0, 1, 0));
@@ -383,156 +361,6 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
             for (want) |value| reach = @max(reach, @abs(value) / 1.001e-3);
             for (want, got) |expected, value| try testing.expectApproxEqAbs(expected, value, 1e-2 * 1.001e-3 * reach);
         }
-    }
-}
-
-test "a tree holds every row once, each part's own until it meets another's, in whole lines" {
-    // Oracle: the thinned factor's own pattern, made again on the new order as one part: with
-    // equal values it has the same entries, and none may join two branches. Every row lies
-    // in one node and in one part's spans, and every node but the top begins on a whole line.
-    // The parts carry the grid: more than half of the rows lie in them, and none has twice its share.
-    const gpa = testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(0x7ee);
-    for ([_]u32{ 5, 24, 40 }, [_]u32{ 2, 4, 8 }) |side, parts| {
-        var grid: Grid = try .init(gpa, side, prng.random());
-        defer grid.deinit();
-        const pattern = grid.built.pattern;
-        const n: usize = pattern.unknownCount();
-        var symbolic: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-        defer symbolic.deinit(gpa);
-        var structure = (try Structure.init(gpa, pattern, symbolic.column_of_step)).?;
-        defer structure.deinit();
-        const plane = try gpa.alloc(f64, pattern.slotCount());
-        defer gpa.free(plane);
-        grid.stamp(1, 0, 0, 1, plane);
-        var before = (try nodes.columnsOf(gpa, &structure, plane, 1e-3)).?;
-        defer before.deinit(gpa);
-        try structure.cut(gpa, pattern, before.starts.items, before.others.items, parts);
-        const made = structure.tree;
-        const seen = try gpa.alloc(u32, 2 * n);
-        defer gpa.free(seen);
-        @memset(seen, 0);
-        for (structure.unknown_of) |unknown| seen[unknown] += 1;
-        for (made.spans) |span| for (span.from..span.to) |row| {
-            seen[n + row] += 1;
-        };
-        for (seen) |times| try testing.expectEqual(@as(u32, 1), times);
-        var from: u32 = 0;
-        for (made.nodes, 0..) |node, index| {
-            try testing.expectEqual(from, node.rows.from);
-            try testing.expectEqual(@as(u32, 0), from % tree.line);
-            for (node.rows.from..node.rows.to) |row| try testing.expectEqual(@as(u32, @intCast(index)), made.node_of[row]);
-            from = node.rows.to;
-        }
-        try testing.expectEqual(@as(u32, @intCast(n)), from);
-        // Its sweeps, with the triangles above the parts inverted, solve as nearly as one
-        // part's do: the residual recomputed by plain loops, under a tenth.
-        var pool: exec.Pool = try .init(gpa, testing.io, 1);
-        defer pool.deinit(gpa);
-        var crew: Crew = try .init(gpa, parts);
-        defer crew.deinit(gpa);
-        crew.begin(&pool, 1);
-        var sweeps = (try nodes.symmetric(gpa, &structure, plane, 1e-3, &pool, &crew)).?;
-        defer sweeps.deinit();
-        const vectors = try gpa.alloc(f64, 2 * n);
-        defer gpa.free(vectors);
-        const b = vectors[0..n];
-        for (b) |*value| value.* = prng.random().float(f64) - 0.5;
-        const single = try gpa.alloc(f32, 2 * (n + 1));
-        defer gpa.free(single);
-        single[n] = 0;
-        for (structure.unknown_of, single[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
-        sweeps.apply(single[0 .. n + 1], single[n + 1 ..]);
-        for (structure.unknown_of, single[0..n]) |unknown, value| vectors[n + unknown] = value;
-        try testing.expect(try residual(gpa, pattern, plane, vectors[n..], b) < 0.1);
-        // On the same order as one part nothing is left out for joining branches.
-        var whole = (try Structure.init(gpa, pattern, structure.unknown_of)).?;
-        defer whole.deinit();
-        var after = (try nodes.columnsOf(gpa, &whole, plane, 1e-3)).?;
-        defer after.deinit(gpa);
-        for (0..n) |j| for (after.others.items[after.starts.items[j]..after.starts.items[j + 1]]) |i| {
-            try testing.expect(made.above(made.node_of[i], made.node_of[j]));
-        };
-        if (side < 20) continue;
-        const in_parts = made.nodes[parts - 1].rows.to;
-        try testing.expect(2 * in_parts > n);
-        for (made.nodes[0..parts]) |node| try testing.expect((node.rows.to - node.rows.from) * parts < 2 * in_parts);
-    }
-}
-
-test "solves on a cut structure have the same bits for every crew, and are the exact factor's solutions" {
-    // Oracle: one worker's bits; the exact factor within the stop. Crews of two, three and
-    // four, one that does not divide the parts among them, through a length of its own, one
-    // that leans, a factor of a solve's own matrix, whose sweeps one worker has.
-    const gpa = testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(0xc3e3);
-    var grid: Grid = try .init(gpa, 24, prng.random());
-    defer grid.deinit();
-    const pattern = grid.built.pattern;
-    const n: usize = pattern.unknownCount();
-    var factors: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
-    defer factors.deinit(gpa);
-    var structure = (try Structure.init(gpa, pattern, factors.column_of_step)).?;
-    defer structure.deinit();
-    const plane = try gpa.alloc(f64, pattern.slotCount());
-    defer gpa.free(plane);
-    grid.stamp(1, 0, 0, 1, plane);
-    var columns = (try nodes.columnsOf(gpa, &structure, plane, 1e-3)).?;
-    defer columns.deinit(gpa);
-    try structure.cut(gpa, pattern, columns.starts.items, columns.others.items, 8);
-    const steps = [_]Step{
-        .{ .weights = &.{10}, .drives = &.{0.5} },
-        .{ .weights = &.{12}, .drives = &.{1} },
-        .{ .weights = &.{12}, .drives = &.{12} },
-        .{ .weights = &.{3}, .drives = &.{6} },
-        .{ .weights = &.{10}, .drives = &.{2} },
-    };
-    const out = try gpa.alloc(f64, 2 * steps.len * n);
-    defer gpa.free(out);
-    const one = out[0 .. steps.len * n];
-    const many = out[steps.len * n ..];
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var direct: exact.Numeric = try .init(gpa, .{ .symbolic = &factors }, 1);
-    defer direct.deinit(gpa);
-    for ([_]u32{ 1, 2, 3, 4 }) |workers| {
-        const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors }, .options = .{ .crew = workers, .renew = 8 } };
-        const totals = try play(gpa, &grid, symbolic, 1, &.{77}, &steps, workers, if (workers == 1) one else many);
-        try testing.expect(totals.held_factors >= 2 and totals.own_factors >= 1);
-        try testing.expectEqual(@as(u64, 0), totals.fallbacks);
-        if (workers > 1) try testing.expectEqualSlices(u64, @ptrCast(one), @ptrCast(many));
-    }
-    // One source in one part after another: what a worker sees of the solve is then nearly nothing for the others.
-    var crewed: exec.Pool = try .init(gpa, testing.io, 3);
-    defer crewed.deinit(gpa);
-    const sides = try gpa.alloc(f64, 3 * n);
-    defer gpa.free(sides);
-    @memset(sides, 1);
-    grid.stamp(10, 1, 0, 1, plane);
-    const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = &.{10}, .iterate = sides[0..n], .passive = grid.passive() };
-    for (structure.tree.nodes[0..structure.tree.parts]) |part| {
-        for ([_]u32{ 1, 3 }, [_][]f64{ sides[n..][0..n], sides[2 * n ..] }, [_]*exec.Pool{ &pool, &crewed }) |crew, rhs, team| {
-            const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors }, .options = .{ .crew = crew } };
-            var numeric: held.Numeric = try .init(gpa, symbolic, 1);
-            defer numeric.deinit(gpa);
-            @memset(rhs, 0);
-            rhs[structure.unknown_of[part.rows.from]] = 1;
-            _ = try held.factor(symbolic, &numeric, values, .{}, gpa, team, .w1);
-            try held.solve(symbolic, &numeric, rhs, gpa, team, .w1);
-        }
-        try testing.expectEqualSlices(u64, @ptrCast(sides[n..][0..n]), @ptrCast(sides[2 * n ..]));
-    }
-    const want = try gpa.alloc(f64, n);
-    defer gpa.free(want);
-    for (steps, 0..) |step, index| {
-        grid.stamp(step.weights[0], step.drives[0], 0, 1, plane);
-        var random: std.Random.DefaultPrng = .init(77 + index);
-        for (want) |*value| value.* = step.weights[0] * (random.random().float(f64) - 0.5);
-        _ = try direct.refactor(.{ .symbolic = &factors }, plane, .{}, gpa, &pool, .w1);
-        direct.solve(.{ .symbolic = &factors }, want, &pool, .w1);
-        var reach: f64 = 1;
-        for (want) |value| reach = @max(reach, @abs(value) / 1.001e-3);
-        for (want, one[index * n ..][0..n]) |expected, value| try testing.expectApproxEqAbs(expected, value, 1e-2 * 1.001e-3 * reach);
     }
 }
 
