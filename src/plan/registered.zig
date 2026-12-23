@@ -87,7 +87,8 @@ pub const Item = enum(u8) {
     /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
     host_ceiling_gate,
     /// `ce-budget`: a transistor keeps its linear model while its terminals
-    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
+    /// stay inside a budget. Tolerance. Admitted by a transient of enough
+    /// BSIM4 transistors that asks for nothing replay was not judged with (`Features.replay_bar`).
     replay_budget,
 
     /// The class this item is registered under.
@@ -112,7 +113,7 @@ pub const Item = enum(u8) {
             .torn_krylov => iterativePays(features),
             .held_factor => features.family == .transient and holding.pays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .replay_budget => features.family == .transient and judgedForReplay(features),
+            .replay_budget => features.family == .transient and features.replay_bar == .none and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,

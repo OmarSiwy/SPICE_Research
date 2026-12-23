@@ -14,6 +14,7 @@
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
 //! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
+//! - `pub fn replayBarOf(row: anytype) plan.ReplayBar`: what a transient's row asks that replay was not judged with.
 //! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
 const std = @import("std");
@@ -48,6 +49,8 @@ pub const Analysis = struct {
     fixed_nodes: plan.FixedNodes = .none,
     /// Whether its lanes take a start the planner chooses (`plan.Features.chooses_start`).
     chooses_start: bool = true,
+    /// What its rows ask that replay on a budget was not judged with (`replayBarOf`).
+    replay_bar: plan.ReplayBar = .none,
 };
 
 /// The features of one lane batch. `factored` is the pattern the factor
@@ -67,6 +70,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     var instances: u32 = 0;
     var classes: u32 = 0;
     var digital: u32 = 0;
+    var keeps_state = false;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
@@ -74,6 +78,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind) };
         instances += batch.instance_count;
         classes += batch.class_count;
+        keeps_state = keeps_state or device.layoutOf(kind).state_count > 0;
         if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;
     }
     const linear: u32 = @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
@@ -110,6 +115,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .lane_operations = analysis.lane_operations,
         .held_entries = analysis.held_entries,
         .fixed_nodes = analysis.fixed_nodes,
+        .replay_bar = if (analysis.replay_bar == .none and keeps_state) .kept_state else analysis.replay_bar,
         .models = kernels,
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
         .scaled_condition = if (trial) |measured| measured.condition else null,
@@ -118,6 +124,15 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
+}
+
+/// What the row `row` of a transient asks for that replay on a budget was not
+/// judged with: it was on ngspice's grid by the trapezoid, publishing the
+/// point after Newton's last update, with no crossing watched (DECISIONS RB5).
+pub fn replayBarOf(row: anytype) plan.ReplayBar {
+    if (row.published == .linearised) return .ngspice_point;
+    if (row.grid != .ngspice or row.method != .trapezoid) return .grid_or_method;
+    return if (row.crossings.len != 0) .crossings else .none;
 }
 
 /// The pins of `overrides` that reach a batch of `family`: an integrator,

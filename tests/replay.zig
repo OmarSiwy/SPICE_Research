@@ -225,3 +225,88 @@ test "replay with ngspice's point or with the step machine is refused by name" {
     const stages = try session(arena.allocator(), &circuit, params, .{ .bypass = .budget, .integrator = .step_machine }, 1);
     try testing.expectEqual(plan.Field.bypass, stages.refusals[0].?.pin.field);
 }
+
+test "a session's rows say what replay was not judged with, and the planner then leaves it out" {
+    // Oracle: DECISIONS RB5 by hand, on a circuit of 500 transistors under a contract that holds replay for proven:
+    // the plan, the point and that nothing is refused, for one row and for a row beside one that asks otherwise.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var large = shape;
+    large.stages = 250;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, large);
+    defer circuit.deinit();
+    var contract: plan.Contract = .{};
+    contract.proven.insert(.replay_budget);
+    const crossing: tran.Crossing = .{ .node = .from(0), .threshold = 0.5 };
+    var rows: [6]tran.Params = @splat(params);
+    rows[1].published = .linearised;
+    rows[2].grid = .fixed;
+    rows[3].method = .gear2;
+    rows[4].crossings = &.{crossing};
+    rows[5].published = .updated;
+    const expected = [_]struct { plan.Bypass, ?plan.Reason }{ .{ .budget, .registered }, .{ .none, .ngspice_point_asked }, .{ .none, .replay_not_judged }, .{ .none, .replay_not_judged }, .{ .none, .replay_not_judged }, .{ .budget, .registered } };
+    for (rows, expected) |row, want| {
+        const seen = try run.preview(gpa, arena.allocator(), testing.io, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{row} },
+            .machine = &machine,
+            .contract = contract,
+        });
+        try testing.expectEqual(null, seen.refusal);
+        const planned = seen.rows[seen.rows.len - 1].plan;
+        try testing.expectEqual(want[0], planned.what.bypass);
+        try testing.expectEqual(want[1].?, planned.reasonOf(.bypass));
+    }
+    const beside = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = run.tagOf("tran"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 1 } },
+        .parameters = .{ .op = &.{.{}}, .tran = rows[0..2] },
+        .machine = &machine,
+        .contract = contract,
+    });
+    try testing.expectEqual(null, beside.refusal);
+    for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+}
+
+test "a lane that replays beside others has the bytes it has alone" {
+    // Oracle: each lane's row in a session of its own.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var rows: [3]tran.Params = @splat(params);
+    for (&rows, [_]f64{ 1.0, 0.95, 1.05 }) |*row, volts| {
+        row.source = .from(0);
+        row.volts = volts;
+    }
+    const pins: plan.Overrides = .{ .window = 1, .bypass = .budget };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 6);
+    defer ledger.deinit(gpa);
+    const op: [3]@typeInfo(@FieldType(run.Parameters, "op")).pointer.child = .{ .{ .source = .from(0), .volts = 1.0 }, .{ .source = .from(0), .volts = 0.95 }, .{ .source = .from(0), .volts = 1.05 } };
+    for (&rows, 0..) |*row, index| row.start = .{ .operating_point = @intCast(index) };
+    const tag = run.tagOf("tran");
+    const together = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = tag, .params = 0 }, .{ .analysis = tag, .params = 1 }, .{ .analysis = tag, .params = 2 } },
+        .parameters = .{ .op = &op, .tran = &rows },
+        .machine = &machine,
+        .overrides = pins,
+    });
+    for (0..rows.len) |index| {
+        const alone = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = tag, .params = @intCast(index) }},
+            .parameters = .{ .op = &op, .tran = &rows },
+            .machine = &machine,
+            .overrides = pins,
+        });
+        try testing.expectEqual(.complete, together.statuses[index]);
+        try testing.expectEqual(alone.steps[0].evaluations, together.steps[index].evaluations);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[index].data));
+    }
+}
