@@ -172,9 +172,8 @@ pub fn interpolate(rows: []const TimeRow, size: u64) ?f64 {
         const along: f64 = @floatFromInt(size - lower.size);
         const span: f64 = @floatFromInt(upper.size - lower.size);
         const time = lower.microseconds + (upper.microseconds - lower.microseconds) * (along / span);
-        assert(time >= @min(lower.microseconds, upper.microseconds));
-        assert(time <= @max(lower.microseconds, upper.microseconds));
-        return time;
+        // At the upper row the sum may round past it.
+        return std.math.clamp(time, @min(lower.microseconds, upper.microseconds), @max(lower.microseconds, upper.microseconds));
     }
     return null;
 }
@@ -483,6 +482,9 @@ test interpolate {
     try std.testing.expectEqual(@as(?f64, null), interpolate(&.{}, 64));
     try std.testing.expectEqual(@as(?f64, 6.4), interpolate(rows_fixture[0..1], 64));
     try std.testing.expectEqual(@as(?f64, null), interpolate(rows_fixture[0..1], 65));
+    // The rows themselves: 1.06 + (7.29 - 1.06) rounds to one place past 7.29.
+    const rising = [_]TimeRow{ .{ .size = 1, .microseconds = 1.06, .evidence = .measured }, .{ .size = 3, .microseconds = 7.29, .evidence = .measured } };
+    for (rising) |row| try std.testing.expectEqual(row.microseconds, interpolate(&rising, row.size).?);
 }
 
 const host_fixture: Host = .{

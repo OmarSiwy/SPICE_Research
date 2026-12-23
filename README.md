@@ -13,14 +13,14 @@ in-memory circuit built through an API; there is no netlist reader here.
 ## Build
 
 ```sh
-python3 -m ziglang build          # every module, plus the GPU kernel images (PTX, HSACO)
-python3 -m ziglang build test     # unit, differential, determinism, compile-fail and codegen checks
-python3 -m ziglang build check    # type-check every test root without running anything
-python3 -m ziglang build bench    # run every known case; -Dcase=<name> runs one
+nix develop                       # NixOS: every tool; elsewhere: pip install ziglang==0.17.1
+python3 -m ziglang build          # type-check everything
+python3 -m ziglang build test     # every test and check; -Dtest-filter=<text> runs the matching tests
+python3 -m ziglang build programs # the command line, the bench, the calibration, ReleaseFast
 ```
 
-`-Dprobe` compiles the region ledger in; without it every probe call site
-compiles to nothing.
+`AGENTS.md` has the fast loop, the gate and the rules. `-Dprobe` compiles the region ledger in; without it every
+probe call site compiles to nothing.
 
 Licensed under Apache-2.0. The two dependencies are pinned by commit and
 content hash in `build.zig.zon`: Gompute (MIT), the GPU layer, and VerA

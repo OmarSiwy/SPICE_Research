@@ -7,9 +7,9 @@ Usage (standard library only; from this directory):
     python3 kill_line.py decks <directory>                 write the decks (needs this repository, not ngspice)
     python3 kill_line.py run <driver> <directory> [teams=16,32] [turns=5] [ngspice=<binary>] [<case>...]
 
-Build the driver in ../vs-ngspice on the machine that runs it (models
-inline, no probe), and ngspice 45.2 with `--enable-klu --enable-openmp`:
-    python3 -m ziglang build --cache-dir ../../.zig-cache -Drelease --prefix zig-out/release
+Build the driver at the root, on the machine that runs it, and ngspice 45.2
+with `--enable-klu --enable-openmp`:
+    python3 -m ziglang build vs-driver -Doptimize=ReleaseFast
 `real_cores.sh` does all of it on a bare machine, one thread a real core.
 
 A turn runs, in processes of their own and in an order that reverses every
