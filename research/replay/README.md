@@ -100,3 +100,56 @@ whole runs 1.26 to 1.48x; the bits equal in every turn. One worker on the refere
 Our generated circuits come in an order that is a partition already, so they cannot show what one would gain. The simple
 halving used here puts 1.36 times an equal share on the busier of two workers on `sram_10k`: transistors must be balanced too.
 
+
+## Chosen by itself (branch `replay-on`; the line, committed before its first run)
+
+The planner chooses replay for a transient of enough transistors that can replay, and steps back, naming why, from what it was not judged
+with (DECISIONS RB5). Whether it may, since it publishes the updated point, is the owner's to say. For the numbers:
+
+1. **Counts and added error on what the core has not been judged on**: `digital_pll_use`, `caravel_clocking_use`, `c_chip`, 30,000
+   transistors of logic and rings, 100,000 of a chain, and the fast cases at tolerances ten times tighter and ten times looser. Steps and
+   rejections equal the loop's; the added error, worst and root mean square, at most ngspice's own distance on its grid, or a microvolt (`unseen.py`).
+2. **Whole runs**, one worker, the machine alone, the default against `bypass=none` in turns: no testbed case slower than 1.03, by the
+   median of the pairs' ratios.
+3. **The floor of 500**: circuits of some 200, 350, 500 and 700 transistors of every kind, under the pins. The floor moves to the least size from which
+   none is slower than 1.03, if that is not 500.
+
+### Result: all three parts hold
+
+**Part 1 holds on every case** (`logs/unseen-2c47570.txt`, `logs/unseen-ad81f58.txt`, a runner): the loop's steps and rejections everywhere, and the added error,
+over the stricter limit:
+
+| Case | Transistors | Woken | Added error, worst uV | Share of the limit |
+|---|---|---|---|---|
+| `digital_pll_use` | 4,343 | 20% | 1.20 | 0.025 |
+| `caravel_clocking_use` | 4,624 | 17% | 0.52 | 0.0022 |
+| `c_chip` | 1,744 | 33% | 1.63 | 0.0004 |
+| `logic_30k` | 31,478 | 12% | 1.32 | 0.022 |
+| `ring_30k` | 30,132 | 28% | 0.03 | 0.0002 |
+| `tran_chain_100k` | 100,000 | 0.01% | 0.04 | 0.0002 |
+| 19 fast cases, tolerances ten times tighter | 2 to 1,046 | | at most 0.36 | at most 0.019 |
+| the same, ten times looser | | | at most 19 | at most 0.79, `opamp_open` (7 transistors); 0.044 the next |
+
+The chain's first run, 0.1 ns, ended before anything switched and is no evidence; it ran again for 0.6 ns. The two jobs of the fast cases end in an
+error after their last case: I had named two groups of cases, `gain` and `attack`, as cases; the cases of both are in the tables.
+
+**Part 3: no size is slower.** The machine alone, 11 pairs, pinned (`logs/default-floor-d3b4a35.txt`): from 1.07x on 208 transistors of the sampler to 3.17x on 700 of the
+chain; the line would move the floor to 200, the least size here. **It stays at 500** by the lead's decision: under it accuracy and not speed was the
+worry. The older reason, that nothing is left at 100, is out of date for speed too.
+
+**Part 2 holds**: whole runs, the machine alone, 11 pairs, d3b4a35 with the default against `bypass=none` (`logs/default-1k-d3b4a35.txt`, `logs/default-10k-d3b4a35.txt`):
+
+| Case | None over default (least; most) | Case | None over default (least; most) |
+|---|---|---|---|
+| `tran_chain_1k` | 3.33x (3.23; 3.48) | `tran_chain_10k` | 2.88x (2.29; 3.96) |
+| `tran_post_2k` | 1.36x (1.29; 1.50) | `logic_10k` | 1.53x (1.30; 1.67) |
+| `ring_1k` | 1.57x (1.29; 1.67) | `ring_10k` | 1.41x (1.10; 1.68) |
+| `logic_1k` | 1.41x (1.38; 1.48) | `sram_10k` | 1.26x (1.10; 1.47) |
+| `sram_1k` | 1.25x (1.18; 1.30) | `digital_pll` | 1.11x (0.83; 1.19) |
+| `sampler_1k` | 1.15x (1.10; 1.32) | `caravel_clocking` | 1.14x (0.87; 1.69) |
+| `logic_1k_t50` | 1.39x (1.21; 1.63) | `logic_1k_rc` | 1.33x (1.22; 1.56) |
+| `sampler_1k_t50` | 1.04x (0.76; 1.09) | `mesh_600` | 1.03x (0.91; 1.13) |
+
+Cases under 500 transistors have the same plan and bytes with the default and without replay. The first run of the 1,000s stopped at `mesh_600`,
+whose deck watches more nodes than the reader takes (64), and was disturbed; the second is above, without that line of the deck. The two decks in use
+gave 1.27 and 1.29x in 7 pairs, but others used the machine: void.

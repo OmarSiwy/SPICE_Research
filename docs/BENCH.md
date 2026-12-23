@@ -2306,6 +2306,10 @@ some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have nee
 2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
 saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.
 
+**Chosen by itself, and on what it had not seen** (branch `replay-on`): the loop's steps on `digital_pll_use`, `caravel_clocking_use`, `c_chip`, 30,000
+transistors of logic and rings, 100,000 of a chain, and 19 fast cases at tolerances ten times tighter and looser; added error at most 0.025 of ngspice's own distance on the
+large ones, 0.79 at worst (`opamp_open`, looser). The default against `bypass=none`, one worker, alone: 1.03x (`mesh_600`) to 3.33x (`tran_chain_1k`), no case slower; no size slower from 200 transistors up.
+
 ## 36. The assembly by groups of eight slots (DECISIONS GA1)
 
 **Kill line, written before the first timing.** The assemble region of a whole

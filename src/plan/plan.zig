@@ -176,6 +176,10 @@ pub const Reason = enum(u8) {
     contract_forbids,
     /// The features admit a registered alternative that has not met its own oracle yet.
     oracle_pending,
+    /// Replay on a budget stepped back: a query asks for ngspice's own point, which it does not publish.
+    ngspice_point_asked,
+    /// Replay on a budget stepped back: it was not judged with something this batch asks for or holds.
+    replay_not_judged,
     /// The circuit is hinted linear, where few harmonics carry the response.
     hint_linear,
     /// The machine file lists no card.
@@ -232,6 +236,8 @@ pub const Reason = enum(u8) {
             .incumbent_counts_lower => "the incumbent's counts are as low on the objective that binds",
             .contract_forbids => "the accuracy contract does not allow the alternative's class",
             .oracle_pending => "the alternative has not met its oracle",
+            .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
+            .replay_not_judged => "replay was not judged with the integrator, method, grid, crossings, window or model state here",
             .hint_linear => "the circuit is hinted linear",
             .no_card => "the machine file lists no card",
             .oracle_not_passed => "the card has not passed the bitwise oracle",
