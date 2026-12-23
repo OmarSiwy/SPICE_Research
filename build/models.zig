@@ -1,185 +1,37 @@
-//! The production models of the build: `models/*.va`, the `-Dmodels`
-//! choice and the link choice in; per chosen model the Zig device VerA
-//! generates from its source (`vera --emit-zig --check`, cached on its
-//! arguments and inputs), and out of those either the model library (one
-//! object per model compiling the library's sources `src/vera/` over it,
-//! always ReleaseFast for the build's target, archived into one static
-//! library) or, for a release build, the same sources compiled inside each
-//! artifact; and per instance of the graph the `production` module (the
-//! models' and kernels' names, and inline the models themselves). Per card
-//! shape of a chosen model (`build/shapes.zig`) also its straight-line
-//! kernel: the device's own set-up code writes the shape file, VerA the
-//! kernel, and the kernel is one more object beside its model.
-//! An object's cache key is what changes it and nothing else: its generated
-//! source (the `.va` file, the include it reads, VerA's commit and
-//! contract), the library's sources, VerA's contract module, the target
-//! and the model's name; no core source is an input, so a core change
-//! never recompiles a model.
+//! The production models of the build: `models/*.va` and the `-Dmodels`
+//! choice in; per chosen model the Zig device VerA generates from its
+//! source, per card shape of one (`build/shapes.zig`) its straight-line
+//! kernel, and one object of each, always ReleaseFast for the build's
+//! target, archived into the one library every program and test links.
+//! An object is made again when its `.va` file, an include of it, VerA's
+//! commit, the library's sources (`src/vera/`) or the target changes. No
+//! source of the core, no optimize mode and no worktree is an input, so
+//! builds that share a cache share the models.
+//! VerA itself is a Debug build for the baseline processor: 6 s to compile
+//! where ReleaseFast takes 4 minutes, 1.7 s to generate BSIM4 where that
+//! takes 0.2, and one binary, so one set of models, on every machine.
 //! Cites: ESpice main 9578555 `build.zig` (`discoverModels`, the VerA run
 //! per model with its `--allow` flags, `model_variants`, `upstream_models`,
-//! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4
-//! and ML1 to ML4.
+//! `escape_models`), through docs/PROVENANCE.md; docs/DECISIONS.md M1 to M4,
+//! ML1 to ML5 and ML11.
 //!
 //! Contents:
-//! - `pub const default_choice`: the models `-Dmodels=default` builds.
-//! - `pub const Link = enum`: where the models are compiled.
-//! - `pub const Production = struct`: the chosen models of one build.
-//!     - `pub fn module(production: Production, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *std.Build.Module) *std.Build.Module`
-//!     - `pub fn linkInto(production: Production, root: *std.Build.Module) void`
-//!     - `pub fn copy(production: Production, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *std.Build.Module, index: usize, prefix: []const u8) *std.Build.Module`
-//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8, link: Link) Production`
+//! - `pub const Production = struct`: the library and the names in it.
+//! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8) Production`
+//! - `pub fn noNames(b: *std.Build) std.Build.LazyPath`: the names of a compilation that runs no production model.
 
 const std = @import("std");
 const shapes = @import("shapes.zig");
 const Build = std.Build;
 
+/// What an instance of the graph is given: `names`, the root of its
+/// `production` module, and the archive that exports their entries.
+pub const Production = struct { names: Build.LazyPath, library: *Build.Step.Compile };
+
 /// The models `-Dmodels=default` builds (docs/DECISIONS.md M2).
-pub const default_choice = [_][]const u8{ "bsim4va", "diode", "mos1", "psp103" };
+const default_choice = [_][]const u8{ "bsim4va", "diode", "mos1", "psp103" };
 
-/// Where the models are compiled (docs/DECISIONS.md ML1).
-pub const Link = enum {
-    /// Once, ReleaseFast, into the model library every artifact links: a
-    /// development build, which never recompiles a model for a core change.
-    library,
-    /// Inside each artifact's own compilation, at its mode: a release
-    /// build, where the compiler sees the models and the core at once.
-    @"inline",
-};
-
-/// The chosen models of one build: what every instance of the graph is given.
-pub const Production = struct {
-    b: *Build,
-    /// The VerA package: its `lib/contract.zig` roots every generated device.
-    vera: *Build.Dependency,
-    /// The chosen models, sorted by name.
-    models: []const Model,
-    /// The generated device of each model, in `models` order.
-    generated: []const Build.LazyPath,
-    /// The straight-line kernels of the chosen models, in the order a card is offered to them.
-    kernels: []const Kernel,
-    link: Link,
-    /// The model library: every model's object, ReleaseFast, archived.
-    library: *Build.Step.Compile,
-
-    /// The `production` module of one instance of the graph: the models'
-    /// names and, inline, every model compiled in this compilation at
-    /// `optimize`, its entries exported under the ABI's symbols. `abi` is
-    /// the instance's own `vera_abi`, which the core imports too.
-    pub fn module(production: Production, target: Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *Build.Module) *Build.Module {
-        const b = production.b;
-        var source: std.ArrayList(u8) = .empty;
-        source.appendSlice(b.allocator, "//! Generated by build/models.zig: the production models of this build.\n\npub const names = [_][:0]const u8{") catch @panic("OOM");
-        for (production.models) |model| source.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
-        source.appendSlice(b.allocator, " };\n\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{") catch @panic("OOM");
-        for (production.kernels) |kernel| source.print(b.allocator, " .{{ .name = \"{s}\", .model = \"{s}\" }},", .{ kernel.name, production.models[kernel.model].name }) catch @panic("OOM");
-        source.appendSlice(b.allocator, " };\n") catch @panic("OOM");
-        var imports: std.ArrayList(Build.Module.Import) = .empty;
-        if (production.link == .@"inline") {
-            const shared = production.sharedModules(target, optimize, abi);
-            source.appendSlice(b.allocator, "\ncomptime {\n") catch @panic("OOM");
-            for (production.models, 0..) |model, index| {
-                source.print(b.allocator, "    _ = @import(\"vera_{s}\");\n", .{model.name}) catch @panic("OOM");
-                imports.append(b.allocator, .{ .name = b.fmt("vera_{s}", .{model.name}), .module = production.modelModule(shared, target, optimize, index, "") }) catch @panic("OOM");
-            }
-            for (production.kernels) |kernel| {
-                source.print(b.allocator, "    _ = @import(\"vera_{s}\");\n", .{kernel.name}) catch @panic("OOM");
-                imports.append(b.allocator, .{ .name = b.fmt("vera_{s}", .{kernel.name}), .module = production.kernelModule(shared, target, optimize, kernel) }) catch @panic("OOM");
-            }
-            source.appendSlice(b.allocator, "}\n") catch @panic("OOM");
-        }
-        return b.createModule(.{
-            .root_source_file = b.addWriteFiles().add("production.zig", source.items),
-            .target = target,
-            .optimize = optimize,
-            .imports = imports.items,
-        });
-    }
-
-    /// Links the model library into `root`'s artifacts, for the library
-    /// link; inline, the models are already in `module`.
-    pub fn linkInto(production: Production, root: *Build.Module) void {
-        if (production.link == .library) root.linkLibrary(production.library);
-    }
-
-    /// Model `index` alone, compiled at `optimize` with its entries exported
-    /// under `prefix`: a second copy beside the library's, for the test that
-    /// compares the two bit for bit.
-    pub fn copy(production: Production, target: Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *Build.Module, index: usize, prefix: []const u8) *Build.Module {
-        return production.modelModule(production.sharedModules(target, optimize, abi), target, optimize, index, prefix);
-    }
-
-    // ---- private ----
-
-    /// The modules every model of one compilation shares: VerA's contract,
-    /// the library's sources over `abi`, and each model's generated device,
-    /// which a model and its kernels import (a file belongs to one module).
-    const Shared = struct { contract: *Build.Module, library: *Build.Module, generated: []const *Build.Module };
-
-    fn sharedModules(production: Production, target: Build.ResolvedTarget, optimize: std.lang.Optimize, abi: *Build.Module) Shared {
-        const b = production.b;
-        const contract = b.createModule(.{ .root_source_file = production.vera.path("lib/contract.zig"), .target = target, .optimize = optimize });
-        const library = b.createModule(.{
-            .root_source_file = b.path("src/vera/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
-        });
-        const generated = b.allocator.alloc(*Build.Module, production.generated.len) catch @panic("OOM");
-        for (generated, production.generated) |*device, file| device.* = overContract(b, contract, target, optimize, file);
-        return .{ .contract = contract, .library = library, .generated = generated };
-    }
-
-    /// The module of model `index`: a generated root that exports its
-    /// entries, importing its generated device and the library's sources.
-    fn modelModule(production: Production, modules: Shared, target: Build.ResolvedTarget, optimize: std.lang.Optimize, index: usize, prefix: []const u8) *Build.Module {
-        const b = production.b;
-        const name = production.models[index].name;
-        const root = b.addWriteFiles().add(b.fmt("{s}vera_{s}.zig", .{ prefix, name }), b.fmt(
-            "//! Generated by build/models.zig: the entries of production model `{s}`.\n\ncomptime {{\n    @import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"{s}\");\n}}\n",
-            .{ name, name, prefix },
-        ));
-        return b.createModule(.{
-            .root_source_file = root,
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{ .{ .name = "vera", .module = modules.library }, .{ .name = "generated", .module = modules.generated[index] } },
-        });
-    }
-
-    /// The module of `kernel`: a generated root that exports its entries,
-    /// importing its model's generated device beside the kernel VerA wrote.
-    fn kernelModule(production: Production, modules: Shared, target: Build.ResolvedTarget, optimize: std.lang.Optimize, kernel: Kernel) *Build.Module {
-        const b = production.b;
-        const root = b.addWriteFiles().add(b.fmt("vera_{s}.zig", .{kernel.name}), b.fmt(
-            "//! Generated by build/models.zig: the entries of kernel `{s}` of `{s}`.\n\ncomptime {{\n    @import(\"vera\").exportKernel(@import(\"generated\"), @import(\"kernel\"), @import(\"shape\"), \"{s}\", \"\");\n}}\n",
-            .{ kernel.name, production.models[kernel.model].name, kernel.name },
-        ));
-        return b.createModule(.{
-            .root_source_file = root,
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "vera", .module = modules.library },
-                .{ .name = "generated", .module = modules.generated[kernel.model] },
-                .{ .name = "shape", .module = kernel.shape },
-                .{ .name = "kernel", .module = overContract(b, modules.contract, target, optimize, kernel.generated) },
-            },
-        });
-    }
-
-    /// A file VerA generated, over the shared `contract` module.
-    fn overContract(b: *Build, contract: *Build.Module, target: Build.ResolvedTarget, optimize: std.lang.Optimize, file: Build.LazyPath) *Build.Module {
-        return b.createModule(.{
-            .root_source_file = file,
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "contract", .module = contract }},
-        });
-    }
-};
-
-/// One straight-line kernel of the build: its name, its model's position in
-/// `Production.models`, its shape's cards, and the Zig file VerA wrote.
+/// One straight-line kernel: its name, its model's position, its shape's cards, and the Zig file VerA wrote.
 const Kernel = struct { name: []const u8, model: usize, shape: *Build.Module, generated: Build.LazyPath };
 
 /// One Verilog-A model ESpice main builds: its name (a Zig identifier), its
@@ -269,15 +121,34 @@ const unmapped = [_][]const u8{
     "wline_3",       "wline_4",
 };
 
+/// Between the models' names and the kernels' in the root of `production`.
+const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
+
+/// The library in the making, an object a model and a kernel.
+const Objects = struct {
+    b: *Build,
+    target: Build.ResolvedTarget,
+    library: *Build.Step.Compile,
+
+    fn module(objects: Objects, file: Build.LazyPath, imports: []const Build.Module.Import) *Build.Module {
+        return objects.b.createModule(.{ .root_source_file = file, .target = objects.target, .optimize = .fast, .imports = imports });
+    }
+
+    /// Archives the object whose one line, `exports`, exports the entries of `name`.
+    fn add(objects: Objects, name: []const u8, exports: []const u8, imports: []const Build.Module.Import) void {
+        const b = objects.b;
+        const file = b.fmt("vera_{s}", .{name});
+        const root = b.addWriteFiles().add(b.fmt("{s}.zig", .{file}), b.fmt("comptime {{\n    {s}\n}}\n", .{exports}));
+        objects.library.root_module.addObject(b.addObject(.{ .name = file, .root_module = objects.module(root, imports) }));
+    }
+};
+
 /// Generates the models `choice` names, `default`, `all` (every model the
-/// mapping accepts) or a comma list of names, and declares the model
-/// library: one object per model, ReleaseFast for `target`, archived.
-/// Panics, naming it, on a name that is no model. `compiler` is the target of
-/// VerA itself, which runs here: its binary is part of every model's cache key.
-pub fn add(b: *Build, target: Build.ResolvedTarget, compiler: Build.ResolvedTarget, choice: []const u8, link: Link) Production {
-    const vera = b.dependency("vera", .{ .target = compiler, .optimize = .fast });
-    const catalog = discover(b);
-    const models = choose(b, catalog, choice);
+/// mapping accepts) or a comma list of names, and declares the library.
+/// Panics, naming it, on a name that is no model.
+pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Production {
+    const vera = b.dependency("vera", .{ .target = b.resolveTargetQuery(.{ .cpu_model = .baseline }), .optimize = .debug });
+    const models = choose(b, discover(b), choice);
     const contract_files = contractFiles(b, vera);
     const generated = b.allocator.alloc(Build.LazyPath, models.len) catch @panic("OOM");
     for (models, generated) |model, *source| source.* = generate(b, vera, contract_files, model, null);
@@ -292,31 +163,49 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, compiler: Build.ResolvedTarg
             .generated = generate(b, vera, contract_files, model, shapes.file(b, vera, shape, cards, device)),
         }) catch @panic("OOM");
     };
-    const library = b.addLibrary(.{
+
+    const contract = b.createModule(.{ .root_source_file = vera.path("lib/contract.zig"), .target = target, .optimize = .fast });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = .fast });
+    const entries = b.createModule(.{
+        .root_source_file = b.path("src/vera/root.zig"),
+        .target = target,
+        .optimize = .fast,
+        .imports = &.{ .{ .name = "contract", .module = contract }, .{ .name = "vera_abi", .module = abi } },
+    });
+    const objects: Objects = .{ .b = b, .target = target, .library = b.addLibrary(.{
         .name = "vera_models",
         .linkage = .static,
-        .root_module = b.createModule(.{
-            .root_source_file = b.addWriteFiles().add("vera_models.zig", "//! The model library: every model's object, archived.\n"),
-            .target = target,
-            .optimize = .fast,
-        }),
-    });
-    var production: Production = .{ .b = b, .vera = vera, .models = models, .generated = generated, .kernels = kernels.items, .link = link, .library = library };
-    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = .fast });
-    const shared = production.sharedModules(target, .fast, abi);
-    for (models, 0..) |model, index| {
-        library.root_module.addObject(b.addObject(.{
-            .name = b.fmt("vera_{s}", .{model.name}),
-            .root_module = production.modelModule(shared, target, .fast, index, ""),
-        }));
+        .root_module = b.createModule(.{ .root_source_file = b.addWriteFiles().add("vera_models.zig", ""), .target = target, .optimize = .fast }),
+    }) };
+    // A model's device is one module, which its kernels import beside it: a file belongs to one module.
+    const devices = b.allocator.alloc(*Build.Module, models.len) catch @panic("OOM");
+    var names: std.ArrayList(u8) = .empty;
+    names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
+    for (models, generated, devices) |model, file, *device| {
+        device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
+        objects.add(model.name, b.fmt("@import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"\");", .{model.name}), &.{
+            .{ .name = "vera", .module = entries },
+            .{ .name = "generated", .module = device.* },
+        });
+        names.print(b.allocator, " \"{s}\",", .{model.name}) catch @panic("OOM");
     }
-    for (production.kernels) |kernel| {
-        library.root_module.addObject(b.addObject(.{
-            .name = b.fmt("vera_{s}", .{kernel.name}),
-            .root_module = production.kernelModule(shared, target, .fast, kernel),
-        }));
+    names.appendSlice(b.allocator, kernel_names) catch @panic("OOM");
+    for (kernels.items) |kernel| {
+        objects.add(kernel.name, b.fmt("@import(\"vera\").exportKernel(@import(\"generated\"), @import(\"kernel\"), @import(\"shape\"), \"{s}\", \"\");", .{kernel.name}), &.{
+            .{ .name = "vera", .module = entries },
+            .{ .name = "generated", .module = devices[kernel.model] },
+            .{ .name = "shape", .module = kernel.shape },
+            .{ .name = "kernel", .module = objects.module(kernel.generated, &.{.{ .name = "contract", .module = contract }}) },
+        });
+        names.print(b.allocator, " .{{ .name = \"{s}\", .model = \"{s}\" }},", .{ kernel.name, models[kernel.model].name }) catch @panic("OOM");
     }
-    return production;
+    names.appendSlice(b.allocator, " };\n") catch @panic("OOM");
+    return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library };
+}
+
+/// The names of a GPU image and of the codegen probe, whose devices are the hand-written ones.
+pub fn noNames(b: *Build) Build.LazyPath {
+    return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ kernel_names ++ " };\n");
 }
 
 // ---- private ----

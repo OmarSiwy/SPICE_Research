@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
     bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking
     python3 -I "$here/../held/decks.py" /tmp/decks digital_pll caravel_clocking ;;
   esac
-  (cd "$root/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease -Dprobe --prefix zig-out/release-probe)
+  (cd "$root" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dprobe --prefix research/vs-ngspice/zig-out/release-probe)
 } > /tmp/cores.log 2>&1 || { tail -60 /tmp/cores.log; exit 1; }
 lscpu | grep -E "Model name|^CPU\(s\)|Thread|L2|L3"
 python3 -B "$here/cores.py" "$root/research/vs-ngspice/zig-out/release-probe/bin/vs-driver" /tmp/decks "$@"

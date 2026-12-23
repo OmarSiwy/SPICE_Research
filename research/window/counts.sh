@@ -4,10 +4,9 @@
 # Per case and width (1, 4, 8, 16): steps, iterations, rounds; the answer on 2, 3 and 4 workers against one worker's,
 # byte for byte; then reference.py's judgement of widths 1, 4, 8 and 16 against ngspice's fine run.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); work=$(mktemp -d); mkdir -p "$root/zig-pkg"
-cd "$root/research/vs-ngspice"
-python3 -m ziglang build --cache-dir ../../.zig-cache -Doptimize=ReleaseFast --prefix "$work/driver" > "$work/log" 2>&1 || { tail -30 "$work/log" | cut -c1-400; exit 3; }
-driver=$work/driver/bin/vs-driver; python3 -B "$here/kill_line.py" decks "$work/decks"
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); work=$(mktemp -d)
+(cd "$root" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$work/driver") > "$work/log" 2>&1 || { tail -30 "$work/log" | cut -c1-400; exit 3; }
+driver=$work/driver/bin/vs-driver; cd "$root/research/vs-ngspice"; python3 -B "$here/kill_line.py" decks "$work/decks"
 answer() { grep -E '^(status|steps|row)' "$1" | sha256sum; }
 for case in "$@"; do
   for width in 1 4 8 16; do

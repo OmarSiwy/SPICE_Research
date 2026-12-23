@@ -1,5 +1,7 @@
 # One partition for a whole run
 
+Closed. Its programs (`reads.zig`, `count.zig`) build at commit ef2035e4, against the assembly of that day.
+
 Evaluation, assembly, the devices' step charges and the held solve each deal their work to the workers by a cut of their
 own. So a core reads what another one wrote: on `digital_pll` half of the cells an assembly on two workers reads
 (`../replay/README.md`). The proposal: whole parts of the circuit, cut once by the held factor's tree (docs/DECISIONS.md
