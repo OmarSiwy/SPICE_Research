@@ -4,7 +4,7 @@
 //! against its run alone, with every way out of the held factor taken: a
 //! length that leans, a factor of a solve's own matrix, the exact one by
 //! price and as the last resort.
-//! Cites: docs/DECISIONS.md HF1 to HF5.
+//! Cites: docs/DECISIONS.md HF1 to HF6.
 //!
 //! Contents: tests only.
 
