@@ -2581,7 +2581,7 @@ numbers of mine, which would have passed: held pinned, 120 runs each, -1.46% (st
 choice 0.00% (`logs/renewal-*-ae1eeb1e.jsonl`). They say nothing about error. What they count stands: the old prices solved 1,090 of
 1,156 systems exactly there and took 3.0 s, the pinned held factor 2.2 s with renewal and 4.2 without (16,231 directions a run for 37,734).
 
-**By pairs, at moved tolerances** (written before the run): every tolerance times 0.998 to 0.999 and 1.001 to 1.002, 160 of them, at each
+**By pairs, at moved tolerances** (written before any of its results was read): every tolerance times 0.998 to 0.999 and 1.001 to 1.002, 160 of them, at each
 the core's exact solver, the held factor with `renew=25` and with `renew=0`; `paired.py`, its rule: *met* where the mean difference in rms error
 is under 0.5% of ngspice's own by two standard errors. Held with renewal against exact is what the new prices change on such a deck; against
 `renew=0`, what renewal does.
