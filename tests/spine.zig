@@ -447,11 +447,12 @@ test "every analysis that was refused publishes its columns and no point, and th
     }
 }
 
-test "an AC sensitivity evaluates the circuit at two moved points per exact parameter and at four per device field" {
+test "an AC sensitivity evaluates the circuit at two moved points per exact parameter, and once and for all at four per unknown of a device" {
     // Oracle: the count by hand. Beyond a DC sensitivity's work, the AC one evaluates every
     // instance at the operating point, at x +- h dx/dp for each exact parameter, the
     // reference circuit's two sources: five points; and at the four points of
-    // `changed.offsets` for each device field, the columns after those two.
+    // `changed.offsets` for each of the 3 unknowns of the square law, the 3 of the
+    // transistor and the 2 of the capacitor, one device each, however many fields ask.
     if (!probe.enabled) return;
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
@@ -466,7 +467,6 @@ test "an AC sensitivity evaluates the circuit at two moved points per exact para
         .{ .output = output_unknown, .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } },
     };
     var evaluated: [rows.len]u64 = undefined;
-    var fields: u64 = undefined;
     for (&evaluated, 0..) |*items, row| {
         var ledger: probe.Ledger = try .init(gpa, 1, 2);
         defer ledger.deinit(gpa);
@@ -478,9 +478,8 @@ test "an AC sensitivity evaluates the circuit at two moved points per exact para
         });
         try testing.expectEqual(sched.Status.complete, report.statuses[0]);
         items.* = evaluations(ledger, 2);
-        if (row == 0) fields = report.results[0].varnames.len - 2;
     }
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += batch.instance_count;
-    try testing.expectEqual((5 + 4 * fields) * instances, evaluated[1] - evaluated[0]);
+    try testing.expectEqual(5 * instances + 4 * (3 + 3 + 2), evaluated[1] - evaluated[0]);
 }

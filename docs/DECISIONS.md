@@ -4424,9 +4424,14 @@ hand-written fields (`tests/device_sensitivity.zig`).
 side, a step a ten thousandth of its value, and the five-point difference. For
 DC only the parameter's own devices are evaluated and only their rows read, so
 a circuit's whole list costs four evaluations of it an entry, in no more memory
-than the circuit's. For AC the operating point moves with it, no farther than
-0.1 mV a step, and the whole circuit is evaluated at each of the four points;
-one parameter is held at a time.
+than the circuit's. *For AC* the operating point moves with it, and with that
+every device's admittance, not its own alone. First that was four evaluations
+of the whole circuit a parameter. Now it is one more adjoint: the product `m =
+Y . (G + jwC) X` of a frequency's response and adjoint has a gradient by the
+operating point, got once for all parameters from four evaluations an unknown
+of a device's model (`small_signal/bilinear.zig`); a transposed solve a
+frequency turns it, and each parameter then needs its own devices alone, as at
+DC.
 *Which.* Every instance and card field of a hand-written batch, as before. A
 production card has hundreds of parameters, so a row names those it wants
 (`Params.devices`): a batch, a name, and one device of it or all alike.
