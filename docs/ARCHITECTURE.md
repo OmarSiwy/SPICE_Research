@@ -400,7 +400,10 @@ family (`replay.zig`, `refactorLanes`, `solveLanes`, GPU entries
 factor and replays at width 1. A replay whose pivot falls under `pivrel`
 times its column, under `pivtol`, or is not finite takes a fresh pivoted
 factor (counted in `fallback_count`). So a lane's bytes depend on its own
-values and the pattern alone (DECISIONS K2).
+values and the pattern alone (DECISIONS K2). Where no candidate of a column
+passes `pivtol` the lane is factored without it, stands if its matrix still has
+digits (`digits.zig`), and its result names the unknown (`Report.small_pivots`,
+DECISIONS K26); else it is singular.
 
 Complex and transposed (DECISIONS SS1, SS2): `sparse_lu.NumericOf(kind)`
 holds real planes or `Split` pairs (`re`, `im`, each a real plane's
