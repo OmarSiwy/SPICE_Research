@@ -502,6 +502,26 @@ test "solves on a cut structure have the same bits for every crew, and are the e
         try testing.expectEqual(@as(u64, 0), totals.fallbacks);
         if (workers > 1) try testing.expectEqualSlices(u64, @ptrCast(one), @ptrCast(many));
     }
+    // One source in one part after another: what a worker sees of the solve is then nearly nothing for the others.
+    var crewed: exec.Pool = try .init(gpa, testing.io, 3);
+    defer crewed.deinit(gpa);
+    const sides = try gpa.alloc(f64, 3 * n);
+    defer gpa.free(sides);
+    @memset(sides, 1);
+    grid.stamp(10, 1, 0, 1, plane);
+    const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = &.{10}, .iterate = sides[0..n], .passive = grid.passive() };
+    for (structure.tree.nodes[0..structure.tree.parts]) |part| {
+        for ([_]u32{ 1, 3 }, [_][]f64{ sides[n..][0..n], sides[2 * n ..] }, [_]*exec.Pool{ &pool, &crewed }) |crew, rhs, team| {
+            const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors }, .options = .{ .crew = crew } };
+            var numeric: held.Numeric = try .init(gpa, symbolic, 1);
+            defer numeric.deinit(gpa);
+            @memset(rhs, 0);
+            rhs[structure.unknown_of[part.rows.from]] = 1;
+            _ = try held.factor(symbolic, &numeric, values, .{}, gpa, team, .w1);
+            try held.solve(symbolic, &numeric, rhs, gpa, team, .w1);
+        }
+        try testing.expectEqualSlices(u64, @ptrCast(sides[n..][0..n]), @ptrCast(sides[2 * n ..]));
+    }
     const want = try gpa.alloc(f64, n);
     defer gpa.free(want);
     for (steps, 0..) |step, index| {

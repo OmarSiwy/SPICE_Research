@@ -70,7 +70,7 @@ pub const Structure = struct {
         const words = try gpa.alloc(u32, 2 * n);
         defer gpa.free(words);
         const order = words[0..n];
-        const tree: Tree = try .cut(arena.allocator(), gpa, starts, rows, extra, parts, order);
+        const tree: Tree = try .cut(arena.allocator(), gpa, starts, rows, extra, .{ .starts = structure.row_starts, .columns = structure.columns }, parts, order);
         const unknown_of = words[n..];
         for (unknown_of, order) |*unknown, step| unknown.* = structure.unknown_of[step];
         const made = (try build(&arena, gpa, pattern, unknown_of, tree)).?;
