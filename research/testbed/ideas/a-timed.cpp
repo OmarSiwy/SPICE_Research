@@ -11,11 +11,13 @@
 // hooks: transient
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
-//          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
+//          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
 //          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
-//          parts=0: into how many parts the circuit is cut (engine/parts.hpp); 0: two, or as many as threads. The bits depend on it,
-//          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1 (one thread) notes what the run would
-//          take on a core for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
+//          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries (a thin exact factor: whatever it adds, since its steps go by eights only where there are branches); amd, nd);
+//          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
+//          More threads than parts only evaluate. The bits depend on it,
+//          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
+//          take on so many cores, 1: one for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -31,19 +33,32 @@
 //       thread 3 to 18% faster than before. sram_10k 1.90 to 1.95: met. digital_pll 1.76 and 1.77 on EPYC, 1.62 on the Xeon: met on
 //       one maker's only. logic_10k 1.68 to 1.69 and 1.55: NOT met. (b41201d met all three ratios, 1.71 to 1.99, on three machines, but
 //       was 7 to 9% slower than before on one thread of a fourth kind, a Xeon 8370C, so it failed our own addition.)
+// line for the tree of tops (given by the lead), committed before it was written, 22 Dec, 22:24: the top that all parts lead to is itself
+//       cut into a tree, on the core's nested dissection order where that shortens the path. Against ba0ac25 in the same job: the
+//       trace at 16 parts (the loop's longest path and what one thread does alone, the whole loop, not the solve only) at most 0.65
+//       of today's on digital_pll and caravel_clocking and no worse on logic_10k; one thread within 3% of today's; the same bits for
+//       any number of threads, the program's own number of parts being fixed by the circuit's size; on two real cores no slower.
+//       What the order adds to L is counted
+//       result (campaign/combined/logs: last_1286b02, last_00f7eb9, tree_*): bits equal at 1 and 2 threads on every case and machine for a fixed
+//       choice (1 to 4 on logic_1k, digital_pll, opamp_loop): met. Trace, the program's own order: logic_10k 0.83 to 0.90: met;
+//       caravel_clocking 0.59 to 0.72 over seven traces, the middle one 0.62: met in the middle, not in each; digital_pll 0.68 to
+//       0.80, the middle one 0.72: NOT met. One thread -1 to +3%: met but for its edge. Two cores: digital_pll 2 to 6% and
+//       logic_10k 1 to 5% slower, the others -2 to +3%: NOT met. L grows by 1% with the dissection on caravel_clocking; on logic_10k
+//       it would by 18%, so minimum degree stays there. Nodes by the inverse of their own triangle (96a35e9): no shorter path, dropped
 // kill-if: accuracy("logic_10k") > 1
 // record: priced at some 280 ms on one core (campaign combined, 22 Dec)
 //
 // Owner's rule O-BA: nothing is summed ahead over the devices that keep their model; every round reads each device's own cells.
 //
-// Who does what. The unknowns are cut into parts (engine/parts.hpp); a thread owns whole parts: their rows of the matrix, their
-// nodes, and the devices that hang mostly on them. It writes nothing but its own, so nothing is summed twice and no line of
+// Who does what. The unknowns are cut into a tree of parts (engine/parts.hpp); a thread owns whole parts, together a unit: their rows of the
+// matrix, their nodes, and the devices that hang mostly on them. It writes nothing but its own, so nothing is summed twice and no line of
 // memory goes back and forth, but for what one part must know of another. A device's model at the point of the round
 // goes into a staging place, and every row pulls its terms from there (engine/pulls.hpp).
 #include "../engine/budget.hpp"
 #include "../engine/exact.hpp"
 #include "../engine/held_linear.hpp"
 #include "../engine/pulls.hpp"
+#include "../engine/thin.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -111,8 +126,11 @@ struct Program {
     int replay = 0;                             // 0 by budget, 1 within vntol, 2 never
     Team team;
     Parts parts;
+    Shares shares;
     HeldLinear linear;
     std::unique_ptr<ExactFactor> exact;
+    std::unique_ptr<ThinFactor> thin;           // in its place where the exact factor is thin
+    bool is_thin = false;
     std::string data, exact_kind, wanted;
     Choice choice;
     // Nodes in the program's order: the unknowns by their place in the elimination, ground (U), the sources (U + 1 + s).
@@ -135,8 +153,12 @@ struct Program {
     int entries = 0;
     Ints source_row, source_column, extra_from; // source, unknown's place; by part
     Lines<double> A, wire_g, wire_c;            // wire_g, wire_c: the wires' own part of a slot, the same all run
-    struct Pulled { Pulls matrix, nodes; std::vector<Ints> sources; };
-    std::vector<Pulled> pulled;                 // by part
+    struct Pulled { Pulls matrix, nodes; };
+    std::vector<Pulled> pulled;                 // by unit
+    // What is summed over many devices, part by part, so that the order does not depend on the units: of a part the terms of each
+    // source's node, its slots of the source rows, and its sums: by source, and by card for the held matrix.
+    struct alignas(64) Summed { std::vector<Ints> terms; Ints extras; Vec into, charge, met, mean; };
+    std::vector<Summed> summed;
     struct Past_ { double h = 0; Lines<double> x, Q, I, charge, current; };
     std::vector<Past_> past;                    // newest first, four
     Lines<double> x, target, next_x, history, b, y, charge, current, node_charge, previous, tolerance_of;
@@ -149,24 +171,32 @@ struct Program {
         std::vector<Chunk> chunks;
         long awake = 0;
         double worst = 0, first[W], second[W];
-        Vec into, charge;                       // by source
-        Vec met, mean;                          // by card, for the held matrix
         alignas(64) std::atomic<int> next{0};
     };
-    std::vector<Part> part;
+    std::vector<Part> part;                     // by unit
     struct alignas(64) Worker { Ints limited; bool junction = false; std::vector<std::array<double, 4>> point; std::vector<std::array<double, 40>> made; std::vector<double*> out; };
     std::vector<Worker> workers;
     double spent[8] = {};                       // test, evaluate, assemble, held, exact, publish, bound
     double held_factor_s = 0;
 
     template <class F> void mine(int t, F&& f) const { linear.mine(t, f); }
-    // The nodes a part keeps: its unknowns; ground and the sources go with the last one.
-    template <class F> void my_nodes(int t, F&& f) const { mine(t, [&](int p) { parts.each(p, f); if (p == parts.count - 1) f(U, N); }); }
+    // A unit's parts, for what is laid out by part: from low to high.
+    int low(int u) const { return shares.set[u].lo; }
+    int high(int u) const { return shares.set[u].hi; }
+    // The nodes a unit keeps: its unknowns; ground and the sources go with the last one.
+    template <class F> void my_nodes(int t, F&& f) const { mine(t, [&](int u) { linear.rows_of(u, f); if (u == shares.units - 1) f(U, N); }); }
     template <class F> void my_unknowns(int t, F&& f) const { linear.my_rows(t, f); }
 
-    static int parts_wanted(Run& r) { const int threads = r.option("threads", 1), given = r.option("parts", 0); return given > 0 ? given : std::max(2, threads); }
+    static constexpr double thin_most = 30;     // products of the exact factor for an unknown; over that lanes and tiles are sooner
 
-    Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), publish(r.option("publish", 1)), certify(r.option("certify", 1)), team(r.option("threads", 1)), linear(team, parts), past(4), workers(team.size) {
+    static int parts_wanted(Run& r) {           // by the circuit alone, so that the bits do not depend on the threads
+        const int given = r.option("parts", 0), wanted = given > 0 ? given : std::min(16, r.circuit.unknowns / 200);
+        int p = 1;
+        while (2 * p <= wanted) p *= 2;
+        return p;
+    }
+
+    Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), publish(r.option("publish", 1)), certify(r.option("certify", 1)), team(r.option("threads", 1)), linear(team, parts, shares), past(4), workers(team.size) {
         auto text = [&](const char* name, const char* otherwise) { const auto at = r.options.find(name); return at == r.options.end() ? std::string(otherwise) : at->second; };
         wanted = text("factor", "auto"); exact_kind = text("exact", "");
         const std::string rule_ = text("replay", "budget");
@@ -194,11 +224,15 @@ struct Program {
         if (wanted != "exact") { linear.pick(a); team.run([&](int t) { linear.make(a, t); }); l = linear.on >= 0; }
         if (wanted != "held") {
             team.run([&](int t) { assemble(a, t); });
-            double timed = 0;
-            exact = best_exact(rows, A.data(), data, exact_kind, &timed);
+            double timed = 1e300;
+            if (is_thin) {
+                thin = std::make_unique<ThinFactor>();
+                thin->build(rows, parts, shares, A.size() - 1);
+                for (int k = 0; k < 3; k++) { const double from = seconds_now(); team.run([&](int t) { by_thin(t); }); timed = std::min(timed, seconds_now() - from); }
+            } else exact = best_exact(rows, A.data(), data, exact_kind, &timed);
             choice.exact_timed_us = 1e6 * timed;
-            const double e = exact->entries;
-            choice.exact_us = exact->name == "lanes" ? .8e-3 * exact->products + 9e-3 * U : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 2.5e-4 * exact->products + 1.4e-3 * 2 * e;
+            const double e = exact ? exact->entries : 0;
+            choice.exact_us = thin ? (.8e-3 * thin->terms + .7e-3 * thin->steps) / team.size : exact->name == "lanes" ? .8e-3 * exact->products + 9e-3 * U : exact->name == "plain LU" ? 1e-3 * exact->products + 2e-3 * e : 2.5e-4 * exact->products + 1.4e-3 * 2 * e;
         }
         if (l) { size_t held = 0; for (const auto& p : linear.factor.piece) held += p.row.size(); choice.held_us = 6 * (2 * held * 1.7e-3 + entries * 1.4e-3 + 20 * U * .35e-3); }
         choice.held = wanted == "held" || (wanted == "auto" && l && choice.held_us <= choice.exact_us);
@@ -229,15 +263,32 @@ struct Program {
     void lay_out(const Point& first, double a) {
         const Rows& given = run.unknown_rows;
         Ints order = least_degree(given);
-        {
-            SparseFactor l;
-            const Vec held = first_held(first, a);
-            if (l.factor(given, held.data(), order, linear.cut)) {
-                Vec extra(U);
-                for (int k = 0; k < U; k++) extra[k] = 6 + .7 * (given.start[order[k] + 1] - given.start[order[k]]);
-                parts.cut(l, extra, parts_wanted(run), order);
-            } else { l.n = U; l.start.assign(U + 1, 0); l.row.clear(); parts.cut(l, Vec(U, 1), 1, order); }     // no held factor: nothing to cut by
+        const std::string wish = run.options.count("order") ? run.options.at("order") : "auto";
+        const Vec held = first_held(first, a);
+        const int wanted_ = parts_wanted(run);
+        // Where the exact factor is thin the tree is cut for it, and the held one, a part of its pattern, fits too.
+        is_thin = wanted != "held" && (exact_kind.empty() || exact_kind == "thin") && whole_pattern(given, order, thin_most * U).n > 0;
+        const auto cut = [&](Ints& by, Parts& to, Parts::Path& path) {
+            SparseFactor l = is_thin ? whole_pattern(given, by, 8 * thin_most * U) : SparseFactor();
+            if (is_thin ? l.n == 0 : !l.factor(given, held.data(), by, linear.cut)) return false;
+            Vec extra(U);
+            for (int k = 0; k < U; k++) extra[k] = 6 + .7 * (given.start[by[k] + 1] - given.start[by[k]]);
+            path = to.cut(l, extra, wanted_, by);
+            return true;
+        };
+        Parts::Path path, other_path;
+        if (!cut(order, parts, path)) { SparseFactor l; l.n = U; l.start.assign(U + 1, 0); parts.cut(l, Vec(U, 1), 1, order); }     // no held factor: nothing to cut by
+        else if (const auto dissect = CoreFactor::Library::at(data).order; dissect && wish != "amd" && (wanted_ > 2 || wish == "nd")) {
+            std::vector<unsigned> by(U);
+            Parts other;
+            if (dissect(U, (const unsigned*)given.start.data(), (const unsigned*)given.column.data(), by.data())) {
+                Ints order_(by.begin(), by.end());
+                if (cut(order_, other, other_path) && (wish == "nd" || (other_path.longest < .8 * path.longest && (is_thin || other_path.entries < 1.05 * path.entries)))) { parts = other; order = order_; path = other_path; run.count.notes["dissected"] = 1; }
+            }
         }
+        run.count.notes["path"] = path.longest / std::max(1., path.all);
+        const int traced = run.option("trace", 0);
+        shares.build(parts, traced && team.size == 1 ? (traced == 1 ? parts.count : std::min(traced, parts.count)) : std::min(team.size, parts.count));    // more threads than parts only evaluate
         place.assign(N, -1); node_at.assign(N, 0);
         for (int k = 0; k < U; k++) place[c.node_of[order[k]]] = k;
         place[0] = U;
@@ -252,33 +303,45 @@ struct Program {
             rows.start.push_back(rows.column.size());
         }
         entries = rows.column.size();
-        part = std::vector<Part>(parts.count);
-        for (Part& p : part) { p.wake.resize(c.cards.size()); p.into.assign(c.sources.size(), 0); p.charge = p.into; p.met.assign(c.cards.size(), 0); p.mean = p.met; }
+        part = std::vector<Part>(shares.units);
+        for (Part& p : part) p.wake.resize(c.cards.size());
+        summed.resize(parts.count);
+        for (Summed& p : summed) { p.terms.resize(c.sources.size()); p.into.assign(c.sources.size(), 0); p.charge = p.into; p.met.assign(c.cards.size(), 0); p.mean = p.met; }
         lay_devices();
         lay_wires();
         lay_pulls();
     }
 
-    // A device goes to the part that most of its nodes are in; then the fuller parts hand over those that also touch
-    // others, until every part has its share.
+    // A device goes to the part that most of its nodes are in, one that hangs on nodes above the parts alone to the emptiest part under
+    // them; then the fuller parts hand over those that also touch others, until every part has its share.
     void lay_devices() {
         const int P = parts.count;
-        const auto home = [&](std::initializer_list<int> nodes) {
+        struct Home { int part = -1, firm = 0, lo = 0, hi = 0; };
+        const auto home = [&](const int* nodes) {
+            Home h{-1, 0, 0, P};
             Ints votes(P, 0);
-            int best = -1, all = 0;
-            for (int n : nodes) if (place[n] < U) { const int p = parts.part_of(place[n]); if (p < P) { votes[p]++; all++; } }
-            for (int p = 0; p < P; p++) if (votes[p] > 0 && (best < 0 || votes[p] > votes[best])) best = p;
-            return std::pair<int, int>(best, best < 0 ? 0 : 2 * votes[best] - all);     // how firmly it belongs there
+            int all = 0;
+            for (int k = 0; k < 4; k++) if (const int n = nodes[k]; place[n] < U) {
+                const Parts::Node& v = parts.node[parts.node_of[place[n]]];
+                if (v.hi - v.lo < h.hi - h.lo) { h.lo = v.lo; h.hi = v.hi; }
+                if (v.hi - v.lo == 1) { votes[v.lo]++; all++; }
+            }
+            for (int p = 0; p < P; p++) if (votes[p] > 0 && (h.part < 0 || votes[p] > votes[h.part])) h.part = p;
+            if (h.part >= 0) h.firm = 2 * votes[h.part] - all;  // how firmly it belongs there
+            return h;
         };
         std::vector<std::vector<std::pair<int, int>>> of(P);
-        Ints loose;
-        for (int i = 0; i < D; i++) { const int* n = c.devices[i].node; const auto [p, firm] = home({n[0], n[1], n[2], n[3]}); if (p < 0) loose.push_back(i); else of[p].push_back({firm, i}); }
+        std::vector<std::pair<int, Home>> loose;
+        for (int i = 0; i < D; i++) { const Home h = home(c.devices[i].node); if (h.part < 0) loose.push_back({i, h}); else of[h.part].push_back({h.firm, i}); }
         const size_t most = (D + P - 1) / P;
+        const auto emptiest = [&](int lo, int hi) { int best = lo; for (int p = lo; p < hi; p++) if (of[p].size() < of[best].size()) best = p; return best; };
+        for (auto& [i, h] : loose) of[emptiest(h.lo, h.hi)].push_back({-1, i});
+        Ints over;
         for (auto& list : of) {
             std::stable_sort(list.begin(), list.end(), [](auto& x_, auto& y_) { return x_.first > y_.first; });
-            while (list.size() > most) { loose.push_back(list.back().second); list.pop_back(); }
+            while (list.size() > most) { over.push_back(list.back().second); list.pop_back(); }
         }
-        for (int i : loose) std::min_element(of.begin(), of.end(), [](auto& x_, auto& y_) { return x_.size() < y_.size(); })->push_back({0, i});
+        for (int i : over) of[emptiest(0, P)].push_back({0, i});
         block_from = {0};
         for (auto& list : of) {
             const auto least = [&](int i) { int v = N; for (int n : c.devices[i].node) v = std::min(v, place[n]); return v; };
@@ -302,7 +365,7 @@ struct Program {
             std::vector<std::vector<Wire>> of(P);
             for (const TwoTerminal& e : list) {
                 const int i = place[e.a], k = place[e.b], low = std::min(i, k);
-                of[low < U ? parts.owner_of(low) : 0].push_back({i, k, conductance ? 1 / e.value : e.value});
+                of[low < U ? parts.owner[low] : 0].push_back({i, k, conductance ? 1 / e.value : e.value});
             }
             from = {0};
             for (auto& list_ : of) { std::sort(list_.begin(), list_.end(), [](const Wire& x_, const Wire& y_) { return std::min(x_.a, x_.b) < std::min(y_.a, y_.b); }); to.insert(to.end(), list_.begin(), list_.end()); from.push_back(to.size()); }
@@ -317,7 +380,7 @@ struct Program {
     }
 
     void lay_pulls() {
-        const int P = parts.count, sources = c.sources.size();
+        const int sources = c.sources.size();
         // The source rows' slots, by column.
         std::map<std::pair<int, int>, int> extra;               // (column, source)
         const auto meet = [&](int i, int k) { if (i > U && k < U) extra[{k, i - U - 1}] = 0; };
@@ -344,26 +407,21 @@ struct Program {
         }
         for (size_t e = 0; e < wires.size(); e++) { into[wires[e].a].push_back(wire_at + 2 * e); into[wires[e].b].push_back(wire_at + 2 * e + 1); }
         for (size_t e = 0; e < capacitors.size(); e++) { into[capacitors[e].a].push_back(capacitor_at + 2 * e); into[capacitors[e].b].push_back(capacitor_at + 2 * e + 1); }
-        pulled.resize(P);
-        std::vector<Ints> mine_(P);
-        for (int s = entries; s < slots; s++) mine_[parts.owner_of(source_column[s - entries])].push_back(s);
-        for (int p = 0; p < P; p++) {
+        for (int s = entries; s < slots; s++) summed[parts.owner[source_column[s - entries]]].extras.push_back(s);
+        for (int s = 0; s < sources; s++) for (int term : into[U + 1 + s]) summed[stage_part(term)].terms[s].push_back(term);
+        pulled.resize(shares.units);
+        for (int u = 0; u < shares.units; u++) {
             Ints own, nodes;
-            parts.each(p, [&](int lo, int hi) { for (int s = rows.start[lo]; s < rows.start[hi]; s++) own.push_back(s); for (int k = lo; k < hi; k++) nodes.push_back(k); });
-            own.insert(own.end(), mine_[p].begin(), mine_[p].end());
+            linear.rows_of(u, [&](int lo, int hi) { for (int s = rows.start[lo]; s < rows.start[hi]; s++) own.push_back(s); for (int k = lo; k < hi; k++) nodes.push_back(k); });
+            for (int p = low(u); p < high(u); p++) own.insert(own.end(), summed[p].extras.begin(), summed[p].extras.end());
             std::vector<Ints> lists;
             for (int s : own) lists.push_back(terms[s]);
-            pulled[p].matrix.build(own, lists);
+            pulled[u].matrix.build(own, lists);
             lists.clear();
             for (int k : nodes) lists.push_back(into[k]);
-            pulled[p].nodes.build(nodes, lists);
-            // A source's sum is made by part, from the part's own devices and wires.
-            pulled[p].sources.resize(sources);
-            for (int s = 0; s < sources; s++) for (int term : into[U + 1 + s]) if (stage_part(term) == p) pulled[p].sources[s].push_back(term);
+            pulled[u].nodes.build(nodes, lists);
         }
-        extras_of = mine_;
     }
-    std::vector<Ints> extras_of;                // by part: slots of the source rows
     int stage_part(size_t term) const {
         const auto of = [](const Ints& from, int at) { return int(std::upper_bound(from.begin() + 1, from.end(), at) - from.begin()) - 1; };
         return term < wire_at ? of(block_from, term / (4 * W)) : term < capacitor_at ? of(wire_from, (term - wire_at) / 2) : of(capacitor_from, (term - capacitor_at) / 2);
@@ -449,22 +507,27 @@ struct Program {
 
     // The matrix the held factor is of (engine/device_free.hpp): wires, the devices' capacitances as branches, a mean conductance
     // of each card between drain and source.
+    Vec mean_of;
     void device_free(double a, Vec& held, int t) {
         const int cards = c.cards.size();
+        if (t == 0) mean_of.resize(cards);
         mine(t, [&](int p) {
-            std::fill(part[p].met.begin(), part[p].met.end(), 0); std::fill(part[p].mean.begin(), part[p].mean.end(), 0);
-            for (int q = W * block_from[p]; q < W * block_from[p + 1]; q++) if (device_at[q] >= 0) { const int card = c.devices[device_at[q]].card; part[p].mean[card] += std::fabs(cells[q / W].g[0][q % W]); part[p].met[card]++; }
+            for (int o = low(p); o < high(p); o++) {
+                Summed& to = summed[o];
+                std::fill(to.met.begin(), to.met.end(), 0); std::fill(to.mean.begin(), to.mean.end(), 0);
+                for (int q = W * block_from[o]; q < W * block_from[o + 1]; q++) if (device_at[q] >= 0) { const int card = c.devices[device_at[q]].card; to.mean[card] += std::fabs(cells[q / W].g[0][q % W]); to.met[card]++; }
+            }
         });
-        team.alone(t, 0, [&] { for (int k = 0; k < cards; k++) { double all = 0, met = 0; for (Part& p : part) { all += p.mean[k]; met += p.met[k]; } for (Part& p : part) p.mean[k] = all / met; } });
+        team.alone(t, 0, [&] { for (int k = 0; k < cards; k++) { double all = 0, met = 0; for (Summed& p : summed) { all += p.mean[k]; met += p.met[k]; } mean_of[k] = all / met; } });
         mine(t, [&](int p) {
-            for (int q = W * block_from[p]; q < W * block_from[p + 1]; q++) {
+            for (int q = W * block_from[low(p)]; q < W * block_from[high(p)]; q++) {
                 const Cells& e = cells[q / W];
                 const int l = q % W;
                 double m[16] = {}, out[16] = {};                // d g b s
                 for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) { const double v = e.c[3 * i + k][l]; m[4 * i + k] = v; m[4 * i + 3] -= v; m[12 + k] -= v; m[15] += v; }
                 const auto branch = [&](int i, int k, double g) { out[4 * i + i] += g; out[4 * i + k] -= g; out[4 * k + i] -= g; out[4 * k + k] += g; };
                 for (int i = 0; i < 4; i++) for (int k = i + 1; k < 4; k++) branch(i, k, std::max(0.0, -a * (m[4 * i + k] + m[4 * k + i]) / 2));
-                branch(0, 3, device_at[q] < 0 ? 0 : part[p].mean[c.devices[device_at[q]].card] + 1e-9);
+                branch(0, 3, device_at[q] < 0 ? 0 : mean_of[c.devices[device_at[q]].card] + 1e-9);
                 for (int k = 0; k < 16; k++) stamp[q / W].m[k][l] = out[k];
             }
         });
@@ -478,7 +541,7 @@ struct Program {
         for (auto& list : me.wake) list.clear();
         const float cap = rule.cap;
         const float volt = run.tolerance.volt;
-        for (int b_ = block_from[part_]; b_ < block_from[part_ + 1]; b_++) {
+        for (int b_ = block_from[low(part_)]; b_ < block_from[high(part_)]; b_++) {
             const Asked& a = asked[b_];
             const D8 source = at_nodes(x.data(), a.node[3]);
             F8 move[3], most{};                                 // moves in f32
@@ -533,7 +596,7 @@ struct Program {
     void evaluate(int t) {
         Worker& me = workers[t];
         me.limited.clear(); me.junction = false;
-        const int P = parts.count, own = linear.first_part(t);
+        const int P = shares.units, own = linear.first_unit(t);
         unsigned long long all = 0, longest = 0;                // for the trace
         for (int turn = 0; turn < P; turn++) {
             const int from = (own + turn) % P;
@@ -557,7 +620,7 @@ struct Program {
     // minus that and minus what the past puts there.
     void assemble(double a, int t) {
         mine(t, [&](int p) {
-            for (int b_ = block_from[p]; b_ < block_from[p + 1]; b_++) {
+            for (int b_ = block_from[low(p)]; b_ < block_from[high(p)]; b_++) {
                 const Asked& q = asked[b_];
                 const Cells& e = cells[b_];
                 Stamp& to = stamp[b_];
@@ -592,11 +655,11 @@ struct Program {
             const Pulled& from = pulled[p];
             from.matrix.run(&stamp[0].m[0][0], [&](int s, double u) { A[s] = wire_g[s] + a * wire_c[s] + u; });
             from.nodes.run(flow.data(), [&](int n, double u) { b[n] = -(u + history[n]); });
-            for (size_t s = 0; s < from.sources.size(); s++) part[p].into[s] = sum_of(flow.data(), from.sources[s].data(), from.sources[s].size());
+            for (int o = low(p); o < high(p); o++) for (size_t s = 0; s < c.sources.size(); s++) summed[o].into[s] = sum_of(flow.data(), summed[o].terms[s].data(), summed[o].terms[s].size());
         });
     }
     void pairs(const std::vector<Wire>& list, const Ints& from, size_t at, double times, int p, const double* v, double* into, double* site) {
-        for (int e = from[p]; e < from[p + 1]; e++) {
+        for (int e = from[low(p)]; e < from[high(p)]; e++) {
             const double u = times * list[e].value * (v[list[e].a] - v[list[e].b]);
             into[at + 2 * (size_t)e] = u; into[at + 2 * (size_t)e + 1] = -u;
             if (site) site[e] = u;
@@ -606,7 +669,7 @@ struct Program {
     // The charges of every site at `at`, along the devices' lines, and their sums into the nodes.
     void sum_charges(const Lines<double>& at, int t) {
         mine(t, [&](int p) {
-            for (int b_ = block_from[p]; b_ < block_from[p + 1]; b_++) {
+            for (int b_ = block_from[low(p)]; b_ < block_from[high(p)]; b_++) {
                 const Asked& q = asked[b_];
                 const Cells& e = cells[b_];
                 double *s = &charge[3 * W * (size_t)b_], *into = &charge_flow[4 * W * (size_t)b_];
@@ -626,9 +689,9 @@ struct Program {
         mine(t, [&](int p) {
             const Pulled& from = pulled[p];
             from.nodes.run(charge_flow.data(), [&](int n, double u) { node_charge[n] = u; });
-            for (size_t s = 0; s < from.sources.size(); s++) part[p].charge[s] = sum_of(charge_flow.data(), from.sources[s].data(), from.sources[s].size());
+            for (int o = low(p); o < high(p); o++) for (size_t s = 0; s < c.sources.size(); s++) summed[o].charge[s] = sum_of(charge_flow.data(), summed[o].terms[s].data(), summed[o].terms[s].size());
         });
-        team.alone(t, 0, [&] { for (size_t s = 0; s < c.sources.size(); s++) { double v = 0; for (const Part& p : part) v += p.charge[s]; node_charge[U + 1 + s] = v; } });
+        team.alone(t, 0, [&] { for (size_t s = 0; s < c.sources.size(); s++) { double v = 0; for (const Summed& p : summed) v += p.charge[s]; node_charge[U + 1 + s] = v; } });
     }
 
     // The sites' currents, and ngspice's truncation bound (cktterr.c) over them: a part's least, by eights.
@@ -653,9 +716,9 @@ struct Program {
                 second[l] = two < second[l] ? two : second[l];
                 if (order == 1) { const double one = tolerance / std::max(current_least, .5 * std::fabs(e01)); first[l] = one < first[l] ? one : first[l]; }
             };
-            for (size_t s = 3 * W * (size_t)block_from[p]; s < 3 * W * (size_t)block_from[p + 1]; s += W) for (int l = 0; l < W; l++) site(s + l, l);
-            size_t s = capacitor_site + capacitor_from[p];
-            const size_t to = capacitor_site + capacitor_from[p + 1];
+            for (size_t s = 3 * W * (size_t)block_from[low(p)]; s < 3 * W * (size_t)block_from[high(p)]; s += W) for (int l = 0; l < W; l++) site(s + l, l);
+            size_t s = capacitor_site + capacitor_from[low(p)];
+            const size_t to = capacitor_site + capacitor_from[high(p)];
             for (; s + W <= to; s += W) for (int l = 0; l < W; l++) site(s + l, l);
             for (; s < to; s++) site(s, 0);
             std::copy(first, first + W, part[p].first); std::copy(second, second + W, part[p].second);
@@ -698,6 +761,13 @@ struct Program {
         exact->solve(y.data());
     }
 
+    // Every thread: the thin factor and solve into y. `thin_good` is right after the next meeting.
+    std::atomic<bool> thin_good{true};
+    void by_thin(int t) {
+        linear.walk(t, true, [&](int s) { if (!thin->run(thin->rising[s], A.data(), b.data())) thin_good = false; });
+        linear.walk(t, false, [&](int s) { thin->run(thin->falling[s], A.data(), b.data()); for (const Span& w : shares.set[s].rows) for (int k = w.from; k < w.to; k++) y[k] = thin->value[thin->answer_at[k]]; });
+    }
+
     // Every thread; the first decides, and keeps the clock.
     struct { bool held, made; Choice::Band* band; double from; } way;
     void solve_system(double a, int t) {
@@ -733,9 +803,14 @@ struct Program {
             if (way.held) { my_unknowns(t, [&](int lo, int hi) { for (int k = lo; k < hi; k++) y[k] = linear.x[k]; }); return; }
             if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 3; }      // never again at this length
         }
+        if (thin) {
+            if (t == 0) way.from = seconds_now();
+            by_thin(t);
+        }
         team.alone(t, 0, [&] {
-            const double from = seconds_now();
-            by_exact();
+            const double from = thin ? way.from : seconds_now();
+            if (!thin || !thin_good) { thin_good = true; by_exact(); }
+            else { run.count.factors++; run.count.solves++; }
             if (!choice.open) return;
             choice.by_exact++;
             const double us = 1e6 * (seconds_now() - from);
@@ -812,10 +887,10 @@ struct Program {
                         previous[n] = x[n];                     // where the devices stood
                     }
                 };
-                parts.each(p, [&](int lo, int hi) { update(lo, hi, true); });
-                if (p == parts.count - 1) update(U, N, false);
+                linear.rows_of(p, [&](int lo, int hi) { update(lo, hi, true); });
+                if (p == shares.units - 1) update(U, N, false);
                 part[p].worst = worst;
-                for (int s : extras_of[p]) part[p].into[source_row[s - entries]] += A[s] * y[source_column[s - entries]];
+                for (int o = low(p); o < high(p); o++) for (int s : summed[o].extras) summed[o].into[source_row[s - entries]] += A[s] * y[source_column[s - entries]];
             });
             team.alone(t, 0, [&] {
                 at.solved_exactly = run.count.factors != at.exact_ones;
@@ -829,7 +904,7 @@ struct Program {
                 bool settled = true;
                 for (size_t s = 0; s < c.sources.size(); s++) {
                     double all = history[U + 1 + s];
-                    for (const Part& p : part) all += p.into[s];
+                    for (const Summed& p : summed) all += p.into[s];
                     if (!(std::fabs(all - source_current[s]) <= tolerance.rel * std::max(std::fabs(all), std::fabs(source_current[s])) + tolerance.current)) settled = false;
                     source_current[s] = all;
                 }
@@ -917,9 +992,11 @@ IDEA(program, "a-timed") {
         notes["exact_run_us"] = choice.exact_run_us;
         notes["lengths"] = choice.bands.size();
         if (program.exact) notes["exact " + program.exact->name] = program.exact->products;
+        if (program.thin) { notes["exact thin"] = program.thin->products; notes["thin_terms"] = program.thin->terms; notes["thin_steps"] = program.thin->steps; }
         notes["held_factor_s"] = program.held_factor_s;
         notes["parts"] = program.parts.count;
-        notes["top_rows"] = program.U - program.parts.top();
+        notes["top_rows"] = program.parts.node.back().to - program.parts.node.back().from;
+        { size_t l = 0; for (const auto& p : program.linear.factor.piece) l += p.row.size(); notes["held_entries"] = l; }
         const char* inside[5] = {"in_start", "in_sweeps", "in_products", "in_orthogonal", "in_tests"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};

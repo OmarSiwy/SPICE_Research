@@ -1022,7 +1022,7 @@ sweep points and parameters are lanes; a lane's bytes equal its run alone.
 | `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8) | poles and zeros, complex | the closed form's pole pair, no finite zero; the size limit an error |
 | `sp` | two port sources, reference impedance, sweep | two solves per frequency, `Y` then `Z`, `S` (SS7) | 12 columns: Y, Z, S | `s04_ac.py`'s `ypar` at 1 and 10 kHz, `S` from it |
 | `noise` | operating point, output node, input source, sweep | one transposed solve per frequency, each source's density times the adjoint's squared magnitude (SS9) | output and input-referred spectra, their integrals, a column per source | `s04_ac.py`'s adjoint noise table source by source, `4kTR`, `kT/C` |
-| `sens` | operating point, output node, optional source and sweep | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10) | one row per parameter, NaN where none is declared | `s04_ac.py`'s adjoint, central differences of op and op plus AC |
+| `sens` | operating point, output node, optional source and sweep, the production models' parameters by name | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10); a device's parameter by the difference of its evaluation (SN1) | one row per parameter; one with no derivative refuses the row | `s04_ac.py`'s adjoint, differences of op and op plus AC |
 
 A6 (registered item 3) is `adjoint_noise.variance` on a trajectory store,
 not an analysis file yet (section 17).

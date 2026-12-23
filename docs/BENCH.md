@@ -2204,6 +2204,64 @@ What is known beforehand: the campaign's program (`ba0ac25`, one top over all pa
 69.1 ms on `logic_10k` in the same part of its run, 1.45 times, and 1.64
 and 1.63 on the layouts, on an EPYC 9V74. The line on `logic_10k` therefore asks for more than has been seen.
 
+**The line failed on two workers and held on the rest.** First form (c6f1a77 against
+87766a5, one runner, nine turns, factor and solve): one worker 1.03, 0.99, 1.00
+of the solver before on `logic_10k`, `digital_pll`, `caravel_clocking`; two over one
+1.36, 1.53, 1.40 where 1.6 was asked. The lead kept it, since nothing was slower.
+What was found in it (a trace of the sets on one worker): the rows above the parts, a tenth of L's
+entries, took a third of the sweeps, one row at a time. HF7 is the repair.
+
+**With HF7** (202e2814 against the same tree with the old solver, `crew-before`;
+`cores.sh`, nine turns in one job, two real cores; the pins, bits and steps equal
+on one and two workers in every case):
+
+| Factor and solve | one worker, before over now | one over two workers |
+|---|---|---|
+| | Xeon 6975P-C / Xeon 8573C | the same |
+| `logic_10k` | 1.23 / 1.24 | 1.00 / 1.00 |
+| `digital_pll` | 1.20 / 1.21 | 1.09 / 1.13 |
+| `caravel_clocking` | 1.18 / 1.18 | 1.12 / 1.15 |
+| `mesh_600` | 1.45 / 1.44 | 0.97 / 0.99 |
+
+No EPYC came up for whole runs. The solver alone on recorded systems (the tree
+before the last merge) gives one over two 1.44 and 1.50 on an EPYC 9V74, 1.56 and
+1.61 on a 9V45 (`logic_10k`, `digital_pll`), 1.11 and 1.19 on the 6975P-C.
+So the line is nearly met on one maker's processors and missed on the other's,
+where a second worker buys nothing on `logic_10k` and costs 1 to 3% on `mesh_600`.
+
+*One worker at home* (55a81d98, alone on the machine, 11 and 25 pairs): 1.20, 1.17, 1.14
+on the three, whole runs 1.02, 1.04, 1.04; `tran_chain_10k` 0.99. The small and middle cases
+that keep the exact solver read 0.97 to 1.01, in a run that others disturbed by a quarter of a core.
+*Counts* (71 runs on GitHub, by default and with the held factor pinned): steps equal, iterations
+within 0.33%, no fallback, no solve chosen exact; the pin's shares of the limit
+as in section 33 (0.87, 0.75). The two layouts at home at 55a81d98: 0.10 and 0.009.
+
+**Who writes the matrix's values matters little.** The solve alone, milliseconds, the
+values clean in its cache, written by the same core just before, by the other:
+
+| | `logic_10k` | `digital_pll` |
+|---|---|---|
+| Xeon 6975P-C | 51.1 / 53.4 / 56.6 | 141.6 / 148.9 / 151.8 |
+| Xeon 8573C | 65.5 / 67.9 / 70.0 | 181.3 / 186.7 / 190.2 |
+| EPYC 9V45 | 54.8 / 56.5 / 57.3 | 154.6 / 158.2 / 160.7 |
+
+With two workers it makes no difference who wrote what, and with values nobody
+wrote two take 51.0 ms on the 6975P-C where one takes 51.1. By the trace two
+should take some 32. What is left is the exchange between the two in every
+direction: up to 92 lines of the other's vector for a product on `logic_10k`, and
+the meetings. That is inferred, not measured.
+
+**The trace** (one worker, the longest path over the sets and rows of as many units,
+meetings and the crossing of lines not in it; Intel at 2.3 GHz at home; milliseconds of all / path, the making of the factors apart):
+
+| Units | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| `logic_10k` | 74 | 78 / 47 | 78 / 31 | 84 / 24 | 87 / 20 |
+| `digital_pll` | 194 | 204 / 119 | 214 / 80 | 234 / 64 | 260 / 59 |
+| `caravel_clocking` | 191 | 204 / 126 | 210 / 79 | 222 / 62 | 304 / 66 |
+
+*Not measured:* more than two real cores.
+
 ## 35. Replay on a budget (DECISIONS RB1 to RB4)
 
 Pinned, `bypass=budget`; off otherwise. Lines, prices and logs: `research/replay/README.md`.

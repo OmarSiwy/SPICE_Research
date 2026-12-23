@@ -5,11 +5,11 @@
 //! `dY/dp` applied to a phasor out. The linear elements' values have exact
 //! derivatives, written from their stamps (the technique's): a voltage
 //! source's value, a linear resistor's resistance, a linear capacitor's
-//! capacitance. The device contract declares no parameter derivative
-//! (docs/DEVICE_INTERFACE.md section 8 leaves room for them, a family
-//! carrying lanes for card or instance fields), so a device's instance and
-//! card fields are listed with none, and the interface is not changed to
-//! add them (DECISIONS SS10).
+//! capacitance. A device's have no derivative of their own (the contract
+//! declares none): the caller takes them from the device evaluated with the
+//! field moved (`changed.zig`, DECISIONS SN1). Every field of a hand-written
+//! model is listed; a production model's card holds hundreds of parameters,
+//! so those asked for are, by name (`Named`).
 //! Cites: circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md`
 //! section 3 ("Each device supplies df/dp for its own parameters";
 //! hand-coded models often lack it); Nagel 1975 eq. 3.28 (the MNA stamps
@@ -18,11 +18,12 @@
 //! Contents:
 //! - `pub const Kind = enum(u8)`: what a parameter is.
 //! - `pub const Parameter = struct`: one parameter.
-//!     - `pub fn declared(parameter: Parameter) bool`
-//! - `pub fn declaredCount(circuit: *const Circuit) u32`
-//! - `pub fn count(circuit: *const Circuit) u32`
-//! - `pub fn at(circuit: *const Circuit, index: u32) Parameter`
-//! - `pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) Allocator.Error![]const u8`
+//!     - `pub fn exact(parameter: Parameter) bool`
+//! - `pub const Named = struct`: a production model's parameter asked for.
+//! - `pub fn exactCount(circuit: *const Circuit) u32`
+//! - `pub fn count(circuit: *const Circuit, named: []const Named) u32`
+//! - `pub fn at(circuit: *const Circuit, named: []const Named, index: u32) Parameter`
+//! - `pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, parameter: Parameter) Allocator.Error![]const u8`
 //! - `pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f64, out: []f64) void`
 //! - `pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64, x: [2][]const f64, out: [2][]f64) void`
 
@@ -46,8 +47,10 @@ pub const Kind = enum(u8) {
     coupling_capacitor,
     /// An instance field of a device, in its model's units.
     instance_field,
-    /// A card field of a device batch, in its model's units.
+    /// A card field of a hand-written batch, in its model's units.
     card_field,
+    /// A production model's parameter, by name: `row` of the list asked for.
+    named,
 };
 
 /// One parameter: `row` of its linear table, or field `field` of batch
@@ -58,37 +61,53 @@ pub const Parameter = struct {
     batch: u32 = 0,
     field: u16 = 0,
 
-    /// Whether the core has the derivative of the residual by it: the
-    /// linear elements' values, and no device field.
-    pub fn declared(parameter: Parameter) bool {
+    /// Whether the core writes the derivative of the residual by it: the
+    /// linear elements' values, and no device's.
+    pub fn exact(parameter: Parameter) bool {
         return switch (parameter.kind) {
             .source, .resistor, .grounded_capacitor, .coupling_capacitor => true,
-            .instance_field, .card_field => false,
+            .instance_field, .card_field, .named => false,
         };
     }
 };
 
-/// How many of `circuit`'s parameters have a derivative: the linear
+/// A parameter of a production model's card: the derivative is by its value
+/// on every device of batch `batch`, or on `instance` alone. A batch is one
+/// card, geometry with it, so `w` or `vth0` of one device or of all alike.
+pub const Named = struct {
+    batch: u32,
+    /// Any case, as the model file has it.
+    name: []const u8,
+    instance: ?u32 = null,
+    /// How far the difference moves it, in its unit; null for a ten
+    /// thousandth of its value. One that is zero has no size of its own and
+    /// needs this.
+    step: ?f64 = null,
+};
+
+/// How many of `circuit`'s parameters have an exact derivative: the linear
 /// tables' values. They are the first of `at`'s order.
-pub fn declaredCount(circuit: *const Circuit) u32 {
+pub fn exactCount(circuit: *const Circuit) u32 {
     return @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
         circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
 }
 
-/// How many parameters `circuit` has: every linear element's value, every
-/// instance field of every device, every card field of every batch.
-pub fn count(circuit: *const Circuit) u32 {
-    var total = declaredCount(circuit);
-    for (circuit.batches) |batch| total += @as(u32, batch.field_count) * batch.instance_count + @as(u32, @intCast(batch.card.len));
+/// How many parameters are listed: every linear element's value, every
+/// instance and card field of the hand-written models, and the `named`.
+pub fn count(circuit: *const Circuit, named: []const Named) u32 {
+    var total = exactCount(circuit) + @as(u32, @intCast(named.len));
+    for (circuit.batches) |batch| if (isHandWritten(batch)) {
+        total += @as(u32, batch.field_count) * batch.instance_count + @as(u32, @intCast(batch.card.len));
+    };
     return total;
 }
 
 /// Parameter `index`: the sources, the resistors, the grounded and the
-/// coupling capacitors in table order, then batch by batch each instance
-/// field (field-major) and each card field.
+/// coupling capacitors in table order, then batch by hand-written batch each
+/// instance field (field-major) and each card field, then the `named`.
 /// Asserts that the parameter exists.
-pub fn at(circuit: *const Circuit, index: u32) Parameter {
-    assert(index < count(circuit));
+pub fn at(circuit: *const Circuit, named: []const Named, index: u32) Parameter {
+    assert(index < count(circuit, named));
     const tables = [_]struct { kind: Kind, len: usize }{
         .{ .kind = .source, .len = circuit.voltage_sources.volts.len },
         .{ .kind = .resistor, .len = circuit.resistors.siemens.len },
@@ -101,19 +120,21 @@ pub fn at(circuit: *const Circuit, index: u32) Parameter {
         rest -= @intCast(table.len);
     }
     for (circuit.batches, 0..) |batch, batch_index| {
+        if (!isHandWritten(batch)) continue;
         const fields = @as(u32, batch.field_count) * batch.instance_count;
         if (rest < fields) return .{ .kind = .instance_field, .batch = @intCast(batch_index), .field = @intCast(rest / batch.instance_count), .row = rest % batch.instance_count };
         rest -= fields;
         if (rest < batch.card.len) return .{ .kind = .card_field, .batch = @intCast(batch_index), .field = @intCast(rest) };
         rest -= @intCast(batch.card.len);
     }
-    unreachable;
+    return .{ .kind = .named, .row = rest, .batch = named[rest].batch };
 }
 
 /// A name for `parameter`: `v<k>`, `r<k>`, `c<k>` (grounded) and `cc<k>`
 /// (coupling) for the linear tables' rows; `<model>.<batch>.<instance>.<field>`
-/// and `<model>.<batch>.<field>` for a device's fields. Allocated from `arena`.
-pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) Allocator.Error![]const u8 {
+/// and `<model>.<batch>.<field>` for a device's fields, a kernel's under its
+/// model's name. Allocated from `arena`.
+pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, parameter: Parameter) Allocator.Error![]const u8 {
     return switch (parameter.kind) {
         .source => std.fmt.allocPrint(arena, "v{d}", .{parameter.row}),
         .resistor => std.fmt.allocPrint(arena, "r{d}", .{parameter.row}),
@@ -125,15 +146,21 @@ pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) All
                 const field = device.layoutOf(kind).field_names[parameter.field];
                 return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), parameter.batch, parameter.row, std.mem.span(field) });
             }
-            // A production model's card is VerA's prepared `Model` as words, named by position.
-            const hand = device.handWrittenOf(kind) orelse return std.fmt.allocPrint(arena, "{s}.{d}.word{d}", .{ @tagName(kind), parameter.batch, parameter.field });
-            switch (hand) {
+            switch (device.handWrittenOf(kind).?) {
                 inline else => |model| {
                     const fields = @typeInfo(device.Device(model).Model).@"struct".field_names;
                     // A model with an empty card (the cubic conductance) has no card field to name.
                     if (fields.len == 0) unreachable else return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ @tagName(kind), parameter.batch, fields[parameter.field] });
                 },
             }
+        },
+        .named => {
+            const one = named[parameter.row];
+            // A row refused for naming no batch of the circuit still names its columns.
+            if (one.batch >= circuit.batches.len) return std.fmt.allocPrint(arena, "{d}.{s}", .{ one.batch, one.name });
+            const model = @tagName(device.modelOfKernel(device.kindOf(circuit.batches[one.batch])));
+            if (one.instance) |instance| return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ model, one.batch, instance, one.name });
+            return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ model, one.batch, one.name });
         },
     };
 }
@@ -142,9 +169,9 @@ pub fn name(arena: Allocator, circuit: *const Circuit, parameter: Parameter) All
 /// on every row the parameter does not touch. A source's value enters its
 /// branch row as `-V`; a resistor's current `(v_a - v_b) / R` its two node
 /// rows; a capacitor moves no static current.
-/// Asserts a declared parameter and planes of the circuit's unknowns.
+/// Asserts an exact parameter and planes of the circuit's unknowns.
 pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f64, out: []f64) void {
-    assert(parameter.declared());
+    assert(parameter.exact());
     assert(x.len == circuit.unknown_count);
     assert(out.len == x.len);
     @memset(out, 0);
@@ -159,7 +186,7 @@ pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f
             addAt(out, resistors.b[parameter.row], drop * siemens * siemens);
         },
         .grounded_capacitor, .coupling_capacitor => {},
-        .instance_field, .card_field => unreachable,
+        .instance_field, .card_field, .named => unreachable,
     }
 }
 
@@ -167,9 +194,9 @@ pub fn residualSlope(circuit: *const Circuit, parameter: Parameter, x: []const f
 /// the admittance's own derivative by `parameter` applied to the phasor
 /// `X`, at angular frequency `omega`: what a parameter moves in `Y` without
 /// moving the operating point. A source's value is in no admittance.
-/// Asserts a declared parameter and planes of the circuit's unknowns.
+/// Asserts an exact parameter and planes of the circuit's unknowns.
 pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64, x: [2][]const f64, out: [2][]f64) void {
-    assert(parameter.declared());
+    assert(parameter.exact());
     for (x, out) |part, slope| {
         assert(part.len == circuit.unknown_count);
         assert(slope.len == part.len);
@@ -199,11 +226,16 @@ pub fn admittanceSlope(circuit: *const Circuit, parameter: Parameter, omega: f64
             addAt(out[0], b, omega * im);
             addAt(out[1], b, -omega * re);
         },
-        .instance_field, .card_field => unreachable,
+        .instance_field, .card_field, .named => unreachable,
     }
 }
 
 // ---- private ----
+
+/// Whether `batch`'s fields and card are a hand-written model's, by position.
+fn isHandWritten(batch: core.circuit.Batch) bool {
+    return device.handWrittenOf(device.kindOf(batch)) != null;
+}
 
 /// Node `node`'s entry of a plane of unknowns; zero for ground.
 fn voltageOf(x: []const f64, node: NodeId) f64 {
@@ -217,7 +249,7 @@ fn addAt(out: []f64, node: NodeId, value: f64) void {
 
 // ---- tests ----
 
-test "parameters are listed in table order, devices last, and only the linear elements' are declared" {
+test "parameters are listed in table order, devices last, and only the linear elements' are exact" {
     // Oracle: a circuit drawn by hand: one source, two resistors, one grounded
     // capacitor and one RT device (one instance field, three card fields).
     const gpa = std.testing.allocator;
@@ -232,20 +264,20 @@ test "parameters are listed in table order, devices last, and only the linear el
     (try device.card(&b, .rt, .{}, 1)).instance(&b, .{ n2, core.circuit.ground }, .{ .r0 = 5e3 });
     var circuit = try b.finish();
     defer circuit.deinit();
-    try std.testing.expectEqual(@as(u32, 1 + 2 + 1 + 1 + 3), count(&circuit));
+    try std.testing.expectEqual(@as(u32, 1 + 2 + 1 + 1 + 3), count(&circuit, &.{}));
     const kinds = [_]Kind{ .source, .resistor, .resistor, .grounded_capacitor, .instance_field, .card_field, .card_field, .card_field };
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     for (kinds, 0..) |kind, index| {
-        const parameter = at(&circuit, @intCast(index));
+        const parameter = at(&circuit, &.{}, @intCast(index));
         try std.testing.expectEqual(kind, parameter.kind);
-        try std.testing.expectEqual(kind != .instance_field and kind != .card_field, parameter.declared());
+        try std.testing.expectEqual(kind != .instance_field and kind != .card_field, parameter.exact());
     }
-    try std.testing.expectEqualStrings("rt.0.0.r0", try name(arena_state.allocator(), &circuit, at(&circuit, 4)));
-    try std.testing.expectEqualStrings("rt.0.tc1", try name(arena_state.allocator(), &circuit, at(&circuit, 5)));
+    try std.testing.expectEqualStrings("rt.0.0.r0", try name(arena_state.allocator(), &circuit, &.{}, at(&circuit, &.{}, 4)));
+    try std.testing.expectEqualStrings("rt.0.tc1", try name(arena_state.allocator(), &circuit, &.{}, at(&circuit, &.{}, 5)));
     // d f / d R of r0 (1 kOhm from a = 2 V to b = 0.5 V): -(1.5) / 1e6 on a, +1.5e-6 on b.
     var slope: [3]f64 = undefined;
-    residualSlope(&circuit, at(&circuit, 1), &.{ 2, 0.5, 0 }, &slope);
+    residualSlope(&circuit, at(&circuit, &.{}, 1), &.{ 2, 0.5, 0 }, &slope);
     try std.testing.expectApproxEqRel(@as(f64, -1.5e-6), slope[0], 1e-15);
     try std.testing.expectApproxEqRel(@as(f64, 1.5e-6), slope[1], 1e-15);
 }
