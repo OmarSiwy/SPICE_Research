@@ -1518,7 +1518,7 @@ parameter, since the contract declares no second derivative. Tested
 against the collection's adjoint for VDD, RD, RE and RL (to 1e-6) and
 against central differences of the operating point and of operating
 point plus AC (to 1e-4). The collection's K, Vth, lambda, Is, BF and Rs are
-device fields: none (request 33).
+device fields: none (request 33). *Since SN1 they have theirs, by difference.*
 
 **SS11. A6 runs on a recorded trajectory; the transient records none yet.**
 `adjoint_noise.variance` is the backward sweep for backward Euler: per
@@ -4407,15 +4407,37 @@ density has none, so its size is taken.
 *Left:* `pnoise` folds white sources alone and names the rest; a flicker source
 there needs its own sum over sidebands. Tables and correlation (V18).
 
-**SN1. A sensitivity to any real parameter of a device, by the difference of its own evaluation.** (Line written before it was built.)
+**SN1. A sensitivity to any real parameter of a device, by the difference of its own evaluation.** (In.)
 SS10 left a device's fields without a derivative, for the contract has none and
 does not change. It needs none: the residual, `G` and `C` at the solved point,
 with the card or the instance changed and nothing else, are evaluations the
 core already makes, and the adjoint is already there.
-*The line.* On BSIM4, the diode, MOS1, PSP103 and the hand-written models:
-every derivative of the DC output within 1e-6 of the difference of the solved
-operating point at the moved parameter, extrapolated (its own doubt aside), and
-of the AC output within 1e-5; the linear elements' derivatives keep their
-bytes; and no wrong number: a parameter that cannot be differentiated is
-refused by name, with the reason, before the run. One miss and it is not in.
+*The line, written before it was built.* On BSIM4, the diode, MOS1, PSP103 and
+the hand-written models: every derivative of the DC output within 1e-6 of the
+difference of the solved operating point at the moved parameter, extrapolated
+(its own doubt aside), and of the AC output within 1e-5; the linear elements'
+derivatives keep their bytes; and no wrong number: a parameter that cannot be
+differentiated is refused by name, with the reason, before the run. One miss
+and it is not in.
+*Held*, on 23 parameters of the four production models and the example's 14
+hand-written fields (`tests/device_sensitivity.zig`).
+*How.* `small_signal/changed.zig`: the parameter at one and two steps to either
+side, a step a ten thousandth of its value, and the five-point difference. For
+DC only the parameter's own devices are evaluated and only their rows read, so
+a circuit's whole list costs four evaluations of it an entry, in no more memory
+than the circuit's. For AC the operating point moves with it, no farther than
+0.1 mV a step, and the whole circuit is evaluated at each of the four points;
+one parameter is held at a time.
+*Which.* Every instance and card field of a hand-written batch, as before. A
+production card has hundreds of parameters, so a row names those it wants
+(`Params.devices`): a batch, a name, and one device of it or all alike.
+*Refused*: no such batch, device or parameter; an integer; one at zero with no
+step given; a step out of its declared range; one that gives the device other
+unknowns (a resistance that was zero); one an alias writes over (`is` on a
+diode given `js`); and one that was not given where the model asks whether it
+was, so that giving it its own value makes another device (`kp` on a MOS1 given
+`tox`).
+*What it needed*: two entries of the core's own library, `value` and `same`
+(ABI version 5, with `set_gmin` for the ladder's next rung). No evaluation
+entry and no line of the device interface changed.
 

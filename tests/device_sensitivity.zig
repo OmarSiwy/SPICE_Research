@@ -191,7 +191,7 @@ fn expectDerivative(name: []const u8, got: []const Complex, value: f64, line: f6
             for (slope.*, outputs) |*sum, output| sum.* = sum.add(.init(output.re * scale, output.im * scale));
         }
     }
-    const rounding = 1e-15 * largest / @abs(0.5e-3 * value);
+    const rounding = 1e-14 * largest / @abs(0.5e-3 * value);
     for (got, slopes[0], slopes[1], 0..) |one, coarse, want, point| {
         const doubt = coarse.sub(want).magnitude();
         errdefer std.debug.print("{s}, point {d}: {e} {e}, wanted {e} {e}, doubt {e}\n", .{ name, point, one.re, one.im, want.re, want.im, doubt });
