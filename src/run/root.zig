@@ -361,6 +361,13 @@ const Spine = struct {
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
                 var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
+                // A transient of up to 8,000 transistors meets too often to leave one last-level cache, where the pool's
+                // helpers then follow the caller (DECISIONS KR8).
+                if (A.family == .transient and placed.reasonOf(.threads) == .unmeasured_default and placed.where.window == 1) if (team.near()) |cores| {
+                    var transistors: u64 = 0;
+                    for (models) |model| transistors += model.instances;
+                    if (transistors <= 8_000) team = team.first(@min(cores, team.workerCount()));
+                };
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,

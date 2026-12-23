@@ -121,9 +121,9 @@ pub const Pool = struct {
         return @intCast(pool.threads.len + 1);
     }
 
-    /// The cores of the last-level cache the caller runs on, where the first
-    /// helpers, one fewer, follow it from one such cache to another (DECISIONS
-    /// KR8); null where nobody is kept anywhere.
+    /// The cores that share a last-level cache, where there are several such
+    /// caches: the helpers of a pool, or a view, of no more workers follow the
+    /// caller from one to another (DECISIONS KR8). Null where nobody is kept anywhere.
     pub fn near(pool: Pool) ?u32 {
         return if (pool.shared.near) |known| known.cores else null;
     }
@@ -161,7 +161,7 @@ pub const Pool = struct {
         assert(!shared.running);
         shared.running = true;
         defer shared.running = false;
-        if (shared.word.run % runs_a_look == 0) shared.follow(pool.io);
+        if (shared.word.run % runs_a_look == 0 and pool.workerCount() <= pool.near() orelse 0) shared.follow(pool.io);
         shared.task = task;
         shared.chunk_count = chunk_count;
         shared.release(pool.io, active);
@@ -226,20 +226,21 @@ const Shared = struct {
     stop: bool = false,
     task: Task = undefined,
     chunk_count: u32 = 0,
-    /// The cores beside the caller, where helpers are kept, and how many such places there have been.
+    /// The cores beside the caller, and how many times helpers were sent there: at 0 they are free.
     near: ?flags.Near = null,
-    place: u32 = 1,
+    place: u32 = 0,
 
-    /// Looks where the caller runs, and names its place anew where that is another last-level cache.
+    /// Looks where the caller runs, and sends the helpers there the first time and when that is another last-level cache.
     fn follow(shared: *Shared, io: std.Io) void {
         const known = if (shared.near) |*known| known else return;
         const processor = flags.processorNow() orelse return;
-        if (known.processors[processor / @bitSizeOf(usize)] >> @intCast(processor % @bitSizeOf(usize)) & 1 == 1) return;
-        shared.near = flags.nearOf(io, processor) orelse return;
+        if (known.processors[processor / @bitSizeOf(usize)] >> @intCast(processor % @bitSizeOf(usize)) & 1 == 0) {
+            shared.near = flags.nearOf(io, processor) orelse return;
+        } else if (shared.place != 0) return;
         shared.place += 1;
     }
 
-    /// Moves helper `worker`, the calling thread, beside the caller if it has a core there and is not there yet.
+    /// Moves helper `worker`, the calling thread, beside the caller if it was sent there and has not gone yet.
     fn join(shared: *Shared, worker: u32) void {
         const known = if (shared.near) |*known| known else return;
         const place = &shared.members[worker].place;
