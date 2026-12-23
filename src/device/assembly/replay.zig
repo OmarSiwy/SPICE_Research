@@ -368,6 +368,8 @@ const Task = struct {
     /// of `worker`; keeps what they show, their partials and the lines of
     /// their currents and charges, and writes the points of the first `points.len`.
     fn evaluate(task: *const Task, elements: []const u32, points: [][rows]f64, worker: u32) void {
+        // `Made.keep` is unrolled over its lanes and rows at each of four widths.
+        @setEvalBranchQuota(50_000);
         const kept = task.kept;
         const stage = task.stage;
         const kind = device.kindOf(task.batch);
@@ -434,6 +436,7 @@ const Made = struct {
         const F = core.lanes.Lanes(f64, W);
         const task = made.task;
         const shape = task.shape;
+        const shown = task.kept.shown[task.first..][0..task.elements];
         var volts: [rows]F.V = undefined;
         for (&volts, shape.unknown) |*value, unknown| value.* = F.load(made.point[unknown], at);
         var known: budget.Known(F.V) = undefined;
@@ -446,7 +449,7 @@ const Made = struct {
             scatter(F, task.own(.of("at", k)), elements, here);
             known.travelled[k] = gathered(F, task.own(.of("travelled", k)), elements);
             var held: [W]@Vector(2 * rows, f32) = undefined;
-            inline for (&held, elements) |*of, element| of.* = task.kept.shown[task.first + element][k];
+            inline for (&held, elements) |*of, element| of.* = shown[element][k];
             const lanes = turned(W, 2 * rows, held);
             inline for (0..rows) |r| {
                 known.current[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[r][0] else lanes[r]));
@@ -478,7 +481,7 @@ const Made = struct {
                 lanes[rows + r] = narrowed(W, known.charge[k][r]);
             }
             const held = turned(2 * rows, W, lanes);
-            inline for (elements, held) |element, of| task.kept.shown[task.first + element][k] = of;
+            inline for (elements, held) |element, of| shown[element][k] = of;
         }
     }
 
