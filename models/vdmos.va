@@ -335,6 +335,7 @@ module vdmos(d, g, s);
         if (rs > 0.0) I(br_rs) <+ white_noise(4.0 * 1.38064852e-23 * tk * m / rs_t, "rs");
         I(dq, sp) <+ white_noise(4.0 * 1.38064852e-23 * tk * 2.0 / 3.0 * abs(ddx(idch, V(gp))), "id");
         coxn = 3.9 * 8.854214871e-12 / 1.0e-7;
-        I(dq, sp) <+ flicker_noise(kf * m * pow(max(idch / m, 1.0e-38), af) / (coxn * coxn), 1.0, "1overf");
+        // KF off: no power, which every evaluation would pay for too.
+        I(dq, sp) <+ flicker_noise((kf != 0.0) ? kf * m * pow(max(idch / m, 1.0e-38), af) / (coxn * coxn) : 0.0, 1.0, "1overf");
     end
 endmodule

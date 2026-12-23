@@ -60,6 +60,7 @@ module resistor(p, n);
         // the resistance to zero is a NaN here as it is there.
         I(p, n) <+ V(p, n) / rt;
         I(p, n) <+ white_noise(noisy * 4.0 * 1.38064852e-23 * (tdev + 273.15) / rt, "thermal");
-        I(p, n) <+ flicker_noise(noisy * kf * pow(abs(V(p, n) / rt), af) / area, ef, "1overf");
+        // KF off: no power, which every evaluation would pay for too.
+        I(p, n) <+ flicker_noise((kf != 0.0) ? noisy * kf * pow(abs(V(p, n) / rt), af) / area : 0.0, ef, "1overf");
     end
 endmodule

@@ -1061,7 +1061,8 @@ module b3soidd(d, g, s, e);
         I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * sid, "id");
         cdn = m * abs(ids + ic - ibd + iii + idgidl);
         if ((noimod == 1) || (noimod == 4))
-            fln = kf * pow(max(cdn, 1.0e-38), af) / (leff * leff * cox);
+            // KF off: no power, which every evaluation would pay for too.
+            fln = (kf != 0.0) ? kf * pow(max(cdn, 1.0e-38), af) / (leff * leff * cox) : 0.0;
         else begin
             noian = $param_given(noia) ? noia : ((type > 0.0) ? 1.0e20 : 9.9e18);
             noibn = $param_given(noib) ? noib : ((type > 0.0) ? 5.0e4 : 2.4e3);
