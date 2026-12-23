@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, whole_matrix=0 (1: a thinned L U of the matrix itself where steps are long), renew=25, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, probe=<file> (every held solve beside an exact one), whole_matrix=1 (a thinned L U of the matrix itself where steps are long; 0: never), renew=25, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries (a thin exact factor: whatever it adds, since its steps go by eights only where there are branches); amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
 //          More threads than parts only evaluate. The bits depend on it,
@@ -331,9 +331,10 @@ struct Program {
         const std::string rule_ = text("replay", "budget");
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
+        if (const std::string to = text("probe", ""); !to.empty()) probe = std::fopen(to.c_str(), "w");
         rule.length = r.end;
-        third = r.option("third", 0); ahead = r.option("ahead", 1); corner_soft = r.option("soft", 1); natural = r.longest_step; stretched = natural * r.option("stretch", 1); per_ramp = r.option("per_ramp", 0);
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 0) != 0; linear.renew = r.option("renew", 25); linear.reach_each = r.option("reach_each", 0);
+        third = r.option("third", 0); ahead = r.option("ahead", .8); corner_soft = r.option("soft", 1); natural = r.longest_step; stretched = natural * r.option("stretch", 1); per_ramp = r.option("per_ramp", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1) != 0; linear.renew = r.option("renew", 25); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
         lay_out(first, a);
@@ -1026,6 +1027,43 @@ struct Program {
         if (stretched > natural * (1 + 1e-9)) fill_in();
     }
 
+    // probe=<file>, one thread: after a held solve the same system is solved exactly. A line: step, iteration, time, h, on a whole
+    // factor, directions, reach; the largest error in Newton's tolerances, its node and volts there; the largest in volts and
+    // its node; the errors' sum and that of their sizes; devices woken at the point found, at the exact one, and by one alone;
+    // then the update in tolerances, and whether it ended the step.
+    std::FILE* probe = nullptr;
+    bool looked = false;
+    void look() {
+        if (!way.held) return;
+        const std::vector<double> found(y.begin(), y.begin() + U), stood(x.begin(), x.end());
+        const auto count = run.count;
+        by_exact();
+        run.count = count;
+        double most = 0, volts = 0, sum = 0, sizes = 0;
+        int where = 0, there = 0;
+        for (int n = 0; n < U; n++) {
+            const double e = found[n] - y[n], over = std::fabs(e) / tolerance_of[n];
+            if (over > most) { most = over; where = n; }
+            if (std::fabs(e) > volts) { volts = std::fabs(e); there = n; }
+            sum += e; sizes += std::fabs(e);
+        }
+        const double there_ = found[where] - y[where];
+        std::vector<char> woken[2];
+        long awake[2] = {};
+        for (int which : {0, 1}) {
+            for (int n = 0; n < U; n++) x[n] = stood[n] + (which ? y[n] : found[n]);
+            for (int n = U; n < N; n++) x[n] = target[n];
+            woken[which].assign(device_at.size(), 0);
+            for (int p = 0; p < (int)part.size(); p++) { test(p); awake[which] += part[p].awake; for (const Ints& list : part[p].wake) for (int d : list) woken[which][d] = 1; }
+        }
+        long apart = 0;
+        for (size_t d = 0; d < device_at.size(); d++) apart += woken[0][d] != woken[1][d];
+        std::copy(stood.begin(), stood.end(), &x[0]);
+        std::copy(found.begin(), found.end(), &y[0]);
+        std::fprintf(probe, "%ld %d %.6g %.4g %d %d %.4g %.4g %d %.4g %.4g %d %.4g %.4g %ld %ld %ld", (long)run.count.steps, now_.iterations, now_.time, now_.h, linear.whole_on >= 0, linear.used, linear.reach, most, node_at[where], there_, volts, node_at[there], sum, sizes, awake[0], awake[1], apart);
+        looked = true;
+    }
+
     void step(int t) {
         const Tolerances& tolerance = run.tolerance;
         const auto lap = [&](int which) { if (team.trace.on) { team.trace.meet(); team.trace.phases[team.trace.phase].meetings--; team.trace.phase = which == 6 ? 7 : which == 3 || which == 4 ? 0 : which + 1; } if (profile && t == 0) { const double now = seconds_now(); spent[which] += now - clock; clock = now; } };
@@ -1079,6 +1117,7 @@ struct Program {
             lap(2);
             if (t == 0) at.exact_ones = run.count.factors;
             solve_system(at.a, t);
+            if (probe && t == 0) look();
             // The update, its largest part in ngspice's tolerances, and what the sources now deliver.
             mine(t, [&](int p) {
                 double worst = 0;
@@ -1114,6 +1153,7 @@ struct Program {
                 }
                 at.good = at.iterations >= 2 && !junction_somewhere() && worst <= 1 && settled && stand(x);
                 std::swap(x, next_x);
+                if (probe && looked) { std::fprintf(probe, " %.4g %d\n", worst, at.good); looked = false; }
             });
             lap(choice.held || choice.open ? 3 : 4);
             if (at.good || at.iterations > 100) break;
