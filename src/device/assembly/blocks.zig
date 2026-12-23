@@ -27,6 +27,7 @@
 //!     - `pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32`
 //! - `pub const Part = struct`, `pub fn partCount(blocked: []const Blocked, lane_count: u32) usize`, `pub fn cut(blocked: []const Blocked, lane_count: u32, parts: []Part) void`: the elements a worker takes at a time.
 //! - `pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: ?[directions][directions]F.V, weight: F.V) [rows][rows]F.V`
+//! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void`
 //! - `pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
@@ -177,38 +178,7 @@ const Context = struct {
         const at = stage.block_parts[index];
         const blocked = &stage.blocked[at.of];
         if (context.stand and stage.kept.?.replays(blocked.batch)) return;
-        switch (context.width) {
-            inline else => |width| if (context.weights.len == 0) formAt(comptime width.lanes(), .rest, context, blocked, at) else formAt(comptime width.lanes(), .step, context, blocked, at),
-        }
-    }
-
-    fn formAt(comptime W: usize, comptime dynamics: Dynamics, context: *const Context, blocked: *const Blocked, at: Part) void {
-        const stage = context.stage;
-        const elements = @as(usize, blocked.instance_count) * stage.lane_count;
-        const nothing: [part_len]f64 = @splat(0);
-        var partials: [2][directions][directions][*]const f64 = undefined;
-        for (&partials, [2]*const [directions][directions]u8{ &blocked.shape.conductance, &blocked.shape.capacitance }) |*columns, plane| for (columns, plane) |*row, outputs| for (row, outputs) |*column, output| {
-            column.* = if (output == Shape.absent) &nothing else staging.column(f64, stage.cells, blocked.first_cell, blocked.instance_count, output, stage.lane_count)[at.from..].ptr;
-        };
-        var into: [rows][rows]?[*]f64 = undefined;
-        for (&into, blocked.column) |*row, columns| for (row, columns) |*column, which| {
-            column.* = if (which == Shape.absent) null else stage.padded()[@as(usize, blocked.first_entry) * stage.lane_count + which * elements + at.from ..].ptr;
-        };
-        const count = at.end - at.from;
-        var element: usize = 0;
-        while (element + W <= count) : (element += W) one(W, dynamics, context, &partials, &into, at.from, element);
-        while (element < count) : (element += 1) one(1, dynamics, context, &partials, &into, at.from, element);
-    }
-
-    inline fn one(comptime W: usize, comptime dynamics: Dynamics, context: *const Context, partials: *const [2][directions][directions][*]const f64, into: *const [rows][rows]?[*]f64, from: usize, element: usize) void {
-        const F = core.lanes.Lanes(f64, W);
-        var loaded: [2][directions][directions]F.V = undefined;
-        inline for (0..if (dynamics == .rest) 1 else 2) |plane| inline for (0..directions) |r| inline for (0..directions) |k| {
-            loaded[plane][r][k] = F.load(partials[plane][r][k][0 .. element + W], element);
-        };
-        const weight = if (dynamics == .rest) F.splat(0) else laneWeights(F, context.weights, from + element);
-        const block = of(F, loaded[0], if (dynamics == .rest) null else loaded[1], weight);
-        inline for (0..rows) |r| inline for (0..rows) |k| if (into[r][k]) |column| F.store(column[0 .. element + W], element, block[r][k]);
+        formRange(stage, blocked, at.from, at.end, context.weights, context.width);
     }
 };
 
@@ -248,6 +218,15 @@ pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: ?[directio
     return block;
 }
 
+/// Forms the blocks of elements `from .. end`, at most 256, of `blocked`
+/// from their staged partials, at each lane's weight or, with none, at rest.
+pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void {
+    assert(end - from <= part_len);
+    switch (width) {
+        inline else => |w| if (weights.len == 0) formAt(comptime w.lanes(), .rest, stage, blocked, from, end, weights) else formAt(comptime w.lanes(), .step, stage, blocked, from, end, weights),
+    }
+}
+
 /// Forms the blocks that do not stand: `G + w C` for each lane's `weights`,
 /// or `G` with none, at rest, where a charge's partials may hold nothing.
 /// Allocates nothing. Asserts one weight a lane, or none.
@@ -261,6 +240,36 @@ pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Wi
 }
 
 // ---- private ----
+
+/// `formRange` at width `W`, at rest or not.
+fn formAt(comptime W: usize, comptime dynamics: Dynamics, stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64) void {
+    const elements = @as(usize, blocked.instance_count) * stage.lane_count;
+    const nothing: [part_len]f64 = @splat(0);
+    var partials: [2][directions][directions][*]const f64 = undefined;
+    for (&partials, [2]*const [directions][directions]u8{ &blocked.shape.conductance, &blocked.shape.capacitance }) |*columns, plane| for (columns, plane) |*row, outputs| for (row, outputs) |*column, output| {
+        column.* = if (output == Shape.absent) &nothing else staging.column(f64, stage.cells, blocked.first_cell, blocked.instance_count, output, stage.lane_count)[from..].ptr;
+    };
+    var into: [rows][rows]?[*]f64 = undefined;
+    for (&into, blocked.column) |*row, columns| for (row, columns) |*column, which| {
+        column.* = if (which == Shape.absent) null else stage.padded()[@as(usize, blocked.first_entry) * stage.lane_count + which * elements + from ..].ptr;
+    };
+    const count = end - from;
+    var element: usize = 0;
+    while (element + W <= count) : (element += W) one(W, dynamics, &partials, &into, weights, from, element);
+    while (element < count) : (element += 1) one(1, dynamics, &partials, &into, weights, from, element);
+}
+
+/// `W` elements from `element` past `from` on.
+inline fn one(comptime W: usize, comptime dynamics: Dynamics, partials: *const [2][directions][directions][*]const f64, into: *const [rows][rows]?[*]f64, weights: []const f64, from: usize, element: usize) void {
+    const F = core.lanes.Lanes(f64, W);
+    var loaded: [2][directions][directions]F.V = undefined;
+    inline for (0..if (dynamics == .rest) 1 else 2) |plane| inline for (0..directions) |r| inline for (0..directions) |k| {
+        loaded[plane][r][k] = F.load(partials[plane][r][k][0 .. element + W], element);
+    };
+    const weight = if (dynamics == .rest) F.splat(0) else laneWeights(F, weights, from + element);
+    const block = of(F, loaded[0], if (dynamics == .rest) null else loaded[1], weight);
+    inline for (0..rows) |r| inline for (0..rows) |k| if (into[r][k]) |column| F.store(column[0 .. element + W], element, block[r][k]);
+}
 
 /// The weights of the lanes of elements `first ..`, an element an instance in one lane.
 inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V {

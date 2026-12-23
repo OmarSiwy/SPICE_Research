@@ -209,6 +209,8 @@ const Pass = struct {
     stage: *Stage,
     plane: []const f64,
     width: exec.Width,
+    /// Whether every element's block is formed anew, at the weights the stage expects.
+    reforms: bool = false,
 
     fn taskOf(pass: *const Pass, index: usize) Task {
         const offsets = pass.layout.offsets[index];
@@ -223,6 +225,7 @@ const Pass = struct {
             .offsets = offsets,
             .stage = pass.stage,
             .width = pass.layout.widthOf(index, pass.width),
+            .keeps_blocks = !pass.reforms,
         };
     }
 
@@ -231,6 +234,8 @@ const Pass = struct {
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
         pass.kept.found[index] = task.linearize(at.from, at.end, worker);
+        // Its partials were read a moment ago.
+        if (pass.reforms) blocks.formRange(pass.stage, task.blocked, at.from, at.end, pass.stage.expected_weights, task.width);
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -267,6 +272,8 @@ const Task = struct {
     offsets: Offsets,
     stage: *Stage,
     width: exec.Width,
+    /// Whether an evaluated element's block is written with it: the others' stand.
+    keeps_blocks: bool,
 
     /// The batch's column of a kept plane.
     fn own(task: Task, of: Column) []f64 {
@@ -504,7 +511,7 @@ const Made = struct {
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
         }
-        task.keepBlock(F, elements, now);
+        if (task.keeps_blocks) task.keepBlock(F, elements, now);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
@@ -545,7 +552,11 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     const kept = &stage.kept.?;
     assert(!stage.unlimited);
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
-    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width }), Pass.linearize);
+    // A NaN is no weight, and equals none.
+    const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
+    const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
+    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .reforms = reforms }), Pass.linearize);
+    if (reforms) @memcpy(stage.block_weights, stage.expected_weights);
     var count: u64 = 0;
     for (kept.found) |found| count += found;
     kept.evaluations += count;

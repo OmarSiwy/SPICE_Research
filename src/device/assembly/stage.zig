@@ -19,6 +19,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn padded(stage: Stage) []f64`
+//!     - `pub fn expect(stage: *Stage, weights: []const f64) void`
 //!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
@@ -215,6 +216,8 @@ pub const Stage = struct {
     blocked: []const Blocked,
     block_parts: []blocks.Part,
     block_weights: []f64,
+    /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not.
+    expected_weights: []f64,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
     /// `unknowns`; the columns of a batch that does not limit are never
@@ -274,6 +277,8 @@ pub const Stage = struct {
         const block_weights = try gpa.alloc(f64, lane_count);
         errdefer gpa.free(block_weights);
         @memset(block_weights, std.math.nan(f64));
+        const expected_weights = try gpa.dupe(f64, block_weights);
+        errdefer gpa.free(expected_weights);
         const limited = try gpa.alloc(f64, unknowns.len);
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
@@ -296,7 +301,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_parts = block_parts, .block_weights = block_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_parts = block_parts, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -314,6 +319,7 @@ pub const Stage = struct {
         gpa.free(stage.pulled);
         gpa.free(stage.block_parts);
         gpa.free(stage.block_weights);
+        gpa.free(stage.expected_weights);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
         gpa.free(stage.junction_lanes);
@@ -328,6 +334,15 @@ pub const Stage = struct {
     /// every lane: what a list of terms is padded with; then the blocks.
     pub fn padded(stage: Stage) []f64 {
         return stage.pulled;
+    }
+
+    /// Says which weight of `dq/dt` each lane's next assemblies will have, so
+    /// that an evaluation that has a transistor's partials at hand may form
+    /// its block there. A wrong word costs time and no bit.
+    /// Asserts one weight a lane.
+    pub fn expect(stage: *Stage, weights: []const f64) void {
+        assert(weights.len == stage.lane_count);
+        @memcpy(stage.expected_weights, weights);
     }
 
     /// From here on `linearize` evaluates only the transistors that `rule`

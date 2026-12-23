@@ -245,6 +245,8 @@ test "a transistor's own block is its partials' sum, whoever formed it, at every
                 if (round == 3) weights[lanes - 1] *= 1.5;
                 if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
                 stage.kept.?.evaluations = 0;
+                // Told the weight, the evaluation forms every block when it moves; not told, the assembly does.
+                if (workers == 3) stage.expect(weights[0..lanes]);
                 assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, width, site);
                 if (round > 0) try testing.expect(stage.kept.?.evaluations < 2 * shape.stages * lanes);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history };

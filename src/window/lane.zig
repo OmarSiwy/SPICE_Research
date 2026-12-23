@@ -320,6 +320,7 @@ pub fn Lane(comptime T: type) type {
                 lane.stamped = weight[0];
                 items += lane.jacobian_step.len;
             }
+            lane.stage.expect(&weight);
             T.stampSources(context.system, &lane.planes, lane.base, lane.volts);
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
