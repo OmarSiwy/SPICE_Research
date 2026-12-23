@@ -135,7 +135,7 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
 
         const planned: std.Io.Timestamp = .now(io, .awake);
         var plan: lanes.Plan(width) = try .init(gpa, built.pattern);
-        defer plan.deinit(gpa);
+        defer plan.deinit();
         const plan_us = @as(f64, @floatFromInt(planned.durationTo(.now(io, .awake)).nanoseconds)) / 1e3;
         var numeric: lanes.Numeric(width) = try .init(gpa, &plan);
         defer numeric.deinit(gpa);
@@ -156,10 +156,10 @@ fn measure(gpa: Allocator, io: std.Io, name: []const u8, dump: Dump, shuffles: u
             var spent: [2][2]f64 = @splat(@splat(0));
             for (0..count) |pick| for (0..2) |which| {
                 const start: std.Io.Timestamp = .now(io, .awake);
-                if (which == 0) refused += @intFromBool(!numeric.factor(&plan, values[pick], 1e-13)) else _ = try sparse_lu.factor(&symbolic, &general, values[pick], .{ .relative = 1e-3, .absolute = 1e-13 }, gpa, &pool, .w1);
+                if (which == 0) refused += @intFromBool(!numeric.factor(&plan, values[pick], 1e-13, null)) else _ = try sparse_lu.factor(&symbolic, &general, values[pick], .{ .relative = 1e-3, .absolute = 1e-13 }, gpa, &pool, .w1);
                 const factored: std.Io.Timestamp = .now(io, .awake);
                 @memcpy(x, rhs[pick]);
-                if (which == 0) numeric.solve(&plan, x) else sparse_lu.solve(&general, x, &pool, .w1);
+                if (which == 0) numeric.solve(&plan, x, null) else sparse_lu.solve(&general, x, &pool, .w1);
                 const ended: std.Io.Timestamp = .now(io, .awake);
                 spent[which][0] += @floatFromInt(start.durationTo(factored).nanoseconds);
                 spent[which][1] += @floatFromInt(factored.durationTo(ended).nanoseconds);
@@ -226,12 +226,12 @@ fn measureBatch(gpa: Allocator, io: std.Io, name: []const u8, pattern: core.patt
             if (which > 0) {
                 _ = try sparse_lu.factor(if (which == 1) minimum_degree else &independent, &general[which - 1], plane, .{ .relative = 1e-3, .absolute = 1e-13 }, gpa, &pool, exec.width_suggested);
             } else if (lane_count == 1) {
-                if (!alone.factor(plan, plane, 1e-13)) return error.Refused;
+                if (!alone.factor(plan, plane, 1e-13, null)) return error.Refused;
             } else tape.factor(plan, plane, 1e-13, growth, &pool, exec.width_suggested);
             const factored: std.Io.Timestamp = .now(io, .awake);
             @memcpy(x, sides);
             const copied: std.Io.Timestamp = .now(io, .awake);
-            if (which > 0) sparse_lu.solve(&general[which - 1], x, &pool, exec.width_suggested) else if (lane_count == 1) alone.solve(plan, x) else tape.solve(plan, x, &pool, exec.width_suggested);
+            if (which > 0) sparse_lu.solve(&general[which - 1], x, &pool, exec.width_suggested) else if (lane_count == 1) alone.solve(plan, x, null) else tape.solve(plan, x, &pool, exec.width_suggested);
             const ended: std.Io.Timestamp = .now(io, .awake);
             const scale = 1e3 * @as(f64, @floatFromInt(lane_count));
             best[which][0] = @min(best[which][0], @as(f64, @floatFromInt(start.durationTo(factored).nanoseconds)) / scale);
