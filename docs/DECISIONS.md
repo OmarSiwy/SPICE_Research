@@ -3087,7 +3087,10 @@ the "gpu oracle" tests of `tests/kernels.zig` and `tests/devices.zig`,
 which covered a few entries. `zig build oracle` installs the suite as
 `gpu-oracle`, so a card host runs it without a toolchain; a card model
 passes only when every entry passes, recorded per entry, never as a
-count. Alternative: a tolerance; refused, the brief asks for bits.
+count. Where no CUDA device opens, every entry's test fails in the
+installed program; `zig build test`, which runs on any host, passes them
+(`runs_on_any_host` in `tests/runner.zig`). Alternative: a tolerance;
+refused, the brief asks for bits.
 
 **G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it.**
 The solver entries take mixed `u32` and `f64` columns and scalars in an
