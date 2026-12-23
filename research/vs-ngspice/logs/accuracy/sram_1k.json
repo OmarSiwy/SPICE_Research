@@ -1,0 +1,90 @@
+{
+ "case": "sram_1k",
+ "truth": {
+  "ngspice": 2.2156560118694654e-06,
+  "core": 2.2156564249363984e-06,
+  "apart": 4.630079653011876e-11,
+  "uncertainty": 2.2156564249363984e-06
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.05720436494580028,
+  "node": "bl9",
+  "time": 6.949999999999999e-10,
+  "rms": 0.00376314664708583,
+  "delay": 7.736319735170065e-13,
+  "points": 142,
+  "solved_times_tighter": 1000.0,
+  "steps_part": 0.05720960620427329,
+  "newton_part": null
+ },
+ "core": {
+  "worst": 0.05720436494388914,
+  "node": "bl9",
+  "time": 6.95e-10,
+  "rms": 0.003763146646061177,
+  "delay": 7.736319730779673e-13,
+  "points": 142,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.057209606562575566,
+  "newton_part": null
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 9.264922162799394e-12,
+   "start": 4.440892098500626e-16,
+   "first": null
+  },
+  "ngspice_start": {
+   "volts": 4.9366510879167436e-11,
+   "start": 4.9366510879167436e-11,
+   "first": null
+  },
+  "both_solved": {
+   "volts": 9.270639811376213e-12,
+   "start": 6.661338147750939e-16,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.05720436494388914,
+   "node": "bl9",
+   "time": 6.95e-10,
+   "rms": 0.003763146646061177,
+   "delay": 7.736319730779673e-13,
+   "points": 142,
+   "iterations": 346
+  },
+  "reltol_1e-4": {
+   "worst": 0.0029493180682995668,
+   "node": "bl9",
+   "time": 6.938630866296162e-10,
+   "rms": 0.000244548068371921,
+   "delay": 7.764927974354781e-14,
+   "points": 192,
+   "iterations": 550
+  },
+  "quarter_step": {
+   "worst": 0.004385163137506032,
+   "node": "bl9",
+   "time": 6.937500000000002e-10,
+   "rms": 0.0002909292115582762,
+   "delay": 8.626084865568344e-14,
+   "points": 439,
+   "iterations": 912
+  }
+ },
+ "core_updated": {
+  "worst": 0.05720960011244869,
+  "node": "bl9",
+  "time": 6.95e-10,
+  "rms": 0.0037690924479231534,
+  "delay": 7.750620728016399e-13,
+  "points": 142
+ },
+ "resolved": true,
+ "ratio": 0.9999999999665911,
+ "closer": "neither"
+}
