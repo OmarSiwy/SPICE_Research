@@ -4342,6 +4342,24 @@ same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
 A model with memory from step to step does not replay: BSIM4 has none (VK10).
 
+**RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
+A run that nobody asked to replay must not fail because it would. So the
+planner leaves replay out, and the plan's reason says it, where a
+batch asks for or holds what it was not judged with: ngspice's own point
+(`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
+watched crossings, the step machine, a pinned window of steps, or a model that
+keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
+`Features.replay_bar`, read from every transient row of the session and not
+from those of one batch, so that no row's point depends on how the rows are
+cut into batches. A pin of replay still runs on another grid, with another
+method or with crossings; beside the step machine or a window over one step it
+is refused (`PinNotApplicable`): the window used to be dropped without a word.
+The planner counts the transistors that replay takes by asking replay
+(`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
+of its own is evaluated whole. Recording for transient noise is not in the list:
+no analysis of the core asks for it yet. Steps report the evaluations of
+their own lane; a batch of several used to report all of them on each.
+
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
 Its planes start on cache lines inside an arena whose nodes started
