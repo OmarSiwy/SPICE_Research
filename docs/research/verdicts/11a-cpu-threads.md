@@ -185,7 +185,31 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 real-core batch, Kill lines](../sources/r5/modal-batch/REPORT.md#kill-lines) (R4), [r5 real-core batch, Host](../sources/r5/modal-batch/REPORT.md#host).
 - **Best number.** 0.67x across L3s; 1.06 to 1.24x on one (measured). **Where:** none.
 
-### r5-place Placement by L3 groups and pinning: OPEN
+### r5-place Placement by L3 groups and pinning: TAKEN (helpers that follow)
+
+**2026-12-23, bare metal at last (Ryzen 9 3950X, four groups of four cores with an L3 each; DECISIONS KR8).** Taken, and the bound below was wrong. It counted the barrier alone, "under 2% of a circuit of
+10,000 transistors". What counts is the lines the workers read from each other: on four workers of one L3 every region takes 0.80 to 0.94 of its time on four that the system places.
+
+- **What was built.** A transient of up to 8,000 transistors wakes as many workers as the caller's L3 has cores. Every 64 runs the pool asks where the caller is (`getcpu`, 122 ns), and its helpers move themselves there. The caller is never held, so the system may still part two simulators.
+- **Result.** 16 workers allowed, time over KR7's eight free ones: 0.74 to 0.88 to 2,000 transistors, 0.78 to 0.90 on layouts, 10,000 unchanged; 0.87 over the 15 decks. Within 1% of what `taskset` on one L3 gives. Two simulators together 0.65 to 0.74 of two of before, four 0.49 to 0.60. Allowed 2, 4 and 8: 0.95, 0.90, 0.88 on five decks. The same bytes.
+
+**Four or eight workers?** Time over eight free ones, 16 allowed (first reading, before the limit at 8,000):
+
+| Deck | Four that follow | Eight, the first four follow | Four free |
+|---|---|---|---|
+| seven decks to 2,000 transistors, mean | 0.83 | 0.94 | 0.91 |
+| `digital_pll`, `caravel_clocking` | 0.91, 0.88 | 1.06, 0.98 | 0.98, 0.94 |
+| `logic_10k`, `tran_chain_10k` | 0.89, 0.89 | 1.00, 0.98 | 0.88, 0.95 |
+| `ring_10k`, `sram_10k` | 1.05, 1.02 | 1.07, 1.07 | 1.15, 1.07 |
+| `logic_30k`, `ring_30k`, `tran_chain_100k` | 1.13, 1.40, 1.07 | | |
+
+So four follow to 8,000 transistors, and above that es-cap8's eight stay, free: 10,000 gains on two decks and loses on two, and a loss was not allowed.
+
+- **What it leaves.** After a small circuit the first three helpers stay where they followed to, when the same pool then solves a large one on eight. `logic_10k` after `logic_1k` takes 1.01 of its time alone, and 1.03 when the caller is also forced to another L3 in between (`session.txt`): left so.
+- **Not tried.** A host with eight cores on one L3; a host with one L3, where nothing is followed and nothing changes.
+- **Lesson.** A bound on a placement must count the data that moves, not the meetings. Tried first and closed: place-held. Beside it and closed: place-region.
+
+The record from before, when only guests were at hand:
 
 **2026-12-22, campaign, both paths.** Waits for a machine without a hypervisor. Its bound is small: 0.3 us a barrier, a few barriers an iteration of 50 us or more, so under 2% of a circuit of 10,000 transistors. It matters only near 1,000.
 
@@ -231,7 +255,16 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 01, Facts](../sources/espice/01-hot-path.md#facts-a-change-must-respect), [r1, A13.](../sources/lead/RESEARCH-challengers.md#a13-pull-style-assembly-from-a-contribution-map), [device interface, 4. The evaluation](../../DEVICE_INTERFACE.md#4-the-evaluation-kernel).
 - **Best number.** none. **Where:** `src/kernel/pull.zig`.
 
-### es-cap8 Stop at eight threads: DISCARDED
+### es-cap8 Stop at eight threads: TAKEN (for a transient nobody counted for)
+
+**2026-12-23, 16 real cores (Ryzen 9 3950X; DECISIONS KR7).** Taken back in, this time with its measurement. Where neither a pin nor a measured row says how many, a transient wakes at most eight workers.
+
+- **Why now.** The 24 to 30x below are the kernel's on a million instances. In a run most regions of a step are far shorter, and skipping made evaluation short too: from eight to sixteen workers the solve takes 1.04 to 1.5 times as long on `mesh_600`, `logic_10k`, `sram_10k` and the layouts.
+- **Result.** 16 allowed, over waking all: 0.92 on 15 decks, layouts 0.86, six circuits that chose nothing 0.96, 30,000 transistors and more 0.98 to 1.02. Three lines.
+- **Where it holds since KR8 (r5-place).** Over 8,000 transistors, and on hosts where nobody follows the caller: one L3, or an affinity set by hand. There four free workers beat eight by 9% on the small decks here; eight stays because no host with eight cores on one L3 was at hand.
+- **Caution.** The lesson below still stands: eight is one machine's number. It is what a run does while nobody measured (D-P6), no more.
+
+The record from before:
 
 - **What it is.** ESpice's constant cap. `exec_config` allows at most 8 lanes a query.
 - **Reasoning.** One ESpice note says flat past 8, another says it was never measured. The kernels scale 24 to 30x at 32 threads on a million instances; what stops scaling is batch size and the pool.
@@ -242,6 +275,34 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 24 to 30x at 32 threads (measured). **Where:** machine file.
 
 **2026-12-23, by region in the core** (Ryzen 9 3950X, four groups of four cores with an L3 each). For whole transients of 5,000 unknowns a smaller number than eight is right on such a host: 185, 197 and 243 ms on 4, 8 and 16 workers (`logic_10k`), 247, 276 and 346 (`digital_pll`). The solve is what turns: 91 ms on four, 172 on sixteen. The verdict stands, a constant for every host is wrong, but "what stops scaling" is lines that cross an L3 group and not the batch's size. [table](../11-cpu-architecture.md#the-answer)
+### kr6-trial How many workers a region wakes, tried in the run by the clock: DISCARDED
+
+- **What it is.** A transient times whole steps with evaluation, assembly, solve and step control each on one worker and on all, keeps the quicker way for each, and tries again when the work rises. No bit depends on the choice, so a clock may make it (DECISIONS KR6; branch `trial`, 770 lines, three forms).
+- **Reasoning.** Before it, KR5 priced the count from the circuit's numbers and was wrong on half the processors: near 1,000 transistors the second worker cost 7 to 12% on a Xeon 6975P-C and gained up to 18% on two EPYCs. A clock knows. On two cores the trial held its line: 1.000 to 1.002 of the better choice on average, worst 1.010.
+- **Why closed.** On 16 cores it takes 1.03 of the time of waking everyone (13 decks, Ryzen 9 3950X, half of that scan disturbed), for it chooses between one and all and the best count is seldom either. By each region's clock (12 decks) a trial without error or cost would take 0.986 of KR7's time: 0.93 to 0.96 on five small decks, 1.00 to 1.02 on the others.
+- **What it assumed.** That the number of workers is what matters. Their place matters more (r5-place).
+- **What would improve or reopen it.** A host where the second worker costs, without skipping; then a trial of several counts.
+- **On a card.** Nothing to try: one shape of batch serves every region, and trying costs launches.
+- **Best number.** 0.986 of KR7's time, as a bound (counted). **Where:** out of the tree; [logs of its forms](../../../research/vs-ngspice/logs/trial-40ab7872/jobs.txt).
+
+### place-held Helpers held on the L3 where the pool was made: DISCARDED
+
+- **What it is.** KR7's first form (DECISIONS KR7, 3ec562ca, 84 lines): the pool reads the caller's L3 when it is made, holds the first helpers there, and a transient wakes that many, and as many again for every 8,000 transistors.
+- **Why closed.** The caller is not held and wanders to another L3, and its helpers stay. 16 allowed: 0.944 of the time of sixteen over 15 decks where its line asked 0.92; four allowed 0.988 where 0.97 was asked; two workers 1.07 times slower than free ones.
+- **What would improve or reopen it.** Holding the caller too, in a program that owns its process. In a library two simulators started together may be held on the same four cores while twelve idle.
+- **Lesson.** Half a placement is worse than none at two workers. What replaced it moves the helpers and leaves the caller to the system (r5-place).
+- **On a card.** Does not apply.
+- **Best number.** 0.944 (measured in core). **Where:** [first-form.txt](../../../research/multicore/logs-zen2/first-form.txt).
+
+### place-region Workers by region, evaluation on two L3s, the rest on one: DISCARDED
+
+- **What it is.** The regions that meet often keep to the caller's L3; evaluation of a circuit of 4,000 transistors or more wakes eight workers, or sixteen.
+- **Reasoning.** Each region timed alone at 1 to 16 workers says that evaluation goes on gaining to eight on the layouts, `ring_10k` and `sram_10k`, while the solve is slower on two L3s than on one. Adding the best times up: 4 to 5% better than four on one L3 at 10,000 transistors and on layouts, 10% worse below 2,000.
+- **Why closed.** Built, it is slower than plain four that follow on all seven decks read to 10,000 transistors (six in a disturbed batch: 0.99 of KR7 against 0.94) and slower than eight free workers at 30,000 (1.04 and 1.14, undisturbed). With sixteen for evaluation 1.03 on the six, 1.05 and 1.18 at 30,000. The one deck it won is the largest: `tran_chain_100k` 1.00 with eight and 0.94 with sixteen. I think the assembly then reads its cells from another L3, a cost that stands in no region's own time; not measured.
+- **Lesson.** Times of regions measured in different runs do not add up to a run that mixes them: what one region leaves in a cache is the next one's input. Such a sum is a bound, and here even its sign was wrong.
+- **What would improve or reopen it.** Circuits of 100,000 transistors, where one deck gained 6% with sixteen: more of them. Or evaluation and assembly of a transistor by one worker (r5-run-R3) on both L3s, so that only sums cross.
+- **On a card.** Does not apply: both run on the same units.
+- **Best number.** 0.99 of KR7's time (measured in core, disturbed). **Where:** [regions.txt](../../../research/multicore/logs-zen2/regions.txt), [follow.txt](../../../research/multicore/logs-zen2/follow.txt).
 
 ### r5-D9 Asynchronous Newton: pointer to r5s-D9
 

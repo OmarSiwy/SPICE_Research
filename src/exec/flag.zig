@@ -18,10 +18,15 @@
 //!     - `pub fn load(flag: *const Flag) u64`
 //!     - `pub fn raise(flag: *Flag, io: std.Io, round: u64) void`
 //!     - `pub fn wait(flag: *Flag, io: std.Io, awake: bool, round: u64) void`
+//! - `pub const Near = struct`: cores that share a last-level cache.
 //! - `pub fn coresAllowed(io: std.Io) u32`: the cores this process may use.
+//! - `pub fn processorNow() ?usize`: where the calling thread runs.
+//! - `pub fn nearOf(io: std.Io, processor: usize) ?Near`: the cores beside a processor, where threads may be kept to them.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
+const linux = std.os.linux;
 
 /// Bytes no two threads' words share: two cache lines, since the hardware
 /// fetches them in pairs.
@@ -98,6 +103,9 @@ pub const Flag = struct {
     }
 };
 
+/// Cores that share a last-level cache: their processors, and how many cores they are, two threads of one counted once.
+pub const Near = struct { processors: linux.cpu_set_t, cores: u32 };
+
 comptime {
     assert(@sizeOf(Flag) == line_pair);
 }
@@ -111,7 +119,49 @@ pub fn coresAllowed(io: std.Io) u32 {
     return @min(masked, quotaCores(text) orelse masked);
 }
 
+/// The processor the calling thread runs on at this moment, or null where the system does not say. One system call.
+pub fn processorNow() ?usize {
+    if (builtin.os.tag != .linux) return null;
+    var processor: usize = 0;
+    return if (linux.errno(linux.getcpu(&processor, null)) == .SUCCESS) processor else null;
+}
+
+/// The cores that share the last-level cache of `processor`. Null where the
+/// system does not say, where that is every core there is, and where the calling
+/// thread may not use every processor: who chose its processors chose the places too.
+pub fn nearOf(io: std.Io, processor: usize) ?Near {
+    var allowed: linux.cpu_set_t = @splat(0);
+    _ = linux.sched_getaffinity(0, @sizeOf(linux.cpu_set_t), &allowed);
+    const online = listed(io, "online", .{}) orelse return null;
+    const sharing = listed(io, "cpu{d}/cache/index3/shared_cpu_list", .{processor}) orelse return null;
+    const siblings = listed(io, "cpu{d}/topology/thread_siblings_list", .{processor}) orelse return null;
+    if (!std.mem.eql(usize, &allowed, &online) or std.mem.eql(usize, &sharing, &online)) return null;
+    return .{ .processors = sharing, .cores = linux.CPU_COUNT(sharing) / @max(1, linux.CPU_COUNT(siblings)) };
+}
+
 // ---- private ----
+
+/// The set that a file of the kernel's about its processors lists.
+fn listed(io: std.Io, comptime name: []const u8, arguments: anytype) ?linux.cpu_set_t {
+    var path: [96]u8 = undefined;
+    var text: [1024]u8 = undefined;
+    const file = std.fmt.bufPrint(&path, "/sys/devices/system/cpu/" ++ name, arguments) catch return null;
+    return processorsOf(std.Io.Dir.cwd().readFile(io, file, &text) catch return null);
+}
+
+/// The set of a list as the kernel writes one, "0-3,16-19", or null for what is none.
+fn processorsOf(list: []const u8) ?linux.cpu_set_t {
+    var set: linux.cpu_set_t = @splat(0);
+    var ranges = std.mem.tokenizeAny(u8, list, ",\n");
+    while (ranges.next()) |range| {
+        var ends = std.mem.splitScalar(u8, range, '-');
+        const first = std.fmt.parseInt(usize, ends.first(), 10) catch return null;
+        const last = if (ends.next()) |text| std.fmt.parseInt(usize, text, 10) catch return null else first;
+        if (last >= @bitSizeOf(linux.cpu_set_t)) return null;
+        for (first..last + 1) |processor| set[processor / @bitSizeOf(usize)] |= @as(usize, 1) << @intCast(processor % @bitSizeOf(usize));
+    }
+    return set;
+}
 
 /// The whole cores of a `cpu.max` line, "<microseconds or max> <period>",
 /// at least 1, or null when it sets none.
@@ -154,6 +204,13 @@ test Flag {
         other.join();
         try testing.expectEqual(@as(u64, 3 * Pair.rounds), pair.sum);
     }
+}
+
+test processorsOf {
+    // Oracle: the kernel's format of a list of processors, by hand.
+    const set = processorsOf("0-3,16-19,65\n").?;
+    try testing.expectEqual([2]usize{ 0xf000f, 2 }, set[0..2].*);
+    try testing.expectEqual(null, processorsOf("0-x"));
 }
 
 test coresAllowed {
