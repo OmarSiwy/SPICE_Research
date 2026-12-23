@@ -2371,7 +2371,11 @@ of the pool (`Pool.first`), so no region's code knows of the trial.
 *How.* `exec.Trial`, over whole steps, since the iterations of one step differ:
 1. The first 2 steps are not timed (page faults, the pool's first wake).
 2. A round is four steps: one, all, all, one. Every region is summed by itself,
-   and the whole step too, each over its passes. A second round follows only
+   and the whole step too, each over its own count of work: passes, and for the
+   held solve the entries it swept, since its directions grow with the step's
+   length. Making a factor is not timed and not in the whole step: it falls in 6
+   to 8 steps a run and would swamp them; it gets the solve's view of the pool.
+   A second round follows only
    when a region's two times are within a fifth of each other; so a circuit of
    10,000 transistors pays for two steps on one worker, and a small one for
    eight steps in all.
@@ -2379,20 +2383,24 @@ of the pool (`Pool.first`), so no region's code knows of the trial.
 4. If the regions disagree, one more round of four puts their mixture against
    the better of the two uniform ways, by the whole step: a region alone does
    not see what it leaves in the other core's cache. The mixture stays only if
-   it is not slower.
+   it is faster by the same 3%.
 5. After that no clock is read. A new trial starts when a region's counted
    work a pass (devices evaluated, entries swept), over 16 steps, is over
    twice or under half of what it was tried at; at most one in 64 steps.
 *What it says.* The plan's `threads` line reads "no measured row; tried in
 the run"; the report lists each trial: the region, both times, the choice,
 the step. `threads=` pins every region, and a measured row decides as before.
+*Waits for.* Branch `held-layouts` (the solver agent): today a factor made for
+one worker is walked by one for good. Until it is in, the held solve is not
+tried and keeps the whole pool.
 *Left out, on purpose.* Counts between one and all (a host with more than two
 cores wants them; measure first), the operating point (too few passes), and
 the analyses whose lanes are the parallel region.
 *The line.* On GitHub's runners with two real cores, at least one EPYC and one
 Xeon of the kind that loses (6975P-C), in turns in one job, whole runs, medians
 of at least 7 rounds (15 near 1,000 transistors, 3 in use), every transient of
-`fastest.py`'s table and those of BENCH's held-factor table, by default and
+`fastest.py`'s table and, with the held factor, `logic_10k`, `mesh_600`,
+`digital_pll` and `caravel_clocking`, by default and
 with `bypass=budget published=updated`:
 - untouched on two cores, no case over 1.03 times the better of `threads=1`
   and `threads=2`, and over all the cases of a processor at most 1.01
