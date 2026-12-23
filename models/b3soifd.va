@@ -23,7 +23,7 @@
 //   * Hand-chained d*/dV of the C: AD differentiates the value chain.
 //   * Self-heating (shMod 1 with rth0 > 0): runs isothermal.
 //     ponytail: add the temperature node when a deck sets shMod=1.
-//   * Body-contacted cards (5-7 nodes, bodyMod 1/2) and noise (b3soifdnoi.c).
+//   * Body-contacted cards (5-7 nodes, bodyMod 1/2).
 //   * L/W/P binning, except kb3/dvbd0/dvbd1: b3soifdset.c defaults their
 //     l/w/p terms to 1.0 (not 0), so those three bin even on a plain card.
 //     ponytail: the other ~300 l*/w*/p* params; add when a deck bins.
@@ -167,6 +167,16 @@ module b3soifd(d, g, s, e);
     aliasparam vtho = vth0;
     aliasparam npeak = nch;
 
+    // noise (b3soifdnoi.c)
+    parameter integer noimod = 1 from [1:4];
+    parameter real kf   = 0.0;
+    parameter real af   = 1.0;
+    parameter real ef   = 1.0;
+    parameter real noia = 1.0e20;        // default: type-dependent
+    parameter real noib = 5.0e4;         // default: type-dependent
+    parameter real noic = -1.4e-12;      // default: type-dependent
+    parameter real em   = 4.1e7;         // V/m
+
     // ---- instance parameters ---------------------------------------------
     parameter real l  = 5.0e-6 from (0:inf);
     parameter real w  = 5.0e-6 from (0:inf);
@@ -204,6 +214,7 @@ module b3soifd(d, g, s, e);
     real qgate, qbody, qdrn, qsub, qgdo, qgso, qge, qse, qde;
     real t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11;
     real tmp1, tmp2, tmp3, tmp4;
+    real sid, cdn, fln, noian, noibn, noicn, vgstn, n0, nl, delclm, ssi, swi;  // noise
 
     // lt1/ltw: factor1*sqrt(Xdep)*(1 + dvt2*Vbs), smoothed below -0.5
     // (b3soifdld.c:948-975).
@@ -837,5 +848,48 @@ module b3soifd(d, g, s, e);
         else V(d, di) <+ 0.0;
         if (gsource > 0.0) I(s, si) <+ gsource * V(s, si);
         else V(s, si) <+ 0.0;
+
+        // ============ noise (b3soifdnoi.c) ==================================
+        // RD/RS thermal; the channel's thermal by noimod: 1 and 3 SPICE2's
+        // 8/3 kT (gm+gds+gmbs), 2 and 4 by the inversion charge; flicker: 1
+        // and 4 SPICE2's, 2 and 3 BSIM's number and mobility fluctuation,
+        // whose two halves meet 0.1 V above threshold with the step the C
+        // has there. The
+        // C's fifth source, the floating body's, is zero in this model.
+        if (gdrain > 0.0) I(d, di) <+ white_noise(4.0 * 1.38064852e-23 * tk * gdrain, "rd");
+        if (gsource > 0.0) I(s, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * gsource, "rs");
+        if ((noimod == 1) || (noimod == 3))
+            sid = 2.0 / 3.0 * m * abs(ddx(ids, V(g))
+                + ((mode > 0.0) ? ddx(ids, V(di)) : ddx(ids, V(si))));
+        else
+            sid = m * ueff * cox * weff / leff * vgsteff
+                * abs(1.0 - 0.5 * abeff * vdseff / vgst2vtm);
+        I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * sid, "id");
+        cdn = m * abs(ids);
+        if ((noimod == 1) || (noimod == 4))
+            fln = kf * pow(max(cdn, 1.0e-38), af) / (leff * leff * cox);
+        else begin
+            noian = $param_given(noia) ? noia : ((type > 0.0) ? 1.0e20 : 9.9e18);
+            noibn = $param_given(noib) ? noib : ((type > 0.0) ? 5.0e4 : 2.4e3);
+            noicn = $param_given(noic) ? noic : ((type > 0.0) ? -1.4e-12 : 1.4e-12);
+            vgstn = max(vgsx - vth, 0.1);
+            n0 = cox * vgstn / 1.6021766208e-19;
+            nl = max(cox * (vgstn - min(vdsx, vdsat)) / 1.6021766208e-19, 0.0);
+            delclm = 0.0;
+            if (vdsx > vdsat)
+                delclm = litl * ln(max(((vdsx - vdsat) / litl + em)
+                       / (2.0 * vsattemp / ueff), 1.0e-38));
+            ssi = 1.6021766208e-19 * 1.6021766208e-19 * 8.62e-5 * cdn * tk * ueff
+                / (1.0e8 * cox * leff * leff)
+                * (noian * ln(max((n0 + 2.0e14) / (nl + 2.0e14), 1.0e-38))
+                 + noibn * (n0 - nl) + noicn * 0.5 * (n0 * n0 - nl * nl))
+                + 8.62e-5 * tk * cdn * cdn / (1.0e8 * leff * leff * weff * m) * delclm
+                * (noian + noibn * nl + noicn * nl * nl) / ((nl + 2.0e14) * (nl + 2.0e14));
+            swi = noian * 8.62e-5 * tk / (weff * m * leff * 4.0e36) * cdn * cdn;
+            if (vgsx - vth >= 0.1) fln = ssi;
+            else if (ssi + swi > 0.0) fln = ssi * swi / (ssi + swi);
+            else fln = 0.0;
+        end
+        I(di, si) <+ flicker_noise(fln, ef, "1overf");
     end
 endmodule

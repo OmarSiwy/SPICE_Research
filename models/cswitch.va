@@ -54,5 +54,8 @@ module cswitch(p, n, cp, cn);
 
         // §3 sw_eval: piecewise-constant stamp, dG/du = 0.
         I(p, n) <+ (on ? gon : goff) * V(p, n);
+        // Thermal noise of the resistance it is (csw/cswnoise.c, which takes the
+        // on one for a switch held off inside its band: a slip, not followed).
+        I(p, n) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * (on ? gon : goff), "thermal");
     end
 endmodule

@@ -4368,8 +4368,7 @@ analyses read noise is what they already declare (`noise_definitions`), so
 *A source is named because its model has it*, on or off: MOS1's is off unless
 its card sets KF, and the record is read before any card. Too many names, never
 too few. *A source the model file itself does not have* no record can say, so
-those are listed by hand against ngspice's own noise code (`device.lackingIn`):
-BSIM3, two SOI models and VDMOS write no noise at all. A correlated white source needs no name: it reads NaN
+those were listed by hand against ngspice's own noise code until NO3 wrote them. A correlated white source needs no name: it reads NaN
 (M10), and so does the sum. *Since NO2* flicker is carried by `noise` and named
 by `pnoise` alone.
 

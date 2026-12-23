@@ -18,9 +18,8 @@
 // capacitance.
 //
 // ponytail: no self-heating node (RTHJC/RTHCA/CTHJ belong to the
-// electro-thermal variant, a second module) and no noise sources (KF/AF);
-// those parameters are still declared so cards carrying them bind. Add when a
-// deck needs either.
+// electro-thermal variant, a second module); those parameters are still
+// declared so cards carrying them bind. Add when a deck needs it.
 //
 // Junction / fetlim limiting and the MODEINITJCT seed are spelled with $limit
 // as in diode.va and mos1.va: $limit stays the identity inside eval, and
@@ -125,6 +124,7 @@ module vdmos(d, g, s);
     real vgs, vds, vdsi, vgd, vgdi, msign, vdse, vgst, vgste, sarg, betaeff;
     real vknee, idch;
     real vd, ibd, qbd, arg, argc, qgd, ax, axa, lncosh;
+    real coxn;
 
     // Resistance temperature curve: quadratic in dT times a (T/Tnom)
     // exponent, floored. ngspice clamps a resistance that the curve drove to
@@ -325,5 +325,16 @@ module vdmos(d, g, s);
 
         I(gp, sp) <+ ty * ddt(m * cgs * vgs);
         I(gp, dp) <+ ty * ddt(m * qgd);
+
+        // ---- noise (vdmosnoi.c) --------------------------------------------
+        // RD/RS thermal; channel 4kT 2/3 |gm|; flicker KF Id^AF / (f Cox'^2),
+        // Cox' of a 1e-7 oxide. RG, RB, RQ and RDS are quiet, as there.
+        // M devices in parallel are M times one's: the C divides the whole
+        // current's power by M, which is that only for AF = 2.
+        if (rd > 0.0) I(br_rd) <+ white_noise(4.0 * 1.38064852e-23 * tk * m / rd_t, "rd");
+        if (rs > 0.0) I(br_rs) <+ white_noise(4.0 * 1.38064852e-23 * tk * m / rs_t, "rs");
+        I(dq, sp) <+ white_noise(4.0 * 1.38064852e-23 * tk * 2.0 / 3.0 * abs(ddx(idch, V(gp))), "id");
+        coxn = 3.9 * 8.854214871e-12 / 1.0e-7;
+        I(dq, sp) <+ flicker_noise(kf * m * pow(max(idch / m, 1.0e-38), af) / (coxn * coxn), 1.0, "1overf");
     end
 endmodule
