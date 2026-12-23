@@ -14,8 +14,8 @@ prepare() {
   git -C "$root" cat-file -e "$old" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$old"
   git -C "$root" archive "$old" | tar -x -C /tmp/old
   git -C "$root" archive HEAD | tar -x -C /tmp/new
-  grep -q '\.where_less else \.never' /tmp/new/src/run/topology.zig
-  sed -i 's/\.where_less else \.never/.always else .never/' /tmp/new/src/run/topology.zig
+  grep -q '\.where_less else \.never' /tmp/new/src/run/admission.zig
+  sed -i 's/\.where_less else \.never/.always else .never/' /tmp/new/src/run/admission.zig
   program /tmp/old /tmp/old/made; program /tmp/new /tmp/new/made
   case "$*" in *digital_pll* | *caravel*)
     bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking

@@ -46,6 +46,7 @@ const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
 const blocks = @import("blocks.zig");
 const Blocked = blocks.Blocked;
+const Shape = @import("kept_shape.zig").Shape;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -128,7 +129,7 @@ pub const Layout = struct {
         var block_cells = cells + 1;
         for (circuit.batches, offsets, blocked_of, 0..) |batch, row, *place, index| {
             if (batch.plane != .iteration) continue;
-            const shape = blocks.Shape.of(batch) orelse continue;
+            const shape = Shape.of(batch) orelse continue;
             place.* = @intCast(blocked.items.len);
             const own: Blocked = .init(shape, @intCast(index), row.first_cell, @intCast(block_cells), batch.instance_count);
             try blocked.append(arena.allocator(), own);

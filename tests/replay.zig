@@ -128,14 +128,14 @@ test "a kept transistor's cells are its last evaluation's linear model at the it
             assembly.seedLimits(&circuit, bench.layout, each, x, &bench.pool);
             linearize(&bench, &circuit, each, x, width);
         }
-        try testing.expectEqual(2 * shape.stages, stage.kept.?.evaluations);
+        try testing.expectEqual(2 * shape.stages, stage.kept.?.evaluations[0]);
         // Under `vntol`, where every kept model serves; the references move too.
         for (step) |*by| by.* = 0.9e-6 * (random.float(f64) - 0.5);
         step[step.len - 1] = 0;
         for (x, step) |*value, by| value.* += by;
-        stage.kept.?.evaluations = 0;
+        stage.kept.?.evaluations[0] = 0;
         linearize(&bench, &circuit, &stage, x, width);
-        try testing.expectEqual(0, stage.kept.?.evaluations);
+        try testing.expectEqual(0, stage.kept.?.evaluations[0]);
         for (circuit.batches, bench.layout.offsets, bench.layout.staged) |batch, offsets, staged| {
             const count = batch.instance_count;
             const entries = bench.layout.entries[offsets.first_unknown..];
@@ -188,9 +188,9 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     };
     try testing.expect(touched > 0 and touched < 2 * shape.stages);
     x[moved] += 1;
-    stage.kept.?.evaluations = 0;
+    stage.kept.?.evaluations[0] = 0;
     for (both) |each| linearize(&bench, &circuit, each, x, .w4);
-    try testing.expectEqual(touched, stage.kept.?.evaluations);
+    try testing.expectEqual(touched, stage.kept.?.evaluations[0]);
     for (plain.limited, stage.limited) |want, got| try testing.expectEqual(want, got);
     for (bench.layout.offsets, bench.layout.staged) |offsets, staged| for (staged.outputs, 0..) |output, at| {
         // A plain stage leaves its charges at the limited point (`carryCharges`).
@@ -207,9 +207,9 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     // The same iterate again and again: the limiter's points walk to it, and once all
     // transistors replay they stand at it, moved by none (the safety build's walk agrees).
     for (0..20) |_| {
-        stage.kept.?.evaluations = 0;
+        stage.kept.?.evaluations[0] = 0;
         linearize(&bench, &circuit, &stage, x, .w4);
-        if (stage.kept.?.evaluations == 0) break;
+        if (stage.kept.?.evaluations[0] == 0) break;
     } else return error.NeverSettled;
     assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
     try testing.expect(!limited[1][0]);
@@ -263,11 +263,11 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
             for (0..6) |round| {
                 if (round == 3) weights[lanes - 1] *= 1.5;
                 if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
-                stage.kept.?.evaluations = 0;
+                @memset(stage.kept.?.evaluations, 0);
                 // Told the weight, the evaluation forms every block when it moves; not told, the assembly does.
                 if (workers == 3) stage.expect(weights[0..lanes]);
                 assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, width, site);
-                if (round > 0) try testing.expect(stage.kept.?.evaluations < 2 * shape.stages * lanes);
+                if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
                 technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 @memcpy(residual, planes.residual);
@@ -336,4 +336,91 @@ test "replay with ngspice's point or with the step machine is refused by name" {
     try testing.expectEqual(run.Refusal{ .published = .linearised }, point.refusals[0].?);
     const stages = try session(arena.allocator(), &circuit, params, .{ .bypass = .budget, .integrator = .step_machine }, 1);
     try testing.expectEqual(plan.Field.bypass, stages.refusals[0].?.pin.field);
+}
+
+test "a session's rows say what replay was not judged with, and the planner then leaves it out" {
+    // Oracle: DECISIONS RB5 by hand, on a circuit of 500 transistors under a contract that holds replay for proven:
+    // the plan, the point and that nothing is refused, for one row and for a row beside one that asks otherwise.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var large = shape;
+    large.stages = 250;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, large);
+    defer circuit.deinit();
+    var contract: plan.Contract = .{};
+    contract.proven.insert(.replay_budget);
+    const crossing: tran.Crossing = .{ .node = .from(0), .threshold = 0.5 };
+    var rows: [6]tran.Params = @splat(params);
+    rows[1].published = .linearised;
+    rows[2].grid = .fixed;
+    rows[3].method = .gear2;
+    rows[4].crossings = &.{crossing};
+    rows[5].published = .updated;
+    const expected = [_]struct { plan.Bypass, ?plan.Reason }{ .{ .budget, .registered }, .{ .none, .ngspice_point_asked }, .{ .none, .replay_not_judged }, .{ .none, .replay_not_judged }, .{ .none, .replay_not_judged }, .{ .budget, .registered } };
+    for (rows, expected) |row, want| {
+        const seen = try run.preview(gpa, arena.allocator(), testing.io, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+            .parameters = .{ .op = &.{.{}}, .tran = &.{row} },
+            .machine = &machine,
+            .contract = contract,
+        });
+        try testing.expectEqual(null, seen.refusal);
+        const planned = for (seen.rows) |each| {
+            if (each.query.analysis == run.tagOf("tran")) break each.plan;
+        } else return error.NotPlanned;
+        try testing.expectEqual(want[0], planned.what.bypass);
+        try testing.expectEqual(want[1].?, planned.reasonOf(.bypass));
+    }
+    const beside = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = run.tagOf("tran"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 1 } },
+        .parameters = .{ .op = &.{.{}}, .tran = rows[0..2] },
+        .machine = &machine,
+        .contract = contract,
+    });
+    try testing.expectEqual(null, beside.refusal);
+    for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+}
+
+test "a lane that replays beside others has the bytes it has alone" {
+    // Oracle: each lane's row in a session of its own.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var rows: [3]tran.Params = @splat(params);
+    for (&rows, [_]f64{ 1.0, 0.95, 1.05 }) |*row, volts| {
+        row.source = .from(0);
+        row.volts = volts;
+    }
+    const pins: plan.Overrides = .{ .window = 1, .bypass = .budget };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 6);
+    defer ledger.deinit(gpa);
+    const op: [3]@typeInfo(@FieldType(run.Parameters, "op")).pointer.child = .{ .{ .source = .from(0), .volts = 1.0 }, .{ .source = .from(0), .volts = 0.95 }, .{ .source = .from(0), .volts = 1.05 } };
+    for (&rows, 0..) |*row, index| row.start = .{ .operating_point = @intCast(index) };
+    const tag = run.tagOf("tran");
+    const together = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = &.{ .{ .analysis = tag, .params = 0 }, .{ .analysis = tag, .params = 1 }, .{ .analysis = tag, .params = 2 } },
+        .parameters = .{ .op = &op, .tran = &rows },
+        .machine = &machine,
+        .overrides = pins,
+    });
+    for (0..rows.len) |index| {
+        const alone = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{.{ .analysis = tag, .params = @intCast(index) }},
+            .parameters = .{ .op = &op, .tran = &rows },
+            .machine = &machine,
+            .overrides = pins,
+        });
+        try testing.expectEqual(.complete, together.statuses[index]);
+        try testing.expectEqual(alone.steps[0].evaluations, together.steps[index].evaluations);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(alone.results[0].data), std.mem.sliceAsBytes(together.results[index].data));
+    }
 }

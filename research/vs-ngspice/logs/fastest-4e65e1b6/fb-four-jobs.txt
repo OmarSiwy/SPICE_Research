@@ -1,0 +1,451 @@
+run fb for fastest 4e65e1b6 at 06:57:18 | completed success
+--- job data: success
+cases: 3 files as recorded; other bytes, judged by their counts: none
+matrices: RAM128 as recorded
+matrices: caravel_clocking as recorded
+matrices: digital_pll as recorded
+matrices: gpio_control_block as recorded
+matrices: logic_1k differs in rounding, its counts agree
+matrices: mesh_1k_shuffled TOOK ANOTHER PATH: 20 matrices and 143859660 pairs here, 19 and 136666677 at home; compare an idea with KLU on one machine only
+matrices: mgmt_protect as recorded
+matrices: post_200_shuffled differs in rounding, its counts agree
+matrices: ring_1k differs in rounding, its counts agree
+matrices: sampler_1k differs in rounding, its counts agree
+matrices: sram_1k differs in rounding, its counts agree
+every count as recorded, but for what took another path
+--- job 4: success
+=== command: bash ../vs-ngspice/runner.sh fastest runs=3 slow=2 digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      136%
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                260 MiB (1 instance)
+ng: setup.sh's, CFLAGS unset: ngspice's own -O2
+ng-omp: CFLAGS = -O2 -s -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wnested-externs -Wold-style-definition -Wredundant-decls -Wconversion -Wno-unused-but-set-variable -fopenmp
+digital_pll, transient, 1 core(s): core, default, 711.9 (711.8 to 718.4), ngspice stock KLU serial 5,387 (5,351 to 5,392) ms, gain 7.57
+digital_pll, transient, 1 core(s): core, replay, 619.8 (615.9 to 628.1), ngspice stock KLU serial 5,387 (5,351 to 5,392) ms, gain 8.69
+digital_pll, transient, 2 core(s): core, default, 550.5 (547.1 to 552.9), ngspice stock KLU OpenMP 4,664 (4,522 to 4,677) ms, gain 8.47
+digital_pll, transient, 2 core(s): core, replay, 457.8 (457.7 to 458.1), ngspice stock KLU OpenMP 4,664 (4,522 to 4,677) ms, gain 10.2
+digital_pll, whole, 1 core(s): core, default, 774.5 (769.1 to 777.4), ngspice stock KLU serial 5,455 (5,419 to 5,460) ms, gain 7.04
+digital_pll, whole, 1 core(s): core, replay, 683.4 (673.6 to 684.4), ngspice stock KLU serial 5,455 (5,419 to 5,460) ms, gain 7.98
+digital_pll, whole, 2 core(s): core, default, 600.5 (597.4 to 604.5), ngspice stock KLU OpenMP 4,731 (4,587 to 4,745) ms, gain 7.88
+digital_pll, whole, 2 core(s): core, replay, 508 (507 to 510.1), ngspice stock KLU OpenMP 4,731 (4,587 to 4,745) ms, gain 9.31
+caravel_clocking, transient, 1 core(s): core, default, 727.2 (725.8 to 728.3), ngspice stock KLU serial 4,645 (4,592 to 4,665) ms, gain 6.39
+caravel_clocking, transient, 1 core(s): core, replay, 611.4 (609.2 to 625.6), ngspice stock KLU serial 4,645 (4,592 to 4,665) ms, gain 7.6
+caravel_clocking, transient, 2 core(s): core, default, 548.7 (546.3 to 550.2), ngspice stock KLU OpenMP 3,876 (3,850 to 3,896) ms, gain 7.07
+caravel_clocking, transient, 2 core(s): core, replay, 453.5 (453.5 to 458.1), ngspice stock KLU OpenMP 3,876 (3,850 to 3,896) ms, gain 8.55
+caravel_clocking, whole, 1 core(s): core, default, 783.1 (781.7 to 787.2), ngspice stock KLU serial 4,717 (4,663 to 4,739) ms, gain 6.02
+caravel_clocking, whole, 1 core(s): core, replay, 678.9 (672.2 to 686.4), ngspice stock KLU serial 4,717 (4,663 to 4,739) ms, gain 6.95
+caravel_clocking, whole, 2 core(s): core, default, 612.6 (608.6 to 612.9), ngspice stock KLU OpenMP 3,948 (3,920 to 3,967) ms, gain 6.44
+caravel_clocking, whole, 2 core(s): core, replay, 518.9 (518.6 to 520.2), ngspice stock KLU OpenMP 3,948 (3,920 to 3,967) ms, gain 7.61
+**INTEL(R) XEON(R) PLATINUM 8573C**, 2 real cores, a shared machine; ms, median (least to most).
+Transient analysis:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `caravel_clocking` | 4,624 | 1 | default | 727.2 (725.8 to 728.3) | stock KLU serial | 4,645 (4,592 to 4,665) | **6.39** |
+| `caravel_clocking` | 4,624 | 1 | replay | 611.4 (609.2 to 625.6) | stock KLU serial | 4,645 (4,592 to 4,665) | **7.6** |
+| `caravel_clocking` | 4,624 | 2 | default | 548.7 (546.3 to 550.2) | stock KLU OpenMP | 3,876 (3,850 to 3,896) | **7.07** |
+| `caravel_clocking` | 4,624 | 2 | replay | 453.5 (453.5 to 458.1) | stock KLU OpenMP | 3,876 (3,850 to 3,896) | **8.55** |
+| `digital_pll` | 4,343 | 1 | default | 711.9 (711.8 to 718.4) | stock KLU serial | 5,387 (5,351 to 5,392) | **7.57** |
+| `digital_pll` | 4,343 | 1 | replay | 619.8 (615.9 to 628.1) | stock KLU serial | 5,387 (5,351 to 5,392) | **8.69** |
+| `digital_pll` | 4,343 | 2 | default | 550.5 (547.1 to 552.9) | stock KLU OpenMP | 4,664 (4,522 to 4,677) | **8.47** |
+| `digital_pll` | 4,343 | 2 | replay | 457.8 (457.7 to 458.1) | stock KLU OpenMP | 4,664 (4,522 to 4,677) | **10.2** |
+Whole run: set-up, operating point and transient:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `caravel_clocking` | 4,624 | 1 | default | 783.1 (781.7 to 787.2) | stock KLU serial | 4,717 (4,663 to 4,739) | **6.02** |
+| `caravel_clocking` | 4,624 | 1 | replay | 678.9 (672.2 to 686.4) | stock KLU serial | 4,717 (4,663 to 4,739) | **6.95** |
+| `caravel_clocking` | 4,624 | 2 | default | 612.6 (608.6 to 612.9) | stock KLU OpenMP | 3,948 (3,920 to 3,967) | **6.44** |
+| `caravel_clocking` | 4,624 | 2 | replay | 518.9 (518.6 to 520.2) | stock KLU OpenMP | 3,948 (3,920 to 3,967) | **7.61** |
+| `digital_pll` | 4,343 | 1 | default | 774.5 (769.1 to 777.4) | stock KLU serial | 5,455 (5,419 to 5,460) | **7.04** |
+| `digital_pll` | 4,343 | 1 | replay | 683.4 (673.6 to 684.4) | stock KLU serial | 5,455 (5,419 to 5,460) | **7.98** |
+| `digital_pll` | 4,343 | 2 | default | 600.5 (597.4 to 604.5) | stock KLU OpenMP | 4,731 (4,587 to 4,745) | **7.88** |
+| `digital_pll` | 4,343 | 2 | replay | 508 (507 to 510.1) | stock KLU OpenMP | 4,731 (4,587 to 4,745) | **9.31** |
+Accuracy, both at their defaults:
+| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |
+|---|---|---|---|---|---|---|---|---|---|
+| `caravel_clocking` | default | 164, 0, 454 | 169, 0, 458 | 2.054, 2.054 | 0.1199, 0.1177 | 1.000, 1.019 | other points | equal | none |
+| `caravel_clocking` | replay | 164, 0, 454 | 169, 0, 458 | 2.055, 2.054 | 0.12, 0.1177 | 1.000, 1.019 | other points | equal | none |
+| `digital_pll` | default | 164, 0, 487 | 169, 0, 492 | 3.04, 3.184 | 0.2875, 0.3185 | 0.955, 0.903 | other points | equal | none |
+| `digital_pll` | replay | 164, 0, 487 | 169, 0, 492 | 3.04, 3.184 | 0.2875, 0.3185 | 0.955, 0.903 | other points | equal | none |
+Every configuration of ngspice, transient, median ms (one run where marked *):
+| Case | stock Sparse 1.3 serial 1 | stock KLU serial 1 | stock KLU serial 2 | stock KLU OpenMP 2 |
+|---|---|---|---|---|
+| `caravel_clocking` | 3.127e+04* | 4,645 | 4,662 | 3,876 |
+| `digital_pll` | 4.845e+04* | 5,387 | 5,349 | 4,664 |
+=== exit 0
+--- job 2: success
+=== command: bash ../vs-ngspice/runner.sh fastest runs=5 slow=3 logic_10k tran_chain_10k ring_10k sram_10k
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      112%
+L2 cache:                                2.5 MiB (2 instances)
+L3 cache:                                48 MiB (1 instance)
+ng: setup.sh's, CFLAGS unset: ngspice's own -O2
+ng-omp: CFLAGS = -O2 -s -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wnested-externs -Wold-style-definition -Wredundant-decls -Wconversion -Wno-unused-but-set-variable -fopenmp
+logic_10k, transient, 1 core(s): core, default, 870.9 (855.8 to 897.4), ngspice stock KLU serial 1.254e+04 (1.244e+04 to 1.262e+04) ms, gain 14.4
+logic_10k, transient, 1 core(s): core, replay, 623.2 (600.5 to 628.8), ngspice stock KLU serial 1.254e+04 (1.244e+04 to 1.262e+04) ms, gain 20.1
+logic_10k, transient, 2 core(s): core, default, 522.3 (516.6 to 525.2), ngspice stock KLU OpenMP 1.114e+04 (1.109e+04 to 1.126e+04) ms, gain 21.3
+logic_10k, transient, 2 core(s): core, replay, 373.2 (367 to 377), ngspice stock KLU OpenMP 1.114e+04 (1.109e+04 to 1.126e+04) ms, gain 29.9
+logic_10k, whole, 1 core(s): core, default, 974.9 (961.8 to 989.1), ngspice stock KLU serial 1.514e+04 (1.503e+04 to 1.523e+04) ms, gain 15.5
+logic_10k, whole, 1 core(s): core, replay, 721.4 (706.1 to 725.1), ngspice stock KLU serial 1.514e+04 (1.503e+04 to 1.523e+04) ms, gain 21
+logic_10k, whole, 2 core(s): core, default, 624.8 (615.4 to 629.5), ngspice stock KLU OpenMP 1.35e+04 (1.344e+04 to 1.369e+04) ms, gain 21.6
+logic_10k, whole, 2 core(s): core, replay, 477 (471.4 to 484.8), ngspice stock KLU OpenMP 1.35e+04 (1.344e+04 to 1.369e+04) ms, gain 28.3
+tran_chain_10k, transient, 1 core(s): core, default, 1,198 (1,173 to 1,221), ngspice stock Sparse 1.3 serial 7,382 (7,274 to 7,570) ms, gain 6.16
+tran_chain_10k, transient, 1 core(s): core, replay, 420.4 (414.8 to 426.9), ngspice stock Sparse 1.3 serial 7,382 (7,274 to 7,570) ms, gain 17.6
+tran_chain_10k, transient, 2 core(s): core, default, 623.3 (615 to 631.1), ngspice stock Sparse 1.3 OpenMP 5,436 (5,183 to 5,507) ms, gain 8.72
+tran_chain_10k, transient, 2 core(s): core, replay, 295.1 (281.6 to 322), ngspice stock Sparse 1.3 OpenMP 5,436 (5,183 to 5,507) ms, gain 18.4
+tran_chain_10k, whole, 1 core(s): core, default, 1,234 (1,185 to 1,247), ngspice stock KLU serial 1.142e+04 (1.125e+04 to 1.164e+04) ms, gain 9.26
+tran_chain_10k, whole, 1 core(s): core, replay, 456 (443 to 462.1), ngspice stock KLU serial 1.142e+04 (1.125e+04 to 1.164e+04) ms, gain 25.1
+tran_chain_10k, whole, 2 core(s): core, default, 647.9 (637.4 to 656.4), ngspice stock KLU OpenMP 8,679 (8,208 to 8,924) ms, gain 13.4
+tran_chain_10k, whole, 2 core(s): core, replay, 333.2 (314.4 to 353.8), ngspice stock KLU OpenMP 8,679 (8,208 to 8,924) ms, gain 26
+ring_10k, transient, 1 core(s): core, default, 548.5 (504.6 to 578.5), ngspice stock KLU serial 3,760 (3,623 to 3,775) ms, gain 6.85
+ring_10k, transient, 1 core(s): core, replay, 390.9 (377.7 to 409.2), ngspice stock KLU serial 3,760 (3,623 to 3,775) ms, gain 9.62
+ring_10k, transient, 2 core(s): core, default, 305.5 (297 to 308.8), ngspice stock KLU OpenMP 2,693 (2,540 to 2,901) ms, gain 8.81
+ring_10k, transient, 2 core(s): core, replay, 233.4 (220.5 to 243.8), ngspice stock KLU OpenMP 2,693 (2,540 to 2,901) ms, gain 11.5
+ring_10k, whole, 1 core(s): core, default, 595.3 (538.9 to 621), ngspice stock KLU serial 4,755 (4,591 to 4,770) ms, gain 7.99
+ring_10k, whole, 1 core(s): core, replay, 422.6 (404 to 454.7), ngspice stock KLU serial 4,755 (4,591 to 4,770) ms, gain 11.3
+ring_10k, whole, 2 core(s): core, default, 347.7 (333.6 to 379.9), ngspice stock KLU OpenMP 3,401 (3,250 to 3,688) ms, gain 9.78
+ring_10k, whole, 2 core(s): core, replay, 272.5 (261.4 to 287.4), ngspice stock KLU OpenMP 3,401 (3,250 to 3,688) ms, gain 12.5
+sram_10k, transient, 1 core(s): core, default, 765.5 (762.3 to 786), ngspice stock KLU serial 5,730 (5,552 to 5,777) ms, gain 7.49
+sram_10k, transient, 1 core(s): core, replay, 654.5 (646.5 to 698.9), ngspice stock KLU serial 5,730 (5,552 to 5,777) ms, gain 8.75
+sram_10k, transient, 2 core(s): core, default, 547.1 (533 to 560.7), ngspice stock KLU OpenMP 4,091 (3,912 to 4,284) ms, gain 7.48
+sram_10k, transient, 2 core(s): core, replay, 520.7 (509.1 to 534.8), ngspice stock KLU OpenMP 4,091 (3,912 to 4,284) ms, gain 7.86
+sram_10k, whole, 1 core(s): core, default, 808.8 (802.6 to 822), ngspice stock KLU serial 6,481 (6,311 to 6,540) ms, gain 8.01
+sram_10k, whole, 1 core(s): core, replay, 720.6 (691.1 to 745.1), ngspice stock KLU serial 6,481 (6,311 to 6,540) ms, gain 8.99
+sram_10k, whole, 2 core(s): core, default, 583.6 (570.3 to 599.9), ngspice stock KLU OpenMP 4,818 (4,629 to 4,991) ms, gain 8.26
+sram_10k, whole, 2 core(s): core, replay, 559 (541.8 to 579.3), ngspice stock KLU OpenMP 4,818 (4,629 to 4,991) ms, gain 8.62
+**Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz**, 2 real cores, a shared machine; ms, median (least to most).
+Transient analysis:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `logic_10k` | 10,444 | 1 | default | 870.9 (855.8 to 897.4) | stock KLU serial | 1.254e+04 (1.244e+04 to 1.262e+04) | **14.4** |
+| `logic_10k` | 10,444 | 1 | replay | 623.2 (600.5 to 628.8) | stock KLU serial | 1.254e+04 (1.244e+04 to 1.262e+04) | **20.1** |
+| `logic_10k` | 10,444 | 2 | default | 522.3 (516.6 to 525.2) | stock KLU OpenMP | 1.114e+04 (1.109e+04 to 1.126e+04) | **21.3** |
+| `logic_10k` | 10,444 | 2 | replay | 373.2 (367 to 377) | stock KLU OpenMP | 1.114e+04 (1.109e+04 to 1.126e+04) | **29.9** |
+| `ring_10k` | 10,044 | 1 | default | 548.5 (504.6 to 578.5) | stock KLU serial | 3,760 (3,623 to 3,775) | **6.85** |
+| `ring_10k` | 10,044 | 1 | replay | 390.9 (377.7 to 409.2) | stock KLU serial | 3,760 (3,623 to 3,775) | **9.62** |
+| `ring_10k` | 10,044 | 2 | default | 305.5 (297 to 308.8) | stock KLU OpenMP | 2,693 (2,540 to 2,901) | **8.81** |
+| `ring_10k` | 10,044 | 2 | replay | 233.4 (220.5 to 243.8) | stock KLU OpenMP | 2,693 (2,540 to 2,901) | **11.5** |
+| `sram_10k` | 10,216 | 1 | default | 765.5 (762.3 to 786) | stock KLU serial | 5,730 (5,552 to 5,777) | **7.49** |
+| `sram_10k` | 10,216 | 1 | replay | 654.5 (646.5 to 698.9) | stock KLU serial | 5,730 (5,552 to 5,777) | **8.75** |
+| `sram_10k` | 10,216 | 2 | default | 547.1 (533 to 560.7) | stock KLU OpenMP | 4,091 (3,912 to 4,284) | **7.48** |
+| `sram_10k` | 10,216 | 2 | replay | 520.7 (509.1 to 534.8) | stock KLU OpenMP | 4,091 (3,912 to 4,284) | **7.86** |
+| `tran_chain_10k` | 10,000 | 1 | default | 1,198 (1,173 to 1,221) | stock Sparse 1.3 serial | 7,382 (7,274 to 7,570) | **6.16** |
+| `tran_chain_10k` | 10,000 | 1 | replay | 420.4 (414.8 to 426.9) | stock Sparse 1.3 serial | 7,382 (7,274 to 7,570) | **17.6** |
+| `tran_chain_10k` | 10,000 | 2 | default | 623.3 (615 to 631.1) | stock Sparse 1.3 OpenMP | 5,436 (5,183 to 5,507) | **8.72** |
+| `tran_chain_10k` | 10,000 | 2 | replay | 295.1 (281.6 to 322) | stock Sparse 1.3 OpenMP | 5,436 (5,183 to 5,507) | **18.4** |
+Whole run: set-up, operating point and transient:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `logic_10k` | 10,444 | 1 | default | 974.9 (961.8 to 989.1) | stock KLU serial | 1.514e+04 (1.503e+04 to 1.523e+04) | **15.5** |
+| `logic_10k` | 10,444 | 1 | replay | 721.4 (706.1 to 725.1) | stock KLU serial | 1.514e+04 (1.503e+04 to 1.523e+04) | **21** |
+| `logic_10k` | 10,444 | 2 | default | 624.8 (615.4 to 629.5) | stock KLU OpenMP | 1.35e+04 (1.344e+04 to 1.369e+04) | **21.6** |
+| `logic_10k` | 10,444 | 2 | replay | 477 (471.4 to 484.8) | stock KLU OpenMP | 1.35e+04 (1.344e+04 to 1.369e+04) | **28.3** |
+| `ring_10k` | 10,044 | 1 | default | 595.3 (538.9 to 621) | stock KLU serial | 4,755 (4,591 to 4,770) | **7.99** |
+| `ring_10k` | 10,044 | 1 | replay | 422.6 (404 to 454.7) | stock KLU serial | 4,755 (4,591 to 4,770) | **11.3** |
+| `ring_10k` | 10,044 | 2 | default | 347.7 (333.6 to 379.9) | stock KLU OpenMP | 3,401 (3,250 to 3,688) | **9.78** |
+| `ring_10k` | 10,044 | 2 | replay | 272.5 (261.4 to 287.4) | stock KLU OpenMP | 3,401 (3,250 to 3,688) | **12.5** |
+| `sram_10k` | 10,216 | 1 | default | 808.8 (802.6 to 822) | stock KLU serial | 6,481 (6,311 to 6,540) | **8.01** |
+| `sram_10k` | 10,216 | 1 | replay | 720.6 (691.1 to 745.1) | stock KLU serial | 6,481 (6,311 to 6,540) | **8.99** |
+| `sram_10k` | 10,216 | 2 | default | 583.6 (570.3 to 599.9) | stock KLU OpenMP | 4,818 (4,629 to 4,991) | **8.26** |
+| `sram_10k` | 10,216 | 2 | replay | 559 (541.8 to 579.3) | stock KLU OpenMP | 4,818 (4,629 to 4,991) | **8.62** |
+| `tran_chain_10k` | 10,000 | 1 | default | 1,234 (1,185 to 1,247) | stock KLU serial | 1.142e+04 (1.125e+04 to 1.164e+04) | **9.26** |
+| `tran_chain_10k` | 10,000 | 1 | replay | 456 (443 to 462.1) | stock KLU serial | 1.142e+04 (1.125e+04 to 1.164e+04) | **25.1** |
+| `tran_chain_10k` | 10,000 | 2 | default | 647.9 (637.4 to 656.4) | stock KLU OpenMP | 8,679 (8,208 to 8,924) | **13.4** |
+| `tran_chain_10k` | 10,000 | 2 | replay | 333.2 (314.4 to 353.8) | stock KLU OpenMP | 8,679 (8,208 to 8,924) | **26** |
+Accuracy, both at their defaults:
+| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | default | 101, 0, 286 | 102, 0, 286 | 2.475, 2.475 | 0.1001, 0.1001 | 1.000, 1.000 | 5.9e-05 | equal | none |
+| `logic_10k` | replay | 101, 0, 286 | 102, 0, 286 | 2.475, 2.475 | 0.1001, 0.1001 | 1.000, 1.000 | 0.0048 | equal | none |
+| `ring_10k` | default | 113, 0, 268 | 114, 0, 268 | 10.73, 10.73 | 1.085, 1.085 | 1.000, 1.000 | 6.1e-08 | equal | none |
+| `ring_10k` | replay | 113, 0, 268 | 114, 0, 268 | 10.79, 10.73 | 1.053, 1.085 | 1.006, 0.971 | 0.87 | equal | none |
+| `sram_10k` | default | 141, 3, 341 | 142, 3, 341 | 31.77, 31.77 | 0.8542, 0.8542 | 1.000, 1.000 | 1.3e-06 | equal | none |
+| `sram_10k` | replay | 141, 3, 341 | 142, 3, 341 | 31.76, 31.77 | 0.854, 0.8542 | 1.000, 1.000 | 0.027 | equal | none |
+| `tran_chain_10k` | default | 231, 0, 589 | 232, 0, 589 | 7.416e-11, 7.327e-11 | 1.262e-11, 1.272e-11 | 1.012, 0.993 | 6.7e-12 | equal | none |
+| `tran_chain_10k` | replay | 231, 0, 589 | 232, 0, 589 | 7.394e-11, 7.327e-11 | 1.265e-11, 1.272e-11 | 1.009, 0.995 | 5.6e-12 | equal | none |
+Every configuration of ngspice, transient, median ms (one run where marked *):
+| Case | stock Sparse 1.3 serial 1 | stock KLU serial 1 | stock KLU serial 2 | stock KLU OpenMP 2 | stock Sparse 1.3 serial 2 | stock Sparse 1.3 OpenMP 2 |
+|---|---|---|---|---|---|---|
+| `logic_10k` | 1.717e+05* | 1.254e+04 | 1.242e+04 | 1.114e+04 | - | - |
+| `ring_10k` | 3,841 | 3,760 | 3,674 | 2,693 | 3,834 | 2,742 |
+| `sram_10k` | 6,126 | 5,730 | 5,652 | 4,091 | 6,036 | 4,484 |
+| `tran_chain_10k` | 7,382 | 7,414 | 7,508 | 5,554 | 7,450 | 5,436 |
+=== exit 0
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh fastest runs=7 slow=3 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+ng: setup.sh's, CFLAGS unset: ngspice's own -O2
+ng-omp: CFLAGS = -O2 -s -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wnested-externs -Wold-style-definition -Wredundant-decls -Wconversion -Wno-unused-but-set-variable -fopenmp
+tran_chain_1k, transient, 1 core(s): core, default, 69.86 (68.81 to 70.29), ngspice stock KLU serial 394 (393.1 to 395.1) ms, gain 5.64
+tran_chain_1k, transient, 1 core(s): core, replay, 19.74 (19.67 to 19.88), ngspice stock KLU serial 394 (393.1 to 395.1) ms, gain 20
+tran_chain_1k, transient, 2 core(s): core, default, 66.81 (64.58 to 69.15), ngspice stock Sparse 1.3 OpenMP 265.4 (264.8 to 299.9) ms, gain 3.97
+tran_chain_1k, transient, 2 core(s): core, replay, 19.94 (19.76 to 20.11), ngspice stock Sparse 1.3 OpenMP 265.4 (264.8 to 299.9) ms, gain 13.3
+tran_chain_1k, whole, 1 core(s): core, default, 72.12 (71.42 to 72.38), ngspice stock KLU serial 448.1 (447.3 to 449.5) ms, gain 6.21
+tran_chain_1k, whole, 1 core(s): core, replay, 22.06 (21.89 to 22.29), ngspice stock KLU serial 448.1 (447.3 to 449.5) ms, gain 20.3
+tran_chain_1k, whole, 2 core(s): core, default, 68.53 (66.63 to 68.9), ngspice stock KLU OpenMP 308.1 (307.4 to 311.6) ms, gain 4.5
+tran_chain_1k, whole, 2 core(s): core, replay, 22 (21.81 to 22.37), ngspice stock KLU OpenMP 308.1 (307.4 to 311.6) ms, gain 14
+tran_post_2k, transient, 1 core(s): core, default, 250.1 (248.9 to 253.3), ngspice stock Sparse 1.3 serial 1,104 (1,100 to 1,106) ms, gain 4.42
+tran_post_2k, transient, 1 core(s): core, replay, 184.2 (183.4 to 184.7), ngspice stock Sparse 1.3 serial 1,104 (1,100 to 1,106) ms, gain 5.99
+tran_post_2k, transient, 2 core(s): core, default, 187.3 (186.1 to 189), ngspice stock Sparse 1.3 OpenMP 871.5 (869.7 to 873.8) ms, gain 4.65
+tran_post_2k, transient, 2 core(s): core, replay, 149.9 (149.3 to 153.6), ngspice stock Sparse 1.3 OpenMP 871.5 (869.7 to 873.8) ms, gain 5.81
+tran_post_2k, whole, 1 core(s): core, default, 266.6 (265.4 to 268.6), ngspice stock KLU serial 1,717 (1,713 to 1,729) ms, gain 6.44
+tran_post_2k, whole, 1 core(s): core, replay, 197.6 (197.4 to 199.3), ngspice stock KLU serial 1,717 (1,713 to 1,729) ms, gain 8.69
+tran_post_2k, whole, 2 core(s): core, default, 203.1 (202.7 to 205.3), ngspice stock KLU OpenMP 1,393 (1,391 to 1,399) ms, gain 6.86
+tran_post_2k, whole, 2 core(s): core, replay, 164.9 (164.6 to 167.5), ngspice stock KLU OpenMP 1,393 (1,391 to 1,399) ms, gain 8.45
+ring_1k, transient, 1 core(s): core, default, 59.67 (59.14 to 60.01), ngspice stock KLU serial 344.5 (342.5 to 345.7) ms, gain 5.77
+ring_1k, transient, 1 core(s): core, replay, 36.86 (36.36 to 37.44), ngspice stock KLU serial 344.5 (342.5 to 345.7) ms, gain 9.35
+ring_1k, transient, 2 core(s): core, default, 59.63 (59.21 to 60.18), ngspice stock KLU OpenMP 234.4 (234 to 236.5) ms, gain 3.93
+ring_1k, transient, 2 core(s): core, replay, 30.64 (30.29 to 31.14), ngspice stock KLU OpenMP 234.4 (234 to 236.5) ms, gain 7.65
+ring_1k, whole, 1 core(s): core, default, 63.59 (62.48 to 64.04), ngspice stock KLU serial 392 (389.9 to 393.2) ms, gain 6.16
+ring_1k, whole, 1 core(s): core, replay, 40.95 (40.56 to 41.23), ngspice stock KLU serial 392 (389.9 to 393.2) ms, gain 9.57
+ring_1k, whole, 2 core(s): core, default, 62.94 (61.13 to 63.86), ngspice stock KLU OpenMP 269.5 (269 to 271.6) ms, gain 4.28
+ring_1k, whole, 2 core(s): core, replay, 34.27 (33.68 to 34.78), ngspice stock KLU OpenMP 269.5 (269 to 271.6) ms, gain 7.87
+logic_1k, transient, 1 core(s): core, default, 193.2 (189.3 to 195.5), ngspice stock KLU serial 991 (988.5 to 998.2) ms, gain 5.13
+logic_1k, transient, 1 core(s): core, replay, 133.3 (132.7 to 134.7), ngspice stock KLU serial 991 (988.5 to 998.2) ms, gain 7.44
+logic_1k, transient, 2 core(s): core, default, 207.9 (206.5 to 209.6), ngspice stock KLU OpenMP 683.7 (683.1 to 689.1) ms, gain 3.29
+logic_1k, transient, 2 core(s): core, replay, 120.2 (119.2 to 121.8), ngspice stock KLU OpenMP 683.7 (683.1 to 689.1) ms, gain 5.69
+logic_1k, whole, 1 core(s): core, default, 195.7 (194.8 to 198.7), ngspice stock KLU serial 1,020 (1,017 to 1,028) ms, gain 5.21
+logic_1k, whole, 1 core(s): core, replay, 136.4 (134.9 to 139), ngspice stock KLU serial 1,020 (1,017 to 1,028) ms, gain 7.48
+logic_1k, whole, 2 core(s): core, default, 210.2 (208.7 to 211.3), ngspice stock KLU OpenMP 706.8 (705.9 to 712.3) ms, gain 3.36
+logic_1k, whole, 2 core(s): core, replay, 124.1 (122.9 to 127.1), ngspice stock KLU OpenMP 706.8 (705.9 to 712.3) ms, gain 5.69
+sram_1k, transient, 1 core(s): core, default, 48.9 (47.25 to 49.61), ngspice stock KLU serial 267.7 (266.6 to 268.5) ms, gain 5.48
+sram_1k, transient, 1 core(s): core, replay, 37.86 (36.93 to 38.54), ngspice stock KLU serial 267.7 (266.6 to 268.5) ms, gain 7.07
+sram_1k, transient, 2 core(s): core, default, 54.48 (53.92 to 54.81), ngspice stock KLU OpenMP 183.7 (182.5 to 208.1) ms, gain 3.37
+sram_1k, transient, 2 core(s): core, replay, 35.01 (34.75 to 35.93), ngspice stock KLU OpenMP 183.7 (182.5 to 208.1) ms, gain 5.25
+sram_1k, whole, 1 core(s): core, default, 51.64 (50.49 to 52.57), ngspice stock KLU serial 281.1 (280.1 to 281.6) ms, gain 5.44
+sram_1k, whole, 1 core(s): core, replay, 41.27 (40.44 to 42.14), ngspice stock KLU serial 281.1 (280.1 to 281.6) ms, gain 6.81
+sram_1k, whole, 2 core(s): core, default, 57.43 (55.71 to 57.98), ngspice stock KLU OpenMP 196.2 (195.7 to 220.9) ms, gain 3.42
+sram_1k, whole, 2 core(s): core, replay, 38.12 (37.82 to 38.38), ngspice stock KLU OpenMP 196.2 (195.7 to 220.9) ms, gain 5.15
+sampler_1k, transient, 1 core(s): core, default, 82.67 (82.09 to 85.34), ngspice stock KLU serial 473.7 (473 to 474.3) ms, gain 5.73
+sampler_1k, transient, 1 core(s): core, replay, 70.46 (69.84 to 70.95), ngspice stock KLU serial 473.7 (473 to 474.3) ms, gain 6.72
+sampler_1k, transient, 2 core(s): core, default, 89.85 (88.62 to 93.45), ngspice stock KLU OpenMP 322.2 (321.2 to 324.6) ms, gain 3.59
+sampler_1k, transient, 2 core(s): core, replay, 60.19 (59.9 to 62.74), ngspice stock KLU OpenMP 322.2 (321.2 to 324.6) ms, gain 5.35
+sampler_1k, whole, 1 core(s): core, default, 88.22 (87.16 to 88.52), ngspice stock KLU serial 500.9 (499.9 to 501.6) ms, gain 5.68
+sampler_1k, whole, 1 core(s): core, replay, 75.84 (74.88 to 76.97), ngspice stock KLU serial 500.9 (499.9 to 501.6) ms, gain 6.6
+sampler_1k, whole, 2 core(s): core, default, 95.58 (92.51 to 96.27), ngspice stock KLU OpenMP 345.4 (344.2 to 347.9) ms, gain 3.61
+sampler_1k, whole, 2 core(s): core, replay, 66.14 (65.48 to 66.79), ngspice stock KLU OpenMP 345.4 (344.2 to 347.9) ms, gain 5.22
+logic_1k_t50, transient, 1 core(s): core, default, 168.8 (167.6 to 171.7), ngspice stock KLU serial 868.5 (865.4 to 871.5) ms, gain 5.15
+logic_1k_t50, transient, 1 core(s): core, replay, 117.3 (116.4 to 120.2), ngspice stock KLU serial 868.5 (865.4 to 871.5) ms, gain 7.4
+logic_1k_t50, transient, 2 core(s): core, default, 181.4 (178.8 to 185), ngspice stock KLU OpenMP 598.5 (596.6 to 629.9) ms, gain 3.3
+logic_1k_t50, transient, 2 core(s): core, replay, 105.5 (104.9 to 114.7), ngspice stock KLU OpenMP 598.5 (596.6 to 629.9) ms, gain 5.67
+logic_1k_t50, whole, 1 core(s): core, default, 171.6 (170.1 to 172.6), ngspice stock KLU serial 897.7 (894.1 to 900.8) ms, gain 5.23
+logic_1k_t50, whole, 1 core(s): core, replay, 120.5 (119.8 to 121.3), ngspice stock KLU serial 897.7 (894.1 to 900.8) ms, gain 7.45
+logic_1k_t50, whole, 2 core(s): core, default, 184.7 (183.3 to 187.8), ngspice stock KLU OpenMP 621.3 (619.7 to 653.8) ms, gain 3.36
+logic_1k_t50, whole, 2 core(s): core, replay, 109.3 (107.9 to 110.4), ngspice stock KLU OpenMP 621.3 (619.7 to 653.8) ms, gain 5.68
+sampler_1k_t50, transient, 1 core(s): core, default, 46.62 (45.75 to 47.52), ngspice stock KLU serial 263.3 (262.7 to 266.7) ms, gain 5.65
+sampler_1k_t50, transient, 1 core(s): core, replay, 44.07 (43.73 to 44.5), ngspice stock KLU serial 263.3 (262.7 to 266.7) ms, gain 5.97
+sampler_1k_t50, transient, 2 core(s): core, default, 50.5 (49.44 to 50.94), ngspice stock KLU OpenMP 179 (178 to 179.9) ms, gain 3.54
+sampler_1k_t50, transient, 2 core(s): core, replay, 35.94 (35.78 to 36.29), ngspice stock KLU OpenMP 179 (178 to 179.9) ms, gain 4.98
+sampler_1k_t50, whole, 1 core(s): core, default, 52.28 (51.16 to 52.55), ngspice stock KLU serial 290.8 (289.5 to 294) ms, gain 5.56
+sampler_1k_t50, whole, 1 core(s): core, replay, 49.73 (49.47 to 50.24), ngspice stock KLU serial 290.8 (289.5 to 294) ms, gain 5.85
+sampler_1k_t50, whole, 2 core(s): core, default, 56.52 (55.56 to 57.04), ngspice stock KLU OpenMP 202.1 (201 to 203.2) ms, gain 3.58
+sampler_1k_t50, whole, 2 core(s): core, replay, 41.6 (41.22 to 42.17), ngspice stock KLU OpenMP 202.1 (201 to 203.2) ms, gain 4.86
+logic_1k_rc, transient, 1 core(s): core, default, 231 (228.9 to 231.9), ngspice stock KLU serial 1,095 (1,092 to 1,099) ms, gain 4.74
+logic_1k_rc, transient, 1 core(s): core, replay, 168.6 (167.5 to 172.3), ngspice stock KLU serial 1,095 (1,092 to 1,099) ms, gain 6.49
+logic_1k_rc, transient, 2 core(s): core, default, 246.3 (242.3 to 247.9), ngspice stock KLU OpenMP 777.9 (775.9 to 779.8) ms, gain 3.16
+logic_1k_rc, transient, 2 core(s): core, replay, 157.1 (156.4 to 162.1), ngspice stock KLU OpenMP 777.9 (775.9 to 779.8) ms, gain 4.95
+logic_1k_rc, whole, 1 core(s): core, default, 237.4 (236.1 to 238.2), ngspice stock KLU serial 1,128 (1,125 to 1,132) ms, gain 4.75
+logic_1k_rc, whole, 1 core(s): core, replay, 176.5 (174.1 to 178.2), ngspice stock KLU serial 1,128 (1,125 to 1,132) ms, gain 6.39
+logic_1k_rc, whole, 2 core(s): core, default, 250.1 (247.4 to 253), ngspice stock KLU OpenMP 805.6 (802.9 to 807.4) ms, gain 3.22
+logic_1k_rc, whole, 2 core(s): core, replay, 163.9 (162.3 to 166.6), ngspice stock KLU OpenMP 805.6 (802.9 to 807.4) ms, gain 4.92
+mesh_600, transient, 1 core(s): core, default, 78.48 (78.36 to 79.01), ngspice stock KLU serial 601.1 (598.8 to 615.4) ms, gain 7.66
+mesh_600, transient, 1 core(s): core, replay, 75.61 (74.9 to 76.16), ngspice stock KLU serial 601.1 (598.8 to 615.4) ms, gain 7.95
+mesh_600, transient, 2 core(s): core, default, 77.12 (76.74 to 78.12), ngspice stock KLU OpenMP 564.6 (557.5 to 579.2) ms, gain 7.32
+mesh_600, transient, 2 core(s): core, replay, 69.87 (69.27 to 70.21), ngspice stock KLU OpenMP 564.6 (557.5 to 579.2) ms, gain 8.08
+mesh_600, whole, 1 core(s): core, default, 97.2 (97.03 to 97.49), ngspice stock KLU serial 961.5 (959 to 980) ms, gain 9.89
+mesh_600, whole, 1 core(s): core, replay, 94.05 (93.41 to 94.19), ngspice stock KLU serial 961.5 (959 to 980) ms, gain 10.2
+mesh_600, whole, 2 core(s): core, default, 91.87 (90.97 to 92.14), ngspice stock KLU OpenMP 910.7 (903.1 to 930.6) ms, gain 9.91
+mesh_600, whole, 2 core(s): core, replay, 84.5 (84.16 to 85), ngspice stock KLU OpenMP 910.7 (903.1 to 930.6) ms, gain 10.8
+**Intel(R) Xeon(R) 6975P-C**, 2 real cores, a shared machine; ms, median (least to most).
+Transient analysis:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `logic_1k` | 1,046 | 1 | default | 193.2 (189.3 to 195.5) | stock KLU serial | 991 (988.5 to 998.2) | **5.13** |
+| `logic_1k` | 1,046 | 1 | replay | 133.3 (132.7 to 134.7) | stock KLU serial | 991 (988.5 to 998.2) | **7.44** |
+| `logic_1k` | 1,046 | 2 | default | 207.9 (206.5 to 209.6) | stock KLU OpenMP | 683.7 (683.1 to 689.1) | **3.29** |
+| `logic_1k` | 1,046 | 2 | replay | 120.2 (119.2 to 121.8) | stock KLU OpenMP | 683.7 (683.1 to 689.1) | **5.69** |
+| `logic_1k_rc` | 1,046 | 1 | default | 231 (228.9 to 231.9) | stock KLU serial | 1,095 (1,092 to 1,099) | **4.74** |
+| `logic_1k_rc` | 1,046 | 1 | replay | 168.6 (167.5 to 172.3) | stock KLU serial | 1,095 (1,092 to 1,099) | **6.49** |
+| `logic_1k_rc` | 1,046 | 2 | default | 246.3 (242.3 to 247.9) | stock KLU OpenMP | 777.9 (775.9 to 779.8) | **3.16** |
+| `logic_1k_rc` | 1,046 | 2 | replay | 157.1 (156.4 to 162.1) | stock KLU OpenMP | 777.9 (775.9 to 779.8) | **4.95** |
+| `logic_1k_t50` | 1,046 | 1 | default | 168.8 (167.6 to 171.7) | stock KLU serial | 868.5 (865.4 to 871.5) | **5.15** |
+| `logic_1k_t50` | 1,046 | 1 | replay | 117.3 (116.4 to 120.2) | stock KLU serial | 868.5 (865.4 to 871.5) | **7.4** |
+| `logic_1k_t50` | 1,046 | 2 | default | 181.4 (178.8 to 185) | stock KLU OpenMP | 598.5 (596.6 to 629.9) | **3.3** |
+| `logic_1k_t50` | 1,046 | 2 | replay | 105.5 (104.9 to 114.7) | stock KLU OpenMP | 598.5 (596.6 to 629.9) | **5.67** |
+| `mesh_600` | 648 | 1 | default | 78.48 (78.36 to 79.01) | stock KLU serial | 601.1 (598.8 to 615.4) | **7.66** |
+| `mesh_600` | 648 | 1 | replay | 75.61 (74.9 to 76.16) | stock KLU serial | 601.1 (598.8 to 615.4) | **7.95** |
+| `mesh_600` | 648 | 2 | default | 77.12 (76.74 to 78.12) | stock KLU OpenMP | 564.6 (557.5 to 579.2) | **7.32** |
+| `mesh_600` | 648 | 2 | replay | 69.87 (69.27 to 70.21) | stock KLU OpenMP | 564.6 (557.5 to 579.2) | **8.08** |
+| `ring_1k` | 972 | 1 | default | 59.67 (59.14 to 60.01) | stock KLU serial | 344.5 (342.5 to 345.7) | **5.77** |
+| `ring_1k` | 972 | 1 | replay | 36.86 (36.36 to 37.44) | stock KLU serial | 344.5 (342.5 to 345.7) | **9.35** |
+| `ring_1k` | 972 | 2 | default | 59.63 (59.21 to 60.18) | stock KLU OpenMP | 234.4 (234 to 236.5) | **3.93** |
+| `ring_1k` | 972 | 2 | replay | 30.64 (30.29 to 31.14) | stock KLU OpenMP | 234.4 (234 to 236.5) | **7.65** |
+| `sampler_1k` | 962 | 1 | default | 82.67 (82.09 to 85.34) | stock KLU serial | 473.7 (473 to 474.3) | **5.73** |
+| `sampler_1k` | 962 | 1 | replay | 70.46 (69.84 to 70.95) | stock KLU serial | 473.7 (473 to 474.3) | **6.72** |
+| `sampler_1k` | 962 | 2 | default | 89.85 (88.62 to 93.45) | stock KLU OpenMP | 322.2 (321.2 to 324.6) | **3.59** |
+| `sampler_1k` | 962 | 2 | replay | 60.19 (59.9 to 62.74) | stock KLU OpenMP | 322.2 (321.2 to 324.6) | **5.35** |
+| `sampler_1k_t50` | 962 | 1 | default | 46.62 (45.75 to 47.52) | stock KLU serial | 263.3 (262.7 to 266.7) | **5.65** |
+| `sampler_1k_t50` | 962 | 1 | replay | 44.07 (43.73 to 44.5) | stock KLU serial | 263.3 (262.7 to 266.7) | **5.97** |
+| `sampler_1k_t50` | 962 | 2 | default | 50.5 (49.44 to 50.94) | stock KLU OpenMP | 179 (178 to 179.9) | **3.54** |
+| `sampler_1k_t50` | 962 | 2 | replay | 35.94 (35.78 to 36.29) | stock KLU OpenMP | 179 (178 to 179.9) | **4.98** |
+| `sram_1k` | 1,032 | 1 | default | 48.9 (47.25 to 49.61) | stock KLU serial | 267.7 (266.6 to 268.5) | **5.48** |
+| `sram_1k` | 1,032 | 1 | replay | 37.86 (36.93 to 38.54) | stock KLU serial | 267.7 (266.6 to 268.5) | **7.07** |
+| `sram_1k` | 1,032 | 2 | default | 54.48 (53.92 to 54.81) | stock KLU OpenMP | 183.7 (182.5 to 208.1) | **3.37** |
+| `sram_1k` | 1,032 | 2 | replay | 35.01 (34.75 to 35.93) | stock KLU OpenMP | 183.7 (182.5 to 208.1) | **5.25** |
+| `tran_chain_1k` | 1,000 | 1 | default | 69.86 (68.81 to 70.29) | stock KLU serial | 394 (393.1 to 395.1) | **5.64** |
+| `tran_chain_1k` | 1,000 | 1 | replay | 19.74 (19.67 to 19.88) | stock KLU serial | 394 (393.1 to 395.1) | **20** |
+| `tran_chain_1k` | 1,000 | 2 | default | 66.81 (64.58 to 69.15) | stock Sparse 1.3 OpenMP | 265.4 (264.8 to 299.9) | **3.97** |
+| `tran_chain_1k` | 1,000 | 2 | replay | 19.94 (19.76 to 20.11) | stock Sparse 1.3 OpenMP | 265.4 (264.8 to 299.9) | **13.3** |
+| `tran_post_2k` | 2,000 | 1 | default | 250.1 (248.9 to 253.3) | stock Sparse 1.3 serial | 1,104 (1,100 to 1,106) | **4.42** |
+| `tran_post_2k` | 2,000 | 1 | replay | 184.2 (183.4 to 184.7) | stock Sparse 1.3 serial | 1,104 (1,100 to 1,106) | **5.99** |
+| `tran_post_2k` | 2,000 | 2 | default | 187.3 (186.1 to 189) | stock Sparse 1.3 OpenMP | 871.5 (869.7 to 873.8) | **4.65** |
+| `tran_post_2k` | 2,000 | 2 | replay | 149.9 (149.3 to 153.6) | stock Sparse 1.3 OpenMP | 871.5 (869.7 to 873.8) | **5.81** |
+Whole run: set-up, operating point and transient:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `logic_1k` | 1,046 | 1 | default | 195.7 (194.8 to 198.7) | stock KLU serial | 1,020 (1,017 to 1,028) | **5.21** |
+| `logic_1k` | 1,046 | 1 | replay | 136.4 (134.9 to 139) | stock KLU serial | 1,020 (1,017 to 1,028) | **7.48** |
+| `logic_1k` | 1,046 | 2 | default | 210.2 (208.7 to 211.3) | stock KLU OpenMP | 706.8 (705.9 to 712.3) | **3.36** |
+| `logic_1k` | 1,046 | 2 | replay | 124.1 (122.9 to 127.1) | stock KLU OpenMP | 706.8 (705.9 to 712.3) | **5.69** |
+| `logic_1k_rc` | 1,046 | 1 | default | 237.4 (236.1 to 238.2) | stock KLU serial | 1,128 (1,125 to 1,132) | **4.75** |
+| `logic_1k_rc` | 1,046 | 1 | replay | 176.5 (174.1 to 178.2) | stock KLU serial | 1,128 (1,125 to 1,132) | **6.39** |
+| `logic_1k_rc` | 1,046 | 2 | default | 250.1 (247.4 to 253) | stock KLU OpenMP | 805.6 (802.9 to 807.4) | **3.22** |
+| `logic_1k_rc` | 1,046 | 2 | replay | 163.9 (162.3 to 166.6) | stock KLU OpenMP | 805.6 (802.9 to 807.4) | **4.92** |
+| `logic_1k_t50` | 1,046 | 1 | default | 171.6 (170.1 to 172.6) | stock KLU serial | 897.7 (894.1 to 900.8) | **5.23** |
+| `logic_1k_t50` | 1,046 | 1 | replay | 120.5 (119.8 to 121.3) | stock KLU serial | 897.7 (894.1 to 900.8) | **7.45** |
+| `logic_1k_t50` | 1,046 | 2 | default | 184.7 (183.3 to 187.8) | stock KLU OpenMP | 621.3 (619.7 to 653.8) | **3.36** |
+| `logic_1k_t50` | 1,046 | 2 | replay | 109.3 (107.9 to 110.4) | stock KLU OpenMP | 621.3 (619.7 to 653.8) | **5.68** |
+| `mesh_600` | 648 | 1 | default | 97.2 (97.03 to 97.49) | stock KLU serial | 961.5 (959 to 980) | **9.89** |
+| `mesh_600` | 648 | 1 | replay | 94.05 (93.41 to 94.19) | stock KLU serial | 961.5 (959 to 980) | **10.2** |
+| `mesh_600` | 648 | 2 | default | 91.87 (90.97 to 92.14) | stock KLU OpenMP | 910.7 (903.1 to 930.6) | **9.91** |
+| `mesh_600` | 648 | 2 | replay | 84.5 (84.16 to 85) | stock KLU OpenMP | 910.7 (903.1 to 930.6) | **10.8** |
+| `ring_1k` | 972 | 1 | default | 63.59 (62.48 to 64.04) | stock KLU serial | 392 (389.9 to 393.2) | **6.16** |
+| `ring_1k` | 972 | 1 | replay | 40.95 (40.56 to 41.23) | stock KLU serial | 392 (389.9 to 393.2) | **9.57** |
+| `ring_1k` | 972 | 2 | default | 62.94 (61.13 to 63.86) | stock KLU OpenMP | 269.5 (269 to 271.6) | **4.28** |
+| `ring_1k` | 972 | 2 | replay | 34.27 (33.68 to 34.78) | stock KLU OpenMP | 269.5 (269 to 271.6) | **7.87** |
+| `sampler_1k` | 962 | 1 | default | 88.22 (87.16 to 88.52) | stock KLU serial | 500.9 (499.9 to 501.6) | **5.68** |
+| `sampler_1k` | 962 | 1 | replay | 75.84 (74.88 to 76.97) | stock KLU serial | 500.9 (499.9 to 501.6) | **6.6** |
+| `sampler_1k` | 962 | 2 | default | 95.58 (92.51 to 96.27) | stock KLU OpenMP | 345.4 (344.2 to 347.9) | **3.61** |
+| `sampler_1k` | 962 | 2 | replay | 66.14 (65.48 to 66.79) | stock KLU OpenMP | 345.4 (344.2 to 347.9) | **5.22** |
+| `sampler_1k_t50` | 962 | 1 | default | 52.28 (51.16 to 52.55) | stock KLU serial | 290.8 (289.5 to 294) | **5.56** |
+| `sampler_1k_t50` | 962 | 1 | replay | 49.73 (49.47 to 50.24) | stock KLU serial | 290.8 (289.5 to 294) | **5.85** |
+| `sampler_1k_t50` | 962 | 2 | default | 56.52 (55.56 to 57.04) | stock KLU OpenMP | 202.1 (201 to 203.2) | **3.58** |
+| `sampler_1k_t50` | 962 | 2 | replay | 41.6 (41.22 to 42.17) | stock KLU OpenMP | 202.1 (201 to 203.2) | **4.86** |
+| `sram_1k` | 1,032 | 1 | default | 51.64 (50.49 to 52.57) | stock KLU serial | 281.1 (280.1 to 281.6) | **5.44** |
+| `sram_1k` | 1,032 | 1 | replay | 41.27 (40.44 to 42.14) | stock KLU serial | 281.1 (280.1 to 281.6) | **6.81** |
+| `sram_1k` | 1,032 | 2 | default | 57.43 (55.71 to 57.98) | stock KLU OpenMP | 196.2 (195.7 to 220.9) | **3.42** |
+| `sram_1k` | 1,032 | 2 | replay | 38.12 (37.82 to 38.38) | stock KLU OpenMP | 196.2 (195.7 to 220.9) | **5.15** |
+| `tran_chain_1k` | 1,000 | 1 | default | 72.12 (71.42 to 72.38) | stock KLU serial | 448.1 (447.3 to 449.5) | **6.21** |
+| `tran_chain_1k` | 1,000 | 1 | replay | 22.06 (21.89 to 22.29) | stock KLU serial | 448.1 (447.3 to 449.5) | **20.3** |
+| `tran_chain_1k` | 1,000 | 2 | default | 68.53 (66.63 to 68.9) | stock KLU OpenMP | 308.1 (307.4 to 311.6) | **4.5** |
+| `tran_chain_1k` | 1,000 | 2 | replay | 22 (21.81 to 22.37) | stock KLU OpenMP | 308.1 (307.4 to 311.6) | **14** |
+| `tran_post_2k` | 2,000 | 1 | default | 266.6 (265.4 to 268.6) | stock KLU serial | 1,717 (1,713 to 1,729) | **6.44** |
+| `tran_post_2k` | 2,000 | 1 | replay | 197.6 (197.4 to 199.3) | stock KLU serial | 1,717 (1,713 to 1,729) | **8.69** |
+| `tran_post_2k` | 2,000 | 2 | default | 203.1 (202.7 to 205.3) | stock KLU OpenMP | 1,393 (1,391 to 1,399) | **6.86** |
+| `tran_post_2k` | 2,000 | 2 | replay | 164.9 (164.6 to 167.5) | stock KLU OpenMP | 1,393 (1,391 to 1,399) | **8.45** |
+Accuracy, both at their defaults:
+| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_1k` | default | 416, 5, 1180 | 417, 5, 1180 | 42.12, 42.12 | 0.9039, 0.9039 | 1.000, 1.000 | 1.3e-07 | equal | none |
+| `logic_1k` | replay | 416, 5, 1180 | 417, 5, 1180 | 42.12, 42.12 | 0.9015, 0.9039 | 1.000, 0.997 | 0.28 | equal | none |
+| `logic_1k_rc` | default | 416, 4, 1199 | 417, 4, 1199 | 12.96, 12.96 | 0.9194, 0.9194 | 1.000, 1.000 | 7.8e-08 | equal | none |
+| `logic_1k_rc` | replay | 416, 4, 1199 | 417, 4, 1199 | 13.02, 12.96 | 0.9199, 0.9194 | 1.004, 1.001 | 0.081 | equal | none |
+| `logic_1k_t50` | default | 341, 16, 1036 | 342, 16, 1036 | 32.64, 32.64 | 1.479, 1.479 | 1.000, 1.000 | 1.2e-05 | equal | none |
+| `logic_1k_t50` | replay | 341, 16, 1034 | 342, 16, 1036 | 32.62, 32.64 | 1.487, 1.479 | 0.999, 1.006 | 31 | equal | none |
+| `mesh_600` | default | 119, 0, 269 | 120, 0, 269 | 5.125, 5.125 | 0.7957, 0.7957 | 1.000, 1.000 | 0.00017 | equal | none |
+| `mesh_600` | replay | 119, 0, 269 | 120, 0, 269 | 5.175, 5.125 | 0.7953, 0.7957 | 1.010, 0.999 | 0.13 | equal | none |
+| `ring_1k` | default | 213, 0, 507 | 214, 0, 507 | 10.75, 10.75 | 0.7779, 0.7779 | 1.000, 1.000 | 1.3e-07 | equal | none |
+| `ring_1k` | replay | 213, 0, 507 | 214, 0, 507 | 10.81, 10.75 | 0.6893, 0.7779 | 1.005, 0.886 | 2.5 | equal | none |
+| `sampler_1k` | default | 258, 0, 662 | 259, 0, 662 | 34.6, 34.6 | 1.983, 1.983 | 1.000, 1.000 | 2.9e-09 | equal | none |
+| `sampler_1k` | replay | 258, 0, 662 | 259, 0, 662 | 34.61, 34.6 | 1.984, 1.983 | 1.000, 1.001 | 0.051 | equal | none |
+| `sampler_1k_t50` | default | 125, 2, 371 | 126, 2, 371 | 23.52, 23.52 | 2.064, 2.064 | 1.000, 1.000 | 4.2e-09 | equal | none |
+| `sampler_1k_t50` | replay | 125, 2, 371 | 126, 2, 371 | 23.52, 23.52 | 2.063, 2.064 | 1.000, 1.000 | 0.23 | equal | none |
+| `sram_1k` | default | 141, 3, 346 | 142, 3, 346 | 57.08, 57.08 | 3.136, 3.136 | 1.000, 1.000 | 6.3e-09 | equal | none |
+| `sram_1k` | replay | 141, 3, 346 | 142, 3, 346 | 57.09, 57.08 | 3.138, 3.136 | 1.000, 1.001 | 0.11 | equal | none |
+| `tran_chain_1k` | default | 231, 0, 589 | 232, 0, 589 | 2.663, 2.663 | 0.1195, 0.1195 | 1.000, 1.000 | 9.4e-08 | equal | none |
+| `tran_chain_1k` | replay | 231, 0, 589 | 232, 0, 589 | 2.579, 2.663 | 0.1205, 0.1195 | 0.968, 1.008 | 1.1 | equal | none |
+| `tran_post_2k` | default | 231, 0, 476 | 232, 0, 476 | 3.237e-10, 1.428e-10 | 1.72e-10, 4.012e-11 | 2.267, 4.287 | 2.6e-10 | equal | none |
+| `tran_post_2k` | replay | 231, 0, 476 | 232, 0, 476 | 3.26e-10, 1.428e-10 | 1.71e-10, 4.012e-11 | 2.283, 4.262 | 2.6e-10 | equal | none |
+Every configuration of ngspice, transient, median ms (one run where marked *):
+| Case | stock Sparse 1.3 serial 1 | stock KLU serial 1 | stock Sparse 1.3 serial 2 | stock Sparse 1.3 OpenMP 2 | stock KLU serial 2 | stock KLU OpenMP 2 |
+|---|---|---|---|---|---|---|
+| `logic_1k` | 1,203 | 991 | 1,203 | 887.3 | 992.2 | 683.7 |
+| `logic_1k_rc` | 1,294 | 1,095 | 1,294 | 970.3 | 1,096 | 777.9 |
+| `logic_1k_t50` | 1,055 | 868.5 | 1,050 | 772.3 | 868.5 | 598.5 |
+| `mesh_600` | 4,186* | 601.1 | - | - | 602.3 | 564.6 |
+| `ring_1k` | 349.3 | 344.5 | 349.4 | 236.8 | 344.1 | 234.4 |
+| `sampler_1k` | 483.5 | 473.7 | 484.4 | 329.3 | 474.3 | 322.2 |
+| `sampler_1k_t50` | 268.5 | 263.3 | 269.1 | 182.2 | 262.7 | 179 |
+| `sram_1k` | 276.4 | 267.7 | 276.6 | 192 | 267.7 | 183.7 |
+| `tran_chain_1k` | 395 | 394 | 394.5 | 265.4 | 394.1 | 267.8 |
+| `tran_post_2k` | 1,104 | 1,131 | 1,104 | 871.5 | 1,134 | 905.3 |
+=== exit 0
+--- job 3: success
+=== command: bash ../vs-ngspice/runner.sh fastest runs=2 slow=2 digital_pll_use caravel_clocking_use
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+ng: setup.sh's, CFLAGS unset: ngspice's own -O2
+ng-omp: CFLAGS = -O2 -s -Wall -Wextra -Wmissing-prototypes -Wstrict-prototypes -Wnested-externs -Wold-style-definition -Wredundant-decls -Wconversion -Wno-unused-but-set-variable -fopenmp
+digital_pll_use, transient, 1 core(s): core, default, 5,273 (5,244 to 5,302), ngspice stock KLU serial 4.022e+04 (4.017e+04 to 4.028e+04) ms, gain 7.63
+digital_pll_use, transient, 1 core(s): core, replay, 3,845 (3,836 to 3,855), ngspice stock KLU serial 4.022e+04 (4.017e+04 to 4.028e+04) ms, gain 10.5
+digital_pll_use, transient, 2 core(s): core, default, 3,541 (3,533 to 3,550), ngspice stock KLU OpenMP 3.37e+04 (3.364e+04 to 3.376e+04) ms, gain 9.52
+digital_pll_use, transient, 2 core(s): core, replay, 2,365 (2,361 to 2,369), ngspice stock KLU OpenMP 3.37e+04 (3.364e+04 to 3.376e+04) ms, gain 14.2
+digital_pll_use, whole, 1 core(s): core, default, 5,324 (5,300 to 5,348), ngspice stock KLU serial 4.029e+04 (4.023e+04 to 4.035e+04) ms, gain 7.57
+digital_pll_use, whole, 1 core(s): core, replay, 3,892 (3,857 to 3,927), ngspice stock KLU serial 4.029e+04 (4.023e+04 to 4.035e+04) ms, gain 10.4
+digital_pll_use, whole, 2 core(s): core, default, 3,587 (3,585 to 3,590), ngspice stock KLU OpenMP 3.376e+04 (3.37e+04 to 3.383e+04) ms, gain 9.41
+digital_pll_use, whole, 2 core(s): core, replay, 2,443 (2,440 to 2,445), ngspice stock KLU OpenMP 3.376e+04 (3.37e+04 to 3.383e+04) ms, gain 13.8
+caravel_clocking_use, transient, 1 core(s): core, default, 7,379 (7,365 to 7,393), ngspice stock KLU serial 5.147e+04 (5.111e+04 to 5.182e+04) ms, gain 6.97
+caravel_clocking_use, transient, 1 core(s): core, replay, 5,266 (5,260 to 5,272), ngspice stock KLU serial 5.147e+04 (5.111e+04 to 5.182e+04) ms, gain 9.77
+caravel_clocking_use, transient, 2 core(s): core, default, 4,973 (4,962 to 4,985), ngspice stock KLU OpenMP 4.138e+04 (4.091e+04 to 4.184e+04) ms, gain 8.32
+caravel_clocking_use, transient, 2 core(s): core, replay, 3,439 (3,422 to 3,456), ngspice stock KLU OpenMP 4.138e+04 (4.091e+04 to 4.184e+04) ms, gain 12
+caravel_clocking_use, whole, 1 core(s): core, default, 7,378 (7,367 to 7,388), ngspice stock KLU serial 5.154e+04 (5.119e+04 to 5.189e+04) ms, gain 6.99
+caravel_clocking_use, whole, 1 core(s): core, replay, 5,342 (5,318 to 5,367), ngspice stock KLU serial 5.154e+04 (5.119e+04 to 5.189e+04) ms, gain 9.65
+caravel_clocking_use, whole, 2 core(s): core, default, 5,032 (5,030 to 5,034), ngspice stock KLU OpenMP 4.145e+04 (4.098e+04 to 4.192e+04) ms, gain 8.24
+caravel_clocking_use, whole, 2 core(s): core, replay, 3,535 (3,527 to 3,543), ngspice stock KLU OpenMP 4.145e+04 (4.098e+04 to 4.192e+04) ms, gain 11.7
+**AMD EPYC 7763 64-Core Processor**, 2 real cores, a shared machine; ms, median (least to most).
+Transient analysis:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `caravel_clocking_use` | 4,624 | 1 | default | 7,379 (7,365 to 7,393) | stock KLU serial | 5.147e+04 (5.111e+04 to 5.182e+04) | **6.97** |
+| `caravel_clocking_use` | 4,624 | 1 | replay | 5,266 (5,260 to 5,272) | stock KLU serial | 5.147e+04 (5.111e+04 to 5.182e+04) | **9.77** |
+| `caravel_clocking_use` | 4,624 | 2 | default | 4,973 (4,962 to 4,985) | stock KLU OpenMP | 4.138e+04 (4.091e+04 to 4.184e+04) | **8.32** |
+| `caravel_clocking_use` | 4,624 | 2 | replay | 3,439 (3,422 to 3,456) | stock KLU OpenMP | 4.138e+04 (4.091e+04 to 4.184e+04) | **12** |
+| `digital_pll_use` | 4,343 | 1 | default | 5,273 (5,244 to 5,302) | stock KLU serial | 4.022e+04 (4.017e+04 to 4.028e+04) | **7.63** |
+| `digital_pll_use` | 4,343 | 1 | replay | 3,845 (3,836 to 3,855) | stock KLU serial | 4.022e+04 (4.017e+04 to 4.028e+04) | **10.5** |
+| `digital_pll_use` | 4,343 | 2 | default | 3,541 (3,533 to 3,550) | stock KLU OpenMP | 3.37e+04 (3.364e+04 to 3.376e+04) | **9.52** |
+| `digital_pll_use` | 4,343 | 2 | replay | 2,365 (2,361 to 2,369) | stock KLU OpenMP | 3.37e+04 (3.364e+04 to 3.376e+04) | **14.2** |
+Whole run: set-up, operating point and transient:
+| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |
+|---|---|---|---|---|---|---|---|
+| `caravel_clocking_use` | 4,624 | 1 | default | 7,378 (7,367 to 7,388) | stock KLU serial | 5.154e+04 (5.119e+04 to 5.189e+04) | **6.99** |
+| `caravel_clocking_use` | 4,624 | 1 | replay | 5,342 (5,318 to 5,367) | stock KLU serial | 5.154e+04 (5.119e+04 to 5.189e+04) | **9.65** |
+| `caravel_clocking_use` | 4,624 | 2 | default | 5,032 (5,030 to 5,034) | stock KLU OpenMP | 4.145e+04 (4.098e+04 to 4.192e+04) | **8.24** |
+| `caravel_clocking_use` | 4,624 | 2 | replay | 3,535 (3,527 to 3,543) | stock KLU OpenMP | 4.145e+04 (4.098e+04 to 4.192e+04) | **11.7** |
+| `digital_pll_use` | 4,343 | 1 | default | 5,324 (5,300 to 5,348) | stock KLU serial | 4.029e+04 (4.023e+04 to 4.035e+04) | **7.57** |
+| `digital_pll_use` | 4,343 | 1 | replay | 3,892 (3,857 to 3,927) | stock KLU serial | 4.029e+04 (4.023e+04 to 4.035e+04) | **10.4** |
+| `digital_pll_use` | 4,343 | 2 | default | 3,587 (3,585 to 3,590) | stock KLU OpenMP | 3.376e+04 (3.37e+04 to 3.383e+04) | **9.41** |
+| `digital_pll_use` | 4,343 | 2 | replay | 2,443 (2,440 to 2,445) | stock KLU OpenMP | 3.376e+04 (3.37e+04 to 3.383e+04) | **13.8** |
+Accuracy, both at their defaults:
+| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |
+|---|---|---|---|---|---|---|---|---|---|
+| `caravel_clocking_use` | default | 1397, 0, 3963 | 1402, 0, 3971 | no fine table | no fine table | no fine table | other points | equal | none |
+| `caravel_clocking_use` | replay | 1397, 0, 3965 | 1402, 0, 3971 | no fine table | no fine table | no fine table | other points | equal | none |
+| `digital_pll_use` | default | 1013, 0, 3070 | 1018, 0, 3000 | no fine table | no fine table | no fine table | other points | equal | none |
+| `digital_pll_use` | replay | 1013, 0, 3069 | 1018, 0, 3000 | no fine table | no fine table | no fine table | other points | equal | none |
+Every configuration of ngspice, transient, median ms (one run where marked *):
+| Case | stock KLU serial 1 | stock KLU serial 2 | stock KLU OpenMP 2 |
+|---|---|---|---|
+| `caravel_clocking_use` | 5.147e+04 | 5.126e+04 | 4.138e+04 |
+| `digital_pll_use` | 4.022e+04 | 4.09e+04 | 3.37e+04 |
+=== exit 0

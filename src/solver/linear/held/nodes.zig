@@ -22,10 +22,9 @@ const crews = @import("crew.zig");
 const Crew = crews.Crew;
 const Worker = crews.Worker;
 const Shares = crews.Shares;
-const Sweeps = @import("thinned.zig").Sweeps;
+const Lists = @import("sweeps.zig").Lists;
+const Sweeps = @import("sweeps.zig").Sweeps;
 const Rows = @import("rows.zig").Rows;
-const Columns = @import("sides.zig").Columns;
-const Sides = @import("sides.zig").Sides;
 const Structure = @import("structure.zig").Structure;
 const Tree = @import("tree.zig").Tree;
 
@@ -39,17 +38,14 @@ const cut_carried = 1e-4;
 
 /// One node's columns, and which of them and of those under it the nodes above still need.
 const Piece = struct {
-    columns: Rows = .{},
-    /// The thinned inverse of a node's own triangle, by columns of places in it, its sign turned; of a part none.
-    inverse: Rows = .{},
+    lists: Lists = .{},
     /// The columns of the node and under it that still meet a row above it, in the order they came to.
     waiting: std.ArrayList(u32) = .empty,
     products: u64 = 0,
     state: enum { none, made, no_pivot, out_of_memory } = .none,
 
     fn deinit(piece: *Piece, gpa: Allocator) void {
-        piece.columns.deinit(gpa);
-        piece.inverse.deinit(gpa);
+        piece.lists.deinit(gpa);
         piece.waiting.deinit(gpa);
         piece.* = undefined;
     }
@@ -64,11 +60,6 @@ const Making = struct {
     pieces: []Piece,
     queue: *const Queue,
     shares: *const Shares,
-    /// Per node: where its columns lie, once it is made.
-    columns: []const Columns,
-    sides: []Sides,
-    /// Per set: whether its sides are there.
-    laid: []bool,
     inverse: []f32,
     crew: *Crew,
     last: Worker = undefined,
@@ -98,13 +89,6 @@ const Working = struct {
                 making.pieces[node].state = .out_of_memory;
             };
         }
-        const last = &making.pieces[set.nodes[set.nodes.len - 1]];
-        if (last.state != .made) return;
-        making.sides[index] = Sides.init(making.gpa, making.structure.n, &making.structure.tree, set, making.columns) catch {
-            last.state = .out_of_memory;
-            return;
-        };
-        making.laid[index] = true;
     }
 };
 
@@ -168,31 +152,25 @@ const Scratch = struct {
 /// diagonal `values`, one a slot of the pattern, holds at `structure`'s
 /// slots; null where a pivot is not positive. Left-looking, by columns: an
 /// entry of L under `cut` is left out as soon as its column is made. Made by
-/// `crew.size` workers of `pool`, each a unit of the tree, for as many.
-/// Caller owns the result and must `deinit` it. Errors: `OutOfMemory`.
+/// `crew.size` workers of `pool`, each a unit of the tree, and not laid out yet.
+/// Caller owns the result and must `deinit` it with `gpa`. Errors: `OutOfMemory`.
 pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f64, pool: *exec.Pool, crew: *Crew) Allocator.Error!?Sweeps {
     const n = structure.n;
     assert(values.len == structure.slot_count);
     var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const memory = arena.allocator();
-    const shares: Shares = try .init(memory, &structure.tree, crew.size);
-    const inverse = try memory.alloc(f32, n);
-    const sides = try memory.alloc(Sides, shares.sets.len);
+    defer arena.deinit();
+    const shares: Shares = try .init(arena.allocator(), &structure.tree, crew.size);
+    const inverse = try gpa.alloc(f32, n);
+    errdefer gpa.free(inverse);
+    const lists = try gpa.alloc(Lists, structure.tree.nodes.len);
+    errdefer gpa.free(lists);
     var queue: Queue = try .init(gpa, n);
     defer queue.deinit(gpa);
-    const laid = try gpa.alloc(bool, sides.len);
-    defer gpa.free(laid);
-    @memset(laid, false);
-    errdefer for (sides, laid) |*own, there| if (there) own.deinit();
     const pieces = try gpa.alloc(Piece, structure.tree.nodes.len);
     defer gpa.free(pieces);
     @memset(pieces, .{});
     defer for (pieces) |*piece| piece.deinit(gpa);
-    const columns = try gpa.alloc(Columns, pieces.len);
-    defer gpa.free(columns);
-    for (columns, pieces) |*own, *piece| own.* = .{ .own = &piece.columns, .inverse = &piece.inverse };
-    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .queue = &queue, .shares = &shares, .columns = columns, .sides = sides, .laid = laid, .inverse = inverse, .crew = crew };
+    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .queue = &queue, .shares = &shares, .inverse = inverse, .crew = crew };
     if (crew.size == 1) making.work(0, 0) else pool.run(crew.size, &making, Making.work);
     crew.end(&making.last);
     var entries: usize = 0;
@@ -202,15 +180,18 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
         if (piece.state == .out_of_memory) return error.OutOfMemory;
         good = good and piece.state == .made;
         products += piece.products;
-        entries += 2 * piece.columns.others.items.len;
+        entries += 2 * piece.lists.own.others.items.len;
     }
     if (!good) {
-        for (sides, laid) |*own, there| if (there) own.deinit();
-        arena.deinit();
+        gpa.free(inverse);
+        gpa.free(lists);
         return null;
     }
-    // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = @intCast(entries), .products = products };
+    for (lists, pieces) |*kept, *piece| {
+        kept.* = piece.lists;
+        piece.lists = .{};
+    }
+    return .{ .inverse = inverse, .lists = lists, .entries = @intCast(entries), .products = products };
 }
 
 /// The same factor's columns of L, on a structure that is one part: what a
@@ -227,7 +208,7 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
     var queue: Queue = try .init(gpa, structure.n);
     defer queue.deinit(gpa);
     try make(gpa, &scratch, &queue, structure, values, cut, &pieces, inverse, 0);
-    if (pieces[0].state == .made) return pieces[0].columns;
+    if (pieces[0].state == .made) return pieces[0].lists.own;
     pieces[0].deinit(gpa);
     return null;
 }
@@ -246,8 +227,8 @@ fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *cons
         if (pieces[child].state != .made) return;
         for (pieces[child].waiting.items) |k| try wait(gpa, queue, tree, pieces, node, k, queue.at[k]);
     };
-    piece.columns = try .init(gpa, hi - lo, 2 * @as(usize, structure.lower_starts[hi] - structure.lower_starts[lo]));
-    const columns = &piece.columns;
+    piece.lists.own = try .init(gpa, hi - lo, 2 * @as(usize, structure.lower_starts[hi] - structure.lower_starts[lo]));
+    const columns = &piece.lists.own;
     for (lo..hi) |step| {
         const j: u32 = @intCast(step);
         scratch.touched.clearRetainingCapacity();
@@ -259,7 +240,7 @@ fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *cons
         while (k != none) {
             const after = queue.next[k];
             const from = queue.at[k];
-            const list = &pieces[tree.node_of[k]].columns;
+            const list = &pieces[tree.node_of[k]].lists.own;
             const end = list.starts.items[k - tree.nodes[tree.node_of[k]].rows.from + 1];
             const scaled = @as(f64, list.values.items[from]) * queue.pivots[k];
             pivot -= scaled * list.values.items[from];
@@ -298,8 +279,8 @@ fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *cons
 /// column is nearly nothing, and carrying it on was most of the making.
 fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void {
     const m = hi - lo;
-    const columns = &piece.columns;
-    piece.inverse = try .init(gpa, m, columns.others.items.len);
+    const columns = &piece.lists.own;
+    piece.lists.inverse = try .init(gpa, m, columns.others.items.len);
     const x = try gpa.alloc(f64, m);
     defer gpa.free(x);
     for (0..m) |j| {
@@ -316,8 +297,8 @@ fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void 
             }
             piece.products += end - from;
         }
-        for (x[j + 1 ..], j + 1..) |value, k| if (@abs(value) >= cut_inverse) try piece.inverse.add(gpa, @intCast(k), -value);
-        piece.inverse.end();
+        for (x[j + 1 ..], j + 1..) |value, k| if (@abs(value) >= cut_inverse) try piece.lists.inverse.add(gpa, @intCast(k), -value);
+        piece.lists.inverse.end();
     }
 }
 
@@ -325,7 +306,7 @@ fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void 
 /// the next row it meets: in that row's list where it is one of `node`'s, else with the node.
 fn wait(gpa: Allocator, queue: *const Queue, tree: *const Tree, pieces: []Piece, node: u32, k: u32, from: u32) Allocator.Error!void {
     const own = tree.node_of[k];
-    const list = &pieces[own].columns;
+    const list = &pieces[own].lists.own;
     if (from == list.starts.items[k - tree.nodes[own].rows.from + 1]) return;
     queue.at[k] = from;
     const row = list.others.items[from];

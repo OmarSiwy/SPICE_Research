@@ -28,6 +28,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
+//! - `pub fn canReplay(batch: Batch) bool`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
@@ -40,9 +41,10 @@ const device = @import("device");
 const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
+const Shape = @import("kept_shape.zig").Shape;
 const budget = solver.nonlinear.budget;
 const blocks = @import("blocks.zig");
-const Shape = blocks.Shape;
+const turned = @import("turned.zig").turned;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -67,7 +69,7 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
-    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`.
+    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
     /// Per worker, the elements of its block to evaluate, ascending, whole
@@ -78,8 +80,8 @@ pub const Kept = struct {
     scratch: []align(64) f64,
     pointers: [][*]f64,
     columns_max: usize,
-    /// Elements evaluated since the planes were made.
-    evaluations: u64 = 0,
+    /// Per lane, the elements evaluated since its number was last set to zero.
+    evaluations: []u64,
 
     /// Allocates the planes for `circuit` at `lane_count` lanes, no element
     /// evaluated yet. Caller owns them and must `deinit` them with `gpa`.
@@ -88,7 +90,6 @@ pub const Kept = struct {
         assert(worker_count >= 1);
         var kept: Kept = undefined;
         kept.rule = null;
-        kept.evaluations = 0;
         kept.first = try gpa.alloc(u32, circuit.batches.len);
         errdefer gpa.free(kept.first);
         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
@@ -98,7 +99,7 @@ pub const Kept = struct {
         kept.columns_max = 0;
         for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
             first.* = none;
-            shape.* = shapeOf(batch) orelse continue;
+            shape.* = Shape.of(batch) orelse continue;
             first.* = count;
             const elements = batch.instance_count * lane_count;
             count += elements;
@@ -112,8 +113,11 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
-        kept.found = try gpa.alloc(u32, block_count);
+        kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
+        kept.evaluations = try gpa.alloc(u64, lane_count);
+        errdefer gpa.free(kept.evaluations);
+        @memset(kept.evaluations, 0);
         kept.blocks = try gpa.alloc(Block, block_count);
         errdefer gpa.free(kept.blocks);
         var next: usize = 0;
@@ -144,7 +148,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -242,7 +246,11 @@ const Pass = struct {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
-        pass.kept.found[index] = task.linearize(reads, at.from, at.end, worker);
+        const count = task.linearize(reads, at.from, at.end, worker);
+        const lanes = pass.stage.lane_count;
+        const found = pass.kept.found[index * lanes ..][0..lanes];
+        @memset(found, 0);
+        if (lanes == 1) found[0] = count else for (pass.kept.awake[block_len * worker ..][0..count]) |element| found[element % lanes] += 1;
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -572,9 +580,16 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     // Not told, the blocks of those evaluated are behind.
     if (told) @memcpy(stage.block_weights, stage.expected_weights) else @memset(stage.block_weights, std.math.nan(f64));
     var count: u64 = 0;
-    for (kept.found) |found| count += found;
-    kept.evaluations += count;
+    for (kept.found, 0..) |found, at| {
+        kept.evaluations[at % kept.evaluations.len] += found;
+        count += found;
+    }
     return count;
+}
+
+/// Whether replay takes `batch`; one of another model, or with nodes of its own, is evaluated whole.
+pub fn canReplay(batch: Batch) bool {
+    return Shape.of(batch) != null;
 }
 
 /// Moves the staged charges of every batch that replays to the point `step`
@@ -588,53 +603,6 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
 }
 
 // ---- private ----
-
-/// The shape of `batch`, or null where the rule was not judged for its model.
-fn shapeOf(batch: Batch) ?Shape {
-    const kind = device.kindOf(batch);
-    if (device.handWrittenOf(kind) != null) return null;
-    const record = device.layoutOf(kind);
-    if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-    if (!record.limits or record.state_count != 0) return null;
-    return Shape.of(batch);
-}
-
-/// The rows of `from` as columns: number `i` of vector `j` is number `j` of vector `i`.
-inline fn turned(comptime count: usize, comptime length: usize, from: [count]@Vector(length, f32)) [length]@Vector(count, f32) {
-    if (count == 8 and length == 8) {
-        // Three rounds of interleaving the first half with the second, as a deck is shuffled, give the transpose.
-        const low = comptime interleaving(0);
-        const high = comptime interleaving(4);
-        var now = from;
-        inline for (0..3) |_| {
-            var next: [8]@Vector(8, f32) = undefined;
-            inline for (0..4) |i| {
-                next[2 * i] = @shuffle(f32, now[i], now[i + 4], low);
-                next[2 * i + 1] = @shuffle(f32, now[i], now[i + 4], high);
-            }
-            now = next;
-        }
-        return now;
-    }
-    var out: [length][count]f32 = undefined;
-    inline for (0..count) |i| {
-        const numbers: [length]f32 = from[i];
-        inline for (0..length) |j| out[j][i] = numbers[j];
-    }
-    var vectors: [length]@Vector(count, f32) = undefined;
-    inline for (&vectors, out) |*vector, numbers| vector.* = numbers;
-    return vectors;
-}
-
-/// The shuffle that takes `first`, `first + 1`, .. of two vectors in turn.
-fn interleaving(comptime first: i32) @Vector(8, i32) {
-    var mask: [8]i32 = undefined;
-    for (0..4) |i| {
-        mask[2 * i] = first + @as(i32, @intCast(i));
-        mask[2 * i + 1] = ~(first + @as(i32, @intCast(i)));
-    }
-    return mask;
-}
 
 inline fn narrowed(comptime W: usize, values: core.lanes.Lanes(f64, W).V) @Vector(W, f32) {
     const single: core.lanes.Lanes(f32, W).V = @floatCast(values);
@@ -655,23 +623,4 @@ inline fn scatter(comptime F: type, column: []f64, elements: *const [F.width]u32
 comptime {
     assert(@sizeOf(Shown) == 96);
     assert(pack % 8 == 0 and block_len % pack == 0);
-}
-
-// ---- tests ----
-
-test turned {
-    // Oracle: the definition, number by number, at every width a pack has.
-    inline for (.{ 1, 2, 4, 8 }) |count| {
-        var from: [count]@Vector(8, f32) = undefined;
-        for (&from, 0..) |*vector, i| {
-            var numbers: [8]f32 = undefined;
-            for (&numbers, 0..) |*number, j| number.* = @floatFromInt(10 * i + j);
-            vector.* = numbers;
-        }
-        const columns = turned(count, 8, from);
-        for (columns, 0..) |column, j| for (@as([count]f32, column), 0..) |number, i| {
-            try std.testing.expectEqual(@as(f32, @floatFromInt(10 * i + j)), number);
-        };
-        try std.testing.expectEqual(from, turned(8, count, columns));
-    }
 }

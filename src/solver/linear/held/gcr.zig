@@ -34,7 +34,7 @@
 //! - `pub const System = struct`: one lane's system as the caller holds it.
 //! - `pub fn Space(comptime T: type) type`: the vectors of one lane's solves.
 //!     - `pub fn init(gpa: Allocator, structure: *const Structure) Allocator.Error!Self`, `pub fn deinit(space: *Self, gpa: Allocator) void`
-//!     - `pub fn solve(space: *Self, gpa: Allocator, pool: *exec.Pool, crew: *Crew, structure: *const Structure, sweeps: *const Sweeps, asked: Asked) Allocator.Error!Ending`
+//!     - `pub fn solve(space: *Self, gpa: Allocator, pool: *exec.Pool, crew: *Crew, structure: *const Structure, sweeps: *const Layout, asked: Asked) Allocator.Error!Ending`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -46,7 +46,7 @@ const Crew = crews.Crew;
 const Worker = crews.Worker;
 const Span = @import("tree.zig").Span;
 const Structure = @import("structure.zig").Structure;
-const Sweeps = @import("thinned.zig").Sweeps;
+const Layout = @import("sweeps.zig").Layout;
 
 /// The most directions one factor is given.
 pub const directions_max = 100;
@@ -199,7 +199,7 @@ pub fn Space(comptime T: type) type {
         /// One run of directions behind `sweeps`, by as many workers of
         /// `pool` as `crew` was told. Allocates a direction the lane's solves
         /// never had before. Errors: `OutOfMemory`. Asserts the limit.
-        pub fn solve(space: *Self, gpa: Allocator, pool: *exec.Pool, crew: *Crew, structure: *const Structure, sweeps: *const Sweeps, asked: Asked) Allocator.Error!Ending {
+        pub fn solve(space: *Self, gpa: Allocator, pool: *exec.Pool, crew: *Crew, structure: *const Structure, sweeps: *const Layout, asked: Asked) Allocator.Error!Ending {
             assert(asked.limit >= 1 and asked.limit <= directions_max);
             assert(asked.system.rhs.len == space.n * asked.system.lanes and asked.system.iterate_at.len == space.n);
             if (!asked.resumed) space.reach = 1;
@@ -245,7 +245,7 @@ pub fn Space(comptime T: type) type {
             space: *Self,
             gpa: Allocator,
             structure: *const Structure,
-            sweeps: *const Sweeps,
+            sweeps: *const Layout,
             asked: Asked,
             crew: *Crew,
             reach_before: f64,

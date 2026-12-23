@@ -164,13 +164,13 @@ const Lane = struct {
         return .{ .space = try .init(gpa, structure), .crew = crew, .exact_rhs = exact_rhs };
     }
 
-    /// A run of directions behind the factor in use, by a worker for each
-    /// unit its sweeps were cut into, or by fewer where the pool has fewer.
+    /// A run of directions behind the factor in use, by as many workers as
+    /// the solve's own pool and the matrix say, whoever made the factor.
     fn run(lane: *Lane, comptime T: type, space: *gcr.Space(T), solving: *const Solving, asked: gcr.Asked) Allocator.Error!gcr.Ending {
-        const sweeps = lane.shelf.sweeps();
-        const alone = asked.system.lanes > 1 or !(solving.pool.awake() or solving.symbolic.options.crew != null);
-        lane.crew.begin(solving.pool, if (alone) 1 else @min(sweeps.shares.units, solving.pool.workerCount()));
-        return space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, sweeps, asked);
+        const size = if (asked.system.lanes > 1) 1 else crewSize(solving.symbolic, solving.pool);
+        const layout = try lane.shelf.sweeps().layoutFor(solving.gpa, solving.symbolic.structure, solving.pool, size);
+        lane.crew.begin(solving.pool, @min(size, layout.shares.units));
+        return space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, layout, asked);
     }
 
     /// Adds the last run of directions to what the lane counts and learns.
@@ -221,7 +221,11 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
         products += try lane.shelf.choose(gpa, symbolic.structure, symbolic.options, symbolic.price, values, index, weight, .{ .pool = pool, .crew = &lane.crew });
         lane.totals.held_factors += lane.shelf.count().held - made.held;
         lane.totals.own_factors += lane.shelf.count().own - made.own;
-        if (lane.shelf.using != .exact) continue;
+        if (lane.shelf.using != .exact) {
+            // Laid out here, so that a solve's time is the solve's.
+            _ = try lane.shelf.sweeps().layoutFor(gpa, symbolic.structure, pool, lane.crew.size);
+            continue;
+        }
         products += try refactor(symbolic, numeric, index, gpa, pool, width);
         lane.totals.chosen_exact += 1;
     }
@@ -366,6 +370,7 @@ test {
     _ = @import("heap.zig");
     _ = @import("rows.zig");
     _ = @import("sides.zig");
+    _ = @import("sweeps.zig");
     _ = @import("thinned.zig");
     _ = tree;
     _ = @import("crew.zig");
