@@ -345,6 +345,7 @@ test cutAt {
             try std.testing.expect(share <= whole / active + 49);
         }
 }
+}
 
 /// A random pull map of `count` segments of up to eighteen terms, one of `long`, over `cells` cells.
 fn drawnMap(memory: std.mem.Allocator, random: std.Random, count: u32, cells: u32, long: u32) !PullMap {
