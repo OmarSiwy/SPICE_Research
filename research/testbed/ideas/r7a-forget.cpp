@@ -1,20 +1,21 @@
 // idea: r7a-forget
 // name: How soon a circuit forgets the state it was started from
 // changes: nothing of ngspice's run; beside it, from three cuts, second runs on the same grid from a poor state: `bits`, every
-//          node at its nearer rail; `late`, the state of `back` steps before. Charge currents start at zero, the first step is
+//          node at its nearer rail; `late`, the state of `back` steps before. Charge currents start at zero, the first steps are
 //          backward Euler. Printed: the distance to the first run, step by step
 // class: a measurement
 // bench: tran
 // hooks: transient
 // term: steps
-// options: back=5
+// options: back=5, damped=10: so many first steps by backward Euler; with one, the trapezoid carries the jump of the start
+//          through every stiff node, in turn above and below, until a corner stops it (seen in the first run, void)
 // kill: research/round7/a/LINES.md, A
 #include "../engine/run.hpp"
 #include <algorithm>
 #include <cmath>
 
 IDEA(forget, "r7a-forget") {
-    const int back = run.option("back", 5);
+    const int back = run.option("back", 5), damped = run.option("damped", 10);
     run.hooks.transient.replace(idea, [=](Run& run) {
         const Vec start = run.history.front().x;
         Run first;
@@ -25,7 +26,7 @@ IDEA(forget, "r7a-forget") {
         const std::vector<Point>& grid = first.published;
         const int steps = grid.size(), nodes = run.circuit.nodes;
         double high = 0;
-        for (const Point& p : grid) for (double v : p.x) high = std::max(high, v);
+        for (size_t s = 0; s < run.circuit.sources.size(); s++) if (run.circuit.sources[s].is_dc) high = std::max(high, run.source_at(s, 0));
         for (int quarter = 1; quarter < 4; quarter++) for (int kind = 0; kind < 2; kind++) {
             const int cut = steps * quarter / 4;
             Vec x = kind ? grid[std::max(0, cut - back)].x : grid[cut].x;
@@ -39,7 +40,7 @@ IDEA(forget, "r7a-forget") {
             second.hooks.propose.replace(idea, [&](Run& r, Clock& c) {
                 const int i = next(c.time);
                 c.next_step = (i < steps ? grid[i].time : grid.back().time) - begin - c.time;
-                return Step{c.next_step, r.published.size() < 2 ? 1 : grid[std::min(i, steps - 1)].order, 1, Limit::cap};
+                return Step{c.next_step, r.published.size() < (size_t)damped ? 1 : grid[std::min(i, steps - 1)].order, 1, Limit::cap};
             });
             second.hooks.judge.replace(idea, [](Run&, Clock& c, const Step& step, const Bound&) { c.time += step.h; c.first = false; return true; });
             second.circuit.analysis.end = grid.back().time - begin;

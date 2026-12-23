@@ -14,3 +14,5 @@ Price, from A's measured parts: evaluation by count; assembly, bound, test and p
 Dead if the price is over 0.7 of A's loop on `digital_pll_use`.
 
 **Changed before the runs that count, 23 December.** `clocks.py` was tried at home on ngspice's own points of `digital_pll` (the old deck), `logic_10k` and `sram_10k`: those points carry what Newton's test leaves, up to 1.2 mV, so a stretch may fail by noise and not by the waveform. The runs that count read the points with ce-publish (Newton's error under some uV), on the same grid. The line stands.
+
+**A's first run is void, 23 December.** Two faults of ours: the upper rail was read from the highest overshoot, 60 mV over the supply, and one step of backward Euler left the start's jump ringing in every stiff node until the next corner (all nodes off by over 1 mV for 45 steps, then all well at once). Repeated with the supply's own voltage and ten damped steps; the line stands.
