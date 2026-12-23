@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, whole_matrix=1 (a thinned L U of the matrix itself where steps are long; 0: never), renew=25, many=12, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries (a thin exact factor: whatever it adds, since its steps go by eights only where there are branches); amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
 //          More threads than parts only evaluate. The bits depend on it,
@@ -100,7 +100,7 @@ inline F8 larger(F8 a, F8 b) { return a > b ? a : b; }
 struct Choice {
     double exact_us = 0, held_us = 0, exact_timed_us = 0;
     bool held = true, open = false;
-    struct Band { double a; int tried = 0; double us = 0; bool exact = false; };      // exact without a trial: from its neighbour
+    struct Band { double a; int tried = 0; double us = 0; bool exact = false, whole = false; };      // exact without a trial: from its neighbour
     int exact_tried = 0;
     double exact_run_us = 0;
     double exact_now() const { return exact_tried >= 3 ? exact_run_us : exact_timed_us; }
@@ -203,7 +203,7 @@ struct Program {
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
         rule.length = r.end;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1); linear.renew = r.option("renew", 25); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
         lay_out(first, a);
@@ -775,12 +775,17 @@ struct Program {
             way = {choice.held, false, nullptr, seconds_now()};
             if (choice.open) {
                 way.band = &choice.band(a);
-                if (way.band->tried >= 3) way.band->exact = way.band->us > choice.exact_now();
+                // A thinned factor of the matrix itself serves some eight solves, and the first of them pays for it.
+                if (way.band->tried >= (way.band->whole ? 12 : 3)) way.band->exact = way.band->us > choice.exact_now();
                 way.held = !way.band->exact;
             }
-            if (way.held) way.made = !linear.pick(a);
+            if (way.held && linear.whole <= 0) way.made = !linear.pick(a);
         });
         if (way.held) {
+            if (linear.whole > 0) {
+                linear.prepare(a, A.data(), t);
+                team.alone(t, 0, [&] { way.made = linear.whole_on < 0 && !linear.pick(a); });
+            }
             if (way.made) {
                 linear.make(a, t);
                 team.alone(t, 0, [&] { const double now = seconds_now(); held_factor_s += now - way.from; way.from = now; });
@@ -795,13 +800,14 @@ struct Program {
                     if (!way.band) return;
                     Choice::Band& band = *way.band;
                     const double us = 1e6 * (seconds_now() - way.from);
-                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, 10) : us;
+                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, band.whole ? 24 : 10) : us;
                     band.tried++;
+                    band.whole |= linear.whole_on >= 0;
                     choice.by_held++;
                 });
             } else { team.wait(t); if (t == 0) way.held = false; team.wait(t); }
             if (way.held) { my_unknowns(t, [&](int lo, int hi) { for (int k = lo; k < hi; k++) y[k] = linear.x[k]; }); return; }
-            if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 3; }      // never again at this length
+            if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 12; }      // never again at this length
         }
         if (thin) {
             if (t == 0) way.from = seconds_now();
@@ -1001,6 +1007,7 @@ IDEA(program, "a-timed") {
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
+        if (program.linear.whole_factors) { notes["whole_factors"] = program.linear.whole_factors; notes["whole_solves"] = program.linear.whole_solves; notes["renewed"] = program.linear.renewed; notes["dropped"] = program.linear.dropped; notes["whole_gticks"] = 1e-9 * program.linear.whole_ticks; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
         if (program.team.trace.on) {
             const char* phase[8] = {"test", "evaluate", "assemble", "held", "exact", "publish", "bound", "step"};

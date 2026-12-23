@@ -435,3 +435,5 @@ Line, against `a-timed` as it is at 796c9f40:
 2. The plain decks, the two in use, `logic_10k`, `sram_10k`: at most 1.03, and the counts unchanged where no such factor is made.
 3. With `factor=held` the waveform is the same to the bit on one thread, two and four.
 4. Accuracy as for `a-wires`: by total error where the grid moves, at most today's plus 0.5% of ngspice's own; `digital_pll@100` cannot judge. On the ordinary cases no step moves, iterations within 1% (but for what the clock's choice moves), at most 1.1 times today's share of the limit or under 0.01.
+
+Added after the first counting run, before any timing: on plain `digital_pll` the distance of 1% of the rows is 0.87 to 1.15 at its longest step, so ten such factors were made there to save 239 directions of 4,231, less than they cost. When a factor tires, what a solve cost on it, its making included, is now compared with the mean on the device-free one at that length, both in directions; if it is no less, that length keeps the device-free one from then on (`dropped`). `digital_pll`: one such factor instead of ten.
