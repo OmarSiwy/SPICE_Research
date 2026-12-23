@@ -6,11 +6,11 @@ Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logg
 
 | # | Run | Where | Cost | What it settles | Ready |
 |---|---|---|---|---|---|
-| 1 | The whole time loop of busy logic, 10,000 transistors, on real cards, twice each | 1 CPU host to compile, then H100 and A100 | $0.85, at most $2.67; allow one repeat | Is 23 to 27 ms real? Pass: at most 80 ms on the H100, at most 100 us a solve, every step as on the CPU, voltages within 0.01 mV | Yes: `modal run --detach research/campaign/card/kernel/modal_cards.py`, branch `c-card`. Compiles for a card; the launch script itself is untested |
-| 2 | The matrix method, 1 to 32 cores | 2 hosts | $5 | Does a solve on busy logic fall under 20 us? First ratio to ngspice on one machine | Yes: `research/campaign/matrix/real_cores.sh`, branch `c-matrix` |
-| 3 | The window of time steps, 16 real cores | Intel and AMD | $9 | Does it ship? The line: 1.5x on 4 of 8 busy circuits | Yes: `research/window/real_cores.sh`, branch `window` |
-| 4 | Every case against ngspice's fastest build, solver and thread count | Intel and AMD | $16 | Where we stand today, 10,000-transistor circuits included | Script written; waits for the branch `kernel-rows` |
-| 5 | Gate by gate on 16 cores | one host | not priced | Can 2.1 s on one core fall under 0.14 s? | Waits for the tuned version and its one-core time |
+| 1 | The whole time loop of busy logic, 10,000 transistors, on real cards, twice each | 1 CPU host to compile, then H100 and A100 | $0.85, at most $2.67; allow one repeat | Is the price real: 23 to 27 ms as written, 16 to 20 ms with the kept polynomial? Pass: at most 80 ms on the H100, at most 100 us a solve, every step as on the CPU, voltages within 0.01 mV | Yes: `modal run --detach research/campaign/card/kernel/modal_cards.py`, on `main`. Compiles for a card; the launch script itself is untested |
+| 2 | The matrix method, 1 to 32 cores | 2 hosts | $5 | Does a solve on busy logic fall under 20 us? First ratio to ngspice on one machine | Yes: `research/campaign/matrix/real_cores.sh`, on `main` |
+| 3 | The window of time steps, 16 real cores | Intel and AMD | $9 | Does it ship? The line: 1.5x on 4 of 8 busy circuits | Yes: `research/window/real_cores.sh`, on `main`. Best after candidate A's pieces are in the core: with a held factor solved lane after lane the model shows no gain on 16 cores |
+| 4 | Every case against ngspice's fastest build, solver and thread count | Intel and AMD | $16 | Where we stand today, 10,000-transistor circuits included | Script on `main`. Best after candidate A is in the core, so that it is paid for once |
+| 5 | Candidate A (skipping, held factor, choice of solver) on 16 cores | Intel and AMD | not priced | How far 50x is on layouts and memory with many cores | Waits until its assembly and solve gain from a second core (branch `combined`). It replaces the gate-by-gate run: A beats that method on every large circuit |
 | 6 | Smarter skipping beside the window | 2 x 16 cores | $0.60 | Is it worth having with many cores? The model says 1.0 to 1.1x | After 3 |
 | 7 | The window on 32 real cores | one host | $11 | Does a wider window pay at 10,000 transistors? | Only if 3 passes |
 
@@ -30,7 +30,8 @@ Not on the list because nobody can rent it for us today: any AMD card. Our code 
 
 | Question | Until he answers |
 |---|---|
-| Match ngspice's accuracy at full speed, or spend some speed on being clearly more accurate? | Match |
+| Match ngspice's accuracy at full speed, or spend some speed on being clearly more accurate? A tenth of the worst error costs 1.6 to 3.4 times the iterations on most small circuits | Match |
+| Which point of a time step is saved when steps are taken one at a time: ngspice's, or the better solved one? The better one removes Newton's error but the worst error stays, and on four small cases it grows by 3 to 9%, since ngspice's leftover happened to cancel part of the steps' own | ngspice's |
 | May a CPU and a card differ in the last digits, both inside the accuracy limit? | Yes. On one machine every thread count gives the same bits |
 | Stop Newton slightly early (1.1 to 1.4x less work)? It missed its line and reads close to an active patent | Off |
 | Hold one factor for a whole time step (2.4x, modelled)? The matrix method gives the same without changing Newton | Off |
