@@ -41,7 +41,7 @@ struct Sliced {
         // are on different levels. The rows left of a level, under sixteen, run alone: filling a slice up with rows of zeros is
         // slower, and so is a vector laid out level by level (campaign/matrix/sweeps.cpp). Everything is counted first and
         // written once: this is done for every factor.
-        void build(int n, int lo, int hi, const Ints& start, const Ints& index, const std::vector<float>& values, bool backwards) {
+        void build(int n, int lo, int hi, const int* start, const int* index, const float* values, bool backwards) {
             static thread_local Ints level, order, first, by_length, count;
             level.assign(n, -1);
             levels = 0;
@@ -85,6 +85,9 @@ struct Sliced {
                 }
             }
         }
+        void run_one(double* w) const {                     // the same in f64, row by row
+            for (const Slice& s : slices) for (int l = 0; l < s.rows; l++) { double sum = w[row[s.first + l]]; for (int e = 0; e < s.length; e++) sum -= value[s.at + e * s.rows + l] * w[other[s.at + e * s.rows + l]]; w[row[s.first + l]] = sum; }
+        }
         void run(float* w) const {
             for (const Slice& s : slices) {
                 const float* v = &value[s.at];
@@ -120,21 +123,21 @@ struct Sliced {
         for (int j = 0; j < n; j++) for (int p = start[j]; p < start[j + 1]; p++) { const int q = next[row[p]]++; index[q] = j; values[q] = value[p]; }
         const int parts = from.size() - 1;
         down.assign(parts, {}); up.assign(parts, {});
-        for (int k = 0; k < parts; k++) { down[k].build(n, from[k], from[k + 1], by_row, index, values, false); up[k].build(n, from[k], from[k + 1], start, row, value, true); }
+        for (int k = 0; k < parts; k++) { down[k].build(n, from[k], from[k + 1], by_row.data(), index.data(), values.data(), false); up[k].build(n, from[k], from[k + 1], start.data(), row.data(), value.data(), true); }
     }
 };
 
-// A sparse matrix in slices of sixteen rows, sorted by length within windows of 64, for y = A x in f32.
+// Some rows of a sparse matrix in slices of sixteen, sorted by length within windows of 64, for y = A x in f32.
 struct SlicedMatrix {
     static const int S = 16, window = 64;
-    int n = 0;
+    int n = 0, rows_here = 0;
     Ints row, start, length, other, from;       // from: place -> entry of the caller's matrix, or -1
     std::vector<float> value;
-    void build(const Rows& rows) {
+    void build(const Rows& rows, const Ints& which) {
         n = rows.n;
-        row.resize(n);
-        std::iota(row.begin(), row.end(), 0);
-        for (int w = 0; w < n; w += window) std::stable_sort(row.begin() + w, row.begin() + std::min(n, w + window), [&](int a, int b) { return rows.start[a + 1] - rows.start[a] > rows.start[b + 1] - rows.start[b]; });
+        row = which;
+        const int m = rows_here = row.size();
+        for (int w = 0; w < m; w += window) std::stable_sort(row.begin() + w, row.begin() + std::min(m, w + window), [&](int a, int b) { return rows.start[a + 1] - rows.start[a] > rows.start[b + 1] - rows.start[b]; });
         while (row.size() % S) row.push_back(n);
         for (size_t k = 0; k < row.size(); k += S) {
             int longest = 0;
@@ -150,23 +153,23 @@ struct SlicedMatrix {
         }
         value.assign(other.size(), 0);
     }
-    // Slices first to last; a slice's rows lie in the window it was cut from.
-    void fill(const double* values, int first, int last) {
-        const int *at = from.data(), end = last < (int)start.size() ? start[last] : other.size();
+    void fill(const double* values) {
+        const int *at = from.data(), end = other.size();
         float* to = value.data();
 #pragma omp simd
-        for (int k = start[first]; k < end; k++) { const float v = float(values[std::max(at[k], 0)]); to[k] = at[k] < 0 ? 0 : v; }     // loaded either way: no branch
+        for (int k = 0; k < end; k++) { const float v = float(values[std::max(at[k], 0)]); to[k] = at[k] < 0 ? 0 : v; }     // loaded either way: no branch
     }
     // x and y have n + 1 places; x[n] is zero. y = scale (A x).
-    void multiply(const float* x, const float* scale, float* y, int first, int last) const {
-        for (int s = first; s < last; s++) {
+    void multiply(const float* x, const float* scale, float* y) const {
+        for (size_t s = 0; s < start.size(); s++) {
             const float* v = &value[start[s]];
             const int *o = &other[start[s]], *r = &row[s * S];
             Sixteen all = Sixteen::zero();
             for (int e = 0; e < length[s]; e++, v += S, o += S) all.more(v, Sixteen::gather(x, o));
             float sum[S];
             all.store(sum);
-            for (int l = 0; l < S; l++) y[r[l]] = sum[l] * scale[r[l]];
+            const int here = std::min<int>(S, rows_here - s * S);
+            for (int l = 0; l < here; l++) y[r[l]] = sum[l] * scale[r[l]];
         }
     }
 };
