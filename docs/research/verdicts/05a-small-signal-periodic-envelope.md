@@ -73,6 +73,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 **2026-12-22, campaign (machine).** Take. A feature ngspice lacks. It needs a transient that records its trajectory; not before the time loop is settled. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-23: `built`,** as the analysis `tnoise` ([DECISIONS TN1](../../DECISIONS.md)). It needs no recorded trajectory: it linearises again on the line between two published points and takes steps of its own by TR-BDF2, since the run's are right for its signal and not for a node at rest. Within 1e-3 of `kT/C (1 - exp(-2t / RC))`, of the noise spectrum's integral on a BSIM4 amplifier and of the covariance recursion across a junction driven shut. The backward-Euler sweep above and its store had no caller and are out. White sources alone; a circuit with digital primitives is refused (r3-L3). The latch against 1,000 lanes is still to run, and so is the comparison that would let replay stand under it. Code: `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig`.
+
 ### r3-L3 Carrying a linearisation across an event: OPEN
 
 **2026-12-22, campaign, both paths.** A feature, plan step 5: part of A6 on circuits with events. The core must offer in each event's record: its time, the guard's gradient, and the slopes `dx/dt` before and after it.
@@ -92,6 +94,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Assumed; does it still hold?** Holds. The collection recommends QZ; the core found QZ has the same scatter on a chain.
 - **Improve or reopen.** Arnoldi on the sparse factor, checked against the dense path.
 - **Evidence.** built below 200 unknowns. [A04 2. Pole-zero](../sources/collection/analyses/04-ac-polezero-sparameters.md#2-pole-zero-analysis); [DECISIONS SS8](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3); [DECISIONS BA5](../../DECISIONS.md#round-5-step-0-a-clean-base); [PLAN Step 5](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan). Code: `src/analysis/pz.zig`.
+
+**2026-12-23: built past 200 unknowns** ([DECISIONS SS13](../../DECISIONS.md)). The pencil is cut into the blocks of its pattern first, which takes the chains at infinity apart; a block over 100 unknowns is solved by Arnoldi on its sparse factor, nearest a point, each value tested by Newton. Circuits of equal gates needed the subspace of a cluster locked, not its vectors. Code: `src/solver/linear/pencil.zig`, `sparse_eigen.zig`.
 
 ### cA04-sp S-parameters: TAKEN
 
