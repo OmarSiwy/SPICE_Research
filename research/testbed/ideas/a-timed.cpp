@@ -183,12 +183,21 @@ struct Program {
 
     // Third order (campaign/third): of each transistor the static currents into d, g, b at the last two accepted points, the factor on its
     // lines in this step (1: the trapezoid), what it adds to the step's known part, and the stiffness of its nets over h.
-    bool moving(double time) const {
+    // The longest step from `time` on: ngspice's own while a source moves, and no more than so many to a ramp; stretched at rest.
+    double longest_from(double time) const {
         const double d = 1e-3 * natural;
-        for (size_t s = 0; s < c.sources.size(); s++) if (!c.sources[s].is_dc && run.source_at(s, time + d) != run.source_at(s, time + 2 * d)) return true;
-        return time < quiet * natural;
+        double longest = stretched;
+        for (size_t i = 0; i < c.sources.size(); i++) {
+            const Source& s = c.sources[i];
+            if (s.is_dc) continue;
+            const double now = run.source_at(i, time + d), then = run.source_at(i, time + 2 * d);
+            if (now == then) continue;
+            const double ramp = (then > now) == (s.high > s.low) ? s.rise : s.fall;
+            longest = std::min({longest, natural, per_ramp > 0 ? ramp / per_ramp : natural});
+        }
+        return longest;
     }
-    double stretched = 0, quiet = 0;
+    double stretched = 0, per_ramp = 0;
     double ahead = 0;                           // of the parabola's term beyond the line in the first iterate
     int smooth = 0;                             // accepted steps since the last corner
     double third = 0, natural = 0, corner_soft = 0;
@@ -201,7 +210,11 @@ struct Program {
     Ints net_of;                                // node (place) -> net, -1: held by a source
     struct Tied { int p, i, k; };               // two terminals of one transistor on one net
     std::vector<Tied> tied;
-    Vec net_g, net_c, net_wired;
+    Vec net_g, net_c, net_wired;                // by net, from 1
+    struct alignas(64) Own_ { float v[6][W]; };  // conductance of drain and source to themselves, capacitance of d, g, b, s
+    struct alignas(64) Nets { int at[4][W]; };   // the nets of d, g, b, s; 0: held
+    Lines<Own_> own;
+    Lines<Nets> nets_at;
     long by_third = 0, by_two = 0;
 
     void lay_third() {
@@ -217,27 +230,16 @@ struct Program {
         for (int n = U; n < N; n++) held[find(n)] = 1;
         net_of.assign(N, -1);
         Ints made(N, -1);
-        int nets = 0;
+        int nets = 1;
         for (int n = 0; n < U; n++) { const int f = find(n); if (held[f]) continue; if (made[f] < 0) made[f] = nets++; net_of[n] = made[f]; }
         net_wired.assign(nets, 0);
+        own.assign(blocks, Own_{}); nets_at.assign(blocks, Nets{});
+        for (int b_ = 0; b_ < blocks; b_++) for (int k = 0; k < 4; k++) for (int l = 0; l < W; l++) nets_at[b_].at[k][l] = std::max(0, net_of[asked[b_].node[k][l]]);
         for (const Wire& w : capacitors) { const int i = net_of[w.a], k = net_of[w.b]; if (i == k) continue; if (i >= 0) net_wired[i] += w.value; if (k >= 0) net_wired[k] += w.value; }
         for (int p = 0; p < (int)device_at.size(); p++) if (device_at[p] >= 0) for (int i = 0; i < 4; i++) for (int k = 0; k < 4; k++) {
             const int n = net_of[asked[p / W].node[i][p % W]];
             if (i != k && n >= 0 && n == net_of[asked[p / W].node[k][p % W]]) tied.push_back({p, i, k});
         }
-    }
-    // The static currents at `at`, along the transistors' own lines.
-    void stand_still(const Lines<double>& at, Lines<Eight3>& to, int t) {
-        mine(t, [&](int p) {
-            for (int b_ = block_from[low(p)]; b_ < block_from[high(p)]; b_++) {
-                const Asked& q = asked[b_];
-                const Cells& e = cells[b_];
-                const D8 source = at_nodes(at.data(), q.node[3]);
-                D8 d[3];
-                for (int k = 0; k < 3; k++) d[k] = at_nodes(at.data(), q.node[k]) - source;
-                for (int r = 0; r < 3; r++) { D8 v = *(const D8*)e.f[r]; for (int k = 0; k < 3; k++) v += wide(*(const F8*)e.g[3 * r + k]) * d[k]; *(D8*)to[b_].v[r] = v; }
-            }
-        });
     }
     // The stiffness of every transistor's channel nets, for a step of one second: at an accepted point, by one thread.
     void weigh_nets() {
@@ -251,29 +253,21 @@ struct Program {
             else for (int j = 0; j < 9; j++) v += m[j][l];
             return v;
         };
+        // Every net has a place for what hangs on none (0): nothing is asked.
+        double *g_ = net_g.data(), *c_ = net_c.data();
         for (int b_ = 0; b_ < blocks; b_++) {
-            const Asked& q = asked[b_];
-            const Cells& e = cells[b_];
-            F8 gs{}, cs{};
-            for (int j = 0; j < 9; j++) { gs += *(const F8*)e.g[j]; cs += *(const F8*)e.c[j]; }
-            for (int l = 0; l < W; l++) {
-                const int d = net_of[q.node[0][l]], g = net_of[q.node[1][l]], bulk = net_of[q.node[2][l]], s = net_of[q.node[3][l]];
-                if (d >= 0) { net_g[d] += e.g[0][l]; net_c[d] += e.c[0][l]; }
-                if (g >= 0) net_c[g] += e.c[4][l];
-                if (bulk >= 0) net_c[bulk] += e.c[8][l];
-                if (s >= 0) { net_g[s] += gs[l]; net_c[s] += cs[l]; }
-            }
+            const Nets& n = nets_at[b_];
+            const Own_& o = own[b_];
+            for (int l = 0; l < W; l++) { g_[n.at[0][l]] += o.v[0][l]; c_[n.at[0][l]] += o.v[2][l]; c_[n.at[1][l]] += o.v[3][l]; c_[n.at[2][l]] += o.v[4][l]; g_[n.at[3][l]] += o.v[1][l]; c_[n.at[3][l]] += o.v[5][l]; }
         }
         for (const Tied& e : tied) {
             const Cells& m = cells[e.p / W];
             const int n = net_of[asked[e.p / W].node[e.i][e.p % W]];
             net_g[n] += cell(m.g, e.i, e.k, e.p % W); net_c[n] += cell(m.c, e.i, e.k, e.p % W);
         }
-        for (size_t n = 0; n < net_g.size(); n++) net_g[n] = net_g[n] / std::max(net_c[n], 1e-19);
-        for (int b_ = 0; b_ < blocks; b_++) for (int l = 0; l < W; l++) {
-            const int d = net_of[asked[b_].node[0][l]], s = net_of[asked[b_].node[3][l]];
-            loose[b_].v[l] = std::max(d >= 0 ? net_g[d] : 0, s >= 0 ? net_g[s] : 0);
-        }
+        for (size_t n = 1; n < net_g.size(); n++) net_g[n] = net_g[n] / std::max(net_c[n], 1e-19);
+        g_[0] = 0;
+        for (int b_ = 0; b_ < blocks; b_++) for (int l = 0; l < W; l++) loose[b_].v[l] = std::max(g_[nets_at[b_].at[0][l]], g_[nets_at[b_].at[3][l]]);
     }
     // The weights of this step, and into `history` what is known of it: the currents of the points behind.
     void look_back(int t) {
@@ -338,7 +332,7 @@ struct Program {
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
         rule.length = r.end;
-        third = r.option("third", 0); ahead = r.option("ahead", 1); corner_soft = r.option("soft", 1); natural = r.longest_step; stretched = natural * r.option("stretch", 1);
+        third = r.option("third", 0); ahead = r.option("ahead", 1); corner_soft = r.option("soft", 1); natural = r.longest_step; stretched = natural * r.option("stretch", 1); per_ramp = r.option("per_ramp", 0);
         linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 0) != 0; linear.renew = r.option("renew", 25); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
@@ -351,9 +345,10 @@ struct Program {
         charge.assign(capacitor_site + capacitors.size(), 0); current = charge;
         for (int p = 0; p < (int)device_at.size(); p++) if (device_at[p] >= 0) keep(p, first.device[device_at[p]].model);
         for (Past_& q : past) { q.h = first.h; q.x = x; q.I.assign(N, 0); q.current.assign(charge.size(), 0); q.charge = charge; q.Q.assign(N, 0); }
+        if (third > 0) lay_third();
         team.run([&](int t) { sum_charges(x, t); });
+        if (third > 0) { still = still_now; still_before = still; weigh_nets(); }
         for (Past_& q : past) { q.charge = charge; q.Q = node_charge; }
-        if (third > 0) { lay_third(); team.run([&](int t) { stand_still(x, still, t); }); still_before = still; weigh_nets(); }
         linear.analyse(rows, A.size() - 1);
         linear.device_free = [this](double a_, Vec& held, int t) { device_free(a_, held, t); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
@@ -805,7 +800,8 @@ struct Program {
     }
 
     // The charges of every site at `at`, along the devices' lines, and their sums into the nodes.
-    void sum_charges(const Lines<double>& at, int t) {
+    void sum_charges(const Lines<double>& at, int t) { if (third > 0) sum_charges_<true>(at, t); else sum_charges_<false>(at, t); }
+    template <bool also_still> void sum_charges_(const Lines<double>& at, int t) {
         mine(t, [&](int p) {
             for (int b_ = block_from[low(p)]; b_ < block_from[high(p)]; b_++) {
                 const Asked& q = asked[b_];
@@ -820,6 +816,16 @@ struct Program {
                     ((D8*)s)[r] = ((D8*)into)[r] = v; rest -= v;
                 }
                 ((D8*)into)[3] = rest;
+                if (also_still) {
+                    F8 gs{}, cs{};
+                    for (int r = 0; r < 3; r++) {
+                        D8 v = *(const D8*)e.f[r];
+                        for (int k = 0; k < 3; k++) { const F8 g = *(const F8*)e.g[3 * r + k]; v += wide(g) * d[k]; gs += g; cs += *(const F8*)e.c[3 * r + k]; }
+                        *(D8*)still_now[b_].v[r] = v;
+                    }
+                    Own_& o = own[b_];
+                    *(F8*)o.v[0] = *(const F8*)e.g[0]; *(F8*)o.v[1] = gs; *(F8*)o.v[2] = *(const F8*)e.c[0]; *(F8*)o.v[3] = *(const F8*)e.c[4]; *(F8*)o.v[4] = *(const F8*)e.c[8]; *(F8*)o.v[5] = cs;
+                }
             }
             pairs(capacitors, capacitor_from, capacitor_at, 1, p, at.data(), charge_flow.data(), &charge[capacitor_site]);
         });
@@ -1027,7 +1033,7 @@ struct Program {
         team.alone(t, 0, [&] {
             at.before = run.clock;
             // While a source moves the longest step stays ngspice's own: what it drives is smoothed by nothing.
-            if (stretched > natural) run.longest_step = moving(at.before.time) ? natural : stretched;
+            if (stretched > natural || per_ramp > 0) run.longest_step = longest_from(at.before.time);
             at.step = run.hooks.propose(run, at.before);
             at.h = at.step.h; at.time = at.before.time + at.h; at.a = at.step.order == 1 ? 1 / at.h : 2 / at.h; at.q1 = -at.a; at.i1 = at.step.order == 1 ? 0 : -1;
             at.iterations = 0; at.good = at.solved_exactly = false;
@@ -1129,7 +1135,6 @@ struct Program {
         if (profile && t == 0) clock = seconds_now();
         if (!publish) { my_nodes(t, [&](int lo, int hi) { std::copy(&previous[lo], &previous[lo] + (hi - lo), &x[lo]); }); team.wait(t); }     // ngspice keeps the point before the last update
         sum_charges(x, t);
-        if (third > 0) stand_still(x, still_now, t);
         lap(5);
         bound(at.a, at.q1, at.i1, at.h, at.before.order, t);
         team.alone(t, 0, [&] {
