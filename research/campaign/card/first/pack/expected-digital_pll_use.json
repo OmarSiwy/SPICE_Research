@@ -1,0 +1,12 @@
+{
+ "digital_pll_use": {
+  "steps": 1013,
+  "rejected": 0,
+  "rounds": 332,
+  "applications": 2605,
+  "processor": {
+   "0": 15,
+   "1": 10
+  }
+ }
+}

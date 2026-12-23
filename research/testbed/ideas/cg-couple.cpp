@@ -469,6 +469,38 @@ void snapshot(const Coupled& s, const std::string& path, const Vec& b, const Vec
     std::fclose(f);
 }
 
+// What stands beside a window whose preconditioner is a thinned held inverse (campaign/card/first/layout.cu reads both): how
+// many steps are coupled in a row; the lanes' matrices; each matrix L D L' as Y (by columns) and 1 / D in elimination order,
+// in single precision; the held capacitances, over the window's own entries; the patches, their inverses in single precision.
+void snapshot_held(const Coupled& s, const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    std::vector<const Shifted*> made;
+    Ints of;
+    for (const Shifted* h : s.shifted) { auto at = std::find(made.begin(), made.end(), h); of.push_back(at - made.begin()); if (at == made.end()) made.push_back(h); }
+    const int head[4] = {s.n, std::min(s.segment, s.width), (int)made.size(), (int)s.patch.size()};
+    std::fwrite(head, 4, 4, f);
+    std::fwrite(of.data(), 4, of.size(), f);
+    std::fwrite(s.small->place.data(), 4, s.n, f);
+    std::fwrite(s.C0[0].data(), 8, s.C0[0].size(), f);
+    auto reals = [&](const std::vector<float>& v) { std::fwrite(v.data(), 4, v.size(), f); };
+    for (const Shifted* h : made) {
+        std::vector<float> d, y;
+        for (const Complex& v : h->f) d.push_back(v.real());
+        for (const Complex& v : h->value) y.push_back(v.real());
+        std::fwrite(h->start.data(), 4, h->start.size(), f);
+        std::fwrite(h->row.data(), 4, h->row.size(), f);
+        reals(y); reals(d);
+    }
+    for (const auto& p : s.patch) {
+        const int sizes[2] = {(int)p.row.size(), (int)p.start.size() - 1};
+        std::fwrite(sizes, 4, 2, f);
+        std::fwrite(p.row.data(), 4, p.row.size(), f);
+        std::fwrite(p.start.data(), 4, p.start.size(), f);
+        for (const Vec& m : p.inverse) reals(std::vector<float>(m.begin(), m.end()));
+    }
+    std::fclose(f);
+}
+
 // The whole problem for the loop that lives on a card (research/campaign/card/kernel/loop.cu): circuits of transistors and
 // grounded sources whose blocks have at most two unknowns.
 extern "C" size_t card_words();
@@ -552,7 +584,10 @@ IDEA(couple, "cg-couple") {
         }
         auto& notes = run.count.notes;
         if (run.options.count("problem") && notes["rounds_in_all"] == 0) problem(run, s, run.options.at("problem"));
-        if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
+        if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) {
+            snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
+            if (!s.shifted.empty() && s.shifted[0]->thin) snapshot_held(s, run.options.at("snapshot") + ".held");
+        }
         notes["applications"] += used;
         notes["most"] = std::max(notes["most"], (double)used);
         notes["rounds_in_all"]++;
