@@ -4566,9 +4566,17 @@ the rows of a part that others read lie at its end.
 *Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
-clock at 2, 8 or 16 units); waiters that never yield (2% at best).
+clock at 2, 8 or 16 units); waiters that never yield (2% at best); slices cut by their
+measured prices, padding included (0.998 of a run on four workers over six circuits, `mx-slices-cheapest`).
 *Prices:* a direction is priced by the entries of L (HF5), whatever form its
 sweeps have; what one costs since then is in HF9.
+*Not taken: the top shared by every worker* (branch `held-cores`, 1fc50e3a). Counted with a cycle counter in every worker (Ryzen 9 3950X, four workers,
+`digital_pll`): of the 19 us a direction takes, one worker spends 5.4 on the nodes above the parts while the others wait 4.5 to 6.5. The top alone holds
+21,000 entries, a worker's own parts about 22,000. Its three products have every row independent, so each worker took a stretch of whole cache lines, with a
+barrier after each. The bits stay. A direction is 4% shorter on `digital_pll` and 9% on `logic_10k`; the top takes 2.4 us where it took 3.1, for the
+three barriers cost 0.8. Whole runs on four workers: 0.990, 0.986 (`caravel_clocking`), 0.994 and 1.002 (`sram_10k`), 21 pairs each: 0.993, under the 1% that adds code.
+*What is left there on four:* the parts' sweeps, 6.0 us a direction where one worker's time over four is 3.9; about 2 of waiting at the two
+meetings, most of it for the worker with the most to do and not for the meeting; and lines from the other cores.
 
 **HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
 The sweeps were laid out for the workers there were when a factor was made, and a

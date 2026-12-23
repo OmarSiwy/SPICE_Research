@@ -1,0 +1,22 @@
+directions, f32; step 1 ps, 10 ps, 100 ps, each held at   x1    x2    x1    x2    x1    x2
+ideal supply                                           12    11    40    38   13s   13s
+1 coil(s) of 1e-09 H, taken out                        12    11    42    39   14s   14s
+1 coil(s) of 1e-09 H, row kept, 1 mA                   12    11    42    39   14s   14s
+1 coil(s) of 1e-09 H, row kept, at 0 A                  9     7   13s   15s   13s   14s
+1 coil(s) of 1e-10 H, taken out                        12    11    42    39   14s   14s
+1 coil(s) of 1e-10 H, row kept, 1 mA                   12    11    42    39   14s   14s
+1 coil(s) of 1e-10 H, row kept, at 0 A                 10     9   13s   13s   20s   13s
+10 coil(s) of 1e-09 H, taken out                       11    11    41   32s   14s   19s
+10 coil(s) of 1e-09 H, row kept, 1 mA                  11    11    41   32s   14s   19s
+10 coil(s) of 1e-09 H, row kept, at 0 A                10     8   19s   24s   13s   19s
+10 coil(s) of 1e-10 H, taken out                       11    11    40   32s   14s   19s
+10 coil(s) of 1e-10 H, row kept, 1 mA                  11    11    40   32s   14s   18s
+10 coil(s) of 1e-10 H, row kept, at 0 A                11     9   19s   24s   13s   13s
+100 coil(s) of 1e-09 H, taken out                      11    10    41    36   13s   13s
+100 coil(s) of 1e-09 H, row kept, 1 mA                 11    10    41    37   13s   13s
+100 coil(s) of 1e-09 H, row kept, at 0 A                9     7    32   27s   13s   13s
+100 coil(s) of 1e-10 H, taken out                      11    10    41    38   13s   13s
+100 coil(s) of 1e-10 H, row kept, 1 mA                 11    10    41    38   13s   13s
+100 coil(s) of 1e-10 H, row kept, at 0 A               11     9    39    32   13s   23s
+internal nodes, series conductance the mean            22    20    37    32   24s   21s
+internal nodes, series conductance its own             13    13    32    32   18s   17s
