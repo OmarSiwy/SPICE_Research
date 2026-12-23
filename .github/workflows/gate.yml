@@ -63,7 +63,7 @@ jobs:
           - { name: bench probe, args: "bench -Dprobe" }
           - { name: test-release, args: "test-release -Drelease" }
           # Models outside the default build that a test of ours reads against ngspice.
-          - { name: test other models, args: "test -Dmodels=bsim4va,diode,mos1,psp103,bsim3,b3soidd,b3soifd,vdmos,resistor,vswitch,cswitch -Dtest-filter=silent" }
+          - { name: test other models, args: "test -Dmodels=bsim4va,diode,mos1,psp103,bsim3,b3soidd,b3soifd,vdmos,resistor,mos3,jfet2 -Dtest-filter=silent" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4

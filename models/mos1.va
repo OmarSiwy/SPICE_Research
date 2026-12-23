@@ -475,8 +475,7 @@ module mos1(d, g, s, b);
         // TNOM-degree offset under an instance TEMP (an ngspice 45 bug).
         if (gdrain > 0.0) I(d, di) <+ white_noise(4.0 * 1.38064852e-23 * tk * gdrain, "rd");
         if (gsource > 0.0) I(s, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * gsource, "rs");
-        // gm as mos1load.c computes it. ddx() would read 0 here: VerA's
-        // noisePsd evaluates on unseeded values.
+        // gm as mos1load.c computes it.
         if (vgst <= 0.0) gmn = 0.0;
         else if (vgst <= vdsx) gmn = bp * vgst;
         else gmn = bp * vdsx;

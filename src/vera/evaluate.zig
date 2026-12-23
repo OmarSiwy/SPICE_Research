@@ -52,7 +52,8 @@ pub fn Evaluation(comptime V: type) type {
         const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
         /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
         const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
-        /// No lane: the hooks that read values only.
+        /// No lane: the hooks that read values only. A density may read `ddx`,
+        /// which is 0 here without a word: it takes `Plain`.
         const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
 
         /// Inputs: unknowns, instance fields, state. Outputs: the layout's
@@ -134,7 +135,7 @@ pub fn Evaluation(comptime V: type) type {
             for (chunk.first..chunk.end) |element| {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
-                const terms = V.noisePsd(Bare, pointAt(chunk.inputs, element), model, &instance, sim);
+                const terms = V.noisePsd(Plain, pointAt(chunk.inputs, element), model, &instance, sim);
                 inline for (T.generator_list, 0..) |index, k| {
                     const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
                     chunk.outputs[k][element] = given.density;
