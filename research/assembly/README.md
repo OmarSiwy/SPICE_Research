@@ -2,7 +2,7 @@
 
 What pulls the Newton system together, timed on the testbed's cases: `runs.py` (descriptions, counts), `regions.py` (two
 builds region by region), `cores.sh` (real cores, on a runner), `driver.zig` (the assembly by itself). Results: `docs/BENCH.md`
-sections 32 and 36.
+sections 32, 36 and 37.
 
 ## A transistor's own block first (branch `blocks`)
 
@@ -29,3 +29,9 @@ an iteration, about 60 us at 20 GB/s: 29 ms more. That is 79, and it leaves litt
 **Where to form them, to be measured, not argued:** (a) in the assembly, from the staged partials, every iteration; (b) for a
 transistor that replay wakes, in the evaluation, while its partials are in registers, and for all of them only when the weight w
 has changed; (c) behind the kernel, chunk by chunk, while its columns are in the first cache, for a batch evaluated whole.
+
+**Result** (b3e418a0, `docs/BENCH.md` 37): parts 1 to 6 hold, part 1 at 62 to 78 ms. With my addition it holds in two of four passes, 76 ms, and fails in two at a slower clock, 95 and
+97. My expectation of 79 was right at the first clock. What I had wrong: that the rows had to keep currents and charges apart (under replay nobody
+reads the charge before the published point, so 20 terms and not 26), and that forming would cost nothing worth a rule where circuits repeat.
+
+`judge.sh` and `judge.py` judge two builds' steps, iterations and added error; `driver.zig parts=<n>` times forming and each pull alone.
