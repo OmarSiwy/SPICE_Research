@@ -148,8 +148,7 @@ pub const Topology = struct {
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
-        const dissect = try admission.dissects(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
-        var dissected: ?sparse_lu.Symbolic = if (dissect) try .init(gpa, pattern, .nested_dissection) else null;
+        var dissected = try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
         errdefer if (lanes) |*made| made.deinit(gpa);

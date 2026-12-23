@@ -2203,3 +2203,44 @@ size may move no bit, so whatever a sum is cut into is fixed by the circuit.
 What is known beforehand: the campaign's program (`ba0ac25`, one top over all parts) goes from 100.3 to
 69.1 ms on `logic_10k` in the same part of its run, 1.45 times, and 1.64
 and 1.63 on the layouts, on an EPYC 9V74. The line on `logic_10k` therefore asks for more than has been seen.
+
+## 35. Replay on a budget (DECISIONS RB1 to RB4)
+
+Pinned, `bypass=budget`; off otherwise. Lines, prices and logs: `research/replay/README.md`.
+
+**Counts and error**, commit 582ec73, on GitHub's runners (`counts.py`), against the testbed's `a-timed`: evaluations equal to
+0.1% on all 25 cases (0.01% at 10,000 transistors), steps and rejections equal to the loop's, the added error at most a tenth of
+its limit (`opamp_open`), gain and attack included. The two layouts, at home: `a-timed`'s evaluations to 0.001%, the loop's steps, 0.011
+and 0.005 of the limit.
+
+**Whole runs**, 582ec73, reference machine, alone, one worker, the third run of a process, loop and replay alternating, medians
+of 11 pairs' ratios (least; most):
+
+| Case | Loop, ms | Replay, ms | Loop over replay | Woken |
+|---|---|---|---|---|
+| `tran_chain_10k` | 1,006 | 509 | 2.08x (1.49; 2.54) | 0.2% |
+| `logic_10k` | 1,036 | 621 | 1.40x (1.26; 2.06) | 12% |
+| `ring_10k` | 486 | 378 | 1.30x (0.93; 1.73) | 30% |
+| `sram_10k` | 722 | 603 | 1.21x (0.85; 1.83) | 41% |
+| `caravel_clocking` | 933 | 850 | 1.10x (0.71; 1.24) | 27% |
+| `digital_pll` | 891 | 895 | 1.03x (0.79; 1.72) | 35% |
+| `ring_1k` | 79 | 59 | 1.45x (0.98; 1.66) | 30% |
+| `logic_1k` | 265 | 200 | 1.28x (0.84; 1.76) | 28% |
+| `sram_1k` | 82 | 80 | 1.19x (1.01; 1.27) | 43% |
+| `sampler_1k` | 114 | 98 | 1.17x (1.07; 1.67) | 51% |
+| `ring_100` | 8.6 | 7.0 | 1.22x (1.19; 1.38) | 35% |
+| `sram_100` | 6.9 | 6.5 | 1.06x (1.02; 1.19) | 48% |
+| `logic_100` | 20.5 | 20.2 | 1.02x (0.98; 1.09) | 60% |
+| `sampler_100` | 12.5 | 12.5 | 1.00x (0.90; 1.04) | 55% |
+
+**What a woken transistor's extra 100 ns were.** The first version (003721c) lost on `logic_100` and gained nothing on `sram_10k`:
+there, by samples on a runner, replay took 424 away from the kernel and the limiter and put 406 elsewhere. 181 were packing and
+learning, most of it the 24 numbers of the curvature table written one at a time; it is turned eight by eight now. Some 145 were
+the updated point, a pull of the whole capacitance matrix and a scalar loop over every transistor once a step; the charges are
+read off the kept lines now. 80 were the test and the carry, which stay. It was not cache misses: blocks alone changed nothing.
+
+**The line fails on one part.** Asked: at least 1.4x on `logic_10k` (1.40: met, with nothing to spare), 1.4x on `digital_pll`
+(1.03: **not met**), 1.5x on the chain and 1.15x on `ring_10k` (met), no case slower than 1.03 (met). On `digital_pll` evaluation is
+some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
+2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
+saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.

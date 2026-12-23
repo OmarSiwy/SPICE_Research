@@ -1,0 +1,30 @@
+=== command: bash ../campaign/last/rebuild.sh
+first: 457 s; Build Summary: 175/175 steps succeeded; 753/753 tests passed; cached 17, run again 130
+unchanged: 2 s; Build Summary: 175/175 steps succeeded; cached 159, run again 16
+      2 +- CheckFile success
+      1 test success
+      1 +- compile obj technique_missing debug native success 110ms MaxRSS:108M
+      1 +- compile obj stage_commits debug native success 240ms MaxRSS:117M
+      1 +- compile obj requirement_unmet debug native success 201ms MaxRSS:112M
+      1 +- compile obj launch_wrong_column debug native success 99ms MaxRSS:107M
+      1 +- compile obj kernel_entry_mismatch debug native success 230ms MaxRSS:114M
+      1 +- compile obj device_unknown_declaration debug native success 92ms MaxRSS:103M
+      1 +- compile obj device_pattern_mismatch debug native success 96ms MaxRSS:103M
+      1 +- compile obj device_missing_eval debug native success 91ms MaxRSS:102M
+      1 +- compile obj case_signature debug native success 281ms MaxRSS:119M
+      1 +- compile obj case_missing debug native success 309ms MaxRSS:119M
+unchanged, once more: 2 s; Build Summary: 175/175 steps succeeded; cached 159, run again 16
+from another folder: 175 s; Build Summary: 175/175 steps succeeded; 404/404 tests passed; cached 82, run again 76
+      6 |     |  |  +- WriteFile card0.zon success
+      2 |     +- WriteFile  success
+      2 +- CheckFile success
+      1 |  +- compile test window debug native success 474ms MaxRSS:187M
+      1 |  +- compile test suites_probe_on debug native success 3s MaxRSS:382M
+      1 |  +- compile test suites_probe_off debug native success 3s MaxRSS:434M
+      1 |  +- compile test small_signal debug native success 1s MaxRSS:261M
+      1 |  +- compile test run debug native success 1s MaxRSS:268M
+      1 |  +- compile test registry debug native success 490ms MaxRSS:187M
+      1 |  +- compile test periodic debug native success 794ms MaxRSS:187M
+      1 |  +- compile test operating_point debug native success 418ms MaxRSS:189M
+      1 |  +- compile test kernel debug native success 488ms MaxRSS:190M
+=== exit 0

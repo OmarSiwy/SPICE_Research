@@ -96,6 +96,19 @@ The original plan is `circuit-core-build-prompt.md`. These items are required, n
 | **GPU path** (requests 45 and 46; it was missing from this plan until 2026-12-22) | the hand-written models' and solvers' kernels are proven bitwise on three cards, but the runtime refuses a plan that places work on a card, and production models have no card entry | a session runs a batch on a card end to end with the host's answers, chosen by the calibrated planner; BSIM4 through the straight-line kernels |
 | Last pass | | every row of `FIDELITY.md` re-judged by someone who built none of it: complete, or replaced by something measured better, with the number |
 
+**Features with no step of their own until 22 December 2026.** Nobody builds them now. Each line says what the core must offer first; the reasons are in the ideas' verdicts (`docs/research/find.py -v <id>`).
+
+| Feature | What the core must offer |
+|---|---|
+| Loop gain (cA06) | in an AC run, a voltage in series with a named branch and a current from it to ground, two solves on one factor |
+| Phase noise of an oscillator (cA08-ppv) | the noise densities of every device at each step of a period; `periodic.Flow` has the steps and the transposed solves |
+| All operating points of a loop (r3-P5) | an operating point that starts from a list of known roots and scales Newton's step by them: the step-scale hook in `newton.zig` |
+| Digital state in a periodic run (D-P9p) | the bits as part of the period's state, a ratio from the user, a check that they return |
+| Counters that ask for their N-th edge (r4-D7, with r3-S2) | a second answer in the digital contract: wake me at the N-th edge, beside wake me at a time |
+| Self-heating (SH-diode, and any other model) | an unknown that is a temperature and not a voltage, with its own tolerance; a model variant with one more port |
+| Current density and voltage drop checks (ES-EMIR) | each device's terminal currents at accepted points, handed to a listener |
+| Ideal delay lines (ES-DLINE) | a ring of past values an instance, its length set at the start, read by interpolation |
+
 ## Step 6. Check it again
 
 1. A second hot-path audit by auditors who built none of it: the same five properties, a before and after table for every function. Every fail is fixed or given a measured reason.

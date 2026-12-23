@@ -20,6 +20,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### adm-awake Admit threads by awake devices, not by circuit size: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md. Skipping is taken now (ce-budget), so the pending list is what candidate A shares out, and the threshold in awake devices is that run's first question. Kill as written: under 1.5x at 8 workers on 100 awake devices.
+
 - **What it is.** Start workers when the pending list's work exceeds the barriers' cost. Work an iteration = pending count x 80 ns + rows x their cost. Use p workers only while work / p is several times the barrier.
 - **Reasoning.** PLAN keeps circuits under about 1,000 devices on one worker. That number comes from quiet circuits after replay: 29 devices awake need 1.7 ms on one core and 1.4 on 16. A busy 200-device circuit has 200 awake, and there the kernel alone measured 7.3x at 16 threads. So the right quantity is the pending count, which is known before each evaluation. Break-even: two workers save half the work, so 1.8 µs of meetings needs about 45 awake devices (argued here).
 
@@ -70,7 +72,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
-### r5-jump Detect a descheduled spinner by its clock: OPEN
+### r5-jump Detect a descheduled spinner by its clock: DISCARDED (sleeping after 2 us is 3 times better and needs no clock)
+
+**2026-12-22, campaign, both paths.** Run on a 4-processor runner, three turns. The jump is seen (6 to 9 times a run) and helps, but a plain rule does better: pause for 2 us, then sleep on the barrier's word. Shared, it is 3 times faster than the jump; alone it costs about 0.1 us a barrier. **For the awake team:** a pure spinner loses 60 to 300 times as soon as another program takes one processor, so the rule belongs in it from the start. [times](../../../research/campaign/last/logs/jump.txt).
 
 - **What it is.** A jump of more than 20 µs between two pauses means the CPU was taken; switch the pool to yield. Read the time stamp every 32 pauses; count jumps in a window.
 - **Reasoning.** Argued as the way to catch oversubscription the affinity mask does not show. Never run.
@@ -94,6 +98,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Take. Only until 1B replaces the pool. If 1B is not in the trial, it is 20 lines and pays 10 us a run. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-run-R6 Partitioned region: one fan-in, one fan-out: OPEN
+
+**2026-12-22, campaign, both paths.** Repriced. With cheap devices the serial rest binds sooner: 16 workers leave about 5% of today's time of `tran_post_2k` in the shared parts and 15% on one core. For wires its cut is what r5-S13 does to the sweep of a large layout, brought to thin circuits and joined with the loop's own parts, so candidate A's 16-core run should time both on one thin circuit. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Cut the thin circuit into 16 parts, eliminate interiors in parallel, solve the separators on one worker. Nested dissection with 16 leaves plus R1's loop: evaluation, assembly and interior elimination in one phase, a 16-row root, back substitution in the next.
 - **Reasoning.** Over R1 it showed 1.50x and 1.99x (Intel), 1.47x and 1.92x (EPYC) on `tran_post_200` and `_2k`, past its line of 1.15, but in the emulator whose check failed. PLAN then closed splitting thin factors, on S2's result (4.6x at 16 against a line of 5).
@@ -119,7 +125,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R13 Work stealing: OPEN
 
-**2026-12-22, campaign, both paths.** On a card: cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT.
+**2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md with adm-awake: the same list, shared out equally or by owner.
 
 - **What it is.** Idle workers take tasks from busy ones. A deque a worker, reduced in a fixed order so that bytes hold.
 - **Reasoning.** Discarded because the graph is known at the symbolic step, tasks are 2 to 60 µs, and stealing moves data off its owner.
@@ -181,6 +187,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-place Placement by L3 groups and pinning: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for a machine without a hypervisor. Its bound is small: 0.3 us a barrier, a few barriers an iteration of 50 us or more, so under 2% of a circuit of 10,000 transistors. It matters only near 1,000.
+
 - **What it is.** Leaders per 8 workers should follow the shared cache. Groups of 8 follow a CCX on Zen.
 - **Reasoning.** In guests it fails: `lscpu` reports L3s of 16 that latency contradicts, vCPUs move between cores within seconds, and pairs cross an L3 at 170 to 260 ns. The two-level barrier still reached 0.90 µs. On bare metal it was never tried.
 - **What it assumed.** Guests.
@@ -192,6 +200,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Not now. Needs bare metal; guests lie about their caches. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-hybrid Barriers for wide levels, flags for narrow ones: OPEN
+
+**2026-12-22, campaign, both paths.** Its factor half is closed by bound, a factor being 0.5 to 2.4% of a held run. Its solve half is a rule for the sweep of r5-S13: a barrier for a wide level, a flag for a narrow one. Subtrees already took the wide levels, so at most 1.3 to 1.4x of the linear part is left, on 8 or more real cores: run 2 of PRIORITY.md, only if the sweep's top still costs over a third there.
 
 - **What it is.** CKTSO's switch between a barrier a level and waiting on each row's flag. Wide levels: a barrier. Narrow tail: each row spins on the rows it needs.
 - **Reasoning.** Published: 4.86x on the factor and 2.3x on the solve at 16 threads of a Xeon Gold 6130, against its own one thread. Read as support for a direction and not tried. Our thin circuits have no wide levels; meshes and post-layout blocks do.
