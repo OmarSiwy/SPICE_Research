@@ -253,12 +253,15 @@ test "a derivative by one device's parameter moves that device alone" {
     };
     defer circuit.deinit();
     const named = [_]Named{ .{ .batch = 0, .name = "vth0", .instance = 1 }, .{ .batch = 0, .name = "VTH0" } };
-    const report = try session(gpa, arena.allocator(), &circuit, "sens", @as(sens.Params, .{ .output = .from(2), .devices = &named }));
-    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
-    const one = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.1.vth0");
-    const both = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.VTH0");
-    try testing.expectApproxEqRel(2 * one[0].re, both[0].re, 1e-9);
-    try expectDerivative("vth0 of one", one, valueOf(stage, "vth0"), direct_line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = "vth0", .beside = 1, .sweep = null });
+    for ([_]?small_signal.Sweep{ null, stage_sweep }) |sweep| {
+        const report = try session(gpa, arena.allocator(), &circuit, "sens", @as(sens.Params, .{ .output = .from(2), .alternating = if (sweep) |one| .{ .source = .from(1), .sweep = one } else null, .devices = &named }));
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const line: f64 = if (sweep != null) alternating_line else direct_line;
+        const alone = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.1.vth0");
+        const both = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.VTH0");
+        for (alone, both) |one, two| try testing.expect(two.sub(one).sub(one).magnitude() <= line * two.magnitude());
+        try expectDerivative("vth0 of one", alone, valueOf(stage, "vth0"), line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = "vth0", .beside = 1, .sweep = sweep });
+    }
 }
 
 test "every field of the hand-written models has its derivative, at DC and over AC" {
