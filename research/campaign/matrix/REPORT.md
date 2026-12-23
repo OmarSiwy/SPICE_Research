@@ -299,3 +299,11 @@ With evaluations free, the other four are still about 300. Assembly, test and st
 A chain of nodes with two resistors each and capacitance to ground only is solved once a length of step (its response to its two ends) and once a step (its history); an iteration sees the ends alone. Every inner voltage is still made in every iteration and put to Newton's test, so the grid and the iterations must be the same. Chosen by structure before the run: used where at least a tenth of the unknowns are such nodes (`ladders=auto`).
 
 Line: the whole loop of `tran_post_2k` at most 0.70 of today's on one core (`pairs.py`), no case slower than 1.03; steps, rejections, iterations equal on every case where it is used, added error inside its limit and at most 1.1 times today's or under 0.01 of the limit. No real layout here would use it: 3 to 7% of their nodes are ladders.
+
+**First timing, void** (another process took 69% of a core): `tran_post_2k` 1.48x (1.47 to 1.49), `logic_1k_rc` 1.11x. To be repeated alone.
+
+## `mx-whole` in candidate A: the line (22 Dec, 20:40, before its first run)
+
+As in the testbed (`whole=1 renew=25`): a thinned L U of the matrix itself in place of the device-free factor, chosen before the first sweep, renewed when it tires or when a solve has spent its price. Two changes for the clock: the comparison with the device-free matrix reads every eighth row, and only at a length whose last solve took 12 directions or more. One thread only.
+
+What it must beat is not the held factor but the program as it stands, which goes over to the core's exact factor at a length where that is sooner (`factor=auto`). Decks: `digital_pll` and `caravel_clocking` `@10`, `@30`, `@100`, `^10`, `^100`, and as they are. Line: the whole loop, summed over the ten stretched decks, at most 0.85 of today's (`pairs.py`), no deck over 1.03; steps and rejections equal and iterations within 1% on every deck but `digital_pll@100`, which cannot judge; added error inside its limit on the plain ones.
