@@ -496,14 +496,16 @@ fn Batch(comptime T: type) type {
                 verdict.* = .converged;
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
+            // What it costs to replay every device, as evaluations: a tenth of one each (KR6).
+            const replaying = 1 + assembly.evaluations(context.circuit, null, 0, count) / 10;
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             for (0..context.accuracy.itl4) |_| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
-                const evaluated = self.awakened();
+                const before = self.evaluated(context.circuit, 0);
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, self.trial.begin(.evaluation), context.width, site);
-                self.trial.end(.evaluation, self.awakened() - evaluated);
+                self.trial.end(.evaluation, self.evaluated(context.circuit, 1) - before + replaying);
                 T.assembleTransient(context.system, self.stage, &self.planes, unknowns, step, self.trial.begin(.assembly), context.width, site);
                 self.trial.end(.assembly, 0);
 
@@ -692,12 +694,10 @@ fn Batch(comptime T: type) type {
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], pool, context.width, site);
         }
 
-        /// The devices that replay has evaluated so far; none where it does not run, whose every iteration evaluates all.
-        fn awakened(self: *const Self) u64 {
+        /// The devices that replay has evaluated so far, and those of `iterations` iterations that it does not take.
+        fn evaluated(self: *const Self, circuit: *const Circuit, iterations: u32) u64 {
             var sum: u64 = 0;
-            if (self.stage.kept) |kept| for (kept.evaluations) |lane| {
-                sum += lane;
-            };
+            for (0..self.lane_count) |lane| sum += assembly.evaluations(circuit, self.stage.kept, lane, iterations);
             return sum;
         }
 

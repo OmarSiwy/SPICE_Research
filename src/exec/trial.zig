@@ -40,8 +40,8 @@ pub const Record = struct {
     trials: u32 = 0,
     step: u32 = 0,
     /// Nanoseconds a sample took in the last trial, by region: an iteration
-    /// (of the solve: a thousand of its units of work), of step control a
-    /// step; zero for a region that was not tried.
+    /// (of evaluation and the solve: a thousand of their units of work), of
+    /// step control a step; zero without a sample.
     alone: [region_count]f32 = @splat(0),
     team: [region_count]f32 = @splat(0),
     chosen: Regions = @splat(true),
@@ -114,7 +114,8 @@ pub const Trial = struct {
     }
 
     /// The end of what `begin` began. `work` is the region's own count of
-    /// what it did: devices evaluated, entries swept; zero where it is always the same.
+    /// what it did, in proportion to what it should cost, for evaluation and
+    /// the solve; no other region's is read.
     pub fn end(trial: *Trial, region: Region, work: u64) void {
         if (!trial.trying) return;
         const open = &trial.open[@backingInt(region)];
@@ -219,9 +220,18 @@ pub const Trial = struct {
         const counted = if (trial.timing()) &trial.tried[@backingInt(trial.way)][at] else &trial.watched[at];
         counted.work += open.work;
         counted.samples += 1;
-        if (!trial.timing() or (region == .solve and (trial.changed or open.work == 0))) return;
-        const nanoseconds: f32 = @floatFromInt(open.nanoseconds);
-        trial.samples[@backingInt(trial.way)][at].add(if (region == .solve) nanoseconds * 1000 / @as(f32, @floatFromInt(open.work)) else nanoseconds);
+        if (!trial.timing() or (region == .solve and trial.changed)) return;
+        const units = unitsOf(region, .{ .work = open.work, .samples = 1 });
+        if (units == 0) return;
+        trial.samples[@backingInt(trial.way)][at].add(.{ .time = @floatCast(@as(f64, @floatFromInt(open.nanoseconds)) / units), .units = @floatCast(units) });
+    }
+
+    /// What the time of `region` is taken over: thousands of its work where that varies, else its samples.
+    fn unitsOf(region: Region, counted: Counted) f64 {
+        return switch (region) {
+            .evaluation, .solve => @as(f64, @floatFromInt(counted.work)) / 1000,
+            .assembly, .factor, .step_control => @floatFromInt(counted.samples),
+        };
     }
 
     /// The work of `region` in the whole trial.
@@ -238,8 +248,7 @@ pub const Trial = struct {
     fn share(trial: *const Trial, way: Way, region: Region) f64 {
         // A solve whose work is shared out holds its factor, and makes one in few steps: chance would say in whose.
         if (region == .factor and trial.options.solve) return 0;
-        const work = trial.triedAt(region);
-        const units: f64 = if (region == .solve) @as(f64, @floatFromInt(work.work)) / 1000 else @floatFromInt(work.samples);
+        const units = unitsOf(region, trial.triedAt(region));
         return trial.samples[@backingInt(way)][@backingInt(region)].middle() * units / @as(f64, @floatFromInt(@max(trial.triedAt(.step_control).samples, 1)));
     }
 
@@ -342,27 +351,39 @@ const alike = 1.25;
 const steps_watched = 16;
 const risen = 2.0;
 
-/// The times of one region under one way.
+/// The time of a sample over its units of work, and those units.
+const Sample = struct {
+    time: f32,
+    units: f32,
+
+    fn quicker(_: void, a: Sample, b: Sample) bool {
+        return a.time < b.time;
+    }
+};
+
+/// The samples of one region under one way.
 const Samples = struct {
-    values: [64]f32 = undefined,
+    values: [64]Sample = undefined,
     count: u32 = 0,
 
-    fn add(samples: *Samples, value: f32) void {
+    fn add(samples: *Samples, sample: Sample) void {
         if (samples.count == samples.values.len) return;
-        samples.values[samples.count] = value;
+        samples.values[samples.count] = sample;
         samples.count += 1;
     }
 
-    /// The mean of the middle half, the lower of two, zero of none.
+    /// The time under and over which half of the units lie, the lower of two; zero of none.
     fn middle(samples: Samples) f32 {
-        if (samples.count == 0) return 0;
         var sorted = samples.values;
-        std.mem.sortUnstable(f32, sorted[0..samples.count], {}, std.sort.asc(f32));
-        if (samples.count == 2) return sorted[0];
-        const cut = if (samples.count < 4) samples.count / 2 else samples.count / 4;
-        var sum: f32 = 0;
-        for (sorted[cut .. samples.count - cut]) |value| sum += value;
-        return sum / @as(f32, @floatFromInt(samples.count - 2 * cut));
+        std.mem.sortUnstable(Sample, sorted[0..samples.count], {}, Sample.quicker);
+        var units: f32 = 0;
+        for (sorted[0..samples.count]) |sample| units += sample.units;
+        var below: f32 = 0;
+        for (sorted[0..samples.count]) |sample| {
+            below += sample.units;
+            if (2 * below >= units) return sample.time;
+        }
+        return 0;
     }
 };
 
@@ -397,8 +418,8 @@ const Told = struct {
 const Cost = [2]i96;
 
 /// Runs `count` steps of three iterations each, whose regions take `costs`
-/// (the solve's of a thousand units), the factor `apart` more where the
-/// matrix comes from other workers than its own. Each evaluation is of `work` devices.
+/// (the solve's of a thousand units), the factor `apart` more where the team
+/// made the matrix and one worker reads it. Each evaluation is of `work` devices.
 fn play(trial: *Trial, told: *Told, count: u32, costs: [region_count]Cost, work: u64, apart: i96) void {
     for (0..count) |_| {
         trial.step();
@@ -407,7 +428,7 @@ fn play(trial: *Trial, told: *Told, count: u32, costs: [region_count]Cost, work:
                 const at = @backingInt(region);
                 const workers = trial.begin(region).workerCount();
                 told.nanoseconds += costs[at][if (workers > 1) 1 else 0];
-                if (region == .factor and trial.now[@backingInt(Region.assembly)] != trial.now[at]) told.nanoseconds += apart;
+                if (region == .factor and trial.now[@backingInt(Region.assembly)] and !(trial.options.solve and trial.now[at])) told.nanoseconds += apart;
                 trial.end(region, switch (region) {
                     .evaluation => work,
                     .solve => 1000,
@@ -447,9 +468,9 @@ test "each region keeps the way that took it less, and then no clock is read" {
         // Without a solve to try: a mixture that pays, and one whose factor reads the matrix
         // from the other core and costs more there than the mixture saves.
         .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 300 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 400 } }, .solve = false, .chosen = .{ false, true, true, true, false }, .kept = true, .step = 9 },
-        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 100 } }, .solve = false, .apart = 900, .chosen = @splat(true), .kept = false, .step = 9 },
+        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 300 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 400 } }, .solve = false, .apart = 900, .chosen = .{ false, false, true, true, false }, .kept = false, .step = 9 },
         // Every region gains on the team and the step does not: its factor pays for them.
-        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 900 }, .{ 800, 800 }, .{ 200, 160 } }, .solve = false, .chosen = .{ false, false, true, true, false }, .kept = null, .step = 5 },
+        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 160 } }, .solve = false, .apart = 900, .chosen = .{ false, false, true, true, false }, .kept = null, .step = 5 },
         // Held, the factor made in a step says nothing of its way.
         .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 9000 }, .{ 800, 640 }, .{ 200, 160 } }, .chosen = @splat(true), .kept = null, .step = 6 },
         // A solve that nobody shares out is not tried, however it seems.
@@ -457,15 +478,15 @@ test "each region keeps the way that took it less, and then no clock is read" {
     };
     for (cases) |case| {
         var trial: Trial = .init(io, team, true, .{ .solve = case.solve });
-        play(&trial, &told, case.step - 1, case.costs, 0, case.apart);
+        play(&trial, &told, case.step - 1, case.costs, 1000, case.apart);
         try testing.expectEqual(0, trial.record.trials);
-        play(&trial, &told, 1, case.costs, 0, case.apart);
+        play(&trial, &told, 1, case.costs, 1000, case.apart);
         try testing.expectEqual(1, trial.record.trials);
         try testing.expectEqual(case.step, trial.record.step);
         try testing.expectEqual(case.chosen, trial.record.chosen);
         try testing.expectEqual(case.kept, trial.record.mixture_kept);
         const looks = told.looks;
-        play(&trial, &told, 200, case.costs, 0, case.apart);
+        play(&trial, &told, 200, case.costs, 1000, case.apart);
         try testing.expectEqual(looks, told.looks);
         try testing.expectEqual(case.chosen, trial.now);
         try testing.expectEqual(1, trial.record.trials);
@@ -519,4 +540,17 @@ test "more work brings a new trial to a region on one worker, each no sooner tha
         try testing.expectEqual(stretch.step, trial.record.step);
     }
     try testing.expectEqual(@as(Regions, @splat(true)), trial.record.chosen);
+}
+
+test "iterations of unlike work are compared by the work, and one interruption decides nothing" {
+    // Oracle: a team that always takes 0.6 of one worker's time for the same work, whatever
+    // the iterations of its steps are; plain middles would say 100 against 540 here.
+    var one: Samples = .{};
+    var all: Samples = .{};
+    for ([_]f32{ 0.1, 0.1, 1 }) |units| one.add(.{ .time = 1000, .units = units });
+    for ([_]f32{ 0.9, 0.9, 0.1 }) |units| all.add(.{ .time = 600, .units = units });
+    try testing.expectEqual(1000, one.middle());
+    all.add(.{ .time = 1_000_000, .units = 0.9 });
+    try testing.expectEqual(600, all.middle());
+    try testing.expectEqual(0, (Samples{}).middle());
 }

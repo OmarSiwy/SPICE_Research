@@ -2377,9 +2377,17 @@ solver keeps the pool untried, as does the start before the first step.
    next round begins where that ended. With the held factor the other way gets
    two steps, and the solve's time in the first of them is dropped: each factor
    in use then pays about 1 ms for its layout (HF8). A region's sample is one
-   iteration, step control's one step, and its time the middle of its samples,
-   so one interruption of the host decides nothing. The held solve's is over
-   the entries it swept, since its directions grow with the step's length.
+   iteration, step control's one step. Where the work of a sample varies, its
+   time is taken over it: the held solve's over the entries it swept, since its
+   directions grow with the step's length, and evaluation's over the devices
+   evaluated and a tenth of all devices, about what a transistor that replays
+   costs beside one that does not (8 to 13 us of some 100 for a thousand). A
+   region's time is the middle of these by weight of work, so one interruption
+   of the host decides nothing and the busy iterations decide most.
+   (4d778594 took the middle of evaluation's plain times and held its line on
+   the EPYCs, 1.002 to 1.005, but missed it on the 6975P-C with replay, 1.029,
+   worst 1.185: the iterations of one step evaluate 10 devices or 500, and the
+   middle one of each way was not of the same work.)
 3. Making a factor is timed but not tried: it reads the matrix where the
    assembly's workers left it, so the whole step has its time, and it gets the
    solve's view of the pool. A held factor is made in 6 to 8 steps a run and
