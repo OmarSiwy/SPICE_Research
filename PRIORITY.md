@@ -47,4 +47,4 @@ Not on the list because nobody can rent it for us today: any AMD card. Our code 
 | Stop Newton slightly early (1.1 to 1.4x less work)? It missed its line and reads close to an active patent | Off |
 | Hold one factor for a whole time step (2.4x, modelled)? The matrix method gives the same without changing Newton | Off |
 
-Decided: large transients (500 transistors and more) skip resting transistors by default and save the better solved point of each step (23 December, docs/DECISIONS.md RB6).
+Decided by the lead agent, to whom the owner left it: large transients (500 transistors and more) skip resting transistors by default and save the better solved point of each step (23 December, docs/DECISIONS.md RB6).

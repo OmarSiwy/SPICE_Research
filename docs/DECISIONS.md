@@ -4460,7 +4460,8 @@ because under it the accuracy of the published point was the worry.
 **RB6. Large transients replay by default.**
 From 500 transistors on, on ngspice's grid, the planner chooses `bypass=budget`,
 and such a run saves the updated point of each step, not ngspice's linearised one (RB3).
-*The owner asked for it on 23 December 2026*, after these numbers: ten circuits
+*The owner left the choice to the lead agent on 23 December 2026* ("make the decision
+yourself, do what is best"), who took it on these numbers: ten circuits
 of about 1,000 transistors 7.9 times ngspice's speed for 5.5 on one core, 6.4
 for 3.9 on two; the worst error against a fine reference 0.97 to 1.01 of
 ngspice's own; along the waveform at most 5.6 mV from ngspice in nine circuits, where each of the
