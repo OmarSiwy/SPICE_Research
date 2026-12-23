@@ -18,17 +18,17 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize: std.lang.Optimize = if (release) .fast else b.standardOptimizeOption(.{});
     const dependency = if (release)
-        b.dependency("core", .{ .target = target, .release = true, .probe = probe })
+        b.dependency("core", .{ .target = target, .release = true, .probe = probe, .models = @as([]const u8, "bsim4va,bsimcmg,bsimimg,diode,mos1,psp103") })
     else
         b.dependency("core", .{ .target = target, .optimize = optimize, .probe = probe });
     const run_module = testRoot(dependency, "run");
     const bottleneck = testRoot(dependency, "bottleneck");
-    for ([_][2][]const u8{ .{ "vs-driver", "driver.zig" }, .{ "vs-planes", "planes.zig" } }) |program| {
+    for ([_][2][]const u8{ .{ "vs-driver", "driver.zig" }, .{ "vs-planes", "planes.zig" }, .{ "finfet", "finfet.zig" } }) |program| {
         const root = b.createModule(.{ .root_source_file = b.path(program[1]), .target = target, .optimize = optimize });
         root.addImport("run", run_module);
         root.addImport("bottleneck", bottleneck);
         root.addImport("description", testRoot(dependency, "description"));
-        for ([_][]const u8{ "core", "exec", "probe", "assembly", "techniques" }) |name| root.addImport(name, run_module.import_table.get(name).?);
+        for ([_][]const u8{ "core", "exec", "probe", "assembly", "techniques", "device" }) |name| root.addImport(name, run_module.import_table.get(name).?);
         b.installArtifact(b.addExecutable(.{ .name = program[0], .root_module = root }));
     }
 }
