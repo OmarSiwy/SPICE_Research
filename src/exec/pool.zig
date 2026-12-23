@@ -442,18 +442,22 @@ test "a helper that fits beside the caller goes where the caller's place is, eac
     defer pool.deinit(gpa);
     var allowed: std.os.linux.cpu_set_t = @splat(0);
     _ = std.os.linux.sched_getaffinity(0, @sizeOf(std.os.linux.cpu_set_t), &allowed);
+    const nowhere = std.math.maxInt(usize);
     for ([2]usize{ @ctz(allowed[0]), 63 - @clz(allowed[0]) }) |processor| {
         pool.shared.near = .{ .processors = @splat(0), .cores = 2 };
         pool.shared.near.?.processors[0] = @as(usize, 1) << @intCast(processor);
         pool.shared.place += 1;
-        var seen: [2]?usize = @splat(null);
-        // Until it comes for its block itself.
-        while (pool.shared.members[1].place != pool.shared.place) pool.run(2, &seen, struct {
-            fn chunk(at: *[2]?usize, index: u32, _: u32) void {
-                at[index] = flags.processorNow();
+        var seen: std.atomic.Value(usize) = .init(nowhere);
+        pool.run(2, &seen, struct {
+            fn chunk(at: *std.atomic.Value(usize), index: u32, _: u32) void {
+                if (index == 1) return at.store(flags.processorNow() orelse nowhere, .release);
+                // The caller waits inside its own block, so the helper runs its own: ten seconds, then the caller takes that too.
+                const began: std.Io.Timestamp = .now(testing.io, .awake);
+                while (at.load(.acquire) == nowhere and began.durationTo(.now(testing.io, .awake)).nanoseconds < 10 * std.time.ns_per_s) std.Thread.yield() catch {};
             }
         }.chunk);
-        try testing.expect(pool.shared.near.?.processors[0] >> @intCast(seen[1].?) & 1 == 1);
+        if (pool.shared.members[1].place != pool.shared.place) return error.HelperNeverCame;
+        try testing.expect(pool.shared.near.?.processors[0] >> @intCast(seen.raw) & 1 == 1);
     }
 }
 
