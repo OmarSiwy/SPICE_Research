@@ -1,0 +1,1 @@
+[{"index": 1, "run": "bash ../campaign/card/first/check.sh image"}, {"index": 2, "run": "bash ../campaign/card/first/check.sh hip"}]
