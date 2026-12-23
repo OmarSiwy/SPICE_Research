@@ -12,6 +12,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### cA13-dc Mismatch by sensitivities: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 ("Noise and sensitivity"). The core must offer dev-dfdp: `df/dp` from the production models; the adjoint solve stands.
+
 - **What it is.** Output variance is the sum of each parameter's sensitivity times its spread, squared, from one adjoint solve.
 - **Reasoning.** 51.42 mV against 51.74 from 20,000 samples, for two solves, and it ranks the causes. It misses the mean shift and the skew.
 - **Assumed; does it still hold?** Waits for [cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken): production models have no parameter derivatives yet.
@@ -50,7 +52,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 **2026-12-22, campaign.** Killed by its line on real BSIM4. On the nominal factor a chord pass does not contract at a mismatch of 7.5 mV: the second and third passes leave as much as the first. The obvious repair, every lane started where the linear model puts it, makes the first level 1,000 times smaller and leaves the ratio at 1.14 and 0.49. At 3 mV it contracts (7x a pass), as on the toys that made its name. Its control variate, r1-A5, is all of its gain. On a card its levels do not shorten the chain: the last level still runs every pass, and passes saved in the others are work. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r2-B4f32 A cheap level in f32: OPEN
+### r2-B4f32 A cheap level in f32: DISCARDED with r2-B4 (it works; what it speeds does not)
+
+**2026-12-22, campaign, both paths.** One idea with B4-f32, run there: the f32 level holds, and r2-B4 stays off by default.
 
 - **What it is.** Compute the first level, 87% of the lanes, in single precision and add one tiny f64 level that removes its bias.
 - **Reasoning.** The telescope is unbiased whatever the lower levels compute, as long as each is computed the same way in both its places. No accuracy number is needed.
@@ -132,6 +136,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### li-pseudo Mismatch as low-frequency noise through periodic noise: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 after dev-dfdp. The core must offer: a parameter's offset as a noise source, which is `df/dp` times its spread, at an offset frequency near zero in periodic noise.
+
 - **What it is.** Treat each parameter's offset as a very slow noise source and read delay, offset or frequency spread from one periodic noise run.
 - **Reasoning.** Published: 100 to 1,000 times faster than 1,000 samples; its error passes 10% once the 3-sigma current mismatch exceeds 39%.
 - **Assumed; does it still hold?** The core has the periodic noise analysis; what is missing is again the parameter derivative ([cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken)).
@@ -181,6 +187,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Evidence.** measured, toy. [r3 timescales S3. Charge-exact](../sources/r3/timescales/REPORT.md#s3-charge-exact-pwl-sources-with-cluster-first-clipping-new-hook-only); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here).
 
 ### r4-D7 Counters that declare their next edge in clock edges: OPEN
+
+**2026-12-22, campaign, both paths.** A feature of the digital boundary, now in step 5's list with r3-S2. The contract must offer: a block's answer "wake me at the N-th edge" beside "wake me at time t".
 
 - **What it is.** A divider by N tells the solver to wake it at the N-th edge, not at every edge.
 - **Reasoning.** On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.

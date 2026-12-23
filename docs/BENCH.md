@@ -2136,3 +2136,70 @@ in the two regions (section 32), `digital_pll` 1,247, `caravel_clocking` 1,404
 linear part at home, so the second line is a loose one; it is left as it was given.
 The two layouts start from the campaign's settled state (`start` lines), since
 neither has an operating point from a cold start.
+
+**Every part of the line held.** Commit d9d5e79 against its `main` (caa8524 with
+the `start` lines, cc66ce0); both programs built on GitHub for this processor
+(`program.sh`), one worker, one Intel core, alone on the machine, back-to-back pairs (25; 11 for the
+layouts, `logic_10k` and `tran_post_2k`). Median of old over new, quartiles behind:
+
+| Case | whole run | factor and solve | now, ms, run / regions |
+|---|---|---|---|
+| `logic_10k` | 2.86 (2.37 to 3.27) | 11.4 (7.9 to 12.0) | 950 / 180 |
+| `digital_pll` | 1.64 (1.29 to 1.98) | 3.24 (2.86 to 3.74) | 1,099 / 338 |
+| `caravel_clocking` | 1.87 (1.55 to 2.43) | 3.55 (3.40 to 3.86) | 946 / 354 |
+| `mesh_600` | 1.25 (1.15 to 1.34) | 1.45 (1.21 to 1.52) | 149 / 88 |
+| `mesh_100` (sparse LU, no longer N2) | 1.15 (1.06 to 1.18) | 1.18 (1.10 to 1.24) | 28 / 16 |
+| `sram_10k` | 1.04 (0.93 to 1.23) | the exact solver, as before | 814 |
+| `ring_10k` | 1.01 (0.96 to 1.07) | the same | 520 |
+| `tran_chain_10k` | 0.975 (0.90 to 1.09) | the same | 1,001 |
+| the 31 others | 0.964 to 1.04 | the same | |
+
+The large runs spread by more than 20%, so their second digit is not to be
+trusted; the least times give 2.64, 1.57 and 1.80 for the first three.
+The 34 cases that keep the exact solver come to 0.998 (geometric mean of the
+medians): the count that rejects a held factor costs nothing that shows, since
+only a matrix whose exact factor is dearer than six directions without a
+single entry of L is tried at all.
+*A run that was void:* `logs/times-436ad93-void-base.txt` shows those cases 2
+to 3% slower and `tran_chain_10k` 11%. Its base had SC7 and its candidate had
+not: `converge` read 4 ms against 27 on `ring_10k` and nothing else moved. Both
+sides are now cut from one commit of `main`.
+
+**Counts and answers** (`pairs.py counts`, on GitHub at d9d5e79; the layouts at
+home with the timed program). By default the held factor runs on `mesh_600`,
+`logic_10k` and the two layouts. Accepted and rejected steps equal in all 39 cases;
+iterations equal but on `caravel_clocking`, 454 for 452:
+
+| Case | directions | solves | factors made | added error, of its limit |
+|---|---|---|---|---|
+| `logic_10k` | 1,626 | 286 | 6 | 0.003 |
+| `digital_pll` | 4,242 | 487 | 7 | 0.10 |
+| `caravel_clocking` | 3,305 | 454 | 7 | 0.009 |
+| `mesh_600` | 1,382 | 269, 18 of them exact | 5 | 0.005 |
+
+The limit is 1% of the case's total error, the stricter half of the rule. No
+solve fell back to f64 or to the exact factor.
+
+**Pinned where the planner does not choose it** (`linear=held_factor`, 34
+transients, gain and attack included): steps equal everywhere, iterations
+within 0.33% (`chain_analog` 915 for 912, `logic_100_t50` 931 for 928), every case inside
+its limit, but three use much of it: **0.86 on `logic_100_t50`, 0.73 on
+`logic_100_rc`**, 0.55 on `latch`; the fourth, `chain_analog`, uses 0.07. Two small digital circuits with long
+or loaded steps leave the pin little room, and it is no faster there: a pin for
+tests and for matrices the prices misjudge, not a choice for small circuits.
+
+Raw output in `research/held/logs/`. Not measured: more than one worker (the
+sweeps run on one), another maker's processor, `mgmt_protect`.
+
+## 34. The held factor on several cores (DECISIONS HF6)
+
+**The line, written before the first line of its code.** On two real cores of a
+runner, both programs in one job, back to back: the factor and solve
+regions together at least 1.6 times faster on two workers than on one on
+`logic_10k`, `digital_pll` and `caravel_clocking`; one worker within 3% of
+section 33's program in the same two regions; the answers of one, two and more workers equal bit
+for bit; steps, iterations and added error under section 33's line. The team's
+size may move no bit, so whatever a sum is cut into is fixed by the circuit.
+What is known beforehand: the campaign's program (`ba0ac25`, one top over all parts) goes from 100.3 to
+69.1 ms on `logic_10k` in the same part of its run, 1.45 times, and 1.64
+and 1.63 on the layouts, on an EPYC 9V74. The line on `logic_10k` therefore asks for more than has been seen.

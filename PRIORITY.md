@@ -16,6 +16,8 @@ Modal's limit was reached on 22 December 2026, about 13:17, after $17.77 of logg
 
 **Rides along in run 1, no run of its own:** the kept polynomial's sweep, the first thing to time after the plain solve. `cards.sh` builds `research/campaign/paths/kernel/sweep.cu` and runs it on the same three windows of `logic_10k`, seconds a card, inside the same cap of 4 minutes a card and $2.67 in all; `judge.py` prints its line. Pass at width 32: a product in f32 costs at most two thirds of an application of the plain solve on that card, and at most 45 us on an H100 (priced: 29 against 66), and leaves at most 1.1 times the residual the host leaves. It decides whether the loop's 21.5 ms can become about 16 (branch `c-paths`; checked on a processor in f32 and f64, compiled for a card only where this batch's report says so).
 
+**After run 1 passes, not written yet, about $4 in all** (rows `paths` of `build/modal-wanted.tsv`, prices are guesses): C, small kernels in one program, $0.70 (are launches really 29% of the loop, and what do scattered reads cost); D, NVIDIA's own sparse solver as a yardstick, $0.75; B, batches of 8,192 small circuits and corners of a large one against 16 cores, $2.50.
+
 Not on the list because nobody can rent it for us today: any AMD card. Our code compiles for one and has never run on one.
 
 ## Before each run

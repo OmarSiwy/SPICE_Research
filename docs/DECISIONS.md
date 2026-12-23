@@ -2380,6 +2380,10 @@ family) or when the ordering is pinned; `place` takes it when its counts
 are lower on the objective that binds, pairs on the host and depth where
 the factor is pinned to a card (reason `incumbent_counts_lower` otherwise).
 Alternative: METIS itself, a C dependency the brief does not admit.
+The order counted is the one the factor runs on: the trial makes the pivot
+sequence once, counts it, and builds on it where it pays
+(`admission.dissectionThatPays`, `Symbolic.initOn`). Before, it ordered the
+matched pattern for the count and ordered again for the factor.
 
 **K15. The factor cache: an exact factor keyed by epoch, block and each lane's step weight; the transient refactors a device-free block only when the key moves.**
 A block whose values depend on nothing but `G + alpha C` needs no factor
@@ -4086,7 +4090,7 @@ member asks. It saves an empty call and makes every caller know when a factor
 is stale.
 
 **HF2. The held matrix has no device's state in it, and is no device's matrix.**
-`technique/mna/passive.zig`: linear elements as they are; the devices'
+`technique/mna/passive.zig` with `linear/held/branches.zig`: linear elements as they are; the devices'
 capacitances at the iterate it is asked at, a pair's mean; each conductance
 the mean of its output over its batch's instances, of a pair the smaller
 direction, so that a transconductance leaves nothing and a channel its output
@@ -4123,5 +4127,57 @@ directions come out dearer is exact from its third solve on. The same circuit
 gets the same solver and the same bits on every machine. A pin of the member
 holds whatever it costs; a pin of sparse LU never holds. A session with a
 transient that may be held does not keep its matrix whole for N2.
+*The pin is no advice.* Forced on circuits the prices reject it stays inside the
+accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
+`logic_100_rc` and saves nothing there (BENCH 33).
 *Alternative:* this host's prices from its machine file: better choices near
 the border, and answers that differ between hosts by the solver's class.
+
+## Replay on a budget (`ce-budget`; branch `replay`)
+
+**RB1. Replay is a third bypass, and what it keeps has planes of its own.**
+`plan.Bypass.budget` beside `none` and `bit_equal`: a pin, a class
+(tolerance), an item the planner may choose (`Item.replay_budget`). The
+staged cells go on holding what their readers want, currents and charges at
+the iterate and the partials, so the pulls, the step's charges and the
+technique do not know that a transistor was not evaluated. The line of a kept
+model, its currents and charges at zero volts and the point it was made at,
+is written by an evaluation and by nothing else; `moveCharges` moves cells and
+never the line. A run without replay allocates none of it and keeps its
+bytes. Alternative: moved charges in a plane of their own, which every run
+would pay for and every reader would have to choose between.
+The matrix is pulled from every transistor's own cells at each iteration.
+Nothing is summed ahead over those that replay (the owner's rule O-BA).
+
+**RB2. Test, evaluation and carry go block by block, packs in whole vectors.**
+A block is 1,024 transistors, some 340 bytes each. The awake are copied
+together 128 at a time, since a kernel at full width costs a fifth of one
+at a time, and the last vector is filled with copies of the last one. The
+curvature table is turned eight by eight between the transistors' order and
+the lanes'.
+
+**RB3. Replay publishes the updated point, and is refused by name where it was not judged.**
+The rule was judged with that point (`ce-publish`); alone it is inside the
+limits only up to a tenth of its share. A row that asks for ngspice's point is
+refused, `Refusal.published`; the step machine, which publishes the point of
+its own stages, is a pin that does not apply. A batch of another model than
+BSIM4 as a kernel is evaluated whole beside those that replay, because the
+corners of other models are unknown to the rule.
+
+**RB4. A transistor that replays has not been moved by a limiter.**
+It stands at its iterate on its own line, whatever point the line was made
+at; what the limiter did then is in the remainder the budget bounds. This is
+not bit-equal bypass, whose skipped element has the same inputs and so the
+same answer as before. Those evaluated report through `kernel.moved`, and a
+safety build walks all of them and compares.
+A model with memory from step to step does not replay: BSIM4 has none (VK10).
+
+**TW11. A window's lane asks for as much memory wherever that memory lies.**
+Its planes start on cache lines inside an arena whose nodes started
+where the allocator put them, so the padding before a plane, and at some sizes
+the number of nodes, followed the address: 46 or 49 requests for one run of
+three lanes, by the place in the line. A run given `run.Memory` (KM1) could
+then make a new request in its second run, and the test that fails each request in turn
+saw two counts. The nodes start on a line now. `tests/window.zig` counts the
+requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
+known size a lane, which would save the requests as well.

@@ -19,13 +19,13 @@
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
-//! - `pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool`
+//! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
-//! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
+//! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
-//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *const solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
+//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
 
@@ -110,16 +110,18 @@ pub fn readsNoCharge(queries: []const core.Query) bool {
     return true;
 }
 
-/// Whether the symbolic step builds nested dissection's factor structure
-/// beside the incumbent's: a pin names the ordering, or the factor is pinned
-/// to a card (where its depth binds), or, with no ordering pinned and the
-/// item proven under `contract`, its counts repay it over a lane's
-/// expected refactors (`dissectionPays`).
-pub fn dissects(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!bool {
-    if (overrides.ordering == .nested_dissection) return true;
-    if ((overrides.factor orelse .cpu) != .cpu) return true;
-    if (overrides.ordering != null or !contract.proven.contains(.nested_dissection)) return false;
-    return dissectionPays(gpa, pattern, incumbent, expectedRefactors(queries));
+/// Nested dissection's symbolic step, which the caller owns, where the
+/// session builds it beside the incumbent's, else null: a pin names the
+/// ordering, or the factor is pinned to a card (where its depth binds), or,
+/// with no ordering pinned and the item proven under `contract`, its counts
+/// repay it over a lane's expected refactors (`dissectionThatPays`).
+pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic {
+    const pinned = overrides.ordering == .nested_dissection or (overrides.factor orelse .cpu) != .cpu;
+    if (pinned) return try .init(gpa, pattern, .nested_dissection);
+    if (overrides.ordering != null or !contract.proven.contains(.nested_dissection)) return null;
+    var pivots = try dissectionThatPays(gpa, pattern, incumbent, expectedRefactors(queries)) orelse return null;
+    errdefer pivots.deinit(gpa);
+    return try .initOn(gpa, pattern, pivots);
 }
 
 /// The refactors one lane of the session is expected to take: the most any
@@ -136,34 +138,36 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
     return refactors;
 }
 
-/// Whether nested dissection's symbolic step is worth building for
-/// `pattern`, whose incumbent (minimum degree) symbolic step is
-/// `incumbent`: ordered at all only where its ordering could pay
-/// (`plan.ordering.worthOrdering`), then decided on both orders' symmetric
-/// counts (`plan.ordering.pays`). Scratch from `gpa`, freed before it
+/// Nested dissection's pivot sequence for `pattern`, which the caller owns,
+/// where a symbolic step on it is worth building, else null; `incumbent` is
+/// the symbolic step under minimum degree. Ordered at all only where the
+/// ordering could pay (`plan.ordering.worthOrdering`), then decided on both
+/// orders' symmetric counts (`plan.ordering.pays`), the order counted being
+/// the one the factor would run on. Scratch from `gpa`, freed before it
 /// returns. Asserts that `incumbent` is `pattern`'s.
-pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool {
+pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots {
     const n = pattern.unknownCount();
     const entries = pattern.slotCount();
     assert(incumbent.n == n);
     assert(incumbent.column_of_step.len == n);
-    if (!plan.ordering.worthOrdering(refactors, incumbent.counts.pairs, entries)) return false;
+    if (!plan.ordering.worthOrdering(refactors, incumbent.counts.pairs, entries)) return null;
 
     // The matched pattern: row r becomes the column that pivots on it.
     const matched = try gpa.alloc(u32, entries);
     defer gpa.free(matched);
     for (matched, pattern.row_of) |*row, original| row.* = incumbent.column_of_step[incumbent.step_of_row[original.index()]];
-    const dissected = try gpa.alloc(u32, n);
-    defer gpa.free(dissected);
-    try nested_dissection.order(gpa, pattern.column_starts, matched, dissected);
+    var pivots: sparse_lu.Pivots = try .init(gpa, pattern, .nested_dissection);
+    errdefer pivots.deinit(gpa);
     const minimum = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, incumbent.column_of_step);
-    const nested = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, dissected);
-    return plan.ordering.pays(.{
+    const nested = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, pivots.column_of_step);
+    if (plan.ordering.pays(.{
         .refactors = refactors,
         .pairs = incumbent.counts.pairs,
         .entries = entries,
         .symmetric_pairs = .{ minimum.pairs, nested.pairs },
-    });
+    })) return pivots;
+    pivots.deinit(gpa);
+    return null;
 }
 
 /// The thin factor of `pattern` laid out in lanes (`sparse_lu.row_lanes`),
@@ -285,9 +289,9 @@ pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?
 /// The entries of a held factor of this circuit: the devices linearised at
 /// zero, their capacitances at the weight of a step of a picosecond, one
 /// weight for every session so that no lane's solver depends on the rows
-/// beside it. Null where the matrix has no such factor. Records the
+/// beside it. The structure is cut into parts by that factor. Null where the matrix has none. Records the
 /// evaluation as query `site.query`'s. Scratch from `gpa`, freed before it returns.
-pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *const solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
+pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
     var planes: Technique.Planes = try .init(gpa, system, 1);
@@ -303,8 +307,9 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
     const passive = linearised.passive();
     const values = try gpa.alloc(f64, structure.slot_count);
     defer gpa.free(values);
-    try passive.fill(passive.context, gpa, 0, trial_weight, values);
-    return solver.linear.held.entriesOf(gpa, structure, values);
+    try passive.fill(passive.context, gpa, pool, 0, trial_weight, values);
+    const pattern = if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
+    return solver.linear.held.fit(gpa, pattern, structure, values);
 }
 
 // ---- private ----
@@ -366,11 +371,17 @@ test "the lane order is chosen alike at every vector width" {
     }
 }
 
+fn paysFor(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) !bool {
+    var pivots = try dissectionThatPays(gpa, pattern, incumbent, refactors) orelse return false;
+    pivots.deinit(gpa);
+    return true;
+}
+
 test "nested dissection is admitted by the kinds of analysis asked for, never by how many rows ask" {
     // Oracle: the answer for one row, against thousands of the same kind, which may be the
     // lanes of one batch: an order that followed their number would give a lane other bits
     // than its run alone (DECISIONS SO7). Square grids, the first of them on which the
-    // rule itself (`dissectionPays`) answers no to one operating point's refactors and yes to
+    // rule itself (`dissectionThatPays`) answers no to one operating point's refactors and yes to
     // all of theirs together, so that a sum over the rows would change the answer.
     const gpa = testing.allocator;
     const many = try gpa.alloc(core.Query, 20_000);
@@ -392,10 +403,10 @@ test "nested dissection is admitted by the kinds of analysis asked for, never by
         defer grid.deinit(gpa);
         var incumbent: sparse_lu.Symbolic = try .init(gpa, grid.pattern, .minimum_degree);
         defer incumbent.deinit(gpa);
-        if (try dissectionPays(gpa, grid.pattern, &incumbent, alone)) continue;
-        if (!try dissectionPays(gpa, grid.pattern, &incumbent, alone * many.len)) continue;
-        try testing.expect(!try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, many[0..1]));
-        try testing.expect(!try dissects(gpa, grid.pattern, &incumbent, .{}, .{}, many));
+        if (try paysFor(gpa, grid.pattern, &incumbent, alone)) continue;
+        if (!try paysFor(gpa, grid.pattern, &incumbent, alone * many.len)) continue;
+        try testing.expectEqual(null, try dissectedOf(gpa, grid.pattern, &incumbent, .{}, .{}, many[0..1]));
+        try testing.expectEqual(null, try dissectedOf(gpa, grid.pattern, &incumbent, .{}, .{}, many));
         return;
     }
     return error.NoGridTellsThemApart;

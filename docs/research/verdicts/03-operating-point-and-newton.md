@@ -134,6 +134,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-P5 Deflation: all operating points: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list: all operating points of a small loop. The core must offer: an operating point that starts from a list of known roots and scales Newton's step by the deflation factor; the step-scale hook in `newton.zig` is the place.
+
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (linear: hook; solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
 - **What it is.** After a root is found, divide it out of the equations by a scalar factor and run Newton again; it reuses the ordinary factor and costs one dot product a known root.

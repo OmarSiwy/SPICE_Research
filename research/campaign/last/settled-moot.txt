@@ -1,0 +1,71 @@
+# Class d: about a machinery that is no longer the design. Arithmetic: ../paths/shares.txt
+== ES-M1
+status: closed: argued
+cpu: cannot exist: how a card's threads take columns of one factor (ES-G2 is the same idea)
+card: closed, priced: a run makes 12 to 24 factors on the host and sends them, so a faster factor on a card saves no wait; and even at its own model's best, 0.4 ms on an A100, one factor is over half of a round's whole solve, 0.71 ms
+head: DISCARDED (a card factors no large matrix any more)
+reopen: only where a card must factor each iterate of one circuit
+note: Moot. It speeds up a factor that no plan makes on a card. The card's loop holds one factor and solves a window at once with inverted small blocks (cg-couple): 12 to 24 factors a run come from the host. At the best its model promised, 0.4 ms a factor on an A100, it would still lose to a round's whole solve of 0.71 ms once the triangular solves of the same kernel are added, 4.5 ms measured. The same idea as ES-G2, closed with it (priced).
+== ES-M2
+status: closed: argued
+cpu: cannot exist as written, a kernel's order of loads and waits; what it means for a processor, a sweep by its own levels, is r5-S13, taken: 2.3 to 3.1x a sweep
+card: closed, counted: the held matrix is applied as a thinned inverse, two products and no levels (mx-inverse), and the window's preconditioner is inverted blocks: no triangle is swept
+head: DISCARDED (no triangle is swept on a card)
+reopen: only where a card must sweep a triangle
+note: Moot. The 48 to 73% of a card's LU that it attacks belongs to a call that no plan makes: nothing on the card sweeps a triangle, neither the window's solve (inverted small blocks) nor the held matrix of a layout (a thinned inverse, two products). Its lesson, to follow a panel's own levels and not 64 fixed steps, is what r5-S13 does on a processor.
+== ES-M3
+status: closed: argued
+cpu: cannot exist: the order of steps in a card's column kernel
+card: closed, priced: about 1 ms off a chain of 2.5 to 3.1 ms leaves 1.5 ms a factor, three times a round's whole solve on an H100 (0.51 ms), and a run's 12 to 24 factors come from the host
+head: DISCARDED (a card factors no large matrix any more)
+reopen: only where a card must factor each iterate of one circuit
+note: Moot with ES-M1. At its best the chain it shortens stays at 1.5 to 2 ms a factor; a round's whole solve in the card's loop is 0.51 ms on an H100 and 0.71 on an A100 (priced). ES-M0, which would measure the step it is built on, stays open in run C only to explain old numbers.
+== D-K19
+status: closed: argued
+cpu: closed: exact products are for integer or f32 units beside poor f64; a processor's f64 products are native, and a held run makes a factor 12 to 24 times, 0.5 to 2.4% of it (measured, four circuits)
+card: closed: 0.04 to 0.39x of native products on data-centre cards (measured); on a card poor in f64 the factor is made on the host and its use there is f32 (D-K18, counted)
+reopen: a card poor in f64 that must factor thick fronts itself
+note: Moot on both paths. The factor is made on the host 12 to 24 times a run, and what a card then applies runs in f32 under an f64 residual, with no count changed (D-K18, cp-apply). Nothing is left that needs f64 products built out of f32 ones.
+== lin-autotune
+status: closed: argued
+cpu: closed by bound: tiles and register blocks belong to the factor, 0.5 to 2.4% of a held run (measured, four circuits). The kernels that do bind are generated from the model's source and timed form by form (cm-groups, r5s-S1)
+card: closed by bound: no factor is made there; the kernels of the loop have one free number each, the block's width, which the card's own run measures
+head: DISCARDED (what it would tune is 2% of a run)
+reopen: a machine on which the shipped widths lose over 5% to another width of the same kernel
+note: Moot for what it was written for. Register-block shapes and tile thresholds tune the factor, which a held run makes 12 to 24 times: 0.5 to 2.4% of the run. The rest of its sense is in the calibration already: width per machine from measured rows.
+== cA11-ITA
+status: closed: measured
+cpu: closed by its better forms: relaxation in signal-flow order over a window (ci-relax) was built and timed, 10.7 to 12.0x ngspice with KLU on `logic_10k` on one core, and 0.77x and 0.27x on two layouts; a step at a time it does the same sweeps without a window. Candidate A beats that method on every large circuit
+card: closed, priced: a step at a time is width 1, 113 ms for the loop of `logic_10k` on an H100 against 21.5, before the gates' order adds its chain of waits
+best: see ci-relax: 10.7 to 12.0x ngspice on `logic_10k`, one core (measured)
+head: DISCARDED (its window form was built, and loses to candidate A)
+reopen: None
+note: It is ci-relax with a window of one step. The window form was built with real BSIM4 and timed, and candidate A (skipping, a held factor, the solver chosen) beats it on every large circuit. What a step at a time could add, stopping early where a gate is quiet, is ce-budget's skipping, which is taken. On a card one step at a time loses 5 times (priced).
+== G2
+status: closed: measured
+cpu: closed, counted as cg-couple by=block, one step at a time: 956 applications against 414 with the whole device-free matrix held on `digital_pll`
+card: taken in another form: whole blocks with every capacitor, coupled over the window's steps, are the preconditioner of the card's loop on circuits without large meshes; a step at a time no gain, 1,000 waits against 445 on `digital_pll` and 410 against 472 on `caravel_clocking` (counted)
+head: DISCARDED (one step at a time; over a window it is cg-couple)
+reopen: None
+note: Its next step was run: production-model Jacobians on flattened layouts, blocks that keep their inner capacitors (cg-couple by=block). A step at a time they need 956 applications where the held device-free matrix needs 414 on `digital_pll`. Over a window of steps the same blocks are what the card's loop is built on (cg-couple, taken). So the splitting was right and its use was wrong.
+== X3
+status: closed: measured
+cpu: closed, counted: its kill line was 40 iterations; whole inverted blocks a step at a time take 956 applications a run against 414 with the held matrix on `digital_pll`, and the held factor thinned needs 4.4 to 8.7 a solve against this one's 13 to 24
+card: closed as written, counted: block inverses with a multigrid cycle for the mesh need 13 to 24 iterations (synthetic) against 4.4 to 8.7 with a thinned inverse, which has no chain either; its half without a chain, inverted blocks, is taken in cg-couple
+head: DISCARDED (the thinned inverse has no chain either and needs a third of the iterations)
+reopen: None
+note: Two of its three parts were judged on real circuits. The inverted blocks are taken, over a window (cg-couple). A few block-Jacobi sweeps around them pay on a card and are superseded by a kept polynomial (lin-tri-jacobi, r3-product). The multigrid cycle for a mesh is replaced by a thinned inverse of the held matrix: 4.4 to 8.7 applications a solve, no chain, against 74 to 76 iterations of default multigrid on real grids.
+== R2-B5m
+status: closed: argued
+cpu: closed by r3-S1's counted bound and by a rival: 1.06 to 2.1x fewer device-steps at ngspice's defaults, where ce-budget, the same thought a device at a time, skips 2.2 to 6.7x of the evaluations and is taken
+card: closed, priced: the evaluation is 16% of the loop on an H100, and one more round costs 4.3%: 2.1x fewer evaluations save at most 8%, less the rounds that a late wake adds; each check is a wait
+head: DISCARDED (ce-budget is the same rule for one device)
+reopen: As r3-S1
+note: The wake rule of r3-S1, bounded with it. ce-budget holds each model by its balance at its own terminals and wakes it when that breaks: the same rule at the grain of a device, 2.2 to 6.7x fewer evaluations on circuits of 10,000 transistors, no worse on twelve unseen ones. A sleeping part would save its factor and solve too, and those a held factor has already made small.
+== ES-LCONF
+status: closed: measured
+cpu: taken as ES-C3: 2.00x fewer solves and factors on four device-free decks, every bit equal (counted)
+card: closed, counted: a circuit without devices needs no time loop there, since its whole run is one round of 24 independent solves (r3-X6)
+head: DISCARDED (ES-C3 on a processor; no loop to confirm on a card)
+reopen: None
+note: Decided by ES-C3, which was waited for: on a processor the second solve of a step goes away with equal bits. In a lane batch the rule is the same line of the time loop. On a card there is no confirming factor to skip: a device-free run is one round of independent solves.

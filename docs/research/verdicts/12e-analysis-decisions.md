@@ -134,6 +134,8 @@
 
 ### D-P9p Digital state in a periodic steady state: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list. The core must offer: digital bits as part of a period's state, a ratio given by the user, and a check that the bits return after that many periods.
+
 - **What it is.** Carry bits across the period.
 - **Reasoning.** A divider's bits must return after a period, not be restored. `pss` refuses such circuits.
 - **What would improve or reopen it.** Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
@@ -199,6 +201,8 @@
 
 ### RQ-36 Many right-hand sides on one factor in `sens` and `noise`: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** A choice inside other analyses, plan step 5 ("Noise and sensitivity"), exact. The core must offer: `analysis/sens.zig` and `noise` filling the right-hand-side count of the solve request. The kernel for it stands.
+
 - **What it is.** Solve all parameters or sources together.
 - **Reasoning.** 64 right-hand sides on one factor solve 7 to 15x faster together. Sensitivity to many parameters and noise from many sources are exactly that, and both solve one at a time. The plan's feature is there and no analysis fills it.
 - **Lesson.** Same fault as D-P6: a choice whose input nobody writes.
@@ -215,6 +219,8 @@
 - **Evidence.** No session carries hints, so harmonic balance never runs by itself. Best number: no number. [request 39](../../REQUESTS.md). Code: missing.
 
 ### R1-A6k Several outputs or instants in one backward sweep: OPEN
+
+**2026-12-22, campaign, both paths.** A feature, plan step 5 with A6. The core must offer nothing beyond A6's stored steps and the transposed solve for many right-hand sides, which RQ-36 also asks for.
 
 - **What it is.** K right-hand sides share the stored step factors.
 - **Reasoning.** The backward sweep is sequential in time and independent across outputs, so K outputs are K lanes on the same factors. Cheap independence, never tried because A6 has no trajectory.

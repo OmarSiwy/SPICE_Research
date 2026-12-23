@@ -157,7 +157,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### ES-G9 Lanes of a thick circuit on the card: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run B, for corners of one thick circuit only. For one circuit it is closed with CORE-LEVEL. For corners the rival is the card's loop with a corner as more lanes of the same launch, which has no levels at all; run B times that first.
+**2026-12-22, campaign, both paths.** On the CPU: the rival: W corners on W cores, each its own run. On a card: open, run B, for corners of one thick circuit only: the loop with corners as more lanes of the same launch is timed first.
 
 **What it is.** Lanes of a thick circuit: a block of threads takes one target column for W lanes with shared index tables.
 
@@ -171,7 +171,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 ### ES-M0 Attribute one chain step: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run C, and no longer urgent: it explains the step of a whole factor on a card, and plans with such a factor now lose on launches or measured calls alone (CORE-LEVEL, ES-G2). It decides something only if cg-couple fails on a card. A CPU has no such step.
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a processor has no such step. On a card: open, run C, not urgent: it explains the step of a whole factor on a card, which no plan makes any more.
 
 **What it is.** Three tiny kernels that split one chain step into barrier, hand-off and work: the refactor without its growth test, two blocks passing a done stamp back and forth, and K barrier steps through shared and through global memory.
 
@@ -369,7 +369,7 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 
 ### R4-CUDSS cuDSS as the card's solver: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run D: a yardstick, not a candidate. What it must beat for a layout of 4,000 unknowns: factor and solve 28 steps in a row in 2.1 ms a round on an H100 (65 ms over 31 rounds).
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a library for cards. On a card: open, run D, a yardstick: it would have to factor and solve 28 steps in a row in 2.1 ms a round on an H100 to matter for a layout of 4,000 unknowns (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** NVIDIA's closed sparse direct solver, with batches of one pattern.
 

@@ -13,6 +13,7 @@
 //! - `pub const continuation`: `Rung`, `Record`, `Options`, `Ladder`: the ladder, per lane.
 //! - `pub const homotopy`: `Targets`, `Holds`, `load`: a rung's terms and the nodeset holds.
 //! - `pub const bypass`: P1 and P2, registered item 6: the selection of bit-equal bypass.
+//! - `pub const budget`: `ce-budget`, registered: when a transistor may keep its linear model.
 //! - `pub const wave_order`: P4, registered item 7: the waves of a DC graph.
 
 /// Newton's acceptance, update and per-lane verdicts.
@@ -23,6 +24,8 @@ pub const continuation = @import("continuation.zig");
 pub const homotopy = @import("homotopy.zig");
 /// P1 and P2, bypass at bit-equal keys: which elements to evaluate.
 pub const bypass = @import("bypass.zig");
+/// `ce-budget`: when a transistor may keep its last linear model.
+pub const budget = @import("budget.zig");
 /// P4, the wave-order initialiser: the components and waves of a DC graph.
 pub const wave_order = @import("wave_order.zig");
 
@@ -33,5 +36,6 @@ test {
     _ = continuation;
     _ = homotopy;
     _ = bypass;
+    _ = budget;
     _ = wave_order;
 }

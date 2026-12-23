@@ -86,10 +86,10 @@ Ordered by expected gain over cost of the test.
 | **Threads on wide fronts** [ES-N1](verdicts/06a-linear-solver-factor.md#es-n1-dense-tail-factored-right-looking-on-every-core-open-re-judge) | 8.5 to 14x on a 1500/500 front, real cores | tree plus tiled trunk on `housekeeping`; kill under 8x at 16 |
 | **Block low-rank at 1e-2** [Y1b](verdicts/07-large-and-post-layout.md#y1b-block-low-rank-at-1e-2-as-a-preconditioner-discarded-for-mx-incomplete) | 0.10 to 0.37 of the flops; no mesh or element classes needed | MUMPS or STRUMPACK as is; kill over 20 iterations |
 | **Keep the largest couplings** in N2 [lin-drop](verdicts/07-large-and-post-layout.md#lin-drop-dropping-weak-couplings-from-the-factor-by-size-discarded-as-a-pre-pass-for-mx-incomplete) | all-or-nothing lumping is where stress hurts | keep 1, 5, 20%; count fill and g on RAM128 |
-| **Bordered blocks** along the design's hierarchy [ES-bbd](verdicts/06c-linear-solver-reuse-solve-sweeps.md#es-bbd-bordered-block-diagonal-form-with-block-bypass-open) | unchanged blocks skip, equal blocks batch | border pairs on RAM256; kill over 30% |
+| **Bordered blocks** along the design's hierarchy [ES-bbd](verdicts/06c-linear-solver-reuse-solve-sweeps.md#es-bbd-bordered-block-diagonal-form-with-block-bypass-discarded-the-border-costs-more-than-the-whole-factor) | unchanged blocks skip, equal blocks batch | border pairs on RAM256; kill over 30% |
 | **B2 with N2's block** [B2](verdicts/07-large-and-post-layout.md#b2-one-mesh-factor-for-all-lanes-thin-cells-per-lane-open-re-judge) | per-lane factor at most 12% of the whole | 16 BSIM4 corners; kill under 2x |
 
-Also open, not ranked: [G2](verdicts/07-large-and-post-layout.md#g2-n3-keeping-capacitors-inside-each-block-n3i-open) for logic designs, [r5s-S7](verdicts/02a-formulations.md#r5s-s7-ladder-condensation-open) for regular wire ladders. Transients on a stiff mesh complete in our core since DECISIONS SC6, but N2's gain in time over one is unmeasured ([RQ-38](verdicts/12f-time-loop-and-skipping-decisions.md#rq-38-transient-on-a-stiff-supply-mesh-taken-a-defect-of-ours-fixed)).
+Also open, not ranked: [G2](verdicts/07-large-and-post-layout.md#g2-n3-keeping-capacitors-inside-each-block-n3i-discarded-one-step-at-a-time-over-a-window-it-is-cg-couple) for logic designs, [r5s-S7](verdicts/02a-formulations.md#r5s-s7-ladder-condensation-open) for regular wire ladders. Transients on a stiff mesh complete in our core since DECISIONS SC6, but N2's gain in time over one is unmeasured ([RQ-38](verdicts/12f-time-loop-and-skipping-decisions.md#rq-38-transient-on-a-stiff-supply-mesh-taken-a-defect-of-ours-fixed)).
 
 Weak evidence, to keep in mind:
 
@@ -99,7 +99,7 @@ Weak evidence, to keep in mind:
 - Counted gains shrink 2 to 6 times in seconds.
 - N2's old kill line of 30 iterations fails on the largest designs; the line is now time ([brief §6](sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it)).
 
-**Published sizes for meshes** (added by the check, 2026-12-22; [r3 literature 1.1](sources/r3/literature/REPORT.md#11-power-grid-and-circuit-multigrid)): PowerRush solves a static grid of 60 million nodes in 150 s and 22 GB by aggregation multigrid under conjugate gradients, a size no direct factor holds. A multigrid hierarchy used **alone**, without smoothing, left up to 1% of error at DC and 16% in a transient, so a mesh method belongs inside a preconditioner. Reductions nobody tried: [cA12-mor2](verdicts/07-large-and-post-layout.md#ca12-mor2-balanced-truncation-trajectory-models-vector-fitting-open).
+**Published sizes for meshes** (added by the check, 2026-12-22; [r3 literature 1.1](sources/r3/literature/REPORT.md#11-power-grid-and-circuit-multigrid)): PowerRush solves a static grid of 60 million nodes in 150 s and 22 GB by aggregation multigrid under conjugate gradients, a size no direct factor holds. A multigrid hierarchy used **alone**, without smoothing, left up to 1% of error at DC and 16% in a transient, so a mesh method belongs inside a preconditioner. Reductions nobody tried: [cA12-mor2](verdicts/07-large-and-post-layout.md#ca12-mor2-balanced-truncation-trajectory-models-vector-fitting-discarded-for-speed-its-vector-fitting-is-a-feature).
 
 ## Where it lives in the code
 
