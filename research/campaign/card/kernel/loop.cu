@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 typedef double R;
-typedef float Half;                       // the linear system alone: its answer is a correction to a residual that is summed in R
+typedef float Half;                       // the linear system alone: its answer corrects a residual that is summed in R. Its basis is R: one pass of Gram-Schmidt loses the square of the reduction
 const int PARTS = 64, MOST = 40, PER = 256, OUT = 19, IN = 16, TABLE = 259, KEEP = 14;
 static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -42,8 +42,8 @@ static void tally(long rounds) {
 #define turn()
 #define tally(rounds)
 #endif
-template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * blockDim.x + threadIdx.x; if (i < count) f(i); }
-#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; turn(); const int per__ = c__ < PER * 128 ? 32 : PER; each_<<<(c__ + per__ - 1) / per__, per__>>>(f__, c__);   /* few long chains: one warp a group, so that they reach every processor */ mark(#body); } } while (0)
+template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * PER + threadIdx.x; if (i < count) f(i); }
+#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; turn(); each_<<<(c__ + PER - 1) / PER, PER>>>(f__, c__); mark(#body); } } while (0)
 template <class T> T* room(size_t c) { void* p; ok(cudaMalloc(&p, c * sizeof(T))); ok(cudaMemset(p, 0, c * sizeof(T))); return (T*)p; }
 template <class T> T* near(size_t c) { void* p; ok(cudaHostAlloc(&p, c * sizeof(T), 0)); std::memset(p, 0, c * sizeof(T)); return (T*)p; }
 template <class T> void up(T* to, const T* from, size_t c) { turn(); ok(cudaMemcpyAsync(to, from, c * sizeof(T), cudaMemcpyHostToDevice)); mark("(to the card)"); }
@@ -123,7 +123,7 @@ struct View {
     R *x, *Q, *I, *site_q, *site_i, *point;                                     // pools: [row * P + slot]; sites gate, drain, bulk; point[(4 * d + t) * P + slot]
     R *in, *out, *F, *T, *stat, *shift, *source_x; Half *G, *C, *inverse, *within, *scale, *dx; int stride;
     R *part, *sums;                                                             // of the source nodes: [chunk * w + k][2], [s * w + k][2]
-    Half *V, *Z, *w; R *parts, *worst, *bound; int *limited;      // bound[2 * k]
+    Half* Z; R *V, *w, *parts, *worst, *bound; int *limited;      // bound[2 * k]
     R *kept;                                                                    // published points: [node * steps + step]
     int kept_steps, w_; const Round* r;
 };
@@ -215,10 +215,10 @@ HD void sites(const View& s, int i, R rel, R amps, R least_q, R factor, int w, i
 }
 // Z_j = P^-1 (V_j / scale), one block of unknowns. Step k gets b from the one before, leaves m (x - b), and hands on A b + g.
 HD void precondition(const View& s, int j, int i) {
-    const Round& r = *s.r; const int w = s.w_, b = i / TOGETHER, u = s.block[2 * b], v = s.block[2 * b + 1]; const Half *from = s.V + (size_t)j * s.n * w, *m; Half *z = s.Z + (size_t)j * s.n * w, x0, x1, A[4], g0, g1;
+    const Round& r = *s.r; const int w = s.w_, b = i / TOGETHER, u = s.block[2 * b], v = s.block[2 * b + 1]; const R* from = s.V + (size_t)j * s.n * w; const Half* m; Half *z = s.Z + (size_t)j * s.n * w, x0, x1, A[4], g0, g1;
     auto load = [&](int k) {
         const size_t at = 4 * ((size_t)b * w + k), e = (size_t)u * w + k, f = (size_t)v * w + k; const Half *d = s.within + at, t = k + 1 < w ? r.i1[k + 1] : 0, h = k + 1 < w ? r.q1[k + 1] + r.i1[k + 1] * r.a[k] : 0;
-        m = s.inverse + at; x0 = from[e] / s.scale[e]; x1 = v < 0 ? 0 : from[f] / s.scale[f];
+        m = s.inverse + at; x0 = (Half)from[e] / s.scale[e]; x1 = v < 0 ? 0 : (Half)from[f] / s.scale[f];
         g0 = h * (d[0] * x0 + d[1] * x1); g1 = h * (d[2] * x0 + d[3] * x1); A[0] = t - h * d[0]; A[1] = -h * d[1]; A[2] = -h * d[2]; A[3] = t - h * d[3];
     };
     auto leave = [&](int k, Half b0, Half b1) { z[(size_t)u * w + k] = m[0] * (x0 - b0) + m[1] * (x1 - b1); if (v >= 0) z[(size_t)v * w + k] = m[2] * (x0 - b0) + m[3] * (x1 - b1); };
@@ -289,16 +289,16 @@ HD void join_devices(const View& s, int c) { const Round& r = *s.r; R* p = s.poi
 #ifdef __CUDACC__
 __global__ void dots_(View s, int j, R* out) {
     __shared__ R cell[PER]; const int part = blockIdx.x % PARTS, i = blockIdx.x / PARTS; const size_t size = (size_t)s.n * s.w_, from = size * part / PARTS, to = size * (part + 1) / PARTS;
-    const Half* v = i <= j ? s.V + i * size : s.w; R t = 0; for (size_t e = from + threadIdx.x; e < to; e += PER) t += (R)v[e] * s.w[e];
+    const R* v = i <= j ? s.V + i * size : s.w; R t = 0; for (size_t e = from + threadIdx.x; e < to; e += PER) t += v[e] * s.w[e];
     cell[threadIdx.x] = t; for (int d = PER / 2; d; d >>= 1) { __syncthreads(); if (threadIdx.x < d) cell[threadIdx.x] += cell[threadIdx.x + d]; }
     if (threadIdx.x == 0) out[i * PARTS + part] = cell[0];
 }
 __global__ void leave_(View s, int j, const R* parts) {
-    __shared__ R h[PER]; __shared__ Half c[PER]; const int i = threadIdx.x; if (i <= j + 1) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; c[i] = (Half)t; } __syncthreads();
-    if (i == 0) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; c[j + 1] = left > 0 ? (Half)(1 / sqrt(left)) : 0; } __syncthreads();
+    __shared__ R h[PER]; const int i = threadIdx.x; if (i <= j + 1) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; } __syncthreads();
+    if (i == 0) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; h[j + 1] = left > 0 ? 1 / sqrt(left) : 0; } __syncthreads();
     const size_t size = (size_t)s.n * s.w_, e = (size_t)blockIdx.x * PER + threadIdx.x; if (e >= size) return;
-    Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= c[k] * s.V[k * size + e];
-    s.V[(j + 1) * size + e] = t * c[j + 1];
+    R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e];
+    s.V[(j + 1) * size + e] = t * h[j + 1];
 }
 static void dots(const View& s, int j) { dots_<<<(j + 2) * PARTS, PER>>>(s, j, s.parts); mark("dots"); }
 static void leave(const View& s, int j) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, s.parts); mark("leave"); }
@@ -306,8 +306,8 @@ static void leave(const View& s, int j) { leave_<<<(int)(((size_t)s.n * s.w_ + P
 static void dots(const View& s, int j) {
     const size_t size = (size_t)s.n * s.w_;
     for (int i = 0; i <= j + 1; i++) for (int part = 0; part < PARTS; part++) {
-        const size_t from = size * part / PARTS, to = size * (part + 1) / PARTS; const Half* v = i <= j ? s.V + i * size : s.w; R cell[PER] = {};
-        for (size_t e = from; e < to; e++) cell[(e - from) % PER] += (R)v[e] * s.w[e];
+        const size_t from = size * part / PARTS, to = size * (part + 1) / PARTS; const R* v = i <= j ? s.V + i * size : s.w; R cell[PER] = {};
+        for (size_t e = from; e < to; e++) cell[(e - from) % PER] += v[e] * s.w[e];
         for (int d = PER / 2; d; d >>= 1) for (int t = 0; t < d; t++) cell[t] += cell[t + d];
         s.parts[i * PARTS + part] = cell[0];
     }
@@ -315,7 +315,7 @@ static void dots(const View& s, int j) {
 static void leave(const View& s, int j) {
     const size_t size = (size_t)s.n * s.w_; std::vector<R> h(j + 2); for (int i = 0; i <= j + 1; i++) for (int p = 0; p < PARTS; p++) h[i] += s.parts[i * PARTS + p];
     R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k];
-    for (size_t e = 0; e < size; e++) { Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= (Half)h[k] * s.V[k * size + e]; s.V[(j + 1) * size + e] = left > 0 ? t * (Half)(1 / std::sqrt(left)) : 0; }
+    for (size_t e = 0; e < size; e++) { R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e]; s.V[(j + 1) * size + e] = left > 0 ? t / std::sqrt(left) : 0; }
 }
 #endif
 
@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
     s.x = room<R>((size_t)N * P); s.Q = room<R>((size_t)n * P); s.I = room<R>((size_t)n * P); s.site_q = room<R>((size_t)3 * D * P); s.site_i = room<R>((size_t)3 * D * P); s.point = room<R>((size_t)4 * D * P);
     s.in = room<R>(IN * wide); s.out = room<R>(OUT * wide); s.F = room<R>(4 * wide); s.T = room<R>(8 * wide); s.stat = room<R>(size); s.shift = room<R>(size); s.G = room<Half>((size_t)entries * W); s.C = room<Half>((size_t)entries * W);
     s.inverse = room<Half>((size_t)4 * s.blocks * W); s.within = room<Half>((size_t)4 * s.blocks * W); s.scale = room<Half>(size); s.dx = room<Half>(size); s.source_x = room<R>((size_t)512 * S); s.part = room<R>((size_t)2 * s.chunks * W + 2); s.sums = room<R>((size_t)2 * S * W + 2);
-    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.parts = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
+    s.V = room<R>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<R>(size); s.parts = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
     s.kept = room<R>((size_t)N * s.kept_steps); Round* far = room<Round>(1); s.r = far;
     Round* r = near<Round>(1); R *parts = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
     { std::vector<R> ones(wide, 1); up(s.in + 4 * wide, ones.data(), wide); wait(); }
