@@ -28,6 +28,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
+//! - `pub fn canReplay(batch: Batch) bool`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
@@ -40,6 +41,7 @@ const device = @import("device");
 const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
+const Shape = @import("kept_shape.zig").Shape;
 const budget = solver.nonlinear.budget;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
@@ -65,7 +67,7 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
-    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`.
+    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
     /// Per worker, the elements of its block to evaluate, ascending, whole
@@ -76,8 +78,8 @@ pub const Kept = struct {
     scratch: []align(64) f64,
     pointers: [][*]f64,
     columns_max: usize,
-    /// Elements evaluated since the planes were made.
-    evaluations: u64 = 0,
+    /// Per lane, the elements evaluated since its number was last set to zero.
+    evaluations: []u64,
 
     /// Allocates the planes for `circuit` at `lane_count` lanes, no element
     /// evaluated yet. Caller owns them and must `deinit` them with `gpa`.
@@ -86,7 +88,6 @@ pub const Kept = struct {
         assert(worker_count >= 1);
         var kept: Kept = undefined;
         kept.rule = null;
-        kept.evaluations = 0;
         kept.first = try gpa.alloc(u32, circuit.batches.len);
         errdefer gpa.free(kept.first);
         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
@@ -110,8 +111,11 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
-        kept.found = try gpa.alloc(u32, block_count);
+        kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
+        kept.evaluations = try gpa.alloc(u64, lane_count);
+        errdefer gpa.free(kept.evaluations);
+        @memset(kept.evaluations, 0);
         kept.blocks = try gpa.alloc(Block, block_count);
         errdefer gpa.free(kept.blocks);
         var next: usize = 0;
@@ -142,7 +146,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -198,56 +202,6 @@ const Block = struct { batch: u32, from: u32, end: u32 };
 /// at a time cost as much as the evaluation.
 const Shown = [directions]@Vector(2 * rows, f32);
 
-/// Where a replaying model's outputs sit among its staged ones: per
-/// direction its unknown; per row its current, its charge and their
-/// partials, `absent` for one the card makes zero.
-const Shape = struct {
-    /// The unknown of each direction, then the reference.
-    unknown: [rows]u8,
-    current: [directions]u8,
-    charge: [directions]u8,
-    conductance: [directions][directions]u8,
-    capacitance: [directions][directions]u8,
-
-    const absent = std.math.maxInt(u8);
-
-    /// The shape of `batch`, or null where the rule was not judged for its model.
-    fn of(batch: Batch) ?Shape {
-        const kind = device.kindOf(batch);
-        if (device.handWrittenOf(kind) != null) return null;
-        const record = device.layoutOf(kind);
-        if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-        if (!record.limits or record.state_count != 0 or record.unknown_count != rows or record.terminal_count != rows or record.floating != (1 << rows) - 1) return null;
-        for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
-        var shape: Shape = .{ .unknown = undefined, .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
-        shape.unknown[directions] = record.reference;
-        var next: usize = 0;
-        for (0..rows) |unknown| if (unknown != record.reference) {
-            shape.unknown[next] = @intCast(unknown);
-            next += 1;
-        };
-        for (record.outputs[0..record.linearize_count], 0..) |output, at| {
-            // A charge's row is the one its site is stamped into; it returns to the reference.
-            const row = if (output.plane == .q or output.plane == .c) for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and !stamp.minus) break stamp.row;
-            } else return null else output.row;
-            const r = shape.directionOf(row) orelse return null;
-            const place: u8 = @intCast(at);
-            switch (output.plane) {
-                .f => shape.current[r] = place,
-                .q => shape.charge[r] = place,
-                .g => shape.conductance[r][shape.directionOf(output.column) orelse return null] = place,
-                .c => shape.capacitance[r][shape.directionOf(output.column) orelse return null] = place,
-            }
-        }
-        return shape;
-    }
-
-    fn directionOf(shape: Shape, unknown: u8) ?usize {
-        return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
-    }
-};
-
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
 const Pass = struct {
@@ -277,7 +231,11 @@ const Pass = struct {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
-        pass.kept.found[index] = task.linearize(at.from, at.end, worker);
+        const count = task.linearize(at.from, at.end, worker);
+        const lanes = pass.stage.lane_count;
+        const found = pass.kept.found[index * lanes ..][0..lanes];
+        @memset(found, 0);
+        if (lanes == 1) found[0] = count else for (pass.kept.awake[block_len * worker ..][0..count]) |element| found[element % lanes] += 1;
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -578,9 +536,16 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
     pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width }), Pass.linearize);
     var count: u64 = 0;
-    for (kept.found) |found| count += found;
-    kept.evaluations += count;
+    for (kept.found, 0..) |found, at| {
+        kept.evaluations[at % kept.evaluations.len] += found;
+        count += found;
+    }
     return count;
+}
+
+/// Whether replay takes `batch`; one of another model, or with nodes of its own, is evaluated whole.
+pub fn canReplay(batch: Batch) bool {
+    return Shape.of(batch) != null;
 }
 
 /// Moves the staged charges of every batch that replays to the point `step`

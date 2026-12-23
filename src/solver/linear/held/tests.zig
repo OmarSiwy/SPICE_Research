@@ -4,7 +4,7 @@
 //! against its run alone, with every way out of the held factor taken: a
 //! length that leans, a factor of a solve's own matrix, the exact one by
 //! price and as the last resort.
-//! Cites: docs/DECISIONS.md HF1 to HF5.
+//! Cites: docs/DECISIONS.md HF1 to HF6.
 //!
 //! Contents: tests only.
 
@@ -294,6 +294,8 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     defer gpa.free(x);
     const w = try gpa.alloc(f32, n + 1);
     defer gpa.free(w);
+    const aside = try gpa.alloc(f32, n + 1);
+    defer gpa.free(aside);
     var entries: [2]u32 = undefined;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -303,12 +305,12 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     for ([_]bool{ true, true, false, false }, [_]f64{ 0, 1e-3, 0, 1e-3 }, [_]f64{ 1e-5, 0.1, 1e-5, 0.1 }, 0..) |is_symmetric, cut, bound, case| {
         grid.stamp(1, if (is_symmetric) 0 else 0.3, 0, 1, plane);
         var sweeps = (if (is_symmetric) try nodes.symmetric(gpa, &structure, plane, cut, &pool, &crew) else try thinned.whole(gpa, &structure, plane, 0, 1, cut)).?;
-        defer sweeps.deinit();
+        defer sweeps.deinit(gpa);
         if (is_symmetric) entries[case] = sweeps.entries;
         for (b) |*value| value.* = prng.random().float(f64) - 0.5;
         for (structure.unknown_of, w[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
         w[n] = 0;
-        sweeps.apply(w);
+        (try sweeps.layoutFor(gpa, &structure, &pool, 1)).apply(w, aside);
         for (structure.unknown_of, w[0..n]) |unknown, value| x[unknown] = value;
         try testing.expect(try residual(gpa, pattern, plane, x, b) < bound);
     }
@@ -423,6 +425,26 @@ test "a tree holds every row once, each part's own until it meets another's, in 
             from = node.rows.to;
         }
         try testing.expectEqual(@as(u32, @intCast(n)), from);
+        // Its sweeps, with the triangles above the parts inverted, solve as nearly as one
+        // part's do: the residual recomputed by plain loops, under a tenth.
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var crew: Crew = try .init(gpa, parts);
+        defer crew.deinit(gpa);
+        crew.begin(&pool, 1);
+        var sweeps = (try nodes.symmetric(gpa, &structure, plane, 1e-3, &pool, &crew)).?;
+        defer sweeps.deinit(gpa);
+        const vectors = try gpa.alloc(f64, 2 * n);
+        defer gpa.free(vectors);
+        const b = vectors[0..n];
+        for (b) |*value| value.* = prng.random().float(f64) - 0.5;
+        const single = try gpa.alloc(f32, 2 * (n + 1));
+        defer gpa.free(single);
+        single[n] = 0;
+        for (structure.unknown_of, single[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
+        (try sweeps.layoutFor(gpa, &structure, &pool, 1)).apply(single[0 .. n + 1], single[n + 1 ..]);
+        for (structure.unknown_of, single[0..n]) |unknown, value| vectors[n + unknown] = value;
+        try testing.expect(try residual(gpa, pattern, plane, vectors[n..], b) < 0.1);
         // On the same order as one part nothing is left out for joining branches.
         var whole = (try Structure.init(gpa, pattern, structure.unknown_of)).?;
         defer whole.deinit();
@@ -479,6 +501,52 @@ test "solves on a cut structure have the same bits for every crew, and are the e
         try testing.expect(totals.held_factors >= 2 and totals.own_factors >= 1);
         try testing.expectEqual(@as(u64, 0), totals.fallbacks);
         if (workers > 1) try testing.expectEqualSlices(u64, @ptrCast(one), @ptrCast(many));
+    }
+    // A crew that changes from step to step, over factors that others made: one worker's bits throughout.
+    {
+        var four: exec.Pool = try .init(gpa, testing.io, 4);
+        defer four.deinit(gpa);
+        const free: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors }, .options = .{ .renew = 8 } };
+        var numeric: held.Numeric = try .init(gpa, free, 1);
+        defer numeric.deinit(gpa);
+        const x = many[0..n];
+        @memset(x, 1);
+        const rhs = try gpa.alloc(f64, n);
+        defer gpa.free(rhs);
+        for (steps, [_][2]u32{ .{ 1, 4 }, .{ 3, 3 }, .{ 2, 1 }, .{ 4, 2 }, .{ 1, 1 } }, 0..) |step, crews, index| {
+            grid.stamp(step.weights[0], step.drives[0], 0, 1, plane);
+            var random: std.Random.DefaultPrng = .init(77 + index);
+            for (rhs) |*value| value.* = step.weights[0] * (random.random().float(f64) - 0.5);
+            const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = step.weights, .iterate = x, .passive = grid.passive() };
+            var sized = free;
+            sized.options.crew = crews[0];
+            _ = try held.factor(sized, &numeric, values, .{}, gpa, &four, .w1);
+            sized.options.crew = crews[1];
+            try held.solve(sized, &numeric, rhs, gpa, &four, .w1);
+            // It had its own number of workers, but behind a factor of its own matrix, which has one.
+            try testing.expectEqual(if (numeric.lanes[0].shelf.using == .own) 1 else crews[1], numeric.lanes[0].crew.size);
+            try testing.expectEqualSlices(u64, @ptrCast(one[index * n ..][0..n]), @ptrCast(rhs));
+        }
+    }
+    // One source in one part after another: what a worker sees of the solve is then nearly nothing for the others.
+    var crewed: exec.Pool = try .init(gpa, testing.io, 3);
+    defer crewed.deinit(gpa);
+    const sides = try gpa.alloc(f64, 3 * n);
+    defer gpa.free(sides);
+    @memset(sides, 1);
+    grid.stamp(10, 1, 0, 1, plane);
+    const values: system.Values = .{ .jacobian = plane, .jacobian_step = plane, .weights = &.{10}, .iterate = sides[0..n], .passive = grid.passive() };
+    for (structure.tree.nodes[0..structure.tree.parts]) |part| {
+        for ([_]u32{ 1, 3 }, [_][]f64{ sides[n..][0..n], sides[2 * n ..] }, [_]*exec.Pool{ &pool, &crewed }) |crew, rhs, team| {
+            const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors }, .options = .{ .crew = crew } };
+            var numeric: held.Numeric = try .init(gpa, symbolic, 1);
+            defer numeric.deinit(gpa);
+            @memset(rhs, 0);
+            rhs[structure.unknown_of[part.rows.from]] = 1;
+            _ = try held.factor(symbolic, &numeric, values, .{}, gpa, team, .w1);
+            try held.solve(symbolic, &numeric, rhs, gpa, team, .w1);
+        }
+        try testing.expectEqualSlices(u64, @ptrCast(sides[n..][0..n]), @ptrCast(sides[2 * n ..]));
     }
     const want = try gpa.alloc(f64, n);
     defer gpa.free(want);

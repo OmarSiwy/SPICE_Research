@@ -26,6 +26,9 @@
 // bench: tran
 // hooks: couple
 // term: rounds
+//          patch=x (0: off; with by=pencil): behind each step's held solve an exact solve of the few rows on which the step's own
+//          matrix has left the held one by over x of its diagonal, in dense clusters of at most patch_most=64 rows (the
+//          choice of r7c-rate, round 7 c), before the next step of the stretch reads it
 // options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
@@ -91,6 +94,62 @@ struct Coupled {
     std::shared_ptr<InTime> in_time_diagonal;
     bool in_time;                                   // does the preconditioner couple the lanes?
 
+    struct Patch { Ints row, start; std::vector<Vec> inverse; };
+    std::vector<Patch> patch;                       // by lane, empty: none
+    void patched(int k, const Vec& right, Vec& z) const {
+        const Patch& p = patch[k];
+        const double a = run.window[k].formula.a;
+        Vec r(p.row.size());
+        for (size_t i = 0; i < p.row.size(); i++) { double t = right[p.row[i]]; for (int q = rows.start[p.row[i]]; q < rows.start[p.row[i] + 1]; q++) t -= (G[k][q] + a * C[k][q]) * z[rows.column[q]]; r[i] = t; }
+        for (size_t c = 0; c + 1 < p.start.size(); c++) {
+            const int m = p.start[c + 1] - p.start[c];
+            for (int i = 0; i < m; i++) { double t = 0; for (int j = 0; j < m; j++) t += p.inverse[c][i * m + j] * r[p.start[c] + j]; z[p.row[p.start[c] + i]] += t; }
+        }
+    }
+    void choose_patches(double far, size_t most) {
+        patch.resize(width);
+        auto& notes = run.count.notes;
+        Vec A(rows.column.size());
+        Ints diagonal(n), at(n);
+        for (int i = 0; i < n; i++) for (int q = rows.start[i]; q < rows.start[i + 1]; q++) if (rows.column[q] == i) diagonal[i] = q;
+        for (int k = 0; k < width; k++) {
+            const double a = run.window[k].formula.a;
+            Patch& p = patch[k];
+            std::vector<char> in(n, 0), seen(n, 0);
+            for (size_t q = 0; q < A.size(); q++) A[q] = G[k][q] + a * C[k][q];
+            for (int i = 0; i < n; i++) { double off = 0; for (int q = rows.start[i]; q < rows.start[i + 1]; q++) off += std::fabs(A[q] - G0[k][q] - a * C0[k][q]); in[i] = off > far * std::fabs(G0[k][diagonal[i]] + a * C0[k][diagonal[i]]); }
+            p.start.assign(1, 0);
+            for (int s = 0; s < n; s++) {
+                if (!in[s] || seen[s]) continue;
+                const size_t from = p.row.size();
+                p.row.push_back(s); seen[s] = 1;
+                for (size_t w = from; w < p.row.size(); w++) for (int i = p.row[w], q = rows.start[i]; q < rows.start[i + 1] && p.row.size() - from < most; q++) {
+                    const int j = rows.column[q];
+                    if (j != i && in[j] && !seen[j] && std::fabs(A[q]) > .05 * std::min(std::fabs(A[diagonal[i]]), std::fabs(A[diagonal[j]]))) { seen[j] = 1; p.row.push_back(j); }
+                }
+                const int m = p.row.size() - from;
+                for (int i = 0; i < m; i++) at[p.row[from + i]] = i + 1;
+                Vec M(m * m, 0), I(m * m, 0);
+                for (int i = 0; i < m; i++) { I[i * m + i] = 1; for (int q = rows.start[p.row[from + i]]; q < rows.start[p.row[from + i] + 1]; q++) { if (at[rows.column[q]]) M[i * m + at[rows.column[q]] - 1] = A[q]; notes["patch_entries"]++; } }
+                for (int i = 0; i < m; i++) at[p.row[from + i]] = 0;
+                for (int c = 0; c < m; c++) {               // Gauss and Jordan, rows exchanged
+                    int best = c;
+                    for (int i = c + 1; i < m; i++) if (std::fabs(M[i * m + c]) > std::fabs(M[best * m + c])) best = i;
+                    if (!(std::fabs(M[best * m + c]) > 0)) refuse("a patch is singular");
+                    if (best != c) for (int j = 0; j < m; j++) { std::swap(M[c * m + j], M[best * m + j]); std::swap(I[c * m + j], I[best * m + j]); }
+                    const double d = 1 / M[c * m + c];
+                    for (int j = 0; j < m; j++) { M[c * m + j] *= d; I[c * m + j] *= d; }
+                    for (int i = 0; i < m; i++) if (const double f = M[i * m + c]; i != c && f != 0) for (int j = 0; j < m; j++) { M[i * m + j] -= f * M[c * m + j]; I[i * m + j] -= f * I[c * m + j]; }
+                }
+                p.inverse.push_back(std::move(I));
+                p.start.push_back(p.row.size());
+                notes["patch_squares"] += m * m; notes["patch_cubes"] += (double)m * m * m; notes["patch_clusters"]++; notes["patch_largest"] = std::max(notes["patch_largest"], (double)m);
+            }
+            notes["patch_rows"] += p.row.size();
+            notes["patch_lanes"]++;
+        }
+    }
+
     explicit Coupled(Run& r) : run(r), rows(r.unknown_rows), n(rows.n), width(r.window.size()), in_time(true) {}
 
     Vec unknown(const Vec& slots) const {
@@ -154,6 +213,11 @@ struct Coupled {
                 for (int u = 0; u < n; u++) right[u] = c[u].real();
             } else if (small) small->solve(run.window[k].A, *held[k], right, run.count);
             else run.solver->solve(run.window[k].A, factor[k], right, run.count);
+            if (!patch.empty()) {
+                Vec whole(n);
+                for (int u = 0; u < n; u++) whole[u] = y[(size_t)k * n + u] - before[u];
+                patched(k, whole, right);
+            }
             std::copy(right.begin(), right.end(), x.begin() + (size_t)k * n);
             if (in_time) remember(m, k, C0[k], right.data(), before);
         }
@@ -405,6 +469,38 @@ void snapshot(const Coupled& s, const std::string& path, const Vec& b, const Vec
     std::fclose(f);
 }
 
+// What stands beside a window whose preconditioner is a thinned held inverse (campaign/card/first/layout.cu reads both): how
+// many steps are coupled in a row; the lanes' matrices; each matrix L D L' as Y (by columns) and 1 / D in elimination order,
+// in single precision; the held capacitances, over the window's own entries; the patches, their inverses in single precision.
+void snapshot_held(const Coupled& s, const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    std::vector<const Shifted*> made;
+    Ints of;
+    for (const Shifted* h : s.shifted) { auto at = std::find(made.begin(), made.end(), h); of.push_back(at - made.begin()); if (at == made.end()) made.push_back(h); }
+    const int head[4] = {s.n, std::min(s.segment, s.width), (int)made.size(), (int)s.patch.size()};
+    std::fwrite(head, 4, 4, f);
+    std::fwrite(of.data(), 4, of.size(), f);
+    std::fwrite(s.small->place.data(), 4, s.n, f);
+    std::fwrite(s.C0[0].data(), 8, s.C0[0].size(), f);
+    auto reals = [&](const std::vector<float>& v) { std::fwrite(v.data(), 4, v.size(), f); };
+    for (const Shifted* h : made) {
+        std::vector<float> d, y;
+        for (const Complex& v : h->f) d.push_back(v.real());
+        for (const Complex& v : h->value) y.push_back(v.real());
+        std::fwrite(h->start.data(), 4, h->start.size(), f);
+        std::fwrite(h->row.data(), 4, h->row.size(), f);
+        reals(y); reals(d);
+    }
+    for (const auto& p : s.patch) {
+        const int sizes[2] = {(int)p.row.size(), (int)p.start.size() - 1};
+        std::fwrite(sizes, 4, 2, f);
+        std::fwrite(p.row.data(), 4, p.row.size(), f);
+        std::fwrite(p.start.data(), 4, p.start.size(), f);
+        for (const Vec& m : p.inverse) reals(std::vector<float>(m.begin(), m.end()));
+    }
+    std::fclose(f);
+}
+
 // The whole problem for the loop that lives on a card (research/campaign/card/kernel/loop.cu): circuits of transistors and
 // grounded sources whose blocks have at most two unknowns.
 extern "C" size_t card_words();
@@ -446,6 +542,7 @@ IDEA(couple, "cg-couple") {
         const int n = s.n, width = s.width;
         for (const Lane& lane : run.window) { s.G.push_back(s.unknown(lane.G)); s.C.push_back(s.unknown(lane.C)); }
         hold(s, by, mean, *pencil);
+        if (const double far = run.option("patch", 0); far > 0) s.choose_patches(far, run.option("patch_most", 64));
         Vec b = s.right_side(), scale(b.size());
         for (int k = 0; k < width; k++) for (int u = 0; u < n; u++) {
             const Lane& lane = run.window[k];
@@ -487,7 +584,10 @@ IDEA(couple, "cg-couple") {
         }
         auto& notes = run.count.notes;
         if (run.options.count("problem") && notes["rounds_in_all"] == 0) problem(run, s, run.options.at("problem"));
-        if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
+        if (run.options.count("snapshot") && notes["rounds_in_all"] == run.option("at", 10)) {
+            snapshot(s, run.options.at("snapshot"), b, scale, x, used, stop);
+            if (!s.shifted.empty() && s.shifted[0]->thin) snapshot_held(s, run.options.at("snapshot") + ".held");
+        }
         notes["applications"] += used;
         notes["most"] = std::max(notes["most"], (double)used);
         notes["rounds_in_all"]++;

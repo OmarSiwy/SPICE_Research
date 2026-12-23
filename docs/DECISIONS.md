@@ -4300,6 +4300,73 @@ accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
 *Alternative:* this host's prices from its machine file: better choices near
 the border, and answers that differ between hosts by the solver's class.
 
+**HF6. The unknowns are cut into parts by the circuit, and the workers share the parts.**
+A held solve is a loop of a hundred microseconds a direction whose sweeps are
+chains, so it gains from a second core only if each worker keeps its own rows
+and meets the others rarely. `linear/held/tree.zig` cuts the elimination tree
+of the first held factor into a power of two of parts (one for 200 unknowns,
+16 at most) that share no entry of L, and above every two of them the few rows both lead to,
+up to one top; the order keeps every node together, so the factor's fill is
+the same. A worker owns whole parts, a share of the rows above them outside the
+sweeps, and some of the nodes above in the sweeps and the factor, where it
+waits for the two branches of a node alone. All meet twice a direction, over its
+size and over its sums (`crew.zig`, on flags as the window's workers wait, one
+run of the pool a solve).
+*The same bits for any number of workers.* The tree is made from the circuit,
+never from the crew. A sum is made part by part in f32, added in the order of
+the parts in f64. A row's sum in a sweep or a product does not depend on the
+slice it lies in, so the slices are laid out for the crew at hand: one worker
+sweeps the whole triangle as if there were no parts. An entry by which a later
+factor (another length of step) would join two branches is left out of it, on
+one worker too.
+*One pass of sums.* The new product's sums against the earlier ones and the
+residual's are taken together, the length follows from them (measured again
+where under a thousandth is left), and what rounding left of the residual along the earlier products goes too.
+*How the cut is found.* The roots of the heaviest subtrees come off until two packed halves
+are even enough; three degrees of evenness are tried at every node of the tree
+and the shortest longest path is kept. The campaign's cut tried tops made of
+the last rows and of heavy columns, one level at a time.
+*Serial still:* a factor of a solve's own matrix and its solves (it may join
+parts), the f64 second try, a batch's lanes, which are one a worker already.
+*Rejected:* parts as many as there are workers (other bits on another
+machine); the pool's own barrier for each meeting (a release and a gather each
+time); sums over fixed runs of rows, which cut across the parts.
+
+**HF7. A node above the parts is solved by its triangle's thinned inverse.**
+Above the parts nearly every row waits for the one before it, so a tenth of
+L's entries took a third of the sweeps' time, on one worker as on many, and on
+two it was the longest thing nobody could share. Such a node now takes what it
+reads of other nodes at once, then the inverse of its own triangle, at once too
+(`sides.zig`). The inverse is made once a factor, a column at a time, without the
+entries under 3e-3; it holds 1.0 to 2.1 times the triangle's entries, and the
+directions a run takes do not move (1,598 for 1,598 on `logic_10k`, 4,259 for
+4,242 on `digital_pll`). The campaign refused the thinned inverse of the *whole*
+factor (`mx-inverse`: slower by the clock); here it stands only where the chain is.
+*Beside it:* a level's last rows go by eight and four, not one by one; a
+factor's columns wait for their rows across nodes, where each node first
+summed all it owed the ones above, and entries are chosen before they are sorted;
+the rows of a part that others read lie at its end.
+*Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
+entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
+no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
+clock at 2, 8 or 16 units); waiters that never yield (2% at best).
+*Prices:* a direction is still priced by the entries of L (HF5), though it now
+costs about half of that. New prices would hold more circuits; that is a change of
+its own, with its own counts and times.
+
+**HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
+The sweeps were laid out for the workers there were when a factor was made, and a
+solve took no more than that: a factor made on one worker was swept by one
+for good. A run that tries how many workers a solve is worth (KR6) would
+have compared one with one. A factor now keeps L (`sweeps.zig`), and the first
+solve with another number of workers lays it out for them, as many making it.
+*Alternative:* one layout, for the most workers, walked by any number. It needs
+nothing kept, and costs one worker 5 to 9% of its sweeps, since a set's rows
+fill fewer whole slices. The columns take less than a second layout, and a run
+that settles on one number has one.
+*The line* (the lead's, before the code): any change of the number between
+steps keeps the bits, one worker within 1%.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
@@ -4341,6 +4408,26 @@ not bit-equal bypass, whose skipped element has the same inputs and so the
 same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
 A model with memory from step to step does not replay: BSIM4 has none (VK10).
+
+**RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
+A run that nobody asked to replay must not fail because it would. So the
+planner leaves replay out, and the plan's reason says it, where a
+batch asks for or holds what it was not judged with: ngspice's own point
+(`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
+watched crossings, the step machine, a pinned window of steps, or a model that
+keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
+`Features.replay_bar`, read from every transient row of the session and not
+from those of one batch, so that no row's point depends on how the rows are
+cut into batches. A pin of replay still runs on another grid, with another
+method or with crossings; beside the step machine or a window over one step it
+is refused (`PinNotApplicable`): the window used to be dropped without a word.
+The planner counts the transistors that replay takes by asking replay
+(`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
+of its own is evaluated whole. Recording for transient noise is not in the list:
+no analysis of the core asks for it yet. Steps report the evaluations of
+their own lane; a batch of several used to report all of them on each.
+It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
+because under it the accuracy of the published point was the worry.
 
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**

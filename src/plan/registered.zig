@@ -87,7 +87,8 @@ pub const Item = enum(u8) {
     /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
     host_ceiling_gate,
     /// `ce-budget`: a transistor keeps its linear model while its terminals
-    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
+    /// stay inside a budget. Tolerance. Admitted by a transient of enough
+    /// transistors that can replay and that asks for nothing replay was not judged with (`Features.replay_bar`).
     replay_budget,
 
     /// The class this item is registered under.
@@ -112,7 +113,7 @@ pub const Item = enum(u8) {
             .torn_krylov => iterativePays(features),
             .held_factor => features.family == .transient and holding.pays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
-            .replay_budget => features.family == .transient and judgedForReplay(features),
+            .replay_budget => features.family == .transient and features.replay_bar == .none and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
@@ -178,10 +179,9 @@ pub const Contract = struct {
 /// times (docs/BENCH.md section 20).
 pub const wave_order_outputs_min = 64;
 
-/// Transistors from which replay is considered. At 100, 35 to 60% of them
-/// wake at an iteration, and a woken one costs what 1.25 plain evaluations
-/// do and a tested one a fifth of one, so nothing is left; at 1,000, 28 to 51%
-/// and 1.14 to 1.40 times faster (research/replay).
+/// Transistors from which replay is considered. Not a bound of speed: whole
+/// runs gain from 200 on, the fewest timed (1.07 to 2.3 times, research/replay).
+/// Under it ngspice's own point stays the default: accuracy was the worry there, not speed (DECISIONS RB5).
 pub const replay_instances_min = 500;
 
 // ---- private ----
@@ -200,12 +200,11 @@ fn dearEvaluation(features: *const Features) bool {
     return instances > 0 and outputs >= wave_order_outputs_min * instances;
 }
 
-/// Whether the transistors of the model the replay budget was judged for
-/// are enough of them (`replay_instances_min`).
+/// Whether the transistors that would replay are enough of them (`replay_instances_min`).
 fn judgedForReplay(features: *const Features) bool {
     var instances: u64 = 0;
     for (features.models) |model| {
-        if (std.mem.startsWith(u8, model.kernel, "bsim4va")) instances += model.instances;
+        if (model.replays) instances += model.instances;
     }
     return instances >= replay_instances_min;
 }
@@ -295,7 +294,7 @@ test "Item.admits follows the features each item is registered for" {
     var stepped = dear;
     stepped.family = .transient;
     var large = stepped;
-    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19 }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45 } };
+    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19, .replays = true }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45, .replays = true } };
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = held, .item = .held_factor, .expected = true },

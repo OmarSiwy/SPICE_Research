@@ -16,6 +16,7 @@ One row for every pair that touches the same thing. "Seen" names a run of `combi
 | `ce-budget` + `r5w-W` | what a device showed | Yes: curvature is kept by lane, a new lane starts from the newest one's. |
 | `Y5c`, `mx-incomplete` + `r5w-W` | one solver, many matrices | Yes, but in a row: one held factor a step length serves every lane, and each lane's solve waits for the update of the lane before. The sweep with W right sides at once (9.5 us each in place of 41) cannot be used this way. |
 | `cg-couple` + `r5w-W` | `couple` | Yes: the window's whole system by one Krylov method, W right sides a sweep. This is the form for a card. |
+| `r5w-W` + `cg-couple`, `by=block`, width 8 | accuracy | **A fault, open:** `latch` is 1.36 of the limit, with and without a replay. Widths 16 and 32 pass, and so does the held form at all three. |
 | `ce-publish` + `r5w-W` | what a published lane hands on | Needed: without it the window is up to 13.9 times over the limit (`logic_10k`, the evaluations batch). `strict=1` keeps ngspice's grid. |
 | `c-through`, any step rule + the rest | `propose`, `judge`, `bound` | Yes in the code; the row then steps by its own rule and is judged by the total error. Not in the table yet. |
 | `ci-relax` + anything above | `transient` | No: it brings its own loop, replay and solver. It is candidate B whole. |
