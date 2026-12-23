@@ -2391,6 +2391,10 @@ and stay there while twelve idle; a library must not do that. Whoever runs one j
 *This form* is the other half alone: in the same runs main with eight allowed took 0.952 and 0.951 of main with sixteen. A pin and a measured row decide as before; eight or fewer allowed, nothing changes; no bit moves.
 *Its line, before its run* (undisturbed, 16 allowed on processors 0 to 15, against main): the 15 decks at most 0.97 on the geometric mean, the four layouts at most 0.93, the six others
 at most 0.98, `logic_30k`, `ring_30k` and `tran_chain_100k` at most 1.03, none over 1.10; the same bytes; at most eight lines in `src/`.
+*It holds* (87f2ed93 against 183905d0; `research/multicore/logs-zen2/eight.txt`): the 15 decks 0.92, the layouts 0.86 (0.83 to 0.92), the six others 0.96, 30,000 transistors and more 0.98 to 1.02, none
+slower than that; the same bytes in every run; three lines of code. The two layouts in use and the two largest decks were void twice (others took 65 and 86% of one core) and read a third time, alone.
+*Best count by circuit, main, free placement:* `logic_1k`, `mesh_600` and `tran_post_2k` four; the other small ones flat from four to sixteen; the layouts four or eight;
+`logic_10k`, `tran_chain_10k` and `ring_10k` six to twelve; `sram_10k` sixteen in the scan, but 0.97 with eight in the judged run. *On a card* it says nothing: there is no team there.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
