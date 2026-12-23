@@ -241,6 +241,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r3 audit, (c)](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [multicore, 7. The calibrated](../../../research/multicore/REPORT.md#7-the-calibrated-machine-file).
 - **Best number.** 24 to 30x at 32 threads (measured). **Where:** machine file.
 
+**2026-12-23, by region in the core** (Ryzen 9 3950X, four groups of four cores with an L3 each). For whole transients of 5,000 unknowns a smaller number than eight is right on such a host: 185, 197 and 243 ms on 4, 8 and 16 workers (`logic_10k`), 247, 276 and 346 (`digital_pll`). The solve is what turns: 91 ms on four, 172 on sixteen. The verdict stands, a constant for every host is wrong, but "what stops scaling" is lines that cross an L3 group and not the batch's size. [table](../11-cpu-architecture.md#the-answer)
+
 ### r5-D9 Asynchronous Newton: pointer to r5s-D9
 
 **Settled 2026-12-22.** One idea, one verdict: [r5s-D9](01-cost-model.md#r5s-d9-asynchronous-newton-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; Closed because one and N workers would differ. That is a rule of ours, not a measurement of the idea. No one priced its gain or tested convergence..

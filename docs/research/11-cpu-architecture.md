@@ -11,6 +11,18 @@ Verdicts in depth: [threads](verdicts/11a-cpu-threads.md), [memory and layout](v
 5. **Allocate once a lifetime**, on huge pages, and keep it.
 6. **Check the five properties in the build**, because each had drifted when first measured.
 
+**Where cores stop paying today** (23 December 2026, in core, Ryzen 9 3950X, four cores an L3, ms at 1, 2, 4, 8 and 16 workers):
+
+| Region | `logic_10k` | `digital_pll` | Why it stops |
+|---|---|---|---|
+| whole run | 332, 244, 185, 197, 243 | 502, 343, 247, 276, 346 | |
+| solve | 62, 48, 37, 52, 84 | 160, 114, 91, 117, 172 | lines cross L3 groups past four; within four, narrow sweeps and uneven parts (mx-top-shared) |
+| evaluate | 124, 77, 43, 44, 50 | 203, 123, 77, 69, 75 | past four little is left a worker |
+| factor | 40, 42, 40, 36, 37 | 20, 17, 15, 14, 14 | the operating point's exact factor was serial; both of its iterations need one, and both are replays |
+| symbolic | 27, 20, 19, 18, 18 | 18, 12, 13, 12, 12 | two halves, no third (setup-once) |
+
+So four cores of one L3 give about twice one core, and eight give less than four. On `logic_10k` 74 of the 185 ms on four were serial.
+
 The low estimate for 16 cores is no longer bound by the model or the solver but by time no region claims, step passes and tests ([r5 check, 8. Combined](sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads), argued).
 
 ## What to do
