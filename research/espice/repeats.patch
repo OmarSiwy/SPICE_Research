@@ -1,0 +1,38 @@
+diff --git a/src/solver/linear/direct.zig b/src/solver/linear/direct.zig
+index 6e3292c9..de3d4d66 100644
+--- a/src/solver/linear/direct.zig
++++ b/src/solver/linear/direct.zig
+@@ -184,6 +184,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
+         read.jacobian = values.jacobian[0 .. @as(usize, split.pattern.slotCount()) * numeric.lane_count];
+         read.unknowns = split.unknowns;
+     }
++    repeats(read.jacobian);
+     switch (numeric.member) {
+         .sparse_lu => |*member| return member.refactor(symbolic.member.sparse_lu, read.jacobian, accuracy, gpa, pool, width),
+         .dense_lu => |*member| {
+@@ -225,6 +226,25 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator,
+     if (symbolic.split) |split| split.leave(numeric.entries, right, rhs, pool, width);
+ }
+ 
++var last: []f64 = &.{};
++var seen: [4]u64 = @splat(0);
++/// Counts: factors asked, matrices equal to the last, entries, entries equal to the last's.
++fn repeats(plane: []const f64) void {
++    if (last.len != plane.len) {
++        std.heap.page_allocator.free(last);
++        last = std.heap.page_allocator.dupe(f64, plane) catch unreachable;
++        return;
++    }
++    var same: u64 = 0;
++    for (last, plane) |a, b| same += @intFromBool(a == b);
++    seen[0] += 1;
++    seen[1] += @intFromBool(same == plane.len);
++    seen[2] += plane.len;
++    seen[3] += same;
++    @memcpy(last, plane);
++    if (seen[0] % 200 == 0 or same == plane.len) std.debug.print("repeats {any}\n", .{seen});
++}
++
+ // ---- tests ----
+ 
+ const testing = std.testing;

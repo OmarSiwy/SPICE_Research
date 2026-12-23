@@ -108,7 +108,7 @@ export fn exact_solve(exact: *Exact, y: [*]f64) void {
         .thick => |*thick| {
             const n: usize = thick.symbolic.n;
             const planes = .{ .lower = thick.lower, .upper = thick.upper, .diagonal = thick.diagonal, .work = thick.work };
-            sparse_lu.solveSupernodes(Lanes(f64, 1), &thick.symbolic, planes, y[0..n], n, 1, 0);
+            sparse_lu.solveLanes(Lanes(f64, 1), &thick.symbolic, planes, y[0..n], n, 1, 0);
         },
     }
 }

@@ -18,6 +18,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 ### sv-by-value Replay slices passed by value: TAKEN (first of the six)
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Built, for the solve and the column walk of a lone circuit: 0.68 of the solve on `sram_10k`, 0.76 to 0.79 of the factor on `sampler_1k`, `ring_1k` and `ring_10k`, past the line of 1.15x. *Why it is better:* a pair is one load of an index, one of L, one of the target, a multiply, a subtract and a store. Ours loaded two slice headers again for every pair, since a store of a double might have changed them, and multiplied every index by a lane count of one: 47 us, 37 with the count known, 32 with the slices in registers. ESpice's columns stay 1.2x ahead on `ring_10k` (64 against 77 us): ours also gather each column's largest and smallest pivot for the condition and growth estimates, theirs do not. In the tiles' own columns it gained nothing and is not there.
+
 **Idea.** Pass the slices of the numeric and symbolic parts by value, so the compiler need not reload them after every store.
 
 **Measured.** 1.4x to 1.55x on short columns, 1.4x to 1.5x on 1k solves, none on thick ones. One thread, a loaded two-CPU machine, answers compared.
@@ -32,6 +34,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 ### sv-run-share Supernode runs admitted by share of the work: TAKEN (second)
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Built for the solve, as a deletion: `solveSupernodes` is out. 0.76 (`sram_1k`), 0.80 (`logic_1k`), 0.82 (`sram_10k`), 0.93 (`mesh_100`) of the time; `digital_pll`, `mesh_600` and `logic_10k` 1.03 to 1.12, where a solve is a twelfth to a twenty-fifth of the factor before it. *Why it is better:* with one right-hand side every entry of L is used once. A block saves the index, 4 bytes of 12, and pays for it by copying the block's values out and its rows in and back; the factor uses each entry for many columns, so there the same block pays. The factor's half of this row (runs only where they hold 0.7 of the pairs) is moot: such circuits go to the lanes since SO6 went to 32 pairs a row.
+
 **Idea.** Use supernode runs only where they hold about 0.7 of the pairs, and never in the solve.
 
 **Measured.** `sram_1k` factor 18.4 to 12.6 us and solve 3.8 to 2.7; `logic_1k` solve 9.4 to 5.5. One thread, a loaded two-CPU machine, answers compared.
@@ -45,6 +49,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **2026-12-22, campaign.** **Order: 2 of 6.** The same thin circuits: `sram_1k` factor 18.4 to 12.6 us and solve 3.8 to 2.7, `logic_1k` solve 9.4 to 5.5. After sv-by-value, since that changes the path it is compared with; its share is measured again then. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### sv-pivot-panels Supernodal panels in the fresh pivoted factor: TAKEN (last)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). **ESpice is better here, and so is KLU.** First pivoted factor, ms, ours (behind a replay that fails), ESpice, KLU: `logic_1k` 0.63, 0.19, 0.19; `sram_1k` 0.21, 0.07, 0.07; `mesh_100` 0.79, 0.30, 0.26; `sram_10k` 2.24, 0.64, 0.71; `ring_10k` 0.76, 0.37, 0.50; `digital_pll` 15.5, 7.1, 7.2; `caravel_clocking` 16.0, 7.5, 7.2; `logic_10k` 42.0, 16.8, 23.9. *Why:* in a profile sorting and walking weigh as much as the pairs: U is sorted in every column, which keeps all our paths bit for bit alike (D-K11), and a new structure gets all its tables. The pairs are scalar, 12 bytes each, where ESpice has collected the columns pivoted so far into dense panels and subtracts four rows at a time. On short columns it is the bookkeeping alone. *Not built:* no run needs it. Our first factor takes the order's own pivots on trial and has never failed on these twelve patterns: 0.20, 0.06, 0.23, 0.66, 0.08, 3.8, 4.1, 9.0 ms, half of ESpice's on the thick, 4 to 9% behind it on `logic_1k` and `sram_10k`.
 
 **Idea.** Enter a supernode once in the depth-first search and update by 32-row panels that grow as columns are pivoted.
 
@@ -76,6 +82,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 
 ### sv-dense-panels Dense LU by panels of eight: TAKEN (fifth)
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). **ESpice is better:** a factor and a solve of order 128 in 95 us against 309, of 256 in 0.61 ms against 2.40, of 32 in 3.6 us against 6.1; ours leads at 8, 0.26 against 0.29. *Why:* our row update is a plain loop, which Zig 0.17.1 leaves scalar and the 0.18 that ESpice is on turns into vectors; and eight pivots at once read a row once where ours reads it eight times. A vector written by hand was tried: 150 us at 128, the same bits. *Not built:* in production `solveDense` serves shooting and the start's wave blocks. A Newton update of shooting carries n columns through every step of the period, so the dense solve is about n / (30 steps) of it.
+
 **Idea.** Factor a dense system by eight-column panels, dividing by the pivot as today.
 
 **Measured.** 1.65x at 65 unknowns, 2.3x at 130, 2.9x at 400; none to 33. One thread, a loaded two-CPU machine, answers compared.
@@ -99,6 +107,8 @@ The whole of ESpice was built with our toolchain and raced on 2026-12-22, case b
 **2026-12-22, campaign (machine).** Take. For accuracy: 7.5e-13 against 3.8e-11 at equal time, and no cut-off that can lose a pole. [report](../../../research/campaign/machine/REPORT.md)
 
 ### sv-refactor-guards Fill cap and reorder on pivot drift: TAKEN (the cap third; the reorder half untested)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Neither the cap nor the reorder fired on any deck, since nothing pivoted afresh.
 
 **Idea.** A re-pivot that fills past 3x the base factor returns to the previous pivots; drifted pivots trigger a new ordering (ES-C8).
 

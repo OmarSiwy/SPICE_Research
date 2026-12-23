@@ -22,6 +22,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### core-SO2 Minimum degree on two numberings, cheaper kept: TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). The same algorithm, ported from there; what differs is ours: the matching before it and a second numbering where the factor is thick, and theirs: the blocks. Neither order is the better one: 5.55 against 6.11 M pairs on `digital_pll`, 33.4 against 28.8 on `logic_10k`, equal on seven of twelve decks. *Why:* ties of equal degree, which the numbering breaks. In time ours takes 0.65 to 0.86 up to `sram_10k` (no search for blocks) and 1.09 to 1.13 on the three thick ones (the second numbering). KLU's whole analysis is faster than either, 2.1 ms on `logic_10k` against 4.2 and 3.8, and keeps no structure for its replay.
+
 - **What it is.** Run minimum degree on the given numbering and on the reversed breadth-first one, and keep the order with fewer pairs. Only where the factor has 64 pairs an entry or more.
 - **Reasoning.** After SO1 the mesh still cost 1.40x between its best and worst numbering because minimum degree breaks ties by number. The second run costs 1.8 ms on the mesh and is repaid by a few 1.4 ms refactors; chains never pay it.
 - **What it assumed.** One circuit that refactors tens of times. With a batch or a long transient the budget for ordering grows in proportion to the refactors, so more tries pay.
@@ -69,6 +71,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-C1a Supernode runs in the replay (C1 stage 1): TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). ESpice's own runs (`development`) against its columns: 1.86 to 2.45x on three thick factors, nothing under some 100 pairs a row. Our tiles are 1.10 to 1.25x ahead of them on the same matrices: a run reads L once for one target column, a tile once for four.
+
 - **What it is.** Apply a run of consecutive source columns of one supernode to one target column as a dense triangle and a dense rectangle, gathering the target once a run instead of once a pair.
 - **Reasoning.** ESpice measured its replay at 5% of a core's peak because each pair streams 12 bytes, of which 4 are an index. Runs remove the index stream. It is bitwise the column walk, because each row's subtractions keep step order. It pays only where a supernode is at least 16 steps wide: 0.86 to 0.91x on thin rings, where the staging costs more than it saves.
 - **What it assumed.** A 1.9 pairs a nanosecond baseline on an AVX2 laptop.
@@ -78,6 +82,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-C1b Register-blocked tiles (C1 stage 2): TAKEN
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *A fault AVX-512 hid.* Where only some of a tile's columns name a step, the difference was selected and stored; LLVM makes that a masked store, which a Zen 2 runs in microcode. Now the product is masked, a zero is taken away, and the store is plain: 0.53 of the time on `logic_10k`, 0.75 on `digital_pll`, the same bits. The 16 registers of AVX2 hold the block of 8 rows by 4 columns.
+
 - **What it is.** Factor up to eight consecutive target columns together: each source value is read once for all of them, and a 16-row by 8-column block of the target stays in registers while the whole source run passes over it. A column that does not name a source is masked, never given a subtraction of zero, so the result is bitwise the column walk.
 - **Reasoning.** A pair costs 12 bytes in the column walk and about 1 byte in the tile, so the loop stops being memory bound. The audit counted 128 flops in 8.1 cycles for the kernel, 99% of the no-FMA peak. The whole factor reaches only 15 to 21% of it: a quarter of the mesh's pairs lie outside the rectangle (triangle 13%, tail rows 6%, the tile's own steps 6%) and L is divided one entry at a time.
 - **What it assumed.** AVX-512 with 32 registers. The example shows the same block losing to the plain walk when compiled for AVX2, so the block must come from the machine file.
@@ -86,6 +92,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Evidence.** [ESpice 04 C1](../sources/espice/04-levers-cpu.md#c1-supernode-panels-in-the-refactor-replay), [r5 audit-linear §2](../sources/r5/audit-linear/REPORT.md#2-verdicts), [r5 audit-linear §3](../sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost), BENCH 25.1 on branch `factor`. Code: `sparse_lu/tile.zig`, `examples/supernode_tile.c`.
 
 ### ES-N1 Dense tail factored right-looking on every core: OPEN: re-judge
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). ESpice's own version (lever `n1`) was at last timed: 14.4, 8.8, 6.8 and 6.3 ms on `logic_10k` at 2, 4, 8 and 16 cores, where its runs without it take 9.4, 7.6, 11.2 and 12.0. It is the one form there that gains from a second L3, and its subtrees (2.3 ms on four cores) and our chunks (1.9) are still far ahead. *Why:* right-looking tiles rewrite the whole tail for every panel, so each line of it crosses between cores once a panel; left-looking columns are written once. The open question, fronts of thousands on 16 cores, stands.
 
 **2026-12-22, campaign, both paths.** On a card: closed, priced: a layout's matrix is held, so a run factors it 3 to 13 times (with R1-Drung and without) at 0.17 s on one core for mgmt_protect (measured): 1 to 4% of the 55 s allowed is all that a factor on a card could save. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 

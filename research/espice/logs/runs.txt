@@ -101,3 +101,33 @@ digital_pll            A    215.30 ms  B    217.50 ms  B/A 1.000 (0.967 to 1.058
 caravel_clocking       A    204.20 ms  B    203.60 ms  B/A 1.005 (0.947 to 1.036)  same bytes
 geometric mean         B/A 0.986, 4 worker(s) on 4-7
 ALONE on 4-7 (others: 10% of a core)
+== 1 workers, main 446bfc7e (A) against this branch (B): the solve by columns, the crew's stages
+logic_1k               A    173.00 ms  B    171.62 ms  B/A 0.989 (0.962 to 1.034)  same bytes
+sram_1k                A     58.86 ms  B     58.57 ms  B/A 0.996 (0.983 to 1.084)  same bytes
+mesh_100               A     17.21 ms  B     17.18 ms  B/A 0.992 (0.969 to 1.021)  same bytes
+sram_10k               A    594.58 ms  B    586.73 ms  B/A 1.006 (0.972 to 1.020)  same bytes
+logic_10k              A    342.99 ms  B    336.93 ms  B/A 0.986 (0.922 to 1.010)  same bytes
+digital_pll            A    511.93 ms  B    524.96 ms  B/A 0.999 (0.916 to 1.029)  same bytes
+caravel_clocking       A    480.04 ms  B    477.38 ms  B/A 0.994 (0.949 to 1.030)  same bytes
+geometric mean         B/A 0.995, 1 worker(s) on 4
+ALONE on 4-7 (others: 50% of a core)
+== 2 workers, main 446bfc7e (A) against this branch (B): the solve by columns, the crew's stages
+logic_1k               A    118.69 ms  B    115.58 ms  B/A 0.976 (0.911 to 1.023)  same bytes
+sram_1k                A     41.24 ms  B     41.30 ms  B/A 1.006 (0.958 to 1.053)  same bytes
+mesh_100               A     16.68 ms  B     16.16 ms  B/A 0.967 (0.928 to 1.014)  same bytes
+sram_10k               A    334.36 ms  B    328.60 ms  B/A 0.982 (0.950 to 1.055)  same bytes
+logic_10k              A    209.77 ms  B    204.81 ms  B/A 0.988 (0.947 to 1.042)  same bytes
+digital_pll            A    316.93 ms  B    323.86 ms  B/A 1.006 (0.971 to 1.047)  same bytes
+caravel_clocking       A    312.34 ms  B    320.30 ms  B/A 1.013 (0.974 to 1.046)  same bytes
+geometric mean         B/A 0.991, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 42% of a core)
+== 4 workers, main 446bfc7e (A) against this branch (B): the solve by columns, the crew's stages
+logic_1k               A     94.14 ms  B     94.14 ms  B/A 0.992 (0.944 to 1.037)  same bytes
+sram_1k                A     28.57 ms  B     29.03 ms  B/A 1.025 (0.860 to 1.129)  same bytes
+mesh_100               A     15.75 ms  B     15.71 ms  B/A 0.996 (0.854 to 1.020)  same bytes
+sram_10k               A    195.81 ms  B    197.56 ms  B/A 1.011 (0.861 to 1.075)  same bytes
+logic_10k              A    140.38 ms  B    137.72 ms  B/A 0.977 (0.951 to 1.000)  same bytes
+digital_pll            A    215.97 ms  B    218.24 ms  B/A 0.998 (0.990 to 1.054)  same bytes
+caravel_clocking       A    202.12 ms  B    201.10 ms  B/A 0.994 (0.943 to 1.015)  same bytes
+geometric mean         B/A 0.999, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 16% of a core)
