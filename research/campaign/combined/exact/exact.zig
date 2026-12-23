@@ -81,6 +81,12 @@ fn make(n: u32, starts: []const u32, columns: []const u32, kind: c_int, counts: 
     return exact;
 }
 
+/// The core's nested dissection of a symmetric pattern: `elimination[k]` is the unknown eliminated at step k. False: no memory.
+export fn exact_order(n: u32, starts: [*]const u32, columns: [*]const u32, elimination: [*]u32) bool {
+    sparse_lu.nested_dissection.order(gpa, starts[0 .. n + 1], columns[0..starts[n]], elimination[0..n]) catch return false;
+    return true;
+}
+
 /// `values` in the caller's order. False: a pivot failed the core's test, the factor is not to be used.
 export fn exact_factor(exact: *Exact, values: [*]const f64) bool {
     for (exact.values, exact.entry_of_slot) |*value, entry| value.* = values[entry];

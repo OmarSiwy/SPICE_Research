@@ -1,0 +1,81 @@
+run lab1 for crew-lab 9452cfb3 at 07:59:09 | completed success
+job data: success
+job 1: success
+=== command: bash ../held/lab/lab.sh
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      140%
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                260 MiB (1 instance)
+logic_10k c1 clean mode clean workers 2 crew 1 parts 16: factor 87737 us, solve 65226 us, both 152964 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c1 own mode own workers 2 crew 1 parts 16: factor 16120 us, solve 67670 us, both 83791 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 other mode other workers 2 crew 1 parts 16: factor 15809 us, solve 70103 us, both 86389 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 clean mode clean workers 2 crew 2 parts 16: factor 79724 us, solve 60260 us, both 139984 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c2 split mode split workers 2 crew 2 parts 16: factor 12866 us, solve 62165 us, both 75317 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 swap mode swap workers 2 crew 2 parts 16: factor 13073 us, solve 63001 us, both 76353 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 half mode half workers 2 crew 2 parts 16: factor 13123 us, solve 62859 us, both 76089 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 clean mode clean workers 2 crew 1 parts 16: factor 88254 us, solve 65326 us, both 153940 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c1 own mode own workers 2 crew 1 parts 16: factor 16339 us, solve 68841 us, both 85181 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 other mode other workers 2 crew 1 parts 16: factor 16052 us, solve 69696 us, both 85749 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 clean mode clean workers 2 crew 2 parts 16: factor 78030 us, solve 58998 us, both 137028 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c2 split mode split workers 2 crew 2 parts 16: factor 12948 us, solve 61894 us, both 74843 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 swap mode swap workers 2 crew 2 parts 16: factor 13069 us, solve 62449 us, both 76004 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 half mode half workers 2 crew 2 parts 16: factor 12885 us, solve 62974 us, both 76429 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 clean mode clean workers 2 crew 1 parts 16: factor 87849 us, solve 65658 us, both 153579 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c1 own mode own workers 2 crew 1 parts 16: factor 16207 us, solve 67940 us, both 84147 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 other mode other workers 2 crew 1 parts 16: factor 16158 us, solve 69964 us, both 86123 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 clean mode clean workers 2 crew 2 parts 16: factor 79101 us, solve 59312 us, both 138547 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c2 split mode split workers 2 crew 2 parts 16: factor 13326 us, solve 62540 us, both 75919 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 swap mode swap workers 2 crew 2 parts 16: factor 12809 us, solve 62390 us, both 75199 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 half mode half workers 2 crew 2 parts 16: factor 12766 us, solve 61735 us, both 74502 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 clean mode clean workers 2 crew 1 parts 16: factor 89125 us, solve 66151 us, both 155606 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c1 own mode own workers 2 crew 1 parts 16: factor 16086 us, solve 68088 us, both 84438 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 other mode other workers 2 crew 1 parts 16: factor 16158 us, solve 70119 us, both 86278 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 clean mode clean workers 2 crew 2 parts 16: factor 79890 us, solve 60105 us, both 139995 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c2 split mode split workers 2 crew 2 parts 16: factor 12873 us, solve 61484 us, both 74357 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 swap mode swap workers 2 crew 2 parts 16: factor 12713 us, solve 61932 us, both 75133 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 half mode half workers 2 crew 2 parts 16: factor 13050 us, solve 62529 us, both 75579 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 clean mode clean workers 2 crew 1 parts 16: factor 87878 us, solve 65544 us, both 153519 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c1 own mode own workers 2 crew 1 parts 16: factor 16058 us, solve 67444 us, both 83891 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c1 other mode other workers 2 crew 1 parts 16: factor 15931 us, solve 69589 us, both 85771 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 clean mode clean workers 2 crew 2 parts 16: factor 80104 us, solve 60267 us, both 140371 us; hash 339d10b9d151f0bb; directions 3224 held 7 own 0 fallbacks 0
+logic_10k c2 split mode split workers 2 crew 2 parts 16: factor 13190 us, solve 62640 us, both 75830 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 swap mode swap workers 2 crew 2 parts 16: factor 12872 us, solve 61357 us, both 74229 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+logic_10k c2 half mode half workers 2 crew 2 parts 16: factor 13041 us, solve 61628 us, both 74670 us; hash c09b75191523035b; directions 1598 held 6 own 0 fallbacks 0
+digital_pll c1 clean mode clean workers 2 crew 1 parts 16: factor 213036 us, solve 181284 us, both 394321 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c1 own mode own workers 2 crew 1 parts 16: factor 24066 us, solve 186744 us, both 210811 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 other mode other workers 2 crew 1 parts 16: factor 23802 us, solve 188724 us, both 212526 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 clean mode clean workers 2 crew 2 parts 16: factor 172687 us, solve 147135 us, both 319822 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c2 split mode split workers 2 crew 2 parts 16: factor 16928 us, solve 151377 us, both 168305 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 swap mode swap workers 2 crew 2 parts 16: factor 17146 us, solve 152019 us, both 169497 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 half mode half workers 2 crew 2 parts 16: factor 17034 us, solve 153603 us, both 171136 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 clean mode clean workers 2 crew 1 parts 16: factor 213142 us, solve 181289 us, both 394679 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c1 own mode own workers 2 crew 1 parts 16: factor 23823 us, solve 187203 us, both 211026 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 other mode other workers 2 crew 1 parts 16: factor 23733 us, solve 187662 us, both 212117 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 clean mode clean workers 2 crew 2 parts 16: factor 173409 us, solve 148002 us, both 321412 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c2 split mode split workers 2 crew 2 parts 16: factor 16939 us, solve 151548 us, both 168761 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 swap mode swap workers 2 crew 2 parts 16: factor 17343 us, solve 151125 us, both 168566 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 half mode half workers 2 crew 2 parts 16: factor 17114 us, solve 152901 us, both 170016 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 clean mode clean workers 2 crew 1 parts 16: factor 211465 us, solve 179946 us, both 391412 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c1 own mode own workers 2 crew 1 parts 16: factor 23721 us, solve 184755 us, both 208476 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 other mode other workers 2 crew 1 parts 16: factor 23875 us, solve 190967 us, both 214843 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 clean mode clean workers 2 crew 2 parts 16: factor 174954 us, solve 148039 us, both 322993 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c2 split mode split workers 2 crew 2 parts 16: factor 17135 us, solve 152701 us, both 170323 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 swap mode swap workers 2 crew 2 parts 16: factor 16971 us, solve 152324 us, both 169296 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 half mode half workers 2 crew 2 parts 16: factor 16731 us, solve 152192 us, both 168923 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 clean mode clean workers 2 crew 1 parts 16: factor 213664 us, solve 182998 us, both 396663 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c1 own mode own workers 2 crew 1 parts 16: factor 24133 us, solve 186210 us, both 210647 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 other mode other workers 2 crew 1 parts 16: factor 23992 us, solve 190356 us, both 215032 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 clean mode clean workers 2 crew 2 parts 16: factor 172472 us, solve 146628 us, both 319100 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c2 split mode split workers 2 crew 2 parts 16: factor 16890 us, solve 150172 us, both 167691 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 swap mode swap workers 2 crew 2 parts 16: factor 17268 us, solve 153138 us, both 170407 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 half mode half workers 2 crew 2 parts 16: factor 17421 us, solve 150977 us, both 168399 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 clean mode clean workers 2 crew 1 parts 16: factor 212913 us, solve 181323 us, both 394353 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c1 own mode own workers 2 crew 1 parts 16: factor 23711 us, solve 187501 us, both 212074 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c1 other mode other workers 2 crew 1 parts 16: factor 24116 us, solve 190203 us, both 215285 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 clean mode clean workers 2 crew 2 parts 16: factor 171447 us, solve 145823 us, both 317271 us; hash 8214cd0c96cdca1b; directions 8512 held 8 own 0 fallbacks 0
+digital_pll c2 split mode split workers 2 crew 2 parts 16: factor 16758 us, solve 151152 us, both 168818 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 swap mode swap workers 2 crew 2 parts 16: factor 16990 us, solve 151746 us, both 168737 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+digital_pll c2 half mode half workers 2 crew 2 parts 16: factor 17139 us, solve 152628 us, both 169767 us; hash a6a35b31fbd5cdbf; directions 4259 held 7 own 0 fallbacks 0
+=== exit 0

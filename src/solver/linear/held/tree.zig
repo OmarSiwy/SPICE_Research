@@ -18,10 +18,11 @@
 //! Contents:
 //! - `pub const line`: every node but the top begins and ends at a multiple of it.
 //! - `pub const Span = struct`: a range of rows.
+//! - `pub const Read = struct`: the matrix by rows.
 //! - `pub const Node = struct`: one node.
 //! - `pub const Tree = struct`: the parts, the nodes above them, and who owns which rows.
 //!     - `pub fn single(arena: Allocator, n: u32) Allocator.Error!Tree`
-//!     - `pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, parts: u32, order: []u32) Allocator.Error!Tree`
+//!     - `pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, read: Read, parts: u32, order: []u32) Allocator.Error!Tree`
 //!     - `pub fn above(tree: *const Tree, a: u32, b: u32) bool`
 //!     - `pub fn spansOf(tree: *const Tree, part: u32) []const Span`
 //! - `pub fn partsOf(n: u32) u32`: how many parts a matrix of `n` unknowns gets.
@@ -30,6 +31,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const etree = @import("../sparse_lu/etree.zig");
+const Heap = @import("heap.zig").Heap;
 const none = etree.none;
 
 /// Every node but the top begins and ends at a multiple of this: a slice's
@@ -38,6 +40,10 @@ pub const line = 16;
 
 /// Rows `from .. to`.
 pub const Span = struct { from: u32, to: u32 };
+
+/// The matrix by rows, as far as it says who reads whom: row `i` reads the
+/// unknowns `columns[starts[i] .. starts[i + 1]]`.
+pub const Read = struct { starts: []const u32, columns: []const u32 };
 
 /// One node: its rows, the parts under it, and its neighbours in the tree.
 pub const Node = struct {
@@ -71,13 +77,17 @@ pub const Tree = struct {
 
     /// Cuts the unknowns of a factor whose column `j` holds the rows
     /// `rows[starts[j] .. starts[j + 1]]`, all after `j`, into `parts` parts,
-    /// `extra[j]` being the work of a row outside the sweeps in entries.
+    /// `extra[j]` being the work of a row outside the sweeps in entries and
+    /// `read` the matrix. The rows of a part that others read come as late in
+    /// it as they may, the ones read from farthest last: they then lie side by side,
+    /// and a worker on another core fetches few lines.
     /// Writes into `order` the old place of each new one. The result lives
     /// in `arena`, scratch in `gpa`. Asserts a power of two of parts.
-    pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, parts: u32, order: []u32) Allocator.Error!Tree {
+    pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, read: Read, parts: u32, order: []u32) Allocator.Error!Tree {
         const n = starts.len - 1;
         assert(std.math.isPowerOfTwo(parts));
-        assert(extra.len == n and order.len == n);
+        assert(extra.len == n and order.len == n and read.starts.len == n + 1);
+        assert(n < 1 << row_bits);
         const nodes = try arena.alloc(Node, 2 * parts - 1);
         for (nodes[0..parts], 0..) |*node, part| node.* = .{ .lo = @intCast(part), .hi = @intCast(part + 1) };
         var below: u32 = 0;
@@ -125,11 +135,8 @@ pub const Tree = struct {
             count.* = node.rows.from;
         }
         const node_of = try arena.alloc(u32, n);
-        for (node_of_old, 0..) |node, row| {
-            order[counts[node]] = @intCast(row);
-            node_of[counts[node]] = node;
-            counts[node] += 1;
-        }
+        for (nodes, 0..) |node, index| @memset(node_of[node.rows.from..node.rows.to], @intCast(index));
+        try arrange(gpa, &forest, nodes, node_of_old, starts, rows, read, counts, order);
         return finish(arena, parts, nodes, node_of);
     }
 
@@ -175,6 +182,8 @@ pub const Tree = struct {
 const part_unknowns = 200;
 
 const parts_max = 16;
+/// Of a key in `arrange`, the bits that hold the row; the height goes above them.
+const row_bits = 28;
 
 /// The least rows of a node above the parts that are worth a part's own loop.
 const share_rows = 64;
@@ -272,6 +281,66 @@ pub fn partsOf(n: u32) u32 {
 }
 
 // ---- private ----
+
+/// Writes the rows into `order` node by node from `cursors` on, a row after
+/// all that the thinned factor eliminates before it, and among those that are
+/// ready the one first that is read from the least far.
+fn arrange(gpa: Allocator, forest: *const Forest, nodes: []const Node, node_of: []const u32, starts: []const u32, rows: []const u32, read: Read, cursors: []u32, order: []u32) Allocator.Error!void {
+    const n = node_of.len;
+    const words = try gpa.alloc(u32, 2 * n);
+    defer gpa.free(words);
+    // How far away the farthest reader of a row is: 0 for its own node, else the height of the node over both.
+    const far = words[0..n];
+    @memset(far, 0);
+    for (0..n) |row| for (read.columns[read.starts[row]..read.starts[row + 1]]) |column| {
+        far[column] = @max(far[column], heightOver(nodes, node_of[row], node_of[column]));
+    };
+    for (0..n) |column| for (rows[starts[column]..starts[column + 1]]) |row| {
+        far[column] = @max(far[column], heightOver(nodes, node_of[row], node_of[column]));
+    };
+    const pending = words[n..];
+    @memset(pending, 0);
+    for (forest.parent, 0..) |up, row| if (up != none and node_of[up] == node_of[row]) {
+        pending[up] += 1;
+    };
+    var ready: Heap = .{};
+    defer ready.items.deinit(gpa);
+    // A node's first ready rows are found by one pass over all of them.
+    const first = try gpa.alloc(u32, nodes.len + 1);
+    defer gpa.free(first);
+    @memset(first, 0);
+    for (node_of, pending) |node, waits| first[node + 1] += @intFromBool(waits == 0);
+    for (0..nodes.len) |node| first[node + 1] += first[node];
+    const begin = try gpa.alloc(u32, first[nodes.len]);
+    defer gpa.free(begin);
+    const places = try gpa.dupe(u32, first[0..nodes.len]);
+    defer gpa.free(places);
+    for (node_of, pending, 0..) |node, waits, row| if (waits == 0) {
+        begin[places[node]] = @intCast(row);
+        places[node] += 1;
+    };
+    for (0..nodes.len) |node| {
+        for (begin[first[node]..first[node + 1]]) |row| try ready.push(gpa, far[row] << row_bits | row);
+        while (ready.pop()) |key| {
+            const row = key & (1 << row_bits) - 1;
+            order[cursors[node]] = row;
+            cursors[node] += 1;
+            const up = forest.parent[row];
+            if (up == none or node_of[up] != node) continue;
+            pending[up] -= 1;
+            if (pending[up] == 0) try ready.push(gpa, far[up] << row_bits | up);
+        }
+        assert(cursors[node] == nodes[node].rows.to);
+    }
+}
+
+/// The height of the lowest node over both `a` and `b`, 0 where they are one.
+fn heightOver(nodes: []const Node, a: u32, b: u32) u32 {
+    if (a == b) return 0;
+    var up = a;
+    while (nodes[up].lo > nodes[b].lo or nodes[up].hi < nodes[b].hi) up = nodes[up].parent;
+    return 1 + std.math.log2_int(u32, nodes[up].hi - nodes[up].lo);
+}
 
 /// Puts the subtrees `roots` under node `node`, cut in the way whose longest path is the shortest.
 fn split(gpa: Allocator, forest: *const Forest, nodes: []const Node, node: u32, roots: []const u32, node_of: []u32) Allocator.Error!void {

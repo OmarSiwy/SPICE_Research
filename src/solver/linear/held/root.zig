@@ -363,6 +363,9 @@ test {
     _ = @import("slices.zig");
     _ = @import("structure.zig");
     _ = nodes;
+    _ = @import("heap.zig");
+    _ = @import("rows.zig");
+    _ = @import("sides.zig");
     _ = @import("thinned.zig");
     _ = tree;
     _ = @import("crew.zig");
