@@ -34,6 +34,7 @@ Not on the list because nobody can rent it for us today: any AMD card. Our code 
 |---|---|
 | Match ngspice's accuracy at full speed, or spend some speed on being clearly more accurate? A tenth of the worst error costs 1.6 to 3.4 times the iterations on most small circuits | Match |
 | Which point of a time step is saved when steps are taken one at a time: ngspice's, or the better solved one? The better one removes Newton's error but the worst error stays, and on four small cases it grows by 3 to 9%, since ngspice's leftover happened to cancel part of the steps' own | ngspice's |
+| May the device interface get one optional addition for noise: each noise source says what kind it is, and flicker (1/f) sources also give their exponent? Existing devices stay as they are. Without it, noise at low frequencies is too low for real transistors | Not added; a noise run names the sources it leaves out |
 | May a CPU and a card differ in the last digits, both inside the accuracy limit? | Yes. On one machine every thread count gives the same bits |
 | Stop Newton slightly early (1.1 to 1.4x less work)? It missed its line and reads close to an active patent | Off |
 | Hold one factor for a whole time step (2.4x, modelled)? The matrix method gives the same without changing Newton | Off |
