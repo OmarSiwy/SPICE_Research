@@ -2436,7 +2436,75 @@ measured. On two cores it gains 1.48 to 1.73 where it gained 1.05 to 1.10.
 **The tables** took 0.3 ms on `logic_1k` and 1.3 to 3.1 at 10,000 transistors at 8ac6b4c, which is what 9 to 12
 iterations save; less since the held columns are not copied.
 
-## 37. New prices for held or exact (DECISIONS HF9)
+## 37. A transistor's own block before the slots read it (DECISIONS GA4)
+
+**The line, committed before the first run** (`research/assembly/README.md`, 210645b8; the lead's words). One worker, at home, alone, with
+replay: assembly on `digital_pll` at most 90 ms (125 before, 79 in `a-timed`); `logic_10k` no worse; no whole run over 1.02; steps and
+rejections equal, iterations within 1%; the added error within the campaign's rule on every case; equal bits for any worker count and lane
+width. And mine: what `evaluate` grows by counts as assembly, since blocks are formed there.
+
+**Result: every part holds as the lead put it; my addition holds in two of four passes.** b3e418a0 against `main` 5d364c18, replay pinned
+(`logs/home-b3e418a0-*.txt`), medians of 11 pairs, 25 for the small ones, 5 for the two `_use`:
+
+| Case | `assemble`, ms before, after | ratio | `evaluate` | both together | whole run |
+|---|---|---|---|---|---|
+| `digital_pll` | 122, 77 | **0.63** | 1.11 | 0.90 | 0.95 |
+| `caravel_clocking` | 151, 100 | 0.62 | 1.09 | 0.86 | 0.91 |
+| `digital_pll_use` | 946, 496 | 0.58 | 1.08 | 0.82 | 0.88 |
+| `caravel_clocking_use` | 1,501, 963 | 0.64 | 1.14 | 0.85 | 0.92 |
+| `logic_10k` | 78, 52 | 0.60 | 1.13 | 0.93 | 0.98 |
+| `logic_1k` | 27.1, 15.4 | 0.57 | 1.07 | 0.96 | 0.97 |
+| `logic_100` | 1.84, 1.18 | 0.63 | 1.05 | 1.01 | 1.015 |
+| `tran_chain_10k`, `sram_10k`, `ring_10k`, `tran_post_2k`, two short chains, `op_chain_10k` | | 0.99 to 1.02 | 0.99 to 1.01 | 0.99 to 1.01 | 0.99 to 1.011 |
+
+The last row reads no blocks and has `main`'s bytes, as has every case without replay (`logs/home-b3e418a0-loop.txt`).
+This host's clock moves, and 90 ms is a number of milliseconds. `digital_pll`, four passes of the same code but for merges:
+
+| `main`'s `assemble` | after | what `evaluate` grew by | together |
+|---|---|---|---|
+| 105 | 62.6 | 12.9 | **75.5** |
+| 104 | 62.7 | 13.4 | **76.1** |
+| 122 | 77.1 | 18.0 | 95.1 |
+| 124 | 77.8 | 18.8 | 96.6 |
+
+So the region is under 90 at either clock, and with the evaluation's share only at the faster one. Against `a-timed`'s 79, whose figure holds its forming, the core is level at the one and
+a fifth behind at the other.
+
+**Counts and error** (`judge.sh`, `judge.py`, `logs/judge-blocks.txt`; runners). There the blocks are forced on in every circuit, and a case whose errors agree with
+`main`'s in every digit counts as not judged. The 21 fast cases with `gain` and `attack`, those again at tolerances ten times tighter and ten times looser, the four of 10,000
+transistors, both layouts and both decks in use: steps and rejections equal, iterations equal but for 3,074 against 3,072 on
+`digital_pll_use`, the added error at most 0.057 of its limit at the default tolerances and 0.79 at the looser ones, both on `opamp_open` and
+both `main`'s own to all digits shown: the two builds' errors are apart by at most 0.0006 uV. All of it ran at dc253a14; at b3e418a0, with `main` merged, fifteen of the fast cases at
+the default, both layouts, both decks in use and `logic_10k` ran again.
+
+**Two real cores** (`cores.sh` with `bypass=budget`, 7 pairs, `logs/cores-blocks-1a3cee67.txt`), one worker over two in the run:
+
+| Case | EPYC 9V74: assemble after over before, one worker | gain of the second core, before, after | Xeon 8573C: the ratio | gain, before, after |
+|---|---|---|---|---|
+| `digital_pll` | 0.55 (93 to 51 ms) | 1.79, 1.78 | 0.59 (116 to 69 ms) | 1.50, 1.44 |
+| `caravel_clocking` | 0.54, 0.55 | 1.75, 1.76 | | |
+| `logic_10k` | 0.61 to 0.63 | 1.73, 1.66 | 0.61 | 1.46, 1.41 |
+| `tran_chain_10k` | 1.00 | 1.55, 1.54 | 1.00 | 1.50, 1.50 |
+| `sram_10k` | 1.01 | 1.78, 1.79 | | |
+
+With the evaluation's growth `digital_pll` takes 58.6 ms on the EPYC and 85.0 on the Xeon. *The question of section 36, what holds the second core back in the
+run*, is mostly answered: the machine. `logic_10k`, 1.38 on a Xeon 6975P-C there, gains 1.73 here on an EPYC and
+1.46 on another Xeon, with one program. That agrees with `research/partition`: whose core wrote a cell costs up to 1.39x on that Xeon and hardly anything on an EPYC. It was tested on the
+layouts alone; no run has shown it for `logic_10k` on a Xeon, whose reads under replay are 50% foreign and 2% in the loop.
+The chain gains 1.50 to 1.55 on either and 1.56 alone: what it lacks is not lost in the run.
+
+**Where a block is formed, measured** (`logs/home-blocks-steps.txt`; each pair back to back):
+
+- *In the assembly, every iteration*: `assemble` 86 and 71 ms on `digital_pll` and `logic_10k`; *with the evaluation of a woken transistor, all of them only when the weight moves*: 74 and 51.
+  Told the weight ahead, the carrying pass forms them all then; row entries `f + w q` there too took `digital_pll` from 0.66 to 0.60 of `main`.
+- *Without replay*, every block every iteration: `tran_chain_10k` 1.06, `ring_10k` 1.06, `sram_10k` 1.04, `logic_10k` 1.03 of the whole run, `digital_pll` 0.97. Not done.
+- *Where slots have neighbours*, under replay: `ring_10k` 1.05. The rule that leaves them out reads the first table.
+- *Dropped*: forming a whole range where a quarter woke (`ring_10k`'s `evaluate` 1.13 for 1.10). A transistor's 20 numbers side by side (`logic_10k`'s `assemble` 0.82 for 0.63, its run 1.03).
+  I had expected both to gain.
+
+**What it costs.** The second pair of tables adds 2.9 ms to `symbolic` on `digital_pll` and 2.6 to 4 on `logic_10k`; 20 numbers a transistor of memory a lane. Neither where none is read.
+
+## 38. New prices for held or exact (DECISIONS HF9)
 
 **The line, written before the first run.** A direction costs about half of what it
 did when HF5's prices were set. Only constants of `plan/holding.zig` may move; no clock and
