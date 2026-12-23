@@ -3482,6 +3482,17 @@ this may hold some of it.
 `src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
 converge on. ngspice has no case beside them here, and no error was measured.
 
+**SC9. A periodic solve keeps its last updates.** (Line written before anything was measured.)
+Harmonic balance (`src/periodic/balance.zig`) and shooting's outer loop
+(`src/analysis/pss.zig`) stop at the iterate they linearised at, and so does
+every time step of shooting's period (`src/periodic/flow.zig`): SC8's cause.
+*The line.* On every case of `tests/periodic_truth.zig`, for both solvers: no
+further from the truth than the code before it, worst over the unknowns and
+the period, but for the truth's own doubt; and as many iterations of either
+loop as before. The truth is harmonic balance with more harmonics solved
+fully, checked against the long transient settled at a tight tolerance and
+extrapolated to a step of zero. One case over it and this is not the fix.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
