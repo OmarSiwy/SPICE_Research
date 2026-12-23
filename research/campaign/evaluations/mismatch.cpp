@@ -26,15 +26,22 @@ Card sized(bool n, double um) {
 }
 
 long evaluated = 0;
+int kept = 53;                                          // bits of a device's voltages, currents and slopes (last/single.py)
+inline double narrowed(double v) {
+    if (kept == 53 || v == 0) return v;
+    int e;
+    const double m = std::frexp(v, &e);
+    return std::ldexp(std::nearbyint(std::ldexp(m, kept)), e - kept);
+}
 const int B = 8;                                        // samples side by side: one card, eight lanes
 
 // One device for B samples: adds its currents (and charges) into the callers' rows.
 struct Outputs { double v[B][40]; };
 void device(const Card& card, const double x[B][4], const double* const p[B], int parameter, Outputs& o) {
     double at[B][4];
-    for (int s = 0; s < B; s++) for (int k = 0; k < 4; k++) at[s][k] = x[s][k] - (k == 1 ? p[s][parameter] : 0);
+    for (int s = 0; s < B; s++) for (int k = 0; k < 4; k++) at[s][k] = narrowed(x[s][k] - (k == 1 ? p[s][parameter] : 0));
     evaluate_points(card, B, at, o.v);
-    for (int s = 0; s < B; s++) for (int k = 0; k < 20; k++) o.v[s][k] *= 1 + p[s][parameter + 1];
+    for (int s = 0; s < B; s++) for (int k = 0; k < 20; k++) o.v[s][k] = narrowed(o.v[s][k] * (1 + p[s][parameter + 1]));
     evaluated += B;
 }
 
@@ -112,6 +119,7 @@ template <class F> void in_blocks(long n, const double* p, int width, F f) {
 
 extern "C" {
 long evaluations() { return evaluated; }
+void keep_bits(int bits) { kept = bits; }
 
 void ota(int units, long n, const double* p, int passes, double* out) {
     static const Card pair = sized(true, 1.6), tail = sized(true, .8), load = sized(false, .8);

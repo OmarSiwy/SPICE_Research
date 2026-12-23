@@ -65,7 +65,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** G2 repairs part of it. With replay and small steps gate coupling is stronger, not weaker.
 - **Evidence.** [r3 netlists N3](../sources/r3/netlists/REPORT.md#n3-one-way-stage-preconditioner), [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design)
 
-### G2 N3 keeping capacitors inside each block (N3i): OPEN
+### G2 N3 keeping capacitors inside each block (N3i): DISCARDED (one step at a time; over a window it is cg-couple)
+
+**2026-12-22, campaign, both paths.** Its next step was run: production-model Jacobians on flattened layouts, blocks that keep their inner capacitors (cg-couple by=block). A step at a time they need 956 applications where the held device-free matrix needs 414 on `digital_pll`. Over a window of steps the same blocks are what the card's loop is built on (cg-couple, taken). So the splitting was right and its use was wrong.
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -96,6 +98,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Evidence.** [r4 crossfield2 §5](../sources/r4/crossfield2/REPORT.md#5-implicit-explicit-and-operator-splitting-integrators), [r4 crossfield2 delta](../sources/r4/crossfield2/DELTA.md#new-or-changed-hooks)
 
 **2026-12-22, campaign.** Real BSIM4 on real layouts, for the first time. One f32 factor of wires, capacitances and a mean conductance a card, for each length of step, serves every state: 12 to 24 factors a transient. GCR solves the exact matrix to 1e-5 of the update (`share=1e-5 relative=1`) with ce-publish: 4.4 sweeps an iteration over the full cases, 5.8 on `logic_10k`, 6.8 on `digital_pll`; iterations within 0.1% of exact solves over all cases, equal on twelve circuits it had not seen. A stop with a floor at a tenth of the tolerance was 850 times over the accuracy limit on an open amplifier. Its old kill line (over 30 iterations at 2 ps) was not met. Two exact solvers agree to 1e-13 V, so what is left apart is the stop. The committed rule chose no stop at first; the report says so. [report](../../../research/campaign/matrix/REPORT.md).
+
+**2026-12-22, core.** Built as the member `held_factor` (DECISIONS HF1 to HF5) with the devices read by outputs in place of BSIM4's terminals, chosen by counts at fixed prices in place of a clock, so that a run repeats bit for bit. One core: factor and solve 11.4 times less on `logic_10k`, 3.2 on `digital_pll`, 3.6 on `caravel_clocking`; whole runs 2.9, 1.6 and 1.9 times; no case slower ([BENCH 33](../../BENCH.md#33-the-held-factor-decisions-hf1-to-hf5)). Pinned on small circuits it stays within the limit but near it (0.86, 0.73).
 
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
@@ -272,7 +276,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** None planned; a grid factored once per step size costs little.
 - **Evidence.** [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### lin-sketch Randomised sketching for many-port reduction: OPEN
+### lin-sketch Randomised sketching for many-port reduction: DISCARDED (the result it would compute faster is not wanted)
+
+**2026-12-22, campaign, both paths.** Random projections find the same few ports' behaviour for less set-up. The set-up was never the trouble: a network reduced to its ports is dense, and dearer than the sparse one it replaces (r3-port, lin-port-reduction).
 
 - **What it is.** Compress a many-port network with random projections.
 - **Reasoning.** Rejected in round 1 for lack of a source; round 4's ranks say meshes compress and logic does not.
@@ -297,7 +303,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Only with G2.
 - **Evidence.** [r3 netlists delta](../sources/r3/netlists/DELTA.md#new-or-changed-hooks), [DECISIONS TK2](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [brief §4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract). Code: `core/classes.zig`, `torn_krylov/tear.zig`.
 
-### cA12-mor2 Balanced truncation, trajectory models, vector fitting: OPEN
+### cA12-mor2 Balanced truncation, trajectory models, vector fitting: DISCARDED for speed (its vector fitting is a feature)
+
+**2026-12-22, campaign, both paths.** Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination now takes all of it (r5s-S7, measured) or where there are no ladders to reduce. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
 
 - **What it is.** Three reductions beside moment matching: drop states that are hard to reach and to observe; weight linearisations along a training run (TPWL, for nonlinear blocks); fit a rational function to sampled S-parameters and enforce passivity.
 - **Reasoning.** The collection gives each one line. Balanced truncation has an error bound and costs the cube of the size, so it suits blocks under a few thousand states. TPWL is only as good as its training run. Vector fitting is not a speed idea: it is how measured S-parameter data (packages, inductors) would enter a transient at all.
@@ -324,6 +332,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Accuracy.** Steps, rejections, iterations and error as the exact solver's on eleven decks of twelve, then once on five unseen ones: `mgmt_protect` twice, `mesh_600` and `tran_post_2k` pass. `digital_pll@100` and `logic_1k_rc@100` cannot judge: 1e-12 V of noise, or another machine, moves the exact solver there past the same limits.
 - **What would improve or reopen it.** Its time: only counts so far.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-whole.cpp`.
+
+**2026-12-22, core.** `renew=25` is built; `whole=1`, the choice ahead of the first sweep, is not: after one renewal a length of step has such a factor anyway. No testbed case needed one by default, so its time is still unmeasured.
 
 ### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
 

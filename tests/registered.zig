@@ -1,4 +1,4 @@
-//! Suite: the nine registered items of build brief 2.5 against the
+//! Suite: the registered items, the nine of build brief 2.5 and replay on a budget, against the
 //! planner's table of them (`plan.Item`). Each item's file declares the
 //! planner's tag (`item`), its class (`class`) and the requirement codes it
 //! needs (`requires`); the planner owns the class and the features that
@@ -28,12 +28,13 @@ const files = .{
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
     solver.linear.held,
+    solver.nonlinear.budget,
 };
 
 test "each registered item's file declares the planner's tag and class, and every item but the gate has one" {
     // Oracle: the planner's table (`plan.Item`, `Item.class`), which the planner's own
     // tests check against the brief item by item. The names of the items with a file,
-    // plus the gate, must be the enum's names in order.
+    // and the gate in its place, must be the enum's names in order.
     var seen: std.ArrayList([]const u8) = .empty;
     defer seen.deinit(testing.allocator);
     inline for (files) |file| {
@@ -41,8 +42,8 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expectEqual(item.class(), @field(plan.Class, @tagName(file.class)));
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
+        if (item == .held_factor) try seen.append(testing.allocator, @tagName(plan.Item.host_ceiling_gate));
     }
-    try seen.append(testing.allocator, @tagName(plan.Item.host_ceiling_gate));
     const names = std.meta.fieldNames(plan.Item);
     try testing.expectEqual(names.len, seen.items.len);
     for (names, seen.items) |expected, actual| try testing.expectEqualStrings(expected, actual);

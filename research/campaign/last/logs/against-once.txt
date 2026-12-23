@@ -1,0 +1,17 @@
+AGAINST logic_1k: run 280.41 -> 280.43 ms, 1.000x; answers the same; spread 278.99..287.56, 279.87..284.67
+AGAINST logic_10k: run 862.11 -> 839.03 ms, 1.028x; answers the same; spread 854.63..866.12, 828.20..861.42
+AGAINST sram_10k: run 798.92 -> 797.40 ms, 1.002x; answers the same; spread 793.16..801.91, 792.82..804.52
+AGAINST tran_post_2k: run 402.30 -> 401.55 ms, 1.002x; answers the same; spread 401.01..403.47, 401.40..403.90
+AGAINST op_mesh_1k: run 11.30 -> 11.30 ms, 1.000x; answers the same; spread 11.06..11.43, 11.21..11.41
+AGAINST op_mesh_1k_shuffled: run 19.53 -> 19.47 ms, 1.003x; answers the same; spread 19.35..19.78, 19.28..19.69
+AGAINST mesh_600: run 153.42 -> 153.85 ms, 0.997x; answers the same; spread 152.92..155.85, 153.01..157.37
+
+On main with replay (afc9eae against dissect-once merged into it):
+AGAINST logic_10k: run 1021.94 -> 1008.25 ms, 1.014x; answers the same; spread 1017.26..1040.17, 991.16..1211.38
+AGAINST mesh_600: run 177.55 -> 177.15 ms, 1.002x; answers the same; spread 177.15..185.43, 176.76..177.59
+AGAINST sram_10k: run 1029.18 -> 1026.78 ms, 1.002x; answers the same; spread 1016.87..1041.01, 1022.27..1030.13
+PARTS logic_10k: unknowns 5240, held_factor on nested_dissection, run 453 ms, first run's symbolic region 63.3, second run's 50.9 = 11.2% | layout 0.03 system 9.60 reduce 1.09 factor 8.75 dissect 23.52 match 0.09 order 22.14 postorder 0.58 hold 0.36 lanes 0.00 lists 2.64 pattern 3.53 pulls 1.27 jacobian 0.95 rows 1.20 held-entries 7.50
+PARTS sram_10k: unknowns 3454, sparse_lu on minimum_degree, run 420 ms, first run's symbolic region 16.9, second run's 11.8 = 2.8% | layout 0.01 system 8.99 reduce 0.89 factor 1.91 dissect 0.00 match 0.01 order 1.54 postorder 0.07 hold 0.00 lanes 0.00 lists 3.02 pattern 2.90 pulls 1.18 jacobian 0.75 rows 1.13 held-entries 0.00
+PARTS tran_chain_10k: unknowns 5004, sparse_lu on independent_sets, run 531 ms, first run's symbolic region 15.3, second run's 9.3 = 1.8% | layout 0.03 system 7.08 reduce 0.73 factor 0.39 dissect 0.00 match 0.02 order 0.45 postorder 0.05 hold 0.00 lanes 1.10 lists 1.74 pattern 2.45 pulls 1.34 jacobian 0.62 rows 0.93 held-entries 0.00
+PARTS ring_10k: unknowns 5026, sparse_lu on independent_sets, run 265 ms, first run's symbolic region 15.7, second run's 10.9 = 4.1% | layout 0.02 system 8.42 reduce 0.76 factor 0.59 dissect 0.00 match 0.02 order 0.55 postorder 0.06 hold 0.00 lanes 1.10 lists 2.90 pattern 2.56 pulls 1.20 jacobian 0.67 rows 1.08 held-entries 0.00
+PARTS mesh_600: unknowns 2200, held_factor on minimum_degree, run 96 ms, first run's symbolic region 10.8, second run's 10.6 = 11.1% | layout 0.00 system 0.72 reduce 0.13 factor 2.40 dissect 5.67 match 0.01 order 6.15 postorder 0.24 hold 0.16 lanes 0.00 lists 0.11 pattern 0.33 pulls 0.13 jacobian 0.12 rows 0.03 held-entries 1.55

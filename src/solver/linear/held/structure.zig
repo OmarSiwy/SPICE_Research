@@ -9,6 +9,7 @@
 //! Contents:
 //! - `pub const Structure = struct`: one topology's.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, unknown_of: []const u32) Allocator.Error!?Structure`
+//!     - `pub fn cut(structure: *Structure, gpa: Allocator, pattern: Pattern, starts: []const u32, rows: []const u32, parts: u32) Allocator.Error!void`
 //!     - `pub fn deinit(structure: *Structure) void`
 
 const std = @import("std");
@@ -16,6 +17,7 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const Matrix = @import("slices.zig").Matrix;
+const Tree = @import("tree.zig").Tree;
 const Pattern = core.pattern.Pattern;
 
 /// One topology's structure. Immutable; every slice lives in `arena`.
@@ -38,6 +40,8 @@ pub const Structure = struct {
     lower_rows: []const u32,
     lower_slots: []const u32,
     matrix: Matrix,
+    /// The unknowns cut into parts, `tree`'s rows the steps.
+    tree: Tree,
 
     /// The structure of `pattern` eliminated in the order `unknown_of`, or
     /// null where an unknown has no diagonal slot: a branch, which this
@@ -45,10 +49,48 @@ pub const Structure = struct {
     /// caller owns the result and must `deinit` it.
     /// Asserts an order of every unknown.
     pub fn init(gpa: Allocator, pattern: Pattern, unknown_of: []const u32) Allocator.Error!?Structure {
-        const n = pattern.unknownCount();
-        assert(unknown_of.len == n);
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
+        const made = try build(&arena, gpa, pattern, unknown_of, null);
+        if (made == null) arena.deinit();
+        return made;
+    }
+
+    /// Cuts the unknowns into `parts` parts by a factor made on this
+    /// structure, whose column `j` holds `rows[starts[j] .. starts[j + 1]]`:
+    /// another order with the same fill, and its tree. `pattern` is the one
+    /// given to `init`. Errors: `OutOfMemory`, the structure then as it was.
+    pub fn cut(structure: *Structure, gpa: Allocator, pattern: Pattern, starts: []const u32, rows: []const u32, parts: u32) Allocator.Error!void {
+        const n: usize = structure.n;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const extra = try gpa.alloc(f64, n);
+        defer gpa.free(extra);
+        for (extra, structure.row_starts[0..n], structure.row_starts[1..]) |*work, from, to| work.* = vector_work + matrix_work * @as(f64, @floatFromInt(to - from));
+        const words = try gpa.alloc(u32, 2 * n);
+        defer gpa.free(words);
+        const order = words[0..n];
+        const tree: Tree = try .cut(arena.allocator(), gpa, starts, rows, extra, parts, order);
+        const unknown_of = words[n..];
+        for (unknown_of, order) |*unknown, step| unknown.* = structure.unknown_of[step];
+        const made = (try build(&arena, gpa, pattern, unknown_of, tree)).?;
+        structure.deinit();
+        structure.* = made;
+    }
+
+    /// Frees everything the structure holds.
+    pub fn deinit(structure: *Structure) void {
+        structure.arena.deinit();
+        structure.* = undefined;
+    }
+
+    // ---- private ----
+
+    /// The structure on `arena`, which holds the tree if there is one and
+    /// is copied into the result; the caller frees it where there is none.
+    fn build(arena: *std.heap.ArenaAllocator, gpa: Allocator, pattern: Pattern, unknown_of: []const u32, made: ?Tree) Allocator.Error!?Structure {
+        const n = pattern.unknownCount();
+        assert(unknown_of.len == n);
         const memory = arena.allocator();
         const scratch = try gpa.alloc(u32, 2 * @as(usize, n));
         defer gpa.free(scratch);
@@ -73,10 +115,7 @@ pub const Structure = struct {
             cursors[i] += 1;
             if (i == j) diagonal[i] = @intCast(slot);
         };
-        if (std.mem.findScalar(u32, diagonal, none) != null) {
-            arena.deinit();
-            return null;
-        }
+        if (std.mem.findScalar(u32, diagonal, none) != null) return null;
 
         // The pairs of step `j`: the later columns of its row and the later rows of its column.
         const lower_starts = try memory.alloc(u32, @as(usize, n) + 1);
@@ -105,11 +144,12 @@ pub const Structure = struct {
             row.* = pair.row;
             slot.* = pair.slot;
         }
-        const matrix: Matrix = try .init(memory, row_starts, columns, slots);
+        const tree: Tree = made orelse try .single(memory, n);
+        const matrix: Matrix = try .init(memory, row_starts, columns, slots, tree.spans);
         const kept = try memory.dupe(u32, unknown_of);
         // Last: the arena is copied into the result, so nothing may allocate after it.
         return .{
-            .arena = arena,
+            .arena = arena.*,
             .n = n,
             .slot_count = pattern.slotCount(),
             .unknown_of = kept,
@@ -121,13 +161,8 @@ pub const Structure = struct {
             .lower_rows = lower_rows,
             .lower_slots = lower_slots,
             .matrix = matrix,
+            .tree = tree,
         };
-    }
-
-    /// Frees everything the structure holds.
-    pub fn deinit(structure: *Structure) void {
-        structure.arena.deinit();
-        structure.* = undefined;
     }
 };
 
@@ -142,3 +177,7 @@ const Pair = struct {
 };
 
 const none = std.math.maxInt(u32);
+
+/// What a row costs a direction outside the sweeps, in entries of a sweep: its vectors, and an entry of its own.
+const vector_work = 6;
+const matrix_work = 0.7;
