@@ -141,33 +141,43 @@ struct PartLU {
         me.scaled.clear(); me.owed_diagonal.clear();
         me.good = true;
         for (int c : of.child) if (c >= 0 && !piece[c].good) { me.good = false; return; }
-        // For each side: the steps whose next entry stands at a row, their place in it, and the line being made.
-        struct Work { Ints first, next, at, touched, mark, met; Vec dense; };
-        static thread_local Work of_column, of_line;
-        static thread_local int stamp = 0;
-        for (Work* w : {&of_column, &of_line}) {
-            if ((int)w->first.size() < n) { w->first.assign(n, -1); w->next.assign(n, -1); w->at.assign(n, 0); w->mark.assign(n, 0); w->dense.assign(n, 0); stamp = 0; std::fill(of_column.mark.begin(), of_column.mark.end(), 0); std::fill(of_line.mark.begin(), of_line.mark.end(), 0); }
+        // For each side: the steps whose next entry stands at a row, their place in it, and the line being made. The order of a
+        // list follows from the tree alone.
+        struct Work {
+            Ints first, next, at, mark, touched; Vec dense;
+            int count = 0, stamp = 0;
+            void begin() { count = 0; stamp++; }
+            void add(int i, double by) { if (mark[i] != stamp) { mark[i] = stamp; dense[i] = by; touched[count++] = i; } else dense[i] += by; }
+            void link(const Side& s, int k, int from, int to) { at[k] = from; if (from < to) { int& head = first[s.row[from]]; next[k] = head; head = k; } }
+        };
+        static thread_local Work kept[2];
+        Work &C = kept[0], &L = kept[1];
+        for (Work* w : {&C, &L}) {
+            if ((int)w->first.size() < n) { w->first.assign(n, -1); w->next.assign(n, -1); w->at.assign(n, 0); w->mark.assign(n, 0); w->touched.assign(n, 0); w->dense.assign(n, 0); w->stamp = 0; }
             for (int up = v; up >= 0; up = parts.node[up].parent) std::fill(w->first.begin() + parts.node[up].from, w->first.begin() + parts.node[up].to, -1);
         }
-        const auto add = [&](Work& w, int i, double by) { if (w.mark[i] != stamp) { w.mark[i] = stamp; w.dense[i] = 0; w.touched.push_back(i); } w.dense[i] += by; };
-        const auto link = [&](Work& w, const Side& s, int k, int at) { if (at < s.start[k - lo + 1]) { w.at[k] = at; w.next[k] = w.first[s.row[at]]; w.first[s.row[at]] = k; } else w.at[k] = at; };
-        // The updates from this node's own steps to column and row j; what they take from the pivot.
+        // The updates from this node's own steps to column and row j; what they take from the pivot. A step that has both l(j, k)
+        // and u(k, j) stands in both lists: its place in the other side is past j for what is added, and read before it moves.
         const auto pulled = [&](int j) {
-            for (Work* w : {&of_column, &of_line}) { w->met.clear(); for (int k = w->first[j]; k >= 0; k = w->next[k]) w->met.push_back(k); std::sort(w->met.begin(), w->met.end()); }
-            const auto here = [&](const Work& w, const Side& s, int k) { return w.at[k] < s.start[k - lo + 1] && s.row[w.at[k]] == j; };
             double diagonal = 0;
-            for (int k : of_column.met) {                       // l(j, k) times row k of U
-                const double l = me.column.value[of_column.at[k]];
-                int q = of_line.at[k];
-                if (here(of_line, me.line, k)) diagonal -= l * me.line.value[q++];
-                for (; q < me.line.start[k - lo + 1]; q++) add(of_line, me.line.row[q], -l * me.line.value[q]);
+            const int *of_column = me.column.start.data() - lo, *of_line = me.line.start.data() - lo;
+            for (int k = C.first[j]; k >= 0; k = C.next[k]) {   // l(j, k) times row k of U
+                const double l = me.column.value[C.at[k]];
+                const int to = of_line[k + 1];
+                int q = L.at[k];
+                if (q < to && me.line.row[q] == j) diagonal -= l * me.line.value[q++];
+                for (; q < to; q++) L.add(me.line.row[q], -l * me.line.value[q]);
             }
-            for (int k : of_line.met) {                         // u(k, j) times column k of L
-                const double u = me.line.value[of_line.at[k]];
-                for (int q = of_column.at[k] + here(of_column, me.column, k); q < me.column.start[k - lo + 1]; q++) add(of_column, me.column.row[q], -u * me.column.value[q]);
+            for (int k = L.first[j]; k >= 0;) {                 // u(k, j) times column k of L
+                const int after = L.next[k], to = of_column[k + 1];
+                const double u = me.line.value[L.at[k]];
+                int q = C.at[k];
+                if (q < to && me.column.row[q] == j) q++;
+                for (; q < to; q++) C.add(me.column.row[q], -u * me.column.value[q]);
+                L.link(me.line, k, L.at[k] + 1, of_line[k + 1]);
+                k = after;
             }
-            for (int k : of_column.met) link(of_column, me.column, k, of_column.at[k] + 1);
-            for (int k : of_line.met) link(of_line, me.line, k, of_line.at[k] + 1);
+            for (int k = C.first[j]; k >= 0;) { const int after = C.next[k]; C.link(me.column, k, C.at[k] + 1, of_column[k + 1]); k = after; }
             return diagonal;
         };
         const auto from_branches = [&](int place) {
@@ -175,40 +185,46 @@ struct PartLU {
             for (int c : of.child) if (c >= 0) {
                 const Piece& p = piece[c];
                 diagonal += p.owed_diagonal[place];
-                for (int q = p.column.owed_start[place]; q < p.column.owed_start[place + 1]; q++) add(of_column, p.column.owed_row[q], p.column.owed[q]);
-                for (int q = p.line.owed_start[place]; q < p.line.owed_start[place + 1]; q++) add(of_line, p.line.owed_row[q], p.line.owed[q]);
+                for (int q = p.column.owed_start[place]; q < p.column.owed_start[place + 1]; q++) C.add(p.column.owed_row[q], p.column.owed[q]);
+                for (int q = p.line.owed_start[place]; q < p.line.owed_start[place + 1]; q++) L.add(p.line.owed_row[q], p.line.owed[q]);
             }
             return diagonal;
         };
         for (int j = lo; j < hi; j++) {
-            of_column.touched.clear(); of_line.touched.clear(); stamp++;
+            C.begin(); L.begin();
             double pivot = 0;
             for (int q = rows.start[j]; q < rows.start[j + 1]; q++) {
                 const int i = rows.column[q];
                 if (i == j) pivot += values[q];
-                else if (i > j && (i < hi || parts.above(parts.node_of[i], v))) { add(of_line, i, values[q]); add(of_column, i, values[mirror[q]]); }
+                else if (i > j && (i < hi || parts.above(parts.node_of[i], v))) { L.add(i, values[q]); C.add(i, values[mirror[q]]); }
             }
             pivot += from_branches(j - lo);
             pivot += pulled(j);
-            double largest = std::fabs(pivot);
-            for (int i : of_line.touched) largest = std::max(largest, std::fabs(of_line.dense[i]));
-            if (!std::isfinite(largest) || !(std::fabs(pivot) > 1e-3 * largest)) { me.good = false; return; }     // ngspice's own bound
-            inverse[j] = float(1 / pivot);
-            for (Work* w : {&of_column, &of_line}) std::sort(w->touched.begin(), w->touched.end());
-            for (int i : of_column.touched) { const double l = of_column.dense[i] / pivot; if (l != 0 && std::fabs(l) >= cut) { me.column.row.push_back(i); me.column.value.push_back(float(l)); } }
-            for (int i : of_line.touched) { const double u = of_line.dense[i]; if (u != 0 && std::fabs(u) >= cut * std::fabs(pivot)) { me.line.row.push_back(i); me.line.value.push_back(float(u)); me.scaled.push_back(float(u / pivot)); } }
-            for (Side* s : {&me.column, &me.line}) s->start.push_back(s->row.size());
-            link(of_column, me.column, j, me.column.start[j - lo]);
-            link(of_line, me.line, j, me.line.start[j - lo]);
+            const double size = std::fabs(pivot), least = cut * size;
+            double largest = size;
+            // What is small goes first: the rest is sorted.
+            const auto thin = [&](Work& w) { int m = 0; for (int t = 0; t < w.count; t++) { const int i = w.touched[t]; const double a = std::fabs(w.dense[i]); w.touched[m] = i; m += a >= least && a > 0; } std::sort(w.touched.begin(), w.touched.begin() + m); return m; };
+            for (int t = 0; t < L.count; t++) largest = std::max(largest, std::fabs(L.dense[L.touched[t]]));
+            if (!std::isfinite(largest) || !(size > 1e-3 * largest)) { me.good = false; return; }     // ngspice's own bound
+            const double over = 1 / pivot;
+            inverse[j] = float(over);
+            const int down = thin(C), beside = thin(L), from_c = me.column.row.size(), from_l = me.line.row.size();
+            me.column.row.resize(from_c + down); me.column.value.resize(from_c + down);
+            me.line.row.resize(from_l + beside); me.line.value.resize(from_l + beside); me.scaled.resize(from_l + beside);
+            for (int t = 0; t < down; t++) { const int i = C.touched[t]; me.column.row[from_c + t] = i; me.column.value[from_c + t] = float(C.dense[i] * over); }
+            for (int t = 0; t < beside; t++) { const int i = L.touched[t]; me.line.row[from_l + t] = i; me.line.value[from_l + t] = float(L.dense[i]); me.scaled[from_l + t] = float(L.dense[i] * over); }
+            me.column.start.push_back(from_c + down); me.line.start.push_back(from_l + beside);
+            C.link(me.column, j, from_c, from_c + down);
+            L.link(me.line, j, from_l, from_l + beside);
         }
         int place = hi - lo;
         for (int up = of.parent; up >= 0; up = parts.node[up].parent) for (int j = parts.node[up].from; j < parts.node[up].to; j++, place++) {
-            of_column.touched.clear(); of_line.touched.clear(); stamp++;
+            C.begin(); L.begin();
             double diagonal = from_branches(place);
             diagonal += pulled(j);
             me.owed_diagonal.push_back(diagonal);
-            for (auto [s, w] : {std::pair<Side*, Work*>{&me.column, &of_column}, {&me.line, &of_line}}) {
-                for (int i : w->touched) { s->owed_row.push_back(i); s->owed.push_back(w->dense[i]); }
+            for (auto [s, w] : {std::pair<Side*, Work*>{&me.column, &C}, {&me.line, &L}}) {
+                for (int t = 0; t < w->count; t++) { s->owed_row.push_back(w->touched[t]); s->owed.push_back(w->dense[w->touched[t]]); }
                 s->owed_start.push_back(s->owed_row.size());
             }
         }
@@ -247,9 +263,8 @@ struct HeldLinear {
     // Long steps: where 1% of the rows are further than `whole` of their own diagonal from the device-free matrix, a thinned L U of the
     // matrix itself, one for each factor of two of `a`, until it tires. A solve that has taken `renew` directions, what such a factor
     // costs, or that slows down, makes one of its own matrix and goes on from where it is. The rows are compared, every eighth, only
-    // at a length whose last solve took `many` directions. A length where such a factor, its
-    // making included, cost no less a solve than the device-free one did there keeps the latter. All of it is decided from counts,
-    // at a meeting.
+    // at a length whose last solve took `many` directions. A length where such a factor, its making included, cost no less a solve
+    // than the device-free one keeps the latter. All of it is decided from counts, at a meeting.
     double whole = 0;                       // 0: never
     int renew = 25, many = 12;
     struct Whole { double a = 0, spent = 0; int solves = 0; bool tired = true; Sliced sliced; };
