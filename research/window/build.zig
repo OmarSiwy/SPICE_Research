@@ -13,11 +13,11 @@ pub fn build(b: *std.Build) void {
     const dependency = b.dependency("core", .{ .target = target, .optimize = optimize });
     const run_module = testRoot(dependency, "run");
     const imports = run_module.import_table;
-    const description = b.createModule(.{ .root_source_file = b.path("../vs-ngspice/description.zig"), .target = target, .optimize = optimize });
+    const description = testRoot(dependency, "description");
     const fixture = b.createModule(.{ .root_source_file = b.path("../../tests/fixtures/time_window.zig"), .target = target, .optimize = optimize });
     const added = b.createModule(.{ .root_source_file = b.path("added.zig"), .target = target, .optimize = optimize });
     const memory = b.createModule(.{ .root_source_file = b.path("memory.zig"), .target = target, .optimize = optimize });
-    for ([_]*std.Build.Module{ description, added, memory }) |module| module.addImport("run", run_module);
+    for ([_]*std.Build.Module{ added, memory }) |module| module.addImport("run", run_module);
     for ([_]*std.Build.Module{ added, memory }) |module| {
         module.addImport("bottleneck", testRoot(dependency, "bottleneck"));
         module.addImport("description", description);
@@ -25,7 +25,7 @@ pub fn build(b: *std.Build) void {
     added.addImport("fixture", fixture);
     for ([_][]const u8{ "core", "device", "exec", "probe", "solver", "assembly", "events", "techniques", "analyses" }) |name| {
         const module = imports.get(name) orelse imports.get("solver").?.import_table.get(name) orelse std.debug.panic("the core's run module reaches no '{s}'", .{name});
-        for ([_]*std.Build.Module{ description, fixture, added, memory }) |into| into.addImport(name, module);
+        for ([_]*std.Build.Module{ fixture, added, memory }) |into| into.addImport(name, module);
     }
     b.installArtifact(b.addExecutable(.{ .name = "window-added", .root_module = added }));
     b.installArtifact(b.addExecutable(.{ .name = "window-memory", .root_module = memory }));
