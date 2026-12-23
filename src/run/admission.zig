@@ -16,6 +16,7 @@
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
 //! - `pub const Laid = struct`: that plan, and the one its workers share.
+//!     - `pub fn deinit(laid: *Laid, gpa: Allocator) void`
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
@@ -227,20 +228,6 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
     return made;
 }
 
-/// Whether the workers may come to share a thin factor of `operations`: one
-/// transient alone, solved a step at a time, and work enough for `units` of
-/// them were it even. The count of transients may decide here, for the
-/// bits are the same shared or not (docs/DECISIONS.md SO9).
-fn mayShare(operations: u64, units: u32, overrides: plan.Overrides, queries: []const core.Query) bool {
-    var transients: usize = 0;
-    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
-    };
-    if (transients != 1 or (overrides.window orelse 1) != 1) return false;
-    if (overrides.thin_factor) |pin| return pin == .shared;
-    return plan.sharingPays(operations, operations / units);
-}
-
 /// Whether laying the rows out in lanes could repay itself, before it is
 /// done: not a handful of unknowns, a thin factor by the incumbent's counts (`lane_pairs_max` a row, or
 /// independent sets fill it in).
@@ -362,6 +349,20 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
 }
 
 // ---- private ----
+
+/// Whether the workers may come to share a thin factor of `operations`: one
+/// transient alone, solved a step at a time, and work enough for `units` of
+/// them were it even. The count of transients may decide here, for the
+/// bits are the same shared or not (docs/DECISIONS.md SO9).
+fn mayShare(operations: u64, units: u32, overrides: plan.Overrides, queries: []const core.Query) bool {
+    var transients: usize = 0;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
+    };
+    if (transients != 1 or (overrides.window orelse 1) != 1) return false;
+    if (overrides.thin_factor) |pin| return pin == .shared;
+    return plan.sharingPays(operations, operations / units);
+}
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
 /// costs what the lanes save in 31 factors and solves at 1,094 unknowns and

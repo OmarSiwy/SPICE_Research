@@ -31,6 +31,8 @@ pub const cost = @import("cost.zig");
 pub const holding = @import("holding.zig");
 /// The form of an exact factor's price.
 pub const FactorPrice = @import("factor_price.zig").FactorPrice;
+/// Whether workers who share a thin factor make it sooner, by its counts.
+pub const sharingPays = @import("factoring.zig").sharingPays;
 /// Whether nested dissection's factor structure is worth building: `worthOrdering`, `pays`.
 pub const ordering = @import("ordering.zig");
 
@@ -47,9 +49,6 @@ pub const Class = registered.Class;
 pub const Item = registered.Item;
 pub const ItemSet = registered.Set;
 pub const Contract = registered.Contract;
-
-/// Whether workers who share a thin factor make it sooner, by its counts.
-pub const sharingPays = @import("factoring.zig").sharingPays;
 
 pub const Technique = planning.Technique;
 pub const Nonlinear = planning.Nonlinear;

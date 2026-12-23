@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
+//! - `pub const Unknowns`, `Ordering`, `SolveForm`, `ThinFactor`: the names of four placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field = enum(u8)`: one choice of a plan.
