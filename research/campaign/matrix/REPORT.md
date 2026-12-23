@@ -306,6 +306,8 @@ Line: the whole loop of `tran_post_2k` at most 0.70 of today's on one core (`pai
 
 **First timing, void** (another process took 69% of a core): `tran_post_2k` 1.48x (1.47 to 1.49), `logic_1k_rc` 1.11x. To be repeated alone.
 
+**Results.** *Line met, narrowly:* alone, 25 pairs (`wr-pairs-ladders.txt`), the whole loop of `tran_post_2k` 1.47x (1.42 to 1.49), 0.68 of today's (line 0.70), its linear part 5.4x; `logic_1k_rc` 1.07x (0.99 to 1.14). Steps, iterations and added error of `tran_post_2k` do not change in any digit shown (`wr-ladders.txt`): the elimination is exact. No layout uses it, so this is worth having for generated or lightly extracted wiring only.
+
 ## `mx-whole` in candidate A: the line (22 Dec, 20:40, before its first run)
 
 As in the testbed (`whole=1 renew=25`): a thinned L U of the matrix itself in place of the device-free factor, chosen before the first sweep, renewed when it tires or when a solve has spent its price. Two changes for the clock: the comparison with the device-free matrix reads every eighth row, and only at a length whose last solve took 12 directions or more. One thread only.
@@ -315,3 +317,19 @@ What it must beat is not the held factor but the program as it stands, which goe
 **First look, 21:10, single runs beside others, no timing** (`wr-long-first.txt`, `wr-long-second.txt`). Forced on, the form took 12 to 27% off the loop of the stretched decks, but the program's own choice dropped it, and up to 309 solves a run went back to f64 on the device-free factor with 100 directions each. Both were our wiring: a solve that converges slowly now makes a factor of its own matrix instead, and the choice waits twelve solves at a length, not three, since the first pays for a factor that serves about eight. After that the loop is 1.4 to 1.8 times shorter on seven stretched decks out of ten looked at.
 
 **(2) is broken on `digital_pll@30`:** 21 rejections for 28, 1,126 iterations for 1,164. The testbed's exact solver, without replay, takes 217 steps and 26 rejections there, today's program 221 and 28. Where the grid moves the class is judged by total error (CAMPAIGN.md). Reading, before the run (`run/wr-long`): all ten decks against the reference made twice, with today's program, the form, the form with the budget of this day (`whole=1 low=0.2`), and as a control today's program with every system solved exactly (`factor=exact`). A deck passes if the total error, worst and rms, is at most today's plus 0.5% of ngspice's own, or if the control itself moves by more than that, in which case the deck cannot judge. The line's word on equal rejections stays failed on `@30` whatever comes out, and is reported so.
+
+**Results (23 Dec, 00:15).** *Time: met.* Alone, five pairs a deck (`wr-pairs-long.txt`), medians of the whole loop, ms:
+
+| | `@10` | `@30` | `@100` | `^10` | `^100` |
+|---|---|---|---|---|---|
+| `digital_pll`, today | 1,513 | 2,994 | 7,720 | 1,835 | 8,848 |
+| with the form | 1,005 | 1,805 | 4,757 | 1,569 | 5,027 |
+| `caravel_clocking`, today | 1,511 | 2,749 | 4,141 | 1,873 | 5,537 |
+| with the form | 1,224 | 1,829 | 2,925 | 1,438 | 3,503 |
+
+Summed 0.65 of today's (line 0.85), each deck 1.17 to 1.76x by the median of its pairs; the plain decks do not use it.
+
+*Accuracy: my line is not met, the project's rule is.* Rejections had to be equal and are not on `digital_pll@30` (21 for 28 at home, 28 for 26 on a runner), where the exact control moves them as much (22). By total error against the reference (`wr-long.jsonl`), nine decks pass, `@30` among them; on `digital_pll@100` the exact control moves by more than the form does (2.7 against 2.2 mV rms), so it cannot judge. The form is on by default on the strength of that rule.
+
+One side effect, found on the ordinary cases and repaired: waiting twelve solves before choosing had kept small circuits on the held solver too long (`opamp_loop`, 5% more iterations). It now waits only at a length where such a factor was used.
+

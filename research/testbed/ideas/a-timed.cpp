@@ -13,7 +13,7 @@
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
 //          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; ladders=auto (engine/ladders.hpp: from a tenth of the unknowns on; 0, 1);
-//          whole_matrix=0 (1: a thinned L U of the matrix itself where steps are long, held_linear.hpp), renew=25, many=12; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
+//          whole_matrix=1 (a thinned L U of the matrix itself where steps are long, held_linear.hpp; 0: never), renew=25, many=12; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
 //          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -61,7 +61,7 @@ struct alignas(64) Cells { double f[3][W], q[3][W]; float g[9][W], c[9][W]; };  
 struct Choice {
     double exact_us = 0, held_us = 0, exact_timed_us = 0;
     bool held = true, open = false;
-    struct Band { double a; int tried = 0; double us = 0; bool exact = false; };      // exact without a trial: from its neighbour
+    struct Band { double a; int tried = 0; double us = 0; bool exact = false, whole = false; };      // exact without a trial: from its neighbour; whole: held factors of the matrix itself are in use at it
     int exact_tried = 0;
     double exact_run_us = 0;
     double exact_now() const { return exact_tried >= 3 ? exact_run_us : exact_timed_us; }
@@ -252,7 +252,7 @@ struct Program {
             team.run([&](int t) { sum_charges(first.x, q.charge, q.Q, t); });
         }
         previous = first.x;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 0); linear.renew = r.option("renew", 25); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1); linear.renew = r.option("renew", 25); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
         linear.analyse(rows);
         linear.device_free = [this](double a, Vec& held) { device_free(a, held); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
@@ -613,13 +613,14 @@ struct Program {
         if (choice.open) {
             Choice::Band& band = choice.band(a);
             // A thinned factor of the matrix itself serves some eight solves, and the first of them pays for it.
-            if (band.tried >= (linear.whole > 0 ? 12 : 3)) band.exact = band.us > choice.exact_now();
+            if (band.tried >= (band.whole ? 12 : 3)) band.exact = band.us > choice.exact_now();
             if (!band.exact) {
                 const double from = seconds_now(), made = held_factor_s;
                 if (by_held(a, b, answer)) {
                     const double us = 1e6 * (seconds_now() - from - (held_factor_s - made));
-                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, linear.whole > 0 ? 24 : 10) : us;
+                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, band.whole ? 24 : 10) : us;
                     band.tried++;
+                    band.whole |= linear.whole_on >= 0;
                     choice.by_held++;
                     return;
                 }
