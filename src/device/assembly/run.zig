@@ -16,7 +16,8 @@
 //! - `pub fn gather(n: usize, plane: []f64, offsets: Offsets, layout: Layout, lane_count: u32, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const Range = struct`: elements of a batch's columns.
-//! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub const Report = enum`: whether a linearize reports the lanes it moved.
+//! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
@@ -38,6 +39,9 @@ const Stage = planes.Stage;
 /// Elements `first .. end` of a batch's columns: instances times lanes,
 /// element `laneIndex(instance, lane, lane_count)`.
 pub const Range = struct { first: usize, end: usize };
+
+/// Whether a `linearize` says which lanes its limited points left the iterate in.
+pub const Report = enum { nothing, moved };
 
 /// The column pointers of one production batch's calls, in the stage's
 /// scratch: the iterate (`stage.unknowns`), the point the batch is
@@ -133,10 +137,12 @@ pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool:
 /// Newton iteration at its gathered iterate: a model that declares `limit`
 /// is limited against `stage.limited`, evaluated there and shifted back,
 /// and `stage.limited` keeps the new point. Every element is computed
-/// alone, so a range stages the bits the whole batch stages there.
+/// alone, so a range stages the bits the whole batch stages there. With
+/// `report`, the lanes whose point left the iterate are set in
+/// `stage.moved_lanes` (`kernel.moved`).
 /// Allocates nothing.
 /// Asserts that the batch has the model's unknowns and that the range lies inside it.
-pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {
     const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
     assert(batch.terminal_count + batch.internal_count == record.unknown_count);
@@ -144,9 +150,9 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, po
     assert(range.end <= @as(usize, offsets.instance_count) * stage.lane_count);
     if (stage.unlimited) assert(record.limits);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
-        inline else => |model| linearizeBatch(model, batch, offsets, stage, range, pool, width),
+        inline else => |model| linearizeBatch(model, batch, offsets, stage, range, report, pool, width),
     } else if (record.limits) {
-        linearizeLibrary(kind, batch, offsets, stage, range, pool, width);
+        linearizeLibrary(kind, batch, offsets, stage, range, report, pool, width);
     } else evaluateLibrary(kind, .linearize, batch, offsets, stage, range, pool, width);
 }
 
@@ -208,7 +214,7 @@ pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, w
 // ---- private ----
 
 /// `linearize` of a hand-written model.
-fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {
     const D = device.Device(kind);
     const iterate = columnsOf(kind, stage.unknowns, offsets, stage.lane_count, range);
     if (comptime !contract.declares(D, .limit)) return runEvaluation(kind, .linearize, batch, offsets, stage, range, iterate, pool, width);
@@ -227,6 +233,15 @@ fn linearizeBatch(comptime kind: device.HandWritten, batch: Batch, offsets: Offs
     limit.params = device.modelOf(kind, batch);
     // A cold start evaluates at the point `seed` left.
     if (!stage.unlimited) exec.map(Limit, pool, width, limit);
+    if (report == .moved) {
+        var at: [n][*]const f64 = undefined;
+        var evaluated: [n][*]const f64 = undefined;
+        inline for (iterate, point, &at, &evaluated) |from, to, *x, *p| {
+            x.* = from.ptr;
+            p.* = to.ptr;
+        }
+        kernel.moved.mark(flagsOf(stage, range, n), &at, &evaluated, 0, range.end - range.first);
+    }
 
     runEvaluation(kind, .linearize, batch, offsets, stage, range, point, pool, width);
 
@@ -333,7 +348,7 @@ fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets
 /// `linearize` there, which carries its `f` back to the iterate along its
 /// `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
 /// hand-written model.
-fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
     const staged = stage.staged[offsets.batch];
@@ -343,11 +358,17 @@ fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *S
         .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
         .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .iterate = columns.iterate(),
+        .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
         .places = if (staged.places.len == 0) null else staged.places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
         .width = width,
     }, record.linearize_count);
+}
+
+/// Where the elements of `range` report the lanes they were moved in.
+fn flagsOf(stage: *Stage, range: Range, unknown_count: u8) kernel.moved.Flags {
+    return .{ .lanes = stage.moved_lanes, .offset = range.first, .unknown_count = unknown_count };
 }
 
 /// The entry a `linearize` runs: without charges while `stage` asks for a static system.
