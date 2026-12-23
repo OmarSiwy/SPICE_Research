@@ -1,12 +1,12 @@
 # Handoff: where the SPICE engine stands and how to go on
 
-Written 23 December 2026, 08:40 (America/Toronto), when work paused because usage limits were close. It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
+Written 23 December 2026, 08:30 (America/Toronto), when work paused because usage limits were close. It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
 2. Set up the workspace (section 8).
-3. Do the merge queue (section 3) from the top. Its first item turns skipping on by default.
+3. Check that `main` is green, then do the merge queue (section 3) from row 2.
 4. Send the owner a short update (section 2 says how he likes them).
 
 ## 1. What this is
@@ -48,11 +48,11 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 ## 3. The merge queue
 
-`main` holds everything merged so far; its last full gate was green at fd9fc960 (this file and nothing else came after). Merge one at a time with `merge.sh`, push, wait for 14 of 14 green.
+`main` holds everything merged so far. Its last full gate was green at fd9fc960; after it came this file and row 1, itself green on its own branch. Merge one at a time with `merge.sh`, push, wait for 14 of 14 green.
 
 | # | Branch, commit | What it brings | State | Before merging |
 |---|---|---|---|---|
-| 1 | `replay-on-default` 29552666 | Skipping on by default from 500 transistors (RB6) | Gate green at 609203e1; only the wording of RB6 and PRIORITY.md came after | Read `remote.sh show replay-blocks2`: jobs 1 and 3 (both `digital_pll` decks, `c_chip`, 10,000 to 100,000 transistors) must say `part 1: holds`. Jobs 2 and 4 do |
+| 1 | `replay-on-default` 29552666 | Skipping on by default from 500 transistors (RB6) | **Merged** 23 Dec, 08:28. With `blocks` in, every large case held, up to 100,000 transistors: added error at most 2.5% of its limit (`run/replay-blocks2`) | Only this: that `main`'s own gate came back 14 of 14 green (`ci.sh show main`) |
 | 2 | `rest-step` 10cf3825 | Cheaper step control and publishing (RB7); the judges of replay now pin `bypass=none` on the plain side | Its line failed (0.74 to 0.80 of the time, more was asked), a small gain stays: whole runs 0.98 to 1.06x, same bytes | Its gate; merge after 1 |
 | 3 | `held-prices` 865a4a8a | New prices for held or exact factor (HF9) | **Line holds**: circuits that change run 1.16x (seen) and 1.28x (never seen) faster, slowest 0.994. Gate green | `docs/BENCH.md` section 38 still has a placeholder `@@PAIRS@@`: run or drop the pairs reading. One file in progress on `park/cc-factor` |
 | 4 | `trial` 7b9be0be | KR6: a run tries how many workers each region is worth | In its last logged runs every case holds: 1.000 to 1.002 of the better choice on average, worst 1.010 (allowed 1.01 and 1.03) | A merge there was once committed with conflict markers (c6b0c20b, mended after): full gate. Judge once with skipping on |
@@ -78,7 +78,7 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 **The core against ngspice** (fastest build, transient, geometric means; before `blocks`, which takes another 5 to 12% off layout runs). Table and logs: `research/vs-ngspice/FASTEST.md`.
 
-| Circuits | Default, 1 core | Default, 2 cores | Skipping, 1 core | Skipping, 2 cores |
+| Circuits | Without skipping, 1 core | 2 cores | With it (the default now), 1 core | 2 cores |
 |---|---|---|---|---|
 | About 1,000 transistors (10) | 5.5x | 3.9x | 7.9x | 6.4x |
 | Layouts and their use decks (4) | 6.9x | 8.0x | 8.8x | 10.5x |
