@@ -658,10 +658,11 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
 fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
-    const replayed = stage.kept != null and dynamics == .step and system.replayed != null and (reduced != null) == (system.reduced != null);
+    // The blocks are read where they stand at this step's weights; the partials always could be, but not currents and charges left behind.
+    const replayed = dynamics == .step and system.replayed != null and (reduced != null) == (system.reduced != null) and std.mem.eql(f64, step.weights, stage.block_weights);
+    assert(replayed or !stage.cells_behind);
     const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
     assert(tables.matrix.to.len + tables.matrix.bare.len > 0);
-    if (replayed) assembly.formBlocks(stage, step.weights, pool, width);
     const matrix_part: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = step.jacobian_step, .out = planes.jacobian };
     const residual: kernel.pull.Residual = .{
         .table = &tables.rows,
