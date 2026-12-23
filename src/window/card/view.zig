@@ -63,8 +63,8 @@ pub const Round = extern struct {
 /// Entries `from .. to` of a row of a held product; the first piece of a row knows how many it has, the others 0.
 pub const Piece = extern struct { from: u32, to: u32, row: u32, count: u32 };
 
-/// One of the two products of every held inverse: groups of pieces, each of one inverse (`held`).
-pub const Product = extern struct { groups: Global(u32), held: Global(u32), pieces: Global(Piece), others: Global(u16), values: Global(f32) };
+/// One of the two products of every held inverse, one inverse after another: groups of pieces.
+pub const Product = extern struct { groups: Global(u32), pieces: Global(Piece), others: Global(u16), values: Global(f32) };
 
 /// Every plane and table.
 pub const View = extern struct {
@@ -131,5 +131,5 @@ pub const View = extern struct {
     trtol: f64,
 };
 
-/// What every kernel takes: the view, and up to two numbers of its own (a direction or a count, a stage).
-pub const Call = extern struct { view: View, index: u32 = 0, stage: u32 = 0 };
+/// What every kernel takes: the view, and numbers of its own: a direction or a count, a stage, a held inverse and its first group.
+pub const Call = extern struct { view: View, index: u32 = 0, stage: u32 = 0, held: u32 = 0, first: u32 = 0 };

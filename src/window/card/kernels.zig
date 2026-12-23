@@ -135,16 +135,17 @@ pub const Right = group.Elements("window_right", Call, group.size, struct {
     }
 }.body);
 
-/// One product of the held inverse, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`).
+/// One product of held inverse `held`, at the steps of a stage that are held to it: `index` 0 down (`D^-1 Y`), 1 up (`Y'`).
 pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, group.size, .{ struct {
     fn add(args: *const Call, at: At, own: *Pieced, sums: Pointer([group.size]f32)) void {
         const view = &args.view;
         // Never indexed by a number of the run: that puts the whole view on every thread's stack, in the card's DRAM.
         const product = if (args.index == 0) view.products[0] else view.products[1];
-        const index = product.groups[at.group] + at.thread / piece_lanes;
+        const own_group = args.first + at.group;
+        const index = product.groups[own_group] + at.thread / piece_lanes;
         own.lane = at.thread % piece_lanes * 2 + args.stage;
         own.count = 0;
-        if (index >= product.groups[at.group + 1] or own.lane >= view.round[0].live or view.round[0].held[own.lane] != product.held[at.group]) return;
+        if (index >= product.groups[own_group + 1] or own.lane >= view.round[0].live or view.round[0].held[own.lane] != args.held) return;
         const piece = product.pieces[index];
         own.row = piece.row;
         own.count = piece.count;
@@ -160,7 +161,7 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, grou
         var sum: f32 = 0;
         for (0..own.count) |k| sum += sums[at.thread + k * piece_lanes];
         const into = @as(usize, own.row) * view.lanes + own.lane;
-        if (args.index == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, view.round[0].held[own.lane]) * view.unknowns + own.row];
+        if (args.index == 1) view.guess[into] = sum else view.middle[into] = sum * view.held_pivot[@as(usize, args.held) * view.unknowns + own.row];
     }
 }.join });
 

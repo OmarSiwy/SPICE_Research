@@ -48,6 +48,8 @@ const thin = 1e-2;
 const piece_entries = 64;
 /// Tolerances from its answer at which a step's bounds are trusted (`src/window/sweep.zig`).
 const near_tolerances = 30;
+/// The most held inverses of a run: twice what one was ever seen to need (README.md).
+const inverses_max = 16;
 /// The most rounds before a bug is assumed.
 const rounds_max = 1 << 24;
 
@@ -126,10 +128,15 @@ pub fn Loop(comptime backend: exec.Backend) type {
         fed: []f64,
         source_x: []f64,
         out: []f64,
+        /// The applications, the start of a round and its end, as recorded for the inverses in use and the steps there are.
         records: [basis_max]Queue.Record,
-        /// The held inverses: their weights; in the card's columns the groups, pieces and entries of either product, and the room there is.
+        opening: Queue.Record,
+        closing: Queue.Record,
+        in_use: u32,
+        recorded_live: u32,
+        /// The held inverses: their weights, and either product's first group of each and of the next; the pieces and entries taken, and the room there is.
         shifts: std.ArrayList(f64),
-        groups: [2]u32,
+        groups: [inverses_max + 1][2]u32,
         used: [2][2]usize,
         room: [3]usize,
         /// The window, oldest step first; the last three published steps, newest first; the slots nobody reads.
@@ -176,10 +183,14 @@ pub fn Loop(comptime backend: exec.Backend) type {
             loop.source_x = try loop.queue.staging(f64, sources * lanes);
             loop.out = try loop.queue.staging(f64, view.unknowns * lanes);
             loop.records = @splat(.{});
-            defer for (&loop.records) |*replayed| loop.queue.forget(replayed);
+            loop.opening = .{};
+            loop.closing = .{};
+            loop.in_use = 0;
+            loop.recorded_live = 0;
+            defer loop.forgetAll();
             loop.shifts = .empty;
             defer loop.shifts.deinit(gpa);
-            loop.groups = .{ 0, 0 };
+            loop.groups[0] = .{ 0, 0 };
             loop.used = @splat(.{ 0, 0 });
             loop.count = 0;
             loop.past = @splat(.{ .time = 0, .slot = 0 });
@@ -198,7 +209,6 @@ pub fn Loop(comptime backend: exec.Backend) type {
             while (true) : (loop.totals.rounds += 1) {
                 assert(loop.totals.rounds < rounds_max);
                 try loop.send();
-                try loop.assemble();
                 const directions = try loop.solve(out);
                 try loop.close(directions);
                 if (try loop.judge()) |end| {
@@ -300,7 +310,34 @@ pub fn Loop(comptime backend: exec.Backend) type {
             try loop.queue.upload(Round, view.round, loop.round[0..1]);
             try loop.queue.upload(f64, view.source_x, loop.source_x);
             if (loop.published > 0) try loop.fetch();
-            try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
+            var in_use: u32 = 0;
+            for (round.held[0..loop.count]) |index| in_use |= @as(u32, 1) << @intCast(index);
+            if (in_use != loop.in_use or round.live != loop.recorded_live) loop.forgetAll();
+            loop.in_use = in_use;
+            loop.recorded_live = round.live;
+            try loop.replay(&loop.opening, loop, struct {
+                fn body(of: *Self) exec.Error!void {
+                    const seen = &of.view;
+                    try of.launch(kernels.Place, groupsOf(seen.rows, lanes_max), .{ .view = seen.* });
+                    try of.assemble();
+                    try of.launch(kernels.System, groupsOf(seen.unknowns, lanes_max), .{ .view = seen.* });
+                    try of.launch(kernels.Dots, parts, .{ .view = seen.* });
+                    try of.launch(kernels.Update, groupsOf(seen.unknowns * seen.lanes, 1), .{ .view = seen.* });
+                    try of.queue.download(f64, of.sums[0..parts], seen.sums);
+                }
+            }.body);
+        }
+
+        /// A stretch of launches, recorded the first time; one by one where each is timed.
+        fn replay(loop: *Self, record_of: *Queue.Record, context: anytype, comptime body: anytype) !void {
+            if (loop.asked.by_kernel) return body(context);
+            try loop.queue.replay(record_of, context, body);
+        }
+
+        fn forgetAll(loop: *Self) void {
+            for (&loop.records) |*recorded| loop.queue.forget(recorded);
+            loop.queue.forget(&loop.opening);
+            loop.queue.forget(&loop.closing);
         }
 
         /// Asks for the unknowns of the published steps.
@@ -330,7 +367,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
         }
 
         /// Every step's system at its iterate.
-        fn assemble(loop: *Self) !void {
+        fn assemble(loop: *Self) exec.Error!void {
             const view = &loop.view;
             for (loop.made.kinds) |*batch| {
                 batch.args.live = loop.round.live;
@@ -344,14 +381,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
 
         /// GMRES over all steps; leaves the solution in the round and returns its directions.
         fn solve(loop: *Self, out: *std.ArrayList(f64)) !u32 {
-            const view = &loop.view;
-            const size = view.unknowns * view.lanes;
-            try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
-            try loop.launch(kernels.Dots, parts, .{ .view = view.* });
-            try loop.launch(kernels.Update, groupsOf(size, 1), .{ .view = view.* });
-            try loop.queue.download(f64, loop.sums[0..parts], view.sums);
             try loop.wait();
-            if (loop.published > 0) try loop.record(out);
             const first = @sqrt(sumOf(loop.sums[0..parts]));
             var h: [basis_max][basis_max + 1]f64 = undefined;
             var turns: [basis_max][2]f64 = undefined;
@@ -361,11 +391,13 @@ pub fn Loop(comptime backend: exec.Backend) type {
             while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) {
                 const j = used;
                 const Applied = struct { loop: *Self, j: u32 };
-                if (loop.asked.by_kernel) try loop.apply(j) else try loop.queue.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, struct {
+                try loop.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, struct {
                     fn body(of: Applied) exec.Error!void {
                         try of.loop.apply(of.j);
                     }
                 }.body);
+                // The points came with the round's first wait: the card works while they are written down.
+                if (loop.published > 0) try loop.record(out);
                 try loop.wait();
                 const column = &h[j];
                 var left = sumOf(loop.sums[(j + 1) * parts ..][0..parts]);
@@ -386,6 +418,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
                 g[j] *= turns[j][0];
                 used += 1;
             }
+            if (loop.published > 0) try loop.record(out);
             loop.totals.given_up += @intFromBool(used == basis_max);
             loop.totals.applications += used;
             var j = used;
@@ -406,8 +439,11 @@ pub fn Loop(comptime backend: exec.Backend) type {
             for (0..2) |stage| {
                 const at: u32 = @intCast(stage);
                 try loop.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-                try loop.launch(kernels.Held, loop.groups[0], .{ .view = view.*, .index = 0, .stage = at });
-                try loop.launch(kernels.Held, loop.groups[1], .{ .view = view.*, .index = 1, .stage = at });
+                for (0..2) |up| for (0..loop.shifts.items.len) |index| {
+                    if (loop.in_use >> @intCast(index) & 1 == 0) continue;
+                    const first = loop.groups[index][up];
+                    try loop.launch(kernels.Held, loop.groups[index + 1][up] - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
+                };
                 try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
             }
             try loop.launch(kernels.Apply, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = j });
@@ -423,12 +459,18 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const far = &view.round[0];
             try queue.upload(f64, &far.solution, loop.round.solution[0..directions]);
             try loop.launch(kernels.Solution, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = directions });
-            try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
-            try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
-            try queue.download(f64, &loop.round.worst, &far.worst);
-            for (&loop.round.bound, 0..) |*bound, order| try queue.download(f64, bound, &far.bound[order]);
-            try queue.download(u32, &loop.round.limited, &far.limited);
-            try queue.download(f64, loop.fed, view.fed);
+            try loop.replay(&loop.closing, loop, struct {
+                fn body(of: *Self) exec.Error!void {
+                    const seen = &of.view;
+                    const there = &seen.round[0];
+                    try of.launch(kernels.Close, groupsOf(seen.matrix_rows, lanes_max), .{ .view = seen.* });
+                    try of.launch(kernels.Sites, groupsOf(seen.sites, lanes_max), .{ .view = seen.* });
+                    try of.queue.download(f64, &of.round.worst, &there.worst);
+                    for (&of.round.bound, 0..) |*bound, order| try of.queue.download(f64, bound, &there.bound[order]);
+                    try of.queue.download(u32, &of.round.limited, &there.limited);
+                    try of.queue.download(f64, of.fed, seen.fed);
+                }
+            }.body);
             try loop.wait();
         }
 
@@ -620,12 +662,10 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const index: u32 = @intCast(loop.shifts.items.len);
             const entries = made.others[0].len;
             if (index == 0) {
-                // Room for as many as a run was ever seen to need, twice over (README.md).
-                const most = 16;
+                const most = inverses_max;
                 loop.room = .{ most * entries * 5 / 4, most * (entries / piece_entries + 2 * structure.n), most };
                 for (&view.products) |*product| product.* = .{
                     .groups = try queue.column(u32, loop.room[1] + 1),
-                    .held = try queue.column(u32, loop.room[1]),
                     .pieces = try queue.column(view_file.Piece, loop.room[1]),
                     .others = try queue.column(u16, loop.room[0]),
                     .values = try queue.column(f32, loop.room[0]),
@@ -662,21 +702,15 @@ pub fn Loop(comptime backend: exec.Backend) type {
                 try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
                 const groups = cuts.items.len - 1;
                 if (at_entry + entries > loop.room[0] or at_piece + pieces.items.len > loop.room[1]) return error.TooManyInverses;
-                const own = try gpa.alloc(u32, groups);
-                defer gpa.free(own);
-                @memset(own, index);
-                try loop.place(u32, product.groups + loop.groups[up], cuts.items);
-                try loop.place(u32, product.held + loop.groups[up], own);
+                try loop.place(u32, product.groups + loop.groups[index][up], cuts.items);
                 try loop.place(view_file.Piece, product.pieces + at_piece, pieces.items);
                 try loop.place(u16, product.others + at_entry, made.others[order]);
                 try loop.place(f32, product.values + at_entry, made.values[order]);
-                loop.groups[up] += @intCast(groups);
+                loop.groups[index + 1][up] = loop.groups[index][up] + @as(u32, @intCast(groups));
                 loop.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
             }
             try loop.place(f32, view.held_pivot + index * structure.n, sweeps.inverse);
             try loop.shifts.append(gpa, weight);
-            // The recorded applications launch the groups there were.
-            for (&loop.records) |*replayed| loop.queue.forget(replayed);
         }
 
         /// Queues `values` to `to`.
