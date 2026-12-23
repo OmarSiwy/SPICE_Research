@@ -1,7 +1,7 @@
 .{
     .name = .partition_count,
     .version = "0.0.0",
-    .fingerprint = 0x1e7e63a466fd1aec,
+    .fingerprint = 0x7523f2021644772c,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .core = .{ .path = "../.." },
