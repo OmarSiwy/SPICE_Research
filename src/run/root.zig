@@ -298,7 +298,7 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine) orelse return .{ .published = asked.? };
+                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
@@ -354,7 +354,7 @@ const Spine = struct {
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
                 // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };

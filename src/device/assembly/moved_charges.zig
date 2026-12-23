@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void`
-//! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64) void`
+//! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -17,6 +17,7 @@ const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const planes = @import("stage.zig");
+const replay = @import("replay.zig");
 const staging = device.staging;
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
@@ -64,9 +65,15 @@ pub fn carryCharges(circuit: *const Circuit, layout: Layout, stage: *Stage) void
 /// the last `linearize` at the point `step` away. A constant capacitance
 /// stages no charge and is left to its reader (`StepCharges.read`).
 /// Allocates nothing. Asserts the plane's length.
-pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64) void {
+/// A batch that replays has its charges read off its transistors' own lines
+/// there (`replay.moveCharges`), across `pool`.
+pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
     assert(step.len == @as(usize, layout.entry_count) * stage.lane_count);
-    for (0..circuit.batches.len) |index| {
+    for (circuit.batches, 0..) |batch, index| {
+        if (stage.kept) |*kept| if (kept.replays(index)) {
+            replay.moveCharges(kept, index, batch, layout.offsets[index], layout.entries, stage, step, pool, layout.widthOf(index, width));
+            continue;
+        };
         moveBatch(circuit, layout, stage, index, ByStep{ .entries = layout.entries, .step = step, .lanes = stage.lane_count });
     }
 }
@@ -143,7 +150,7 @@ test "a charge moved along its linear model is the charge evaluated there, kerne
         @memcpy(ahead, stage.cells);
         evaluateAt(circuit, layout, &stage, &x, &pool);
         @memcpy(at, stage.cells);
-        moveCharges(&circuit, layout, &stage, &step);
+        moveCharges(&circuit, layout, &stage, &step, &pool, .w4);
         try expectCharges(layout, stage, at, ahead);
 
         // The same the other way: evaluated at the moved point, carried back to the iterate.

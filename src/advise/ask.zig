@@ -197,7 +197,7 @@ const Situation = struct {
             }
             if (row.query.analysis == run.tagOf("tran")) {
                 const asked = situation.session.parameters.tran[row.query.params].published;
-                point = published.publishedBy(asked, where.window, told.plan.what.integrator == .step_machine) orelse return null;
+                point = published.publishedBy(asked, where.window, told.plan.what.integrator == .step_machine, told.plan.what.bypass == .budget) orelse return null;
             }
             // A window nobody asked for is a model of a time: shown, never picked.
             if (where.window > 1 and situation.session.overrides.window == null) standing = .not_measured;

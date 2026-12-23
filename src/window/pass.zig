@@ -142,7 +142,7 @@ fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: 
         companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);
     } else {
         handOn(context, lane, turn, moved);
-        assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
+        assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx, context.pool, context.width);
         window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
     }
     const past = turn.past;
