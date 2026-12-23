@@ -129,19 +129,19 @@ test "a thick factor is held, a thin one made anew, by their counts" {
 }
 
 test paysWhateverOrder {
-    // Oracle: the counts of three circuits (research/setup) and hand arithmetic with the prices above.
-    // `digital_pll`: held 1.03 ms, exact 1.86; at 0.6 of its entries and pairs 1.12. `caravel_clocking`: 1.24 against
-    // 1.78 and 1.07, so that a dissection could still win. The first at 30,000 unknowns, priced at
-    // 0.38, is open too: 0.71 ms, and its vectors alone cost 1.26.
+    // Oracle: the counts of two circuits (research/held/logs) and hand arithmetic with the prices above.
+    // `digital_pll`: held 0.34 ms, exact 1.66; at 0.6 of its entries and pairs 1.00. `logic_1k`: 29.9 us against
+    // 44.9 and 26.9, so that a dissection could still win. The first at 30,000 unknowns, priced at
+    // 0.38, is open too: 0.63 ms, and its vectors alone cost 0.90.
     var pll: Features = .{ .family = .transient, .unknowns = 4_091, .devices = 0, .jacobian_nonzeros = 29_961, .newton_iterations = 1, .factor_pairs = 5_554_261, .factor_nonzeros = 168_605, .critical_path_depth = 1, .widest_front = 1, .held_entries = 59_108 };
     try testing.expect(pays(&pll) and paysWhateverOrder(&pll));
-    var caravel = pll;
-    caravel.unknowns = 5_138;
-    caravel.jacobian_nonzeros = 34_908;
-    caravel.factor_pairs = 5_097_112;
-    caravel.factor_nonzeros = 180_014;
-    caravel.held_entries = 71_216;
-    try testing.expect(pays(&caravel) and !paysWhateverOrder(&caravel));
+    var logic = pll;
+    logic.unknowns = 523;
+    logic.jacobian_nonzeros = 2_747;
+    logic.factor_pairs = 39_786;
+    logic.factor_nonzeros = 6_355;
+    logic.held_entries = 3_230;
+    try testing.expect(pays(&logic) and !paysWhateverOrder(&logic));
     pll.unknowns = 30_000;
     try testing.expect(!paysWhateverOrder(&pll));
 }
