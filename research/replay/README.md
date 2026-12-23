@@ -81,3 +81,22 @@ all six cases, bits equal, and no case's replay slower than now on one core by m
 **The lead's line for the same change** (branch `replay-crew`; stricter, and committed after the run `replay8` of 559dcf3 had been
 started and before anyone had read it): evaluate one worker over two at least 1.6x on `logic_10k` and on both layouts, equal bits, one worker
 within 2% of before.
+
+**Result, 559dcf3: the lead's line holds, and mine.** Two real cores, a runner's EPYC 9V74, 9 turns (`logs/cores-559dcf3.txt`): evaluate one worker
+over two 1.85x on `logic_10k`, 1.74 on `digital_pll`, 1.66 on `caravel_clocking`, 1.84 on `ring_10k`, 1.88 on the chain, 1.51 on `sram_10k`;
+whole runs 1.26 to 1.48x; the bits equal in every turn. One worker on the reference machine, alone, new over old in 15 pairs
+(`logs/one-worker-559dcf3.txt`): 1.003 on `digital_pll`, 0.994 on `caravel_clocking`, 1.000 on `logic_10k`, 0.989 on `sram_10k`.
+
+**Who writes what the assembly reads** (`owners.py`, a count): the share of a transistor's terminals whose row another worker owns.
+
+| Case | 2 workers: today; 16 parts | 16 workers: today; 16 parts |
+|---|---|---|
+| `digital_pll` | 52%; 4.4% | 93%; 17% |
+| `caravel_clocking` | 50%; 2.4% | 92%; 16% |
+| `logic_10k` | 2%; 3.2% | 37%; 23% |
+| `sram_10k` | 8%; 8.7% | 27%; 16% |
+| `ring_10k`, `tran_chain_10k` | 0%; 0% | 1%; 0.3% |
+
+Our generated circuits come in an order that is a partition already, so they cannot show what one would gain. The simple
+halving used here puts 1.36 times an equal share on the busier of two workers on `sram_10k`: transistors must be balanced too.
+
