@@ -140,7 +140,7 @@ pub fn handOn(pool: *exec.Pool, width: exec.Width, charge: []const f64, moved: [
 /// Allocates nothing. Asserts planes of one length.
 pub fn advance(width: exec.Width, x: []const f64, step: []const f64, floors: []const f64, reltol: f64, out: []f64) Moved {
     for ([_][]const f64{ step, floors, out }) |plane| assert(plane.len == x.len);
-    return switch (width) {
+    return switch (width.built()) {
         inline else => |w| advanceAt(comptime w.lanes(), x, step, floors, reltol, out),
     };
 }

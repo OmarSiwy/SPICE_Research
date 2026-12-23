@@ -318,13 +318,13 @@ pub fn Space(comptime T: type) type {
                 if (system.lanes == 1) {
                     var wild: @Vector(width, bool) = @splat(false);
                     while (i + width <= span.to) : (i += width) {
-                        const size = @abs(slices.gather(f64, width, system.iterate, system.iterate_at[i..][0..width]));
+                        const size = @abs(slices.gather(f64, width, u32, system.iterate, system.iterate_at[i..][0..width]));
                         const tolerance = size * @as(Wide, @splat(system.relative)) + @as(Wide, @splat(system.absolute));
-                        const pivot = @abs(slices.gather(f64, width, system.plane, diagonal[i..][0..width]));
+                        const pivot = @abs(slices.gather(f64, width, u32, system.plane, diagonal[i..][0..width]));
                         const unit = pivot * tolerance;
                         // One division for the three quotients.
                         const scale = @as(Wide, @splat(1)) / unit;
-                        const residual: V = @floatCast(slices.gather(f64, width, system.rhs, unknown_of[i..][0..width]) * scale);
+                        const residual: V = @floatCast(slices.gather(f64, width, u32, system.rhs, unknown_of[i..][0..width]) * scale);
                         space.units[i..][0..width].* = @as(V, @floatCast(unit));
                         space.scale[i..][0..width].* = @as(V, @floatCast(scale));
                         space.inverse_tolerance[i..][0..width].* = @as(V, @floatCast(pivot * scale));
