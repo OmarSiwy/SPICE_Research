@@ -4271,7 +4271,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest, 1 MiB, always stays.
+in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
