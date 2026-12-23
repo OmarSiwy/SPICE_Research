@@ -2239,8 +2239,31 @@ learning, most of it the 24 numbers of the curvature table written one at a time
 the updated point, a pull of the whole capacitance matrix and a scalar loop over every transistor once a step; the charges are
 read off the kept lines now. 80 were the test and the carry, which stay. It was not cache misses: blocks alone changed nothing.
 
+**Two real cores**, 559dcf3, a runner's EPYC 9V74, indicative: evaluate one worker over two 1.85x on `logic_10k`, 1.74 on `digital_pll`, 1.66 on
+`caravel_clocking`, whole runs 1.26 to 1.48x, equal bits. Before, with a parallel run a card, two workers gained 1.11, 1.11 and 1.00 there.
+
 **The line fails on one part.** Asked: at least 1.4x on `logic_10k` (1.40: met, with nothing to spare), 1.4x on `digital_pll`
 (1.03: **not met**), 1.5x on the chain and 1.15x on `ring_10k` (met), no case slower than 1.03 (met). On `digital_pll` evaluation is
 some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
 2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
 saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.
+
+## 36. The assembly by groups of eight slots (DECISIONS GA1)
+
+**Kill line, written before the first timing.** The assemble region of a whole
+run, one worker, medians of back-to-back pairs against `main` (82c330f): at
+most 0.45 of `main`'s on `tran_chain_10k`, at most 0.55 on `logic_10k` and
+`sram_10k`. Two workers on two real cores: the new assembly at least 1.6 times
+as fast as on one. No case's whole run slower beyond the noise of `mesh_100`.
+The same bytes as `main` in every case and at every worker count; one byte kills it.
+The campaign's loop gave 0.45 to 0.69 for the grouping alone once the
+sources were out (`research/campaign/machine/REPORT.md`), but it had no rail rows.
+
+**The step bound and the convergence test: their own line, written before
+their first timing.** Same runs, same pairs: the `converge` region at most 0.35
+of `main`'s and the `step_control` region at most 0.50 on `logic_10k`, one worker;
+on two real cores each at least 1.5 times as fast as on one; no case's whole
+run slower beyond the noise; the same bytes at every width and worker count.
+Reasons: the test compares some 54,000 pairs of doubles one at a time, and
+eight numbers with eight divisions a vector give each charge's bound where only the
+smallest is wanted.

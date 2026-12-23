@@ -88,6 +88,13 @@ pub const Grid = struct {
     }
 };
 
+/// Stretches that one lane's rows are bounded in, at most.
+const stretches_max = 64;
+
+/// What `boundGroup` allows its products for their roundings, of what they
+/// were formed from: 32 units in the last place of one.
+const slack = 32 * std.math.floatEps(f64) / 2;
+
 /// What `bounds` is asked, as its bodies read it.
 const Asked = struct {
     method: coefficients.Method,
@@ -119,18 +126,7 @@ pub fn bounds(method: coefficients.Method, orders: []const u8, history: History,
     for (history.steps) |plane| assert(plane.len == lanes);
     assert(history.charges[0].len % lanes == 0);
     const context: Asked = .{ .method = method, .orders = orders, .history = history, .accuracy = accuracy, .out = out };
-    // One lane: its rows go through whole vectors, and the smallest bound of
-    // a vector is the smallest of its rows, in any order.
-    if (lanes == 1) return switch (width) {
-        inline else => |w| {
-            const W = comptime w.lanes();
-            const rows = history.charges[0].len;
-            const wide = boundGroup(elements.Group(W, .entries), context, 0, 0, rows / W * W, .{ std.math.inf(f64), 0 });
-            const smallest, const poison = if (W == 1) wide else .{ @reduce(.Min, wide[0]), @reduce(.Add, wide[1]) };
-            const found = boundGroup(elements.Group(1, .entries), context, 0, rows / W * W, rows, .{ smallest, poison });
-            finish(Lanes(f64, 1), context, 0, found);
-        },
-    };
+    if (lanes == 1) return boundsAlone(context, pool, width);
     groups.run(pool, width, lanes, &context, struct {
         fn group(comptime F: type, shared: *const Asked, first: usize) void {
             finish(F, shared.*, first, boundGroup(elements.Group(F.width, .lanes), shared.*, first, 0, shared.history.charges[0].len / shared.history.lane_count, .{ std.math.inf(f64), 0 }));
@@ -215,10 +211,44 @@ pub fn floor(step: f64, last: f64, grid: Grid) ?f64 {
 
 // ---- private ----
 
+/// `bounds` of a batch of one lane: its rows go through whole vectors, and
+/// in stretches across the pool. The smallest bound is that of the smallest
+/// of every stretch and vector, in any order.
+fn boundsAlone(asked: Asked, pool: *exec.Pool, width: exec.Width) void {
+    const rows = asked.history.charges[0].len;
+    const Context = struct { asked: Asked, stretch: usize, found: [stretches_max][2]f64 };
+    var context: Context = .{ .asked = asked, .stretch = @max(exec.chunk_len, std.mem.alignForward(usize, @divCeil(rows, stretches_max), exec.chunk_len)), .found = undefined };
+    const count: u32 = @intCast(@divCeil(rows, context.stretch));
+    assert(count <= stretches_max);
+    switch (width) {
+        inline else => |w| pool.run(count, &context, struct {
+            fn chunk(shared: *Context, index: u32, _: u32) void {
+                const W = comptime w.lanes();
+                const first = index * shared.stretch;
+                const end = @min(shared.asked.history.charges[0].len, first + shared.stretch);
+                const wide_end = first + (end - first) / W * W;
+                const wide = boundGroup(elements.Group(W, .entries), shared.asked, 0, first, wide_end, .{ std.math.inf(f64), 0 });
+                const smallest, const poison = if (W == 1) wide else .{ @reduce(.Min, wide[0]), @reduce(.Add, wide[1]) };
+                shared.found[index] = boundGroup(elements.Group(1, .entries), shared.asked, 0, wide_end, end, .{ smallest, poison });
+            }
+        }.chunk),
+    }
+    var found: [2]f64 = .{ std.math.inf(f64), 0 };
+    for (context.found[0..count]) |one| found = .{ @min(found[0], one[0]), found[1] + one[1] };
+    finish(Lanes(f64, 1), asked, 0, found);
+}
+
 /// The smallest `del` of `bounds` before its root over the rows `from ..
 /// to`, for the lanes a vector of `G` starts at `first`, and a value that is
 /// NaN once any value read is NaN or infinite: `@min` would drop a NaN.
 /// `found` starts both in every element.
+///
+/// Only the smallest is wanted and nearly every row's bound is far over it,
+/// so a vector's divisions are done only where one of its rows may go under
+/// the smallest so far. That is asked by products with the steps' inverses:
+/// a difference so formed lies within `slack` of the sum of what it was
+/// formed from of the divided one, some 12 roundings where it allows 32, and a tolerance
+/// within `slack` of itself; the question is false on a NaN and near overflow, which are divided.
 fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usize, found: [2]f64) [2]G.F.V {
     const F = G.F;
     const history = asked.history;
@@ -237,6 +267,11 @@ fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usi
     const abstol = F.splat(accuracy.abstol);
     var smallest = F.splat(found[0]);
     var poison = F.splat(found[1]);
+    const one = F.splat(1);
+    const inverse: [3]F.V = .{ one / h0, one / h1, one / h2 };
+    const inverse01 = one / sum01;
+    const inverse12 = one / sum12;
+    const inverse012 = one / sum012;
     var row = from;
     while (row < to) : (row += G.step) {
         const at = laneIndex(row, first, lanes);
@@ -244,20 +279,36 @@ fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usi
         const q1 = F.load(history.charges[1], at);
         const q2 = F.load(history.charges[2], at);
         const q3 = F.load(history.charges[3], at);
+        poison += (q0 - q0) + (q1 - q1) + (q2 - q2) + (q3 - q3);
+        const charge = reltol * @max(@max(@abs(q0), @abs(q1)), F.splat(accuracy.chgtol));
+        const near0 = (q0 - q1) * inverse[0];
+        const near1 = (q1 - q2) * inverse[1];
+        const near2 = (q2 - q3) * inverse[2];
+        const rate0 = if (history.rates) |rates| F.load(rates[0], at) else near0;
+        const rate1 = if (history.rates) |rates| F.load(rates[1], at) else near1;
+        poison += (rate0 - rate0) + (rate1 - rate1);
+        const near_second = (near0 - near1) * inverse01;
+        const near_third = (near_second - (near1 - near2) * inverse12) * inverse012;
+        const sum_second = (@abs(near0) + @abs(near1)) * inverse01;
+        const sum_third = (sum_second + (@abs(near1) + @abs(near2)) * inverse12) * inverse012;
+        const sum = F.select(second, sum_third, sum_second);
+        const most = @abs(F.select(second, near_third, near_second)) + F.splat(slack) * sum;
+        const least = F.splat(accuracy.trtol * (1 - slack)) * @max(abstol + reltol * @max(@abs(rate0), @abs(rate1)), charge * inverse[0]);
+        const over = F.both(F.cmp(.gt, least, smallest * @max(abstol, constant * most)), F.cmp(.lt, sum, F.splat(1e290)));
+        if (F.all(over)) continue;
+
         const newest_difference = (q0 - q1) / h0;
         const first_difference = (q1 - q2) / h1;
-        const rate0 = if (history.rates) |rates| F.load(rates[0], at) else newest_difference;
-        const rate1 = if (history.rates) |rates| F.load(rates[1], at) else first_difference;
-        const current_tolerance = abstol + reltol * @max(@abs(rate0), @abs(rate1));
-        const charge_tolerance = reltol * @max(@max(@abs(q0), @abs(q1)), F.splat(accuracy.chgtol)) / h0;
-        const tolerance = @max(current_tolerance, charge_tolerance);
+        const rates: [2]F.V = if (history.rates != null) .{ rate0, rate1 } else .{ newest_difference, first_difference };
+        const tolerance = @max(abstol + reltol * @max(@abs(rates[0]), @abs(rates[1])), charge / h0);
         const second_difference = (newest_difference - first_difference) / sum01;
         const third_difference = (second_difference - (first_difference - (q2 - q3) / h2) / sum12) / sum012;
         const difference = F.select(second, third_difference, second_difference);
         const bound = F.splat(accuracy.trtol) * tolerance / @max(abstol, constant * @abs(difference));
-        poison += (q0 - q0) + (q1 - q1) + (q2 - q2) + (q3 - q3) + (rate0 - rate0) + (rate1 - rate1);
         poison += F.select(F.cmp(.eq, bound, bound), F.splat(0), bound);
         smallest = @min(smallest, bound);
+        // One lane's rows are held to the smallest of them all.
+        if (G.step > 1) smallest = F.splat(@reduce(.Min, smallest));
     }
     return .{ smallest, poison };
 }
@@ -343,6 +394,82 @@ test "at order 1 the bound is backward Euler's from the second divided differenc
     }, .{}, &bound, &pool, .w2);
     try testing.expectApproxEqRel(7 * (1e-12 + 2e-3) / 0.5, bound[0], 1e-12);
     try testing.expect(std.math.isNan(bound[1]));
+}
+
+/// `cktterr.c` on one charge of one lane, division by division: its `del` before the root.
+fn plainBound(history: History, order: u8, accuracy: core.Accuracy, at: usize, lane: usize) f64 {
+    var h: [3]f64 = undefined;
+    for (&h, history.steps) |*step, column| step.* = column[lane];
+    var q: [4]f64 = undefined;
+    for (&q, history.charges) |*value, plane| value.* = plane[at];
+    const first = [3]f64{ (q[0] - q[1]) / h[0], (q[1] - q[2]) / h[1], (q[2] - q[3]) / h[2] };
+    const second = [2]f64{ (first[0] - first[1]) / (h[0] + h[1]), (first[1] - first[2]) / (h[1] + h[2]) };
+    const third = (second[0] - second[1]) / ((h[1] + h[2]) + h[0]);
+    const rates = if (history.rates) |known| [2]f64{ known[0][at], known[1][at] } else first[0..2].*;
+    const tolerance = @max(accuracy.abstol + accuracy.reltol * @max(@abs(rates[0]), @abs(rates[1])), accuracy.reltol * @max(@max(@abs(q[0]), @abs(q[1])), accuracy.chgtol) / h[0]);
+    const constant = if (order == 2) coefficients.Method.errorConstant(.trapezoid) else coefficients.Method.errorConstant(.backward_euler);
+    return accuracy.trtol * tolerance / @max(accuracy.abstol, constant * @abs(if (order == 2) third else second[0]));
+}
+
+test "the smallest bound has the bits of every row divided out, whatever the lanes, the width and the workers" {
+    // Oracle: a reference implementation of the formula, one row at a time, the smallest
+    // kept. Charges of 1e-18 to 1e-12 C that hardly move, so that the differences cancel to
+    // rounding, among some that do; steps of unequal lengths; lengths around a vector and over
+    // several stretches; rows alike in all but the last bits of their rates, so that a screen
+    // that allows too little for rounding drops the smallest; one NaN and one infinity in turn.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xb0);
+    const random = prng.random();
+    for ([_]u32{ 1, 3 }) |lanes| for ([_]usize{ 1, 7, 8, 1000, 3 * exec.chunk_len + 5 }) |rows| for (0..20) |round| {
+        const count = rows * lanes;
+        const memory = try gpa.alloc(f64, 6 * count);
+        defer gpa.free(memory);
+        var steps: [3][3]f64 = undefined;
+        for (&steps) |*column| for (column) |*step| {
+            step.* = 1e-12 * (0.1 + random.float(f64));
+        };
+        const alike = round >= 6;
+        var curve: [4]f64 = undefined;
+        for (&curve) |*charge| charge.* = 1e-15 * random.float(f64);
+        for (0..rows) |row| for (0..lanes) |lane| {
+            const at = laneIndex(row, lane, lanes);
+            const size = std.math.pow(f64, 10, -18 + 6 * random.float(f64));
+            const moves: f64 = if (random.uintLessThan(u8, 8) == 0) 1e-2 else 1e-15;
+            for (0..4) |k| memory[k * count + at] = if (alike) curve[k] else size * (1 + moves * random.float(f64));
+            for (4..6) |k| memory[k * count + at] = if (alike) 1 + std.math.floatEps(f64) * @as(f64, @floatFromInt(random.uintLessThan(u8, 16))) else 1e12 * size * moves * random.float(f64);
+        };
+        if (round == 4) memory[random.uintLessThan(usize, 6 * count)] = std.math.nan(f64);
+        if (round == 5) memory[random.uintLessThan(usize, 6 * count)] = -std.math.inf(f64);
+        const history: History = .{
+            .charges = .{ memory[0..count], memory[count..][0..count], memory[2 * count ..][0..count], memory[3 * count ..][0..count] },
+            .rates = if (alike or round % 2 == 0) .{ memory[4 * count ..][0..count], memory[5 * count ..][0..count] } else null,
+            .steps = .{ steps[0][0..lanes], steps[1][0..lanes], steps[2][0..lanes] },
+            .lane_count = lanes,
+        };
+        const orders = [3]u8{ if (round % 3 == 0) 1 else 2, 2, 1 };
+        var want: [3]f64 = @splat(std.math.inf(f64));
+        for (0..lanes) |lane| {
+            var lost = false;
+            for (0..rows) |row| {
+                const at = laneIndex(row, lane, lanes);
+                const bound = plainBound(history, orders[lane], .{}, at, lane);
+                for (0..if (history.rates == null) 4 else 6) |k| lost = lost or !std.math.isFinite(memory[k * count + at]);
+                lost = lost or std.math.isNan(bound);
+                want[lane] = @min(want[lane], bound);
+            }
+            if (orders[lane] == 2) want[lane] = @sqrt(want[lane]);
+            if (lost) want[lane] = std.math.nan(f64);
+        }
+        for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            var got: [3]f64 = undefined;
+            bounds(.trapezoid, orders[0..lanes], history, .{}, got[0..lanes], &pool, width);
+            for (want[0..lanes], got[0..lanes]) |expected, found| {
+                if (std.math.isNan(expected)) try testing.expect(std.math.isNan(found)) else try testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(found)));
+            }
+        };
+    };
 }
 
 test "dctran.c's rules: the first step, promotion, a Newton failure, a landing and the floor" {

@@ -1,0 +1,42 @@
+diff --git a/src/device/assembly/replay.zig b/src/device/assembly/replay.zig
+index b7aff3c..d3fb165 100644
+--- a/src/device/assembly/replay.zig
++++ b/src/device/assembly/replay.zig
+@@ -50,6 +50,9 @@ const Stage = planes.Stage;
+ const directions = budget.directions;
+ const rows = budget.rows;
+ 
++/// The elements every pass of one worker evaluated, a word of ones after each pass; null writes nothing.
++pub var trace: ?std.ArrayList(u32) = null;
++
+ /// What replay keeps for one lane batch. A replaying batch has its elements
+ /// at `first[batch]..` of every plane here.
+ pub const Kept = struct {
+@@ -349,6 +352,7 @@ const Task = struct {
+         }
+         task.carry(from, end, .all);
+         task.place(awake[0..found], points[0..found]);
++        if (trace) |*words| for (awake[0..found]) |element| words.append(std.heap.page_allocator, @intCast(task.first + element)) catch @panic("trace");
+         return found;
+     }
+ 
+@@ -580,6 +584,7 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
+     var count: u64 = 0;
+     for (kept.found) |found| count += found;
+     kept.evaluations += count;
++    if (trace) |*words| words.append(std.heap.page_allocator, std.math.maxInt(u32)) catch @panic("trace");
+     return count;
+ }
+ 
+diff --git a/src/device/assembly/root.zig b/src/device/assembly/root.zig
+index c28d98a..09f7ae9 100644
+--- a/src/device/assembly/root.zig
++++ b/src/device/assembly/root.zig
+@@ -60,6 +60,7 @@ const staged = @import("staged.zig");
+ const run = @import("run.zig");
+ const bypass = @import("bypass.zig");
+ const replay = @import("replay.zig");
++pub const traced = replay;
+ const step_charges = @import("step_charges.zig");
+ const moved_charges = @import("moved_charges.zig");
+ const staging = device.staging;
