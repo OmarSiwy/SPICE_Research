@@ -18,8 +18,8 @@ runners are shared machines: times are indicative, ratios of one job are what to
 | layouts (4 circuits) | 6.92 (5.62 to 7.78) | 7.96 (6.68 to 9.52) | 8.77 (7.05 to 10.5) | 10.5 (8.55 to 14.2) |
 | 10k (4 circuits) | 7.65 (5.27 to 16.1) | 9.39 (5.83 to 21.6) | 12.7 (6.63 to 26.8) | 13.7 (6.09 to 31.5) |
 
-Each circuit counts once, whatever the number of its jobs. `logic_10k` is the top of its group by far (ngspice needs four times
-as long for it as for its neighbours, with either solver) and `tran_chain_*` with replay is mostly idle: quote both by name.
+Each circuit counts once, whatever the number of its jobs. `logic_10k` is the top of its group by far (ngspice needs two to four
+times as long for it as for its neighbours with KLU, and far longer with Sparse) and `tran_chain_*` with replay is mostly idle: quote both by name.
 
 ## Every case and job: ms and **gain**
 
@@ -70,7 +70,18 @@ layouts it takes 164 steps to ngspice's 169; worst error 1.000 and 0.955 of ngsp
 (`caravel_clocking`, `digital_pll`). With replay: worst error 0.968 to 1.010 of ngspice's, rms 0.886 to 1.019. Its greatest distance from
 ngspice along the waveform, in nine circuits near 1,000 transistors: 5.6 mV (`logic_1k_t50`, node `g2_22_x`, 0.519 ns, an
 edge where ngspice is 14.6 mV off the truth and the core 12.4), 2.5 mV in `ring_1k`, 1.1 mV in `tran_chain_1k`, under
-0.3 mV in the other six. The two `_use` decks have no fine table; `tenth.py` judges them over a tenth of their run.
+0.3 mV in the other six. 
+The two `_use` decks have no fine table. `tenth.py` judges the first tenth of their full runs against ngspice at steps of
+at most 1/2 ps and tight tolerances (open in it: 0.002 and 0.007 mV; the core refined alike is within 0.05 and 0.18 mV at
+worst, both in its first row, and 0.0006 mV rms):
+
+| Deck, part | ngspice: worst, rms | default over ngspice's | replay over ngspice's |
+|---|---|---|---|
+| `digital_pll_use`, 1 of 10 ns | 0.413 mV, 0.0265 mV | 1.019, 1.040 | 1.019, 1.041 |
+| `caravel_clocking_use`, 1.33 of 13.3 ns | 2.41 mV, 0.0834 mV | 1.056, 1.008 | 1.057, 1.009 |
+
+So the core is up to 6% further from the truth than ngspice there, in 107 points to 110 and 146 to 149. Only 4 and 6 of
+the 64 watched nodes move in that part, and nine tenths of each run are not judged.
 The bits are equal on one core and two in every row.
 
 ## What OpenMP does in ngspice, and what our first table had wrong
