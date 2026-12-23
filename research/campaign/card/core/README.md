@@ -49,14 +49,14 @@ So 15 launches a round and 11 an application: **29 a step on the layout, 42 on `
 2. `digital_pll_use`: at most **0.85** of that driver's time (`main` 183905d0 took 1.03 s on four cores, 2.41 on one).
 3. `logic_10k`: at most **220 ms**; `loop.cu` takes 153 at width 16. It will not beat four cores (140 ms) here: some 86 ms are the transistor's double precision.
 
-**Expected here** (estimate): layout 2,212 x 0.16 + 326 x 1.12 ms + inverses 40 to 70 = 0.75 to 0.80 s (0.16: the measured 0.143 with the finer inverse that saves applications). Logic 0.15 + 0.05 = 0.20 s.
+**Expected here** (estimate): layout 2,212 x 0.16 + 326 x 1.12 ms + inverses 60 = 0.78 s (0.16: the measured 0.143 with the finer inverse that saves applications). Logic 0.15 + 0.03 = 0.18 s.
 
 **Expected on an H100** (estimate; low and high end). An application: 11 launches at 1.5 to 3.3 us, a wait of 7, work 140 us here over 6.6 (bandwidth) or 3.5 (part of it latency) = 45 to 83 us. A round: transistors 41 us (run 1), other work 33 to 60, launches 23 to 50, waits 15 = 110 to 165.
 Layout: 2,212 x 45 to 83 + 326 x 110 to 165 us + inverses = **0.18 to 0.31 s, 120 to 210 times ngspice's one thread (37.9 s), 3 to 6 times our four cores**. Logic: 70 to 85 ms, over half of it inverses. The driver's start (0.26 s) and, once a machine, compiling the transistor (0.6 s there, 0.36 here, 1 ms after) come on top: one short run gains nothing.
 
 **Only the paid run can settle:** what a graph's launch and a wait cost there; how much of the 140 us is latency, which does not shrink; whether double precision at full rate brings the transistor to 0.8 ns a piece in the loop. `graph.cu` should join it.
 
-**What may still kill it, proved first in stage 2:** the inverse of the held factor. The testbed takes 163 ms for one (from an exact factor, in complex numbers); I need 10 on four cores, by columns from the core's thinned factor. Its counts must hold with that factor too. If either fails, I stop and report before writing a kernel.
+**What could have killed it, proved first:** the inverse of the held factor. The testbed takes 163 ms for one (from an exact factor, in complex numbers); the path needs 10 on four cores, by columns from the core's thinned factor, and counts that hold with that factor.
 
 ### The inverse's line, committed before its prototype was written
 
@@ -66,6 +66,23 @@ Layout: 2,212 x 45 to 83 + 326 x 110 to 165 us + inverses = **0.18 to 0.31 s, 12
 2. **Counts: at most 5% more applications** than with the testbed's inverse, read back by the testbed for the same lengths of step (`near=0.5`): 2,212 on `digital_pll_use` and 2,408 on `caravel_clocking_use` at width 12, 334 on `logic_10k` at 16. So at most **2,322, 2,528 and 350**. Same steps, every node within 1e-5 V of the exact window.
 
 One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_post_2k` and `ring_1k` are then run once with it and reported.
+
+**The verdict: it holds** (`inverse.sh`, `cut=1e-5`, `thin=1e-2`; a Ryzen 9 3950X, four cores of one group, ALONE, medians of 9).
+
+| Circuit | An inverse: median (range), ms | One, two cores | Applications | Farthest from the exact window |
+|---|---|---|---|---|
+| `digital_pll_use` | **8.1** (6.2 to 8.9) | 22.8, 15.0 | 2,252 for 2,212: **+1.8%** | 1.4e-7 V |
+| `caravel_clocking_use` | **7.9** (6.4 to 8.9) | 23.2, 14.9 | 2,422 for 2,408: **+0.6%** | 3.0e-7 V |
+| `logic_10k` | **2.9** (2.6 to 2.9) | 4.9, 3.5 | 332 for 334: **-0.6%** | 9.4e-7 V |
+| Unseen, once: `sram_10k` | 0.6 | | 304 for 330 | 3.3e-6 V |
+| `ring_1k` | 0.1 | | 303 for 303 | 3.2e-7 V |
+| `tran_post_2k` | **76** | | 284 for 285 | 4.4e-7 V |
+
+- A second run, all by `inverse.sh`, ALONE on the other group: 8.4, 8.6 and 3.4 ms, the same counts and distances; the longest single length took 10.0. The line holds with little to spare on layouts.
+- **The setting was chosen on the first three.** With the core's own cut of 1e-3 the time is a third, but `digital_pll_use` takes 60% more applications: what the *factor* leaves out counts, what the inverse leaves out hardly does. A finer factor for the card is one number.
+- About 40% of the time is the core's factor. Filling the device-free matrix comes on top, 0.6 to 0.9 ms. A run needs 7 or 8: some 60 ms on a layout, 30 on `logic_10k`, less if a length is made while the card works.
+- The inverse has fewer entries than the testbed's (203,000 for 228,000 on `digital_pll_use`). The bytes are the same on 1, 2, 3, 4 and 8 workers.
+- **`tran_post_2k` needs a repair in stage 2.** Its inverse takes 1 ms; 75 are the core's factor. The cut into parts leaves 10,958 of 10,990 rows in the top node, and `held/nodes.zig: invert` walks that node's whole triangle for every column, for sweeps the card does not use. No session pays this today: the planner solves that circuit exactly. This file's walk over the rows that are met would serve both, and is the shorter one.
 
 ## 4. The size
 

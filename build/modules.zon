@@ -98,6 +98,7 @@
         .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
+        .{ .name = "card-inverse", .path = "research/campaign/card/core/inverse.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
