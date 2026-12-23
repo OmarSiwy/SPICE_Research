@@ -32,6 +32,7 @@
 //!     - `pub fn deinit(pool: *Pool, gpa: Allocator) void`
 //!     - `pub fn first(pool: Pool, worker_count: u32) Pool`
 //!     - `pub fn workerCount(pool: Pool) u32`
+//!     - `pub fn near(pool: Pool) ?u32`
 //!     - `pub fn awake(pool: Pool) bool`
 //!     - `pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void`
 //! - `pub fn blockOf(worker: u32, active: u32, chunk_count: u32) Block`: the chunks one worker runs.
@@ -70,6 +71,9 @@ pub const Pool = struct {
         const shared = try gpa.create(Shared);
         errdefer gpa.destroy(shared);
         shared.* = .{ .awake = worker_count == 1 or worker_count <= flags.coresAllowed(io) };
+        if (worker_count > 1 and shared.awake) if (flags.processorNow()) |processor| {
+            shared.near = flags.nearOf(io, processor);
+        };
         shared.groups = try gpa.alloc(Group, @divCeil(worker_count, group_size));
         errdefer gpa.free(shared.groups);
         @memset(shared.groups, .{});
@@ -117,6 +121,13 @@ pub const Pool = struct {
         return @intCast(pool.threads.len + 1);
     }
 
+    /// The cores of the last-level cache the caller runs on, where the first
+    /// helpers, one fewer, follow it from one such cache to another (DECISIONS
+    /// KR8); null where nobody is kept anywhere.
+    pub fn near(pool: Pool) ?u32 {
+        return if (pool.shared.near) |known| known.cores else null;
+    }
+
     /// Whether a worker may poll while it waits for another (`Flag.wait`):
     /// the process may use a core for each.
     pub fn awake(pool: Pool) bool {
@@ -150,6 +161,7 @@ pub const Pool = struct {
         assert(!shared.running);
         shared.running = true;
         defer shared.running = false;
+        if (shared.word.run % runs_a_look == 0) shared.follow(pool.io);
         shared.task = task;
         shared.chunk_count = chunk_count;
         shared.release(pool.io, active);
@@ -157,7 +169,7 @@ pub const Pool = struct {
         // Down, so a group's members are seen to before its gatherer.
         var worker = active - 1;
         while (worker > 0) : (worker -= 1) {
-            if (shared.members[worker].done.load() < shared.word.run) shared.take(pool.io, worker, shared.word);
+            if (shared.members[worker].done.load() < shared.word.run) shared.take(pool.io, worker, shared.word, .caller);
         }
         shared.gather(pool.io, 0, active);
     }
@@ -165,6 +177,9 @@ pub const Pool = struct {
 
 /// The most workers a pool may have: what `Word.active` counts.
 const workers_max = std.math.maxInt(u16);
+
+/// Runs between two looks at where the caller is: a system call for some hundreds of microseconds of work.
+const runs_a_look = 64;
 
 /// Workers that share one release word and one gatherer: a core complex of
 /// the EPYC parts, and what the barrier was measured with.
@@ -193,9 +208,11 @@ const Member = struct {
     /// worker itself, or the caller in its place.
     entered: std.atomic.Value(u64) align(flags.line_pair) = .init(0),
     asleep: std.atomic.Value(u32) align(flags.line_pair) = .init(0),
+    /// The last `Shared.place` this helper moved to; its own.
+    place: u32 = 0,
 };
 
-/// What the caller and the helpers share. `task`, `chunk_count` and `stop`
+/// What the caller and the helpers share. `task`, `chunk_count`, `near`, `place` and `stop`
 /// are written by the caller before it releases a run and read only by the
 /// helpers that take part in it, whom the caller waits for before it writes again.
 const Shared = struct {
@@ -209,6 +226,28 @@ const Shared = struct {
     stop: bool = false,
     task: Task = undefined,
     chunk_count: u32 = 0,
+    /// The cores beside the caller, where helpers are kept, and how many such places there have been.
+    near: ?flags.Near = null,
+    place: u32 = 1,
+
+    /// Looks where the caller runs, and names its place anew where that is another last-level cache.
+    fn follow(shared: *Shared, io: std.Io) void {
+        const known = if (shared.near) |*known| known else return;
+        const processor = flags.processorNow() orelse return;
+        if (known.processors[processor / @bitSizeOf(usize)] >> @intCast(processor % @bitSizeOf(usize)) & 1 == 1) return;
+        shared.near = flags.nearOf(io, processor) orelse return;
+        shared.place += 1;
+    }
+
+    /// Moves helper `worker`, the calling thread, beside the caller if it has a core there and is not there yet.
+    fn join(shared: *Shared, worker: u32) void {
+        const known = if (shared.near) |*known| known else return;
+        const place = &shared.members[worker].place;
+        if (worker >= known.cores or place.* == shared.place) return;
+        place.* = shared.place;
+        // Refused, it costs time and nothing else.
+        std.os.linux.sched_setaffinity(0, &known.processors) catch {};
+    }
 
     /// Starts a run of the workers `0 .. active`: a new word to each of
     /// their groups, and a wake to each that sleeps.
@@ -229,11 +268,13 @@ const Shared = struct {
     /// Runs `worker`'s block of the run `word` and reports it, unless another
     /// thread took it already. A thread that comes late, with a word from an
     /// earlier run, takes nothing: every block of that run was taken.
-    fn take(shared: *Shared, io: std.Io, worker: u32, word: Word) void {
+    fn take(shared: *Shared, io: std.Io, worker: u32, word: Word, by: enum { helper, caller }) void {
         const entered = &shared.members[worker].entered;
         const before = entered.load(.monotonic);
         if (before >= word.run) return;
         if (entered.cmpxchgStrong(before, word.run, .acquire, .monotonic) != null) return;
+        // Entered, so the caller waits, and changes nothing that is read here.
+        if (by == .helper) shared.join(worker);
         shared.task.call(shared.task.context, blockOf(worker, word.active, shared.chunk_count), worker);
         shared.gather(io, worker, word.active);
     }
@@ -297,7 +338,7 @@ fn helperMain(io: std.Io, shared: *Shared, worker: u32) void {
             if (group.word.load(.seq_cst) == seen) io.futexWaitUncancelable(u32, &asleep.raw, 1) else asleep.store(0, .seq_cst);
         }
         if (shared.stop) return;
-        shared.take(io, worker, word);
+        shared.take(io, worker, word, .helper);
     }
 }
 
@@ -390,6 +431,29 @@ test "a run wakes the helpers that have a chunk and no other" {
     two.run(3, &visits, visit);
     try testing.expectEqualSlices(u32, &.{ 22, 22, 2 }, &visits);
     try testing.expectEqual(before, pool.shared.members[2].entered.load(.seq_cst));
+}
+
+test "a helper that fits beside the caller goes where the caller's place is, each time it changes" {
+    // Oracle: the kernel, asked by the helper where it runs. The places are single processors named by hand,
+    // until a look (`runs_a_look`) finds the caller elsewhere and names its own.
+    const gpa = testing.allocator;
+    var pool: Pool = try .init(gpa, testing.io, 2);
+    defer pool.deinit(gpa);
+    var allowed: std.os.linux.cpu_set_t = @splat(0);
+    _ = std.os.linux.sched_getaffinity(0, @sizeOf(std.os.linux.cpu_set_t), &allowed);
+    for ([2]usize{ @ctz(allowed[0]), 63 - @clz(allowed[0]) }) |processor| {
+        pool.shared.near = .{ .processors = @splat(0), .cores = 2 };
+        pool.shared.near.?.processors[0] = @as(usize, 1) << @intCast(processor);
+        pool.shared.place += 1;
+        var seen: [2]?usize = @splat(null);
+        // Until it comes for its block itself.
+        while (pool.shared.members[1].place != pool.shared.place) pool.run(2, &seen, struct {
+            fn chunk(at: *[2]?usize, index: u32, _: u32) void {
+                at[index] = flags.processorNow();
+            }
+        }.chunk);
+        try testing.expect(pool.shared.near.?.processors[0] >> @intCast(seen[1].?) & 1 == 1);
+    }
 }
 
 test "the caller runs the blocks of helpers that never came" {
