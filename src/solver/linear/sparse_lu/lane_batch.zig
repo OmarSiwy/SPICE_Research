@@ -171,7 +171,7 @@ pub fn Numeric(comptime plan_width: comptime_int) type {
                     for (own.refused[first..][0..F.width], 0..) |refused, lane| {
                         kept = F.either(kept, if (F.width == 1) refused else @as(F.Mask, @intFromBool(refused)) << @intCast(lane));
                     }
-                    for (job.plan.position_of_column, 0..) |position, column| {
+                    for (job.plan.positions, job.plan.columns) |position, column| {
                         const x = laneIndex(column, first, own.lane_count);
                         F.store(job.rhs, x, F.select(kept, F.load(job.rhs, x), F.load(unknowns, laneIndex(position, within, block_lanes))));
                     }

@@ -15,6 +15,8 @@
 //!     - `pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //!     - `pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn solvesStep(numeric: *const Numeric, plan: *const Plan) bool`
+//!     - `pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -85,7 +87,7 @@ pub const Numeric = struct {
         var operations = plan.counts.operations * lane_count;
         switch (numeric.kernel) {
             .alone => |*member| {
-                numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol);
+                numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol, pool);
                 growth[0] = member.growth;
             },
             .batch => |*member| {
@@ -121,7 +123,7 @@ pub const Numeric = struct {
         const lane_count = numeric.own.len;
         assert(rhs.len == plan.n * lane_count);
         switch (numeric.kernel) {
-            .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs),
+            .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs, pool),
             .batch => |*member| member.solve(plan, rhs, pool, width),
         }
         for (numeric.refused, numeric.own, 0..) |refused, *own, lane| {
@@ -131,6 +133,19 @@ pub const Numeric = struct {
             sparse_lu.solve(&own.*.?, x, pool, width);
             for (x, 0..) |value, row| rhs[laneIndex(row, lane, lane_count)] = value;
         }
+    }
+
+    /// Whether `solveStep` serves the last factor: one lane whose pivots the order kept, its rows
+    /// shared out. One worker alone copies the residual sooner in a row than it reads it, line by line in the
+    /// order of elimination, from the cores that wrote it.
+    pub fn solvesStep(numeric: *const Numeric, plan: *const Plan) bool {
+        return numeric.own.len == 1 and !numeric.refused[0] and plan.shares.units > 1;
+    }
+
+    /// `lane_crew.Numeric.solveStep` on the last factor. Allocates nothing. Asserts `solvesStep`.
+    pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) void {
+        assert(numeric.solvesStep(plan));
+        numeric.kernel.alone.solveStep(plan, residual, places, x, pool);
     }
 };
 
@@ -150,7 +165,7 @@ test "a lane the plan's order refuses solves as it does alone, refusal after ref
     var assembly = try core.pattern.build(gpa, 2, &rows, &columns);
     defer assembly.deinit(gpa);
     var plan: Plan = try .init(gpa, assembly.pattern);
-    defer plan.deinit(gpa);
+    defer plan.deinit();
     var symbolic: sparse_lu.Symbolic = try .init(gpa, assembly.pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     const lane_count = 11;

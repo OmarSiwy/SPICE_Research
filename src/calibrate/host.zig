@@ -279,7 +279,7 @@ fn solveEntry(gpa: Allocator, io: std.Io, symbolic: *const sparse_lu.Symbolic, p
 fn lanesTime(gpa: Allocator, io: std.Io, pattern: core.pattern.Pattern, repeats: u32, between: []f64, counts: *[2]f64) !timing.Timed {
     const row_lanes = sparse_lu.row_lanes;
     var plan_of = try row_lanes.Plan(row_lanes.host_width).init(gpa, pattern);
-    defer plan_of.deinit(gpa);
+    defer plan_of.deinit();
     counts.* = .{ @floatFromInt(plan_of.counts.operations), @floatFromInt(pattern.unknownCount()) };
     const values = try problems.values(gpa, pattern, 1, 0xfac7);
     defer gpa.free(values);
@@ -290,7 +290,7 @@ fn lanesTime(gpa: Allocator, io: std.Io, pattern: core.pattern.Pattern, repeats:
         plan: *const row_lanes.Plan(row_lanes.host_width),
         values: []const f64,
         fn run(made: *const @This()) error{Refused}!void {
-            if (!made.numeric.factor(made.plan, made.values, pivoting.absolute)) return error.Refused;
+            if (!made.numeric.factor(made.plan, made.values, pivoting.absolute, null)) return error.Refused;
         }
     };
     const made: Factor = .{ .numeric = &numeric, .plan = &plan_of, .values = values };

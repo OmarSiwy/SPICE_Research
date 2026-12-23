@@ -768,6 +768,7 @@ test {
     _ = relax;
     _ = @import("etree.zig");
     _ = epoch_states;
+    _ = row_lanes;
     _ = lane_batch;
 }
 
