@@ -16,8 +16,8 @@
 //          order=auto (of minimum degree and the core's nested dissection the one whose sweeps have the shorter longest path; amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16,
 //          at least one a thread. The bits depend on it,
-//          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1 (one thread) notes what the run would
-//          take on a core for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
+//          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
+//          take on so many cores, 1: one for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -270,7 +270,8 @@ struct Program {
             }
         }
         run.count.notes["path"] = path.longest / std::max(1., path.all);
-        shares.build(parts, run.option("trace", 0) && team.size == 1 ? parts.count : team.size);
+        const int traced = run.option("trace", 0);
+        shares.build(parts, traced && team.size == 1 ? (traced == 1 ? parts.count : std::min(traced, parts.count)) : team.size);
         place.assign(N, -1); node_at.assign(N, 0);
         for (int k = 0; k < U; k++) place[c.node_of[order[k]]] = k;
         place[0] = U;

@@ -1,5 +1,6 @@
-// The two sweeps of a thinned L D L' in slices of sixteen rows: rows of one level of the elimination, sorted by length, so that
-// sixteen of them take their entries side by side. A row with no fifteen fellows in its level runs alone.
+// The two sweeps of a thinned L D L' in slices of sixteen, eight or four rows: rows of one level of the elimination, sorted by length,
+// so that they take their entries side by side. A row with no fellows in its level runs alone, and so does a long one, whose
+// own entries fill a vector.
 #pragma once
 #include "sparse_factor.hpp"
 #include <algorithm>
@@ -29,8 +30,22 @@ struct Sixteen {
 };
 #endif
 
+// The same for eight and for four rows, and one long row's own sum over eight entries at a time.
+struct Eights {
+    __m256 v;
+    static Eights gather(const float* w, const int* o) { return {_mm256_i32gather_ps(w, _mm256_loadu_si256((const __m256i*)o), 4)}; }
+    void less(const float* a, const Eights& b) { v = _mm256_fnmadd_ps(_mm256_loadu_ps(a), b.v, v); }
+    void store(float* out) const { _mm256_storeu_ps(out, v); }
+};
+struct Fours {
+    __m128 v;
+    static Fours gather(const float* w, const int* o) { return {_mm_set_ps(w[o[3]], w[o[2]], w[o[1]], w[o[0]])}; }
+    void less(const float* a, const Fours& b) { v = _mm_fnmadd_ps(_mm_loadu_ps(a), b.v, v); }
+    void store(float* out) const { _mm_storeu_ps(out, v); }
+};
+
 struct Sliced {
-    static const int S = 16;
+    static const int S = 16, long_row = 16;
     struct Slice { int first, rows, length, at; };      // its rows in `row`, its entries in `value` (length x rows)
     struct Side {
         std::vector<Slice> slices;
@@ -39,9 +54,10 @@ struct Sliced {
         int levels = 0;
         // Rows `rows` (ascending): row rows[k] reads the entries start[k] .. start[k + 1]. What they read of other rows is ready before
         // they begin. Rows that wait for each other are on different levels. The rows left of a level, under sixteen, run
-        // alone: filling a slice up with rows of zeros is slower, and so is a vector laid out level by level
+        // alone or by eight and four: filling a slice up with rows of zeros is slower, and so is a vector laid out level by level
         // (campaign/matrix/sweeps.cpp). Everything is counted first and written once: this is done for every factor.
-        // A row's sum does not depend on the slice it is in: the same order, the same fused steps.
+        // A row's sum does not depend on the slice it is in: the same order, the same fused steps; a row of `long_row` entries and more
+        // is always summed alone.
         void build(int n, const Ints& rows, const int* start, const int* index, const float* values, bool backwards) {
             static thread_local Ints level, order, first, by_length, count;
             const int m = rows.size(), zero = n;
@@ -70,7 +86,7 @@ struct Sliced {
             size_t rows_all = 0, places = 0;
             for (int k = 0, l = 0; k < m;) {
                 while (first[l] <= k) l++;
-                const int here = first[l] - k >= S ? S : 1, length = start[order[k] + 1] - start[order[k]];
+                const int length = start[order[k] + 1] - start[order[k]], left = first[l] - k, here = length >= long_row ? 1 : left >= 16 ? 16 : left >= 8 ? 8 : left >= 4 ? 4 : 1;
                 slices.push_back({(int)rows_all, here, length, (int)places});
                 rows_all += here; places += (size_t)here * length;
                 k += here;
@@ -88,20 +104,32 @@ struct Sliced {
         void run_one(double* w) const {                     // the same in f64, row by row
             for (const Slice& s : slices) for (int l = 0; l < s.rows; l++) { double sum = w[row[s.first + l]]; for (int e = 0; e < s.length; e++) sum -= value[s.at + e * s.rows + l] * w[other[s.at + e * s.rows + l]]; w[row[s.first + l]] = sum; }
         }
+        template <class Lanes> static void take(const float* v, const int* o, const int* r, int length, int lanes, float* w) {
+            Lanes all = Lanes::gather(w, r);
+            for (int e = 0; e < length; e++, v += lanes, o += lanes) all.less(v, Lanes::gather(w, o));
+            float sum[S];
+            all.store(sum);
+            for (int l = 0; l < lanes; l++) w[r[l]] = sum[l];
+        }
         void run(float* w) const {
             for (const Slice& s : slices) {
+                if (s.length == 0) continue;
                 const float* v = value.data() + s.at;
                 const int *o = other.data() + s.at, *r = &row[s.first];
-                if (s.rows == S) {
-                    if (s.length == 0) continue;
-                    Sixteen all = Sixteen::gather(w, r);
-                    for (int e = 0; e < s.length; e++, v += S, o += S) all.less(v, Sixteen::gather(w, o));
-                    float sum[S];
-                    all.store(sum);
-                    for (int l = 0; l < S; l++) w[r[l]] = sum[l];
-                } else {
+                if (s.rows == 16) take<Sixteen>(v, o, r, s.length, 16, w);
+                else if (s.rows == 8) take<Eights>(v, o, r, s.length, 8, w);
+                else if (s.rows == 4) take<Fours>(v, o, r, s.length, 4, w);
+                else {
                     float sum = w[r[0]];
-                    for (int e = 0; e < s.length; e++) sum = __builtin_fmaf(-v[e], w[o[e]], sum);
+                    int e = 0;
+                    if (s.length >= long_row) {
+                        __m256 part = _mm256_setzero_ps();
+                        for (; e + 8 <= s.length; e += 8) part = _mm256_fmadd_ps(_mm256_loadu_ps(v + e), Eights::gather(w, o + e).v, part);
+                        float each[8];
+                        _mm256_storeu_ps(each, part);
+                        sum -= ((each[0] + each[4]) + (each[1] + each[5])) + ((each[2] + each[6]) + (each[3] + each[7]));
+                    }
+                    for (; e < s.length; e++) sum = __builtin_fmaf(-v[e], w[o[e]], sum);
                     w[r[0]] = sum;
                 }
             }

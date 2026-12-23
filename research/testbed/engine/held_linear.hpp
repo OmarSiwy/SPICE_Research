@@ -178,7 +178,7 @@ struct HeldLinear {
         const auto one = [&](int s) {
             const Shares::Set& set = shares.set[s];
             if (team.size > 1) for (int o : rising ? set.branches : set.over) while (done[o].at.load(std::memory_order_acquire) < now) __builtin_ia32_pause();
-            if (team.trace.on) team.trace.parts(set.lo, set.hi, [&] { f(s); }); else f(s);
+            if (team.trace.on) team.trace.parts(shares.unit_of(set.lo), shares.unit_of(set.hi - 1) + 1, [&] { f(s); }); else f(s);
             done[s].at.store(now, std::memory_order_release);
         };
         const auto ours = [&](int s) { return shares.set[s].owner >= from && shares.set[s].owner < to; };

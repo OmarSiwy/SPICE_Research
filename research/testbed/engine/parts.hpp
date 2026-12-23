@@ -8,6 +8,7 @@
 #pragma once
 #include "sparse_factor.hpp"
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <new>
 #include <numeric>
@@ -91,7 +92,7 @@ private:
     // of the columns with too much under them, with a column always all that it leads to; the shortest path is taken.
     void split(const SparseFactor& l, const Vec& work, const Ints& set, int v, std::vector<Ints>& rows) const {
         if (node[v].child[0] < 0) { rows[v] = set; return; }
-        std::vector<char> here(n, 0), top(n, 0);
+        std::vector<char> here(n, 0), top(n, 0), met(n, 0), side(n, 0);
         for (int j : set) here[j] = 1;
         double all = 0, least = 1e300;
         Vec under(n, 0), weight(n, 0);
@@ -112,12 +113,21 @@ private:
             for (int j : set) if (!top[j] && find(j) == j) roots.push_back(j);
             std::stable_sort(roots.begin(), roots.end(), [&](int a, int b) { return weight[a] > weight[b]; });
             for (int r : roots) { const int t = load[1] < load[0]; owner_[r] = t; load[t] += weight[r]; }
-            // Below, each half is cut on; a third more than an even share is what that has come to.
-            const double chain = above_ + std::max(load[0], load[1]) / halves * (halves > 1 ? 1.3 : 1);
+            // A row of the top that only one branch leads to goes down to that branch, the first rows first.
+            for (int j : set) met[j] = 0;
+            for (int j : set) {
+                side[j] = !top[j] ? owner_[find(j)] : met[j] == 0 ? load[1] < load[0] : met[j] == 1 ? 0 : met[j] == 2 ? 1 : 2;
+                if (top[j] && side[j] < 2) { above_ -= work[j]; load[int(side[j])] += work[j]; }
+                for (int p = l.start[j]; p < l.start[j + 1]; p++) if (here[l.row[p]]) met[l.row[p]] |= 1 << side[j];
+            }
+            // The path on two cores and on as many as there are parts here, each over the even share of its cores: a tree that
+            // serves many must not halve the work badly for two. Below, each half is cut on; a third more than an even
+            // share is what that has come to.
+            const double more = std::max(load[0], load[1]), chain = (above_ + more) * 2 + (halves > 1 ? (above_ + more / halves * 1.3) * 2 * halves : 0);
             if (chain >= least) continue;
             least = chain;
-            best.assign(m, 2);
-            for (size_t k = 0; k < m; k++) if (!top[set[k]]) best[k] = owner_[find(set[k])];
+            best.resize(m);
+            for (size_t k = 0; k < m; k++) best[k] = side[set[k]];
         }
         Ints half[2];
         for (size_t k = 0; k < m; k++) (best[k] == 2 ? rows[v] : half[best[k]]).push_back(set[k]);
@@ -133,6 +143,7 @@ struct Shares {
     int units = 1;
     std::vector<Set> set;
     std::vector<std::vector<Span>> spans;                   // by unit: the rows its parts keep, runs joined
+    int unit_of(int part) const { int u = 0; while (set[u].hi <= part) u++; return u; }
     void build(const Parts& parts, int units_) {
         units = units_;
         set.assign(units, {}); spans.assign(units, {});

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """a-timed on one thread and on more, each on a real core of its own, and what the same program says of more cores than are here.
 
-    python3 threads.py <case>[,<case>] [--threads 1,2] [--before <program>] [--factor held|auto] [--parts 2,4,8,16,32] [--stock] [--same 1,2]
+    python3 threads.py <case>[,<case>] [--threads 1,2] [--before <program>] [--factor held|auto] [--parts 2,4,8,16,32] [--stock] [--same 1,2] [--with order=amd,...]
 
+--with: options of this build alone, not of the one before.
 --same: the same number of cores for both: ngspice's plain build on one thread and its OpenMP build on each of these, all in
 the same turn, and at each number the faster of what ngspice has (its plain build too) over a-timed.
 Runs are interleaved, REPEATS (5) of each; medians, with least and most. `before`: another build, on the same threads.
@@ -42,14 +43,16 @@ def main():
     parser.add_argument("--parts", default="2,4,8,16,32")
     parser.add_argument("--stock", action="store_true")
     parser.add_argument("--same", default="")
+    parser.add_argument("--with", dest="more", default="")
     a = parser.parse_args()
     same = [int(t) for t in a.same.split(",") if t]
+    more = [o for o in a.more.split(",") if o]
     a.stock = a.stock or bool(same)
     table = []
     teams = [int(t) for t in a.threads.split(",")]
     model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
     siblings = [open(f"/sys/devices/system/cpu/cpu{k}/topology/thread_siblings_list").read().strip() for k in range(os.cpu_count())]
-    print(f"{model}; {os.cpu_count()} processors on {len(set(siblings))} cores; load {os.getloadavg()[0]:.2f}; factor={a.factor}", flush=True)
+    print(f"{model}; {os.cpu_count()} processors on {len(set(siblings))} cores; load {os.getloadavg()[0]:.2f}; factor={a.factor} {a.more}", flush=True)
     for case in a.cases.split(","):
         took, answers = {}, {}
         for _ in range(int(os.environ.get("REPEATS", "5"))):
@@ -61,7 +64,7 @@ def main():
                 for t in teams:
                     took.setdefault(f"before, {t} thread{'s' * (t > 1)}", []).append(run(a.before, case, t, f"factor={a.factor}")["notes"]["loop_s"])
             for t in teams:
-                r = run(turns.PROGRAM, case, t, f"factor={a.factor}")
+                r = run(turns.PROGRAM, case, t, f"factor={a.factor}", *more)
                 took.setdefault(f"{t} thread{'s' * (t > 1)}", []).append(r["notes"]["loop_s"])
                 answers.setdefault(r["answer"], []).append(t)
         one = statistics.median(took["1 thread"])
@@ -79,14 +82,14 @@ def main():
             continue
         parts = {}
         for t in ([0] if a.before else []) + teams:
-            parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1")["notes"]
+            parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1", *(more if t else []))["notes"]
         names = ("test", "evaluate", "assemble", "held", "held_factor", "exact", "publish", "bound", "loop")
         print("    ms by part   " + "".join(f"{x:>12s}" for x in names))
         for t, n in parts.items():
             print(f"    {'before' if t == 0 else str(t) + ' threads':12s} " + "".join(f"{n[x + '_s'] * 1e3:12.1f}" for x in names))
         print("    trace of 1 thread, ms: all the parts / the longest + one alone, meetings")
         for program, p in [(program, p) for p in a.parts.split(",") for program in ([a.before] if a.before else []) + [turns.PROGRAM]]:
-            r = run(program, case, 1, f"factor={a.factor}", f"parts={p}", "trace=1")
+            r = run(program, case, 1, f"factor={a.factor}", f"parts={p}", "trace=1", *(more if program == turns.PROGRAM else []))
             n = r["notes"]
             row = {x: [n[f"trace_{x}_{k}"] for k in ("parts", "path", "alone", "meetings")] for x in PHASES}
             whole = [sum(v[k] for v in row.values()) for k in range(4)]
