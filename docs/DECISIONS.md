@@ -2413,6 +2413,21 @@ slower than that; the same bytes in every run; three lines of code. The two layo
 **four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
 0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
 
+**KR8. A transient of up to 8,000 transistors keeps to one last-level cache, and its helpers follow the caller from one to another.**
+KR7's scan says that the place is worth more than the count: four workers on one L3 take 0.79 of the time of sixteen, four that the system places 0.92, KR7's eight 0.91. KR7's first form
+kept the helpers where the caller had been when the pool was made, and the caller wandered off. Here the caller stays free. A pool, or a view of one, of no more workers than an L3 has cores looks every 64 runs where it is
+(one `getcpu`, 122 ns, so 2 ns a run); its helpers move themselves there at their next run. Two simulators on one L3 part when the system moves either caller, for only helpers are held.
+*Its line* (Ryzen 9 3950X, 16 workers allowed, no affinity set, undisturbed, against KR7): (1) at most 0.90 of the time over the 15 decks, no deck over 1.02; (2) two simulators started together, each no slower than two of today's;
+(3) on a host with one L3, and for a caller with an affinity of its own, nothing changes; (4) the same bytes; (5) about 90 lines in `src/`, and at 120 it stops. Beside it: what asking the kernel costs, and whether four or eight is then the count.
+*It holds* (0ef9e63a against f94d8910; `research/multicore/logs-zen2/follow.txt`): (1) the 15 decks 0.87, those to 2,000 transistors 0.74 to 0.88, the layouts 0.78 to 0.90, the four of 10,000 unchanged (0.99 to 1.00; a first reading had 1.00 to 1.02);
+(2) two together 0.65 to 0.74 of the time of two of today's, four together 0.49 to 0.60, `logic_10k` 0.99 to 1.01; (3) confined to processors 0 to 15, 1.00 on the mean of five; (4) the same bytes at 2, 4, 8 and 16 workers;
+(5) 105 lines, and 28 of tests: 133 if the stop at 120 counts those. With 2, 4 and 8 allowed 0.95, 0.90 and 0.88 on five decks. Four that follow reach what `taskset` gives, within 1%.
+*Four or eight?* Four that follow to 8,000 transistors. At 10,000 four gain 7 to 11% on `logic_10k` and `tran_chain_10k` and lose 3 to 5% on `ring_10k`, and at 30,000 and more they lose 7 to 40%: there KR7's eight stay, free.
+*After a small circuit* the first helpers stay on their L3 when the same pool runs a large one on eight. `logic_10k` after `logic_1k` takes 1.011 of its time alone (13 runs), and 1.034 when the caller is forced to another L3 in between: left so.
+Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
+*Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
+batch) and slower than KR7's eight at 30,000 (with sixteen evaluating it won one deck, `tran_chain_100k`, 0.94), I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
@@ -4278,7 +4293,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest, 1 MiB, always stays.
+in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
@@ -4287,6 +4302,35 @@ in the middle of a caller's own work.
 found two old faults: the spine's rows were allocated one by one with nothing
 to free the first when a later one was refused, and the technique's set-up
 kept a plane when the next was refused. Both now live in an arena.
+
+**KM5. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
+`vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
+*Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
+with huge pages asked for, 93.1 and 214.8 with nothing given back.
+*The line* (the lead's), fresh copies of the programs, same bytes, a caller's own allocator as it was:
+1. `tran_chain_10k` at most 0.86 of main's time on four workers;
+2. whole runs over the deck set at most 0.98 of main's time on one worker, or at most 0.97 on four;
+3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
+4. the misses of the data TLB counted before and after, so that it is known why;
+5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
+*Read* (`research/memory/logs/zen2.txt`; same bytes in every pair):
+
+| Against main f94d8910 | 4 workers | 1 worker | `tran_chain_10k` on 4 |
+|---|---|---|---|
+| kept memory alone (4 circuits, 2) | 0.971 | 0.973 | 0.950 |
+| and huge pages (the same) | 0.947 | 0.957 | 0.926 |
+| and long pieces staggered in a page (the same) | 0.942 | 0.954 | 0.913 |
+| huge pages, 11 circuits; 4 layouts | 0.948; 0.971 | 0.960; 0.969 | 0.931 |
+
+1. **Missed:** 0.926 on `tran_chain_10k` where 0.86 was asked. glibc's own huge pages, which gave 0.82 on an older main, gave 0.903 on this one.
+2. Holds, and no circuit of the fifteen is slower on one worker or on four; 0.955 on eight and 0.961 on sixteen (four circuits).
+3. Holds: `tran_chain_1k` 0.992 of main before `thin` (with the stagger), 23 page faults in a repeated run where main had 393.
+4. On `tran_chain_10k`, a repeated run on four workers: 4.96 million misses of the first data TLB become 0.63, those that walk the page table 726,000 become 30,000.
+   A first run faults 3,229 times for 10,625. The misses of the first cache stay as they were, 153 million.
+5. The stagger is out: beside huge pages alone it gave 1.012 and 0.988.
+
+*The price:* memory. A piece is a power of two and a page is 2 MiB, so a run holds more: `tran_chain_10k` 73 MB for 43, `logic_10k` 85 for 53, `digital_pll_use` 179 for 91.
+A caller's own allocator works as before. `vs-driver` and `circuit-core` are callers like any other.
 
 ## The assembly (round 5, plan step 2)
 
@@ -4999,3 +5043,10 @@ runs beside each other; no factor of it is refused, and its instructions are the
 80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
 the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
 which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
+*It is where the code lies* (0077b012, one worker, fresh copies, 21 pairs, alone). In K26 every hot
+function had moved by 32 bytes within its line of 64. That `main` with 32 bytes of nothing before its code
+reads 1.021 against itself on `tran_chain_10k`, 1.015 on `tran_chain_1k`, 1.013 on `mesh_600`;
+K26 against the moved `main` reads 0.998, 1.000, 0.992. `logic_1k` and `sram_1k` kept
+1.013 there in `ab.py` (`main` against itself 1.000) with the instructions and user cycles of `main`,
+and read 1.005 and 0.996 over 16 sizes of the environment, which move the stack. What
+in `ab.py`'s own setting makes the difference is not known.

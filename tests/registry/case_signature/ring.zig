@@ -4,13 +4,12 @@
 //! Cites: docs/ARCHITECTURE.md section 6.4.
 //!
 //! Contents: `name`, `row`, `Size`, `size`, `build`, `analysis`, `Point`,
-//! `points`, `expected_binding`, `evidence`, `status`.
+//! `points`, `expected_binding`, `evidence`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 
 pub const name = "ring";
 pub const row = "Pre-layout, single circuit";
@@ -19,7 +18,6 @@ pub const size: Size = .{ .stages = 3 };
 pub const analysis = .op;
 pub const expected_binding: probe.Region = .evaluate;
 pub const evidence = "a fixture";
-pub const status: registry.case.Status = .runnable;
 pub const Point = struct { volts: f64 };
 
 pub fn build(gpa: Allocator, stages: u32) Allocator.Error!core.circuit.Circuit {

@@ -265,7 +265,7 @@
             .name = "case_missing",
             .path = "tests/compile_fail/registry_entries.zig",
             .under_test = "fixture_case_missing",
-            .message = "tests/registry/case_missing/ring.zig: missing declaration `pub const status: registry.case.Status`",
+            .message = "tests/registry/case_missing/ring.zig: missing declaration `pub const evidence: []const u8`",
         },
         .{
             .name = "case_signature",

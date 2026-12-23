@@ -70,7 +70,7 @@ es-C4	closed, measured: its verdict	closed, priced: 3% of the evaluations skippe
 ES-C5	closed, measured: its verdict	closed, measured: one right side on a card is 2.2 to 8.9 times slower than on one core even with whole supernodes inverted (F1, U3)
 ES-C7b	closed, counted: 0% on chains, 9% on `logic_10k`, 0% on `sram_10k`, against its line of half; sources out	closed, counted: the same cells; a card launch is flat at 10,000 transistors
 ES-C8b	closed, measured: its counts are a processor's: no budget serves both chains of 10,000, one circuit of 958 cycles, 11 of 30 nudged runs fail plain Newton	closed, measured: its verdict
-es-cap8	changes no cost	changes no cost
+es-cap8	taken, measured: 0.92 of the time of sixteen on 15 decks (Zen 2)	does not apply: a card has no team of workers; its cut is by launches
 ES-CB	closed: pull assembly, 0.24 us an iteration at 100 transistors, needs no colours (r5s-D8)	closed, priced: 1.6% of the loop to win, a launch a colour to pay
 ES-chord	closed, measured: its verdict	closed, counted and priced: one application of the held blocks an evaluation takes 67 rounds on logic_10k at a window of 32 where GMRES takes 23, and 94 against 27 on tran_chain_10k; 31.3 ms against 21.5 on an H100, 48.7 against 31.8 on an A100
 ES-colour	closed, counted: over its line of 16 at 10,000 with the sources out, for word lines and wide fan-out	closed, priced: each colour is a dependent launch, 18 to 68 of them at 2.1 us against one pull
@@ -120,6 +120,7 @@ es12-softplus	closed, counted: under 2% of the kernel	closed, priced: 2% of 0.55
 F3	closed for sweeps, measured: 10 to 98 outer iterations against 4. As a thinned inverse of a held factor it is the matrix batch's mx-inverse, two products for 0.75 to 3.9 times the entries of the sweeps (counted there)	won there, counted and priced: the blocks' solves are products with their inverses (cg-couple), and between them a kept polynomial (r3-product): 74 waits against 198 on logic_10k, 18.6 ms against 21.5 for the loop on an H100
 G-sub	closed, measured: its verdict	closed, priced: 120 to 112 levels are 8 launches fewer of 120, and even at the 31 levels of the best form exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend
 G3	changes no cost	changes no cost
+kr6-trial	closed, measured: its verdict	closed, argued: a card's batch has one shape for every region, and a trial would cost launches
 L1	closed, counted: the thinned inverse is one factor deep and reads 0.75 to 3.9 times the entries of the sweeps	closed, counted: two dependent products an application against hundreds
 lay-tiles	closed, measured: its verdict	closed, priced: with 28 steps of an output side by side a read is 224 bytes in one piece, so tiles could save at most one 32-byte sector in seven of the 26% of a round's bytes that are scattered, under 1% of the loop
 li-block	closed, measured: 25 to 28x against 2,883 to 5,908x for li-IS, and biased by 12 to 16%	closed: a run is a lane, so runs saved are lanes saved on either machine, and the bias is the method's
@@ -163,6 +164,8 @@ pf-read	closed, measured: its verdict	cannot exist there: a card has no software
 pf-solver	closed, measured: its verdict	cannot exist there: as pf-read, and the card's loop has no sparse factor or sweep to prefetch
 pf-stage	closed, timed: under its line of 2% against the core's form at 10,000 and 100,000	closed: a card has no write prefetch, and its writes need no read first
 pl-prefetch	closed, measured: its verdict	cannot exist there: as pf-read. Its other half, not to fetch what is not used, is priced: between the best and the worst reading of the scattered loads the loop differs by 1.2 times (bytes.txt)
+place-held	closed, measured: its verdict	does not apply: nothing of a card's wanders between caches
+place-region	closed, measured: its verdict	does not apply: evaluation and assembly run on the same units there, one after the other
 r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one stretch against 82 to 165 steps where the switch node rings	counted: 2 to 3 dependent stretches a cycle either way; one circuit has no batch, so no gain over the event path but the ringing case's
 r1-A14	taken in a better form, measured: the third-order method with one linearisation a step (c-ros3p) has 2.0 to 2.7x fewer factors at a tenth to a half of ngspice's error on most cases, and is the choice for one to four cores	closed, priced: 2.0 to 2.7x fewer factors one step at a time is at best 42 ms on an H100 and 48 on an A100 for the loop of logic_10k, against 21.5 and 31.8 for the window, and a method without iterates cannot be put in a window
 r1-A3	closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower	closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open
@@ -223,6 +226,7 @@ r5-eval-K6	closed, counted: one flags kernel serves the library, against its lin
 r5-eval-rcp	closed, measured: its verdict	closed, priced: a card has no divide unit, so its divide is already an estimate and Newton steps, 8 slots of the pipe; halving that for all 66 divides and 15 roots is 2.4 to 2.7% of the loop at most
 r5-eval-reverse	closed, measured: its verdict	closed, counted: 2,136 operations against 1,515 on any machine, and it removes no dependent round
 R5-F32	closed, counted: currents and charges of 24 bits in the iterates that are not the last cost 4 to 21% more rounds of a window of 8 on four circuits of 1,000 transistors and 31% on tran_chain_10k; the line was 5%	closed, counted: at a window of 32 rounds rise 9% on logic_10k and 41% on tran_chain_10k, and each costs as much as 6 applications: 21.5 to 24.7 ms before any saving in the evaluation, which is 3.4 ms in all
+r5-place	taken, measured: 0.87 of KR7's time on 15 decks, helpers that follow the caller	does not apply there. What stands for it is what one group of warps shares: patches that fit one group's memory (topic 08)
 r5-run-R10	closed, measured: its verdict	cannot exist there: two threads that write one line do not pass it to and fro on a card; its caches are written through to one shared L2
 r5-run-R12	closed, measured: its verdict	closed, proved: an elimination without fill of a path of n nodes is at least n/2 deep, on any machine
 r5-run-R14	changes no cost	changes no cost
@@ -398,7 +402,6 @@ D-F8	cannot exist: a processor's code is compiled before the run	taken: one idea
 R4-K2	open, PRIORITY.md's run 2 (matrix method, 1 to 32 cores): one held solve of `mgmt_protect` took 470 us on 16 cores and 515 on 32 (measured, one container), so a cap is worth 1.1x at 32	cannot exist: a card deals its threads itself
 r4-bwcap	open with R4-K2, one idea: PRIORITY.md's run 2 for the solve, run 5 for the evaluation. By count the kernel moves 2.6 GB/s a core, so 16 cores ask for 42 GB/s and 32 for 83, under one socket's rate	cannot exist: a card deals its threads itself
 adm-awake	open, PRIORITY.md's run 5 (candidate A on 16 cores): 7.3x on 200 awake devices at 16 threads (kernel alone, measured)	decided there by a price: 14 us an evaluation for any number under 16,384 on an H100, so the pending count never changes the choice inside a loop that runs on a card
-r5-place	open, bare metal only: PRIORITY.md's run 5 runs in a guest, which hides its caches. Bound: a barrier of 0.9 us could fall to about 0.6, 0.3 us a meeting	cannot exist: a card has no placement of ours
 ES15-Job	open, rides in PRIORITY.md's run 5: one row a size class, runs side by side on 16 cores; it changes a forecast and no run	the same row for lanes of a batch is ES-JG, run B
 CORE-CACHE	no cost: a processor has its own cache rows in the calibration	open, run C: 26% of the bytes of a round are scattered reads, between 3.9 and 6.3 ms of the loop on an H100, and no row says which (priced)
 ES-M0	cannot exist: a processor has no such step	open, run C, not urgent: it explains the step of a whole factor on a card, which no plan makes any more
@@ -430,6 +433,21 @@ lin-compressed	closed by bound: the held factor is in f32 already (D-K18), an en
 D-P10	cannot exist: the calibration times a kernel on this very processor in a second	closed as written, measured: a count of operations fitted on one card misses the other by 1.95x, line 1.5. A count of bytes, spilled registers included, hits both without a fit: 0.42 against 0.441 ns on an H100, 0.78 against 0.754 on an A100
 r5-jump	closed, measured: with two teams of 4 on 4 processors a barrier takes 11 to 13 us with the clock's jump, 7 to 10 by yielding after 2 us, 3.2 to 4.0 by sleeping after 2 us, 190 to 960 by spinning on	cannot exist: a card's threads are not taken away
 r5-eval-PSP	taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; 178 of 5,000 points give a derivative that is not a number, cause found, request 48	taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+zen-loads	taken, measured on Zen 2	does not apply: a card's load is indexed already
+short-index	taken, measured on Zen 2	taken in the design, argued: a third fewer bytes an entry in f32, where bandwidth binds; not timed
+rb-dealt	taken, measured	closed, argued: on a card every transistor of a window is evaluated, which costs less than choosing
+rb-lines	closed, measured: no gain; stays as no more code	does not apply: no replay on the card
+dev-chain-bound	closed, measured: the chain binds, not data nor fetch	argued: a card runs thousands of such chains side by side, so the chain's length is latency only
+tc-one-library	taken, measured	the same library holds the card's kernels
+tc-widths	taken, measured	does not apply
+code-align	closed, measured: 1.004 and 1.007 of the time	does not apply
+lin-thin-crew	taken: built, capped at the four cores of one L3	not judged there as a crew: a card runs the lane plan's 11 to 13 levels as launches (r5-S1); the sets would make the parts independent and leave the tree's height as launches
+lin-held-sum	closed, measured: missed its line, and 1% for a hundred lines and other digits in the supply's current	changes no cost: a card sums such a row in one reduction as it is
+D-HF11	taken: built	the same: a symbolic step runs on the host before the first launch
+setup-once	taken: built; its fourth clause, two cores, missed by 0.007	the same: set-up stays on the host
+setup-no-sorts	taken: built	the same: host work. A held inverse made on the card would replace the column's flags
+mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines and three barriers a direction	not judged there as an idea: a card gives every row of such a product its own thread, so its top is shared by nature; what it pays is the launches, one a product
+mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share
 ES-ticket	closed, measured: 2.3x on four cores at best, slower than one core on thin and middling factors; the same rule in chunks is built (SO11)	closed: it is the card kernel's own form there, a chain of launches or barriers; see CORE-LEVEL and D-K6b
 ES-tridiag	closed, measured: 1.13 to 1.16 times our lanes	closed, priced: a chain of n steps in a row, against some 13 rounds of independent sets
 ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2% of a run	closed: a batch goes on while one lane moves, and a factor there is a small part of a round

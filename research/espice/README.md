@@ -142,7 +142,7 @@ HF9's price of an exact factor (6.4 ns an entry, 0.105 a pair, from two Xeons) n
 measured on `digital_pll`, 5.5 and 5.7 on `logic_10k`, where the old kernels took 2.28 and 10.1.
 
 What came after, the solve by columns and the crew's stages, moves no whole run: 0.995, 0.991 and 0.999 of `main` 446bfc7e at 1, 2 and 4
-workers over seven decks, the same bytes, with 47 code lines fewer.
+workers over seven decks, the same bytes, with 46 code lines fewer.
 
 ### Recycling in the held solve: line 2 fails
 

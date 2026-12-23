@@ -35,7 +35,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | B10 | Case sizes chosen to suit dense LU | DISCARDED | Resized under sparse LU |
 | B11 | An ensemble draws the supply, not the devices | OPEN | See D-B11 |
 | R1 | One table of known gaps | TAKEN | See T-Gap |
-| R2 | A6 and S4 outside `src/analysis/` | OPEN | They could not compile as analyses then. Transposed solves exist since SS2, so A6 can move once a trajectory is recorded |
+| R2 | A6 and S4 outside `src/analysis/` | OPEN | They could not compile as analyses then. Transposed solves exist since SS2; A6 moved on 23 December 2026 (`src/analysis/tnoise.zig`), S4 is left |
 | R4 | ngspice's truncated error constants | TAKEN | Exact 1/12 and 2/9 move the steps off its grid |
 | R6, R12, P10 | Earliest crossing by bisection; crossings and breakpoints within the grid's resolution merged | TAKEN | Without P10 a clock ticked twice on a zero-length step |
 | R7 | Defect at two Gauss points, charge carried between steps | TAKEN | Resetting the ledger made the audit 2.3 to 4.7x worse in round 3 |

@@ -70,7 +70,9 @@
 - **Reasoning.** One forward run and one backward sweep replace hundreds of noisy transients. Built for backward Euler, while the transient is trapezoidal, and nothing records a transient. So a proven body has no caller.
 - **Lesson.** The body was finished against its known gap's test, whose fixture was hand-made; the gap closed while the feature did not exist.
 - **What would improve or reopen it.** PLAN step 5: record, trapezoid adjoint, jumps at events.
-- **Evidence.** Backward Euler only, and no transient records a trajectory. Best number: 2.8666 uV matched to 1e-9 on round 1's tone (core). [DECISIONS SS11](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/solver/integrate/adjoint_noise.zig`.
+- **Evidence.** Backward Euler only, and no transient records a trajectory. Best number: 2.8666 uV matched to 1e-9 on round 1's tone (core). [DECISIONS SS11](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code then: `src/solver/integrate/adjoint_noise.zig`.
+
+**2026-12-23: built,** on the published run instead of a recorded one, by TR-BDF2 with a jump of a source landed on; jumps the state sets off are refused. See [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken).
 
 ### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
 

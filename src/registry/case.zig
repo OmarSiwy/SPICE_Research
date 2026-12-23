@@ -3,12 +3,13 @@
 //! win-table row it stands for, its size parameters, a generator that
 //! builds its circuit through the public builder API, the queries to run
 //! (one per parameter row of its analysis), the region the research says
-//! should bind with the evidence for it, and whether it runs today.
+//! should bind with the evidence for it. A case whose analysis reads a
+//! transient's run also declares that transient, `pub fn transient(arena:
+//! Allocator, size: Size) Allocator.Error!tran.Params` (`src/bench/measure.zig`).
 //! Cites: build brief 4.11 ("Known cases live in `bench/`"); the bench
 //! builder's brief, item 1; docs/ARCHITECTURE.md section 6.4; docs/BENCH.md.
 //!
 //! Contents:
-//! - `pub const Status = union(enum)`: whether a case runs today, or the piece it waits for.
 //! - `pub const required`: the declarations every bench case has.
 //! - `pub fn Entry(comptime Analysis: type) type`: the registry's row of one case.
 //! - `pub fn entry(comptime M: type, comptime path: []const u8, comptime Analysis: type) Entry(Analysis)`
@@ -18,18 +19,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const conform = @import("conform.zig");
-
-/// Whether a case runs today.
-pub const Status = union(enum) {
-    /// The analysis the case stands for is built: its queries are the case.
-    runnable,
-    /// The analysis the case stands for is not built; the text names the
-    /// missing piece. The case's queries are the part of its dependency
-    /// graph that exists (the operating point every transient, steady-state
-    /// and noise analysis starts from), so its circuit and those regions are
-    /// measured, and no weakest region is named for it.
-    gap: []const u8,
-};
 
 /// The declarations every bench case has. `Size` is the case's own struct
 /// of size parameters, and the types of `size`, `build` and `points` are
@@ -46,7 +35,6 @@ pub const required = [_]conform.Required{
     .{ .name = "points", .signature = "pub fn points(arena: Allocator, size: Size) Allocator.Error![]const <analysis>.Params", .shape = .{ .signature = Points } },
     .{ .name = "expected_binding", .signature = "pub const expected_binding: probe.Region", .shape = .{ .exactly = probe.Region } },
     .{ .name = "evidence", .signature = "pub const evidence: []const u8", .shape = .text },
-    .{ .name = "status", .signature = "pub const status: registry.case.Status", .shape = .{ .exactly = Status } },
 };
 
 /// The registry's row of one case: the plain data a listing and a report
@@ -64,7 +52,6 @@ pub fn Entry(comptime Analysis: type) type {
         expected_binding: probe.Region,
         /// What that expectation rests on, citing the brief or a report.
         evidence: []const u8,
-        status: Status,
     };
 }
 
@@ -89,7 +76,6 @@ pub fn entry(comptime M: type, comptime path: []const u8, comptime Analysis: typ
         .analysis = conform.linkedTag(Analysis, M.analysis),
         .expected_binding = M.expected_binding,
         .evidence = M.evidence,
-        .status = M.status,
     };
 }
 
@@ -168,7 +154,6 @@ const Conforming = struct {
     }
     pub const expected_binding: probe.Region = .evaluate;
     pub const evidence = "a test";
-    pub const status: Status = .{ .gap = "nothing" };
 };
 
 test entry {
@@ -181,7 +166,6 @@ test entry {
     try std.testing.expectEqualStrings("stages=3 volts=0.5", row.size);
     try std.testing.expectEqual(Analysis.op, row.analysis);
     try std.testing.expectEqual(probe.Region.evaluate, row.expected_binding);
-    try std.testing.expectEqualStrings("nothing", row.status.gap);
 }
 
 test rowOf {
