@@ -1,13 +1,13 @@
 // idea: a-one
 // name: Candidate A with rounds solved no further than they can use, and patches, as a program to be timed
 // changes: a-timed (branch combined, copied at the merge of 23 Dec) on one thread, with engine/one/held_linear.hpp. Two switches, both off
-//          by default, when it is a-timed bit for bit: `eta=0.01` stops a solve whose round ngspice's own test refuses as it stands once what is
-//          left is that share of the update (r7c-one, certain=1 keep=0); `far=0.3` puts exact patches behind the held factor (r7c-one, r7c-rate)
+//          by default, when it is a-timed bit for bit: `eta=0.01` stops a solve once what is left is that share of the
+//          update, in a step's first round and while an update is over 3 tests (r7c-one, keep=0), or with certain=1 wherever ngspice's own test refuses the round; `far=0.3` puts exact patches behind the held factor (r7c-one, r7c-rate)
 // class: no worse
 // bench: tran
 // hooks: transient
 // term: time_1
-// options: those of a-timed; eta=0, far=0
+// options: those of a-timed; eta=0, far=0, certain=0
 // kill: in research/round7/c-lines.md, written before its first timed run
 // kill-if: accuracy("logic_10k") > 1
 //
@@ -151,7 +151,7 @@ struct Program {
         data = text("data", ".");
         rule.length = r.end;
         linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0);
-        linear.eta = r.option("eta", 0); linear.patches.far = r.option("far", 0);
+        linear.eta = r.option("eta", 0); linear.certain = r.option("certain", 0); linear.patches.far = r.option("far", 0);
         if (team.size > 1 && (linear.eta > 0 || linear.patches.far > 0)) refuse("a-one: eta and far are for one thread");
         linear.refused = [this](const Lines<double>& update) { return refused(update); };
         const Point& first = run.history.front();
@@ -762,6 +762,7 @@ struct Program {
             at.before = run.clock;
             at.step = run.hooks.propose(run, at.before);
             at.h = at.step.h; at.time = at.before.time + at.h; at.a = at.step.order == 1 ? 1 / at.h : 2 / at.h; at.q1 = -at.a; at.i1 = at.step.order == 1 ? 0 : -1;
+            linear.first_round = true;
             at.iterations = 0; at.good = at.solved_exactly = false;
         });
         {
@@ -815,6 +816,7 @@ struct Program {
             team.alone(t, 0, [&] {
                 at.solved_exactly = run.count.factors != at.exact_ones;
                 at.iterations++;
+                linear.first_round = false;
                 run.count.iterations++;
                 run.count.rounds++;
                 for (const Worker& w : workers) run.count.limited += w.limited.size();

@@ -108,6 +108,7 @@ struct HeldLinear {
     static const int most = 100;
     double loose = 0;                       // the stop, in Newton's tests, of a solve whose update shows it cannot be the step's last; 0: `share` alone
     double eta = 0;                         // a solve may stop when what is left is this share of the update, if `refused` says so of the update in hand
+    bool first_round = false, certain = false;      // set by the caller before a step's rounds; certain: ask `refused`; else a round is not the last while an update is over 3 tests, or when it is the step's first
     std::function<bool(const Lines<double>& update)> refused;
     PatchBlocks patches;
     Lines<double> trial;
@@ -343,7 +344,7 @@ struct HeldLinear {
                 if (look) reach = far;
                 state = go_on;
                 if (largest == 0 || worst <= std::max(share * reach, reach > 3 ? loose : 0.)) state = good_end;
-                else if (ask && worst <= eta * reached_at_least(k) && (ask = refused(tried(k)))) { state = good_end; stopped = true; }
+                else if (ask && worst <= eta * reached_at_least(k) && (certain ? (ask = refused(tried(k))) : first_round || reach > 3)) { state = good_end; stopped = true; }
                 else {
                     shrunk[k] = float(std::min(worst, 1e38));
                     if (largest >= 1e300 || worst > 1e30 || k + 1 == most || (k >= 12 && shrunk[k] > .5f * shrunk[k - 6])) state = bad_end;      // rounding is what is left

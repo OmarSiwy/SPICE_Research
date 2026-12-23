@@ -34,7 +34,7 @@ SETTINGS = {
     "choose": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.1"), ("r7c-one", "eta=.03"), ("r7c-one", "eta=.01"), ("r7c-one", "eta=.03 keep=0"))],
     "one": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.01"), ("r7c-one", "eta=.01 far=.3"), ("r7c-one", "eta=.01 keep=0"), ("r7c-one", "eta=.01 keep=0 far=.3"))],
     "certain": [("ce-budget,ce-publish," + i, ["incomplete=1e-3", *o.split()]) for i, o in (("r7c-rate", "rate=0"), ("r7c-one", "eta=.01 keep=0 certain=1"), ("r7c-one", "eta=.01 keep=0 certain=1 far=.3"))],
-    "program": [(i, ["factor=held", *o.split()]) for i, o in (("a-timed", ""), ("a-one", ""), ("a-one", "eta=.01"), ("a-one", "far=.3"), ("a-one", "eta=.01 far=.3"))],
+    "program": [(i, ["factor=held", *o.split()]) for i, o in (("a-timed", ""), ("a-one", ""), ("a-one", "far=.3"), ("a-one", "eta=.01 far=.3"), ("a-one", "eta=.01 far=.3 certain=1"))],
     "patches": [("ce-budget,ce-publish,r7c-rate", ["incomplete=1e-3", *o.split()]) for o in ("rate=0", "rate=0 far=.3")],
     "rate": [("ce-budget,ce-publish,r7c-rate", ["incomplete=1e-3", *o.split()]) for o in ("rate=0", "rate=.1", "rate=.1 far=.3", "rate=0 far=.3")]}
 

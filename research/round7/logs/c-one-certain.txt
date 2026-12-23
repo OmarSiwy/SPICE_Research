@@ -1,3 +1,6 @@
+digital_pll_use      r7c-rate  rate=0             kept  dir/step  25.4 1.000 ref/step 3.04 1.000 ev 1.000 cost 1.000 share 0.025 per [12.5, 10.9, 2.0, 1.0] n [1013, 1013, 989, 63] kept/ref 0.0 early 0
+digital_pll_use      r7c-one   eta=.01 keep=0 certain=1 kept  dir/step  21.2 0.838 ref/step 4.04 1.329 ev 1.005 cost 0.958 share 0.026 per [5.3, 6.6, 5.7, 3.8, 1.1] n [1013, 1013, 1012, 975, 78] kept/ref 0.0 early 2943
+digital_pll_use      r7c-one   eta=.01 keep=0 certain=1 far=.3 kept  dir/step  16.1 0.634 ref/step 3.82 1.256 ev 1.004 cost 0.786 share 0.026 per [4.5, 5.1, 4.9, 1.9, 1.0] n [1013, 1013, 1012, 820, 7] kept/ref 0.0 early 2659
 u_logic_2k           r7c-rate  rate=0             kept  dir/step  19.5 1.000 ref/step 2.91 1.000 ev 1.000 cost 1.000 share 0.011 per [8.5, 6.9, 4.5, 2.9] n [318, 318, 279, 10] kept/ref 0.0 early 0
 u_logic_2k           r7c-one   eta=.01 keep=0 certain=1 kept  dir/step  14.6 0.752 ref/step 2.94 1.012 ev 1.009 cost 0.827 share 0.011 per [4.1, 4.4, 6.6, 5.0] n [318, 318, 283, 17] kept/ref 0.0 early 609
 u_logic_2k           r7c-one   eta=.01 keep=0 certain=1 far=.3 kept  dir/step  11.3 0.579 ref/step 2.93 1.009 ev 1.003 cost 0.703 share 0.011 per [3.5, 3.6, 4.6, 3.2] n [318, 318, 286, 11] kept/ref 0.0 early 605
