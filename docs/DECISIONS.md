@@ -2373,11 +2373,11 @@ hold, one misses, one is out of the line's reach.*
 **KR6. How many workers a region wakes, tried in the run by the clock: closed.** (Branch `trial`, 7b9be0be; 770 lines; its text with the line and every form is there.)
 A transient timed whole steps of each region on one worker and on all, and kept the quicker way; no bit depends on it. On two cores it
 held its line (1.000 to 1.002 of the better choice on average, worst 1.010; `research/vs-ngspice/logs/trial-*`). On 16 cores it is worth nothing, since the best count is seldom
-one or all: with 16 allowed it takes 1.02 to 1.04 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
+one or all: with 16 allowed it takes 1.03 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
 
 **KR7. A transient wakes the cores of the caller's last-level cache, and as many again for every 8,000 transistors.** (The line, before the code.)
 *What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; the same scan): four workers on one L3 take 0.86 of the time of all sixteen
-over the 13 decks to 10,000 transistors, and 0.89 of the time of four that the system places. Up to 4,600 transistors no count beats them by more than a few percent. At 10,000 eight are as good
+over the 13 decks to 10,000 transistors, and 0.88 of the time of four that the system places. Up to 4,600 transistors no count beats them by more than a few percent. At 10,000 eight are as good
 or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20% to sixteen.
 *The rule.* `exec.Pool` keeps as many helpers as fit on the L3 of the thread that made it. Where neither a pin nor a measured row says how many, a transient of one lane wakes
 `cores of that L3 * ceil(transistors / 8,000)`. Where one L3 serves every core, or the system does not say, that is everyone, as before. No clock, and no bit moves.

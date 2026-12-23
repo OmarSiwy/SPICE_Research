@@ -19,9 +19,14 @@
 //!     - `pub fn raise(flag: *Flag, io: std.Io, round: u64) void`
 //!     - `pub fn wait(flag: *Flag, io: std.Io, awake: bool, round: u64) void`
 //! - `pub fn coresAllowed(io: std.Io) u32`: the cores this process may use.
+//! - `pub const Near = struct`: cores that share a last-level cache.
+//!     - `pub fn keep(cores: *const Near) void`
+//! - `pub fn near(io: std.Io) ?Near`: those of the calling thread.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
+const linux = std.os.linux;
 
 /// Bytes no two threads' words share: two cache lines, since the hardware
 /// fetches them in pairs.
@@ -98,6 +103,17 @@ pub const Flag = struct {
     }
 };
 
+/// Cores that share a last-level cache: the processors, and how many cores they are, two threads of one counted once.
+pub const Near = struct {
+    processors: linux.cpu_set_t,
+    cores: u32,
+
+    /// Keeps the calling thread on them. A mask the system refuses costs time and nothing else.
+    pub fn keep(cores: *const Near) void {
+        if (builtin.os.tag == .linux) linux.sched_setaffinity(0, &cores.processors) catch {};
+    }
+};
+
 comptime {
     assert(@sizeOf(Flag) == line_pair);
 }
@@ -111,7 +127,44 @@ pub fn coresAllowed(io: std.Io) u32 {
     return @min(masked, quotaCores(text) orelse masked);
 }
 
+/// The cores of the last-level cache that the calling thread runs on now, as
+/// far as it may use them, or null where the system does not say.
+pub fn near(io: std.Io) ?Near {
+    if (builtin.os.tag != .linux) return null;
+    var here: usize = 0;
+    if (linux.errno(linux.getcpu(&here, null)) != .SUCCESS) return null;
+    const sharing = usable(io, here, "cache/index3/shared_cpu_list") orelse return null;
+    const siblings = usable(io, here, "topology/thread_siblings_list") orelse return null;
+    return .{ .processors = sharing, .cores = @max(1, linux.CPU_COUNT(sharing) / @max(1, linux.CPU_COUNT(siblings))) };
+}
+
 // ---- private ----
+
+/// The processors that the kernel's file `name` of `processor` lists and this thread may use.
+fn usable(io: std.Io, processor: usize, name: []const u8) ?linux.cpu_set_t {
+    var path: [96]u8 = undefined;
+    var text: [512]u8 = undefined;
+    const file = std.fmt.bufPrint(&path, "/sys/devices/system/cpu/cpu{d}/{s}", .{ processor, name }) catch return null;
+    var set = processorsOf(std.Io.Dir.cwd().readFile(io, file, &text) catch return null) orelse return null;
+    var allowed: linux.cpu_set_t = @splat(0);
+    if (linux.errno(linux.sched_getaffinity(0, @sizeOf(linux.cpu_set_t), &allowed)) != .SUCCESS) return null;
+    for (&set, allowed) |*word, mask| word.* &= mask;
+    return set;
+}
+
+/// The set of a list as the kernel writes it, "0-3,16-19", or null for what is none.
+fn processorsOf(list: []const u8) ?linux.cpu_set_t {
+    var set: linux.cpu_set_t = @splat(0);
+    var ranges = std.mem.tokenizeAny(u8, list, ", \n");
+    while (ranges.next()) |range| {
+        var ends = std.mem.splitScalar(u8, range, '-');
+        const first = std.fmt.parseInt(usize, ends.first(), 10) catch return null;
+        const last = if (ends.next()) |text| std.fmt.parseInt(usize, text, 10) catch return null else first;
+        if (last >= @bitSizeOf(linux.cpu_set_t)) return null;
+        for (first..last + 1) |processor| set[processor / @bitSizeOf(usize)] |= @as(usize, 1) << @intCast(processor % @bitSizeOf(usize));
+    }
+    return set;
+}
 
 /// The whole cores of a `cpu.max` line, "<microseconds or max> <period>",
 /// at least 1, or null when it sets none.
@@ -154,6 +207,14 @@ test Flag {
         other.join();
         try testing.expectEqual(@as(u64, 3 * Pair.rounds), pair.sum);
     }
+}
+
+test near {
+    // Oracle: the kernel's format of a processor list, by hand.
+    const set = processorsOf("0-3,16-19,65\n").?;
+    try testing.expectEqual(0xf000f, set[0]);
+    try testing.expectEqual(2, set[1]);
+    try testing.expectEqual(null, processorsOf("0-x"));
 }
 
 test coresAllowed {

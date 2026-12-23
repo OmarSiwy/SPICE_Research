@@ -32,6 +32,7 @@
 //!     - `pub fn deinit(pool: *Pool, gpa: Allocator) void`
 //!     - `pub fn first(pool: Pool, worker_count: u32) Pool`
 //!     - `pub fn workerCount(pool: Pool) u32`
+//!     - `pub fn near(pool: Pool) u32`
 //!     - `pub fn awake(pool: Pool) bool`
 //!     - `pub fn run(pool: *Pool, chunk_count: u32, context: anytype, comptime function: anytype) void`
 //! - `pub fn blockOf(worker: u32, active: u32, chunk_count: u32) Block`: the chunks one worker runs.
@@ -69,7 +70,7 @@ pub const Pool = struct {
         assert(worker_count <= workers_max);
         const shared = try gpa.create(Shared);
         errdefer gpa.destroy(shared);
-        shared.* = .{ .awake = worker_count == 1 or worker_count <= flags.coresAllowed(io) };
+        shared.* = .{ .awake = worker_count == 1 or worker_count <= flags.coresAllowed(io), .near = if (worker_count > 1) flags.near(io) else null };
         shared.groups = try gpa.alloc(Group, @divCeil(worker_count, group_size));
         errdefer gpa.free(shared.groups);
         @memset(shared.groups, .{});
@@ -115,6 +116,13 @@ pub const Pool = struct {
     /// Workers in this pool, the calling thread included.
     pub fn workerCount(pool: Pool) u32 {
         return @intCast(pool.threads.len + 1);
+    }
+
+    /// The cores that share the last-level cache of the thread that made the
+    /// pool, itself included, whose first workers keep to them; every worker where the system does not say.
+    pub fn near(pool: Pool) u32 {
+        const known = pool.shared.near orelse return pool.workerCount();
+        return @min(known.cores, pool.workerCount());
     }
 
     /// Whether a worker may poll while it waits for another (`Flag.wait`):
@@ -200,6 +208,7 @@ const Member = struct {
 /// helpers that take part in it, whom the caller waits for before it writes again.
 const Shared = struct {
     awake: bool,
+    near: ?flags.Near = null,
     groups: []Group = &.{},
     /// One per worker.
     members: []Member = &.{},
@@ -278,6 +287,7 @@ comptime {
 /// block, report it, repeat until told to stop.
 fn helperMain(io: std.Io, shared: *Shared, worker: u32) void {
     assert(worker >= 1);
+    if (shared.near) |*known| if (worker < known.cores) known.keep();
     const group = &shared.groups[worker / group_size];
     const asleep = &shared.members[worker].asleep;
     var seen: u64 = 0;

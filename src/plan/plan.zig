@@ -23,7 +23,7 @@
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
-//!     - `pub fn workers(plan: Plan, available: u32) u32`
+//!     - `pub fn workers(plan: Plan, available: u32, worthwhile: u32) u32`
 //!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -341,15 +341,14 @@ pub const Plan = struct {
     /// How many of the `available` workers of its caller's pool a run of
     /// this plan wakes. A pinned `threads` is that many; a count a measured
     /// row chose is too, but never fewer than the window has steps, whose
-    /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them.
+    /// lanes are one a worker. Where nobody measured a count it is `worthwhile`.
     /// Asserts that there is a worker.
-    pub fn workers(plan: Plan, available: u32) u32 {
+    pub fn workers(plan: Plan, available: u32, worthwhile: u32) u32 {
         assert(available >= 1);
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
             .measured_row => @max(plan.where.threads, plan.where.window),
-            else => available,
+            else => @max(worthwhile, plan.where.window),
         };
         assert(wanted >= 1);
         return @min(wanted, available);
