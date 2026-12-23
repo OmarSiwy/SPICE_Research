@@ -32,5 +32,19 @@ for a in addresses:
 print(f"== {title}: {len(addresses)} samples")
 for name, table, most in (("outermost", outer, 16), ("innermost", inner, 16), ("line of replay.zig or budget.zig", lines, 30)):
     print(f"-- {name}: " + "; ".join(f"{100 * n / len(addresses):.1f}% {what}" for what, n in table.most_common(most)))
+# The hottest instructions of the function that packs and learns, each with the three before it.
+symbols = [line.split() for line in subprocess.run(["nm", "-C", "-n", program], capture_output=True, text=True).stdout.splitlines()]
+starts = [(int(row[0], 16), " ".join(row[2:])) for row in symbols if len(row) > 2 and row[1] in "tT"]
+for k, (start, name) in enumerate(starts[:-1]):
+    if "replay.Task.evaluate" not in name:
+        continue
+    inside = collections.Counter(a for a in addresses if start <= a < starts[k + 1][0])
+    if not inside:
+        continue
+    code = subprocess.run(["objdump", "-d", "--no-show-raw-insn", f"--start-address={start}", f"--stop-address={starts[k + 1][0]}", program], capture_output=True, text=True).stdout.splitlines()
+    place = {int(line.split(":")[0], 16): n for n, line in enumerate(code) if line.startswith(" ") and ":" in line}
+    print(f"-- {name}: {sum(inside.values())} samples, {len(place)} instructions, " + ", ".join(f"{word} {sum(word in line for line in code)}" for word in ("vgather", "vinsert", "vmovhp", "vextract", "vdivpd", "vpermt", "call")))
+    for a, n in inside.most_common(14):
+        print(f"   {n}: " + " | ".join(" ".join(line.split()[1:]) for line in code[max(0, place.get(a, 3) - 3):place.get(a, 3) + 1]))
 P
 done; done
