@@ -398,6 +398,28 @@ test "model values, Jacobians and noise match the research collection" {
     for ([_]device.HandWritten{ .cubic, .toggle, .nand }) |kind| try testing.expect(!seen.contains(kind));
 }
 
+test "a generator is white unless it says flicker, and a flicker one falls as one over the frequency unless it says otherwise" {
+    // Oracle: the contract (docs/DEVICE_INTERFACE.md section 2), on two mocks written here.
+    const Plain = struct {
+        const Unknown = enum(u8) { p, n };
+        pub const Model = struct { ef: f64 = 0.9 };
+        pub const Instance = struct {};
+        pub const noise_generators = [_]contract.NoiseGenerator(Unknown){ .{ .name = "shot", .row = .p }, .{ .name = "flicker", .row = .p, .return_row = .n, .kind = .flicker } };
+    };
+    const Given = struct {
+        pub const Model = Plain.Model;
+        pub const Instance = Plain.Instance;
+        pub const noise_generators = Plain.noise_generators;
+        pub fn noise_exponents(comptime F: type, model: Model, _: contract.Lanes(Instance, F.V)) [2]F.V {
+            return @splat(F.splat(model.ef));
+        }
+    };
+    const F = Lanes(f64, 1);
+    try testing.expectEqual(contract.NoiseKind.white, Plain.noise_generators[0].kind);
+    try testing.expectEqual([2]f64{ 0, 1 }, contract.noiseExponents(Plain, F, .{}, .{}));
+    try testing.expectEqual([2]f64{ 0, 0.9 }, contract.noiseExponents(Given, F, .{}, .{}));
+}
+
 test "RT follows its temperature coefficient" {
     // Oracle: by hand. r0 = 1 kOhm, tc1 = 1e-3 /K, 100 K above tnom: R = 1.1 kOhm, so 1.1 V
     // drives 1 mA and the thermal noise is 4kT / R at 400 K.

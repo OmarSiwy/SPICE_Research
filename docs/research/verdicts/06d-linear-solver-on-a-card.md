@@ -4,6 +4,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### ES-M4 Batched refactor: a lane is a value set (ESpice G9): OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** Waits for run B, for batches only. Newton over a window, corners and samples do supply lanes, as it says; but all three now solve with one held factor or with inverted blocks (lin-shared-factor, cg-couple), so a factor in every lane is wanted only where a sample's own matrix cannot be served by the nominal one: mismatch over some 3 mV by r2-B4's counts.
+
 - **What it is.** One index stream for the batch, W value sets with the lanes of an entry adjacent, one thread a lane.
 - **Reasoning.** One circuit has W = 1 and leaves the card at 0.4 to 2.8% of its arithmetic. With W lanes each chain step carries W times the work at the same time, until memory binds: about 9 to 13 lanes on the logic deck and 43 to 61 on the SRAM deck by cache rate. ESpice's own batched refactor showed no knee to 256 lanes and 130 ms at 4 lanes, but it is a per-lane replay with lanes in the outer axis, the layout measured 8 to 10 times worse. So the right form has only been run as a stand-in.
 - **What it assumed.** That a single transient has no lanes. Newton over a window of W steps, corners, samples and frequencies all supply them.
@@ -11,7 +13,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Next: our width-1 replay entry with 16 and 64 lanes adjacent on one card, on the mesh and an extracted pattern, against 16 cores running `lin-w64`. Kill under 2x.
 - **Evidence.** [ESpice 10 M4](../sources/espice/10-device-lu-chain.md#m4-batch-axis-a-lane-is-a-value-set), [ESpice 10 §2](../sources/espice/10-device-lu-chain.md#2-roofline-for-the-refactor), [audit 3 (c)](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [brief §2.6](../sources/lead/circuit-core-build-prompt.md#26-gpu-claims-what-was-measured-on-cards-and-what-is-still-a-model). Code: `replay.zig` `lu_replay` (entry exists).
 
-### ES-M1 Supernode chunk as the unit of the card's refactor (ESpice G2): OPEN
+### ES-M1 Supernode chunk as the unit of the card's refactor (ESpice G2): DISCARDED (a card factors no large matrix any more)
+
+**2026-12-22, campaign, both paths.** Moot. It speeds up a factor that no plan makes on a card. The card's loop holds one factor and solves a window at once with inverted small blocks (cg-couple): 12 to 24 factors a run come from the host. At the best its model promised, 0.4 ms a factor on an A100, it would still lose to a round's whole solve of 0.71 ms once the triangular solves of the same kernel are added, 4.5 ms measured. The same idea as ES-G2, closed with it (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** A thread block takes several columns of one supernode at once: external source runs without barriers, then an in-chunk sweep.
 - **Reasoning.** Source runs alone shorten the chain by 1.6x to 1.75x at most; levels must collapse too. ESpice wrote it, tested it on host threads bitwise, and it has never run on a card.
@@ -20,7 +24,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Order of work there: measure one chain step first (M0). In our core the tile plan is the same table.
 - **Evidence.** [ESpice 10 M1](../sources/espice/10-device-lu-chain.md#m1-supernode-chunk-as-the-refactors-ticket-unit-with-source-runs), [ESpice 18](../sources/espice/18-lever-verdicts.md#gpu)
 
-### ES-M2 Card solve tail: loads before the waits, sweep by level: OPEN
+### ES-M2 Card solve tail: loads before the waits, sweep by level: DISCARDED (no triangle is swept on a card)
+
+**2026-12-22, campaign, both paths.** Moot. The 48 to 73% of a card's LU that it attacks belongs to a call that no plan makes: nothing on the card sweeps a triangle, neither the window's solve (inverted small blocks) nor the held matrix of a layout (a thinned inverse, two products). Its lesson, to follow a panel's own levels and not 64 fixed steps, is what r5-S13 does on a processor.
 
 - **What it is.** Load the dense in-panel block before waiting on earlier panels; sweep a panel by its own dependency levels instead of 64 fixed steps.
 - **Reasoning.** The tail panels are predicted to be the largest card term, 48 to 73% of the LU, a pure chain of 3,072 row steps where the depth is 909. Exact, no new storage, never run.
@@ -28,7 +34,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** X1 replaces it if the rounding class is allowed.
 - **Evidence.** [ESpice 10 M2](../sources/espice/10-device-lu-chain.md#m2-solve-tail-loads-off-the-chain-sweep-by-in-panel-level), [ESpice 10 §6](../sources/espice/10-device-lu-chain.md#6-ranked-list-for-an-fp64-class-card)
 
-### ES-M3 Shorter steps in the per-column card kernel: OPEN
+### ES-M3 Shorter steps in the per-column card kernel: DISCARDED (a card factors no large matrix any more)
+
+**2026-12-22, campaign, both paths.** Moot with ES-M1. At its best the chain it shortens stays at 1.5 to 2 ms a factor; a round's whole solve in the card's loop is 0.51 ms on an H100 and 0.71 on an A100 (priced). ES-M0, which would measure the step it is built on, stays open in run C only to explain old numbers. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Publish a column before its growth test; issue the next loads before the barrier.
 - **Reasoning.** Twenty lines and exact. The barrier times it is priced on were never measured (M0).
@@ -66,7 +74,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Next: recorded Newton sequences of a real pattern, every front of a nested-dissection tree. Kill above 4 iterations median. In a batch it is one product over all lanes, started from a neighbour lane's inverse.
 - **Evidence.** [r3 crossfield X2](../sources/r3/crossfield/REPORT.md#x2-newton-schulz-refresh-of-front-inverses-products-only), [audit 3 (a)](../sources/lead/round3-AUDIT.md#a-post-layout-depth-f1-x1-l1-and-the-real-matrices)
 
-### X3 Preconditioner without any chain (F3): OPEN
+### X3 Preconditioner without any chain (F3): DISCARDED (the thinned inverse has no chain either and needs a third of the iterations)
+
+**2026-12-22, campaign, both paths.** Two of its three parts were judged on real circuits. The inverted blocks are taken, over a window (cg-couple). A few block-Jacobi sweeps around them pay on a card and are superseded by a kept polynomial (lin-tri-jacobi, r3-product). The multigrid cycle for a mesh is replaced by a thinned inverse of the held matrix: 4.4 to 8.7 applications a solve, no chain, against 74 to 76 iterations of default multigrid on real grids.
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -87,6 +97,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-tri-block Recursive block triangular solve: OPEN
 
+**2026-12-22, campaign, both paths.** No triangle is swept on a card. On a processor it can gain only where a factor leaves L2, so not under 10,000 transistors of logic; the bound is the sweep's rest, 1.3 to 1.4x of the linear part. Decided by run 2 of PRIORITY.md: if one sweep on many cores is bound by memory, test it, else close it.
+
 - **What it is.** Split the triangle recursively into small triangles and sparse square blocks, whose products parallelise.
 - **Reasoning.** Listed by ESpice as keeping its bits only if each row keeps one chain. Never priced for circuits. It attacks locality more than depth, which nested dissection plus X1 attacks better.
 - **What would improve or reopen it.** Only if X1 fails on memory.
@@ -103,7 +115,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-cudss Vendor sparse solvers (cuDSS, cuSolverRF): OPEN (a yardstick, not timed)
 
-**2026-12-22, campaign, both paths.** On a card: open, run D: its verdict's own next step, one hour of a card; as a yardstick it has to factor and solve 28 steps in 2.1 ms a round to matter for a layout of 4,000 unknowns.
+**2026-12-22, campaign, both paths.** One idea with R4-CUDSS, a yardstick: run D.
 
 - **What it is.** Call NVIDIA's direct solver, with its nested dissection and uniform batches.
 - **Reasoning.** ESpice refused it because its bits can never equal the host loop and its deterministic mode is slower and excludes batching across modes. Neither is a rule of our rounding class. It has never been timed on one of our patterns, and it is the natural yardstick for a card kernel.
@@ -140,7 +152,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Batches over two cards are independent and need none of it.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected), [ESpice 10 §3.4](../sources/espice/10-device-lu-chain.md#34-shortening-the-chain-and-keeping-the-loop-on-the-device)
 
-### ES-M5 Newton loop resident on the card (ESpice G5): OPEN
+### ES-M5 Newton loop resident on the card (ESpice G5): TAKEN (as the window's loop, cg-couple)
+
+**2026-12-22, campaign, both paths.** Taken in another shape. Evaluation, sums, solve and tests run on the card and the host reads one number a round; the factor that this idea waited for is gone from the loop. Run 1 of PRIORITY.md times it.
 
 - **What it is.** Evaluation, assembly, factor, solve and tests without returning to the host.
 - **Reasoning.** Pays only after the factor is short; no publication does a whole circuit iteration that way. With a batch, the test per lane becomes a mask and the host only refills lanes.

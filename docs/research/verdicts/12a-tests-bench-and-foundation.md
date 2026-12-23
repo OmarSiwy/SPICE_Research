@@ -19,7 +19,9 @@
 
 **2026-12-22, campaign (machine).** Not now. Taken up with the first card session that launches our own entries: one launch with a 200-byte block. The campaign's card runs use hand-made entries. [report](../../../research/campaign/machine/REPORT.md)
 
-### D-F8 SASS embedded beside PTX: OPEN
+### D-F8 SASS embedded beside PTX: TAKEN (one idea with R4-SASS)
+
+**2026-12-22, campaign, both paths.** One idea with R4-SASS, taken by its measurement: 503 to 588 ms from PTX against 0 to 9 ms.
 
 - **What it is.** Machine code per card so a run skips the driver's compile.
 - **Reasoning.** Only PTX is built so that the build does not need `ptxas`. That is right for a core whose card kernels are small hand-written models. For BSIM4 round 4 measured 14.5 s (and 49.5 s for PSP103) to compile PTX at first load against 3 to 9 ms with embedded machine code, so a production model shipped as PTX is unusable.

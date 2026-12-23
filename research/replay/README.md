@@ -48,3 +48,55 @@ are timed under the pin all the same.
 What I expect of it: `held` brings `logic_10k` to some 0.87 s, of it 0.30 in 2,986,984 evaluations. With replay 352,000 woken at
 277 ns and 2,986,984 tested at 25 are 0.17 s: 0.87 over 0.74 is 1.18x, and 1.24x if the woken cost 125. So I expect the 1.4x
 to fail on `logic_10k` unless evaluation is a larger part there than that.
+
+**Result** at 582ec73 (`logs/home-582ec73.txt`): fails on `digital_pll`, 1.03x where 1.4 was asked; every other part holds, `logic_10k` at
+1.40x. My expectation for `logic_10k` was too low: its loop without replay took 1.04 s, not 0.87.
+
+## Part by part, and on two real cores
+
+`gap.py` on the reference machine, alone, 11 turns, af87d1b (`logs/gap-af87d1b.txt`), ms:
+
+| `digital_pll` | core, loop | core, replay | `a-timed` | replay less `a-timed` |
+|---|---|---|---|---|
+| evaluate | 258 | 157 | 214 | -58 |
+| assemble | 230 | 231 | 79 | 152 |
+| factor and solve | 258 | 257 | 231 | 19 |
+| step control | 103 | 58 | 38 | 19 |
+| set-up | 41 | 41 | 48 | -6 |
+| rest | 20 | 20 | -14 | 34 |
+| whole | 908 | 778 | 598 | 160 |
+
+On `caravel_clocking` replay takes evaluate from 257 to 136 and assembly is 241 against 78: 164 of the 232 ms between the two programs.
+So replay does what it should there, and the assembly is what the core has left to win. (The loop here publishes the updated
+point, whose step control is dearer without replay; the line's loop publishes ngspice's.)
+
+Two real cores, a GitHub runner, 9 turns (`cores.py`, `logs/cores-af87d1b.txt`): the bits of one worker in every turn. One worker
+over two under replay, evaluate: 1.59 on `ring_10k`, 1.51 on `sram_10k`, 1.46 on the chain, **1.11 on `logic_10k` and
+`digital_pll`, 1.00 on `caravel_clocking`**; plain, 1.80 to 1.91 at 10,000 transistors and 1.4 on the layouts. Assembly 1.18 to 1.62; the linear part 0.97 to
+1.29; step control 1.03 to 1.17; set-up and the rest 1.
+
+**Expected of one parallel run over all batches' blocks of 256** (written before its first run): evaluate one over two at least 1.5 on
+all six cases, bits equal, and no case's replay slower than now on one core by more than 3%.
+
+**The lead's line for the same change** (branch `replay-crew`; stricter, and committed after the run `replay8` of 559dcf3 had been
+started and before anyone had read it): evaluate one worker over two at least 1.6x on `logic_10k` and on both layouts, equal bits, one worker
+within 2% of before.
+
+**Result, 559dcf3: the lead's line holds, and mine.** Two real cores, a runner's EPYC 9V74, 9 turns (`logs/cores-559dcf3.txt`): evaluate one worker
+over two 1.85x on `logic_10k`, 1.74 on `digital_pll`, 1.66 on `caravel_clocking`, 1.84 on `ring_10k`, 1.88 on the chain, 1.51 on `sram_10k`;
+whole runs 1.26 to 1.48x; the bits equal in every turn. One worker on the reference machine, alone, new over old in 15 pairs
+(`logs/one-worker-559dcf3.txt`): 1.003 on `digital_pll`, 0.994 on `caravel_clocking`, 1.000 on `logic_10k`, 0.989 on `sram_10k`.
+
+**Who writes what the assembly reads** (`owners.py`, a count): the share of a transistor's terminals whose row another worker owns.
+
+| Case | 2 workers: today; 16 parts | 16 workers: today; 16 parts |
+|---|---|---|
+| `digital_pll` | 52%; 4.4% | 93%; 17% |
+| `caravel_clocking` | 50%; 2.4% | 92%; 16% |
+| `logic_10k` | 2%; 3.2% | 37%; 23% |
+| `sram_10k` | 8%; 8.7% | 27%; 16% |
+| `ring_10k`, `tran_chain_10k` | 0%; 0% | 1%; 0.3% |
+
+Our generated circuits come in an order that is a partition already, so they cannot show what one would gain. The simple
+halving used here puts 1.36 times an equal share on the busier of two workers on `sram_10k`: transistors must be balanced too.
+

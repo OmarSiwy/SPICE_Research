@@ -7,6 +7,7 @@
 
 const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
+const Fault = @import("small_signal").changed.Fault;
 
 /// Why a lane batch did not run. Its lanes are `failed`.
 pub const Refusal = union(enum) {
@@ -20,6 +21,8 @@ pub const Refusal = union(enum) {
     /// A row asks for this point of its converged steps, which its plan's
     /// window of steps, its replay, or its integrator, does not publish.
     published: Published,
+    /// A row asks for the derivative by a device parameter that has none, and why.
+    parameter: Fault,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,

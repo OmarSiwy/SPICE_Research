@@ -65,7 +65,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** G2 repairs part of it. With replay and small steps gate coupling is stronger, not weaker.
 - **Evidence.** [r3 netlists N3](../sources/r3/netlists/REPORT.md#n3-one-way-stage-preconditioner), [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design)
 
-### G2 N3 keeping capacitors inside each block (N3i): OPEN
+### G2 N3 keeping capacitors inside each block (N3i): DISCARDED (one step at a time; over a window it is cg-couple)
+
+**2026-12-22, campaign, both paths.** Its next step was run: production-model Jacobians on flattened layouts, blocks that keep their inner capacitors (cg-couple by=block). A step at a time they need 956 applications where the held device-free matrix needs 414 on `digital_pll`. Over a window of steps the same blocks are what the card's loop is built on (cg-couple, taken). So the splitting was right and its use was wrong.
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -274,7 +276,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** None planned; a grid factored once per step size costs little.
 - **Evidence.** [round 1 D](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected)
 
-### lin-sketch Randomised sketching for many-port reduction: OPEN
+### lin-sketch Randomised sketching for many-port reduction: DISCARDED (the result it would compute faster is not wanted)
+
+**2026-12-22, campaign, both paths.** Random projections find the same few ports' behaviour for less set-up. The set-up was never the trouble: a network reduced to its ports is dense, and dearer than the sparse one it replaces (r3-port, lin-port-reduction).
 
 - **What it is.** Compress a many-port network with random projections.
 - **Reasoning.** Rejected in round 1 for lack of a source; round 4's ranks say meshes compress and logic does not.
@@ -299,7 +303,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Only with G2.
 - **Evidence.** [r3 netlists delta](../sources/r3/netlists/DELTA.md#new-or-changed-hooks), [DECISIONS TK2](../../DECISIONS.md#torn-circuit-classes-n2-the-solve-forms-in-the-spine-plan-phase-4b), [brief §4.4](../sources/lead/circuit-core-build-prompt.md#44-device-contract). Code: `core/classes.zig`, `torn_krylov/tear.zig`.
 
-### cA12-mor2 Balanced truncation, trajectory models, vector fitting: OPEN
+### cA12-mor2 Balanced truncation, trajectory models, vector fitting: DISCARDED for speed (its vector fitting is a feature)
+
+**2026-12-22, campaign, both paths.** Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination now takes all of it (r5s-S7, measured) or where there are no ladders to reduce. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
 
 - **What it is.** Three reductions beside moment matching: drop states that are hard to reach and to observe; weight linearisations along a training run (TPWL, for nonlinear blocks); fit a rational function to sampled S-parameters and enforce passivity.
 - **Reasoning.** The collection gives each one line. Balanced truncation has an error bound and costs the cube of the size, so it suits blocks under a few thousand states. TPWL is only as good as its training run. Vector fitting is not a speed idea: it is how measured S-parameter data (packages, inductors) would enter a transient at all.
@@ -317,6 +323,15 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** Layouts were called thick for five rounds by counting the entries of an exact factor. What a solve needs of them is a few percent.
 - **What would improve or reopen it.** Lanes of like-shaped rows (D-SO5) in the sweep; admission by the price of a factor.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-incomplete.cpp`.
+
+### mx-models Several kept models a transistor: DISCARDED
+
+- **What it is.** A transistor that wakes tries its older models first, each by the unchanged replay budget; the nearest that serves takes the present one's place.
+- **Reasoning.** Over half of a quiet chip's evaluations answer coupling alone. If the voltages came back to where they were, old models would answer them.
+- **Measured** (counts). Two models answer 1.4 to 6.3% of the wakings, four 2.4 to 8.0%, eight 3.2 to 8.6%, on both layouts in use, both old decks and `logic_10k`.
+- **Lesson.** Quiet voltages drift, they do not ripple: 46 to 48% of these wakings creep one way by some 3 mV in 40 steps, 11 to 13% return.
+- **What would improve or reopen it.** A model that follows the drift: second order from the last two points, with a bound on the rest.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `models=` in `research/testbed/ideas/a-wires.cpp`, `drift.py`.
 
 ### mx-whole A thinned factor of the whole matrix where steps are long: TAKEN (whole=1, renew=25)
 

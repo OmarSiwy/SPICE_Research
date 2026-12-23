@@ -631,13 +631,13 @@ test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tend
     try testing.expectApproxEqRel(kT / 1e-9, result.data[last + 3], 2e-3);
 }
 
-test "DC sensitivities of v_o are the collection's adjoint and the central difference of the operating point; device fields have none" {
+test "DC sensitivities of v_o are the collection's adjoint and the central difference of the operating point; every device field has one" {
     // Oracles. (1) s04_ac.py's adjoint d v_o / dp for VDD, RD, RE and RL (lines 58 to
     // 66, through the fixture), within 1e-6. (2) The central difference of the core's own
     // operating point at p +- 1e-4 p, with `tight` accuracy: its truncation error is
     // about 1e-8 of the slope and the points' own error about 1e-9 V over a step of
-    // 4e-4 V, so within 1e-4. (3) The contract declares no parameter derivative: every
-    // device field's column is NaN.
+    // 4e-4 V, so within 1e-4. (3) Every device field has a
+    // column with a number; what it is: `tests/device_sensitivity.zig`.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -676,14 +676,14 @@ test "DC sensitivities of v_o are the collection's adjoint and the central diffe
         }
         try testing.expectApproxEqRel((sides[0] - sides[1]) / (2e-4 * value), got, 1e-4);
     }
-    var undeclared: usize = 0;
+    var fields: usize = 0;
     for (result.varnames, result.data) |varname, slope| {
         if (std.mem.indexOfScalar(u8, varname, '.') == null) continue;
-        try testing.expect(std.math.isNan(slope));
-        undeclared += 1;
+        try testing.expect(std.math.isFinite(slope));
+        fields += 1;
     }
     // SQL 1 + 4, EM1 1 + 3, LRS 2 + 1, CNL 1 + 1 instance and card fields.
-    try testing.expectEqual(@as(usize, 14), undeclared);
+    try testing.expectEqual(@as(usize, 14), fields);
 }
 
 test "AC sensitivities of v_o follow the central difference of the operating point and the AC response together" {

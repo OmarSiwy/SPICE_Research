@@ -307,7 +307,7 @@ In ten lines (the defaults; a tenth of the error by the cheapest of the settings
 
 **What a tenth of the error costs**: a quarter of the longest step on most cases, 2 to 3.4 times the iterations; `reltol` 1e-4 where the truncation test sets the steps (`sram_100`, 1.6 times). `reltol` alone does nothing where the longest step rules. Neither setting reaches a tenth on `tran_post`, `logic_1k`, `rc` and `ladder_20`: a quarter of the step divides their error by 3 to 8.
 
-**The bug detector finds nothing.** Where the two part by more than 1 nV, it is at one steep step, in Newton's last iterate: solved equally far they are 2.5 nV apart or less, 8.9 on `sram_10k`. On `mesh_600` it did report a difference, of 0.3 mV, and that was the reference: at 1e4 times tighter and its own iteration limits ngspice fails on every one of its ladders and starts from an unsolved point. Its solved runs now have 1,000 iterations; with them the two starts are 1.4e-13 V apart. The case is not in the tables until it has run again.
+**The bug detector finds nothing.** Where the two part by more than 1 nV, it is at one steep step, in Newton's last iterate: solved equally far they are 2.5 nV apart or less, 8.9 on `sram_10k`. On `mesh_600` it did report a difference, of 0.3 mV, and that was the reference: at 1e4 times tighter and its own iteration limits ngspice fails on every one of its ladders and starts from an unsolved point. Its solved runs now have 1,000 iterations; with them the two starts are 1.4e-13 V apart. Run again so at `6123948`, it agrees: 2.7e-11 V apart with both solved.
 
 Worst error in mV; its root mean square over time in mV; the largest delay error of an edge in ps.
 
@@ -333,6 +333,7 @@ Worst error in mV; its root mean square over time in mV; the largest delay error
 | `mesh_16` | 20 (both simulators refined) | `o0_0`, 645 ps | 5.866; 1.64; +0.47 | 5.866; 1.64; +0.47 | 5.878; 1.66; +0.47 | neither |
 | `mesh_16_stiff` | 20 (both simulators refined) | `o0_0`, 645 ps | 5.864; 1.64; +0.47 | 5.864; 1.64; +0.47 | 5.876; 1.66; +0.47 | neither |
 | `mesh_100` | 1.9 (both simulators refined) | `w0_2_3`, 855 ps | 3.46; 0.997; +0.43 | 3.46; 0.997; +0.43 | 3.472; 0.992; +0.43 | neither |
+| `mesh_600` | 5.1 (both simulators refined) | `w2_2_0`, 845 ps | 3.439; 1.02; +0.42 | 3.439; 1.02; +0.42 | 3.472; 1.01; +0.43 | neither |
 | `rc` | 1e-06 (closed form) | `out`, 625 ps | 2.699; 0.808; +0.07 | 2.699; 0.808; +0.07 | 2.699; 0.808; +0.07 | neither |
 | `rlc` | 1e-06 (closed form) | `out`, 775 ps | 24.57; 12.3; +0.44 | 24.57; 12.3; +0.44 | 24.57; 12.3; +0.44 | neither |
 | `ladder_20` | 1e-06 (closed form) | `n0`, 651 ps | 1.742; 0.313; +0.03 | 1.742; 0.313; +0.03 | 1.742; 0.313; +0.03 | neither |
@@ -364,6 +365,7 @@ Where the error comes from, and the bug detector.
 | `mesh_16` | 5.88; 5.88 | 605; 605; 0.0117 | 3.6e-11; 2.8e-09; 3.6e-11 | agrees |
 | `mesh_16_stiff` | 5.88; 5.88 | 614; -; - | 3.7e-11; 2.8e-09; other steps | agrees |
 | `mesh_100` | 3.47; 3.47 | -; 153; 0.000532 | 5.7e-11; 1.0e-09; other steps | agrees |
+| `mesh_600` | 3.47; 3.47 | 145; 145; 0.000948 | 1.4e-07; 1.4e-07; 2.7e-11 | agrees |
 | `rc` | 2.7; 2.7 | 0; 0; 6.66e-10 | 1.3e-15; 1.3e-15; 1.3e-15 | agrees |
 | `rlc` | 24.6; 24.6 | 1.08e-13; 2.78e-11; 1.05e-07 | 2.1e-14; 2.1e-14; 2.1e-14 | agrees |
 | `ladder_20` | 1.74; 1.74 | 0; 0; 6.22e-09 | 2.0e-14; 2.0e-14; 2.0e-14 | agrees |
@@ -395,6 +397,7 @@ What a smaller error costs: worst in mV; rms in mV; points; Newton iterations ag
 | `mesh_16` | 5.866; 1.64; 120; x1.00 | 5.871; 1.65; 120; x1.13 | 0.4855; 0.0857; 418; x3.01 | quarter_step, x3.01 | - |
 | `mesh_16_stiff` | 5.864; 1.64; 120; x1.00 | 5.869; 1.65; 120; x1.14 | 0.4911; 0.0857; 418; x3.03 | quarter_step, x3.03 | - |
 | `mesh_100` | 3.46; 0.997; 120; x1.00 | 3.443; 0.985; 120; x1.18 | 0.1778; 0.0535; 418; x3.14 | quarter_step, x3.14 | - |
+| `mesh_600` | 3.439; 1.02; 120; x1.00 | 3.442; 1.01; 120; x1.15 | 0.1772; 0.0552; 418; x3.11 | quarter_step, x3.11 | x0.14; factors x0.46 |
 | `rc` | 2.699; 0.808; 120; x1.00 | 2.699; 0.808; 120; x1.00 | 0.3458; 0.0927; 418; x3.50 | neither | - |
 | `rlc` | 24.57; 12.3; 125; x1.00 | 19.58; 10; 140; x1.28 | 1.649; 0.818; 419; x3.35 | quarter_step, x3.35 | - |
 | `ladder_20` | 1.742; 0.313; 120; x1.00 | 1.742; 0.313; 120; x1.00 | 0.508; 0.0335; 418; x3.50 | neither | - |

@@ -196,7 +196,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Improve or reopen.** As [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): blocks from the DC graph, sweeps against window length on `logic_100`, `ring_100`, `sram_100`. Rings and SRAM columns are where it should fail; that tells how to choose blocks.
 - **Evidence.** measured, toy of four unknowns; the rest argued. [A11 1. Waveform](../sources/collection/analyses/11-relaxation-and-event-driven.md#1-waveform-relaxation-wr); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [round 1 D. Considered](../sources/lead/RESEARCH-challengers.md#d-considered-and-rejected); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice).
 
-### cA11-ITA Iterated timing analysis: OPEN
+### cA11-ITA Iterated timing analysis: DISCARDED (its window form was built, and loses to candidate A)
+
+**2026-12-22, campaign, both paths.** It is ci-relax with a window of one step. The window form was built with real BSIM4 and timed, and candidate A (skipping, a held factor, the solver chosen) beats it on every large circuit. What a step at a time could add, stopping early where a gate is quiet, is ce-budget's skipping, which is taken. On a card one step at a time loses 5 times (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Block Gauss-Seidel with Newton to convergence at every time step.
 - **Reasoning.** Named by the collection only. The same limits by coupling as waveform relaxation, but no window, so the chain of steps stays.

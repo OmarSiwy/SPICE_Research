@@ -26,6 +26,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
+//! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
 //! - `pub fn preview(gpa: Allocator, arena: Allocator, io: std.Io, session: Session) Error!Preview`
@@ -36,6 +37,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
+const device = @import("device");
 const solver = @import("solver");
 const assembly = @import("assembly");
 const output = @import("output");
@@ -43,6 +45,7 @@ const registry = @import("registry");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const sched = @import("sched");
+const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
@@ -110,6 +113,9 @@ pub const Report = struct {
     plans: []?plan.Plan,
     /// Why each query's batch did not run, or null.
     refusals: []?Refusal,
+    /// The noise sources of the devices that each noise query leaves out:
+    /// not empty, its densities are too small wherever those matter (NO1).
+    omitted_noise: []const []const device.Omission,
     /// The instances of each device kind and so the path that evaluated them.
     evaluations: Evaluations,
 };
@@ -300,6 +306,11 @@ const Spine = struct {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
+                // A derivative by a parameter that cannot move is refused by name.
+                if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
+                    const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
+                    if (fault) |found| return .{ .parameter = found };
+                };
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
@@ -399,6 +410,21 @@ const Spine = struct {
         }
     }
 };
+
+/// Per query of `session`, the noise sources of its circuit's devices that it
+/// leaves out: none for an analysis that reads no noise. `run` reports them,
+/// and a front end can ask before it runs. Lives in `arena`.
+pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
+    const lists = try arena.alloc([]const device.Omission, session.queries.len);
+    for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        // What an analysis that reads noise carries, it declares.
+        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions))
+            try device.omittedNoise(arena, session.circuit, analyses.Module(tag).carried_noise)
+        else
+            &.{},
+    };
+    return lists;
+}
 
 /// The analysis tag of the analysis file named `name`, for `core.Query.analysis`.
 pub fn tagOf(comptime name: []const u8) u16 {
@@ -524,6 +550,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
         .refusals = try arena.alloc(?Refusal, query_count),
+        .omitted_noise = try omittedNoise(arena, session),
         .evaluations = .of(session.circuit),
     };
     for (rows, 0..) |row, query| {
