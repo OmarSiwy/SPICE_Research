@@ -1,0 +1,11 @@
+.{
+    .name = .thin_crew,
+    .version = "0.0.0",
+    .fingerprint = 0x76d69dd1e8ec1353,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // The core of this worktree, built as its own build.zig builds it.
+        .core = .{ .path = "../.." },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "crew.zig" },
+}
