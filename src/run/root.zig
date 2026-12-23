@@ -188,6 +188,7 @@ const Spine = struct {
     out_of_memory: bool = false,
 
     fn deinit(spine: *Spine, gpa: Allocator) void {
+        core.lab.print();
         if (spine.topology) |*topology| topology.deinit(gpa);
         for (spine.solo) |*solo| solo.deinit(gpa);
         for (spine.waveforms) |*row| {

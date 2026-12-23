@@ -245,7 +245,9 @@ const Pass = struct {
     fn linearizeBlock(pass: *const Pass, comptime reads: Reads, index: u32, worker: u32) void {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
+        const g_ = core.lab.now();
         pass.gather(&task, at, .set);
+        core.lab.add(.gather, g_);
         const count = task.linearize(reads, at.from, at.end, worker);
         const lanes = pass.stage.lane_count;
         const found = pass.kept.found[index * lanes ..][0..lanes];
@@ -310,9 +312,15 @@ const Task = struct {
     fn linearize(task: *const Task, comptime reads: Reads, from: usize, end: usize, worker: u32) u32 {
         const awake = task.kept.awake[block_len * worker ..][0..block_len];
         const points = task.kept.points[block_len * worker ..][0..block_len];
+        const t_ = core.lab.now();
         const found = switch (task.width) {
             inline else => |width| task.testAt(comptime width.lanes(), from, end, awake),
         };
+        core.lab.add(.test_, t_);
+        core.lab.ranges += 1;
+        core.lab.tested += end - from;
+        core.lab.woken += found;
+        core.lab.empty += @intFromBool(found == 0);
         var first: usize = 0;
         while (first < found) : (first += pack) {
             // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
@@ -321,15 +329,25 @@ const Task = struct {
             const padded = std.mem.alignForward(usize, count, task.width.lanes());
             @memcpy(elements[0..count], awake[first..][0..count]);
             @memset(elements[count..padded], elements[count - 1]);
+            core.lab.lanes += padded;
+            core.lab.packs += 1;
             task.evaluate(reads, elements[0..padded], points[first..][0..count], worker);
         }
+        const c_ = core.lab.now();
         task.carry(from, end, .all);
+        core.lab.add(.carry, c_);
         if (reads == .blocks) {
             // The partials were read a moment ago.
+            const b_ = core.lab.now();
             if (task.reforms) blocks.formRange(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
+            core.lab.add(.blocks, b_);
+            const r_ = core.lab.now();
+            defer core.lab.add(.rows, r_);
             blocks.formRows(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
         }
+        const p_ = core.lab.now();
         task.place(awake[0..found], points[0..found]);
+        core.lab.add(.place, p_);
         return found;
     }
 
@@ -428,14 +446,22 @@ const Task = struct {
         for (pointers, 0..) |*pointer, column| pointer.* = scratch[column * pack ..].ptr;
 
         // The iterate, the previous point and the instance fields, copied together.
+        const k_ = core.lab.now();
         for (0..rows) |at| {
             take(pointers[at], task.unknown(stage.unknowns, at), elements);
             take(pointers[rows + at], task.unknown(stage.limited, at), elements);
         }
         for (0..record.field_count) |field| take(pointers[2 * rows + field], stage.field(task.offsets, @intCast(field)), elements);
         const width: u32 = task.width.lanes();
+        core.lab.add(.take, k_);
+        const l_ = core.lab.now();
         entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[rows..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });
+        core.lab.add(.limit, l_);
+        const e_ = core.lab.now();
         entries.linearize(&.{ .inputs = @ptrCast(pointers[rows..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });
+        core.lab.add(.kernel, e_);
+        const m_ = core.lab.now();
+        defer core.lab.add(.keep, m_);
         for (0..rows) |at| for (points, pointers[rows + at]) |*point, volts| {
             point[at] = volts;
         };
