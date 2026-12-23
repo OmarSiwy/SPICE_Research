@@ -4787,8 +4787,8 @@ difference over the greatest value:
 *MOS3 is compared in its linear region:* in saturation ngspice's own slope by
 the gate is 4.4% under the difference of its own currents (`mos3load.c` holds
 `vdsat` still in it), in its AC as in its noise. The file has the slope of the current.
-*A floating body needs `pivtol` lowered:* it conducts some 1e-16 S, which the
-core's factor calls singular and ngspice's takes (request 53).
+*A floating body needed `pivtol` lowered* until K26: it conducts some 1e-16 S, which the
+core's factor called singular and ngspice's takes (request 53).
 *The instructions: missed at first, held since VerA leaves noise out.* VerA wrote
 a model's densities into the function every evaluation runs, and what the
 optimiser did not drop stayed: a quarter more code in BSIM3's linearisation,
@@ -4900,7 +4900,7 @@ file of registered item 3.
 matrices were in farads and `pivtol` is in siemens; they are divided by the
 step now.
 
-**K26. A pivot under `pivtol` that carries digits is taken, and named.** (Line written before it was built.)
+**K26. A pivot under `pivtol` that carries digits is taken, and named.** (In; the line was written before it was built.)
 A floating-body SOI transistor's body conducts some 1e-16 S and `pivtol` is
 1e-13 (request 53). ngspice takes the largest entry left and warns; so it also
 "solves" a floating node, by rounding. Here size does not decide, digits do.
@@ -4926,3 +4926,30 @@ ngspice within 0.1%, and the operating point's own residual under `abstol` and
 `reltol` of its currents. (5) The sparse, dense, thin, torn and held members give
 the same verdict and, within Newton's tolerances, the same answer. One miss and it
 is not in.
+*Result, 23 December 2026: the line holds.* (1) All 15 decks of the audit have the
+same bytes, and the replays and solves of a reused factor are instruction for
+instruction what they were (`objdump`; one field that all lanes share moved, the
+lane count). (2) 180 islands of 1,024 nodes: refused where `pivtol` refuses them
+and nowhere else, 115 of them; the rest passed `pivtol` before too, by rounding at
+large conductances. Through the spine a floating node, an island behind capacitors
+and a loop of sources have no operating point still, from 1e-3 to 1e13 ohm.
+Two current sources in series are a row of zeros, held as such: the core has no
+current source to build them from. `gmin` 0 is no option the core takes.
+(3) and (4): `tests/soi_body.zig`, operating point, response and transient within
+0.1% of ngspice 45.2, and every row balances to a millionth of its own currents.
+(5) Behind a supply mesh the torn solver, the thin factor and the dense one agree
+with the sparse. *The held factor differs in how it says no:* a circuit with such a body
+gets none at all, the pin is refused by name, for the body stands on nothing but
+its transistor. On a matrix it does take it solves as the exact factor does,
+which takes the small pivot (`held/tests.zig`).
+Both ways red first: without the test of digits the islands pass, without the rule
+the body has no operating point.
+*What it is.* `strained.zig` and `digits.zig`; `own.zig` is code that stood in
+`sparse_lu/root.zig`. `Report.small_pivots` names the unknown per query.
+A factor that `pivtol` refuses costs a second one and a solve before it is refused.
+*Time* (Ryzen 9 3950X, one core, pairs, against the branch it stands on): 12 decks 0.90 to
+1.007. `tran_chain_10k` reads 1.014 to 1.022 in three runs of pairs and 0.98 in four plain
+runs beside each other; no factor of it is refused, and its instructions are the same to 1 in
+80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
+the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
+which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
