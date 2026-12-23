@@ -4359,6 +4359,8 @@ The planner counts the transistors that replay takes by asking replay
 of its own is evaluated whole. Recording for transient noise is not in the list:
 no analysis of the core asks for it yet. Steps report the evaluations of
 their own lane; a batch of several used to report all of them on each.
+It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
+because under it the accuracy of the published point was the worry.
 
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
