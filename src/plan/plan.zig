@@ -223,7 +223,8 @@ pub const Reason = enum(u8) {
     measured_row,
     /// No row measures it; the build's default stands.
     unmeasured_default,
-    /// No machine-file row covers the choice; the run tries it by the clock, on its own regions (`exec.trial`).
+    /// No machine-file row covers the choice, and the run had more than one worker: it tried
+    /// them by the clock, region by region (`exec.trial`). Said by the run, never by `place`.
     tried_in_run,
     /// The binding model has no row of its own in the machine file: its price is a fallback, its width the build's default.
     model_has_no_row,

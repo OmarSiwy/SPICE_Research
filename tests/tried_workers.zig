@@ -73,6 +73,10 @@ test "whatever the trial of workers chooses, a transient's bytes, steps and iter
         const want = try session(arena.allocator(), testing.io, &circuit, alone, 3);
         try testing.expectEqual(0, want.workers[0].trials);
         try testing.expectEqual(plan.Reason.pinned, want.plans[0].?.reasonOf(.threads));
+        // A pool of one has nothing to try, and its plan does not say that it did.
+        const single = try session(arena.allocator(), testing.io, &circuit, pins, 1);
+        try testing.expectEqual(0, single.workers[0].trials);
+        try testing.expectEqual(plan.Reason.unmeasured_default, single.plans[0].?.reasonOf(.threads));
         var one: exec.trial.Regions = @splat(false);
         var all: exec.trial.Regions = @splat(false);
         for (0..9) |seed| {

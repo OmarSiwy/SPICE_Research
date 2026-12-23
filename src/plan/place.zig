@@ -284,7 +284,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const thread_choice: Choice(u32) = if (overrides.threads) |pin|
         .{ .value = pin, .reason = .pinned }
     else
-        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else if (problem.family == .transient) .tried_in_run else .unmeasured_default };
+        .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
     set(&located, .threads, thread_choice);
     const threads = located.values.threads;
 
@@ -695,7 +695,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .factor_buy_after = 0,
     }, plan.where);
     try std.testing.expectEqual(Reason.no_card, plan.reasonOf(.evaluate));
-    try std.testing.expectEqual(Reason.tried_in_run, plan.reasonOf(.threads));
+    try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
     // Nothing but the diodes has a price, and the plan says that it is a default.
     for (std.enums.values(probe.Region), plan.estimate_nanoseconds) |region, priced| try std.testing.expectEqual(region == .evaluate, priced != null);

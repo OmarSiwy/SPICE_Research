@@ -303,10 +303,14 @@ const Spine = struct {
                 };
                 const placing = plan.place(spine.session.machine, &problem, spine.session.contract, overrides);
                 probe.end(planned, spine.io, spine.ledger, worker, first, .plan, view.lanes.len);
-                const placed = placing catch |cause| {
+                var placed = placing catch |cause| {
                     const field = plan.refusal(spine.session.machine, &problem, spine.session.contract, overrides).?.field;
                     return .{ .pin = .{ .field = field, .cause = cause } };
                 };
+                // A count nobody measured is tried by the batch that has the pool, where there is more than one worker to
+                // try and the steps are run one at a time.
+                const tries_workers = @hasField(Context, "tries_workers") and placed.reasonOf(.threads) == .unmeasured_default and placed.where.window == 1 and whole_pool != null and whole_pool.?.workerCount() > 1;
+                if (tries_workers) placed.reasons[@backingInt(plan.Field.threads)] = .tried_in_run;
                 for (view.lanes) |lane| spine.plans[lane.index()] = placed;
                 if (spine.planning) |planning| planning.record(view.lanes, spine.row_queries, placed, problem, overrides) catch return .out_of_memory;
                 const widths = spine.gpa.alloc(exec.Width, models.len) catch return .out_of_memory;
@@ -371,8 +375,7 @@ const Spine = struct {
                     inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
-                // Only the batch that has the pool tries what each region of its step is worth.
-                if (@hasField(@TypeOf(context), "tries_workers")) context.tries_workers = whole_pool != null and placed.reasonOf(.threads) == .tried_in_run;
+                if (@hasField(@TypeOf(context), "tries_workers")) context.tries_workers = tries_workers;
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one
