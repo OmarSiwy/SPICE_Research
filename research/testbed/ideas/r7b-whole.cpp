@@ -163,6 +163,9 @@ struct Whole {
     double low = 0, high = 0;
     int ghost, bend, say;
     long inner = 0, stuck = 0;
+    size_t from = 0;                                            // the first step that is not final; all before it are left alone
+    std::deque<Point> solved;                                   // the points of the last solve, newest first
+    std::deque<Point> behind;                                   // the final points a solve starts from, newest first
     size_t upto = 0;                                            // steps corrected this round: those before this one
 
     void like(Run& twin) const {
@@ -351,6 +354,8 @@ struct Whole {
             while (i + 1 < ends.size() && ends[i] - time < 1e-3 * steps[i].h) i++;
             return std::min(i, ends.size() - 1);
         };
+        const Bound none;
+        for (size_t k = 0; k < from; k++) { x.push_back(steps[k].x); bounds.push_back(none); }
         std::vector<Linear> base;
         size_t base_of = SIZE_MAX;
         t.hooks.propose.replace(idea, [&](Run& r, Clock& c) {
@@ -365,11 +370,11 @@ struct Whole {
             return true;
         });
         t.hooks.predict.replace(idea, [&](Run& r, Lane& lane, const Past&) {
-            lane.x = steps[lane.id].x;
+            lane.x = steps[from + lane.id].x;
             for (size_t i = 0; i < lane.device.size(); i++) volts_of(r.circuit, lane.x, i, lane.device[i].point);
         });
         t.hooks.evaluate.replace(idea, [&](Run& r, Lane& lane) {
-            const size_t at = lane.id;
+            const size_t at = from + lane.id;
             const std::vector<DeviceState>& real = steps[at].device;
             if (!bend) {
                 for (size_t i = 0; i < real.size(); i++) { lane.device[i].model = real[i].model; volts_of(r.circuit, lane.x, i, lane.device[i].point); }
@@ -407,13 +412,19 @@ struct Whole {
                 if (++*calls == 1) inside(r, dx); else dx.assign(r.window.size(), Vec(r.circuit.unknowns, 0));
             }; });
         }
+        if (from > 0) t.hooks.transient.replace(idea, [&](Run& r) {
+            r.hooks.transient.call = nullptr;
+            r.history = behind;
+            r.clock.time = behind.front().time;
+            r.clock.first = false;
+            whole_circuit_loop(r);
+        });
         t.prepare();
         run_transient(t, start);
+        solved = std::move(t.history);
         if (krylov) {
             run.count.notes["applications"] += t.count.notes["applications"];
-            size_t final = 0;
-            while (final < upto && steps[final].met) final++;
-            run.count.notes["step_applications"] += t.count.notes["applications"] * (upto - final);
+            run.count.notes["step_applications"] += t.count.notes["applications"] * (upto - from);
             for (const char* name : {"blocks", "largest_block", "rail_unknowns", "given_up"}) if (t.count.notes.count(name)) run.count.notes[name] = t.count.notes[name];
             if (say) std::fprintf(stderr, "  %g applications\n", t.count.notes["applications"]);
         }
@@ -430,6 +441,7 @@ struct Whole {
         std::vector<Point> guess;
         for (const Moment& m : steps) { Point p; p.time = m.time; p.h = m.h; p.x = m.x; guess.push_back(p); }
         const double near = run.option("near", 30);
+        size_t upto_solved = 0;
         const size_t wide = run.option("wide", 0);
         const bool carry = run.option("carry", 1) && wide > 0;
         if (carry) for (Moment& m : steps) m.guess = m.x;
@@ -437,6 +449,11 @@ struct Whole {
             if (round > run.option("most", wide ? 4000 : 60)) refuse("r7b-whole: no end after 40 rounds");
             const size_t final = std::find_if(steps.begin(), steps.end(), [](const Moment& m) { return !m.met; }) - steps.begin();
             const size_t before = upto;
+            if (final > from && !bend && run.option("krylov", 0)) {                           // newly final: the solve before ends at step upto - 1
+                const size_t skip = upto_solved - final;
+                behind.assign(solved.begin() + skip, solved.begin() + std::min(solved.size(), skip + 8));
+                from = final;
+            }
             upto = wide > 0 ? std::min(steps.size(), final + wide) : steps.size();
             if (carry && before > 0 && before < upto) {
                 Vec move = steps[before - 1].x;
@@ -491,6 +508,7 @@ struct Whole {
             }
             run.count.notes["cuts"] += cut;
             steps = std::move(next);
+            upto_solved = upto;
             upto += cut;
             if (!open && !cut) break;
         }
