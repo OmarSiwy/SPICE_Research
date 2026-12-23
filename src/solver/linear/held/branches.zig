@@ -51,7 +51,6 @@ pub fn branches(gpa: Allocator, pattern: Pattern, voltage: []const bool, conduct
             const back: [2]f64 = if (mirrored) .{ conductance[cursor.*], capacitance[cursor.*] } else .{ 0, 0 };
             const branch = branchOf(.{ -conductance[slot], -back[0] }, .{ -capacitance[slot], -back[1] }, weight);
             diagonal[row] += branch;
-            if (!mirrored) diagonal[column] += branch;
             const entry = if (entry_of) |entries| entries[slot] else slot;
             if (entry < out.len) out[entry] = -branch;
         }
