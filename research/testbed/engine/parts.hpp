@@ -41,7 +41,7 @@ struct Parts {
     int depth() const { int d = 1; while ((1 << (d - 1)) < count) d++; return d; }
 
     // How long the sweeps' longest path is on a core a part, and all of their work, in entries, for a factor `l` cut like this.
-    struct Path { double longest = 0, all = 0; };
+    struct Path { double longest = 0, all = 0; size_t entries = 0; };
 
     // `l` is a factor in the order `order` (step -> unknown), `extra` the work of a row outside the sweeps, in entries. `wanted`:
     // a power of two. Gives the tree and rewrites `order`: part by part, then the nodes above, each after its branches.
@@ -73,7 +73,7 @@ struct Parts {
             node[v].to = now.size();
             if (node[v].child[0] >= 0) path[v] += std::max(path[node[v].child[0]], path[node[v].child[1]]);
         }
-        found.longest = path.back();
+        found.longest = path.back(); found.entries = l.row.size();
         order = now;
         spans.assign(count, {});
         owner.assign(n, 0);

@@ -12,8 +12,8 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, turned=4 (0: no node of the tree by its inverse; engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
-//          order=auto (of minimum degree and the core's nested dissection the one whose sweeps have the shorter longest path; amd, nd);
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries; amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
 //          More threads than parts only evaluate. The bits depend on it,
 //          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
@@ -181,7 +181,7 @@ struct Program {
     template <class F> void my_nodes(int t, F&& f) const { mine(t, [&](int u) { linear.rows_of(u, f); if (u == shares.units - 1) f(U, N); }); }
     template <class F> void my_unknowns(int t, F&& f) const { linear.my_rows(t, f); }
 
-    static constexpr double thin_most = 200;    // products of the exact factor for an unknown
+    static constexpr double thin_most = 30;     // products of the exact factor for an unknown; over that lanes and tiles are sooner
 
     static int parts_wanted(Run& r) {           // by the circuit alone, so that the bits do not depend on the threads
         const int given = r.option("parts", 0), wanted = given > 0 ? given : std::min(16, r.circuit.unknowns / 200);
@@ -197,7 +197,7 @@ struct Program {
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
         rule.length = r.end;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0); linear.factor.turned_most = r.option("turned", 4);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
         lay_out(first, a);
@@ -277,7 +277,7 @@ struct Program {
             Parts other;
             if (dissect(U, (const unsigned*)given.start.data(), (const unsigned*)given.column.data(), by.data())) {
                 Ints order_(by.begin(), by.end());
-                if (cut(order_, other, other_path) && (wish == "nd" || other_path.longest < .85 * path.longest)) { parts = other; order = order_; path = other_path; run.count.notes["dissected"] = 1; }
+                if (cut(order_, other, other_path) && (wish == "nd" || (other_path.longest < .8 * path.longest && other_path.entries < 1.05 * path.entries))) { parts = other; order = order_; path = other_path; run.count.notes["dissected"] = 1; }
             }
         }
         run.count.notes["path"] = path.longest / std::max(1., path.all);
@@ -990,7 +990,7 @@ IDEA(program, "a-timed") {
         notes["held_factor_s"] = program.held_factor_s;
         notes["parts"] = program.parts.count;
         notes["top_rows"] = program.parts.node.back().to - program.parts.node.back().from;
-        { size_t l = 0, turned = 0, inside = 0; for (const auto& p : program.linear.factor.piece) { l += p.row.size(); if (p.turned) { turned++; inside += p.in_row.size(); } } notes["held_entries"] = l; notes["turned"] = turned; notes["turned_entries"] = inside; }
+        { size_t l = 0; for (const auto& p : program.linear.factor.piece) l += p.row.size(); notes["held_entries"] = l; }
         const char* inside[5] = {"in_start", "in_sweeps", "in_products", "in_orthogonal", "in_tests"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};

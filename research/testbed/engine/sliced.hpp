@@ -49,25 +49,26 @@ struct Sliced {
     struct Slice { int first, rows, length, at; };      // its rows in `row`, its entries in `value` (length x rows)
     struct Side {
         std::vector<Slice> slices;
-        Ints row, from, other;                  // where a row goes and where it starts from; what it reads
+        Ints row, other;
         std::vector<float> value;
         int levels = 0;
-        // Row k: w[to[k]] = w[of[k]] - the sum of values[p] w[index[p]] for p from start[k] to start[k + 1]; every row after those that
-        // make what it reads. What nobody here makes is ready before they begin. Rows that wait for each other are on
-        // different levels. The rows left of a level, under sixteen, run alone or by eight and four: filling a slice up with
-        // rows of zeros is slower, and so is a vector laid out level by level (campaign/matrix/sweeps.cpp). Everything is counted first
-        // and written once: this is done for every factor. A row's sum does not depend on the slice it is in: the same order, the same
-        // fused steps; a row of `long_row` entries and more is always summed alone. w has `places` places; `zero` holds zero.
-        void build(int places, int zero, const Ints& to, const Ints& of, const int* start, const int* index, const float* values) {
+        // Rows `rows` (ascending): row rows[k] reads the entries start[k] .. start[k + 1]. What they read of other rows is ready before
+        // they begin. Rows that wait for each other are on different levels. The rows left of a level, under sixteen, run
+        // alone or by eight and four: filling a slice up with rows of zeros is slower, and so is a vector laid out level by level
+        // (campaign/matrix/sweeps.cpp). Everything is counted first and written once: this is done for every factor.
+        // A row's sum does not depend on the slice it is in: the same order, the same fused steps; a row of `long_row` entries and more
+        // is always summed alone.
+        void build(int n, const Ints& rows, const int* start, const int* index, const float* values, bool backwards) {
             static thread_local Ints level, order, first, by_length, count;
-            const int m = to.size();
-            if ((int)level.size() < places) level.assign(places, -1);       // -1 between two calls
+            const int m = rows.size(), zero = n;
+            if ((int)level.size() < n) level.assign(n, -1);     // -1 between two calls
             levels = 0;
             int longest = 0;
-            for (int k = 0; k < m; k++) {
-                int above = of[k] == to[k] ? -1 : level[of[k]];
-                for (int p = start[k]; p < start[k + 1]; p++) above = std::max(above, level[index[p]]);      // what is not made here stays at -1
-                level[to[k]] = above + 1;
+            for (int q = 0; q < m; q++) {
+                const int k = backwards ? m - 1 - q : q;
+                int above = -1;
+                for (int p = start[k]; p < start[k + 1]; p++) above = std::max(above, level[index[p]]);      // other rows stay at -1
+                level[rows[k]] = above + 1;
                 levels = std::max(levels, above + 2);
                 longest = std::max(longest, start[k + 1] - start[k]);
             }
@@ -78,33 +79,33 @@ struct Sliced {
             by_length.resize(m); order.resize(m);
             for (int k = 0; k < m; k++) by_length[count[longest - (start[k + 1] - start[k])]++] = k;
             first.assign(levels + 1, 0);
-            for (int k = 0; k < m; k++) first[level[to[k]] + 1]++;
+            for (int k = 0; k < m; k++) first[level[rows[k]] + 1]++;
             for (int k = 0; k < levels; k++) first[k + 1] += first[k];
-            for (int k : by_length) order[first[level[to[k]]]++] = k;         // first[l]: the end of level l from here on
+            for (int k : by_length) order[first[level[rows[k]]]++] = k;         // first[l]: the end of level l from here on
             slices.clear();
-            size_t rows_all = 0, room = 0;
+            size_t rows_all = 0, places = 0;
             for (int k = 0, l = 0; k < m;) {
                 while (first[l] <= k) l++;
                 const int length = start[order[k] + 1] - start[order[k]], left = first[l] - k, here = length >= long_row ? 1 : left >= 16 ? 16 : left >= 8 ? 8 : left >= 4 ? 4 : 1;
-                slices.push_back({(int)rows_all, here, length, (int)room});
-                rows_all += here; room += (size_t)here * length;
+                slices.push_back({(int)rows_all, here, length, (int)places});
+                rows_all += here; places += (size_t)here * length;
                 k += here;
             }
-            row.resize(rows_all); from.resize(rows_all); other.assign(room, zero); value.assign(room, 0);
+            row.resize(rows_all); other.assign(places, zero); value.assign(places, 0);
             for (const Slice& s : slices) for (int c = 0; c < s.rows; c++) {
-                const int k = order[s.first + c], begin = start[k], length = start[k + 1] - begin;
-                row[s.first + c] = to[k]; from[s.first + c] = of[k];
+                const int k = order[s.first + c], from = start[k], length = start[k + 1] - from;
+                row[s.first + c] = rows[k];
                 int* o = other.data() + s.at + c;
                 float* v = value.data() + s.at + c;
-                for (int e = 0; e < length; e++) { o[e * s.rows] = index[begin + e]; v[e * s.rows] = values[begin + e]; }
+                for (int e = 0; e < length; e++) { o[e * s.rows] = index[from + e]; v[e * s.rows] = values[from + e]; }
             }
-            for (int r : to) level[r] = -1;
+            for (int r : rows) level[r] = -1;
         }
         void run_one(double* w) const {                     // the same in f64, row by row
-            for (const Slice& s : slices) for (int l = 0; l < s.rows; l++) { double sum = w[from[s.first + l]]; for (int e = 0; e < s.length; e++) sum -= value[s.at + e * s.rows + l] * w[other[s.at + e * s.rows + l]]; w[row[s.first + l]] = sum; }
+            for (const Slice& s : slices) for (int l = 0; l < s.rows; l++) { double sum = w[row[s.first + l]]; for (int e = 0; e < s.length; e++) sum -= value[s.at + e * s.rows + l] * w[other[s.at + e * s.rows + l]]; w[row[s.first + l]] = sum; }
         }
-        template <class Lanes> static void take(const float* v, const int* o, const int* f, const int* r, int length, int lanes, float* w) {
-            Lanes all = Lanes::gather(w, f);
+        template <class Lanes> static void take(const float* v, const int* o, const int* r, int length, int lanes, float* w) {
+            Lanes all = Lanes::gather(w, r);
             for (int e = 0; e < length; e++, v += lanes, o += lanes) all.less(v, Lanes::gather(w, o));
             float sum[S];
             all.store(sum);
@@ -112,14 +113,14 @@ struct Sliced {
         }
         void run(float* w) const {
             for (const Slice& s : slices) {
+                if (s.length == 0) continue;
                 const float* v = value.data() + s.at;
-                const int *o = other.data() + s.at, *r = &row[s.first], *f = &from[s.first];
-                if (s.length == 0) { for (int l = 0; l < s.rows; l++) w[r[l]] = w[f[l]]; continue; }
-                if (s.rows == 16) take<Sixteen>(v, o, f, r, s.length, 16, w);
-                else if (s.rows == 8) take<Eights>(v, o, f, r, s.length, 8, w);
-                else if (s.rows == 4) take<Fours>(v, o, f, r, s.length, 4, w);
+                const int *o = other.data() + s.at, *r = &row[s.first];
+                if (s.rows == 16) take<Sixteen>(v, o, r, s.length, 16, w);
+                else if (s.rows == 8) take<Eights>(v, o, r, s.length, 8, w);
+                else if (s.rows == 4) take<Fours>(v, o, r, s.length, 4, w);
                 else {
-                    float sum = w[f[0]];
+                    float sum = w[r[0]];
                     int e = 0;
                     if (s.length >= long_row) {
                         __m256 part = _mm256_setzero_ps();
@@ -151,13 +152,10 @@ struct Sliced {
         const int parts = from.size() - 1;
         down.assign(parts, {}); up.assign(parts, {});
         for (int k = 0; k < parts; k++) {
-            const int m = from[k + 1] - from[k];
-            Ints rows(m), back(m), begin{0}, ends;
-            std::vector<float> of;
+            Ints rows(from[k + 1] - from[k]);
             std::iota(rows.begin(), rows.end(), from[k]);
-            down[k].build(n + 1, n, rows, rows, by_row.data() + from[k], index.data(), values.data());
-            for (int q = 0; q < m; q++) { const int j = back[q] = from[k + 1] - 1 - q; ends.insert(ends.end(), row.begin() + start[j], row.begin() + start[j + 1]); of.insert(of.end(), value.begin() + start[j], value.begin() + start[j + 1]); begin.push_back(ends.size()); }
-            up[k].build(n + 1, n, back, back, begin.data(), ends.data(), of.data());
+            down[k].build(n, rows, by_row.data() + from[k], index.data(), values.data(), false);
+            up[k].build(n, rows, start.data() + from[k], row.data(), value.data(), true);
         }
     }
 };

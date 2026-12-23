@@ -15,11 +15,7 @@
 // nodes above the updates of all that is under them. Left-looking, as SparseFactor. `values` holds the entries of `rows`.
 struct PartFactor {
     // Columns of the node, its rows ascending. What is owed: a column for every row of the nodes above, nearest node first.
-    // For a node over two branches, whose rows are few and wait for each other in a long chain: the inverse of its own part of L
-    // less the unit diagonal, by columns, if thinning at the same cut leaves at most `turned_most` times the entries. Its rows
-    // then wait for nothing but that part's other factor.
-    struct Piece { Ints start, row; std::vector<float> value; Ints owed_start, owed_row; Vec owed, owed_diagonal; bool good = true, turned = false; Ints in_start, in_row; std::vector<float> in_value; };
-    double turned_most = 4;
+    struct Piece { Ints start, row; std::vector<float> value; Ints owed_start, owed_row; Vec owed, owed_diagonal; bool good = true; };
     std::vector<Piece> piece;               // by node
     std::vector<float> inverse;
     void begin(const Parts& parts) { piece.resize(parts.node.size()); inverse.resize(parts.n); }
@@ -77,8 +73,6 @@ struct PartFactor {
             me.start.push_back(me.row.size());
             if (begun < me.row.size()) { at[j] = begun; next[j] = first[me.row[begun]]; first[me.row[begun]] = j; }
         }
-        me.turned = false;
-        if (of.child[0] >= 0 && turned_most > 0) turn(me, lo, hi, cut);
         int place = hi - lo;
         for (int up = of.parent; up >= 0; up = parts.node[up].parent) for (int j = parts.node[up].from; j < parts.node[up].to; j++, place++) {
             touched.clear(); stamp++;
@@ -89,44 +83,26 @@ struct PartFactor {
             me.owed_start.push_back(me.owed_row.size());
         }
     }
-    void turn(Piece& me, int lo, int hi, double cut) const {
-        static thread_local Vec x;
-        const int m = hi - lo;
-        x.assign(m, 0);
-        size_t inside = 0;
-        for (int r : me.row) inside += r < hi;
-        me.in_start.assign(1, 0); me.in_row.clear(); me.in_value.clear();
-        for (int j = 0; j < m; j++) {                           // L x = e_j
-            x[j] = 1;
-            for (int k = j; k < m; k++) if (const double v = x[k]; v != 0) {
-                if (k > j && std::fabs(v) >= cut) { me.in_row.push_back(lo + k); me.in_value.push_back(float(v)); }
-                if (std::fabs(v) >= cut * .01) for (int p = me.start[k]; p < me.start[k + 1] && me.row[p] < hi; p++) x[me.row[p] - lo] -= v * me.value[p];
-                x[k] = 0;
-            }
-            me.in_start.push_back(me.in_row.size());
-            if (me.in_row.size() > turned_most * inside + 16) return;
-        }
-        me.turned = true;
-    }
-    static int second(int n) { return (n + 1 + Parts::line - 1) / Parts::line * Parts::line; }     // where the second places of the rows begin
-    static int places(int n) { return second(n) + n; }
-
     // The two sweeps over a set's rows in slices, once all nodes of the set and under it are made.
     void slices(const Parts& parts, const Shares::Set& set, int to_set, Sliced& to) const {
-        static thread_local Ints rows, place, by_row, by_place, index, next, into, of, start, read;
+        static thread_local Ints rows, place, by_row, index, next, start, row;
         static thread_local std::vector<float> values, value;
-        rows.clear();
+        rows.clear(); start.assign(1, 0); row.clear(); value.clear();
         if ((int)place.size() < parts.n) place.resize(parts.n);
-        for (int v : set.nodes) for (int j = parts.node[v].from; j < parts.node[v].to; j++) { place[j] = rows.size(); rows.push_back(j); }
-        const int m = rows.size(), n = parts.n, two = second(n);
+        for (int v : set.nodes) {
+            const Piece& p = piece[v];
+            const int base = row.size();
+            for (int j = parts.node[v].from; j < parts.node[v].to; j++) { place[j] = rows.size(); rows.push_back(j); start.push_back(base + p.start[j - parts.node[v].from + 1]); }
+            row.insert(row.end(), p.row.begin(), p.row.end()); value.insert(value.end(), p.value.begin(), p.value.end());
+        }
+        const int m = rows.size();
         const auto ours = [&](int r) { for (const Span& s : set.rows) if (r >= s.from && r < s.to) return true; return false; };
-        // Down, by rows: every column of a node of the set or under it, but a turned node's own.
+        // By rows: every column of a node of the set or under it.
         by_row.assign(m + 1, 0);
         const auto each = [&](auto&& f) {
             for (size_t v = 0; v < parts.node.size(); v++) if (parts.node[v].lo >= set.lo && parts.node[v].hi <= set.hi && (int)v <= set.nodes.back()) {
                 const Piece& p = piece[v];
-                const int skip = p.turned ? parts.node[v].to : 0;
-                for (int j = 0; j + 1 < (int)p.start.size(); j++) for (int q = p.start[j]; q < p.start[j + 1]; q++) if (p.row[q] >= skip && ours(p.row[q])) f(p.row[q], parts.node[v].from + j, p.value[q]);
+                for (int j = 0; j + 1 < (int)p.start.size(); j++) for (int q = p.start[j]; q < p.start[j + 1]; q++) if (ours(p.row[q])) f(p.row[q], parts.node[v].from + j, p.value[q]);
             }
         };
         each([&](int r, int, float) { by_row[place[r] + 1]++; });
@@ -134,42 +110,8 @@ struct PartFactor {
         index.resize(by_row[m]); values.resize(by_row[m]);
         next.assign(by_row.begin(), by_row.end() - 1);
         each([&](int r, int j, float v) { const int q = next[place[r]]++; index[q] = j; values[q] = v; });
-        into.clear(); of.clear(); start.assign(1, 0); read.clear(); value.clear();
-        const auto row = [&](int to_, int from_) { into.push_back(to_); of.push_back(from_); start.push_back(read.size()); };
-        for (int v : set.nodes) {
-            const Piece& p = piece[v];
-            const int lo = parts.node[v].from, hi = parts.node[v].to;
-            for (int j = lo; j < hi; j++) {
-                read.insert(read.end(), index.begin() + by_row[place[j]], index.begin() + by_row[place[j] + 1]);
-                value.insert(value.end(), values.begin() + by_row[place[j]], values.begin() + by_row[place[j] + 1]);
-                row(p.turned ? two + j : j, j);
-            }
-            if (!p.turned) continue;
-            by_place.assign(hi - lo + 1, 0);                    // the inverse by rows
-            for (int r : p.in_row) by_place[r - lo + 1]++;
-            for (int r = 0; r < hi - lo; r++) by_place[r + 1] += by_place[r];
-            const size_t base = read.size();
-            read.resize(base + p.in_row.size()); value.resize(read.size());
-            next.assign(by_place.begin(), by_place.end() - 1);
-            for (int j = 0; j < hi - lo; j++) for (int q = p.in_start[j]; q < p.in_start[j + 1]; q++) { const size_t at = base + next[p.in_row[q] - lo]++; read[at] = two + lo + j; value[at] = -p.in_value[q]; }
-            for (int j = lo; j < hi; j++) { into.push_back(j); of.push_back(two + j); start.push_back(base + by_place[j - lo + 1]); }
-        }
-        to.down[to_set].build(places(n), n, into, of, start.data(), read.data(), value.data());
-        // Up, by columns, the last first.
-        into.clear(); of.clear(); start.assign(1, 0); read.clear(); value.clear();
-        for (size_t k = set.nodes.size(); k-- > 0;) {
-            const int v = set.nodes[k], lo = parts.node[v].from, hi = parts.node[v].to;
-            const Piece& p = piece[v];
-            for (int j = hi - 1; j >= lo; j--) {
-                for (int q = p.start[j - lo]; q < p.start[j - lo + 1]; q++) if (!p.turned || p.row[q] >= hi) { read.push_back(p.row[q]); value.push_back(p.value[q]); }
-                row(p.turned ? two + j : j, j);
-            }
-            if (p.turned) for (int j = hi - 1; j >= lo; j--) {
-                for (int q = p.in_start[j - lo]; q < p.in_start[j - lo + 1]; q++) { read.push_back(two + p.in_row[q]); value.push_back(-p.in_value[q]); }
-                row(j, two + j);
-            }
-        }
-        to.up[to_set].build(places(n), n, into, of, start.data(), read.data(), value.data());
+        to.down[to_set].build(parts.n, rows, by_row.data(), index.data(), values.data(), false);
+        to.up[to_set].build(parts.n, rows, start.data(), row.data(), value.data(), true);
         for (int r : rows) to.inverse[r] = inverse[r];
     }
 };
@@ -260,7 +202,7 @@ struct HeldLinear {
         room(0);
         shelf.reserve(41);
     }
-    void room(int k) { if (k < most && zf[k].empty()) { zf[k].assign(PartFactor::places(n), 0); cf[k].assign(n + 1, 0); } }
+    void room(int k) { if (k < most && zf[k].empty()) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); } }
 
     // One thread: which factor serves steps of coefficient `a`. False: one has to be made.
     bool pick(double a) {
@@ -475,7 +417,7 @@ struct HeldLinear {
 
     // f32 did not do: the same in f64, one thread, every sum twice as long.
     void once_more(const Sliced& f, const double* values, const double* b, const double* test) {
-        Vec r(n), scale(n), z(PartFactor::places(n));
+        Vec r(n), scale(n), z(n);
         std::vector<Vec> Z, C;
         Vec coefficient;
         for (int i = 0; i < n; i++) { scale[i] = 1 / (std::fabs(values[diagonal[i]]) * test[i]); r[i] = b[i] * scale[i]; x[i] = 0; }

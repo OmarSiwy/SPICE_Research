@@ -3,6 +3,7 @@
 
     python3 threads.py <case>[,<case>] [--threads 1,2] [--before <program>] [--factor held|auto] [--parts 2,4,8,16,32] [--stock] [--same 1,2] [--with order=amd,...]
 
+--parts: u2 is this circuit's own number of parts on two cores.
 --with: options of this build alone, not of the one before.
 --same: the same number of cores for both: ngspice's plain build on one thread and its OpenMP build on each of these, all in
 the same turn, and at each number the faster of what ngspice has (its plain build too) over a-timed.
@@ -81,15 +82,17 @@ def main():
         if not a.parts:
             continue
         parts = {}
-        for t in ([0] if a.before else []) + teams:
-            parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1", *(more if t else []))["notes"]
+        for t in teams:
+            if a.before:
+                parts["before", t] = run(a.before, case, t, f"factor={a.factor}", "profile=1")["notes"]
+            parts["", t] = run(turns.PROGRAM, case, t, f"factor={a.factor}", "profile=1", *more)["notes"]
         names = ("test", "evaluate", "assemble", "held", "held_factor", "exact", "publish", "bound", "loop")
-        print("    ms by part   " + "".join(f"{x:>12s}" for x in names))
-        for t, n in parts.items():
-            print(f"    {'before' if t == 0 else str(t) + ' threads':12s} " + "".join(f"{n[x + '_s'] * 1e3:12.1f}" for x in names))
+        print("    ms by part       " + "".join(f"{x:>12s}" for x in names))
+        for (which, t), n in parts.items():
+            print(f"    {which + ' ' * bool(which) + str(t) + ' threads':16s} " + "".join(f"{n[x + '_s'] * 1e3:12.1f}" for x in names))
         print("    trace of 1 thread, ms: all the parts / the longest + one alone, meetings")
         for program, p in [(program, p) for p in a.parts.split(",") for program in ([a.before] if a.before else []) + [turns.PROGRAM]]:
-            r = run(program, case, 1, f"factor={a.factor}", f"parts={p}", "trace=1", *(more if program == turns.PROGRAM else []))
+            r = run(program, case, 1, f"factor={a.factor}", *([f"parts={p}", "trace=1"] if p[0] != "u" else [f"trace={p[1:]}"]), *(more if program == turns.PROGRAM else []))
             n = r["notes"]
             row = {x: [n[f"trace_{x}_{k}"] for k in ("parts", "path", "alone", "meetings")] for x in PHASES}
             whole = [sum(v[k] for v in row.values()) for k in range(4)]
