@@ -1026,23 +1026,11 @@ source name. All of them reach `noise`; `pnoise` folds the white ones (NO2).
 
 | Sources | Models |
 |---|---|
-| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `asmhemt`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `mvsg_cmc_5.0.0`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `vbic13_4t` |
-| white alone | `juncap200`, `mosvar`, `resistor` |
-| none | `b3soidd`, `b3soifd`, `bsim3`, `bsource`, `capacitor`, `cccs`, `ccvs`, `coupled_ltra`, `coupled_tlines`, `cswitch`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `lossy_tline`, `ltra`, `mesa`, `sparam_1`, `tline`, `txl`, `vccs`, `vccs_delay`, `vcvs`, `vcvs_delay`, `vcvs_laplace`, `vdmos`, `vsource`, `vswitch`, `wline_1` |
+| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `asmhemt`, `b3soidd`, `b3soifd`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim3`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `mvsg_cmc_5.0.0`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `resistor`, `vbic13_4t`, `vdmos` |
+| white alone | `cswitch`, `juncap200`, `mosvar`, `vswitch` |
+| none | `bsource`, `capacitor`, `cccs`, `ccvs`, `coupled_ltra`, `coupled_tlines`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `lossy_tline`, `ltra`, `mesa`, `sparam_1`, `tline`, `txl`, `vccs`, `vccs_delay`, `vcvs`, `vcvs_delay`, `vcvs_laplace`, `vsource`, `wline_1` |
 
-**Less than ngspice's own model of the device**, so named in every noise run that
-uses one (`device.lackingIn`, NO1):
-
-| Model | Lacks |
-|---|---|
-| `bsim3` | rd, rs, id, 1overf |
-| `b3soidd` | rd, rs, id, 1overf, fb |
-| `b3soifd` | rd, rs, id, 1overf, fb |
-| `vdmos` | rd, rs, id, 1overf |
-| `resistor` | 1overf |
-| `vswitch` | thermal |
-| `cswitch` | thermal |
-
+No file has less than ngspice's own model of the device (NO3).
 The others without noise are sources, lines and storage, which have none in
 ngspice either, or the three MESFET and HFET models ngspice has none for.
 BSIM4's `tnoiMod=2` (ngspice's correlated `corl`) is not in the file, which
