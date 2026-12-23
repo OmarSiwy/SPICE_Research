@@ -40,7 +40,6 @@
 //!     - `pub fn running(clock: Clock) bool`
 //!     - `pub fn attempt(clock: *Clock, weights: Weights) void`
 //!     - `pub fn bounds(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn alone(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64) ?policy.Alone`
 //!     - `pub fn settle(clock: *Clock, outcomes: []const Outcome, results: []Result) void`
 //! - `pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights }`
 //! - `pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outcome) struct { State, Result }`
@@ -284,23 +283,16 @@ pub const Clock = struct {
             .steps = clock.column(.step),
         }, accuracy, out[0], pool, width);
         if (method.order() == 1) return;
-        const history = clock.historyOf(charges);
+        const history: policy.History = .{
+            .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
+            .rates = .{ charges.rates[0], charges.rates[1] },
+            .steps = .{ clock.column(.step), clock.column(.taken), clock.column(.taken_before) },
+            .lane_count = lanes,
+        };
         policy.bounds(method, clock.column(.order), history, accuracy, out[0], pool, width);
         if (std.mem.findScalar(u8, clock.column(.order), 1) == null) return;
         @memset(orders, 2);
         policy.bounds(method, orders, history, accuracy, out[1], pool, width);
-    }
-
-    /// `bounds` for whoever writes the new point's charges and rates of a
-    /// batch of one lane, to take while it does: `out` is written by the
-    /// result's `finish`. Null where only `bounds` gives them. Borrows its arguments.
-    pub fn alone(clock: *const Clock, charges: *const Past, accuracy: core.Accuracy, orders: []u8, out: [2][]f64) ?policy.Alone {
-        if (clock.lanes.len != 1 or clock.lanes[0].kind == .tr_bdf2 or clock.lanes[0].method.order() == 1) return null;
-        @memset(orders, 2);
-        const history = clock.historyOf(charges);
-        const own: policy.Asked = .{ .method = clock.lanes[0].method, .orders = clock.column(.order), .history = history, .accuracy = accuracy, .out = out[0] };
-        const promoted: policy.Asked = .{ .method = own.method, .orders = orders, .history = history, .accuracy = accuracy, .out = out[1] };
-        return .{ .asked = .{ own, promoted }, .count = if (clock.column(.order)[0] == 1) 2 else 1 };
     }
 
     /// Takes each running lane's outcome (`verdict`) and writes what it did
@@ -315,16 +307,6 @@ pub const Clock = struct {
     }
 
     // ---- private ----
-
-    /// What a bound reads of `charges` and the steps behind them.
-    fn historyOf(clock: *const Clock, charges: *const Past) policy.History {
-        return .{
-            .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
-            .rates = .{ charges.rates[0], charges.rates[1] },
-            .steps = .{ clock.column(.step), clock.column(.taken), clock.column(.taken_before) },
-            .lane_count = @intCast(clock.lanes.len),
-        };
-    }
 
     /// Lane `index`'s breakpoints, its end last.
     fn breakpointsOf(clock: Clock, index: usize) []const f64 {

@@ -52,7 +52,6 @@
 //! - `pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
-//! - `pub fn replaying(memory: Allocator, gpa: Allocator, system: *const System, lane_count: u32) Allocator.Error!Planes`
 //! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleTransient(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
@@ -60,8 +59,7 @@
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
-//! - `pub fn deviceCharges(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn charges(system: *const System, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn charges(system: *const System, stage: assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -162,9 +160,8 @@ pub const System = struct {
     /// and its currents and charges (`assembly.Blocked`). The charges of
     /// the transistors are then not summed by rows: such a stage reads them at the point it publishes (`moveTo`).
     replayed: ?Tables = null,
-    /// The slots of `C` that hold a constant, and the rows of `C_step x`.
-    charge_slots: core.pattern.Subset,
-    step_charges: pulled.Product,
+    /// What every row's charge is pulled by (`charges`): its product with `C_step`, then the iteration devices' charges.
+    row_charges: Tables,
     /// The Newton matrix without the unknowns ideal sources fix, once `reduce` built it.
     reduced: ?Reduced = null,
 
@@ -205,9 +202,6 @@ pub const Planes = struct {
     capacitance: []f64,
     /// `r` at the iterate; first the step-size plane times the iterate.
     residual: []f64,
-    /// What `moveTo` pulls every row's charge by where the devices replay
-    /// (`replaying`); borrowed, null in any other run.
-    row_charges: ?*const pulled.Product = null,
 
     /// Allocates the planes of `lane_count` lanes. Caller owns the result
     /// and must `deinit` it with `gpa`.
@@ -222,7 +216,6 @@ pub const Planes = struct {
         var planes: Planes = undefined;
         planes.form = if (system.reduced == null) .whole else .reduced;
         planes.lane_count = lane_count;
-        planes.row_charges = null;
         planes.memory = memory;
         inline for (.{ "conductance_step", "jacobian" }) |field| @field(planes, field) = take(&rest, g * lane_count);
         inline for (.{ "capacitance_step", "capacitance" }) |field| @field(planes, field) = take(&rest, c * lane_count);
@@ -352,8 +345,10 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
         break :made try .init(memory, block_matrix, block_rows);
     } else null;
+    const no_terms = try memory.alloc(u32, @as(usize, n) + 1);
+    @memset(no_terms, 0);
     const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }});
-    const step_charges = try pulled.productOf(memory, gpa, charge_slots, wanted.laying);
+    const row_charges: Tables = try .init(memory, .empty, try pulled.rowsTable(memory, gpa, charge_slots, charge_pulls.iteration, .{ .segment_starts = no_terms, .terms = &.{} }, layout.cell_count, wanted.laying));
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
@@ -371,8 +366,7 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         .zero_cell = layout.cell_count,
         .whole = whole,
         .replayed = replayed,
-        .charge_slots = charge_slots,
-        .step_charges = step_charges,
+        .row_charges = row_charges,
         .reduced = reduced,
     };
 }
@@ -456,7 +450,7 @@ pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Pl
 /// `step` is laid out as `linearize`'s `x`, ground's entries zero. Leaves
 /// `C step` in `moved` and `C` in `planes.capacitance`, but where the stage
 /// replays: there both are left as they were. Allocates nothing.
-/// Asserts the planes' sizes and, where the stage replays, planes made by `replaying`.
+/// Asserts the planes' sizes.
 pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void {
     const entries = @as(usize, system.unknown_count) * planes.lane_count;
     assert(step.len == entries + planes.lane_count);
@@ -465,26 +459,13 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
         // Every kept model's charges are read again where it stands, and the rows' summed from them: no matrix is.
         exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
         assembly.moveCharges(circuit, layout, stage, step, pool, width);
-        const product = planes.row_charges.?;
-        const rows: kernel.pull.Residual = .{ .table = &product.table, .values = planes.capacitance_step, .x = x, .offset = &.{}, .charges = .{ .offset = planes.charge_offset, .history = &.{}, .out = planes.charge }, .out = charge };
-        return kernel.pull.system(pool, width, .charges, product.order, stage.padded(), &.{}, null, rows, planes.lane_count);
+        return charges(system, stage.*, planes, x, charge, pool, width);
     }
     capacitance(system, stage.*, planes, pool, width);
     solver.linear.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ charge, moved }, .outputs = .{charge}, .params = .{} });
     assembly.moveCharges(circuit, layout, stage, step, pool, width);
-}
-
-/// The planes of a run whose devices replay, in `memory`, scratch in `gpa`:
-/// with the table of every row's charge at once, `C_step x` and the devices',
-/// that `moveTo` pulls once a step there. Any other run is spared building it.
-pub fn replaying(memory: Allocator, gpa: Allocator, system: *const System, lane_count: u32) Allocator.Error!Planes {
-    var planes: Planes = try .init(memory, system, lane_count);
-    const table = try memory.create(pulled.Product);
-    table.* = try pulled.chargesOf(memory, gpa, system.charge_slots, system.charges.iteration, system.zero_cell);
-    planes.row_charges = table;
-    return planes;
 }
 
 /// Writes `C` at the point the iteration batches of `stage` were last
@@ -571,27 +552,16 @@ pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, v
     };
 }
 
-/// The devices' charge of every row into `planes.charge`: the step-size
-/// devices' at zero plus the iteration devices' that `stage` holds
-/// linearised. Allocates nothing.
-pub fn deviceCharges(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void {
+/// Every row's charge at `x` into `out`, in one pull: `C_step x`, the step-size devices' charges at
+/// zero, and the iteration devices' that `stage` holds linearised at `x`.
+/// Allocates nothing. Asserts the sizes of `x` and `out`.
+pub fn charges(system: *const System, stage: assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     assert(stage.lane_count == lane_count);
-    assert(planes.charge.len == @as(usize, system.unknown_count) * lane_count);
-    kernel.reduce.run(pool, width, system.charges.iteration, stage.cells, planes.charge, lane_count);
-    exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ planes.charge_offset, planes.charge }, .outputs = .{planes.charge}, .params = .{} });
-}
-
-/// Every row's charge at `x` into `out`: `C_step x` plus the devices'
-/// charges, which `planes.charge` must hold at `x` (`deviceCharges` or a
-/// transient assembly there). Allocates nothing. Asserts the sizes of `x` and `out`.
-pub fn charges(system: *const System, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
-    const lane_count = planes.lane_count;
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(out.len == x.len);
-    const product = &system.step_charges;
-    const rows: kernel.pull.Residual = .{ .table = &product.table, .values = planes.capacitance_step, .x = x, .offset = planes.charge, .charges = null, .out = out };
-    kernel.pull.system(pool, width, .rest, product.order, planes.capacitance_step[0..0], &.{}, null, rows, lane_count);
+    const rows: kernel.pull.Residual = .{ .table = &system.row_charges.rows, .values = planes.capacitance_step, .x = x, .offset = planes.charge_offset, .charges = null, .out = out };
+    kernel.pull.system(pool, width, .rest, system.row_charges.main(), stage.padded(), &.{}, null, rows, lane_count);
 }
 
 comptime {

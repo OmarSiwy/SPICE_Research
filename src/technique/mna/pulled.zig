@@ -11,15 +11,12 @@
 //!     - `pub fn main(tables: *const Tables) grouping.Order`
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
 //!     - `pub fn scattered(tables: *const Tables) bool`
-//! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
 //! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, g_slots: []const u32, c_slots: []const u32, outer_slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
 //! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
-//! - `pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Laying) Allocator.Error!Product`
-//! - `pub fn chargesOf(memory: Allocator, gpa: Allocator, stepped: Subset, charges: PullMap, zero: u32) Allocator.Error!Product`
 //! - `pub fn segmentOf(map: PullMap, slot: usize) []const Term`
 
 const std = @import("std");
@@ -78,9 +75,6 @@ pub const Tables = struct {
         return 2 * tables.matrix.words.len > tables.matrix.first.terms.len + tables.matrix.second.terms.len;
     }
 };
-
-/// A product with a vector alone, by rows.
-pub const Product = struct { table: Table, order: grouping.Order };
 
 /// Terms and the slots they are summed into.
 const Entries = std.ArrayList(struct { slot: u32, term: Term });
@@ -242,37 +236,6 @@ pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: P
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
     return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products, .zero = zero }, laying, &.{currents.slotCount()});
-}
-
-/// The rows of the product of a plane that is zero but on the slots of
-/// `stepped` with a vector, and their order, for `kernel.pull` at rest.
-pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Laying) Allocator.Error!Product {
-    const count = stepped.pattern.unknownCount();
-    var products: grouping.Products = try .init(gpa, stepped);
-    defer products.deinit(gpa);
-    const own = try counted(gpa, count);
-    defer gpa.free(own);
-    const segment_of = try gpa.alloc(u32, count);
-    defer gpa.free(segment_of);
-    @memset(segment_of, none);
-    const nothing: PullMap = .{ .segment_starts = &.{0}, .terms = &.{} };
-    const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = segment_of, .first = nothing, .second = nothing, .products = products, .zero = 0 }, laying, &.{count});
-    return .{ .table = table, .order = try grouping.inOrder(memory, .empty, table) };
-}
-
-/// The rows of `productOf` with their terms of `charges` beside them, for
-/// `kernel.pull`'s charges alone; always grouped, as whoever asks pulls it every step.
-pub fn chargesOf(memory: Allocator, gpa: Allocator, stepped: Subset, charges: PullMap, zero: u32) Allocator.Error!Product {
-    const count = stepped.pattern.unknownCount();
-    assert(charges.slotCount() == count);
-    var products: grouping.Products = try .init(gpa, stepped);
-    defer products.deinit(gpa);
-    const own = try counted(gpa, count);
-    defer gpa.free(own);
-    const starts = try memory.alloc(u32, @as(usize, count) + 1);
-    @memset(starts, 0);
-    const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = .{ .segment_starts = starts, .terms = &.{} }, .second = charges, .products = products, .zero = zero }, .grouped, &.{count});
-    return .{ .table = table, .order = try grouping.inOrder(memory, .empty, table) };
 }
 
 /// The terms of slot `slot` of `map`.

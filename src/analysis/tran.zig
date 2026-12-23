@@ -424,7 +424,7 @@ fn Batch(comptime T: type) type {
             self.ledger = try .init(own, @intCast(n), count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
-            self.planes = if (context.bypass == .budget) try T.replaying(own, gpa, context.system, count) else try .init(own, context.system, count);
+            self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
@@ -468,8 +468,7 @@ fn Batch(comptime T: type) type {
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
-            T.charges(context.system, &self.planes, unknowns, self.dx, context.pool, context.width);
+            T.charges(context.system, self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
             self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
@@ -479,6 +478,7 @@ fn Batch(comptime T: type) type {
         /// One attempt of every running lane, through the spine's stages.
         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const site = context.site;
+            const count = self.lane_count;
             const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4], .predict = self.weights[5] };
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
@@ -506,7 +506,7 @@ fn Batch(comptime T: type) type {
             const read: [4][]const f64 = .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] };
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
             integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
-            probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * self.lane_count);
+            probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
             self.measure(context);
@@ -575,10 +575,12 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null) T.charges(context.system, self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
+            const own = context.integrator != .step_machine;
+            self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
@@ -586,14 +588,11 @@ fn Batch(comptime T: type) type {
         }
 
         /// The rates of the new point's charges and unknowns and, for the
-        /// bound of a step, the devices' own charges and theirs, with that bound: B5 bounds a
+        /// bound of a step, the devices' own charges and theirs: B5 bounds a
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
             for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
-            if (context.integrator == .step_machine) return self.clock.bounds(&self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
-            var alone = self.clock.alone(&self.bounding.past, context.accuracy, self.orders, self.bounds);
-            self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], if (alone) |*asked| asked else null, context.pool, context.width);
-            if (alone == null) self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 
         /// Moves the new point of every running lane that converged, and
@@ -671,8 +670,7 @@ fn Batch(comptime T: type) type {
             const charged = probe.begin(site.io);
             T.capacitance(context.system, self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
-            T.deviceCharges(context.system, self.stage, &self.planes, context.pool, context.width);
-            T.charges(context.system, &self.planes, at, self.defects[0], context.pool, context.width);
+            T.charges(context.system, self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
         }
 

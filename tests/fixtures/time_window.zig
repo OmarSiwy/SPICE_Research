@@ -196,8 +196,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
     x[n] = 0;
     @memcpy(x[0..n], data[1..][0..n]);
     system.evaluate(x);
-    technique.deviceCharges(&bench.system, system.stage, &system.planes, pool, .w4);
-    technique.charges(&bench.system, &system.planes, x[0..n], dx, pool, .w4);
+    technique.charges(&bench.system, system.stage, &system.planes, x[0..n], dx, pool, .w4);
     rows.start(dx);
     exact.start(dx);
     bounding.start(circuit, system.stage, x, pool, .w4);
@@ -230,9 +229,9 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         state.limited[0] = false;
         newton.accept(&state, x[0..n], dx, bench.system.voltage, .of(.{}), pool, .w4);
         if (checks == .each_step) try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
-        technique.charges(&bench.system, &system.planes, x[0..n], rows.at[0], pool, .w4);
+        technique.charges(&bench.system, system.stage, &system.planes, x[0..n], rows.at[0], pool, .w4);
         rows.rate(&weight, history, pool, .w4);
-        bounding.measure(circuit, system.stage, x, columns, &weight, null, pool, .w4);
+        bounding.measure(circuit, system.stage, x, columns, &weight, pool, .w4);
         var bound: [2][1]f64 = undefined;
         for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
             .charges = .{ bounding.past.at[0], bounding.past.at[1], bounding.past.at[2], bounding.past.at[3] },
@@ -258,7 +257,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
             least = @min(least, furthest);
             for (x[0..n], dx) |*value, step| value.* += step;
         } else return error.StepDidNotConverge;
-        technique.charges(&bench.system, &system.planes, x[0..n], exact.at[0], pool, .w4);
+        technique.charges(&bench.system, system.stage, &system.planes, x[0..n], exact.at[0], pool, .w4);
         exact.rate(&weight, history, pool, .w4);
         exact.accept(&.{true});
         var squares: f64 = 0;
