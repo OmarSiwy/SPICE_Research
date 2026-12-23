@@ -68,7 +68,7 @@ pub const Cut = struct {
         for (extra, work, 0..) |*rest, own, step| rest.* = own - 2 * @as(f64, @floatFromInt(starts[step + 1] - starts[step]));
         const order = try gpa.alloc(u32, n);
         defer gpa.free(order);
-        const tree: trees.Tree = try .cut(arena, gpa, starts, later, extra, std.math.ceilPowerOfTwoAssert(u32, workers), order);
+        const tree: trees.Tree = try .cut(arena, gpa, starts, later, extra, .{ .starts = starts, .columns = later }, std.math.ceilPowerOfTwoAssert(u32, workers), order);
         const shares: Shares = try .init(arena, &tree, workers);
         const set_of_node = try gpa.alloc(u32, tree.nodes.len);
         defer gpa.free(set_of_node);

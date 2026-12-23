@@ -41,10 +41,9 @@
 //! - `pub const Mark = struct`: where a set of rows begins in the planes and tapes.
 //! - `pub const Counts = struct`: what a plan stores and costs.
 //! - `pub const host_width`: the rows a group holds on this target.
-//! - `pub const Order = struct`: a thin structure in its order, before it is laid out.
-//!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Order`
-//!     - `pub fn deinit(order: *Order) void`
+//! - `pub const Order`: a thin structure in its order, before it is laid out (`lane_order.zig`).
 //! - `pub fn Plan(comptime width: comptime_int) type`: a thin structure's groups and index tapes.
+//!     - `pub const Shared = struct`: its rows in the sets that a crew shares.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Self`
 //!     - `pub fn of(gpa: Allocator, order: *const Order, workers: u32) Allocator.Error!Self`
 //!     - `pub fn whole(plan: *const Self) [2]Mark`
@@ -68,14 +67,21 @@ const Pattern = core.pattern.Pattern;
 const front = @import("front.zig");
 const kernel = @import("lane_kernel.zig");
 const Cut = @import("lane_cut.zig").Cut;
-const symbolic_step = @import("symbolic.zig");
-const Symbolic = symbolic_step.Symbolic;
+const orders = @import("lane_order.zig");
+const Rows = orders.Rows;
+const Shapes = orders.Shapes;
+const ByShape = orders.ByShape;
+const counted_rows = orders.counted_rows;
+const groupEnd = orders.groupEnd;
 
 /// The rows a group holds on this target: its widest vector of doubles.
 pub const host_width = front.tileWidth(f64);
 
 /// Why a pattern has no plan.
-pub const Error = symbolic_step.Error;
+pub const Error = orders.Error;
+
+/// A thin structure in its order: what every plan of it is laid out from.
+pub const Order = orders.Order;
 
 /// What every row of one group has, and how many there are.
 pub const Group = struct {
@@ -121,254 +127,8 @@ pub const Mark = struct { group: u32 = 0, factor: u32 = 0, forward: u32 = 0, bac
 /// that no full-width load straddles two.
 const plane_alignment: std.mem.Alignment = .@"64";
 
-/// The fewest rows a wide group holds; a row with no fellow runs alone.
-const group_rows_min = 2;
-
-/// What one group costs beside its entries, in the same unit: the pivot's
-/// division, the loops' set-up and the row's unknown.
-const group_overhead = 8;
-
-/// The rows a group is counted at, whatever the plan's width.
-const counted_rows = 8;
-
 /// Doubles a cache line holds.
 const vector_doubles = 8;
-
-/// A by rows in the lane order: the structure of `A^T`, whose columns are
-/// A's rows, so its L is A's U and its U is A's L, both by row.
-const Rows = struct {
-    structure: Symbolic,
-    row_of_step: []const u32,
-    /// Row `r`'s entries, by ascending step of their column: the slot of each.
-    starts: []const u32,
-    slots: []const u32,
-
-    fn init(arena: Allocator, pattern: Pattern) Error!Rows {
-        const n = pattern.unknownCount();
-        const rows: []const u32 = @ptrCast(pattern.row_of);
-        const column_of_step = try arena.alloc(u32, n);
-        const step_of_row = try arena.alloc(u32, n);
-        try symbolic_step.sequence(arena, pattern, .independent_sets, column_of_step, step_of_row);
-        const step_of_column = try arena.alloc(u32, n);
-        const row_of_step = try arena.alloc(u32, n);
-        for (column_of_step, 0..) |column, step| step_of_column[column] = @intCast(step);
-        for (step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
-
-        const starts = try arena.alloc(u32, n + 1);
-        @memset(starts, 0);
-        for (rows) |row| starts[row + 1] += 1;
-        for (1..n + 1) |row| starts[row] += starts[row - 1];
-        const filled = try arena.dupe(u32, starts[0..n]);
-        const slots = try arena.alloc(u32, rows.len);
-        const columns = try arena.alloc(u32, rows.len);
-        for (column_of_step) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            const row = rows[slot];
-            slots[filled[row]] = @intCast(slot);
-            columns[filled[row]] = column;
-            filled[row] += 1;
-        };
-        return .{
-            .structure = try symbolic_step.structureOf(arena, starts, columns, try arena.dupe(u32, row_of_step), step_of_column),
-            .row_of_step = row_of_step,
-            .starts = starts,
-            .slots = slots,
-        };
-    }
-
-    /// The steps row `step`'s L entries name, ascending.
-    fn lowerOf(rows: *const Rows, step: u32) []const u32 {
-        return rows.structure.upper_steps[rows.structure.upper_starts[step]..rows.structure.upper_starts[step + 1]];
-    }
-
-    /// The steps row `step`'s U entries right of the diagonal name, ascending.
-    fn upperOf(rows: *const Rows, step: u32) []const u32 {
-        return rows.structure.lower_steps[rows.structure.lower_starts[step]..rows.structure.lower_starts[step + 1]];
-    }
-
-    /// The slots of row `step`'s entries of A, by ascending step of their column.
-    fn slotsOf(rows: *const Rows, step: u32) []const u32 {
-        const row = rows.row_of_step[step];
-        return rows.slots[rows.starts[row]..rows.starts[row + 1]];
-    }
-};
-
-/// Each row's shape as words: the counts of its A, L and U entries; the
-/// place in the row of each entry of A; and per L entry the U entries it
-/// subtracts, a count and their places. Rows of equal words are eliminated
-/// by the same operations on other data.
-const Shapes = struct {
-    starts: []const u32,
-    words: []const u32,
-    hashes: []const u64,
-
-    /// Words before the places of A's entries.
-    const header = 3;
-
-    fn init(arena: Allocator, rows: *const Rows) Allocator.Error!Shapes {
-        const structure = &rows.structure;
-        const n = structure.n;
-        const starts = try arena.alloc(u32, n + 1);
-        const words = try arena.alloc(u32, header * @as(usize, n) + rows.slots.len + structure.upper_steps.len + structure.counts.pairs);
-        const hashes = try arena.alloc(u64, n);
-        const place_of = try arena.alloc(u32, n);
-        var count: u32 = 0;
-        for (0..n) |step_index| {
-            const step: u32 = @intCast(step_index);
-            starts[step] = count;
-            const lower = rows.lowerOf(step);
-            const upper = rows.upperOf(step);
-            for (lower, 0..) |earlier, place| place_of[earlier] = @intCast(place);
-            place_of[step] = @intCast(lower.len);
-            for (upper, lower.len + 1..) |later, place| place_of[later] = @intCast(place);
-            const row = rows.row_of_step[step];
-            words[count..][0..header].* = .{ rows.starts[row + 1] - rows.starts[row], @intCast(lower.len), @intCast(upper.len) };
-            count += header;
-            for (rows.starts[row]..rows.starts[row + 1]) |entry| {
-                words[count] = place_of[structure.step_of_slot[entry]];
-                count += 1;
-            }
-            for (lower) |earlier| {
-                const above = rows.upperOf(earlier);
-                words[count] = @intCast(above.len);
-                for (words[count + 1 ..][0..above.len], above) |*place, column| place.* = place_of[column];
-                count += 1 + @as(u32, @intCast(above.len));
-            }
-            hashes[step] = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(words[starts[step]..count]));
-        }
-        starts[n] = count;
-        assert(count == words.len);
-        return .{ .starts = starts, .words = words, .hashes = hashes };
-    }
-
-    fn of(shapes: *const Shapes, step: u32) []const u32 {
-        return shapes.words[shapes.starts[step]..shapes.starts[step + 1]];
-    }
-
-    /// What one row costs in the factor and both sweeps, in the unit of
-    /// `Counts.operations`: its entries gathered, its updates, its L and U
-    /// entries stored and swept, and `group_overhead`.
-    fn operationsOf(shapes: *const Shapes, step: u32) u64 {
-        const words = shapes.of(step);
-        const fills = words[0];
-        const lower = words[1];
-        const upper = words[2];
-        // Past the header: a place per entry of A, a count per L entry, a place per update.
-        const updates = words.len - header - fills - lower;
-        return fills + updates + 2 * (@as(u64, lower) + upper) + group_overhead;
-    }
-
-    /// Whether two rows are eliminated alike. Equal hashes are not enough.
-    fn same(shapes: *const Shapes, a: u32, b: u32) bool {
-        return shapes.hashes[a] == shapes.hashes[b] and std.mem.eql(u32, shapes.of(a), shapes.of(b));
-    }
-};
-
-/// The steps by level, ascending within one: a step lies above every step
-/// its L entries name and below every step its U entries name, so a level's
-/// rows neither read each other nor are read back out of turn.
-const Levels = struct {
-    starts: []const u32,
-    steps: []u32,
-    level: []const u32,
-
-    fn init(arena: Allocator, structure: *const Symbolic) Allocator.Error!Levels {
-        const n = structure.n;
-        const level = try arena.alloc(u32, n);
-        @memset(level, 0);
-        var highest: u32 = 0;
-        // Steps ascend, and a U entry names a later step, so a step's level
-        // is final when it is reached.
-        for (0..n) |step| {
-            for (structure.upper_steps[structure.upper_starts[step]..structure.upper_starts[step + 1]]) |earlier| level[step] = @max(level[step], level[earlier] + 1);
-            for (structure.lower_steps[structure.lower_starts[step]..structure.lower_starts[step + 1]]) |later| level[later] = @max(level[later], level[step] + 1);
-            highest = @max(highest, level[step]);
-        }
-        const starts = try arena.alloc(u32, highest + 2);
-        @memset(starts, 0);
-        for (level) |at| starts[at + 1] += 1;
-        for (1..starts.len) |at| starts[at] += starts[at - 1];
-        const filled = try arena.dupe(u32, starts);
-        const steps = try arena.alloc(u32, n);
-        for (level, 0..) |at, step| {
-            steps[filled[at]] = @intCast(step);
-            filled[at] += 1;
-        }
-        return .{ .starts = starts, .steps = steps, .level = level };
-    }
-
-    /// Per step what it costs where up to `counted_rows` alike rows of its
-    /// level share an operation. Sorts the steps of a level by shape.
-    fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error![]const f64 {
-        const work = try arena.alloc(f64, levels.steps.len);
-        const same = try arena.alloc(u32, levels.steps.len);
-        @memset(same, 0);
-        for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
-            const level = levels.steps[from..to];
-            std.mem.sortUnstable(u32, level, ByShape{ .hashes = shapes.hashes, .first_source = same }, ByShape.before);
-            var at: usize = 0;
-            while (at < level.len) {
-                const end = groupEnd(shapes, level, at, counted_rows);
-                const operations: f64 = @floatFromInt(shapes.operationsOf(level[at]));
-                for (level[at..end]) |step| work[step] = operations / @as(f64, @floatFromInt(end - at));
-                at = end;
-            }
-        }
-        return work;
-    }
-
-    /// The steps set by set as `cut` has them, by level within one.
-    fn bySet(levels: *const Levels, arena: Allocator, cut: *const Cut) Allocator.Error![]u32 {
-        const filled = try arena.alloc(u32, cut.shares.sets.len + 1);
-        @memset(filled, 0);
-        for (cut.set_of) |set| filled[set + 1] += 1;
-        for (1..filled.len) |at| filled[at] += filled[at - 1];
-        const steps = try arena.alloc(u32, levels.steps.len);
-        for (levels.steps) |step| {
-            steps[filled[cut.set_of[step]]] = step;
-            filled[cut.set_of[step]] += 1;
-        }
-        return steps;
-    }
-};
-
-/// Rows of one level by shape, then by where the first row they read lies,
-/// then by step: a total order, so the plan is one for a pattern.
-const ByShape = struct {
-    hashes: []const u64,
-    first_source: []const u32,
-
-    fn before(by: ByShape, a: u32, b: u32) bool {
-        if (by.hashes[a] != by.hashes[b]) return by.hashes[a] < by.hashes[b];
-        if (by.first_source[a] != by.first_source[b]) return by.first_source[a] < by.first_source[b];
-        return a < b;
-    }
-};
-
-/// A thin structure ordered by independent sets, with its rows' levels and
-/// shapes: what every plan of it is laid out from.
-pub const Order = struct {
-    arena: std.heap.ArenaAllocator,
-    rows: Rows,
-    shapes: Shapes,
-    levels: Levels,
-
-    /// Orders `pattern`. Caller owns the result and must `deinit` it.
-    /// Errors: `OutOfMemory`, `StructurallySingular`.
-    pub fn init(gpa: Allocator, pattern: Pattern) Error!Order {
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        errdefer arena.deinit();
-        const rows: Rows = try .init(arena.allocator(), pattern);
-        const shapes: Shapes = try .init(arena.allocator(), &rows);
-        const levels: Levels = try .init(arena.allocator(), &rows.structure);
-        return .{ .arena = arena, .rows = rows, .shapes = shapes, .levels = levels };
-    }
-
-    /// Frees it; the plans made of it stand.
-    pub fn deinit(order: *Order) void {
-        order.arena.deinit();
-        order.* = undefined;
-    }
-};
 
 /// The groups of a thin structure for lanes of `width` rows, and the tapes
 /// its factor and sweeps read front to back. A group is `width` rows of one
@@ -565,7 +325,7 @@ pub fn Plan(comptime width: comptime_int) type {
                 assert(steps.len >= 1 and steps.len <= width);
                 const rows = build.rows;
                 const counts = &build.counts;
-                const alone = steps.len < group_rows_min;
+                const alone = steps.len < orders.group_rows_min;
                 const shape: kernel.Shape = .{
                     .fills = @intCast(rows.slotsOf(steps[0]).len),
                     .lower = @intCast(rows.lowerOf(steps[0]).len),
@@ -801,14 +561,6 @@ pub fn Numeric(comptime width: comptime_int) type {
 }
 
 // ---- private ----
-
-/// Where the group that starts at `level[at]` ends: `rows_max` alike rows
-/// at most, or the one row where it has no fellow beside it.
-fn groupEnd(shapes: *const Shapes, level: []const u32, at: usize, rows_max: usize) usize {
-    var end = at + 1;
-    while (end < level.len and end - at < rows_max and shapes.same(level[at], level[end])) end += 1;
-    return if (end - at < group_rows_min) at + 1 else end;
-}
 
 /// The largest lane of `v`.
 fn largestOf(comptime F: type, v: F.V) f64 {
