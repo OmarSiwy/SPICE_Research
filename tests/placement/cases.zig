@@ -170,6 +170,39 @@ test "a thick post-layout deck: nested dissection and the torn solver are named,
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.reasonOf(.ordering));
 }
 
+test "replay on a budget is chosen for enough BSIM4 transistors, and steps back by name from what it was not judged with" {
+    // Oracle: DECISIONS RB3 and RB5 as a table written by hand: what a batch asks or holds, the choice and its reason; a pin of both refused.
+    var judged = plan.Contract{};
+    judged.proven.insert(.replay_budget);
+    const Row = struct { bar: plan.ReplayBar = .none, pins: plan.Overrides = .{}, transistors: u32 = 500, bypass: plan.Bypass = .none, reason: plan.Reason };
+    for ([_]Row{
+        .{ .bypass = .budget, .reason = .registered },
+        .{ .transistors = 499, .reason = .features_do_not_admit },
+        .{ .bar = .ngspice_point, .reason = .ngspice_point_asked },
+        .{ .bar = .grid_or_method, .reason = .replay_not_judged },
+        .{ .bar = .crossings, .reason = .replay_not_judged },
+        .{ .bar = .kept_state, .reason = .replay_not_judged },
+        .{ .pins = .{ .integrator = .step_machine }, .reason = .replay_not_judged },
+        .{ .pins = .{ .window = 4 }, .reason = .replay_not_judged },
+        .{ .pins = .{ .window = 1 }, .bypass = .budget, .reason = .registered },
+        .{ .pins = .{ .bypass = .none }, .reason = .pinned },
+        .{ .bar = .ngspice_point, .transistors = 499, .reason = .features_do_not_admit },
+    }) |row| {
+        var features = small;
+        features.models = &.{.{ .kernel = "bsim4va", .instances = row.transistors, .replays = true }};
+        features.replay_bar = row.bar;
+        const placed = try plan.place(&machines.laptop, &features, judged, row.pins);
+        try testing.expectEqual(row.bypass, placed.what.bypass);
+        try testing.expectEqual(row.reason, placed.reasonOf(.bypass));
+        // Under the reference setting nothing of it is left, whatever is asked.
+        if (row.pins.integrator == null and row.pins.window == null) try testing.expectEqual(plan.Bypass.none, (try plan.place(&machines.laptop, &features, .reference, row.pins)).what.bypass);
+    }
+    var features = small;
+    features.models = &.{.{ .kernel = "bsim4va", .instances = 500, .replays = true }};
+    try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .window = 4 });
+    try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .integrator = .step_machine });
+}
+
 test "the unknowns of the factor are what the symbolic step built, and a pin it could not meet is refused" {
     // Oracle: the rule of `unknownsOf` by hand, one row per state of `FixedNodes`: the
     // value, its class and the reason; then a pin of the reduced matrix, taken where it

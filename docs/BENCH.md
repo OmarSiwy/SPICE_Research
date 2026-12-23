@@ -2251,6 +2251,14 @@ should take some 32. What is left is the exchange between the two in every
 direction: up to 92 lines of the other's vector for a product on `logic_10k`, and
 the meetings. That is inferred, not measured.
 
+**A meeting and a line between two cores** (two workers raise a flag each and wait for the
+other's, then read lines the other has just written, scattered; 20,000 rounds, twice a runner): a round with no lines
+takes 0.08 us on an EPYC 9V45, 0.09 on a 9V74, 0.13 on a 7763 and 0.30 on a Xeon 6975P-C;
+101 lines add 0.5, 0.7, 0.6 and 2.0 us (`logs/ping-*.txt`). A direction on two workers has two meetings,
+a wait at the top of the tree each way, and by estimate some 200 lines that cross: at these prices some
+4 us on that Xeon and 1 on the 9V45, where one worker takes some 35 us a direction of `logic_10k`.
+That is over a third of the 10 to 12 us a direction that the Xeon loses against the trace; the rest is not found.
+
 **The trace** (one worker, the longest path over the sets and rows of as many units,
 meetings and the crossing of lines not in it; Intel at 2.3 GHz at home; milliseconds of all / path, the making of the factors apart):
 
@@ -2305,6 +2313,10 @@ read off the kept lines now. 80 were the test and the carry, which stay. It was 
 some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
 2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
 saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.
+
+**Chosen by itself, and on what it had not seen** (branch `replay-on`): the loop's steps on `digital_pll_use`, `caravel_clocking_use`, `c_chip`, 30,000
+transistors of logic and rings, 100,000 of a chain, and 19 fast cases at tolerances ten times tighter and looser; added error at most 0.025 of ngspice's own distance on the
+large ones, 0.79 at worst (`opamp_open`, looser). The default against `bypass=none`, one worker, alone: 1.03x (`mesh_600`) to 3.33x (`tran_chain_1k`), no case slower; no size slower from 200 transistors up.
 
 ## 36. The assembly by groups of eight slots (DECISIONS GA1)
 

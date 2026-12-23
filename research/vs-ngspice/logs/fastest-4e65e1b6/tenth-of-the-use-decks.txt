@@ -1,0 +1,30 @@
+run fb for fastest 2e54fb9a at 08:50:28 | completed success
+--- job data: success
+--- job 2: success
+=== command: bash ../vs-ngspice/runner.sh tenth caravel_clocking_use
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+`caravel_clocking_use`: the first 1.333 of 13.33 ns, 64 of 5152 nodes; the truth has 2680 points
+- open in the truth: a third of its distance from 1 ps: 0.00658 mV at worst; the core refined alike: worst +0.1801 mV (`n1193` at 0 ns), rms 0.00056 mV
+- watched nodes that move over 0.1 V in this part: 6
+- ngspice: 149 points, worst -2.41 mV (`n1676` at 0.4996 ns), rms 0.0834 mV; over ngspice's: 1.000, 1.000
+- core, default: 146 points, worst -2.545 mV (`n1676` at 0.4928 ns), rms 0.08406 mV; over ngspice's: 1.056, 1.008
+- core, replay: 146 points, worst -2.547 mV (`n1676` at 0.4928 ns), rms 0.08417 mV; over ngspice's: 1.057, 1.009
+=== exit 0
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh tenth digital_pll_use
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+`digital_pll_use`: the first 1 of 10 ns, 64 of 4127 nodes; the truth has 2007 points
+- open in the truth: a third of its distance from 1 ps: 0.00175 mV at worst; the core refined alike: worst -0.05037 mV (`n2994` at 0 ns), rms 0.0001474 mV
+- watched nodes that move over 0.1 V in this part: 4
+- ngspice: 110 points, worst -0.4127 mV (`n2736` at 0.9296 ns), rms 0.02646 mV; over ngspice's: 1.000, 1.000
+- core, default: 107 points, worst -0.4206 mV (`n2736` at 0.9328 ns), rms 0.02754 mV; over ngspice's: 1.019, 1.040
+- core, replay: 107 points, worst -0.4203 mV (`n2736` at 0.9328 ns), rms 0.02754 mV; over ngspice's: 1.019, 1.041
+=== exit 0

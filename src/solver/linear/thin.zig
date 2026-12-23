@@ -126,7 +126,8 @@ pub const Numeric = struct {
         assert(singular.len == lane_count and growth.len == lane_count);
         assert(symbolic.n == plan.n);
         var operations = plan.counts.operations * lane_count;
-        numeric.crewed = if (numeric.crews.len > 0) layouts.under(pool.workerCount()) else null;
+        // Workers who must sleep to wait for each other cost more than they save.
+        numeric.crewed = if (numeric.crews.len > 0 and pool.awake()) layouts.under(pool.workerCount()) else null;
         if (numeric.crewed) |index| {
             const crew = &numeric.crews[index];
             numeric.refused[0] = !crew.factor(&layouts.shared[index], values, accuracy.pivtol, pool);

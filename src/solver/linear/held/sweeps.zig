@@ -1,0 +1,156 @@
+//! A held factor as it is solved with: the columns of L in, its two sweeps
+//! laid out for a number of workers out. The columns are kept, so that a factor
+//! can be laid out again: how many workers a solve gets may change from one
+//! step to the next, and a layout for two costs one worker 3 to 5% of a
+//! solve. Every number met gets a layout of its own at its first use, by as many workers.
+//!
+//! All layouts of a factor give the same bits.
+//! Cites: docs/DECISIONS.md HF2, HF6 and HF8.
+//!
+//! Contents:
+//! - `pub const Lists = struct`: one node's columns, and its triangle's inverse.
+//! - `pub const Layout = struct`: the sweeps for one number of workers.
+//!     - `pub fn apply(layout: *const Layout, w: []f32, aside: []f32) void`
+//! - `pub const Sweeps = struct`: a factor.
+//!     - `pub fn whole(gpa: Allocator, structure: *const Structure, lower: *const Rows, upper: *const Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps`
+//!     - `pub fn deinit(sweeps: *Sweeps, gpa: Allocator) void`
+//!     - `pub fn layoutFor(sweeps: *Sweeps, gpa: Allocator, structure: *const Structure, pool: *exec.Pool, units: u32) Allocator.Error!*const Layout`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const exec = @import("exec");
+const Shares = @import("crew.zig").Shares;
+const Rows = @import("rows.zig").Rows;
+const Sides = @import("sides.zig").Sides;
+const Structure = @import("structure.zig").Structure;
+
+/// One node's columns of L below the diagonal, by step; of a node above the
+/// parts its own triangle's inverse too, by columns of places in it, its sign turned.
+pub const Lists = struct {
+    own: Rows = .{},
+    inverse: Rows = .{},
+
+    /// Frees both.
+    pub fn deinit(lists: *Lists, gpa: Allocator) void {
+        lists.own.deinit(gpa);
+        lists.inverse.deinit(gpa);
+        lists.* = undefined;
+    }
+};
+
+/// The two sweeps cut into the sets of `shares`: going down L every set
+/// after its branches, going up after what is over it.
+pub const Layout = struct {
+    /// Holds the shares; every set's sides have an arena of their own.
+    arena: std.heap.ArenaAllocator,
+    shares: Shares,
+    sides: []Sides,
+    /// `1 / D`, the factor's.
+    inverse: []const f32,
+
+    /// `w = (L D U)^-1 w` in place, on this thread, with scratch as long as
+    /// `w`. Asserts the vector's zero past the unknowns.
+    pub fn apply(layout: *const Layout, w: []f32, aside: []f32) void {
+        const n = layout.inverse.len;
+        assert(w.len > n and w[n] == 0);
+        for (layout.sides) |*sides| sides.rise(w, aside);
+        for (w[0..n], layout.inverse) |*value, inverse| value.* *= inverse;
+        var set = layout.sides.len;
+        while (set > 0) {
+            set -= 1;
+            layout.sides[set].fall(w, aside);
+        }
+    }
+
+    // ---- private ----
+
+    fn deinit(layout: *Layout) void {
+        for (layout.sides) |*sides| sides.deinit();
+        layout.arena.deinit();
+        layout.* = undefined;
+    }
+};
+
+/// A factor `L D U` with unit triangles.
+pub const Sweeps = struct {
+    /// `1 / D`.
+    inverse: []f32,
+    /// Per node of the tree; none for a whole matrix's factor, which one worker sweeps.
+    lists: []Lists,
+    layouts: std.ArrayList(Layout) = .empty,
+    /// Twice the entries of L, what a direction is priced by whatever form
+    /// the sweeps take, and the products its making took.
+    entries: u32,
+    products: u64,
+
+    /// The factor of a whole matrix made by rows, laid out for its one worker.
+    /// Caller owns the result and must `deinit` it with `gpa`.
+    pub fn whole(gpa: Allocator, structure: *const Structure, lower: *const Rows, upper: *const Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps {
+        const inverse = try gpa.alloc(f32, pivots.len);
+        errdefer gpa.free(inverse);
+        for (inverse, pivots) |*value, pivot| value.* = @floatCast(1 / pivot);
+        var made: Sweeps = .{ .inverse = inverse, .lists = &.{}, .entries = @intCast(lower.others.items.len + upper.others.items.len), .products = products };
+        errdefer made.layouts.deinit(gpa);
+        try made.layouts.ensureTotalCapacityPrecise(gpa, 1);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const shares: Shares = try .init(arena.allocator(), &structure.tree, 1);
+        const sides = try arena.allocator().alloc(Sides, 1);
+        sides[0] = try .whole(gpa, structure.n, lower, upper);
+        made.layouts.appendAssumeCapacity(.{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse });
+        return made;
+    }
+
+    /// Frees the factor and its layouts, with the `gpa` they came from.
+    pub fn deinit(sweeps: *Sweeps, gpa: Allocator) void {
+        for (sweeps.layouts.items) |*layout| layout.deinit();
+        sweeps.layouts.deinit(gpa);
+        for (sweeps.lists) |*lists| lists.deinit(gpa);
+        gpa.free(sweeps.lists);
+        gpa.free(sweeps.inverse);
+        sweeps.* = undefined;
+    }
+
+    /// The layout for `units` workers, made now by as many of `pool` if there
+    /// is none; a whole matrix's factor has the one. Valid until the next
+    /// layout is made. Errors: `OutOfMemory`, the factor then as it was.
+    /// Asserts that `units` is no more than the tree's parts and `pool`'s workers.
+    pub fn layoutFor(sweeps: *Sweeps, gpa: Allocator, structure: *const Structure, pool: *exec.Pool, units: u32) Allocator.Error!*const Layout {
+        if (sweeps.lists.len == 0) return &sweeps.layouts.items[0];
+        for (sweeps.layouts.items) |*layout| if (layout.shares.units == units) return layout;
+        assert(units >= 1 and units <= structure.tree.parts and units <= pool.workerCount());
+        try sweeps.layouts.ensureUnusedCapacity(gpa, 1);
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        var shares: Shares = try .init(arena.allocator(), &structure.tree, units);
+        const sides = try arena.allocator().alloc(Sides, shares.sets.len);
+        const laid = try gpa.alloc(bool, sides.len);
+        defer gpa.free(laid);
+        @memset(laid, false);
+        errdefer for (sides, laid) |*own, there| if (there) own.deinit();
+        var laying: Laying = .{ .gpa = gpa, .structure = structure, .lists = sweeps.lists, .shares = &shares, .sides = sides, .laid = laid };
+        if (units == 1) laying.work(0, 0) else pool.run(units, &laying, Laying.work);
+        for (laid) |there| if (!there) return error.OutOfMemory;
+        sweeps.layouts.appendAssumeCapacity(.{ .arena = arena, .shares = shares, .sides = sides, .inverse = sweeps.inverse });
+        return &sweeps.layouts.items[sweeps.layouts.items.len - 1];
+    }
+};
+
+/// One layout in the making. Every set is its owner's, and none waits.
+const Laying = struct {
+    gpa: Allocator,
+    structure: *const Structure,
+    lists: []const Lists,
+    shares: *const Shares,
+    sides: []Sides,
+    laid: []bool,
+
+    fn work(laying: *Laying, unit: u32, _: u32) void {
+        for (laying.shares.sets, laying.sides, laying.laid) |*set, *own, *there| {
+            if (set.owner != unit) continue;
+            own.* = Sides.init(laying.gpa, laying.structure.n, &laying.structure.tree, set, laying.lists) catch continue;
+            there.* = true;
+        }
+    }
+};

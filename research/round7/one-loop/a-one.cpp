@@ -18,9 +18,9 @@
 // memory goes back and forth, but for what one part must know of another. A device's model at the point of the round
 // goes into a staging place, and every row pulls its terms from there (engine/pulls.hpp).
 #include "../engine/budget.hpp"
-#include "../engine/one/exact.hpp"
+#include "../engine/exact.hpp"
 #include "../engine/one/held_linear.hpp"
-#include "../engine/one/pulls.hpp"
+#include "../engine/pulls.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstring>

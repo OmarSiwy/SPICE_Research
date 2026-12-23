@@ -13,7 +13,7 @@ link)     # needs only NV: the two programs. libcuda.so.1 comes with a card's dr
 build)
   bash "$0" link "$out"
   [ -f "$out/bsim4.ptx" ] || { bash "$here/build.sh" "$out/model"; cp "$out/model/bsim4.ptx" "$out/"; }
-  for m in 80 90; do "$NV/bin/ptxas" --arch=sm_$m -O3 -o "$out/bsim4.sm_$m.cubin" "$out/bsim4.ptx"; done
+  for m in 80 90; do "$NV/bin/ptxas" -arch=sm_$m -O3 -o "$out/bsim4.sm_$m.cubin" "$out/bsim4.ptx"; done
   data=${TESTBED_DATA:-/home/claude/work/testbed-data}; ideas="ideas=r5w-W,cg-couple,ce-publish by=block strict=1 stop=1e-3 data=$data"
   for w in 16 32 64; do "$data/build/testbed" tran logic_10k $ideas width=$w problem="$out/w$w.problem" waveform="$out/w$w.wave" snapshot="$out/w$w.window" at=10 > "$out/w$w.json"; done
   "$data/build/testbed" tran logic_10k $ideas width=32 zero_bias=1 waveform="$out/same.wave" > "$out/same.json"; ls -la "$out" ;;

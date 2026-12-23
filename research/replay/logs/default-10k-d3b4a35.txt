@@ -1,0 +1,10 @@
+| Case | Transistors | `bypass=none`, ms | Replay, ms | None over replay, median (least; most) | Woken |
+|---|---|---|---|---|---|
+| `tran_chain_10k` | 10000 | 878.85 | 299.52 | 2.88x (2.29; 3.96) | 0% |
+| `logic_10k` | 10444 | 660.13 | 439.91 | 1.53x (1.30; 1.67) | 12% |
+| `sram_10k` | 10216 | 599.93 | 479.13 | 1.26x (1.10; 1.47) | 41% |
+| `ring_10k` | 10044 | 402.82 | 279.90 | 1.41x (1.10; 1.68) | 30% |
+| `digital_pll` | 4343 | 686.07 | 635.27 | 1.11x (0.83; 1.19) | 35% |
+| `caravel_clocking` | 4624 | 708.67 | 603.99 | 1.14x (0.87; 1.69) | 27% |
+part 2: holds
+ALONE: others used 9% of a core over 232 s

@@ -13,6 +13,7 @@
 //! - `pub const ModelCount = struct`: one device batch.
 //! - `pub const Factor = struct`: what one ordering gives the factor.
 //! - `pub const FixedNodes = enum`: what became of the nodes that ideal sources fix.
+//! - `pub const ReplayBar = enum`: what replay on a budget was not judged with.
 //! - `pub const Features = struct`: the planner's whole view of a problem.
 //!     - `pub fn withFactor(features: Features, factor: Factor) Features
 //!     - `pub fn passes(features: Features) u64`
@@ -70,6 +71,8 @@ pub const ModelCount = struct {
     model: []const u8 = "",
     /// Whether the batch is evaluated in lanes, `width` elements at a time.
     in_lanes: bool = true,
+    /// Whether replay on a budget takes the batch (`assembly.canReplay`).
+    replays: bool = false,
 };
 
 /// What one ordering gives a block's factor: the planner's three objectives
@@ -102,6 +105,20 @@ pub const FixedNodes = enum(u8) {
     contract_forbids,
     /// The pinned solver, or a card, takes the whole matrix.
     other_solver,
+};
+
+/// What a transient asks for, or its circuit holds, that replay on a budget
+/// was not judged with: the planner then never chooses it (DECISIONS RB5).
+pub const ReplayBar = enum(u8) {
+    none,
+    /// A row asks for ngspice's own point; replay publishes the one after Newton's last update.
+    ngspice_point,
+    /// A row asks for another grid than ngspice's, or another method than the trapezoid.
+    grid_or_method,
+    /// A row watches crossings, which are found on the published points.
+    crossings,
+    /// A model keeps state from step to step.
+    kept_state,
 };
 
 /// Everything the planner knows about one query. Plain data; every count is
@@ -176,6 +193,8 @@ pub const Features = struct {
     /// Whether the symbolic step took the nodes that ideal sources fix out
     /// of the matrix, or why not (`run.admission.fixedNodes`).
     fixed_nodes: FixedNodes = .none,
+    /// Why replay on a budget may not be chosen here, whatever the transistors.
+    replay_bar: ReplayBar = .none,
 
     /// One entry per device batch, in any order.
     models: []const ModelCount = &.{},

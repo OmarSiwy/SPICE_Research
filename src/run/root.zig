@@ -271,6 +271,12 @@ const Spine = struct {
                 const planned = probe.begin(spine.io);
                 const models = spine.gpa.alloc(plan.ModelCount, spine.session.circuit.batches.len) catch return .out_of_memory;
                 defer spine.gpa.free(models);
+                const rows = @field(spine.session.parameters, A.name);
+                // Of every row the session has, so that no row's point depends on how its rows are cut into batches.
+                const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
+                    const bar = features.replayBarOf(row);
+                    if (bar != .none) break bar;
+                } else .none else .none;
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
@@ -283,9 +289,9 @@ const Spine = struct {
                     .held_entries = if (topology.held) |*held| held.entries else null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
+                    .replay_bar = replay_bar,
                 }, models);
                 var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
-                const rows = @field(spine.session.parameters, A.name);
                 // A row that asks for ngspice's point has its steps one at a time, unless the session pins otherwise.
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     if (rows[spine.row_queries[lane.index()].params].published == .linearised and overrides.window == null) overrides.window = 1;

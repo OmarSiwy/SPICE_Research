@@ -1,0 +1,10 @@
+run replay-unseen2 for replay-on ad81f582 at 07:59:01 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../replay/unseen.sh tran_chain_100k
+default tolerances
+| Case | Transistors | Steps; rejected | Evaluations, loop; replay | ngspice's distance, worst; rms uV | Replay's | Share of the limit | s |
+|---|---|---|---|---|---|---|---|
+| `tran_chain_100k` | 100000 | 74; 0 | 17,600,000; 1,801 | 279; 0.383 | 0.043; 3.35e-05 | 0.00015 | 20 |
+part 1: holds
+=== exit 0

@@ -1,7 +1,6 @@
-//! Sparse factors with their small entries left out as they are made: a
-//! matrix and its elimination order in, the two sweeps that stand for its
-//! inverse out. Here is what a factor is, and the one of a whole Newton
-//! matrix: it has an `L U` while its pivots stay on the diagonal, and one under
+//! The factor of a whole Newton matrix with its small entries left out as
+//! they are made: a matrix and its elimination order in, the two sweeps that
+//! stand for its inverse out. It has an `L U` while its pivots stay on the diagonal, and one under
 //! 1e-3 of its row's largest entry, ngspice's own bound, refuses it. It is made
 //! by one worker and swept by one. The factor of a symmetric matrix of
 //! branches is made in `nodes.zig`.
@@ -12,56 +11,15 @@
 //! docs/DECISIONS.md HF2 and HF6.
 //!
 //! Contents:
-//! - `pub const Sweeps = struct`: a factor as its two sweeps, by sets of the tree's nodes.
-//!     - `pub fn deinit(sweeps: *Sweeps) void`
-//!     - `pub fn apply(sweeps: *const Sweeps, w: []f32, aside: []f32) void`
 //! - `pub fn whole(gpa: Allocator, structure: *const Structure, plane: []const f64, lane: usize, lanes: usize, cut: f64) Allocator.Error!?Sweeps`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const crews = @import("crew.zig");
-const Shares = crews.Shares;
 const Structure = @import("structure.zig").Structure;
 const Heap = @import("heap.zig").Heap;
 const Rows = @import("rows.zig").Rows;
-const Sides = @import("sides.zig").Sides;
-
-/// A factor `L D U` with unit triangles as its two sweeps, each cut into
-/// the sets of `shares`: going down L every set after its branches, going up after what is over it.
-pub const Sweeps = struct {
-    /// Holds the shares and the inverse; every set's sides have an arena of their own.
-    arena: std.heap.ArenaAllocator,
-    shares: Shares,
-    sides: []Sides,
-    /// `1 / D`.
-    inverse: []const f32,
-    /// Twice the entries of L, what a direction is priced by whatever form
-    /// the sweeps take, and the products its making took.
-    entries: u32,
-    products: u64,
-
-    /// Frees the factor.
-    pub fn deinit(sweeps: *Sweeps) void {
-        for (sweeps.sides) |*sides| sides.deinit();
-        sweeps.arena.deinit();
-        sweeps.* = undefined;
-    }
-
-    /// `w = (L D U)^-1 w` in place, on this thread, with scratch as long as
-    /// `w`. Asserts the vector's zero past the unknowns.
-    pub fn apply(sweeps: *const Sweeps, w: []f32, aside: []f32) void {
-        const n = sweeps.inverse.len;
-        assert(w.len > n and w[n] == 0);
-        for (sweeps.sides) |*sides| sides.rise(w, aside);
-        for (w[0..n], sweeps.inverse) |*value, inverse| value.* *= inverse;
-        var set = sweeps.sides.len;
-        while (set > 0) {
-            set -= 1;
-            sweeps.sides[set].fall(w, aside);
-        }
-    }
-};
+const Sweeps = @import("sweeps.zig").Sweeps;
 
 /// The end of a list, or no step.
 const none = std.math.maxInt(u32);
@@ -72,7 +30,7 @@ const pivot_share = 1e-3;
 /// The thinned factor of lane `lane` of `plane`, a Newton matrix on the
 /// pattern, by rows; null where a pivot leaves the diagonal. An entry of L
 /// is left out under `cut`, one of U under `cut` of its row's pivot: on a
-/// symmetric matrix the same ones. Caller owns the result and must `deinit` it.
+/// symmetric matrix the same ones. Caller owns the result and must `deinit` it with `gpa`.
 pub fn whole(gpa: Allocator, structure: *const Structure, plane: []const f64, lane: usize, lanes: usize, cut: f64) Allocator.Error!?Sweeps {
     const n: usize = structure.n;
     assert(plane.len == @as(usize, structure.slot_count) * lanes);
@@ -128,21 +86,5 @@ pub fn whole(gpa: Allocator, structure: *const Structure, plane: []const f64, la
         lower.end();
         upper.end();
     }
-    return try sweepsOf(gpa, structure, &lower, &upper, pivots, products);
-}
-
-// ---- private ----
-
-/// A factor made by rows as one worker's sweeps.
-fn sweepsOf(gpa: Allocator, structure: *const Structure, lower: *const Rows, upper: *const Rows, pivots: []const f64, products: u64) Allocator.Error!Sweeps {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const memory = arena.allocator();
-    const inverse = try memory.alloc(f32, pivots.len);
-    for (inverse, pivots) |*value, pivot| value.* = @floatCast(1 / pivot);
-    const shares: Shares = try .init(memory, &structure.tree, 1);
-    const sides = try memory.alloc(Sides, 1);
-    sides[0] = try .whole(gpa, structure.n, lower, upper);
-    // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = @intCast(lower.others.items.len + upper.others.items.len), .products = products };
+    return try .whole(gpa, structure, &lower, &upper, pivots, products);
 }
