@@ -39,6 +39,12 @@
 //       of today's on digital_pll and caravel_clocking and no worse on logic_10k; one thread within 3% of today's; the same bits for
 //       any number of threads, the program's own number of parts being fixed by the circuit's size; on two real cores no slower.
 //       What the order adds to L is counted
+//       result (campaign/combined/logs: last_1286b02, last_00f7eb9, tree_*): bits equal at 1 and 2 threads on every case and machine for a fixed
+//       choice (1 to 4 on logic_1k, digital_pll, opamp_loop): met. Trace, the program's own order: logic_10k 0.83 to 0.90: met;
+//       caravel_clocking 0.59 to 0.72 over seven traces, the middle one 0.62: met in the middle, not in each; digital_pll 0.68 to
+//       0.80, the middle one 0.72: NOT met. One thread -1 to +3%: met but for its edge. Two cores: digital_pll 2 to 6% and
+//       logic_10k 1 to 5% slower, the others -2 to +3%: NOT met. L grows by 1% with the dissection on caravel_clocking; on logic_10k
+//       it would by 18%, so minimum degree stays there. Nodes by the inverse of their own triangle (96a35e9): no shorter path, dropped
 // kill-if: accuracy("logic_10k") > 1
 // record: priced at some 280 ms on one core (campaign combined, 22 Dec)
 //
