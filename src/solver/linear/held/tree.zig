@@ -172,20 +172,16 @@ pub const Tree = struct {
     }
 };
 
-/// The parts of a matrix of `n` unknowns: one for `part_unknowns`, a power of two, at most `parts_max`.
-pub fn partsOf(n: u32) u32 {
-    return std.math.floorPowerOfTwo(u32, std.math.clamp(n / part_unknowns, 1, parts_max));
-}
-
-// ---- private ----
-
 const part_unknowns = 200;
+
 const parts_max = 16;
+
 /// The least rows of a node above the parts that are worth a part's own loop.
 const share_rows = 64;
 
 /// Subtrees lighter than this share of a part are packed as dust while a cut is looked for.
 const dust_share = 1.0 / 16.0;
+
 /// How even two halves are tried: the most the heavier may have of both, each a longer way down than the one before.
 const evenness = [_]f64{ 0.75, 0.6, 0.52 };
 
@@ -248,6 +244,35 @@ const Forest = struct {
     }
 };
 
+/// The steps taken off a set of subtrees, and what is left of it, packed in two.
+const Halves = struct {
+    top: std.ArrayList(u32) = .empty,
+    half: [2]std.ArrayList(u32) = @splat(.empty),
+
+    fn deinit(halves: *Halves, gpa: Allocator) void {
+        halves.top.deinit(gpa);
+        for (&halves.half) |*list| list.deinit(gpa);
+        halves.* = undefined;
+    }
+};
+
+/// A step's place among subtrees listed heaviest first.
+const Place = struct {
+    forest: *const Forest,
+    step: u32,
+
+    fn order(place: Place, other: u32) std.math.Order {
+        return if (place.forest.heavier(place.step, other)) .lt else .gt;
+    }
+};
+
+/// The parts of a matrix of `n` unknowns: one for `part_unknowns`, a power of two, at most `parts_max`.
+pub fn partsOf(n: u32) u32 {
+    return std.math.floorPowerOfTwo(u32, std.math.clamp(n / part_unknowns, 1, parts_max));
+}
+
+// ---- private ----
+
 /// Puts the subtrees `roots` under node `node`, cut in the way whose longest path is the shortest.
 fn split(gpa: Allocator, forest: *const Forest, nodes: []const Node, node: u32, roots: []const u32, node_of: []u32) Allocator.Error!void {
     const children = nodes[node].children orelse {
@@ -261,18 +286,6 @@ fn split(gpa: Allocator, forest: *const Forest, nodes: []const Node, node: u32, 
     for (best.top.items) |step| node_of[step] = node;
     for (children, &best.half) |child, *list| try split(gpa, forest, nodes, child, list.items, node_of);
 }
-
-/// The steps taken off a set of subtrees, and what is left of it, packed in two.
-const Halves = struct {
-    top: std.ArrayList(u32) = .empty,
-    half: [2]std.ArrayList(u32) = @splat(.empty),
-
-    fn deinit(halves: *Halves, gpa: Allocator) void {
-        halves.top.deinit(gpa);
-        for (&halves.half) |*list| list.deinit(gpa);
-        halves.* = undefined;
-    }
-};
 
 /// The work on the longest path through `roots` cut into `parts` parts, each
 /// node one worker's: of the ways tried at every node of the tree the best,
@@ -347,16 +360,6 @@ fn halvesOf(gpa: Allocator, forest: *const Forest, roots: []const u32, taken: []
     }
     return made;
 }
-
-/// A step's place among subtrees listed heaviest first.
-const Place = struct {
-    forest: *const Forest,
-    step: u32,
-
-    fn order(place: Place, other: u32) std.math.Order {
-        return if (place.forest.heavier(place.step, other)) .lt else .gt;
-    }
-};
 
 fn has(sorted: []const u32, step: u32) bool {
     return std.sort.binarySearch(u32, sorted, step, struct {

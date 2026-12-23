@@ -49,7 +49,7 @@ const exact = @import("../exact.zig");
 const system = @import("../system.zig");
 const gcr = @import("gcr.zig");
 const shelf = @import("shelf.zig");
-const thinned = @import("thinned.zig");
+const nodes = @import("nodes.zig");
 const tree = @import("tree.zig");
 const Crew = @import("crew.zig").Crew;
 const laneIndex = core.lanes.laneIndex;
@@ -194,6 +194,9 @@ const Lane = struct {
     }
 };
 
+/// Nanoseconds of a direction that repay a worker's two meetings and its waits in the sweeps.
+const direction_least = 4000;
+
 /// What `solve` hands every lane.
 const Solving = struct { symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool };
 
@@ -231,7 +234,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 /// fall into parts, by which `structure` is cut anew. Scratch from `gpa`, freed before it returns.
 pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64 {
     const defaults: Options = .{};
-    var columns = try thinned.columnsOf(gpa, structure, passive, defaults.cut) orelse return null;
+    var columns = try nodes.columnsOf(gpa, structure, passive, defaults.cut) orelse return null;
     defer columns.deinit(gpa);
     const parts = tree.partsOf(structure.n);
     if (parts > 1) try structure.cut(gpa, pattern, columns.starts.items, columns.others.items, parts);
@@ -276,9 +279,6 @@ fn crewSize(symbolic: Symbolic, pool: *const exec.Pool) u32 {
     const direction = 1.4 * @as(f64, @floatFromInt(structure.slot_count)) + 0.35 * shelf.vectors_a_direction * @as(f64, @floatFromInt(structure.n));
     return @intFromFloat(std.math.clamp(direction / direction_least, 1, @as(f64, @floatFromInt(@min(pool.workerCount(), structure.tree.parts)))));
 }
-
-/// Nanoseconds of a direction that repay a worker's two meetings and its waits in the sweeps.
-const direction_least = 4000;
 
 fn runs(values: Values, lane: usize) bool {
     return if (values.running) |running| running[lane] else true;
@@ -362,7 +362,8 @@ test {
     _ = @import("branches.zig");
     _ = @import("slices.zig");
     _ = @import("structure.zig");
-    _ = thinned;
+    _ = nodes;
+    _ = @import("thinned.zig");
     _ = tree;
     _ = @import("crew.zig");
     _ = gcr;

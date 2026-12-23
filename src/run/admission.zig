@@ -303,7 +303,7 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
     const passive = linearised.passive();
     const values = try gpa.alloc(f64, structure.slot_count);
     defer gpa.free(values);
-    try passive.fill(passive.context, gpa, 0, trial_weight, values);
+    try passive.fill(passive.context, gpa, pool, 0, trial_weight, values);
     const pattern = if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
     return solver.linear.held.fit(gpa, pattern, structure, values);
 }

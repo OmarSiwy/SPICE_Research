@@ -222,8 +222,6 @@ pub const Worker = struct {
     }
 };
 
-// ---- private ----
-
 const no_parent = std.math.maxInt(u32);
 
 /// A set in the making.
@@ -236,6 +234,8 @@ const Draft = struct {
     branches: std.ArrayList(u32) = .empty,
     over: std.ArrayList(u32) = .empty,
 };
+
+// ---- private ----
 
 /// Where share `index` of `count` begins when `size` share them.
 fn cutOf(count: u32, index: u32, size: u32) u32 {

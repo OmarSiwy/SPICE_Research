@@ -16,6 +16,7 @@ const exec = @import("exec");
 const held = @import("root.zig");
 
 const slices = @import("slices.zig");
+const nodes = @import("nodes.zig");
 const thinned = @import("thinned.zig");
 const tree = @import("tree.zig");
 const Crew = @import("crew.zig").Crew;
@@ -98,7 +99,7 @@ const Grid = struct {
     /// The matrix without the devices.
     fn passive(grid: *const Grid) system.Passive {
         return .{ .context = grid, .fill = struct {
-            fn fill(context: *const anyopaque, _: Allocator, _: usize, weight: f64, out: []f64) Allocator.Error!void {
+            fn fill(context: *const anyopaque, _: Allocator, _: *exec.Pool, _: usize, weight: f64, out: []f64) Allocator.Error!void {
                 const self: *const Grid = @ptrCast(@alignCast(context));
                 for (self.capacitance, out) |c, *value| value.* = weight * c;
             }
@@ -301,7 +302,7 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     crew.begin(&pool, 1);
     for ([_]bool{ true, true, false, false }, [_]f64{ 0, 1e-3, 0, 1e-3 }, [_]f64{ 1e-5, 0.1, 1e-5, 0.1 }, 0..) |is_symmetric, cut, bound, case| {
         grid.stamp(1, if (is_symmetric) 0 else 0.3, 0, 1, plane);
-        var sweeps = (if (is_symmetric) try thinned.symmetric(gpa, &structure, plane, cut, &pool, &crew) else try thinned.whole(gpa, &structure, plane, 0, 1, cut)).?;
+        var sweeps = (if (is_symmetric) try nodes.symmetric(gpa, &structure, plane, cut, &pool, &crew) else try thinned.whole(gpa, &structure, plane, 0, 1, cut)).?;
         defer sweeps.deinit();
         if (is_symmetric) entries[case] = sweeps.entries;
         for (b) |*value| value.* = prng.random().float(f64) - 0.5;
@@ -313,7 +314,7 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     }
     try testing.expect(entries[1] < entries[0]);
     plane[structure.diagonal[3]] = -1;
-    try testing.expectEqual(null, try thinned.symmetric(gpa, &structure, plane, 0, &pool, &crew));
+    try testing.expectEqual(null, try nodes.symmetric(gpa, &structure, plane, 0, &pool, &crew));
     grid.stamp(1, 0, 0, 1, plane);
     plane[structure.diagonal[0]] = 0;
     try testing.expectEqual(null, try thinned.whole(gpa, &structure, plane, 0, 1, 0));
@@ -402,7 +403,7 @@ test "a tree holds every row once, each part's own until it meets another's, in 
         const plane = try gpa.alloc(f64, pattern.slotCount());
         defer gpa.free(plane);
         grid.stamp(1, 0, 0, 1, plane);
-        var before = (try thinned.columnsOf(gpa, &structure, plane, 1e-3)).?;
+        var before = (try nodes.columnsOf(gpa, &structure, plane, 1e-3)).?;
         defer before.deinit(gpa);
         try structure.cut(gpa, pattern, before.starts.items, before.others.items, parts);
         const made = structure.tree;
@@ -425,7 +426,7 @@ test "a tree holds every row once, each part's own until it meets another's, in 
         // On the same order as one part nothing is left out for joining branches.
         var whole = (try Structure.init(gpa, pattern, structure.unknown_of)).?;
         defer whole.deinit();
-        var after = (try thinned.columnsOf(gpa, &whole, plane, 1e-3)).?;
+        var after = (try nodes.columnsOf(gpa, &whole, plane, 1e-3)).?;
         defer after.deinit(gpa);
         for (0..n) |j| for (after.others.items[after.starts.items[j]..after.starts.items[j + 1]]) |i| {
             try testing.expect(made.above(made.node_of[i], made.node_of[j]));
@@ -454,7 +455,7 @@ test "solves on a cut structure have the same bits for every crew, and are the e
     const plane = try gpa.alloc(f64, pattern.slotCount());
     defer gpa.free(plane);
     grid.stamp(1, 0, 0, 1, plane);
-    var columns = (try thinned.columnsOf(gpa, &structure, plane, 1e-3)).?;
+    var columns = (try nodes.columnsOf(gpa, &structure, plane, 1e-3)).?;
     defer columns.deinit(gpa);
     try structure.cut(gpa, pattern, columns.starts.items, columns.others.items, 8);
     const steps = [_]Step{
