@@ -15,7 +15,7 @@
 //          source, at least); unit=64 (nodes of a
 //          net that steps as one); fit=1 (damped rule for stiff wires; 2: for channels too;
 //          0: none); damping=0.0625; gain=1 (a net is told more
-//          closely by what the gates on it amplify; 0: not); third=3 (stiffness up to
+//          closely by gain times what the gates on it amplify, to the gain_power=1; 0: not); third=3 (stiffness up to
 //          which currents are integrated to third order; 0: the trapezoid);
 //          linear=1e-5 (of the largest update, where a tick's solve stops); doubt=0 (share of the last miss that a smaller one cannot undo); mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=2 (1: without their own capacitance; 0: a mesh visits its
@@ -40,7 +40,7 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping, weigh_gain;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping, weigh_gain, gain_power;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
@@ -82,7 +82,7 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 8)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)), weigh_gain(r.option("gain", 1)),
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)), weigh_gain(r.option("gain", 1)), gain_power(r.option("gain_power", 1)),
         damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
@@ -788,7 +788,7 @@ struct Clocks {
             for (int n : rows_) { aim(n, time_of(due[unit_of[n]]) - now, next_order[n]); draw(n); }
             for (int n : rows_) expect(n, now);
             for (int e : active) if (e < devices) leave_word(e, now);
-            if (weigh_gain) for (int u : units_in) if (!hangs[u]) gain[u] = std::max(1., weigh_gain * gain_of(u, want[u]));
+            if (weigh_gain) for (int u : units_in) if (!hangs[u]) gain[u] = std::max(1., weigh_gain * std::pow(gain_of(u, want[u]), gain_power));
             for (int n : rows_) off0[n] = off1[n] = 0;
             before = to;
         }
@@ -809,6 +809,11 @@ struct Clocks {
             std::fprintf(stderr, "\niterations"); for (double v : by_iteration) std::fprintf(stderr, " %.0f", v);
             std::fprintf(stderr, "\nevaluations in them"); for (double v : evaluated_in) std::fprintf(stderr, " %.0f", v);
             std::fprintf(stderr, "\nmoved under tau: %.0f of %ld\n", small_visits, node_visits);
+        }
+        if (say) {
+            Vec all; for (size_t u = 0; u < unit.size(); u++) if (!hangs[u]) all.push_back(gain_of(u, want[u]));
+            std::sort(all.begin(), all.end());
+            std::fprintf(stderr, "amplified at the end, by a tenth of the nets:"); for (int k = 0; k <= 10; k++) std::fprintf(stderr, " %.3g", all[std::min(all.size() - 1, k * all.size() / 10)]); std::fprintf(stderr, "\n");
         }
         if (run.options.count("knots")) show(run.options["knots"]);
         publish();
