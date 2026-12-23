@@ -197,7 +197,6 @@ the reference laptop, 0.4 ns per multiply-add).
 | `tests/fixtures/transient.py` | circuit-sim-by-hand `scripts/models.py` (`tran`, sha256 recorded in the fixture) | run, not copied: the collection's module computes every number |
 | `tests/fixtures/ngspice_transient.py` | ngspice 45.2 (the round-4 oracle's build, copied outside the repository) on decks the script writes | run: ngspice computes the fixture; the decks and the RC's closed form are new (DECISIONS T13) |
 | `tests/step_machine.zig` | round 2 `x5_step_machine.py` (the pulse-train decks, the level midway between the operating point's outputs, the matched-accuracy method) | the decks and the method, retyped; the assertions are new (DECISIONS T11) |
-| `src/solver/integrate/adjoint_noise.zig` | round 1 `RESEARCH-challengers.md`, A6 (the backward-Euler recursion); `out/experiments.zip`, `e1_noise_mc.py` | the recursion, quoted; the script named as the source of the body |
 | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/REPORT.md`, S4 (the equation and the phase condition); `timescales/s2_envelope.py` | the formulation; the script named as the source of the body |
 | `src/solver/linear/torn_krylov/` (`root.zig`, `tear.zig`, `mesh.zig`) | round 4 `bigdesigns/lib.py` (`suite`, N2: `A_LL` with every coupling capacitor lumped, `P_GG` on the mesh, the bridge `A_GL`, FGMRES on the exact `A`; `Ckt.assemble`'s mesh rule) and round 3 `netlists/REPORT.md`, N2 | the method, rewritten for lanes and the frozen pattern; no code copied (the research is Python) |
 | `src/solver/linear/gmres.zig` | ESpice `main` 9578555, `src/solver/gmres.zig` (the Givens rotation by `hypot` with its two zero cases, the singular triangle's floor at epsilon times the largest diagonal, one workspace allocation) and `src/solver/kernels/gmres.zig` (per-point state, fixed-order partial sums); Saad 1993 (FGMRES) | ideas ported into a lane-batched, caller-driven step; no file copied |
@@ -245,9 +244,7 @@ batched layout).
 | `src/small_signal/`, `src/analysis/ac.zig`, `pz.zig`, `sp.zig` | circuit-sim-by-hand `analyses/04-ac-polezero-sparameters.md` sections 1 to 3 and 6; ngspice 44 manual 11.3.1 (`.ac`'s three scales), 15.3.6 (`.pz`) | the equations; the lanes and the order of SS3 are new |
 | `src/analysis/dc.zig`, `tf.zig`, `src/operating_point.zig` | circuit-sim-by-hand `analyses/02-dc-sweep-and-transfer-function.md` sections 1, 2 and 5; ngspice 44 manual 11.3.2 (`.dc`) and 15.3.10 (`.tf`) | the equations; the batch is `op.zig`'s, moved (SS6) |
 | `src/analysis/noise.zig`, `sens.zig`, `src/small_signal/noise_sources.zig`, `parameters.zig` | circuit-sim-by-hand `analyses/05-noise-and-sensitivity-adjoint.md` sections 1 to 3; ngspice 44 manual 15.3.4 (`.noise`, `onoise_spectrum`, `inoise_spectrum`); Nagel 1975 eq. 3.28 (the stamps differentiated) | the equations and the column names |
-| `src/solver/integrate/adjoint_noise.zig` | round 1 `e1_noise_mc.py` part A2 (the backward-Euler adjoint sweep and each source's share), RESEARCH-challengers-v2 A6 | ported per lane on the sparse factor and the transposed solve |
 | `tests/fixtures/small_signal.py`, `small_signal.zon` | circuit-sim-by-hand `scripts/models.py`, `scripts/s04_ac.py`, `scripts/s01_dc.py` | a generator of this repository that imports and runs them; every number generated |
-| `tests/fixtures/adjoint_noise.py`, `adjoint_noise.zon` | round 1 `experiments.zip`: `e1_noise_mc.py`, `shared.py` | a generator that runs the script whole and reads its values; every number generated |
 
 ## The review
 

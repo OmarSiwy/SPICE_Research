@@ -1,8 +1,7 @@
 //! Known-gap checks of the time loop: S4 (item 8). The check is the test
 //! that will hold once its body lands, against a closed form; while the
-//! body is a stub the check fails with its error. A6's (item 3) passed and
-//! sits beside its body, `src/solver/integrate/adjoint_noise.zig`.
-//! Cites: build brief 2.5 items 3 and 8, 4.6, 4.7 and 4.10.
+//! body is a stub the check fails with its error.
+//! Cites: build brief 2.5 item 8, 4.6, 4.7 and 4.10.
 //!
 //! Contents:
 //! - `pub fn warpedEnvelope(gpa: Allocator) anyerror!void`
