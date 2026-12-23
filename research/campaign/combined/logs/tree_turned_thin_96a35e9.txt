@@ -1,0 +1,473 @@
+run tree-3 for combined 96a35e9 at 04:18:28 | completed success
+--- job data: success
+--- job 3: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 && REPEATS=3 python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 --with turned=0
+AMD EPYC 7763 64-Core Processor; 4 processors on 2 cores; load 1.82; factor=held 
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       765.5 ms (745.3 to 782.5)  1 thread over it 1.04
+  before, 2 threads      433.7 ms (419.6 to 439.1)  1 thread over it 1.83
+  1 thread               795.3 ms (781.3 to 798.7)  1 thread over it 1.00
+  2 threads              473.7 ms (467.9 to 485.6)  1 thread over it 1.68
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               16.0       280.0        80.2       339.7        27.8         0.0         9.4        23.3       751.1
+    1 threads            18.6       295.2       111.4       369.6        39.5         0.0        12.2        25.2       835.1
+    2 threads            10.3       148.6        57.2       251.1        26.2         0.0         7.0        15.0       491.2
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 19.6/1.9+0.0 650  evaluate 328.1/30.1+0.0 486  assemble 92.4/8.4+0.0 486  held 313.2/27.8+101.0 14692  publish 14.8/1.6+0.1 328  bound 19.1/1.7+6.3 164  step 2.8/0.5+0.1 492 | all 897.5 -> 179.6 ms, 17298 meetings; 486 iterations, 4234 directions, 733310 evaluations
+     16 parts, top 171: test 17.1/1.5+0.0 650  evaluate 311.9/28.7+0.0 486  assemble 81.4/7.3+0.0 486  held 444.6/107.2+1.9 10458  publish 11.6/1.2+0.1 328  bound 18.7/1.5+5.0 164  step 3.3/0.4+0.1 492 | all 895.8 -> 155.0 ms, 13064 meetings; 486 iterations, 4234 directions, 733307 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       687.4 ms (677.6 to 700.0)  1 thread over it 1.01
+  before, 2 threads      392.2 ms (387.9 to 404.2)  1 thread over it 1.78
+  1 thread               696.5 ms (690.7 to 752.4)  1 thread over it 1.00
+  2 threads              406.6 ms (404.9 to 411.2)  1 thread over it 1.71
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               16.1       230.0        83.2       319.4        28.1         0.0         9.8        25.4       686.9
+    1 threads            17.0       230.9       100.8       320.8        35.9         0.0        11.0        25.6       709.2
+    2 threads             9.5       122.7        58.6       211.4        22.9         0.0         6.7        16.6       427.5
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 19.3/1.8+0.0 617  evaluate 270.9/24.9+0.0 453  assemble 85.1/12.0+0.0 453  held 289.9/49.0+75.8 11435  publish 12.2/1.7+0.0 328  bound 20.0/2.1+6.1 164  step 3.1/0.7+0.1 492 | all 782.6 -> 174.2 ms, 13942 meetings; 453 iterations, 3193 directions, 574674 evaluations
+     16 parts, top 66: test 19.3/1.8+0.0 616  evaluate 269.6/25.4+0.0 452  assemble 86.5/8.4+0.0 452  held 396.9/66.1+1.7 8271  publish 12.7/1.3+0.0 328  bound 20.5/1.7+6.3 164  step 4.0/0.5+0.1 492 | all 817.4 -> 113.5 ms, 10775 meetings; 452 iterations, 3210 directions, 574671 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       409.1 ms (383.6 to 462.3) SPREAD  1 thread over it 1.06
+  before, 2 threads      240.8 ms (240.1 to 243.8)  1 thread over it 1.81
+  1 thread               434.8 ms (418.8 to 443.4)  1 thread over it 1.00
+  2 threads              244.0 ms (240.5 to 248.0)  1 thread over it 1.78
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               18.9       138.6        70.3       138.3        19.1         0.0         8.0        22.7       399.0
+    1 threads            19.6       144.4        76.9       161.8        29.6         0.0         8.8        23.1       436.7
+    2 threads            11.4        71.8        41.9        99.0        18.4         0.0         5.0        13.3       243.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 24.0/2.7+0.0 387  evaluate 157.1/15.4+0.0 286  assemble 71.6/6.3+0.0 286  held 124.6/12.8+37.6 5966  publish 9.7/1.0+0.0 202  bound 18.8/1.5+4.3 101  step 2.3/0.4+0.1 303 | all 450.1 -> 82.1 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 26.3/2.8+0.0 387  evaluate 159.1/16.2+0.0 286  assemble 89.9/8.3+0.0 286  held 213.2/39.7+1.3 4371  publish 13.5/1.4+0.0 202  bound 19.2/1.6+5.1 101  step 3.8/0.5+0.1 303 | all 531.5 -> 77.1 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       729.1 ms (714.9 to 744.8)  1 thread over it 0.97
+  before, 2 threads      376.7 ms (371.2 to 401.4)  1 thread over it 1.89
+  1 thread               710.5 ms (705.9 to 717.6)  1 thread over it 1.00
+  2 threads              372.5 ms (369.0 to 374.8)  1 thread over it 1.91
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               24.6       495.3        74.4        75.3        10.4         0.0        10.6        30.8       713.3
+    1 threads            28.4       507.5        93.9        83.1        13.7         0.0        15.1        31.6       762.0
+    2 threads            11.9       251.1        47.6        50.4         8.3         0.0         7.4        17.8       387.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 28.8/2.9+0.0 485  evaluate 497.7/39.1+0.0 341  assemble 78.1/8.1+0.0 341  held 69.4/8.4+16.4 5274  publish 11.7/1.2+0.0 288  bound 26.0/2.3+4.9 144  step 2.2/0.3+0.1 432 | all 735.3 -> 83.7 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 29.4/2.9+0.0 485  evaluate 505.7/39.7+0.0 341  assemble 83.6/8.5+0.0 341  held 92.0/19.0+1.1 3987  publish 12.0/1.2+0.0 288  bound 26.3/2.2+4.9 144  step 2.1/0.3+0.1 432 | all 757.2 -> 80.0 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+AMD EPYC 7763 64-Core Processor; 4 processors on 2 cores; load 1.39; factor=held turned=0
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       758.1 ms (754.4 to 794.6)  1 thread over it 1.03
+  before, 2 threads      438.6 ms (434.0 to 439.5)  1 thread over it 1.79
+  1 thread               782.9 ms (782.4 to 794.9)  1 thread over it 1.00
+  2 threads              470.7 ms (459.8 to 471.5)  1 thread over it 1.66
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               16.4       283.9        82.3       342.7        27.9         0.0        10.1        24.0       762.2
+    1 threads            16.7       283.9        97.9       344.0        33.3         0.0        10.7        24.0       779.7
+    2 threads             9.1       147.0        55.8       228.2        22.0         0.0         6.6        14.4       462.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 17.4/1.6+0.0 650  evaluate 315.9/28.8+0.0 486  assemble 83.1/7.2+0.0 486  held 308.1/26.6+100.2 14692  publish 13.6/1.4+0.1 328  bound 19.1/1.7+5.6 164  step 2.7/0.4+0.1 492 | all 865.9 -> 173.8 ms, 17298 meetings; 486 iterations, 4234 directions, 733310 evaluations
+     16 parts, top 171: test 19.2/1.9+0.0 649  evaluate 323.2/29.9+0.0 485  assemble 94.0/8.7+0.0 485  held 417.1/81.9+2.3 10448  publish 16.9/1.8+0.1 328  bound 19.7/1.7+6.9 164  step 4.5/0.6+0.2 492 | all 904.0 -> 135.9 ms, 13051 meetings; 485 iterations, 4231 directions, 733301 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       702.9 ms (693.4 to 706.5)  1 thread over it 1.01
+  before, 2 threads      401.1 ms (397.3 to 402.3)  1 thread over it 1.77
+  1 thread               709.5 ms (696.5 to 732.8)  1 thread over it 1.00
+  2 threads              406.9 ms (404.6 to 408.9)  1 thread over it 1.74
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.4       226.5        79.0       317.0        28.3         0.0         9.6        25.1       675.7
+    1 threads            17.8       236.6       102.1       312.9        33.9         0.0        11.4        28.3       712.4
+    2 threads             9.8       123.7        57.9       197.6        21.5         0.0         7.3        16.8       415.4
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 19.2/1.8+0.0 617  evaluate 274.1/25.1+0.0 453  assemble 86.0/12.3+0.0 453  held 288.9/48.2+75.3 11435  publish 12.9/1.8+0.0 328  bound 20.2/2.1+6.5 164  step 3.5/0.8+0.1 492 | all 786.8 -> 174.0 ms, 13942 meetings; 453 iterations, 3193 directions, 574674 evaluations
+     16 parts, top 66: test 20.1/1.9+0.0 616  evaluate 272.3/25.9+0.0 452  assemble 89.4/8.6+0.0 452  held 382.9/60.5+1.8 8269  publish 14.4/1.6+0.0 328  bound 20.6/1.9+6.9 164  step 4.7/0.7+0.1 492 | all 813.5 -> 109.8 ms, 10773 meetings; 452 iterations, 3209 directions, 574670 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       397.0 ms (389.9 to 401.0)  1 thread over it 1.08
+  before, 2 threads      238.9 ms (236.4 to 246.3)  1 thread over it 1.79
+  1 thread               426.8 ms (423.8 to 432.9)  1 thread over it 1.00
+  2 threads              236.0 ms (235.3 to 241.7)  1 thread over it 1.81
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               17.6       137.6        68.3       136.9        19.4         0.0         8.2        22.6       393.4
+    1 threads            20.0       147.0        78.7       158.6        27.0         0.0         9.6        23.2       439.4
+    2 threads            11.5        72.4        44.5        97.8        16.4         0.0         5.5        13.6       246.7
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 21.1/2.3+0.0 387  evaluate 152.0/14.9+0.0 286  assemble 67.9/6.2+0.0 286  held 119.8/12.2+36.7 5966  publish 9.4/0.9+0.0 202  bound 18.7/1.6+4.4 101  step 2.3/0.4+0.1 303 | all 432.3 -> 79.7 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 22.2/2.5+0.0 387  evaluate 148.9/15.0+0.0 286  assemble 70.5/6.1+0.0 286  held 192.4/34.1+1.2 4371  publish 10.6/1.0+0.0 202  bound 18.8/1.5+4.8 101  step 3.4/0.4+0.1 303 | all 473.0 -> 66.9 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       746.0 ms (684.9 to 765.4)  1 thread over it 1.00
+  before, 2 threads      373.0 ms (367.4 to 377.4)  1 thread over it 2.00
+  1 thread               747.5 ms (701.4 to 759.5)  1 thread over it 1.00
+  2 threads              379.1 ms (377.6 to 380.3)  1 thread over it 1.97
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               23.9       496.4        71.4        74.7        10.4         0.0        10.3        30.7       709.6
+    1 threads            29.5       509.3        91.1        81.8        12.5         0.0        13.7        31.6       759.4
+    2 threads            11.4       247.6        45.9        49.6         7.8         0.0         6.9        17.2       380.2
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 29.9/2.8+0.0 485  evaluate 500.6/39.4+0.0 341  assemble 90.2/9.3+0.0 341  held 70.6/8.5+16.6 5274  publish 13.6/1.4+0.0 288  bound 26.0/2.1+5.2 144  step 2.3/0.3+0.1 432 | all 755.1 -> 85.7 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 28.9/2.8+0.0 485  evaluate 494.4/38.9+0.0 341  assemble 88.7/9.1+0.0 341  held 91.7/19.0+1.1 3987  publish 13.4/1.4+0.0 288  bound 26.3/2.1+5.2 144  step 2.4/0.3+0.1 432 | all 752.2 -> 80.1 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+=== exit 0
+--- job 5: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && python3 ../campaign/combined/threads.py ring_10k,tran_chain_10k,tran_post_2k,logic_1k,sram_10k --factor exact --before /tmp/before/build/testbed --parts 16
+Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz; 4 processors on 2 cores; load 1.86; factor=exact 
+ring_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       385.6 ms (382.6 to 399.6)  1 thread over it 1.01
+  before, 2 threads      200.5 ms (199.1 to 201.5)  1 thread over it 1.93
+  1 thread               387.9 ms (385.8 to 392.1)  1 thread over it 1.00
+  2 threads              191.8 ms (190.1 to 192.9)  1 thread over it 2.02
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               13.6       251.7        61.3         0.0         0.0        29.8         9.8        22.0       390.7
+    1 threads            16.1       250.0        64.8         0.0         0.0        27.8         9.9        22.5       393.5
+    2 threads             9.0       123.9        26.4         0.0         0.0        16.2         4.7        12.4       193.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 94: test 14.5/1.3+0.0 368  evaluate 253.5/22.0+0.0 268  assemble 62.6/5.5+0.0 255  held 7.1/0.6+22.9 765  publish 9.5/0.8+0.0 226  bound 20.7/1.7+2.0 113  step 2.5/0.3+0.0 339 | all 395.4 -> 57.0 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+     16 parts, top 14: test 15.2/1.4+0.0 368  evaluate 244.0/21.1+0.0 268  assemble 61.1/5.4+0.0 255  held 31.3/2.9+0.1 765  publish 9.3/0.8+0.0 226  bound 20.4/1.5+2.0 113  step 2.3/0.2+0.0 339 | all 385.8 -> 35.4 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+tran_chain_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       246.6 ms (246.2 to 247.4)  1 thread over it 0.97
+  before, 2 threads      160.0 ms (158.8 to 161.0)  1 thread over it 1.50
+  1 thread               240.4 ms (239.7 to 242.4)  1 thread over it 1.00
+  2 threads              125.4 ms (124.8 to 126.2)  1 thread over it 1.92
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               16.4         5.9        92.6         0.0         0.0        66.0        17.0        45.7       247.7
+    1 threads            15.9         5.7        95.5         0.0         0.0        56.5        17.2        45.7       240.4
+    2 threads             8.5         3.9        41.3         0.0         0.0        35.0         8.6        25.0       124.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 5000: test 16.2/1.3+0.0 796  evaluate 12.4/2.7+0.0 589  assemble 90.3/7.0+0.0 565  held 16.0/1.3+49.6 1695  publish 18.2/1.5+0.0 462  bound 41.5/3.2+4.7 231  step 4.0/0.4+0.0 693 | all 252.9 -> 71.7 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+     16 parts, top 8: test 17.3/1.6+0.0 796  evaluate 5.9/2.9+0.0 589  assemble 94.6/7.2+0.0 565  held 79.9/7.5+0.2 1695  publish 17.5/1.4+0.0 462  bound 41.2/2.9+4.6 231  step 3.9/0.3+0.0 693 | all 265.1 -> 28.6 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+tran_post_2k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       214.9 ms (214.5 to 215.5)  1 thread over it 0.96
+  before, 2 threads      181.6 ms (177.8 to 181.8)  1 thread over it 1.13
+  1 thread               205.7 ms (204.7 to 206.5)  1 thread over it 1.00
+  2 threads              112.0 ms (111.6 to 112.7)  1 thread over it 1.84
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before                4.4         2.7        50.8         0.0         0.0       103.3        11.6        32.3       213.3
+    1 threads             4.5         2.7        50.5         0.0         0.0        96.1        11.5        31.1       204.8
+    2 threads             2.5         2.1        23.8         0.0         0.0        52.4         5.9        20.4       112.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 10318: test 4.5/0.5+0.0 679  evaluate 6.5/1.8+0.0 476  assemble 52.0/6.1+0.0 448  held 16.1/2.1+87.1 1344  publish 12.1/1.4+0.0 462  bound 22.4/2.4+10.6 231  step 8.1/1.1+0.0 693 | all 219.4 -> 113.1 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+     16 parts, top 14: test 4.4/0.4+0.0 679  evaluate 3.6/2.7+0.0 476  assemble 52.0/4.1+0.0 448  held 107.9/11.8+0.2 1344  publish 11.7/1.0+0.0 462  bound 22.3/1.6+8.9 231  step 8.1/0.7+0.0 693 | all 219.1 -> 31.4 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+logic_1k; 2 parts; bits at 1,2 threads: equal
+  before, 1 thread       241.8 ms (240.5 to 243.8)  1 thread over it 0.91
+  before, 2 threads      167.9 ms (154.7 to 170.1)  1 thread over it 1.31
+  1 thread               220.1 ms (218.6 to 220.6)  1 thread over it 1.00
+  2 threads              159.5 ms (158.5 to 160.8)  1 thread over it 1.38
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before                7.9       134.0        19.4         0.0         0.0        68.8         2.5        10.7       244.2
+    1 threads             7.3       112.8        17.6         0.0         0.0        70.7         2.4         9.2       220.8
+    2 threads             5.3        65.7        15.1         0.0         0.0        66.6         1.9         5.7       161.5
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 251: test 10.5/1.0+0.1 1576  evaluate 167.3/17.2+0.0 1180  assemble 24.4/2.6+0.0 1155  held 3.1/0.3+67.3 3465  publish 4.0/0.3+0.1 842  bound 10.4/0.8+1.4 421  step 0.9/0.1+0.1 1263 | all 289.4 -> 91.4 ms, 9902 meetings; 1155 iterations, 1155 directions, 351368 evaluations
+     16 parts, top 11: test 10.0/1.0+0.0 1576  evaluate 147.2/16.5+0.0 1180  assemble 22.4/3.4+0.0 1155  held 86.1/63.0+0.3 3465  publish 3.7/0.5+0.0 842  bound 9.0/0.7+1.1 421  step 0.9/0.1+0.1 1263 | all 281.0 -> 86.7 ms, 9902 meetings; 1155 iterations, 1155 directions, 351368 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       692.8 ms (651.5 to 712.0)  1 thread over it 0.93
+  before, 2 threads      384.6 ms (381.0 to 415.1)  1 thread over it 1.68
+  1 thread               647.1 ms (644.5 to 651.7)  1 thread over it 1.00
+  2 threads              367.5 ms (362.4 to 373.1)  1 thread over it 1.76
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               18.8       451.2        80.2         0.0         0.0        98.3        13.7        33.2       697.8
+    1 threads            17.3       426.7        72.8         0.0         0.0        85.0        12.2        27.4       643.6
+    2 threads             9.4       214.0        38.7         0.0         0.0        78.9         6.1        14.1       362.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 18.4/1.9+0.0 439  evaluate 437.3/34.3+0.0 341  assemble 73.9/7.6+0.0 295  held 5.9/0.5+96.2 885  publish 13.5/1.1+0.0 288  bound 26.7/2.0+2.3 144  step 2.3/0.3+0.0 432 | all 676.5 -> 146.1 ms, 2824 meetings; 295 iterations, 295 directions, 1428009 evaluations
+     16 parts, top 52: test 18.2/1.6+0.0 439  evaluate 438.5/34.3+0.0 341  assemble 75.2/7.4+0.0 295  held 92.3/66.8+0.2 885  publish 12.8/1.2+0.0 288  bound 26.6/2.0+1.0 144  step 2.2/0.3+0.0 432 | all 667.0 -> 114.7 ms, 2824 meetings; 295 iterations, 295 directions, 1428009 evaluations
+=== exit 0
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 && REPEATS=3 python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 --with turned=0
+INTEL(R) XEON(R) PLATINUM 8573C; 4 processors on 2 cores; load 1.78; factor=held 
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       636.2 ms (630.9 to 643.9)  1 thread over it 1.00
+  before, 2 threads      371.4 ms (369.6 to 373.3)  1 thread over it 1.72
+  1 thread               637.3 ms (633.2 to 642.3)  1 thread over it 1.00
+  2 threads              403.2 ms (403.1 to 407.0)  1 thread over it 1.58
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.8       266.2        69.2       251.1        26.7         0.0        11.2        19.5       636.3
+    1 threads            15.7       262.6        72.3       255.4        36.0         0.0        10.7        19.4       638.9
+    2 threads             9.2       136.9        42.9       194.3        24.6         0.0         6.3        11.6       403.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 16.8/2.1+0.0 650  evaluate 299.7/27.8+0.0 486  assemble 72.8/7.2+0.0 486  held 234.0/21.4+77.0 14692  publish 12.4/1.3+0.0 328  bound 15.5/1.3+4.0 164  step 3.1/0.4+0.1 492 | all 735.4 -> 142.6 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     16 parts, top 171: test 16.8/2.2+0.0 650  evaluate 293.6/27.3+0.0 486  assemble 72.6/7.1+0.0 486  held 326.4/74.5+2.3 10458  publish 12.1/1.3+0.1 328  bound 15.6/1.3+4.0 164  step 3.4/0.4+0.1 492 | all 746.9 -> 120.6 ms, 13064 meetings; 486 iterations, 4234 directions, 733307 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       571.1 ms (569.5 to 575.3)  1 thread over it 0.99
+  before, 2 threads      335.2 ms (334.0 to 349.6)  1 thread over it 1.70
+  1 thread               568.1 ms (566.3 to 571.5)  1 thread over it 1.00
+  2 threads              348.6 ms (346.5 to 350.8)  1 thread over it 1.63
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.6       211.6        73.3       238.9        27.6         0.0        11.6        21.2       575.8
+    1 threads            16.4       213.6        77.0       240.5        34.4         0.0        11.9        22.0       585.1
+    2 threads             9.5       112.6        45.8       162.9        22.6         0.0         6.6        13.4       354.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 17.7/1.9+0.0 617  evaluate 252.0/23.6+0.0 453  assemble 79.1/11.7+0.0 453  held 227.4/39.1+61.0 11439  publish 13.2/1.8+0.0 328  bound 16.9/1.8+4.8 164  step 3.7/0.8+0.1 492 | all 676.1 -> 146.7 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     16 parts, top 66: test 17.6/2.2+0.0 616  evaluate 250.3/24.0+0.0 452  assemble 77.1/7.9+0.0 452  held 315.0/51.4+2.2 8271  publish 12.7/1.4+0.0 328  bound 16.8/1.4+4.8 164  step 3.8/0.4+0.1 492 | all 700.4 -> 95.8 ms, 10775 meetings; 452 iterations, 3210 directions, 574671 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       336.8 ms (331.9 to 339.4)  1 thread over it 1.05
+  before, 2 threads      208.2 ms (206.0 to 215.5)  1 thread over it 1.70
+  1 thread               354.8 ms (352.7 to 360.5)  1 thread over it 1.00
+  2 threads              207.2 ms (206.7 to 208.4)  1 thread over it 1.71
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.0       126.8        60.9       103.6        18.1         0.0         9.4        18.1       335.9
+    1 threads            14.8       124.2        62.1       120.2        26.9         0.0         9.5        18.3       351.2
+    2 threads             9.9        65.2        31.8        82.1        17.2         0.0         4.9        10.5       206.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 15.5/2.2+0.0 387  evaluate 135.5/14.0+0.0 286  assemble 59.9/5.6+0.0 286  held 89.8/9.3+28.9 5966  publish 9.7/0.8+0.0 202  bound 15.3/1.3+2.9 101  step 2.1/0.3+0.0 303 | all 359.7 -> 65.5 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 15.1/1.8+0.0 387  evaluate 131.7/13.6+0.0 286  assemble 61.7/5.7+0.0 286  held 151.0/27.5+1.4 4371  publish 9.8/1.0+0.0 202  bound 15.6/1.3+3.0 101  step 2.4/0.3+0.0 303 | all 391.7 -> 55.5 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       625.4 ms (620.9 to 626.0)  1 thread over it 1.04
+  before, 2 threads      326.4 ms (325.0 to 329.7)  1 thread over it 1.99
+  1 thread               649.6 ms (641.8 to 652.0)  1 thread over it 1.00
+  2 threads              333.8 ms (332.9 to 339.7)  1 thread over it 1.95
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               14.4       454.0        61.1        56.5         8.4         0.0        12.3        24.4       625.0
+    1 threads            16.4       466.7        61.9        59.8        10.5         0.0        12.3        24.3       643.9
+    2 threads             8.0       231.9        30.8        39.9         6.6         0.0         6.0        13.7       332.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 16.7/1.8+0.0 485  evaluate 472.2/38.0+0.0 341  assemble 62.6/7.0+0.0 341  held 51.4/6.2+12.4 5274  publish 12.5/1.3+0.0 288  bound 22.1/1.9+3.2 144  step 2.5/0.3+0.0 432 | all 655.8 -> 72.1 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 15.5/1.7+0.0 485  evaluate 466.6/36.8+0.0 341  assemble 63.0/6.3+0.0 341  held 64.4/12.3+1.0 3987  publish 12.6/1.1+0.0 288  bound 21.6/1.8+3.0 144  step 2.3/0.3+0.0 432 | all 650.0 -> 64.3 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+INTEL(R) XEON(R) PLATINUM 8573C; 4 processors on 2 cores; load 1.29; factor=held turned=0
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       640.3 ms (635.8 to 643.6)  1 thread over it 0.99
+  before, 2 threads      374.4 ms (371.1 to 374.8)  1 thread over it 1.70
+  1 thread               637.0 ms (632.3 to 652.9)  1 thread over it 1.00
+  2 threads              399.9 ms (399.8 to 401.1)  1 thread over it 1.59
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               16.0       267.7        69.9       252.0        27.0         0.0        11.0        19.5       639.1
+    1 threads            15.9       269.7        73.2       251.1        30.8         0.0        11.2        19.9       644.1
+    2 threads             9.0       136.4        43.0       190.5        20.6         0.0         6.3        11.9       399.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 17.1/2.2+0.0 650  evaluate 300.7/27.9+0.0 486  assemble 72.5/7.3+0.0 486  held 229.9/21.0+77.6 14692  publish 12.6/1.3+0.0 328  bound 15.6/1.3+4.1 164  step 3.2/0.4+0.1 492 | all 733.5 -> 143.3 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     16 parts, top 171: test 17.2/2.1+0.0 649  evaluate 299.0/27.9+0.0 485  assemble 73.0/7.3+0.0 485  held 328.4/67.3+2.4 10450  publish 12.2/1.2+0.1 328  bound 15.7/1.3+4.1 164  step 3.4/0.4+0.1 492 | all 755.6 -> 114.2 ms, 13053 meetings; 485 iterations, 4232 directions, 733301 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       575.0 ms (575.0 to 578.3)  1 thread over it 0.99
+  before, 2 threads      337.9 ms (337.1 to 339.9)  1 thread over it 1.68
+  1 thread               568.6 ms (565.9 to 569.1)  1 thread over it 1.00
+  2 threads              350.0 ms (349.9 to 351.1)  1 thread over it 1.62
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.6       211.7        72.9       239.3        27.5         0.0        11.6        21.2       575.8
+    1 threads            16.2       211.8        76.7       230.8        30.8         0.0        11.7        21.5       572.4
+    2 threads             9.2       111.6        45.1       162.1        19.8         0.0         6.6        13.2       350.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 17.7/2.0+0.0 617  evaluate 250.5/23.3+0.0 453  assemble 78.0/11.4+0.0 453  held 224.7/38.6+59.6 11439  publish 12.9/1.7+0.0 328  bound 16.8/1.9+4.7 164  step 3.5/0.7+0.1 492 | all 668.5 -> 144.0 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     16 parts, top 66: test 18.0/2.1+0.0 616  evaluate 247.1/23.7+0.0 452  assemble 76.0/8.0+0.0 452  held 319.1/51.9+2.2 8270  publish 12.7/1.3+0.0 328  bound 17.0/1.6+4.8 164  step 3.8/0.4+0.1 492 | all 700.7 -> 96.2 ms, 10774 meetings; 452 iterations, 3209 directions, 574670 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       336.3 ms (335.8 to 337.6)  1 thread over it 1.04
+  before, 2 threads      211.1 ms (206.3 to 211.1)  1 thread over it 1.65
+  1 thread               348.6 ms (346.2 to 348.8)  1 thread over it 1.00
+  2 threads              205.5 ms (204.5 to 209.0)  1 thread over it 1.70
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               15.1       126.7        60.7       104.9        18.8         0.0         9.5        18.5       337.5
+    1 threads            14.8       125.1        63.0       117.1        24.1         0.0        10.1        18.6       351.1
+    2 threads             9.2        66.8        31.9        80.9        15.0         0.0         5.1        10.8       206.7
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 15.3/2.0+0.0 387  evaluate 138.7/14.4+0.0 286  assemble 60.2/5.6+0.0 286  held 91.4/9.7+28.9 5966  publish 10.1/1.1+0.0 202  bound 15.6/1.3+3.0 101  step 2.2/0.3+0.0 303 | all 365.6 -> 66.4 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 15.3/1.7+0.0 387  evaluate 134.6/13.8+0.0 286  assemble 61.8/5.7+0.0 286  held 160.9/29.1+1.4 4371  publish 10.1/0.9+0.0 202  bound 15.6/1.3+3.2 101  step 2.5/0.3+0.0 303 | all 405.5 -> 57.6 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       623.0 ms (620.1 to 634.4)  1 thread over it 1.04
+  before, 2 threads      326.1 ms (325.1 to 326.3)  1 thread over it 1.98
+  1 thread               645.6 ms (645.4 to 648.1)  1 thread over it 1.00
+  2 threads              333.1 ms (331.1 to 334.3)  1 thread over it 1.94
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               14.2       453.3        60.7        57.0         8.5         0.0        12.6        24.3       624.6
+    1 threads            15.6       466.4        62.6        59.7        10.0         0.0        13.0        24.5       644.2
+    2 threads             8.0       236.8        30.6        40.3         6.3         0.0         6.2        13.9       337.7
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 16.4/1.7+0.0 485  evaluate 467.3/36.9+0.0 341  assemble 61.2/6.2+0.0 341  held 50.8/5.6+12.2 5274  publish 12.4/1.1+0.0 288  bound 21.5/1.7+3.1 144  step 2.4/0.3+0.0 432 | all 647.3 -> 68.8 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 15.6/1.7+0.0 485  evaluate 464.8/36.6+0.0 341  assemble 62.4/6.2+0.0 341  held 64.4/12.0+1.0 3987  publish 12.6/1.1+0.0 288  bound 21.3/1.7+3.0 144  step 2.3/0.3+0.0 432 | all 647.5 -> 63.7 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+=== exit 0
+--- job 6: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && REPEATS=3 python3 ../campaign/combined/threads.py logic_1k,opamp_loop,digital_pll --threads 1,2,3,4 --parts 2
+INTEL(R) XEON(R) PLATINUM 8573C; 4 processors on 2 cores; load 2.01; factor=held 
+logic_1k; 2 parts; bits at 1,2,3,4 threads: equal
+  1 thread               199.9 ms (199.6 to 202.1)  1 thread over it 1.00
+  2 threads              152.1 ms (150.9 to 152.7)  1 thread over it 1.31
+  3 threads              158.6 ms (158.1 to 158.8)  1 thread over it 1.26
+  4 threads              155.7 ms (149.2 to 156.3)  1 thread over it 1.28
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    1 threads             7.1       123.6        16.4        43.0         2.9         0.0         1.9         7.7       200.4
+    2 threads             5.5        72.9        15.1        50.2         2.5         0.0         1.9         4.8       152.1
+    3 threads             6.0        64.4        19.0        59.4         2.7         0.0         2.3         6.7       159.5
+    4 threads             6.0        60.1        19.6        60.9         2.7         0.0         2.3         6.8       157.4
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 59: test 7.2/4.2+0.0 1601  evaluate 127.1/73.4+0.0 1180  assemble 16.2/9.5+0.0 1180  held 44.9/27.8+1.2 19710  publish 1.9/1.0+0.0 842  bound 6.6/3.4+1.1 421  step 0.7/0.4+0.1 1263 | all 207.0 -> 122.0 ms, 26197 meetings; 1180 iterations, 7464 directions, 351511 evaluations
+opamp_loop; 1 parts; bits at 1,2,3,4 threads: equal
+  1 thread                 4.7 ms (4.6 to 4.7)  1 thread over it 1.00
+  2 threads                8.8 ms (8.8 to 9.0)  1 thread over it 0.53
+  3 threads                8.6 ms (7.5 to 8.7)  1 thread over it 0.54
+  4 threads                9.2 ms (7.5 to 9.3) SPREAD  1 thread over it 0.51
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    1 threads             0.1         3.2         0.2         0.9         0.0         0.0         0.1         0.2         4.8
+    2 threads             0.6         2.9         0.6         3.7         0.0         0.0         0.2         0.6         9.1
+    3 threads             0.6         2.7         0.6         4.1         0.0         0.0         0.2         0.6         9.6
+    4 threads             0.7         2.4         0.7         4.2         0.0         0.0         0.2         0.7         9.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 5: test 0.1/0.1+0.0 1267  evaluate 4.3/2.7+0.0 848  assemble 0.3/0.2+0.0 848  held 0.9/0.6+0.2 7221  publish 0.1/0.0+0.0 838  bound 0.1/0.1+0.2 419  step 0.0/0.0+0.0 1257 | all 6.3 -> 4.1 ms, 12698 meetings; 848 iterations, 1902 directions, 3016 evaluations
+digital_pll; 16 parts; bits at 1,2,3,4 threads: equal
+  1 thread               655.0 ms (649.3 to 658.3)  1 thread over it 1.00
+  2 threads              403.3 ms (402.5 to 409.4)  1 thread over it 1.62
+  3 threads              401.4 ms (400.2 to 403.5)  1 thread over it 1.63
+  4 threads              371.6 ms (367.6 to 375.7)  1 thread over it 1.76
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    1 threads            16.1       267.7        72.2       265.2        36.0         0.0        11.1        19.8       655.1
+    2 threads             8.9       139.0        42.0       193.9        24.9         0.0         6.1        11.7       403.9
+    3 threads             8.1       119.4        47.9       200.3        26.4         0.0         7.1        15.2       400.0
+    4 threads             7.0       108.4        39.7       190.4        24.5         0.0         5.8        12.9       366.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 187: test 15.8/8.7+0.0 650  evaluate 270.4/140.9+0.0 486  assemble 71.2/37.1+0.0 486  held 253.3/149.5+1.8 10448  publish 11.2/5.8+0.0 328  bound 16.0/8.2+3.7 164  step 3.0/1.6+0.1 492 | all 646.4 -> 357.5 ms, 13054 meetings; 486 iterations, 4229 directions, 733307 evaluations
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 && REPEATS=3 python3 ../campaign/combined/threads.py digital_pll,caravel_clocking,logic_10k,sram_10k --before /tmp/before/build/testbed --parts 16 --with turned=0
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 1.30; factor=held 
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       472.5 ms (471.7 to 473.4)  1 thread over it 1.02
+  before, 2 threads      292.2 ms (292.1 to 296.8)  1 thread over it 1.65
+  1 thread               482.5 ms (479.2 to 483.5)  1 thread over it 1.00
+  2 threads              322.7 ms (321.8 to 323.8)  1 thread over it 1.50
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.4       185.2        57.1       191.9        19.6         0.0         8.6        15.6       471.4
+    1 threads            11.5       182.9        58.7       202.6        26.3         0.0         8.6        15.7       481.6
+    2 threads             7.5        96.9        37.6       165.2        18.6         0.0         5.3         9.6       323.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 12.3/1.5+0.0 650  evaluate 205.9/20.7+0.0 486  assemble 60.6/5.7+0.0 486  held 178.9/17.1+58.0 14692  publish 9.8/0.9+0.0 328  bound 12.9/1.2+3.1 164  step 1.6/0.2+0.1 492 | all 543.3 -> 108.5 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     16 parts, top 171: test 12.7/1.5+0.0 650  evaluate 200.9/20.1+0.0 486  assemble 59.8/5.8+0.0 486  held 257.6/59.0+2.0 10458  publish 9.3/0.8+0.0 328  bound 12.7/1.0+3.0 164  step 1.7/0.2+0.1 492 | all 560.0 -> 93.6 ms, 13064 meetings; 486 iterations, 4234 directions, 733307 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       428.7 ms (427.2 to 428.9)  1 thread over it 1.00
+  before, 2 threads      263.4 ms (263.2 to 263.8)  1 thread over it 1.63
+  1 thread               429.1 ms (428.5 to 434.5)  1 thread over it 1.00
+  2 threads              282.3 ms (282.2 to 286.9)  1 thread over it 1.52
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.3       145.5        59.9       182.8        20.0         0.0         9.0        16.6       427.0
+    1 threads            11.8       145.7        63.4       184.7        24.9         0.0         9.1        17.0       433.7
+    2 threads             7.7        81.1        41.9       148.8        17.3         0.0         5.9        11.9       299.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 13.1/1.4+0.0 617  evaluate 170.5/17.1+0.0 453  assemble 65.2/9.5+0.0 453  held 176.9/31.1+44.7 11439  publish 10.5/1.4+0.0 328  bound 13.5/1.4+3.7 164  step 2.0/0.4+0.1 492 | all 500.2 -> 110.7 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     16 parts, top 66: test 13.0/1.5+0.0 616  evaluate 167.8/17.3+0.0 452  assemble 63.7/6.5+0.0 452  held 239.7/39.4+1.9 8271  publish 10.0/1.0+0.0 328  bound 13.7/1.2+3.7 164  step 2.1/0.2+0.1 492 | all 515.7 -> 72.8 ms, 10775 meetings; 452 iterations, 3210 directions, 574671 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       255.7 ms (254.3 to 256.1)  1 thread over it 1.06
+  before, 2 threads      166.4 ms (166.1 to 166.5)  1 thread over it 1.62
+  1 thread               269.8 ms (269.5 to 270.7)  1 thread over it 1.00
+  2 threads              167.3 ms (166.5 to 167.3)  1 thread over it 1.61
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.0        87.0        52.7        81.6        13.7         0.0         8.0        15.1       256.6
+    1 threads            11.1        85.0        54.0        94.0        20.3         0.0         8.3        15.2       268.8
+    2 threads             7.7        47.4        28.1        69.8        12.7         0.0         4.4         8.9       167.7
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 11.8/1.6+0.0 387  evaluate 94.0/10.5+0.0 286  assemble 52.0/5.1+0.0 286  held 71.6/7.7+21.9 5966  publish 8.7/0.9+0.0 202  bound 12.5/1.1+2.5 101  step 1.2/0.2+0.0 303 | all 276.3 -> 51.4 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 11.4/1.3+0.0 387  evaluate 90.6/10.2+0.0 286  assemble 53.4/4.9+0.0 286  held 117.8/21.9+1.1 4371  publish 8.4/0.7+0.0 202  bound 12.7/1.0+2.4 101  step 1.4/0.2+0.0 303 | all 299.2 -> 43.8 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       453.0 ms (451.5 to 458.8)  1 thread over it 1.04
+  before, 2 threads      239.8 ms (238.7 to 239.8)  1 thread over it 1.97
+  1 thread               471.7 ms (469.5 to 473.3)  1 thread over it 1.00
+  2 threads              247.3 ms (247.0 to 252.1)  1 thread over it 1.91
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.4       313.0        54.6        43.3         6.2         0.0        10.9        19.8       454.2
+    1 threads            12.9       324.1        54.5        47.0         7.6         0.0        10.8        19.8       470.3
+    2 threads             7.1       161.6        26.8        34.0         5.0         0.0         5.1        11.3       247.1
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 12.8/1.5+0.0 485  evaluate 322.1/26.9+0.0 341  assemble 54.1/5.5+0.0 341  held 39.7/4.5+9.6 5274  publish 10.9/1.0+0.0 288  bound 17.3/1.4+2.4 144  step 1.2/0.1+0.0 432 | all 470.2 -> 52.9 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 13.3/1.9+0.0 485  evaluate 324.5/27.0+0.0 341  assemble 55.3/5.4+0.0 341  held 52.9/10.1+0.9 3987  publish 11.0/1.0+0.0 288  bound 17.4/1.4+2.3 144  step 1.3/0.1+0.0 432 | all 479.0 -> 50.1 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 1.34; factor=held turned=0
+digital_pll; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       473.7 ms (472.9 to 476.3)  1 thread over it 1.01
+  before, 2 threads      292.6 ms (292.1 to 292.6)  1 thread over it 1.63
+  1 thread               476.3 ms (474.9 to 476.5)  1 thread over it 1.00
+  2 threads              321.0 ms (320.5 to 321.2)  1 thread over it 1.48
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.7       185.9        57.0       191.9        19.9         0.0         8.6        15.8       472.5
+    1 threads            11.7       185.7        59.2       195.3        22.8         0.0         8.7        15.9       477.9
+    2 threads             7.6        96.1        37.8       163.1        15.4         0.0         5.3         9.7       321.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 779: test 12.5/1.6+0.0 650  evaluate 206.0/20.6+0.0 486  assemble 61.4/6.0+0.0 486  held 180.4/17.4+58.3 14692  publish 9.9/1.0+0.0 328  bound 12.7/1.0+3.2 164  step 1.7/0.2+0.1 492 | all 546.3 -> 109.5 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     16 parts, top 171: test 12.7/1.5+0.0 649  evaluate 205.0/20.5+0.0 485  assemble 60.8/5.8+0.0 485  held 249.1/50.2+2.1 10450  publish 9.6/0.9+0.0 328  bound 12.9/1.1+3.2 164  step 1.7/0.2+0.1 492 | all 557.1 -> 85.6 ms, 13053 meetings; 485 iterations, 4232 directions, 733301 evaluations
+caravel_clocking; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       427.2 ms (427.1 to 429.1)  1 thread over it 1.00
+  before, 2 threads      264.6 ms (264.1 to 264.7)  1 thread over it 1.62
+  1 thread               428.5 ms (427.7 to 428.9)  1 thread over it 1.00
+  2 threads              283.7 ms (283.3 to 284.2)  1 thread over it 1.51
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.3       146.1        59.9       183.3        20.5         0.0         9.0        17.1       428.7
+    1 threads            11.8       145.7        62.6       180.4        23.0         0.0         9.1        17.2       428.8
+    2 threads             7.4        79.5        39.3       138.7        15.1         0.0         5.6        10.8       283.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 578: test 13.1/1.4+0.0 617  evaluate 171.1/17.3+0.0 453  assemble 65.2/9.3+0.0 453  held 177.4/31.3+45.0 11439  publish 10.6/1.5+0.0 328  bound 13.8/1.5+3.9 164  step 2.0/0.4+0.1 492 | all 502.1 -> 111.7 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     16 parts, top 66: test 13.0/1.4+0.0 616  evaluate 169.7/17.5+0.0 452  assemble 63.5/6.5+0.0 452  held 242.1/39.4+1.8 8270  publish 10.1/1.0+0.0 328  bound 13.7/1.2+3.8 164  step 2.1/0.3+0.0 492 | all 520.0 -> 73.0 ms, 10774 meetings; 452 iterations, 3209 directions, 574670 evaluations
+logic_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       256.3 ms (255.1 to 257.8)  1 thread over it 1.03
+  before, 2 threads      167.1 ms (167.0 to 168.2)  1 thread over it 1.59
+  1 thread               264.9 ms (264.7 to 266.4)  1 thread over it 1.00
+  2 threads              166.0 ms (165.9 to 167.2)  1 thread over it 1.60
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.2        87.6        52.3        80.7        13.5         0.0         8.1        15.3       256.4
+    1 threads            10.9        85.5        54.7        91.2        17.7         0.0         8.4        15.0       266.9
+    2 threads             7.2        47.3        28.0        69.0        11.1         0.0         4.4         8.8       166.1
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 822: test 11.9/1.6+0.0 387  evaluate 94.7/10.6+0.0 286  assemble 51.6/4.9+0.0 286  held 72.5/7.9+21.8 5966  publish 8.7/0.8+0.0 202  bound 12.7/0.9+2.4 101  step 1.3/0.2+0.0 303 | all 277.5 -> 51.2 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     16 parts, top 118: test 11.4/1.3+0.0 387  evaluate 92.1/10.2+0.0 286  assemble 53.7/5.2+0.0 286  held 119.3/21.1+1.1 4371  publish 8.5/0.8+0.0 202  bound 12.7/1.1+2.4 101  step 1.4/0.2+0.0 303 | all 302.6 -> 43.2 ms, 5936 meetings; 286 iterations, 1595 directions, 351979 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       454.1 ms (453.7 to 454.3)  1 thread over it 1.04
+  before, 2 threads      238.8 ms (238.6 to 241.1)  1 thread over it 1.97
+  1 thread               471.1 ms (470.7 to 471.5)  1 thread over it 1.00
+  2 threads              247.7 ms (247.5 to 247.7)  1 thread over it 1.90
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.5       313.2        54.7        44.2         7.2         0.0        10.7        19.7       455.3
+    1 threads            12.9       324.9        56.0        45.9         7.3         0.0        11.0        20.0       471.9
+    2 threads             7.0       162.1        26.3        33.8         4.5         0.0         5.1        11.3       246.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 12.5/1.3+0.0 485  evaluate 321.5/26.7+0.0 341  assemble 54.4/5.5+0.0 341  held 39.4/4.4+9.8 5274  publish 10.9/1.0+0.0 288  bound 17.7/1.6+2.3 144  step 1.2/0.1+0.0 432 | all 469.9 -> 52.9 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 52: test 13.2/1.5+0.0 485  evaluate 323.2/26.9+0.0 341  assemble 55.7/5.6+0.0 341  held 52.2/10.0+0.9 3987  publish 11.0/1.0+0.0 288  bound 17.5/1.6+2.4 144  step 1.3/0.1+0.0 432 | all 477.3 -> 49.9 ms, 6018 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+=== exit 0
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=ba0ac2512a90742200053d0ad689d58fd0e8387d && python3 ../campaign/combined/threads.py ring_10k,tran_chain_10k,tran_post_2k,logic_1k,sram_10k --factor exact --before /tmp/before/build/testbed --parts 16
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 1.33; factor=exact 
+ring_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       267.2 ms (267.1 to 268.8)  1 thread over it 1.02
+  before, 2 threads      137.2 ms (136.8 to 137.7)  1 thread over it 1.99
+  1 thread               273.5 ms (272.3 to 273.8)  1 thread over it 1.00
+  2 threads              137.5 ms (137.0 to 138.2)  1 thread over it 1.99
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               10.0       179.8        36.5         0.0         0.0        17.2         8.1        15.0       268.0
+    1 threads            11.9       181.2        36.2         0.0         0.0        19.9         8.4        15.3       274.2
+    2 threads             6.6        91.7        14.2         0.0         0.0        11.1         3.6         8.5       137.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 94: test 10.6/1.2+0.0 368  evaluate 184.1/18.1+0.0 268  assemble 37.1/3.5+0.0 255  held 6.3/0.6+11.4 765  publish 8.4/0.8+0.0 226  bound 13.5/1.2+1.4 113  step 1.4/0.2+0.0 339 | all 274.2 -> 38.4 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+     16 parts, top 14: test 11.8/1.3+0.0 368  evaluate 182.5/18.0+0.0 268  assemble 37.7/3.5+0.0 255  held 23.1/2.5+0.2 765  publish 8.5/0.9+0.0 226  bound 13.5/1.1+1.5 113  step 1.4/0.1+0.0 339 | all 280.1 -> 29.0 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+tran_chain_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       186.4 ms (185.7 to 187.1)  1 thread over it 1.01
+  before, 2 threads      116.9 ms (116.1 to 118.6)  1 thread over it 1.62
+  1 thread               189.0 ms (188.1 to 190.8)  1 thread over it 1.00
+  2 threads              100.0 ms (99.0 to 101.0)  1 thread over it 1.89
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               14.0         5.7        75.9         0.0         0.0        40.3        16.3        31.2       186.2
+    1 threads            14.0         6.0        78.3         0.0         0.0        41.5        16.9        31.4       190.7
+    2 threads             7.2         4.6        29.2         0.0         0.0        31.0         7.0        17.8        99.1
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 5000: test 14.1/1.5+0.0 796  evaluate 10.8/3.6+0.0 589  assemble 75.9/7.1+0.0 565  held 13.8/1.2+26.5 1695  publish 16.9/1.5+0.0 462  bound 27.4/2.4+3.9 231  step 2.7/0.3+0.1 693 | all 192.1 -> 48.1 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+     16 parts, top 8: test 14.6/1.5+0.0 796  evaluate 6.1/3.5+0.0 589  assemble 77.9/7.1+0.0 565  held 58.0/6.3+0.3 1695  publish 17.0/1.6+0.0 462  bound 27.5/2.4+3.7 231  step 2.7/0.3+0.1 693 | all 207.8 -> 26.8 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+tran_post_2k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       149.0 ms (146.8 to 149.2)  1 thread over it 1.05
+  before, 2 threads      124.3 ms (122.4 to 128.3)  1 thread over it 1.26
+  1 thread               156.9 ms (155.7 to 157.3)  1 thread over it 1.00
+  2 threads               88.8 ms (88.4 to 89.0)  1 thread over it 1.77
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before                3.8         3.2        43.0         0.0         0.0        60.4        10.1        22.8       148.8
+    1 threads             3.9         3.3        43.7         0.0         0.0        68.1        10.3        22.5       157.2
+    2 threads             2.4         3.1        18.2         0.0         0.0        41.4         5.1        14.9        88.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 10318: test 4.0/0.6+0.0 679  evaluate 6.2/2.6+0.0 476  assemble 42.7/5.8+0.0 448  held 15.0/2.2+45.4 1344  publish 10.4/1.3+0.0 462  bound 15.5/2.1+8.3 231  step 5.5/0.9+0.0 693 | all 153.1 -> 69.3 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+     16 parts, top 14: test 4.0/0.5+0.0 679  evaluate 3.3/2.7+0.0 476  assemble 43.1/3.9+0.0 448  held 79.3/9.7+0.2 1344  publish 10.3/1.0+0.0 462  bound 15.0/1.3+7.0 231  step 5.5/0.5+0.1 693 | all 167.7 -> 27.0 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+logic_1k; 2 parts; bits at 1,2 threads: equal
+  before, 1 thread       148.6 ms (148.5 to 148.8)  1 thread over it 1.08
+  before, 2 threads      114.0 ms (112.7 to 114.8)  1 thread over it 1.41
+  1 thread               161.2 ms (160.7 to 162.2)  1 thread over it 1.00
+  2 threads              128.7 ms (128.2 to 129.8)  1 thread over it 1.25
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before                5.8        84.0        12.1         0.0         0.0        38.4         1.7         6.2       148.8
+    1 threads             5.6        83.2        12.1         0.0         0.0        52.6         1.6         6.1       161.7
+    2 threads             4.9        49.7        13.7         0.0         0.0        54.4         1.8         3.5       129.4
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 251: test 7.8/0.9+0.1 1576  evaluate 108.6/11.8+0.0 1180  assemble 15.8/2.2+0.0 1155  held 2.8/0.4+39.8 3465  publish 2.7/0.3+0.0 842  bound 6.0/0.5+1.0 421  step 0.6/0.1+0.1 1263 | all 185.3 -> 57.2 ms, 9902 meetings; 1155 iterations, 1155 directions, 351368 evaluations
+     16 parts, top 11: test 7.9/0.8+0.1 1576  evaluate 108.6/12.8+0.0 1180  assemble 16.0/2.9+0.0 1155  held 67.7/50.6+0.3 3465  publish 2.6/0.4+0.0 842  bound 6.0/0.5+0.8 421  step 0.7/0.1+0.1 1263 | all 210.7 -> 69.4 ms, 9902 meetings; 1155 iterations, 1155 directions, 351368 evaluations
+sram_10k; 16 parts; bits at 1,2 threads: equal
+  before, 1 thread       463.7 ms (462.2 to 464.0)  1 thread over it 1.02
+  before, 2 threads      270.1 ms (269.9 to 271.8)  1 thread over it 1.74
+  1 thread               470.9 ms (470.6 to 471.8)  1 thread over it 1.00
+  2 threads              267.0 ms (266.8 to 268.1)  1 thread over it 1.76
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               11.4       314.2        46.8         0.0         0.0        61.7        10.1        18.9       464.4
+    1 threads            13.2       317.0        47.1         0.0         0.0        62.8        10.5        18.4       470.2
+    2 threads             7.1       160.5        24.0         0.0         0.0        58.0         5.6         9.6       266.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+    before  16 parts, top 116: test 12.8/1.5+0.0 439  evaluate 322.5/27.7+0.0 341  assemble 47.0/5.0+0.0 295  held 5.3/0.5+60.6 885  publish 10.4/1.0+0.0 288  bound 17.4/1.5+1.6 144  step 1.2/0.1+0.0 432 | all 478.8 -> 99.6 ms, 2824 meetings; 295 iterations, 295 directions, 1428009 evaluations
+     16 parts, top 52: test 12.7/1.4+0.0 439  evaluate 324.3/27.8+0.0 341  assemble 48.3/4.8+0.0 295  held 63.6/45.6+0.3 885  publish 10.6/1.1+0.0 288  bound 17.4/1.5+0.7 144  step 1.3/0.1+0.0 432 | all 479.3 -> 83.4 ms, 2824 meetings; 295 iterations, 295 directions, 1428009 evaluations
+=== exit 0
