@@ -4457,6 +4457,17 @@ their own lane; a batch of several used to report all of them on each.
 It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
 because under it the accuracy of the published point was the worry.
 
+**RB6. What a step forms from the kept charges, it forms while they are at hand.**
+With replay a step is mostly passes over charges that do not fit the near
+caches. Publishing pulls every row's charge once, `C x` and the devices'
+together, eight rows side by side (`kernel.pull`, `Dynamics.charges`; `T.replaying`
+makes the table, so a run without replay does not pay for it). The devices' charges
+are read, their rates formed and the step bounded by them stretch by stretch
+(`policy.Alone`). The bytes are the old ones: a sum keeps its order, and the smallest
+bound does not depend on who finds it. A batch of several lanes keeps the bound apart.
+*The line failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was
+asked; whole runs 1.00 to 1.06x (`research/rest/README.md`).
+
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
 Its planes start on cache lines inside an arena whose nodes started

@@ -155,14 +155,6 @@ pub const System = struct {
     stepped: core.pattern.Subset,
     /// The cell past the devices' own, which holds zero (`Stage.padded`).
     zero_cell: u32,
-<<<<<<< HEAD
-    /// What an assembly pulls the residual and the whole Newton matrix by, and in which order.
-    rows: Table,
-    whole: Table,
-    order: Order,
-    /// The slots of `C` that hold a constant, and the rows of `C_step x`.
-    charge_slots: core.pattern.Subset,
-=======
     /// What an assembly pulls the residual and the whole Newton matrix by; of a reduced system no matrix.
     whole: Tables,
     /// What a step of a stage that replays is pulled by, where the session
@@ -170,8 +162,8 @@ pub const System = struct {
     /// and its currents and charges (`assembly.Blocked`). The charges of
     /// the transistors are then not summed by rows: such a stage reads them at the point it publishes (`moveTo`).
     replayed: ?Tables = null,
-    /// The rows of `C_step x`.
->>>>>>> main
+    /// The slots of `C` that hold a constant, and the rows of `C_step x`.
+    charge_slots: core.pattern.Subset,
     step_charges: pulled.Product,
     /// The Newton matrix without the unknowns ideal sources fix, once `reduce` built it.
     reduced: ?Reduced = null,
@@ -351,12 +343,6 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
     var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
-<<<<<<< HEAD
-    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty;
-    const order = try kernel.grouping.inOrder(memory, whole, rows);
-    const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }});
-    const step_charges = try pulled.productOf(memory, gpa, charge_slots, wanted.laying);
-=======
     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
     const partials = if (reduced) |*part| &part.tables else &whole;
     const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
@@ -366,8 +352,8 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
         break :made try .init(memory, block_matrix, block_rows);
     } else null;
-    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
->>>>>>> main
+    const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }});
+    const step_charges = try pulled.productOf(memory, gpa, charge_slots, wanted.laying);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
@@ -384,12 +370,8 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         .stepped = stepped,
         .zero_cell = layout.cell_count,
         .whole = whole,
-<<<<<<< HEAD
-        .order = order,
-        .charge_slots = charge_slots,
-=======
         .replayed = replayed,
->>>>>>> main
+        .charge_slots = charge_slots,
         .step_charges = step_charges,
         .reduced = reduced,
     };
