@@ -296,7 +296,7 @@ pub fn Balance(comptime T: type) type {
             }, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
-            balance.order = try .init(gpa, context.linear.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            balance.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
             const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }

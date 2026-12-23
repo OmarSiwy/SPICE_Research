@@ -47,8 +47,8 @@
 //! - `pub const depth_max`: the longest Krylov basis.
 //! - `pub const lumpedSlots`: the slots a tearing leaves out (`tear.zig`).
 //! - `pub const Outcome = enum(u8)`: how one lane's last solve ended.
-//! - `pub const Totals = struct`: what a batch's solves did.
-//! - `pub const Values = struct`: what a factor reads.
+//! - `pub const Totals`: what a batch's solves did.
+//! - `pub const Values`: what a factor reads.
 //! - `pub const Symbolic = struct`: the tearing and its blocks' symbolic steps, once per topology.
 //!     - `pub fn init(gpa: Allocator, full_pattern: Pattern, voltage: []const bool, mesh_of: []const bool, lumped: []const bool, full: *const sparse_lu.Symbolic, iterations_max: u16) sparse_lu.Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
@@ -70,6 +70,7 @@ const sparse_lu = @import("../sparse_lu/root.zig");
 const apply = @import("../apply.zig");
 const cache = @import("../cache.zig");
 const gmres = @import("../gmres.zig");
+const system = @import("../system.zig");
 const tear = @import("tear.zig");
 const mesh_factor = @import("mesh.zig");
 const Pattern = core.pattern.Pattern;
@@ -106,31 +107,10 @@ pub const Outcome = enum(u8) {
 };
 
 /// What every solve of a batch did since `Numeric.init`, summed over lanes.
-pub const Totals = struct {
-    /// Lane solves.
-    solves: u64 = 0,
-    /// Krylov steps.
-    iterations: u64 = 0,
-    /// Lane solves done directly instead (every outcome but `converged`).
-    fallbacks: u64 = 0,
-    /// Of those, the ones whose preconditioner was refused.
-    refused: u64 = 0,
-    /// Multiply-adds of the Krylov solves: operator, preconditioner,
-    /// orthogonalisation and the recomputed residual; the direct
-    /// fallbacks' factors and solves too.
-    pairs: u64 = 0,
-};
+pub const Totals = system.Totals;
 
-/// What `factor` reads, each on the full pattern (`[laneIndex(slot, lane, lane_count)]`).
-pub const Values = struct {
-    /// The Newton matrix.
-    jacobian: []const f64,
-    /// Its step-size plane: the linear elements and the constant devices at
-    /// the lane's step weight, the part the mesh factor is built from.
-    jacobian_step: []const f64,
-    /// Each lane's weight of `C` in the matrix; null at an operating point (zero).
-    weights: ?[]const f64 = null,
-};
+/// What `factor` reads, each on the full pattern.
+pub const Values = system.Values;
 
 /// The symbolic part of N2 on one topology: the tearing, the cell block's
 /// and the mesh block's symbolic steps, the incumbent's (borrowed, for the
