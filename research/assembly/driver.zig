@@ -20,6 +20,8 @@ const exec = @import("exec");
 const probe = @import("probe");
 const assembly = @import("assembly");
 const technique = @import("techniques").Module(.charge_flux_mna);
+const kernel = @import("kernel");
+const solver = @import("solver");
 const Circuit = core.circuit.Circuit;
 const Form = technique.Form;
 const laneIndex = core.lanes.laneIndex;
@@ -97,6 +99,32 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
     technique.stampLinear(system, circuit, stage, &planes, volts, &pool, width, site);
     technique.stampCompanion(system, &planes, weights, jacobian_step, &pool, width);
     const companion: technique.Companion = .{ .weights = weights, .jacobian_step = jacobian_step, .history = history };
+
+    // The passes of the reduced form, each by itself.
+    const reduced = &system.reduced.?;
+    const inner = [2]u32{ 0, reduced.split.columnOf(0)[0] };
+    const charges_part: kernel.pull.Charges = .{ .offset = planes.charge_offset, .pull = system.charges.iteration, .weights = weights, .history = history, .out = planes.charge };
+    var parts: [3][rounds_max]f64 = undefined;
+    for (0..rounds) |round| for (&parts, 0..) |*row, part| {
+        var repeats: u32 = 0;
+        const started: std.Io.Timestamp = .now(init.io, .awake);
+        const spent = while (true) {
+            switch (part) {
+                0 => kernel.pull.listed(&pool, width, reduced.pull, inner, jacobian_step, stage.cells, weights, planes.jacobian, lanes),
+                1 => solver.linear.applyAt(system.stepped, jacobian_step, x, planes.residual, lanes, &pool, width),
+                else => kernel.pull.residual(&pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, charges_part, planes.residual, lanes),
+            }
+            std.mem.doNotOptimizeAway(planes.jacobian.ptr);
+            repeats += 1;
+            const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
+            if (ns >= stretch_ns) break ns;
+        };
+        row[round] = @as(f64, @floatFromInt(spent)) / @as(f64, @floatFromInt(repeats));
+    };
+    for ([_][]const u8{ "matrix", "product", "residual" }, &parts) |part, *row| {
+        std.sort.pdq(f64, row[0..rounds], {}, std.sort.asc(f64));
+        std.debug.print("{s} lanes {d} workers {d} part {s}: {d:.0} ns ({d:.0} to {d:.0})\n", .{ name, lanes, workers, part, row[rounds / 2], row[0], row[rounds - 1] });
+    }
 
     const forms = comptime std.enums.values(Form);
     var figures: [forms.len][rounds_max]f64 = undefined;
