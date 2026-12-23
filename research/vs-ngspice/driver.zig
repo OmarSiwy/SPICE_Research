@@ -182,7 +182,8 @@ fn writeAnswers(
     };
     try report.evaluations.print(writer, "");
     try writer.print("plan\n", .{});
-    try report.plans[0].?.print(writer);
+    // A refused query has none.
+    if (report.plans[0]) |placed| try placed.print(writer);
     const result = report.results[0];
     const parts: usize = if (result.is_complex) 2 else 1;
     const stride = result.varnames.len * parts;

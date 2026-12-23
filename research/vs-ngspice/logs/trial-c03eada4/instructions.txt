@@ -1,0 +1,38 @@
+run kr6i for trial c03eada4 at 10:55:57 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh instructions 9531c650081af6e24df46fa738e6fbf2b6483005 ring_1k logic_1k sram_1k && python3 -I ../vs-ngspice/instructions.py /tmp/before/made/bin/vs-driver /tmp/after/bin/vs-driver bypass=budget published=updated logic_1k tran_chain_1k
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+Running kernel seems to be up-to-date.
+Restarting services...
+ systemctl restart chrony.service containerd.service cron.service haveged.service hv-kvp-daemon.service multipathd.service packagekit.service php8.3-fpm.service polkit.service rsyslog.service systemd-journald.service systemd-networkd.service systemd-resolved.service systemd-udevd.service udisks2.service
+Service restarts being deferred:
+ systemctl restart ModemManager.service
+ /etc/needrestart/restart.d/dbus.service
+ systemctl restart docker.service
+ systemctl restart getty@tty1.service
+ systemctl restart hosted-compute-agent.service
+ systemctl restart networkd-dispatcher.service
+ systemctl restart serial-getty@ttyS0.service
+ systemctl restart systemd-logind.service
+ systemctl restart walinuxagent.service
+No containers need to be restarted.
+User sessions running outdated binaries:
+ runner @ user manager service: systemd[974]
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+one worker; pins: none
+| Case | Old, millions | New | New over old | Bytes |
+|---|---|---|---|---|
+| `ring_1k` | 759.8 | 759.6 | 0.99971 | equal |
+| `logic_1k` | 2,644.5 | 2,644.1 | 0.99985 | equal |
+| `sram_1k` | 645.8 | 645.7 | 0.99981 | equal |
+one worker; pins: bypass=budget published=updated
+| Case | Old, millions | New | New over old | Bytes |
+|---|---|---|---|---|
+| `logic_1k` | 2,034.9 | 2,034.5 | 0.99982 | equal |
+| `tran_chain_1k` | 300.0 | 299.8 | 0.99911 | equal |
+=== exit 0

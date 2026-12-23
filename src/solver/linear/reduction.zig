@@ -30,6 +30,8 @@
 //!     - `pub fn columnOf(reduction: *const Reduction, source: usize) [2]u32`
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool`
+//!     - `pub fn leaveStep(reduction: *const Reduction, jacobian: []const f64, residual: []const f64, x: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
 
 const std = @import("std");
@@ -245,34 +247,32 @@ pub const Reduction = struct {
         const context: Context = .init(reduction, jacobian, rhs, inner);
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
-                const split = shared.reduction;
-                for (split.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
-                // A row's columns are remaining unknowns, whose steps are in place.
-                for (split.sources, 0..) |source, k| {
-                    const step = shared.stepOf(F, source, first);
-                    var left = shared.load(F, shared.rhs, source.node, first);
-                    for (split.row_starts[k]..split.row_starts[k + 1], split.rowColumns(k)) |entry, column| {
-                        left -= shared.load(F, shared.jacobian, entry, first) * shared.load(F, shared.rhs, column, first);
-                    }
-                    shared.store(F, shared.rhs, source.node, first, step);
-                    shared.store(F, shared.rhs, source.branch, first, left);
-                }
-                for (split.sources, 0..) |source, k| {
-                    const step = shared.load(F, shared.rhs, source.node, first);
-                    const moves = F.cmp(.neq, step, F.splat(0));
-                    if (!F.any(moves)) continue;
-                    for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
-                        if (row < split.unknowns.len) continue;
-                        const branch = split.sources[row - split.unknowns.len].branch;
-                        const before = shared.load(F, shared.rhs, branch, first);
-                        shared.store(F, shared.rhs, branch, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
-                    }
-                }
-                for (split.sources) |source| {
-                    if (source.negative) shared.store(F, shared.rhs, source.branch, first, -shared.load(F, shared.rhs, source.branch, first));
-                }
+                for (shared.reduction.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
+                shared.giveHeld(F, first);
             }
         }.group);
+    }
+
+    /// Whether a source moves its node in the one lane `rhs` is of: only then does `enter` change a row.
+    pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool {
+        assert(rhs.len == reduction.whole_count);
+        for (reduction.sources) |source| {
+            if (rhs[source.branch] != 0) return true;
+        }
+        return false;
+    }
+
+    /// `leave` of one lane whose right-hand side is less `residual`, once a solve has written the
+    /// remaining unknowns' step where they lie in `x`. Asserts the sizes.
+    pub fn leaveStep(reduction: *const Reduction, jacobian: []const f64, residual: []const f64, x: []f64) void {
+        assert(residual.len == x.len);
+        for (reduction.sources) |source| {
+            x[source.node] = -residual[source.node];
+            x[source.branch] = -residual[source.branch];
+        }
+        const context: Context = .init(reduction, jacobian, x, x[0..reduction.unknowns.len]);
+        assert(context.lanes == 1);
+        context.giveHeld(core.lanes.Lanes(f64, 1), 0);
     }
 
     // ---- private ----
@@ -324,6 +324,35 @@ const Context = struct {
         const lanes = context.lanes;
         if (lanes == F.width) return @memcpy(target[to * lanes ..][0 .. count * lanes], source[from * lanes ..][0 .. count * lanes]);
         for (0..count) |k| context.store(F, target, to + k, first, context.load(F, source, from + k, first));
+    }
+
+    /// The held nodes' steps and their sources' currents into `rhs`, where the remaining unknowns' steps are.
+    inline fn giveHeld(context: *const Context, comptime F: type, first: usize) void {
+        const split = context.reduction;
+        // A row's columns are remaining unknowns, whose steps are in place.
+        for (split.sources, 0..) |source, k| {
+            const step = context.stepOf(F, source, first);
+            var left = context.load(F, context.rhs, source.node, first);
+            for (split.row_starts[k]..split.row_starts[k + 1], split.rowColumns(k)) |entry, column| {
+                left -= context.load(F, context.jacobian, entry, first) * context.load(F, context.rhs, column, first);
+            }
+            context.store(F, context.rhs, source.node, first, step);
+            context.store(F, context.rhs, source.branch, first, left);
+        }
+        for (split.sources, 0..) |source, k| {
+            const step = context.load(F, context.rhs, source.node, first);
+            const moves = F.cmp(.neq, step, F.splat(0));
+            if (!F.any(moves)) continue;
+            for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
+                if (row < split.unknowns.len) continue;
+                const branch = split.sources[row - split.unknowns.len].branch;
+                const before = context.load(F, context.rhs, branch, first);
+                context.store(F, context.rhs, branch, first, F.select(moves, before - context.load(F, context.jacobian, entry, first) * step, before));
+            }
+        }
+        for (split.sources) |source| {
+            if (source.negative) context.store(F, context.rhs, source.branch, first, -context.load(F, context.rhs, source.branch, first));
+        }
     }
 
     /// How far `source` moves its node: its branch row's right-hand side over the incidence.

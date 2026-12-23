@@ -116,6 +116,8 @@ pub const Totals = struct {
     moves: u32,
     /// Crossings settled.
     events: u32,
+    /// The last unknown some lane's factor took under `pivtol`, by its number, or null.
+    small_pivot: ?u32 = null,
 };
 
 /// What became of a window: what it did, or why it did not run (nothing is
@@ -489,6 +491,7 @@ fn Window(comptime T: type) type {
             for (window.lanes) |lane| {
                 sum.iterations += lane.evaluations;
                 sum.moves += lane.moves;
+                sum.small_pivot = lane.numeric.smallPivot(window.context.linear, 0) orelse sum.small_pivot;
             }
             return sum;
         }

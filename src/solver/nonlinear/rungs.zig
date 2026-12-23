@@ -44,6 +44,9 @@ pub const Record = struct {
     converged_on: ?Rung = null,
     /// Newton iterations each rung took; a nodeset hold's are plain Newton's.
     iterations: std.enums.EnumArray(Rung, u32) = .initFill(0),
+    /// The last unknown whose pivot was taken under `pivtol` on the way, by
+    /// its number: the matrix had digits all the same (DECISIONS K26).
+    small_pivot: ?u32 = null,
 
     /// Newton iterations of every rung together.
     pub fn total(record: Record) u64 {

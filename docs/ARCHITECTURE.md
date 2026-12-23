@@ -382,13 +382,14 @@ A thin factor has no supernodes, but its rows repeat. Where its counts and
 the expected refactors repay a second plan (`run.admission.lanesOf`, SO6),
 the topology also holds `row_lanes.Plan` (`lanes.zig`): rows ordered by
 rounds of independent sets (`independent_sets.zig`), sorted by level and
-shape, eliminated in a work buffer (O-NV, SO5): eight alike rows at a time
+shape (`lane_order.zig`), eliminated in a work buffer (O-NV, SO5): eight alike rows at a time
 for one circuit, a row at a time at eight lanes for a batch
 (`lane_batch.zig`), one body (`lane_kernel.zig`) and so the same bits (SO7).
-It is `plan.Ordering.independent_sets`, rounding class. A lane whose pivots
-fail its test takes a general factor of its own (`thin.zig`). One lane on
-the caller's thread, without a pool or an allocation, is
-`row_lanes.Numeric.factor` and `solve`.
+It is `plan.Ordering.independent_sets`, rounding class. The rows lie in the sets
+of a binary tree over stretches of the matrix (`Order.setsOf`, SO9), one set for one worker, and one
+lane's factor and solves are the held factor's crew walking them (`lane_crew.zig` over
+`held/crew.zig`): the same bits for any number of workers, one of them without a pool. A lane whose pivots
+fail its test takes a general factor of its own (`thin.zig`).
 Numeric (`Numeric`, per lane batch): each lane's first `factor` is a fresh
 Gilbert-Peierls factor with threshold partial pivoting (`pivot.zig`;
 `pivrel`, `pivtol`, the preferred row kept while it passes, ESpice's
@@ -400,7 +401,10 @@ family (`replay.zig`, `refactorLanes`, `solveLanes`, GPU entries
 factor and replays at width 1. A replay whose pivot falls under `pivrel`
 times its column, under `pivtol`, or is not finite takes a fresh pivoted
 factor (counted in `fallback_count`). So a lane's bytes depend on its own
-values and the pattern alone (DECISIONS K2).
+values and the pattern alone (DECISIONS K2). Where no candidate of a column
+passes `pivtol` the lane is factored without it, stands if its matrix still has
+digits (`digits.zig`), and its result names the unknown (`Report.small_pivots`,
+DECISIONS K26); else it is singular.
 
 Complex and transposed (DECISIONS SS1, SS2): `sparse_lu.NumericOf(kind)`
 holds real planes or `Split` pairs (`re`, `im`, each a real plane's

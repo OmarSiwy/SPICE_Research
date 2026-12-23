@@ -22,7 +22,8 @@
 //! values are stored (`lane_kernel.zig`).
 //!
 //! A batch of circuits on one plan runs the same rows a row at a time and
-//! many circuits a vector, with the same bits (`lane_batch.zig`).
+//! many circuits a vector, with the same bits (`lane_batch.zig`). The rows lie in the sets
+//! a crew shares, each laid out by itself: one set for one worker, and again the same bits (`lane_crew.zig`).
 //!
 //! Rounding class: the elimination order is not the reference's. The bits
 //! do not depend on the group width: each lane does its row's operations
@@ -30,22 +31,21 @@
 //! Cites: research round 5, `solver/REPORT.md` S1 (`lanes.h`) as corrected
 //! by `check/REPORT.md` section 2 (`lanes_fixed.h`, `thinbuf.c`); Chen,
 //! Wang and Yang's row-major up-looking factor (CKTSO, arXiv 2411.14082);
-//! docs/DECISIONS.md SO5 and SO6.
+//! docs/DECISIONS.md SO5, SO6 and SO9.
 //!
 //! Contents:
 //! - `pub const Error`: why a pattern has no plan.
 //! - `pub const Group = struct`: the counts of one group's rows.
 //!     - `pub fn valueCount(group: Group, width: u32) u32`
+//! - `pub const Mark = struct`: where a set of rows begins in the planes and tapes.
 //! - `pub const Counts = struct`: what a plan stores and costs.
 //! - `pub const host_width`: the rows a group holds on this target.
+//! - `pub const Order`: a thin structure in its order, before it is laid out (`lane_order.zig`).
 //! - `pub fn Plan(comptime width: comptime_int) type`: a thin structure's groups and index tapes.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Self`
-//!     - `pub fn deinit(plan: *Self, gpa: Allocator) void`
-//! - `pub fn Numeric(comptime width: comptime_int) type`: one circuit's factor on a plan.
-//!     - `pub fn init(gpa: Allocator, plan: *const Plan(width)) Allocator.Error!Self`
-//!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
-//!     - `pub fn factor(numeric: *Self, plan: *const Plan(width), values: []const f64, pivot_floor: f64) bool`
-//!     - `pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void`
+//!     - `pub fn of(gpa: Allocator, order: *const Order, units: u32) Allocator.Error!Self`
+//!     - `pub fn deinit(plan: *Self) void`
+//! - `pub const Numeric`: one circuit's factor on a plan (`lane_crew.zig`).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -55,14 +55,27 @@ const Lanes = core.lanes.Lanes;
 const Pattern = core.pattern.Pattern;
 const front = @import("front.zig");
 const kernel = @import("lane_kernel.zig");
-const symbolic_step = @import("symbolic.zig");
-const Symbolic = symbolic_step.Symbolic;
+const orders = @import("lane_order.zig");
+const crews = @import("../held/crew.zig");
+const Set = crews.Set;
+const Shares = crews.Shares;
+const Tree = @import("../held/tree.zig").Tree;
+const Rows = orders.Rows;
+const Shapes = orders.Shapes;
+const ByShape = orders.ByShape;
+const counted_rows = orders.counted_rows;
+const groupEnd = orders.groupEnd;
+/// One circuit's factor on a `Plan(width)`, by any number of workers.
+pub const Numeric = @import("lane_crew.zig").Numeric;
 
 /// The rows a group holds on this target: its widest vector of doubles.
 pub const host_width = front.tileWidth(f64);
 
 /// Why a pattern has no plan.
-pub const Error = symbolic_step.Error;
+pub const Error = orders.Error;
+
+/// A thin structure in its order: what every plan of it is laid out from.
+pub const Order = orders.Order;
 
 /// What every row of one group has, and how many there are.
 pub const Group = struct {
@@ -95,199 +108,14 @@ pub const Counts = struct {
     /// counted as one of them. The same at every width, so that what is
     /// admitted on it, and with it the order, is the same on every host.
     operations: u64 = 0,
+    /// The longest way through the sets, each worker doing its own in turn: all of them where there is one.
+    longest: u64 = 0,
 };
 
-/// Bytes a vector of the factor's planes is aligned to: a cache line, so
-/// that no full-width load straddles two.
-const plane_alignment: std.mem.Alignment = .@"64";
-
-/// The fewest rows a wide group holds; a row with no fellow runs alone.
-const group_rows_min = 2;
-
-/// What one group costs beside its entries, in the same unit: the pivot's
-/// division, the loops' set-up and the row's unknown.
-const group_overhead = 8;
-
-/// The rows a group is counted at, whatever the plan's width.
-const counted_rows = 8;
-
-/// Doubles a cache line holds.
-const vector_doubles = 8;
-
-/// A by rows in the lane order: the structure of `A^T`, whose columns are
-/// A's rows, so its L is A's U and its U is A's L, both by row.
-const Rows = struct {
-    structure: Symbolic,
-    row_of_step: []const u32,
-    /// Row `r`'s entries, by ascending step of their column: the slot of each.
-    starts: []const u32,
-    slots: []const u32,
-
-    fn init(arena: Allocator, pattern: Pattern) Error!Rows {
-        const n = pattern.unknownCount();
-        const rows: []const u32 = @ptrCast(pattern.row_of);
-        const column_of_step = try arena.alloc(u32, n);
-        const step_of_row = try arena.alloc(u32, n);
-        try symbolic_step.sequence(arena, pattern, .independent_sets, column_of_step, step_of_row);
-        const step_of_column = try arena.alloc(u32, n);
-        const row_of_step = try arena.alloc(u32, n);
-        for (column_of_step, 0..) |column, step| step_of_column[column] = @intCast(step);
-        for (step_of_row, 0..) |step, row| row_of_step[step] = @intCast(row);
-
-        const starts = try arena.alloc(u32, n + 1);
-        @memset(starts, 0);
-        for (rows) |row| starts[row + 1] += 1;
-        for (1..n + 1) |row| starts[row] += starts[row - 1];
-        const filled = try arena.dupe(u32, starts[0..n]);
-        const slots = try arena.alloc(u32, rows.len);
-        const columns = try arena.alloc(u32, rows.len);
-        for (column_of_step) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            const row = rows[slot];
-            slots[filled[row]] = @intCast(slot);
-            columns[filled[row]] = column;
-            filled[row] += 1;
-        };
-        return .{
-            .structure = try symbolic_step.structureOf(arena, starts, columns, try arena.dupe(u32, row_of_step), step_of_column),
-            .row_of_step = row_of_step,
-            .starts = starts,
-            .slots = slots,
-        };
-    }
-
-    /// The steps row `step`'s L entries name, ascending.
-    fn lowerOf(rows: *const Rows, step: u32) []const u32 {
-        return rows.structure.upper_steps[rows.structure.upper_starts[step]..rows.structure.upper_starts[step + 1]];
-    }
-
-    /// The steps row `step`'s U entries right of the diagonal name, ascending.
-    fn upperOf(rows: *const Rows, step: u32) []const u32 {
-        return rows.structure.lower_steps[rows.structure.lower_starts[step]..rows.structure.lower_starts[step + 1]];
-    }
-
-    /// The slots of row `step`'s entries of A, by ascending step of their column.
-    fn slotsOf(rows: *const Rows, step: u32) []const u32 {
-        const row = rows.row_of_step[step];
-        return rows.slots[rows.starts[row]..rows.starts[row + 1]];
-    }
-};
-
-/// Each row's shape as words: the counts of its A, L and U entries; the
-/// place in the row of each entry of A; and per L entry the U entries it
-/// subtracts, a count and their places. Rows of equal words are eliminated
-/// by the same operations on other data.
-const Shapes = struct {
-    starts: []const u32,
-    words: []const u32,
-    hashes: []const u64,
-
-    /// Words before the places of A's entries.
-    const header = 3;
-
-    fn init(arena: Allocator, rows: *const Rows) Allocator.Error!Shapes {
-        const structure = &rows.structure;
-        const n = structure.n;
-        const starts = try arena.alloc(u32, n + 1);
-        const words = try arena.alloc(u32, header * @as(usize, n) + rows.slots.len + structure.upper_steps.len + structure.counts.pairs);
-        const hashes = try arena.alloc(u64, n);
-        const place_of = try arena.alloc(u32, n);
-        var count: u32 = 0;
-        for (0..n) |step_index| {
-            const step: u32 = @intCast(step_index);
-            starts[step] = count;
-            const lower = rows.lowerOf(step);
-            const upper = rows.upperOf(step);
-            for (lower, 0..) |earlier, place| place_of[earlier] = @intCast(place);
-            place_of[step] = @intCast(lower.len);
-            for (upper, lower.len + 1..) |later, place| place_of[later] = @intCast(place);
-            const row = rows.row_of_step[step];
-            words[count..][0..header].* = .{ rows.starts[row + 1] - rows.starts[row], @intCast(lower.len), @intCast(upper.len) };
-            count += header;
-            for (rows.starts[row]..rows.starts[row + 1]) |entry| {
-                words[count] = place_of[structure.step_of_slot[entry]];
-                count += 1;
-            }
-            for (lower) |earlier| {
-                const above = rows.upperOf(earlier);
-                words[count] = @intCast(above.len);
-                for (words[count + 1 ..][0..above.len], above) |*place, column| place.* = place_of[column];
-                count += 1 + @as(u32, @intCast(above.len));
-            }
-            hashes[step] = std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(words[starts[step]..count]));
-        }
-        starts[n] = count;
-        assert(count == words.len);
-        return .{ .starts = starts, .words = words, .hashes = hashes };
-    }
-
-    fn of(shapes: *const Shapes, step: u32) []const u32 {
-        return shapes.words[shapes.starts[step]..shapes.starts[step + 1]];
-    }
-
-    /// What one row costs in the factor and both sweeps, in the unit of
-    /// `Counts.operations`: its entries gathered, its updates, its L and U
-    /// entries stored and swept, and `group_overhead`.
-    fn operationsOf(shapes: *const Shapes, step: u32) u64 {
-        const words = shapes.of(step);
-        const fills = words[0];
-        const lower = words[1];
-        const upper = words[2];
-        // Past the header: a place per entry of A, a count per L entry, a place per update.
-        const updates = words.len - header - fills - lower;
-        return fills + updates + 2 * (@as(u64, lower) + upper) + group_overhead;
-    }
-
-    /// Whether two rows are eliminated alike. Equal hashes are not enough.
-    fn same(shapes: *const Shapes, a: u32, b: u32) bool {
-        return shapes.hashes[a] == shapes.hashes[b] and std.mem.eql(u32, shapes.of(a), shapes.of(b));
-    }
-};
-
-/// The steps by level, ascending within one: a step lies above every step
-/// its L entries name and below every step its U entries name, so a level's
-/// rows neither read each other nor are read back out of turn.
-const Levels = struct {
-    starts: []const u32,
-    steps: []u32,
-
-    fn init(arena: Allocator, structure: *const Symbolic) Allocator.Error!Levels {
-        const n = structure.n;
-        const level = try arena.alloc(u32, n);
-        @memset(level, 0);
-        var highest: u32 = 0;
-        // Steps ascend, and a U entry names a later step, so a step's level
-        // is final when it is reached.
-        for (0..n) |step| {
-            for (structure.upper_steps[structure.upper_starts[step]..structure.upper_starts[step + 1]]) |earlier| level[step] = @max(level[step], level[earlier] + 1);
-            for (structure.lower_steps[structure.lower_starts[step]..structure.lower_starts[step + 1]]) |later| level[later] = @max(level[later], level[step] + 1);
-            highest = @max(highest, level[step]);
-        }
-        const starts = try arena.alloc(u32, highest + 2);
-        @memset(starts, 0);
-        for (level) |at| starts[at + 1] += 1;
-        for (1..starts.len) |at| starts[at] += starts[at - 1];
-        const filled = try arena.dupe(u32, starts);
-        const steps = try arena.alloc(u32, n);
-        for (level, 0..) |at, step| {
-            steps[filled[at]] = @intCast(step);
-            filled[at] += 1;
-        }
-        return .{ .starts = starts, .steps = steps };
-    }
-};
-
-/// Rows of one level by shape, then by where the first row they read lies,
-/// then by step: a total order, so the plan is one for a pattern.
-const ByShape = struct {
-    hashes: []const u64,
-    first_source: []const u32,
-
-    fn before(by: ByShape, a: u32, b: u32) bool {
-        if (by.hashes[a] != by.hashes[b]) return by.hashes[a] < by.hashes[b];
-        if (by.first_source[a] != by.first_source[b]) return by.first_source[a] < by.first_source[b];
-        return a < b;
-    }
-};
+/// Where a set of groups begins: in the groups, in each tape and in the
+/// planes. The backward sweep's tape runs the other way, so there it is
+/// where the groups before this place begin.
+pub const Mark = struct { group: u32 = 0, factor: u32 = 0, forward: u32 = 0, backward: u32 = 0, value: u32 = 0, position: u32 = 0 };
 
 /// The groups of a thin structure for lanes of `width` rows, and the tapes
 /// its factor and sweeps read front to back. A group is `width` rows of one
@@ -311,61 +139,134 @@ pub fn Plan(comptime width: comptime_int) type {
         forward_tape: []const u32,
         /// Per group from the last to the first: per U entry and lane the position it reads.
         backward_tape: []const u32,
-        /// The position each column's unknown is solved at.
-        position_of_column: []const u32,
         counts: Counts,
+        /// The rows in the sets that a crew shares, one for one worker, the groups lying set by set.
+        shares: Shares,
+        /// Where set `s` begins, and past the last one the end.
+        marks: []const Mark,
+        /// The columns whose unknowns set `s` solves, ascending, and the position of each: `column_starts[s]..column_starts[s + 1]`.
+        columns: []const u32,
+        positions: []const u32,
+        column_starts: []const u32,
+        /// Holds every table.
+        arena: std.heap.ArenaAllocator,
 
         const Self = @This();
 
-        /// Orders `pattern` by independent sets, finds its rows' levels and
-        /// shapes, and lays out the tapes. Allocates the tapes from `gpa`;
-        /// the caller owns the result and must `deinit` it with `gpa`.
+        /// The plan of `pattern` for one worker. Caller owns the result and must `deinit` it.
         /// Errors: `OutOfMemory`, `StructurallySingular`.
         pub fn init(gpa: Allocator, pattern: Pattern) Error!Self {
+            var order: Order = try .init(gpa, pattern);
+            defer order.deinit();
+            return of(gpa, &order, 1);
+        }
+
+        /// Lays the rows of `order` out for a crew of up to `units`: the same rows
+        /// by the same operations for any number, so the same bits (docs/DECISIONS.md SO7 and SO9).
+        /// Caller owns the result and must `deinit` it. Asserts a power of two.
+        pub fn of(gpa: Allocator, order: *const Order, units: u32) Allocator.Error!Self {
+            var kept: std.heap.ArenaAllocator = .init(gpa);
+            errdefer kept.deinit();
+            const memory = kept.allocator();
             var scratch: std.heap.ArenaAllocator = .init(gpa);
             defer scratch.deinit();
             const arena = scratch.allocator();
-            const rows: Rows = try .init(arena, pattern);
-            const structure = &rows.structure;
-            const n = structure.n;
-            const shapes: Shapes = try .init(arena, &rows);
-            const levels: Levels = try .init(arena, structure);
+            const rows = &order.rows;
+            const shapes = &order.shapes;
+            const n = rows.structure.n;
+            const tree: Tree = try .bare(arena, units);
+            const shares: Shares = try .init(memory, &tree, units);
+            const set_of = try order.setsOf(arena, units);
+            const steps = try order.bySet(arena, set_of, shares.sets.len);
 
             var build: Build = .{
                 .arena = arena,
-                .rows = &rows,
-                .shapes = &shapes,
+                .rows = rows,
+                .shapes = shapes,
                 .value_of_step = try arena.alloc(u32, n),
                 .lanes_of_step = try arena.alloc(u32, n),
                 .position_of_step = try arena.alloc(u32, n),
+                .set_of = set_of,
+                .sets = shares.sets,
             };
+            const marks = try memory.alloc(Mark, shares.sets.len + 1);
             const first_source = try arena.alloc(u32, n);
-            for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
-                const level = levels.steps[from..to];
-                // The rows a level reads have their positions by now: alike
-                // rows that read neighbours go side by side.
-                for (level) |step| {
-                    const lower = rows.lowerOf(step);
-                    first_source[step] = if (lower.len == 0) step else build.position_of_step[lower[0]];
+            const by: ByShape = .{ .hashes = shapes.hashes, .first_source = first_source };
+            // The longest way to the end of each set, each done by its owner once its branches are.
+            const ends = try arena.alloc(u64, shares.sets.len);
+            var from: usize = 0;
+            for (shares.sets, ends, marks[0..ends.len], 0..) |set, *end, *mark, index| {
+                mark.* = build.mark();
+                end.* = 0;
+                for (set.branches) |branch| end.* = @max(end.*, ends[branch]);
+                while (from < n and set_of[steps[from]] == index) {
+                    var to = from + 1;
+                    while (to < n and set_of[steps[to]] == index and order.levels.level[steps[to]] == order.levels.level[steps[from]]) to += 1;
+                    const level = steps[from..to];
+                    from = to;
+                    // The rows a level reads have their positions by now: alike
+                    // rows that read neighbours go side by side.
+                    for (level) |step| {
+                        const lower = rows.lowerOf(step);
+                        first_source[step] = if (lower.len == 0) step else build.position_of_step[lower[0]];
+                    }
+                    std.mem.sortUnstable(u32, level, by, ByShape.before);
+                    var at: usize = 0;
+                    while (at < level.len) {
+                        const past = groupEnd(shapes, level, at, width);
+                        try build.append(level[at..past]);
+                        at = past;
+                    }
+                    at = 0;
+                    while (at < level.len) : (at = groupEnd(shapes, level, at, counted_rows)) end.* += shapes.operationsOf(level[at]);
                 }
-                const by: ByShape = .{ .hashes = shapes.hashes, .first_source = first_source };
-                std.mem.sortUnstable(u32, level, by, ByShape.before);
-                var at: usize = 0;
-                while (at < level.len) {
-                    const end = groupEnd(&shapes, level, at, width);
-                    try build.append(level[at..end]);
-                    at = end;
-                }
-                at = 0;
-                while (at < level.len) : (at = groupEnd(&shapes, level, at, counted_rows)) build.counts.operations += shapes.operationsOf(level[at]);
             }
-            return build.finish(gpa, @intCast(levels.starts.len - 1));
+            assert(from == n);
+            marks[ends.len] = build.mark();
+            build.counts.operations = order.operations;
+            build.counts.longest = ends[ends.len - 1];
+            build.counts.levels = @intCast(order.levels.starts.len - 1);
+            const backward_tape = try build.backwardTape(memory, marks);
+
+            // Each set's columns and their positions.
+            const columns = try memory.alloc(u32, n);
+            const positions = try memory.alloc(u32, n);
+            const column_starts = try memory.alloc(u32, marks.len);
+            const filled = try arena.alloc(u32, marks.len);
+            @memset(filled, 0);
+            for (set_of) |set| filled[set + 1] += 1;
+            for (1..filled.len) |set| filled[set] += filled[set - 1];
+            @memcpy(column_starts, filled);
+            for (rows.structure.step_of_row, 0..) |step, column| {
+                const at = &filled[set_of[step]];
+                columns[at.*] = @intCast(column);
+                positions[at.*] = build.position_of_step[step];
+                at.* += 1;
+            }
+            const groups = try memory.dupe(Group, build.groups.items);
+            const factor_tape = try memory.dupe(u32, build.factor_tape.items);
+            const forward_tape = try memory.dupe(u32, build.forward_tape.items);
+            // Last: the arena is copied into the result, so nothing may allocate after it.
+            return .{
+                .n = n,
+                .slot_count = @intCast(rows.slots.len),
+                .groups = groups,
+                .factor_tape = factor_tape,
+                .forward_tape = forward_tape,
+                .backward_tape = backward_tape,
+                .counts = build.counts,
+                .shares = shares,
+                .marks = marks,
+                .columns = columns,
+                .positions = positions,
+                .column_starts = column_starts,
+                .arena = kept,
+            };
         }
 
-        /// Frees the tapes with the `gpa` that built them.
-        pub fn deinit(plan: *Self, gpa: Allocator) void {
-            inline for (.{ plan.factor_tape, plan.forward_tape, plan.backward_tape, plan.position_of_column }) |tape| gpa.free(tape);
-            gpa.free(plan.groups);
+        /// Frees the tables.
+        pub fn deinit(plan: *Self) void {
+            plan.arena.deinit();
             plan.* = undefined;
         }
 
@@ -387,13 +288,33 @@ pub fn Plan(comptime width: comptime_int) type {
             /// The step of every lane of every group.
             members: std.ArrayList(u32) = .empty,
             counts: Counts = .{},
+            set_of: []const u32,
+            sets: []const Set,
+
+            /// Whether a row of step `reader` may read what step `source` left: its set is that one's or lies over it.
+            fn mayRead(build: *const Build, reader: u32, source: u32) bool {
+                const over = build.sets[build.set_of[reader]];
+                const under = build.sets[build.set_of[source]];
+                return over.lo <= under.lo and under.hi <= over.hi;
+            }
+
+            /// Where the next group goes; `backwardTape` knows its place in the backward sweep.
+            fn mark(build: *const Build) Mark {
+                return .{
+                    .group = @intCast(build.groups.items.len),
+                    .factor = @intCast(build.factor_tape.items.len),
+                    .forward = @intCast(build.forward_tape.items.len),
+                    .value = build.counts.values,
+                    .position = build.counts.positions,
+                };
+            }
 
             /// Lays out one group of `steps`, alike rows of one level.
             fn append(build: *Build, steps: []const u32) Allocator.Error!void {
                 assert(steps.len >= 1 and steps.len <= width);
                 const rows = build.rows;
                 const counts = &build.counts;
-                const alone = steps.len < group_rows_min;
+                const alone = steps.len < orders.group_rows_min;
                 const shape: kernel.Shape = .{
                     .fills = @intCast(rows.slotsOf(steps[0]).len),
                     .lower = @intCast(rows.lowerOf(steps[0]).len),
@@ -443,6 +364,7 @@ pub fn Plan(comptime width: comptime_int) type {
                 for (0..group.shape.lower) |term| for (members) |step| {
                     const position = build.position_of_step[rows.lowerOf(step)[term]];
                     assert(position < counts.positions);
+                    assert(build.mayRead(step, rows.lowerOf(step)[term]));
                     try build.forward_tape.append(build.arena, position);
                 };
                 try build.groups.append(build.arena, group);
@@ -452,16 +374,16 @@ pub fn Plan(comptime width: comptime_int) type {
                 counts.positions += width;
             }
 
-            /// The plan: the backward sweep's tape, the groups last to first,
-            /// and every tape moved to `gpa`.
-            fn finish(build: *Build, gpa: Allocator, levels: u32) Allocator.Error!Self {
+            /// The backward sweep's tape in `memory`, the groups last to first, and its place in every mark.
+            fn backwardTape(build: *const Build, memory: Allocator, marks: []Mark) Allocator.Error![]const u32 {
                 const rows = build.rows;
-                build.counts.levels = levels;
                 var backward: std.ArrayList(u32) = .empty;
                 var end = build.members.items.len;
                 var position = build.counts.positions;
                 var index = build.groups.items.len;
+                var sets = marks.len;
                 while (index > 0) {
+                    while (sets > 0 and marks[sets - 1].group == index) : (sets -= 1) marks[sets - 1].backward = @intCast(backward.items.len);
                     index -= 1;
                     const group = build.groups.items[index];
                     const members = build.members.items[end - group.lanes .. end];
@@ -471,144 +393,16 @@ pub fn Plan(comptime width: comptime_int) type {
                         const later = build.position_of_step[rows.upperOf(step)[term]];
                         // The rule's other half: solved before it is read back.
                         assert(later >= position + width);
+                        assert(build.mayRead(rows.upperOf(step)[term], step));
                         try backward.append(build.arena, later);
                     };
                 }
                 assert(end == 0 and position == 0);
-                const position_of_column = try gpa.alloc(u32, rows.structure.n);
-                errdefer gpa.free(position_of_column);
-                for (position_of_column, rows.structure.step_of_row) |*at, step| at.* = build.position_of_step[step];
-                const factor_tape = try gpa.dupe(u32, build.factor_tape.items);
-                errdefer gpa.free(factor_tape);
-                const forward_tape = try gpa.dupe(u32, build.forward_tape.items);
-                errdefer gpa.free(forward_tape);
-                const backward_tape = try gpa.dupe(u32, backward.items);
-                errdefer gpa.free(backward_tape);
-                return .{
-                    .n = rows.structure.n,
-                    .slot_count = @intCast(rows.slots.len),
-                    .groups = try gpa.dupe(Group, build.groups.items),
-                    .factor_tape = factor_tape,
-                    .forward_tape = forward_tape,
-                    .backward_tape = backward_tape,
-                    .position_of_column = position_of_column,
-                    .counts = build.counts,
-                };
+                for (marks[0..sets]) |*first| first.backward = @intCast(backward.items.len);
+                return memory.dupe(u32, backward.items);
             }
         };
     };
-}
-
-/// One circuit's factor on a `Plan(width)`, and the planes its solve uses:
-/// one allocation, every group on a vector's boundary.
-pub fn Numeric(comptime width: comptime_int) type {
-    return struct {
-        memory: []align(64) f64,
-        /// L, the pivots' inverses and U, group by group.
-        values: []align(64) f64,
-        /// The unknowns by position while a solve runs.
-        unknowns: []align(64) f64,
-        /// One row's entries, `width` wide: where a group is eliminated (rule O-NV).
-        buffer: []align(64) f64,
-        /// The largest magnitude eliminated over the largest in A, of the last factor.
-        growth: f64 = 0,
-
-        const Self = @This();
-        const Wide = Lanes(f64, width);
-        const alike: kernel.AlikeRows(Wide) = .{};
-        const alone: kernel.AlikeRows(Lanes(f64, 1)) = .{};
-
-        /// Allocates the planes of `plan`. Caller owns the result and must
-        /// `deinit` it with `gpa`.
-        pub fn init(gpa: Allocator, plan: *const Plan(width)) Allocator.Error!Self {
-            const values = std.mem.alignForward(usize, plan.counts.values, vector_doubles);
-            const unknowns = std.mem.alignForward(usize, plan.counts.positions, vector_doubles);
-            const memory = try gpa.alignedAlloc(f64, plane_alignment, values + unknowns + @as(usize, plan.counts.widest_row) * width);
-            return .{
-                .memory = memory,
-                .values = memory[0..values],
-                .unknowns = @alignCast(memory[values..][0..unknowns]),
-                .buffer = @alignCast(memory[values + unknowns ..]),
-            };
-        }
-
-        /// Frees the planes with the `gpa` that `init` allocated them from.
-        pub fn deinit(numeric: *Self, gpa: Allocator) void {
-            gpa.free(numeric.memory);
-            numeric.* = undefined;
-        }
-
-        /// Factors the matrix whose slot values `values` holds. Returns
-        /// false when a pivot is at or below `pivot_floor`, when it kept
-        /// too little of its row's diagonal entry or the other way round
-        /// (`digits_kept`), or when a pivot or an entry of L or U is not
-        /// finite: the factor is then not to be used. Allocates nothing.
-        /// Asserts that `values` holds every slot of the plan's pattern and
-        /// that `numeric` was made for `plan`.
-        pub fn factor(numeric: *Self, plan: *const Plan(width), values: []const f64, pivot_floor: f64) bool {
-            assert(values.len == plan.slot_count);
-            assert(numeric.values.len >= plan.counts.values);
-            assert(pivot_floor >= 0);
-            var pass: kernel.Elimination(Wide) = .{ .floor = pivot_floor };
-            const plane: [*]f64 = numeric.values.ptr;
-            var tape = plan.factor_tape.ptr;
-            var stored = plane;
-            for (plan.groups) |group| {
-                // The group's kind, and nothing of the values, decides the branch.
-                tape = if (group.lanes == 1)
-                    pass.eliminate(alone, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr)
-                else
-                    pass.eliminate(alike, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr);
-                stored += group.valueCount(width);
-            }
-            assert(tape == plan.factor_tape.ptr + plan.factor_tape.len);
-            numeric.growth = largestOf(Wide, pass.largest_factor) / largestOf(Wide, pass.largest_input);
-            return !Wide.any(pass.bad);
-        }
-
-        /// Solves `A x = rhs` in place on the last factor. Allocates nothing.
-        /// Asserts that `rhs` holds one entry per unknown.
-        pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void {
-            assert(rhs.len == plan.n);
-            assert(numeric.unknowns.len >= plan.counts.positions);
-            const unknowns = numeric.unknowns.ptr;
-            var reads: [*]const u32 = plan.forward_tape.ptr;
-            var stored: [*]const f64 = numeric.values.ptr;
-            var own: [*]f64 = unknowns;
-            for (plan.groups) |group| {
-                if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, rhs.ptr, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, rhs.ptr, unknowns, own);
-                reads += (1 + group.shape.lower) * group.lanes;
-                stored += group.valueCount(width);
-                own += width;
-            }
-            reads = plan.backward_tape.ptr;
-            var index = plan.groups.len;
-            while (index > 0) {
-                index -= 1;
-                const group = plan.groups[index];
-                stored -= group.valueCount(width);
-                own -= width;
-                if (group.lanes == 1) kernel.backward(alone, group.shape, reads, stored, unknowns, own) else kernel.backward(alike, group.shape, reads, stored, unknowns, own);
-                reads += group.shape.upper * group.lanes;
-            }
-            for (rhs, plan.position_of_column) |*x, position| x.* = unknowns[position];
-        }
-    };
-}
-
-// ---- private ----
-
-/// Where the group that starts at `level[at]` ends: `rows_max` alike rows
-/// at most, or the one row where it has no fellow beside it.
-fn groupEnd(shapes: *const Shapes, level: []const u32, at: usize, rows_max: usize) usize {
-    var end = at + 1;
-    while (end < level.len and end - at < rows_max and shapes.same(level[at], level[end])) end += 1;
-    return if (end - at < group_rows_min) at + 1 else end;
-}
-
-/// The largest lane of `v`.
-fn largestOf(comptime F: type, v: F.V) f64 {
-    return if (F.width == 1) v else @reduce(.Max, v);
 }
 
 // ---- tests ----
@@ -694,15 +488,15 @@ const Chain = struct {
 /// Factors and solves `chain` in groups of `width` rows into `x`; whether the factor held.
 fn solved(comptime width: comptime_int, gpa: Allocator, chain: Chain, x: []f64, counts: *Counts) !bool {
     var plan: Plan(width) = try .init(gpa, chain.assembly.pattern);
-    defer plan.deinit(gpa);
+    defer plan.deinit();
     counts.* = plan.counts;
     var numeric: Numeric(width) = try .init(gpa, &plan);
     defer numeric.deinit(gpa);
     // Whatever the planes held: a factor reads only what it wrote.
     @memset(numeric.memory, std.math.nan(f64));
-    if (!numeric.factor(&plan, chain.values, 1e-13)) return false;
+    if (!numeric.factor(&plan, chain.values, 1e-13, null)) return false;
     @memcpy(x, chain.rhs);
-    numeric.solve(&plan, x);
+    numeric.solve(&plan, x, null);
     return true;
 }
 
@@ -751,6 +545,74 @@ test "a thin system under any numbering solves to a small residual, and every gr
     try testing.expect(4 * in_lanes > 3 * rows);
 }
 
+test "a circuit factored by a crew has the bits it has on one worker, however many share it" {
+    // Oracle: the plan of one worker, itself checked above against the residual: solution,
+    // verdict and growth bit for bit, for plans of 1 to 16 units on pools of 1 to 7
+    // workers, which change between a factor and its solve and between two factors; and the same
+    // step in a longer vector, whose other entries stay. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
+    // random or along the chain; every fifth has a NaN planted, which must fail the factor on any worker.
+    const gpa = testing.allocator;
+    const exec = @import("exec");
+    var prng: std.Random.DefaultPrng = .init(0xc4e3);
+    const random = prng.random();
+    for (0..15) |draw| {
+        const segments: u32 = @intCast(draw % 6);
+        var chain: Chain = try .init(gpa, random, (420 + random.uintLessThan(u32, 1300)) / (segments + 1) + 1, segments, 1 + @as(u32, @intCast(draw % 3)));
+        defer chain.deinit(gpa);
+        const n: u32 = @intCast(chain.rhs.len);
+        const spoiled = draw % 5 == 4;
+        if (spoiled) chain.values[random.uintLessThan(usize, chain.values.len)] = std.math.nan(f64);
+        var order: Order = try .init(gpa, chain.assembly.pattern);
+        defer order.deinit();
+        var plan: Plan(host_width) = try .of(gpa, &order, 1);
+        defer plan.deinit();
+        try testing.expectEqual(plan.counts.operations, plan.counts.longest);
+        var alone: Numeric(host_width) = try .init(gpa, &plan);
+        defer alone.deinit(gpa);
+        const memory = try gpa.alloc(f64, 2 * n + 2 * (2 * n + 1));
+        defer gpa.free(memory);
+        const x = memory[0..n];
+        const again = memory[n..][0..n];
+        // Unknown k at 2 k + 1, a mark between any two.
+        const long = memory[2 * n ..][0 .. 2 * n + 1];
+        const residual = memory[4 * n + 1 ..];
+        const places = try gpa.alloc(u32, n);
+        defer gpa.free(places);
+        for (places, chain.rhs, 0..) |*place, value, k| {
+            place.* = @intCast(2 * k + 1);
+            residual[place.*] = -value;
+        }
+        try testing.expectEqual(!spoiled, alone.factor(&plan, chain.values, 1e-13, null));
+        @memcpy(x, chain.rhs);
+        alone.solve(&plan, x, null);
+        for ([_]u32{ 1, 2, 4, 16 }) |units| {
+            var shared: Plan(host_width) = try .of(gpa, &order, units);
+            defer shared.deinit();
+            try testing.expectEqual(plan.counts.operations, shared.counts.operations);
+            var many: Numeric(host_width) = try .init(gpa, &shared);
+            defer many.deinit(gpa);
+            for ([_]u32{ 1, 2, 3, 7 }) |workers| {
+                var pool: exec.Pool = try .init(gpa, testing.io, workers);
+                defer pool.deinit(gpa);
+                for (0..3) |_| {
+                    @memset(many.memory, std.math.nan(f64));
+                    try testing.expectEqual(!spoiled, many.factor(&shared, chain.values, 1e-13, &pool));
+                    if (spoiled) continue;
+                    try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(many.growth)));
+                    var fewer = pool.first(1 + random.uintLessThan(u32, workers));
+                    @memcpy(again, chain.rhs);
+                    many.solve(&shared, again, &fewer);
+                    try testing.expectEqualSlices(u64, @ptrCast(x), @ptrCast(again));
+                    @memset(long, 0.5);
+                    many.solveStep(&shared, residual, places, long, &fewer);
+                    for (places, x) |place, want| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(long[place])));
+                    for (0..n + 1) |k| try testing.expectEqual(0.5, long[2 * k]);
+                }
+            }
+        }
+    }
+}
+
 test "a pivot that fails its test, a zero one and a NaN each fail the factor at every width" {
     // Oracle: worked by hand on [a 1; 1 1] with nothing else. The rows are alike, so one is
     // the first eliminated whatever the order; at a = 1 the second pivot is 1 - 1 = 0, at
@@ -764,18 +626,18 @@ test "a pivot that fails its test, a zero one and a NaN each fail the factor at 
     defer assembly.deinit(gpa);
     inline for (.{ 1, 4, 8 }) |width| {
         var plan: Plan(width) = try .init(gpa, assembly.pattern);
-        defer plan.deinit(gpa);
+        defer plan.deinit();
         var numeric: Numeric(width) = try .init(gpa, &plan);
         defer numeric.deinit(gpa);
-        try testing.expect(numeric.factor(&plan, &.{ 2, 1, 1, 1 }, 1e-13));
-        try testing.expect(!numeric.factor(&plan, &.{ 1, 1, 1, 1 }, 1e-13));
-        try testing.expect(!numeric.factor(&plan, &.{ 1e-12, 1, 1, 1e-2 }, 1e-13));
+        try testing.expect(numeric.factor(&plan, &.{ 2, 1, 1, 1 }, 1e-13, null));
+        try testing.expect(!numeric.factor(&plan, &.{ 1, 1, 1, 1 }, 1e-13, null));
+        try testing.expect(!numeric.factor(&plan, &.{ 1e-12, 1, 1, 1e-2 }, 1e-13, null));
         for (0..4) |slot| {
             var values = [_]f64{ 2, 1, 1, 1 };
             values[slot] = std.math.nan(f64);
-            try testing.expect(!numeric.factor(&plan, &values, 1e-13));
+            try testing.expect(!numeric.factor(&plan, &values, 1e-13, null));
             values[slot] = std.math.inf(f64);
-            try testing.expect(!numeric.factor(&plan, &values, 1e-13));
+            try testing.expect(!numeric.factor(&plan, &values, 1e-13, null));
         }
     }
 }
@@ -798,7 +660,7 @@ test "each lane of a batch has the bits of its circuit factored alone, refused l
         const n = chain.rhs.len;
         const slots = chain.values.len;
         var plan: Plan(host_width) = try .init(gpa, chain.assembly.pattern);
-        defer plan.deinit(gpa);
+        defer plan.deinit();
         const memory = try gpa.alloc(f64, (slots + 2 * n + 1) * lane_count + slots + n);
         defer gpa.free(memory);
         var rest = memory;
@@ -828,11 +690,11 @@ test "each lane of a batch has the bits of its circuit factored alone, refused l
                 for (0..lane_count) |lane| {
                     for (own_values, 0..) |*value, slot| value.* = values[laneIndex(slot, lane, lane_count)];
                     for (own_x, 0..) |*value, row| value.* = rhs[laneIndex(row, lane, lane_count)];
-                    const held = alone.factor(&plan, own_values, 1e-13);
+                    const held = alone.factor(&plan, own_values, 1e-13, null);
                     try testing.expectEqual(held, !many.refused[lane]);
                     try testing.expectEqual(lane % 6 != 4, held);
                     if (held) {
-                        alone.solve(&plan, own_x);
+                        alone.solve(&plan, own_x, null);
                         try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(growth[lane])));
                     }
                     for (own_x, 0..) |want, row| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(x[laneIndex(row, lane, lane_count)])));
