@@ -328,7 +328,8 @@ module diode(a, c);
         // noise is in the series branch below. Flicker is KF |Id|^AF / f, of
         // one device's current; KF is 0 by default, as in ngspice.
         I(ai, c) <+ white_noise(2.0 * 1.6021766208e-19 * abs(ihi), "id");
-        I(ai, c) <+ flicker_noise(kf * pow(max(abs(ihi), 1e-38), af), 1.0, "flicker");
+        // KF off: no power, which every evaluation would pay for too.
+        I(ai, c) <+ flicker_noise((kf != 0.0) ? kf * pow(max(abs(ihi), 1e-38), af) : 0.0, 1.0, "flicker");
 
         // One junction charge, depletion plus diffusion, in one ddt site:
         // ngspice truncates it as the single state DIOcapCharge (diotrunc.c).
