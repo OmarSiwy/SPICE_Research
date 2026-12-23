@@ -140,7 +140,7 @@ path = "past every deck we have: memory, set-up, the crew"
 cells = ["structure=mesh", "size=1M", "analysis=op"]
 path = "nested dissection against the torn solver, memory of the factor"
 [[pair]]
-cells = ["structure=mesh", "size=100k", "drive=pwl", "analysis=tran"]
+cells = ["structure=mesh", "size=100k", "analysis=tran"]
 path = "a power grid in time: one matrix, thousands of right-hand sides"
 [[pair]]
 cells = ["structure=mesh", "unknowns=inductor_current", "analysis=tran"]
