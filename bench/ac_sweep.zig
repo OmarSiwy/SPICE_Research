@@ -11,7 +11,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const ac.Params`
 
@@ -19,7 +19,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const ac = @import("analyses").Module(.ac);
 
@@ -42,9 +41,6 @@ pub const expected_binding: probe.Region = .factor;
 pub const evidence = "circuit-sim-by-hand analyses/04 section 6: a sweep costs N_f complex LUs on the DC " ++
     "pattern plus one solve each, and the linearisation is done once; brief 2.5: AC lanes are " ++
     "bound on the host. Argued, not measured";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The ring with RC wires.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

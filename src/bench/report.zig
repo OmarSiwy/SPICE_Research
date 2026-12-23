@@ -31,7 +31,6 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const probe = @import("probe");
-const registry = @import("registry");
 const measuring = @import("measure.zig");
 const Measurement = measuring.Measurement;
 const Region = probe.Region;
@@ -43,7 +42,6 @@ pub const Case = struct {
     size: []const u8,
     expected: Region,
     evidence: []const u8,
-    status: registry.case.Status,
 };
 
 /// One region of one case.
@@ -241,11 +239,7 @@ pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, 
     const outcome = measurement.outcome;
     const placed = measurement.plan;
     try writer.print("{s}  ({s}; {s})\n", .{ case.name, case.row, case.size });
-    switch (case.status) {
-        .runnable => try writer.writeAll("  runnable"),
-        .gap => try writer.writeAll("  known gap"),
-    }
-    try writer.print("; queries {d}, failed {d}, Newton iterations at most {d}; unknowns {d}; linear {t} ({s}), width {t}, workers {d}\n", .{
+    try writer.print("  queries {d}, failed {d}, Newton iterations at most {d}; unknowns {d}; linear {t} ({s}), width {t}, workers {d}\n", .{
         outcome.queries, outcome.failed, outcome.iterations_max, measurement.unknowns, placed.what.linear, placed.reasonOf(.linear).text(), placed.where.lane_width, measurement.workers,
     });
     try measurement.evaluations.print(writer, "  ");
@@ -297,14 +291,6 @@ fn largerMedian(_: void, a: Line, b: Line) bool {
 /// The verdict line and its notes.
 fn writeVerdict(writer: *std.Io.Writer, case: Case, measurement: Measurement, summary: Summary) std.Io.Writer.Error!void {
     assert(summary.line_count <= probe.region_count);
-    switch (case.status) {
-        .gap => |missing| {
-            try writer.print("  weakest   not named: known gap, it needs {s}; the regions above are what runs in its place | expected {t}\n", .{ missing, case.expected });
-            try writer.print("  evidence  {s}\n", .{case.evidence});
-            return;
-        },
-        .runnable => {},
-    }
     if (measurement.outcome.failed > 0) {
         try writer.print("  weakest   not named: {d} of {d} lanes failed (at most {d} Newton iterations), so the regions time a run cut short; the failure is the weakest point | expected {t}\n", .{
             measurement.outcome.failed, measurement.outcome.queries, measurement.outcome.iterations_max, case.expected,
@@ -413,7 +399,6 @@ const case_under_test: Case = .{
     .size = "stages=25",
     .expected = .evaluate,
     .evidence = "a test",
-    .status = .runnable,
 };
 
 test "the regions and the unattributed time add up to the wall median, read back from the TSV" {
@@ -484,18 +469,12 @@ test "the verdict names the weakest region, its reading, the research's region a
     try testing.expect(std.mem.find(u8, text.written(), "  largest") == null);
 }
 
-test "a known gap and a failed run name no weakest region" {
-    // Oracle: the verdict lines written by hand.
-    var gap = case_under_test;
-    gap.status = .{ .gap = "the transient loop" };
-    gap.expected = .events;
+test "a failed run names no weakest region" {
+    // Oracle: the verdict line written by hand.
     var failed = measured(&.{.{ .region = .factor, .median = 950 }}, 1000);
     var text: std.Io.Writer.Allocating = .init(testing.allocator);
     defer text.deinit();
-    try writeTable(&text.writer, gap, failed, summarize(failed));
-    try testing.expect(std.mem.find(u8, text.written(), "  weakest   not named: known gap, it needs the transient loop; the regions above are what runs in its place | expected events\n") != null);
     failed.outcome = .{ .queries = 1, .failed = 1, .iterations_max = 2 };
-    text.clearRetainingCapacity();
     try writeTable(&text.writer, case_under_test, failed, summarize(failed));
     try testing.expect(std.mem.find(u8, text.written(), "  weakest   not named: 1 of 1 lanes failed (at most 2 Newton iterations)") != null);
 }

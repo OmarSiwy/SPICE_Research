@@ -67,6 +67,7 @@ const lengthOf = element.lengthOf;
 const digits = @import("../digits.zig");
 const strained = @import("strained.zig");
 const epoch_states = @import("epoch.zig");
+const crew = @import("crew.zig");
 const own_factors = @import("own.zig");
 const unfactored = epoch_states.unfactored;
 const shared = epoch_states.shared;
@@ -164,8 +165,8 @@ pub const ComplexNumeric = NumericOf(.complex);
 
 /// The width of a tile on this target, in doubles.
 const tile_width = front.tileWidth(f64);
-/// A structure's tiles at that width.
-const TilePlan = tile.Plan(tile_width);
+/// A structure's tiles at that width, and the workers that replay them.
+const Tiles = crew.Crew(tile_width);
 
 /// Which system a solve solves: `A x = b` or `A^T y = b`.
 const Orientation = enum { direct, transposed };
@@ -226,10 +227,8 @@ pub fn NumericOf(comptime kind: element.Kind) type {
         /// Fresh pivoted factors taken because a lane's replay failed its pivot check.
         fallback_count: u64 = 0,
         /// The seat's tiles, for a batch of one real lane on a thick
-        /// structure (`tile.zig`, K24): its replays go tile by tile.
-        tiles: ?TilePlan = null,
-        /// That lane's tile plane: `tile_width` entries per step, zero between factors.
-        tile_plane: []f64 = &.{},
+        /// structure (`tile.zig`, K24): its replays go tile by tile, on several workers where the pool has them.
+        tiles: ?Tiles = null,
         /// Per lane: the unknown whose pivot was at or under `pivtol` in the
         /// last factor, which then has digits all the same (`strained.zig`,
         /// K26); `digits.none` for every other lane.
@@ -464,12 +463,12 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     assert(lengthOf(rhs) % lanes == 0);
     const n = lengthOf(rhs) / lanes;
     const lanesOf = struct {
-        fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
+        inline fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
             switch (orientation) {
                 .direct => if (own_factors.bySupernodes(structure))
-                    replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
+                    @call(.always_inline, replay.solveSupernodes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first })
                 else
-                    replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+                    @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
                 .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
             }
         }
@@ -491,8 +490,13 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
                 const count = batch.lane_count;
                 if (!holdsPlaneLane(batch.epoch_of_lane[first..][0..F.width])) return;
                 // A rounding-class form only on a real batch's direct solve (`solveApplied`).
+                // A copy's slices stay in registers, and a circuit alone needs no lane arithmetic: 0.7 of the time.
+                const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
                 switch (shared_context.applied) {
-                    .replay => lanesOf(F, shared_context.structure, batch, shared_context.rhs, shared_context.structure.n, count, first),
+                    .replay => if (F.width == 1 and count == 1)
+                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
+                    else
+                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first),
                     .inverted_blocks => |inverse| if (comptime Batch == Numeric and orientation == .direct)
                         solve_forms.solveBlocks(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
                     else
@@ -522,8 +526,8 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
 fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, pool: *exec.Pool, width: exec.Width) u64 {
     const Batch = @TypeOf(numeric.*);
     const structure = numeric.structure().?;
-    const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting };
-    const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting };
+    const Context = struct { structure: *const Symbolic, numeric: *Batch, values: Batch.Values, pivoting: Pivoting, pool: *exec.Pool };
+    const context: Context = .{ .structure = structure, .numeric = numeric, .values = values, .pivoting = pivoting, .pool = pool };
     groups.run(pool, width, numeric.lane_count, &context, struct {
         fn group(comptime F: type, shared_context: *const Context, first: usize) void {
             const batch = shared_context.numeric;
@@ -534,11 +538,10 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
             const condition = batch.condition[first..][0..F.width].*;
             const growth = batch.growth[first..][0..F.width].*;
             const failed: F.Mask = failed: {
-                // One real lane with tiles replays tile by tile (K24).
-                if (comptime F.width == 1 and element.kindOf(Batch.Plane) == .real) if (batch.tiles) |*plan| {
+                // One real lane with tiles replays tile by tile (K24). It is one chunk, which the pool's caller runs itself: the workers are free.
+                if (comptime F.width == 1 and element.kindOf(Batch.Plane) == .real) if (batch.tiles) |*tiles| {
                     assert(batch.lane_count == 1);
-                    const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work, .tile = batch.tile_plane };
-                    break :failed tile.refactor(f64, tile_width, tables, plan, shared_context.values, planes, batch.condition, batch.growth, thresholds.relative, thresholds.absolute);
+                    break :failed tiles.refactor(tables, shared_context.values, .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal }, batch.condition, batch.growth, thresholds.relative, thresholds.absolute, shared_context.pool);
                 };
                 break :failed if (own_factors.bySupernodes(tables))
                     replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
@@ -699,7 +702,7 @@ fn admitsTrials(numeric: anytype) bool {
 }
 
 /// Allocates the planes of every lane on `structure`, and for one real
-/// lane on a structure where tiles pay (`tile.pays`) its tiles and tile plane.
+/// lane on a structure where tiles pay (`tile.pays`) its tiles.
 fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) Allocator.Error!void {
     const kind = comptime element.kindOf(@TypeOf(numeric.*).Plane);
     assert(numeric.seat == .none);
@@ -714,17 +717,7 @@ fn allocatePlanes(numeric: anytype, gpa: Allocator, structure: *const Symbolic) 
     errdefer element.free(gpa, diagonal);
     const work = try element.allocate(gpa, kind, n * lanes);
     errdefer element.free(gpa, work);
-    if (kind == .real and lanes == 1 and tile.pays(structure)) {
-        var plan: TilePlan = try .init(gpa, structure, tile.lane_use_min);
-        if (plan.tile_count == 0) {
-            plan.deinit(gpa);
-        } else {
-            errdefer plan.deinit(gpa);
-            numeric.tile_plane = try gpa.alloc(f64, n * tile_width);
-            @memset(numeric.tile_plane, 0);
-            numeric.tiles = plan;
-        }
-    }
+    if (kind == .real and lanes == 1) numeric.tiles = try .init(gpa, structure);
     numeric.lower = lower;
     numeric.upper = upper;
     numeric.diagonal = diagonal;
@@ -739,10 +732,8 @@ fn freePlanes(numeric: anytype, gpa: Allocator) void {
         .owned => |*owned| owned.deinit(gpa),
     }
     inline for (.{ numeric.lower, numeric.upper, numeric.diagonal, numeric.work }) |plane| element.free(gpa, plane);
-    if (numeric.tiles) |*plan| plan.deinit(gpa);
+    if (numeric.tiles) |*tiles| tiles.deinit(gpa);
     numeric.tiles = null;
-    gpa.free(numeric.tile_plane);
-    numeric.tile_plane = &.{};
     gpa.free(numeric.deviations);
     numeric.deviations = &.{};
     numeric.seat = .none;
@@ -758,6 +749,7 @@ test {
     _ = replay;
     _ = element;
     _ = @import("minimum_degree.zig");
+    _ = crew;
     _ = @import("numbering.zig");
     _ = @import("independent_sets.zig");
     _ = @import("resume.zig");

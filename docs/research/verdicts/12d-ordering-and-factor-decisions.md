@@ -44,6 +44,8 @@
 
 ### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
 
+**2026-12-23: built** for one lane's tiles on up to four workers (DECISIONS SO11, `crew.zig`).
+
 **2026-12-22, campaign, both paths.** On a card: closed, priced: the factor of one circuit over a card's threads is a chain of 490 levels on logic_10k, 1.6 ms of launches on an H100, against 0.51 ms for the round's whole solve without a factor. For large layouts, as ES-N1. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Spread one circuit's factor over threads.

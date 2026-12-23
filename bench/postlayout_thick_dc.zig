@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const op.Params`
 
@@ -15,7 +15,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const op = @import("analyses").Module(.op);
 
@@ -38,9 +37,6 @@ pub const expected_binding: probe.Region = .factor;
 pub const evidence = "brief 2.2: post-layout with dense fill, the host LU is at least 50-76% of wall " ++
     "(ESpice per-step-speed.md section 2); round-4 oracle: the factor is 62% of the " ++
     "transient on SRAM 10k; brief 4.11: post-layout thick, factor";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The array.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

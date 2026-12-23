@@ -99,7 +99,7 @@ const chunk_steps = 16;
 /// holds the factor's `lower_starts` and `lower_steps`, `planes` its
 /// `lower` and `work`. Bitwise the column walk over the same steps.
 /// Asserts that the run lies inside its supernode.
-pub fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anytype, run: Run, lane_count: usize, first: usize) void {
+pub inline fn subtract(comptime E: type, tables: anytype, planes: anytype, values: anytype, run: Run, lane_count: usize, first: usize) void {
     const F = E.Lane;
     assert(run.length >= 1);
     assert(run.first_step + run.length - 1 <= run.last_step);
@@ -232,9 +232,9 @@ pub fn tileRectangle(comptime T: type, comptime width: comptime_int, comptime ma
 /// every column when `masked` is false): a rounded product, then a
 /// rounded difference, never one fused operation.
 pub inline fn subtractMasked(comptime T: type, comptime width: comptime_int, comptime masked: bool, row: @Vector(width, T), l: T, x: @Vector(width, T), mask: @Int(.unsigned, width)) @Vector(width, T) {
-    const difference = row - @as(@Vector(width, T), @splat(l)) * x;
-    if (!masked) return difference;
-    return @select(T, @as(@Vector(width, bool), @bitCast(mask)), difference, row);
+    const product = @as(@Vector(width, T), @splat(l)) * x;
+    // A zero taken away keeps every bit. A select of the difference instead ends as a masked store, microcode on AVX2.
+    return row - if (masked) @select(T, @as(@Vector(width, bool), @bitCast(mask)), product, @as(@Vector(width, T), @splat(0))) else product;
 }
 
 comptime {
