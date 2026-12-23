@@ -1,0 +1,495 @@
+case digital_pll
+stage gather 13127734
+stage test_ 17187868
+stage take 8426404
+stage limit 12943264
+stage kernel 175300950
+stage keep 82405382
+stage carry 31413006
+stage blocks 6863766
+stage rows 10250922
+stage place 11002444
+counts ranges 11224 empty 2078 tested 2119384 woken 737658 lanes 772424 packs 11788
+run_ns 536525861
+region evaluate 499 742001 167177383
+case logic_10k
+stage gather 18316242
+stage test_ 19729690
+stage take 4683628
+stage limit 6507938
+stage kernel 87140950
+stage keep 48562528
+stage carry 49835634
+stage blocks 11468048
+stage rows 12009794
+stage place 4680356
+counts ranges 12054 empty 6665 tested 2997428 woken 362427 lanes 383768 packs 6732
+run_ns 346134550
+region evaluate 709 415505 126527168
+case caravel_clocking
+stage gather 14796214
+stage test_ 18460350
+stage take 7680832
+stage limit 13562184
+stage kernel 140064794
+stage keep 72594322
+stage carry 34795190
+stage blocks 7839398
+stage rows 9250588
+stage place 9599590
+counts ranges 11830 empty 2173 tested 2103920 woken 579304 lanes 615392 packs 11100
+run_ns 540650805
+region evaluate 468 583928 149132264
+case sram_10k
+stage gather 20083330
+stage test_ 20114626
+stage take 13111770
+stage limit 20631038
+stage kernel 319811914
+stage keep 119640232
+stage carry 56026206
+stage blocks 0
+stage rows 0
+stage place 15431930
+counts ranges 15048 empty 5124 tested 3493872 woken 1438251 lanes 1456688 packs 15618
+run_ns 471489598
+region evaluate 418 1530199 265877353
+case ring_10k
+stage gather 15533428
+stage test_ 17898930
+stage take 9960864
+stage limit 12432286
+stage kernel 188343974
+stage keep 85531018
+stage carry 38632642
+stage blocks 0
+stage rows 0
+stage place 8798098
+counts ranges 11029 empty 1469 tested 2701836 woken 809379 lanes 843704 packs 10294
+run_ns 278113140
+region evaluate 392 929583 176469106
+case tran_chain_10k
+stage gather 32345522
+stage test_ 34374530
+stage take 691144
+stage limit 907240
+stage kernel 7787608
+stage keep 5155876
+stage carry 115384778
+stage blocks 0
+stage rows 0
+stage place 1526508
+counts ranges 23600 empty 22468 tested 5900000 woken 22463 lanes 26320 packs 1172
+run_ns 283843356
+region evaluate 618 62483 92507076
+case logic_1k
+stage gather 5715044
+stage test_ 8270066
+stage take 3561614
+stage limit 5809208
+stage kernel 83387082
+stage keep 32623132
+stage carry 14539882
+stage blocks 3111634
+stage rows 3602972
+stage place 3779830
+counts ranges 8267 empty 2916 tested 1235326 woken 352356 lanes 373544 packs 6416
+run_ns 154049446
+region evaluate 1518 357410 74025156
+case digital_pll
+stage gather 14053666
+stage test_ 18096742
+stage take 9152738
+stage limit 11973414
+stage kernel 174135116
+stage keep 86408788
+stage carry 32624772
+stage blocks 7201066
+stage rows 10129972
+stage place 10521052
+counts ranges 11224 empty 2078 tested 2119384 woken 737658 lanes 772424 packs 11788
+run_ns 544613719
+region evaluate 499 742001 169024109
+case logic_10k
+stage gather 17956716
+stage test_ 19365086
+stage take 4456318
+stage limit 6158002
+stage kernel 84378812
+stage keep 48009028
+stage carry 49539048
+stage blocks 10914508
+stage rows 11522446
+stage place 4011332
+counts ranges 12054 empty 6665 tested 2997428 woken 362427 lanes 383768 packs 6732
+run_ns 345438159
+region evaluate 709 415505 124092746
+case caravel_clocking
+stage gather 14689380
+stage test_ 18664384
+stage take 7937316
+stage limit 10195074
+stage kernel 141134986
+stage keep 71118110
+stage carry 33916934
+stage blocks 7422428
+stage rows 9207030
+stage place 10381300
+counts ranges 11830 empty 2173 tested 2103920 woken 579304 lanes 615392 packs 11100
+run_ns 535246580
+region evaluate 468 583928 147482840
+case sram_10k
+stage gather 20943982
+stage test_ 22496576
+stage take 14084942
+stage limit 21497670
+stage kernel 327034992
+stage keep 129621280
+stage carry 60170488
+stage blocks 0
+stage rows 0
+stage place 15553760
+counts ranges 15048 empty 5124 tested 3493872 woken 1438251 lanes 1456688 packs 15618
+run_ns 493323424
+region evaluate 418 1530199 277589255
+case ring_10k
+stage gather 16189804
+stage test_ 17740642
+stage take 9883598
+stage limit 12544454
+stage kernel 188450724
+stage keep 86415556
+stage carry 38180762
+stage blocks 0
+stage rows 0
+stage place 8824512
+counts ranges 11029 empty 1469 tested 2701836 woken 809379 lanes 843704 packs 10294
+run_ns 276741072
+region evaluate 392 929583 176961934
+case tran_chain_10k
+stage gather 33567384
+stage test_ 33633452
+stage take 916726
+stage limit 792530
+stage kernel 8124544
+stage keep 5036516
+stage carry 111002626
+stage blocks 0
+stage rows 0
+stage place 1153250
+counts ranges 23600 empty 22468 tested 5900000 woken 22463 lanes 26320 packs 1172
+run_ns 281041850
+region evaluate 618 62483 90867708
+case logic_1k
+stage gather 5392562
+stage test_ 7980608
+stage take 3008120
+stage limit 5539978
+stage kernel 81845172
+stage keep 32880158
+stage carry 14592534
+stage blocks 3416640
+stage rows 3612788
+stage place 3806130
+counts ranges 8267 empty 2916 tested 1235326 woken 352356 lanes 373544 packs 6416
+run_ns 152023201
+region evaluate 1518 357410 73061928
+case digital_pll
+stage gather 13146462
+stage test_ 17933044
+stage take 8934138
+stage limit 12406290
+stage kernel 176374362
+stage keep 83061232
+stage carry 33491370
+stage blocks 7966448
+stage rows 10026334
+stage place 10957100
+counts ranges 11224 empty 2078 tested 2119384 woken 737658 lanes 772424 packs 11788
+run_ns 533101819
+region evaluate 499 742001 169076122
+case logic_10k
+stage gather 18794532
+stage test_ 19867792
+stage take 5135832
+stage limit 6492524
+stage kernel 86944218
+stage keep 49669956
+stage carry 52082080
+stage blocks 11257942
+stage rows 12380436
+stage place 4050794
+counts ranges 12054 empty 6665 tested 2997428 woken 362427 lanes 383768 packs 6732
+run_ns 352300285
+region evaluate 709 415505 128560159
+case caravel_clocking
+stage gather 14165752
+stage test_ 18288840
+stage take 7814864
+stage limit 10382434
+stage kernel 142245738
+stage keep 71303130
+stage carry 33472892
+stage blocks 7263126
+stage rows 8665976
+stage place 9669418
+counts ranges 11830 empty 2173 tested 2103920 woken 579304 lanes 615392 packs 11100
+run_ns 529834795
+region evaluate 468 583928 146646651
+case sram_10k
+stage gather 19728512
+stage test_ 21398726
+stage take 14173228
+stage limit 20886214
+stage kernel 317826454
+stage keep 125674346
+stage carry 57174306
+stage blocks 0
+stage rows 0
+stage place 15006822
+counts ranges 15048 empty 5124 tested 3493872 woken 1438251 lanes 1456688 packs 15618
+run_ns 478013282
+region evaluate 418 1530199 268578426
+case ring_10k
+stage gather 16096124
+stage test_ 17828836
+stage take 10171870
+stage limit 12366550
+stage kernel 193345316
+stage keep 86128398
+stage carry 36529296
+stage blocks 0
+stage rows 0
+stage place 9072128
+counts ranges 11029 empty 1469 tested 2701836 woken 809379 lanes 843704 packs 10294
+run_ns 278476796
+region evaluate 392 929583 177861265
+case tran_chain_10k
+stage gather 32051330
+stage test_ 33589414
+stage take 737196
+stage limit 1022292
+stage kernel 7871410
+stage keep 5173848
+stage carry 111626166
+stage blocks 0
+stage rows 0
+stage place 1278370
+counts ranges 23600 empty 22468 tested 5900000 woken 22463 lanes 26320 packs 1172
+run_ns 281390499
+region evaluate 618 62483 90305583
+case logic_1k
+stage gather 5659744
+stage test_ 8309188
+stage take 3244294
+stage limit 5829352
+stage kernel 83317786
+stage keep 33095672
+stage carry 15126054
+stage blocks 3343066
+stage rows 3568272
+stage place 3825422
+counts ranges 8267 empty 2916 tested 1235326 woken 352356 lanes 373544 packs 6416
+run_ns 155186940
+region evaluate 1518 357410 74648572
+case digital_pll
+stage gather 12841138
+stage test_ 18677534
+stage take 8600074
+stage limit 12649530
+stage kernel 173241414
+stage keep 83838548
+stage carry 32436494
+stage blocks 7200136
+stage rows 9933224
+stage place 11145968
+counts ranges 11224 empty 2078 tested 2119384 woken 737658 lanes 772424 packs 11788
+run_ns 529209321
+region evaluate 499 742001 167041553
+case logic_10k
+stage gather 19755978
+stage test_ 20172606
+stage take 5159754
+stage limit 6588702
+stage kernel 90287624
+stage keep 52065996
+stage carry 53203158
+stage blocks 11256314
+stage rows 11879726
+stage place 4226350
+counts ranges 12054 empty 6665 tested 2997428 woken 362427 lanes 383768 packs 6732
+run_ns 359857910
+region evaluate 709 415505 131686108
+case caravel_clocking
+stage gather 14410598
+stage test_ 17571634
+stage take 7768836
+stage limit 10216508
+stage kernel 141402622
+stage keep 71019458
+stage carry 32420990
+stage blocks 7311950
+stage rows 8464952
+stage place 10002408
+counts ranges 11830 empty 2173 tested 2103920 woken 579304 lanes 615392 packs 11100
+run_ns 544074729
+region evaluate 468 583928 146279152
+case sram_10k
+stage gather 20445666
+stage test_ 21649210
+stage take 14012518
+stage limit 21450844
+stage kernel 335137646
+stage keep 122452804
+stage carry 57289318
+stage blocks 0
+stage rows 0
+stage place 15175426
+counts ranges 15048 empty 5124 tested 3493872 woken 1438251 lanes 1456688 packs 15618
+run_ns 484270596
+region evaluate 418 1530199 275936608
+case ring_10k
+stage gather 15550792
+stage test_ 17697946
+stage take 9992114
+stage limit 13063134
+stage kernel 186922664
+stage keep 85154970
+stage carry 36938072
+stage blocks 0
+stage rows 0
+stage place 8678332
+counts ranges 11029 empty 1469 tested 2701836 woken 809379 lanes 843704 packs 10294
+run_ns 275781127
+region evaluate 392 929583 174947960
+case tran_chain_10k
+stage gather 32727220
+stage test_ 34452950
+stage take 690940
+stage limit 829342
+stage kernel 8327416
+stage keep 5690058
+stage carry 116330312
+stage blocks 0
+stage rows 0
+stage place 1295580
+counts ranges 23600 empty 22468 tested 5900000 woken 22463 lanes 26320 packs 1172
+run_ns 285296735
+region evaluate 618 62483 93519346
+case logic_1k
+stage gather 5475760
+stage test_ 8000278
+stage take 3107466
+stage limit 5531378
+stage kernel 83315882
+stage keep 32991984
+stage carry 14746506
+stage blocks 3203084
+stage rows 3509312
+stage place 3777204
+counts ranges 8267 empty 2916 tested 1235326 woken 352356 lanes 373544 packs 6416
+run_ns 152854502
+region evaluate 1518 357410 73886693
+case digital_pll
+stage gather 14523120
+stage test_ 17935868
+stage take 9996194
+stage limit 13092326
+stage kernel 183853938
+stage keep 91984006
+stage carry 33376456
+stage blocks 7187056
+stage rows 10270204
+stage place 10898330
+counts ranges 11224 empty 2078 tested 2119384 woken 737658 lanes 772424 packs 11788
+run_ns 572839753
+region evaluate 499 742001 177072210
+case logic_10k
+stage gather 20853130
+stage test_ 20780858
+stage take 5290048
+stage limit 6313822
+stage kernel 90443308
+stage keep 53817528
+stage carry 52643780
+stage blocks 11222912
+stage rows 12705040
+stage place 4363518
+counts ranges 12054 empty 6665 tested 2997428 woken 362427 lanes 383768 packs 6732
+run_ns 367765646
+region evaluate 709 415505 133796934
+case caravel_clocking
+stage gather 15701050
+stage test_ 17794196
+stage take 8144002
+stage limit 10587700
+stage kernel 146133308
+stage keep 73725072
+stage carry 34759948
+stage blocks 7887516
+stage rows 10352190
+stage place 10238278
+counts ranges 11830 empty 2173 tested 2103920 woken 579304 lanes 615392 packs 11100
+run_ns 555198986
+region evaluate 468 583928 151908718
+case sram_10k
+stage gather 21069340
+stage test_ 21777108
+stage take 14068524
+stage limit 21576888
+stage kernel 329648620
+stage keep 127479560
+stage carry 58035366
+stage blocks 0
+stage rows 0
+stage place 15900530
+counts ranges 15048 empty 5124 tested 3493872 woken 1438251 lanes 1456688 packs 15618
+run_ns 489486128
+region evaluate 418 1530199 276276716
+case ring_10k
+stage gather 15416190
+stage test_ 16482026
+stage take 9680520
+stage limit 13066056
+stage kernel 187802786
+stage keep 83073940
+stage carry 37649058
+stage blocks 0
+stage rows 0
+stage place 8447094
+counts ranges 11029 empty 1469 tested 2701836 woken 809379 lanes 843704 packs 10294
+run_ns 273087840
+region evaluate 392 929583 173452816
+case tran_chain_10k
+stage gather 32655490
+stage test_ 35708940
+stage take 671742
+stage limit 786390
+stage kernel 8432720
+stage keep 5212430
+stage carry 119299910
+stage blocks 0
+stage rows 0
+stage place 1234978
+counts ranges 23600 empty 22468 tested 5900000 woken 22463 lanes 26320 packs 1172
+run_ns 291536641
+region evaluate 618 62483 95238297
+case logic_1k
+stage gather 5658326
+stage test_ 8452798
+stage take 3386418
+stage limit 5793266
+stage kernel 82913480
+stage keep 34020608
+stage carry 14816854
+stage blocks 3338618
+stage rows 3464644
+stage place 4055608
+counts ranges 8267 empty 2916 tested 1235326 woken 352356 lanes 373544 packs 6416
+run_ns 156712436
+region evaluate 1518 357410 74875657
+cpu MHz		: 2300.000
+[    0.145355] clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x212735223b2, max_idle_ns: 440795277976 ns
+[    0.145404] clocksource: Switched to clocksource tsc
+Model name:                              Intel(R) Xeon(R) Processor @ 2.30GHz
+ALONE: others used 6% of a core over 14 s
