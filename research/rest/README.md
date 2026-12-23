@@ -95,6 +95,6 @@ the five rows 0.75 to 0.81 of the old on the four layout decks and 0.80 to 0.90 
 The layouts in use, *one* alone: 0.972 and 0.975 on one worker, 0.941 and 0.933 on four. Every run of every build has main's bytes.
 So the bound's pass is dropped: it gains nothing here once the moves are gone. The Xeon's figures above are of the whole branch.
 
-*A trap found on the way:* the first reading said that *small* ran 1.25 to 1.36 times slower, in every pair. The same bytes copied to another
+*A trap found on the way:* the first reading said that *small* ran 1.25 to 1.36 times slower on three decks and 1.05 and 1.08 on two, in every pair. The same bytes copied to another
 file did not: 3.31 G cycles against 2.38 on `ring_1k`, with 108 M instruction cache misses against 0.9. A program's file keeps its physical pages while it is cached,
 and some placements make the models' long kernels miss. `ab.py` runs fresh copies every turn since.
