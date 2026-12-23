@@ -37,6 +37,9 @@ The low estimate for 16 cores is no longer bound by the model or the solver but 
 
 **Admission.** PLAN says one worker under about 1,000 devices. That was measured on quiet circuits after replay, 29 devices awake. Use the pending count instead: work an iterate = pending x 80 ns; take p workers while each gets several barriers' worth (adm-awake, argued here, never tested).
 
+**How many, and where** (measured in core on 16 real cores with four L3s, skipping on; r5-place, es-cap8). The place comes first. Up to 8,000 transistors a transient keeps to the cores of the caller's L3 and its helpers follow the caller: 0.87 of the time
+of eight free workers over 15 decks, and two simulators side by side no longer slow each other down. Above that, or where nobody follows, eight free workers: 0.92 of sixteen's time. A pin or a measured row overrides both.
+
 **Chunks.** Price in microseconds. Today 8,192 / outputs: 57 devices with VerA. With 24 outputs the same constant gives 336, about 28 µs, so 1,000 devices make 3 chunks (read in branch `vera`, arithmetic here). Take 3 to 5 µs, 40 to 64 devices.
 
 **Memory** ([r5 loop audit, 6. The allocator](sources/r5/audit-loops/REPORT.md#6-the-allocator-view)). Example: [`arena_kept.c`](examples/arena_kept.c).
@@ -99,7 +102,7 @@ All of it was timed with 142 outputs a device and 900 ns an evaluation, in a cop
 | One slice assertion in release builds | 29 to 35 cycles an entry on `znver4` | code generation, not run there | [r5 loop audit, 1. The lead's questions](sources/r5/audit-loops/REPORT.md#1-the-leads-questions) |
 | Best core count against ngspice with OpenMP | 3x on 2 of 13 cases (`main`, 8e39dfe) | in core, 32 cores | [multicore, Summary](../../research/multicore/REPORT.md#summary) |
 
-Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs moved between cores within seconds ([r5 real-core batch, Host](sources/r5/modal-batch/REPORT.md#host)). Pinning and L3 groups can only be judged on bare metal.
+Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs moved between cores within seconds ([r5 real-core batch, Host](sources/r5/modal-batch/REPORT.md#host)). Pinning and L3 groups can only be judged on bare metal; they were, on 16 cores with four L3s, and won (r5-place).
 
 ## Closed, and why
 
@@ -107,7 +110,9 @@ Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs m
 - **Spinning without a fallback** (r5-run-R15): 8 to 40 ms when oversubscribed.
 - **Hardware waits** (r5-run-R14): not in guests; untested on bare metal.
 - **Prefetch in gather, pull, solver, between cores**: table above.
-- **Eight-thread cap** (es-cap8): a constant that became a fact.
+- **A trial by the clock of how many workers a region wakes** (kr6-trial): one or all, and the best count is seldom either.
+- **Helpers held where the pool was made** (place-held): the caller wanders off.
+- **Evaluation on two L3s, the rest on one** (place-region): the sum of the regions' best times promised 4 to 5%; built, it lost.
 - **Topology cache on disk** (small-D10): 0.1 ms at 100 transistors; large designs not considered.
 
 ## Open
