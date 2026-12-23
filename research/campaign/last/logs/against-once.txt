@@ -1,0 +1,7 @@
+AGAINST logic_1k: run 280.41 -> 280.43 ms, 1.000x; answers the same; spread 278.99..287.56, 279.87..284.67
+AGAINST logic_10k: run 862.11 -> 839.03 ms, 1.028x; answers the same; spread 854.63..866.12, 828.20..861.42
+AGAINST sram_10k: run 798.92 -> 797.40 ms, 1.002x; answers the same; spread 793.16..801.91, 792.82..804.52
+AGAINST tran_post_2k: run 402.30 -> 401.55 ms, 1.002x; answers the same; spread 401.01..403.47, 401.40..403.90
+AGAINST op_mesh_1k: run 11.30 -> 11.30 ms, 1.000x; answers the same; spread 11.06..11.43, 11.21..11.41
+AGAINST op_mesh_1k_shuffled: run 19.53 -> 19.47 ms, 1.003x; answers the same; spread 19.35..19.78, 19.28..19.69
+AGAINST mesh_600: run 153.42 -> 153.85 ms, 0.997x; answers the same; spread 152.92..155.85, 153.01..157.37

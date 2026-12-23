@@ -258,9 +258,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Discard. Nothing would read it unless a prefetch survives; see pf-stage in this batch. [report](../../../research/campaign/machine/REPORT.md)
 
-### small-D10 Topology cache on disk: DISCARDED
+### small-D10 Topology cache on disk: TAKEN with r5s-D10 (never for small circuits)
 
-**2026-12-22, campaign, both paths.** On a card: cannot exist there: as r5s-D10.
+**2026-12-22, campaign, both paths.** One idea with r5s-D10. For the small circuits it was written for it is dead: set-up is 0.3 to 1.4 ms at 1,000 transistors, about what opening and checking a file costs.
 
 - **What it is.** Store pattern and ordering between runs. Key by a hash of the netlist.
 - **Reasoning.** Would save about 0.1 ms after the symbolic step is fixed, less the file's cost. Argued for 100 transistors. At 10,000 the symbolic step was 65 of 191 ms and nested dissection is dearer: not considered.
