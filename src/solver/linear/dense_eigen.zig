@@ -23,6 +23,7 @@
 //! Contents:
 //! - `pub const unknowns_max`: the largest pencil it takes.
 //! - `pub const Error`: why no eigenvalues came out.
+//! - `pub fn ofHessenberg(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void`
 //! - `pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []std.math.Complex(f64)) Error!usize`
 
 const std = @import("std");
@@ -30,8 +31,8 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 
 /// The largest pencil `finite` takes: 200 unknowns is 320 kB per matrix
-/// and about 1e8 multiply-adds, a stage or a cell; past it a pole-zero
-/// needs a sparse shift-and-invert Arnoldi, which is not built.
+/// and about 1e8 multiply-adds, a stage or a cell; past it a pole-zero asks
+/// `sparse_eigen.zig` for the values nearest a point.
 pub const unknowns_max = 200;
 
 /// Why no eigenvalues came out.
@@ -92,6 +93,15 @@ pub fn finite(gpa: Allocator, a: []const f64, b: []const f64, n: usize, out: []C
     std.mem.sort(Complex, out[0..count], {}, ascending);
     assert(count <= n);
     return count;
+}
+
+/// The eigenvalues of the `n` by `n` upper Hessenberg matrix `data`, whatever
+/// stands below its subdiagonal, into `real` and `imaginary`. Destroys the
+/// matrix. Errors: `NoConvergence`. Asserts the sizes.
+pub fn ofHessenberg(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
+    assert(data.len == n * n);
+    assert(real.len == n and imaginary.len == n);
+    return qr(data, n, real, imaginary);
 }
 
 // ---- private ----
@@ -342,6 +352,8 @@ fn qr(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
     };
     var nn = n;
     var t: f64 = 0;
+    // EISPACK's bound: thirty sweeps a value on average, not on each.
+    var left = 30 * n;
     while (nn >= 1) {
         var its: u32 = 0;
         var l: usize = undefined;
@@ -383,8 +395,9 @@ fn qr(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
                     }
                     nn -= 2;
                 } else {
-                    if (its == 30) return error.NoConvergence;
-                    if (its == 10 or its == 20) {
+                    if (left == 0) return error.NoConvergence;
+                    left -= 1;
+                    if (its % 10 == 0 and its > 0) {
                         t += x;
                         for (1..nn + 1) |i| a.at(i, i).* -= x;
                         const s = @abs(a.at(nn, nn - 1).*) + @abs(a.at(nn - 1, nn - 2).*);

@@ -10,6 +10,7 @@
 //!
 //! Contents:
 //! - `pub const std_options`, `pub const panic`: what a compilation's root sets.
+//! - `pub const runs_on_any_host`: a test may pass without the hardware it is for.
 //! - `pub fn main(init: std.process.Init.Minimal) void`: `[filter=<text>]... [shard=<k>/<n>] [verbose]`.
 
 const std = @import("std");
@@ -25,6 +26,10 @@ pub const panic = std.debug.FullPanic(struct {
         std.debug.defaultPanic(message, address);
     }
 }.named);
+
+/// Read by `tests/gpu_oracle.zig`: `zig build test` runs where no card is;
+/// the installed oracle, on Zig's own runner, must not pass there.
+pub const runs_on_any_host = true;
 
 const filters_max = 32;
 

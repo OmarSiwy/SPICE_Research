@@ -1,0 +1,131 @@
+//! Suite: the last rungs of the operating point's ladder (docs/DECISIONS.md
+//! C11): the devices' own `gmin` stepped, and Newton from where the circuit
+//! comes to rest in time. SPICE's iteration limits are set low, which is how
+//! small circuits need them; the points they give are the ones the limits
+//! as they stand give, and a circuit without a point has none.
+//! Cites: ngspice 45.2 `cktop.c` and `optran.c`; `fixtures/models/generate.py`
+//! (the operating points, ngspice's).
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const sched = @import("sched");
+const plan = @import("plan");
+const run = @import("run");
+const analyses = @import("analyses");
+const continuation = @import("solver").nonlinear.continuation;
+const examples = @import("fixtures/models/circuits.zig");
+const Circuit = core.circuit.Circuit;
+const ground = core.circuit.ground;
+const op = analyses.Module(.op);
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+// ---- private ----
+
+/// SPICE's options with short solves.
+fn short(itl1: u16, itl2: u16, gminsteps: u16) core.Accuracy {
+    return .{ .itl1 = itl1, .itl2 = itl2, .gminsteps = gminsteps, .srcsteps = 0 };
+}
+
+/// Runs one operating point per row of `points`, the ladder from zero.
+fn solve(gpa: Allocator, arena: Allocator, workers: u32, circuit: *const Circuit, accuracy: core.Accuracy, points: []const op.Params, width: exec.Width) !run.Report {
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, @intCast(points.len));
+    defer ledger.deinit(gpa);
+    const queries = try arena.alloc(core.Query, points.len);
+    for (queries, 0..) |*query, index| query.* = .{ .analysis = run.tagOf("op"), .params = @intCast(index) };
+    return run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = .{ .op = points }, .accuracy = accuracy, .machine = &machine, .overrides = .{ .initialiser = .continuation, .lane_width = width } });
+}
+
+// ---- tests ----
+
+test "a BSIM4 circuit that only a late rung carries stands where ngspice has it, and its record names the rung" {
+    // Oracle: ngspice's operating points (`fixtures/models.zon`), and the rung by the limits
+    // set: with no stepping at all only the settling is left, whatever the circuit.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const Case = struct { name: []const u8, accuracy: core.Accuracy, rung: continuation.Rung };
+    for ([_]Case{
+        .{ .name = "bsim4_inverter_050", .accuracy = short(3, 2, 1), .rung = .device_gmin },
+        .{ .name = "bsim4_chain", .accuracy = short(8, 3, 1), .rung = .device_gmin },
+        .{ .name = "bsim4_inverter_000", .accuracy = short(3, 2, 1), .rung = .transient },
+        .{ .name = "bsim4_inverter_modes", .accuracy = short(3, 2, 0), .rung = .transient },
+        .{ .name = "bsim4_chain", .accuracy = short(3, 2, 0), .rung = .transient },
+    }) |case| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const example = examples.exampleNamed(case.name, "builtin");
+        var circuit = try examples.build(gpa, example);
+        defer circuit.deinit();
+        var rung: continuation.Rung = undefined;
+        errdefer std.debug.print("{s}, gminsteps {d}\n", .{ case.name, case.accuracy.gminsteps });
+        const result = try examples.operatingPointOn(gpa, arena.allocator(), &circuit, case.accuracy, &pool, &rung);
+        try testing.expectEqual(case.rung, rung);
+        for (example.expected) |node| try testing.expectApproxEqAbs(node.volts, examples.voltageOf(result, node.node), case.accuracy.reltol * @abs(node.volts) + case.accuracy.vntol);
+    }
+}
+
+test "lanes that take the late rungs beside lanes that do not each equal their run alone, bitwise" {
+    // Oracle: each point of a sweep of an inverter's input by itself at width 1. The sweep
+    // must hold a lane of plain Newton, one of each late rung.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const example = examples.exampleNamed("bsim4_inverter_050", "builtin");
+    var circuit = try examples.build(gpa, example);
+    defer circuit.deinit();
+    const input = for (example.supplies, 0..) |supply, row| {
+        if (std.mem.eql(u8, supply.plus, "in")) break row;
+    } else return error.NoInput;
+    var points: [13]op.Params = undefined;
+    for (&points, 0..) |*point, k| point.* = .{ .source = .from(input), .volts = 0.1 * @as(f64, @floatFromInt(k)) };
+    const accuracy = short(5, 2, 1);
+    var alone: [points.len]run.Report = undefined;
+    var seen: std.EnumSet(continuation.Rung) = .empty;
+    for (&alone, 0..) |*report, k| {
+        report.* = try solve(gpa, arena.allocator(), 1, &circuit, accuracy, points[k..][0..1], .w1);
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        seen.insert(report.continuation[0].converged_on.?);
+    }
+    errdefer std.debug.print("rungs seen: {any}\n", .{seen});
+    for ([_]continuation.Rung{ .plain, .device_gmin, .transient }) |rung| try testing.expect(seen.contains(rung));
+    for ([_]u32{ 1, 3 }) |workers| for ([_]exec.Width{ .w1, .w4 }) |width| {
+        const report = try solve(gpa, arena.allocator(), workers, &circuit, accuracy, &points, width);
+        for (alone, 0..) |want, lane| {
+            try testing.expectEqual(want.statuses[0], report.statuses[lane]);
+            try testing.expectEqual(want.iterations[0], report.iterations[lane]);
+            try testing.expectEqual(want.continuation[0], report.continuation[lane]);
+            for (want.results[0].data, report.results[lane].data) |a, b| try testing.expectEqual(@as(u64, @bitCast(a)), @as(u64, @bitCast(b)));
+        }
+    };
+}
+
+test "a node that only capacitors reach has no operating point, though the circuit settles in time" {
+    // Oracle: by hand: between two capacitors any charge stands still, so every voltage of the
+    // node solves the DC equations and none is the answer. ngspice reports the one its
+    // transient holds.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 1, .resistors = 1, .capacitors = 2 });
+    const in = b.node("in");
+    const out = b.node("o");
+    const middle = b.node("m");
+    b.voltageSource(in, ground, 1);
+    b.resistor(in, out, 1e3);
+    b.capacitor(out, middle, 1e-12);
+    b.capacitor(middle, ground, 1e-12);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    const report = try solve(gpa, arena.allocator(), 1, &circuit, .{}, &.{.{}}, .w1);
+    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+}

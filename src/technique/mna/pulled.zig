@@ -12,8 +12,8 @@
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
 //!     - `pub fn scattered(tables: *const Tables) bool`
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
-//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, g_slots: []const u32, c_slots: []const u32, outer_slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
-//! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap`
+//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries) Allocator.Error!Jacobian`
+//! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
@@ -32,8 +32,10 @@ const Table = grouping.Table;
 const Circuit = core.circuit.Circuit;
 const Laying = grouping.Laying;
 const assembly = @import("assembly");
-const Contributions = @import("contributions.zig").Contributions;
-const none = @import("contributions.zig").none;
+const contributions = @import("contributions.zig");
+const Entries = contributions.Entries;
+const Making = contributions.Making;
+const none = contributions.none;
 
 /// The iteration plane's terms in the Newton matrix, over the slots they
 /// touch: slot `slots[k]` sums segment `k` of `conductance` and, in a
@@ -76,13 +78,12 @@ pub const Tables = struct {
     }
 };
 
-/// Terms and the slots they are summed into.
-const Entries = std.ArrayList(struct { slot: u32, term: Term });
-
 /// The iteration plane of the Newton matrix over the slots of `G`'s pattern
 /// it touches: each slot that `g_pull` (over `G`'s slots) or `c_pull`
 /// (over `C`'s, lying at `capacitance_slots`) gives a term,
-/// ascending, with both segments of terms in their pulls' order. In `memory`, scratch in `gpa`.
+/// ascending, with both segments of terms in their pulls' order. It keeps the
+/// terms of both pulls, which must outlive it; the rest is in `memory`, scratch in `gpa`.
+/// Asserts that `capacitance_slots` ascends.
 pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian {
     const slot_count = g_pull.slotCount();
     assert(c_pull.slotCount() == capacitance_slots.len);
@@ -95,119 +96,92 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
     for (0..slot_count) |slot| touched += @intFromBool(segmentOf(g_pull, slot).len + capacitanceAt(c_pull, capacitance_at, slot).len != 0);
     const slots = try memory.alloc(u32, touched);
     const starts = try memory.alloc(u32, 2 * (@as(usize, touched) + 1));
-    const conductance_terms = try memory.alloc(Term, g_pull.terms.len);
-    const capacitance_terms = try memory.alloc(Term, c_pull.terms.len);
     var next: u32 = 0;
-    var filled: [2]u32 = .{ 0, 0 };
+    // Where the last segment of `C` ended.
+    var charged: u32 = 0;
+    // The slots left out have no terms, so the segments kept lie end to end where they lay.
     for (0..slot_count) |slot| {
-        const segments = [2][]const Term{ segmentOf(g_pull, slot), capacitanceAt(c_pull, capacitance_at, slot) };
-        if (segments[0].len + segments[1].len == 0) continue;
+        const inner = capacitance_at[slot];
+        if (segmentOf(g_pull, slot).len + capacitanceAt(c_pull, capacitance_at, slot).len == 0) continue;
         slots[next] = @intCast(slot);
-        for (segments, [2][]Term{ conductance_terms, capacitance_terms }, &filled, 0..) |segment, terms, *at, part| {
-            starts[part * (touched + 1) + next] = at.*;
-            for (terms[at.*..][0..segment.len], segment) |*copied, term| copied.* = term;
-            at.* += @intCast(segment.len);
-        }
+        starts[next] = g_pull.segment_starts[slot];
+        starts[touched + 1 + next] = if (inner == none) charged else c_pull.segment_starts[inner];
+        if (inner != none) charged = c_pull.segment_starts[inner + 1];
         next += 1;
     }
     assert(next == touched);
-    starts[touched] = filled[0];
-    starts[2 * touched + 1] = filled[1];
+    starts[touched] = @intCast(g_pull.terms.len);
+    starts[2 * touched + 1] = @intCast(c_pull.terms.len);
     return .{
         .slots = slots,
-        .conductance = .{ .segment_starts = starts[0 .. touched + 1], .terms = conductance_terms[0..filled[0]] },
-        .capacitance = .{ .segment_starts = starts[touched + 1 ..], .terms = capacitance_terms[0..filled[1]] },
+        .conductance = .{ .segment_starts = starts[0 .. touched + 1], .terms = g_pull.terms },
+        .capacitance = .{ .segment_starts = starts[touched + 1 ..], .terms = c_pull.terms },
     };
 }
 
 /// What the matrix's table of a stage that replays is built from: as `jacobianOf`, but
 /// an instance that has a block (`assembly.Blocked`) gives a slot its one
 /// entry there, `G + w C` already, in the conductance's segment, and no
-/// partial in either. `g_slots` holds the slot of each contribution of
-/// `g_list` in a pattern of `slot_count`, `c_slots` that of `c_list` in
-/// `C`'s, whose slots lie at `outer_slots`.
-pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, g_slots: []const u32, c_slots: []const u32, outer_slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian {
-    assert(g_slots.len == g_list.rows.len and c_slots.len == c_list.rows.len);
-    var made: [2]Entries = @splat(.empty);
-    defer for (&made) |*entries| entries.deinit(gpa);
-    // Where each batch's outputs begin in the two lists: they were written batch by batch,
-    // output by output, instance by instance, place by place.
-    const charges = c_list.rows.len > 0;
-    var next: [2]usize = .{ 0, 0 };
-    for (layout.staged, layout.offsets, layout.blocked_of) |staged, offsets, place| {
-        const count: usize = offsets.instance_count;
-        const first = next;
-        var firsts: [256]u32 = undefined;
-        for (staged.outputs, 0..) |output, index| {
-            const which: usize = switch (output.plane) {
-                .g => 0,
-                .c => if (charges) 1 else continue,
-                .f, .q => continue,
-            };
-            if (place != assembly.Layout.unblocked) firsts[index] = @intCast(next[which]);
-            next[which] += count * staged.place_counts[index];
+/// partial in either. `slots` holds the slot of each of the devices' `entries` in a pattern of `slot_count`. In `memory`, scratch in `gpa`.
+pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries) Allocator.Error!Jacobian {
+    var conductances: Making = try .init(gpa, gpa, slot_count);
+    defer conductances.deinit(gpa);
+    defer gpa.free(conductances.starts);
+    var capacitances: Making = try .init(gpa, gpa, slot_count);
+    defer capacitances.deinit(gpa);
+    defer gpa.free(capacitances.starts);
+    for ([_]contributions.Pass{ .count, .fill }) |pass| {
+        if (pass == .fill) {
+            try conductances.counted(memory);
+            try capacitances.counted(memory);
         }
-        if (place == assembly.Layout.unblocked) {
-            for (&made, [2]Contributions{ g_list, c_list }, [2][]const u32{ g_slots, c_slots }, first, next, 0..) |*entries, list, slots, from, end, which| {
-                for (list.kinds[from..end], list.terms[from..end], slots[from..end]) |kind, term, slot| {
-                    if (kind == .iteration and slot != none) try entries.append(gpa, .{ .slot = if (which == 0) slot else outer_slots[slot], .term = term });
+        for (circuit.batches, layout.blocked_of, 0..) |batch, place, at| {
+            if (batch.plane != .iteration) continue;
+            if (place == assembly.Layout.unblocked) {
+                for ([2]*Making{ &conductances, &capacitances }, [2]device.abi.Plane{ .g, .c }) |making, plane| {
+                    if (pass == .count) entries.countFrom(making, at, plane, slots) else entries.fillFrom(making, layout, at, plane, slots);
                 }
+                continue;
             }
-            continue;
+            const blocked = &layout.blocked[place];
+            for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
+                const source = blocked.shape.sourceOf(row, column, true) orelse continue;
+                const own = entries.column(at, source, slots);
+                if (pass == .count) conductances.count(own, 1) else for (own, 0..) |slot, instance| {
+                    conductances.give(slot, .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) });
+                }
+            };
         }
-        const blocked = &layout.blocked[place];
-        for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
-            const source = blocked.shape.sourceOf(row, column, charges) orelse continue;
-            const conducts = staged.outputs[source.output].plane == .g;
-            const slots = if (conducts) g_slots else c_slots;
-            const places: usize = staged.place_counts[source.output];
-            try made[0].ensureUnusedCapacity(gpa, count);
-            for (0..count) |instance| {
-                const slot = slots[firsts[source.output] + instance * places + source.place];
-                if (slot != none) made[0].appendAssumeCapacity(.{ .slot = if (conducts) slot else outer_slots[slot], .term = .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) } });
-            }
-        };
     }
-    const maps = [2]PullMap{ try mapOf(gpa, gpa, slot_count, made[0].items), try mapOf(gpa, gpa, slot_count, made[1].items) };
-    defer for (maps) |map| {
-        gpa.free(map.segment_starts);
-        gpa.free(map.terms);
-    };
-    const own = try counted(gpa, slot_count);
-    defer gpa.free(own);
-    return jacobianOf(memory, gpa, maps[0], maps[1], own);
+    const every = try counted(gpa, slot_count);
+    defer gpa.free(every);
+    return jacobianOf(memory, gpa, conductances.made(), capacitances.made(), every);
 }
 
 /// The rows' terms where the transistors' row entries stand (`Blocked.rowCell`):
 /// those and the other devices' currents, then the other devices' charges,
 /// over the unknowns. The maps live in `memory`, scratch in `gpa`.
-pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap {
-    var made: [2]Entries = @splat(.empty);
-    defer for (&made) |*entries| entries.deinit(gpa);
-    // The lists were written batch by batch.
-    for ([2]Contributions{ f_list, q_list }, [2]device.abi.Plane{ .f, .q }, &made) |list, plane, *entries| {
-        var next: usize = 0;
-        for (layout.staged, layout.offsets, layout.blocked_of) |staged, offsets, place| {
-            const first = next;
-            for (staged.outputs, staged.place_counts) |output, places| {
-                if (output.plane == plane) next += @as(usize, offsets.instance_count) * places;
-            }
-            if (place != assembly.Layout.unblocked) continue;
-            for (list.rows[first..next], list.kinds[first..next], list.terms[first..next]) |row, kind, term| {
-                if (kind == .iteration and row != .none) try entries.append(gpa, .{ .slot = row.index(), .term = term });
-            }
+pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error![2]PullMap {
+    var maps: [2]PullMap = undefined;
+    for (&maps, [2]device.abi.Plane{ .f, .q }) |*map, plane| {
+        var making: Making = try .init(memory, gpa, circuit.unknown_count);
+        defer making.deinit(gpa);
+        inline for ([_]contributions.Pass{ .count, .fill }) |pass| {
+            if (pass == .fill) try making.counted(memory);
+            making.addRows(pass, circuit, layout, plane, .iteration, layout.blocked_of);
+            if (plane == .f) for (layout.blocked) |*blocked| for (blocked.shape.unknown, 0..) |unknown, row| {
+                if (!blocked.hasRow(row)) continue;
+                for (0..blocked.instance_count) |at| {
+                    const instance: u32 = @intCast(at);
+                    const into = circuit.batches[blocked.batch].unknownOf(unknown, instance);
+                    if (into == .none) continue;
+                    if (pass == .count) making.count(&.{into.index()}, 1) else making.give(into.index(), .{ .cell = @intCast(blocked.rowCell(row, instance)) });
+                }
+            };
         }
-        assert(next == list.rows.len);
+        map.* = making.made();
     }
-    for (layout.blocked) |*blocked| for (blocked.shape.unknown, 0..) |unknown, row| {
-        if (!blocked.hasRow(row)) continue;
-        for (0..blocked.instance_count) |at| {
-            const instance: u32 = @intCast(at);
-            const into = circuit.batches[blocked.batch].unknownOf(unknown, instance);
-            if (into != .none) try made[0].append(gpa, .{ .slot = into.index(), .term = .{ .cell = @intCast(blocked.rowCell(row, instance)) } });
-        }
-    };
-    return .{ try mapOf(memory, gpa, circuit.unknown_count, made[0].items), try mapOf(memory, gpa, circuit.unknown_count, made[1].items) };
+    return maps;
 }
 
 /// The table of a plane whose entry `e` stands for slot `from[e]` of a
@@ -244,23 +218,6 @@ pub fn segmentOf(map: PullMap, slot: usize) []const Term {
 }
 
 // ---- private ----
-
-/// The map of `entries` over `slot_count` slots, a slot's terms in their order.
-fn mapOf(memory: Allocator, gpa: Allocator, slot_count: u32, entries: anytype) Allocator.Error!PullMap {
-    const starts = try memory.alloc(u32, @as(usize, slot_count) + 1);
-    errdefer memory.free(starts);
-    @memset(starts, 0);
-    for (entries) |entry| starts[entry.slot + 1] += 1;
-    for (starts[1..], starts[0..slot_count]) |*end, start| end.* += start;
-    const cursors = try gpa.dupe(u32, starts[0..slot_count]);
-    defer gpa.free(cursors);
-    const terms = try memory.alloc(Term, entries.len);
-    for (entries) |entry| {
-        terms[cursors[entry.slot]] = entry.term;
-        cursors[entry.slot] += 1;
-    }
-    return .{ .segment_starts = starts, .terms = terms };
-}
 
 /// The numbers below `count`, from `gpa`.
 fn counted(gpa: Allocator, count: u32) Allocator.Error![]u32 {

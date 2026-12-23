@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const linear`: the operator contract, sparse LU with replay, dense LU.
 //! - `pub const nonlinear`: Newton's acceptance and per-lane verdicts.
-//! - `pub const integrate`: the time loop's integrators, dense output, defect audit and trajectory store.
+//! - `pub const integrate`: the time loop's integrators, dense output and defect audit.
 //! - `pub const steady`: the periodic steady state's fast axis, shooting update and GMRES.
 //! - `pub const groups`: how a kernel whose element is a whole lane runs on the pool.
 

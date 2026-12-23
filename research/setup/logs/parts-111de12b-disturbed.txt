@@ -1,0 +1,1723 @@
+case logic_10k
+part 1 layout 83142
+part 1 fixedNodes 273
+part 2 contributions g c 5773262
+part 2 locate 6210035
+part 2 pull maps 5634946
+part 2 rows table 466470
+part 2 reduction and its table 2677554
+part 2 block tables 4523873
+part 2 step charges 153256
+part 1 systemOf 25603820
+part 2 transversal 61304
+part 2 order 5144492
+part 2 postorder 464136
+part 3 finish 2422605
+part 2 structureOf 5652836
+part 1 minimum degree symbolic 11334863
+part 3 transversal 97511
+part 3 order 20643703
+part 3 postorder 406300
+part 2 nested dissection pivots 21193499
+part 2 countsOf twice 1529752
+part 4 finish 2091249
+part 3 structureOf 5369818
+part 2 dissected structure 5370926
+part 1 dissectedOf 28098858
+part 1 lanesOf 266
+part 2 hold 640413
+part 2 N2 328
+part 1 extend 644854
+part 0 symbolic 65843385
+part 0 (outside) heldEntries 13088035
+run 395269445
+plan: region stamp_linear 104 2568804 5118781
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 38008
+part 1 fixedNodes 158
+part 2 contributions g c 2318572
+part 2 locate 3789815
+part 2 pull maps 2845113
+part 2 rows table 535004
+part 2 reduction and its table 2019026
+part 2 block tables 2577015
+part 2 step charges 412995
+part 1 systemOf 14536421
+part 2 transversal 67934
+part 2 order 5294514
+part 2 postorder 371675
+part 3 finish 921608
+part 2 structureOf 2824153
+part 1 minimum degree symbolic 8569835
+part 3 transversal 103408
+part 3 order 15713250
+part 3 postorder 406799
+part 2 nested dissection pivots 16256699
+part 2 countsOf twice 1642182
+part 1 dissectedOf 17902331
+part 1 lanesOf 229
+part 2 hold 515404
+part 2 N2 174
+part 1 extend 519531
+part 0 symbolic 41614831
+part 0 (outside) heldEntries 7237709
+run 587416893
+plan: region stamp_linear 166 3237173 5600783
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 63694
+part 1 fixedNodes 158
+part 2 contributions g c 4895868
+part 2 locate 4604585
+part 2 pull maps 4279301
+part 2 rows table 154415
+part 2 reduction and its table 1188102
+part 2 block tables 261
+part 2 step charges 111099
+part 1 systemOf 15268814
+part 2 transversal 16214
+part 2 order 350681
+part 2 postorder 57935
+part 3 finish 63242
+part 2 structureOf 154369
+part 1 minimum degree symbolic 584616
+part 1 dissectedOf 1383
+part 2 transversal 9762
+part 2 order 326061
+part 2 postorder 1613
+part 3 finish 118123
+part 2 structureOf 319406
+part 1 lanesOf 1243273
+part 2 hold 4960
+part 2 N2 117
+part 1 extend 7254
+part 0 symbolic 17218096
+part 0 (outside) heldEntries 417
+run 286259197
+plan: region stamp_linear 233 1320886 2571302
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 55858
+part 1 fixedNodes 175
+part 2 contributions g c 2578674
+part 2 locate 3978607
+part 2 pull maps 3052859
+part 2 rows table 560905
+part 2 reduction and its table 2284230
+part 2 block tables 3109956
+part 2 step charges 438391
+part 1 systemOf 16048620
+part 2 transversal 74846
+part 2 order 5995158
+part 2 postorder 442888
+part 3 finish 1119082
+part 2 structureOf 3333929
+part 1 minimum degree symbolic 9859518
+part 3 transversal 77053
+part 3 order 20937421
+part 3 postorder 482093
+part 2 nested dissection pivots 21539626
+part 2 countsOf twice 1935672
+part 4 finish 1032514
+part 3 structureOf 3439907
+part 2 dissected structure 3440857
+part 1 dissectedOf 26923756
+part 1 lanesOf 234
+part 2 hold 650420
+part 2 N2 141
+part 1 extend 657170
+part 0 symbolic 53614595
+part 0 (outside) heldEntries 8121717
+run 624380799
+plan: region stamp_linear 166 3753988 7629529
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 68736
+part 1 fixedNodes 140
+part 2 contributions g c 5072043
+part 2 locate 6101721
+part 2 pull maps 4781473
+part 2 rows table 268481
+part 2 reduction and its table 2137092
+part 2 block tables 170
+part 2 step charges 76057
+part 1 systemOf 18477029
+part 2 transversal 21031
+part 2 order 2070147
+part 2 postorder 147200
+part 3 finish 113497
+part 2 structureOf 321162
+part 1 minimum degree symbolic 2565859
+part 1 dissectedOf 1383
+part 1 lanesOf 252
+part 2 hold 3190
+part 2 N2 117
+part 1 extend 4600
+part 0 symbolic 21161596
+part 0 (outside) heldEntries 377
+run 509864745
+plan: region stamp_linear 146 2147759 5663328
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 69459
+part 1 fixedNodes 173
+part 2 contributions g c 5302757
+part 2 locate 4662274
+part 2 pull maps 4717789
+part 2 rows table 325346
+part 2 reduction and its table 1576750
+part 2 block tables 163
+part 2 step charges 115039
+part 1 systemOf 16737338
+part 2 transversal 21249
+part 2 order 406062
+part 2 postorder 75695
+part 3 finish 90405
+part 2 structureOf 255762
+part 1 minimum degree symbolic 764620
+part 1 dissectedOf 1353
+part 2 transversal 15664
+part 2 order 309505
+part 2 postorder 2029
+part 3 finish 152301
+part 2 structureOf 322498
+part 1 lanesOf 1261155
+part 2 hold 4457
+part 2 N2 129
+part 1 extend 6575
+part 0 symbolic 18893480
+part 0 (outside) heldEntries 554
+run 286044958
+plan: region stamp_linear 115 563424 1179875
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 17692
+part 1 fixedNodes 148
+part 2 contributions g c 527682
+part 2 locate 417801
+part 2 pull maps 459533
+part 2 rows table 55346
+part 2 reduction and its table 268953
+part 2 block tables 433120
+part 2 step charges 16695
+part 1 systemOf 2196778
+part 2 transversal 6661
+part 2 order 248937
+part 2 postorder 34195
+part 3 finish 37929
+part 2 structureOf 148241
+part 1 minimum degree symbolic 444045
+part 1 dissectedOf 1049
+part 1 lanesOf 166
+part 2 hold 1305
+part 2 N2 113
+part 1 extend 2946
+part 0 symbolic 2698888
+part 0 (outside) heldEntries 356
+run 192181183
+plan: region stamp_linear 423 1062639 1733233
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case digital_pll_use
+part 1 layout 48250
+part 1 fixedNodes 180
+part 2 contributions g c 2822750
+part 2 locate 5175702
+part 2 pull maps 3239907
+part 2 rows table 592966
+part 2 reduction and its table 1951752
+part 2 block tables 2592897
+part 2 step charges 372541
+part 1 systemOf 16796961
+part 2 transversal 67452
+part 2 order 5279457
+part 2 postorder 340522
+part 3 finish 841271
+part 2 structureOf 2916842
+part 1 minimum degree symbolic 8612945
+part 3 transversal 61755
+part 3 order 15614198
+part 3 postorder 411561
+part 2 nested dissection pivots 16118196
+part 2 countsOf twice 1629565
+part 1 dissectedOf 17751656
+part 1 lanesOf 225
+part 2 hold 513300
+part 2 N2 248
+part 1 extend 526173
+part 0 symbolic 43796460
+part 0 (outside) heldEntries 7131035
+run 2766938539
+plan: region stamp_linear 1015 705242 2433403
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 69116
+part 1 fixedNodes 252
+part 2 contributions g c 5160189
+part 2 locate 5952996
+part 2 pull maps 5125814
+part 2 rows table 434544
+part 2 reduction and its table 2719842
+part 2 block tables 4360328
+part 2 step charges 149084
+part 1 systemOf 23952312
+part 2 transversal 95132
+part 2 order 4871890
+part 2 postorder 399325
+part 3 finish 2537907
+part 2 structureOf 5745194
+part 1 minimum degree symbolic 11125720
+part 3 transversal 52997
+part 3 order 21274259
+part 3 postorder 471605
+part 2 nested dissection pivots 21859941
+part 2 countsOf twice 1804329
+part 4 finish 3135994
+part 3 structureOf 7304583
+part 2 dissected structure 7305741
+part 1 dissectedOf 30981781
+part 1 lanesOf 432
+part 2 hold 564700
+part 2 N2 176
+part 1 extend 568619
+part 0 symbolic 66787107
+part 0 (outside) heldEntries 14409100
+run 424676162
+plan: region stamp_linear 104 2568804 6079196
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 37370
+part 1 fixedNodes 140
+part 2 contributions g c 2487872
+part 2 locate 6156497
+part 2 pull maps 2810002
+part 2 rows table 539479
+part 2 reduction and its table 2050686
+part 2 block tables 2821212
+part 2 step charges 369037
+part 1 systemOf 17278953
+part 2 transversal 87782
+part 2 order 5461008
+part 2 postorder 339430
+part 3 finish 945697
+part 2 structureOf 4714584
+part 1 minimum degree symbolic 10612276
+part 3 transversal 61772
+part 3 order 20713516
+part 3 postorder 390112
+part 2 nested dissection pivots 21197393
+part 2 countsOf twice 1653815
+part 1 dissectedOf 22855275
+part 1 lanesOf 252
+part 2 hold 1154913
+part 2 N2 161
+part 1 extend 1162060
+part 0 symbolic 51991942
+part 0 (outside) heldEntries 7423564
+run 568099071
+plan: region stamp_linear 166 3237173 5429513
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 70595
+part 1 fixedNodes 159
+part 2 contributions g c 4883876
+part 2 locate 4377803
+part 2 pull maps 4389355
+part 2 rows table 191566
+part 2 reduction and its table 1218114
+part 2 block tables 178
+part 2 step charges 112776
+part 1 systemOf 15210924
+part 2 transversal 14192
+part 2 order 303509
+part 2 postorder 56667
+part 3 finish 96601
+part 2 structureOf 188906
+part 1 minimum degree symbolic 568741
+part 1 dissectedOf 830
+part 2 transversal 9757
+part 2 order 333563
+part 2 postorder 1597
+part 3 finish 123871
+part 2 structureOf 297587
+part 1 lanesOf 1226041
+part 2 hold 6097
+part 2 N2 116
+part 1 extend 7959
+part 0 symbolic 17134898
+part 0 (outside) heldEntries 532
+run 348654081
+plan: region stamp_linear 233 1320886 2920314
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 41508
+part 1 fixedNodes 164
+part 2 contributions g c 2462855
+part 2 locate 4140664
+part 2 pull maps 3062251
+part 2 rows table 671023
+part 2 reduction and its table 2434438
+part 2 block tables 3177129
+part 2 step charges 408632
+part 1 systemOf 16408860
+part 2 transversal 79717
+part 2 order 6047440
+part 2 postorder 435667
+part 3 finish 949913
+part 2 structureOf 3179863
+part 1 minimum degree symbolic 9757587
+part 3 transversal 76362
+part 3 order 21035693
+part 3 postorder 497109
+part 2 nested dissection pivots 21651644
+part 2 countsOf twice 1891469
+part 4 finish 1027802
+part 3 structureOf 3440343
+part 2 dissected structure 3441174
+part 1 dissectedOf 26988285
+part 1 lanesOf 161
+part 2 hold 628757
+part 2 N2 245
+part 1 extend 633020
+part 0 symbolic 53887851
+part 0 (outside) heldEntries 8336123
+run 578821644
+plan: region stamp_linear 166 3753988 6713219
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 63063
+part 1 fixedNodes 148
+part 2 contributions g c 5009503
+part 2 locate 5069187
+part 2 pull maps 4872072
+part 2 rows table 264633
+part 2 reduction and its table 2149514
+part 2 block tables 270
+part 2 step charges 78873
+part 1 systemOf 17484756
+part 2 transversal 20452
+part 2 order 2097854
+part 2 postorder 130100
+part 3 finish 110386
+part 2 structureOf 295957
+part 1 minimum degree symbolic 2550827
+part 1 dissectedOf 1207
+part 1 lanesOf 218
+part 2 hold 2733
+part 2 N2 118
+part 1 extend 4602
+part 0 symbolic 20143621
+part 0 (outside) heldEntries 380
+run 505697369
+plan: region stamp_linear 146 2147759 5471269
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 67511
+part 1 fixedNodes 155
+part 2 contributions g c 4796066
+part 2 locate 4733486
+part 2 pull maps 4350028
+part 2 rows table 367675
+part 2 reduction and its table 1639257
+part 2 block tables 193
+part 2 step charges 113272
+part 1 systemOf 16037431
+part 2 transversal 60985
+part 2 order 350760
+part 2 postorder 76727
+part 3 finish 92733
+part 2 structureOf 257865
+part 1 minimum degree symbolic 752080
+part 1 dissectedOf 1173
+part 2 transversal 15471
+part 2 order 337398
+part 2 postorder 1984
+part 3 finish 115572
+part 2 structureOf 284492
+part 1 lanesOf 1154835
+part 2 hold 4395
+part 2 N2 116
+part 1 extend 6076
+part 0 symbolic 18063816
+part 0 (outside) heldEntries 379
+run 277715452
+plan: region stamp_linear 115 563424 1032866
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 16416
+part 1 fixedNodes 148
+part 2 contributions g c 527474
+part 2 locate 507211
+part 2 pull maps 470095
+part 2 rows table 56230
+part 2 reduction and its table 271101
+part 2 block tables 392900
+part 2 step charges 16500
+part 1 systemOf 2263161
+part 2 transversal 6707
+part 2 order 237500
+part 2 postorder 34154
+part 3 finish 36883
+part 2 structureOf 148162
+part 1 minimum degree symbolic 430764
+part 1 dissectedOf 1222
+part 1 lanesOf 155
+part 2 hold 1542
+part 2 N2 111
+part 1 extend 3172
+part 0 symbolic 2749340
+part 0 (outside) heldEntries 509
+run 195499120
+plan: region stamp_linear 423 1062639 1389329
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 70209
+part 1 fixedNodes 177
+part 2 contributions g c 5378201
+part 2 locate 6141601
+part 2 pull maps 5307978
+part 2 rows table 431372
+part 2 reduction and its table 2697395
+part 2 block tables 4426278
+part 2 step charges 151839
+part 1 systemOf 24595220
+part 2 transversal 61160
+part 2 order 4886159
+part 2 postorder 392870
+part 3 finish 2698318
+part 2 structureOf 7147839
+part 1 minimum degree symbolic 12501163
+part 3 transversal 52014
+part 3 order 20861177
+part 3 postorder 409162
+part 2 nested dissection pivots 21363508
+part 2 countsOf twice 1534577
+part 4 finish 2142475
+part 3 structureOf 5464905
+part 2 dissected structure 5466136
+part 1 dissectedOf 28368252
+part 1 lanesOf 260
+part 2 hold 495356
+part 2 N2 406
+part 1 extend 500882
+part 0 symbolic 66087556
+part 0 (outside) heldEntries 14742997
+run 510211645
+plan: region stamp_linear 104 2568804 7403405
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 37588
+part 1 fixedNodes 196
+part 2 contributions g c 2416417
+part 2 locate 3523612
+part 2 pull maps 2862475
+part 2 rows table 534258
+part 2 reduction and its table 2066197
+part 2 block tables 2645361
+part 2 step charges 392993
+part 1 systemOf 14481337
+part 2 transversal 69764
+part 2 order 5217586
+part 2 postorder 363072
+part 3 finish 981900
+part 2 structureOf 2871257
+part 1 minimum degree symbolic 8531920
+part 3 transversal 63920
+part 3 order 15496659
+part 3 postorder 403510
+part 2 nested dissection pivots 15994437
+part 2 countsOf twice 1649531
+part 1 dissectedOf 17648042
+part 1 lanesOf 241
+part 2 hold 521123
+part 2 N2 278
+part 1 extend 525016
+part 0 symbolic 41312285
+part 0 (outside) heldEntries 7187178
+run 592527926
+plan: region stamp_linear 166 3237173 6354378
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 67300
+part 1 fixedNodes 159
+part 2 contributions g c 5029394
+part 2 locate 4623712
+part 2 pull maps 4419774
+part 2 rows table 190552
+part 2 reduction and its table 1185038
+part 2 block tables 255
+part 2 step charges 113126
+part 1 systemOf 15597171
+part 2 transversal 15722
+part 2 order 317266
+part 2 postorder 58585
+part 3 finish 101511
+part 2 structureOf 194371
+part 1 minimum degree symbolic 590350
+part 1 dissectedOf 958
+part 2 transversal 10000
+part 2 order 340017
+part 2 postorder 1573
+part 3 finish 120803
+part 2 structureOf 321568
+part 1 lanesOf 1286173
+part 2 hold 5114
+part 2 N2 112
+part 1 extend 6757
+part 0 symbolic 17594989
+part 0 (outside) heldEntries 523
+run 317146270
+plan: region stamp_linear 233 1320886 2605890
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 43049
+part 1 fixedNodes 151
+part 2 contributions g c 2560648
+part 2 locate 4282073
+part 2 pull maps 3115261
+part 2 rows table 568535
+part 2 reduction and its table 2379579
+part 2 block tables 3117160
+part 2 step charges 432061
+part 1 systemOf 16493690
+part 2 transversal 76289
+part 2 order 6082991
+part 2 postorder 410706
+part 3 finish 984149
+part 2 structureOf 3231331
+part 1 minimum degree symbolic 9813475
+part 3 transversal 112488
+part 3 order 20596434
+part 3 postorder 501255
+part 2 nested dissection pivots 21253117
+part 2 countsOf twice 1905736
+part 4 finish 1098007
+part 3 structureOf 3479445
+part 2 dissected structure 3480458
+part 1 dissectedOf 26644954
+part 1 lanesOf 328
+part 2 hold 631443
+part 2 N2 198
+part 1 extend 636309
+part 0 symbolic 53676308
+part 0 (outside) heldEntries 8195112
+run 568000173
+plan: region stamp_linear 166 3753988 5729343
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 70966
+part 1 fixedNodes 151
+part 2 contributions g c 4969584
+part 2 locate 5059506
+part 2 pull maps 4742490
+part 2 rows table 259209
+part 2 reduction and its table 2117067
+part 2 block tables 174
+part 2 step charges 96791
+part 1 systemOf 17280834
+part 2 transversal 18165
+part 2 order 2052392
+part 2 postorder 123604
+part 3 finish 205149
+part 2 structureOf 418608
+part 1 minimum degree symbolic 2619067
+part 1 dissectedOf 1404
+part 1 lanesOf 288
+part 2 hold 3616
+part 2 N2 111
+part 1 extend 5280
+part 0 symbolic 20018248
+part 0 (outside) heldEntries 449
+run 509420243
+plan: region stamp_linear 146 2147759 5460260
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 65350
+part 1 fixedNodes 182
+part 2 contributions g c 4952446
+part 2 locate 4597262
+part 2 pull maps 4723941
+part 2 rows table 319632
+part 2 reduction and its table 1572299
+part 2 block tables 157
+part 2 step charges 119908
+part 1 systemOf 16318431
+part 2 transversal 21540
+part 2 order 395596
+part 2 postorder 78291
+part 3 finish 90815
+part 2 structureOf 253562
+part 1 minimum degree symbolic 755060
+part 1 dissectedOf 1586
+part 2 transversal 15379
+part 2 order 307724
+part 2 postorder 1720
+part 3 finish 153546
+part 2 structureOf 324948
+part 1 lanesOf 1210871
+part 2 hold 4672
+part 2 N2 111
+part 1 extend 7001
+part 0 symbolic 18405806
+part 0 (outside) heldEntries 417
+run 283395123
+plan: region stamp_linear 115 563424 1046710
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 16357
+part 1 fixedNodes 180
+part 2 contributions g c 485384
+part 2 locate 430111
+part 2 pull maps 466480
+part 2 rows table 58368
+part 2 reduction and its table 271860
+part 2 block tables 444667
+part 2 step charges 17469
+part 1 systemOf 2191354
+part 2 transversal 7423
+part 2 order 254884
+part 2 postorder 35665
+part 3 finish 37960
+part 2 structureOf 156356
+part 1 minimum degree symbolic 461202
+part 1 dissectedOf 805
+part 1 lanesOf 118
+part 2 hold 1265
+part 2 N2 120
+part 1 extend 3009
+part 0 symbolic 2730913
+part 0 (outside) heldEntries 639
+run 164784638
+plan: region stamp_linear 423 1062639 1168569
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 72672
+part 1 fixedNodes 138
+part 2 contributions g c 5160878
+part 2 locate 5799467
+part 2 pull maps 5271918
+part 2 rows table 418867
+part 2 reduction and its table 2604858
+part 2 block tables 4291099
+part 2 step charges 145508
+part 1 systemOf 23804409
+part 2 transversal 54966
+part 2 order 4907878
+part 2 postorder 359277
+part 3 finish 2148983
+part 2 structureOf 5346895
+part 1 minimum degree symbolic 10679570
+part 3 transversal 57352
+part 3 order 20582474
+part 3 postorder 373140
+part 2 nested dissection pivots 21047331
+part 2 countsOf twice 1595949
+part 4 finish 1935891
+part 3 structureOf 5193771
+part 2 dissected structure 5194779
+part 1 dissectedOf 27845365
+part 1 lanesOf 303
+part 2 hold 421288
+part 2 N2 154
+part 1 extend 424152
+part 0 symbolic 62872197
+part 0 (outside) heldEntries 11744924
+run 389135974
+plan: region stamp_linear 104 2568804 5404352
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 35600
+part 1 fixedNodes 182
+part 2 contributions g c 2335063
+part 2 locate 3722763
+part 2 pull maps 2818215
+part 2 rows table 581240
+part 2 reduction and its table 2149255
+part 2 block tables 4337462
+part 2 step charges 388063
+part 1 systemOf 16372996
+part 2 transversal 71193
+part 2 order 5411560
+part 2 postorder 366316
+part 3 finish 881833
+part 2 structureOf 2806759
+part 1 minimum degree symbolic 8666541
+part 3 transversal 101634
+part 3 order 15618219
+part 3 postorder 404827
+part 2 nested dissection pivots 16157198
+part 2 countsOf twice 1669750
+part 1 dissectedOf 17831700
+part 1 lanesOf 120
+part 2 hold 494530
+part 2 N2 169
+part 1 extend 497705
+part 0 symbolic 43455091
+part 0 (outside) heldEntries 7056430
+run 533875829
+plan: region stamp_linear 166 3237173 4827960
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 70888
+part 1 fixedNodes 181
+part 2 contributions g c 4999304
+part 2 locate 4607472
+part 2 pull maps 4566568
+part 2 rows table 163894
+part 2 reduction and its table 1309063
+part 2 block tables 168
+part 2 step charges 118103
+part 1 systemOf 15797557
+part 2 transversal 17817
+part 2 order 331916
+part 2 postorder 56698
+part 3 finish 64174
+part 2 structureOf 155682
+part 1 minimum degree symbolic 566922
+part 1 dissectedOf 2625
+part 2 transversal 9705
+part 2 order 382998
+part 2 postorder 1695
+part 3 finish 122921
+part 2 structureOf 293174
+part 1 lanesOf 1267532
+part 2 hold 6018
+part 2 N2 123
+part 1 extend 8116
+part 0 symbolic 17758099
+part 0 (outside) heldEntries 437
+run 295015128
+plan: region stamp_linear 233 1320886 2610447
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 40571
+part 1 fixedNodes 163
+part 2 contributions g c 2727436
+part 2 locate 4104664
+part 2 pull maps 3115284
+part 2 rows table 564699
+part 2 reduction and its table 2385576
+part 2 block tables 3122241
+part 2 step charges 445439
+part 1 systemOf 16509343
+part 2 transversal 77835
+part 2 order 6002563
+part 2 postorder 392770
+part 3 finish 1039361
+part 2 structureOf 3272462
+part 1 minimum degree symbolic 9757990
+part 3 transversal 74437
+part 3 order 20561810
+part 3 postorder 502323
+part 2 nested dissection pivots 21173616
+part 2 countsOf twice 1881033
+part 4 finish 1081254
+part 3 structureOf 3505665
+part 2 dissected structure 3506697
+part 1 dissectedOf 26566679
+part 1 lanesOf 158
+part 2 hold 621097
+part 2 N2 172
+part 1 extend 625042
+part 0 symbolic 53553238
+part 0 (outside) heldEntries 8192200
+run 559295177
+plan: region stamp_linear 166 3753988 5909486
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 68438
+part 1 fixedNodes 157
+part 2 contributions g c 4971474
+part 2 locate 5022601
+part 2 pull maps 4760380
+part 2 rows table 257580
+part 2 reduction and its table 2120460
+part 2 block tables 552
+part 2 step charges 120746
+part 1 systemOf 17291744
+part 2 transversal 24255
+part 2 order 2102508
+part 2 postorder 302062
+part 3 finish 119911
+part 2 structureOf 309790
+part 1 minimum degree symbolic 2755167
+part 1 dissectedOf 1766
+part 1 lanesOf 132
+part 2 hold 2565
+part 2 N2 114
+part 1 extend 4756
+part 0 symbolic 20166464
+part 0 (outside) heldEntries 464
+run 481361877
+plan: region stamp_linear 146 2147759 5131502
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 68083
+part 1 fixedNodes 164
+part 2 contributions g c 5069858
+part 2 locate 4742869
+part 2 pull maps 4542910
+part 2 rows table 321075
+part 2 reduction and its table 1574554
+part 2 block tables 175
+part 2 step charges 157303
+part 1 systemOf 16445728
+part 2 transversal 22163
+part 2 order 359801
+part 2 postorder 76876
+part 3 finish 122230
+part 2 structureOf 286754
+part 1 minimum degree symbolic 749880
+part 1 dissectedOf 1597
+part 2 transversal 15351
+part 2 order 313577
+part 2 postorder 2052
+part 3 finish 119175
+part 2 structureOf 285685
+part 1 lanesOf 1182754
+part 2 hold 4403
+part 2 N2 173
+part 1 extend 6190
+part 0 symbolic 18498523
+part 0 (outside) heldEntries 471
+run 274885822
+plan: region stamp_linear 115 563424 1057968
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 17091
+part 1 fixedNodes 153
+part 2 contributions g c 542723
+part 2 locate 512152
+part 2 pull maps 473576
+part 2 rows table 55956
+part 2 reduction and its table 269688
+part 2 block tables 391307
+part 2 step charges 15435
+part 1 systemOf 2281856
+part 2 transversal 6478
+part 2 order 234786
+part 2 postorder 34267
+part 3 finish 36670
+part 2 structureOf 149834
+part 1 minimum degree symbolic 430110
+part 1 dissectedOf 670
+part 1 lanesOf 260
+part 2 hold 1534
+part 2 N2 113
+part 1 extend 2918
+part 0 symbolic 2769672
+part 0 (outside) heldEntries 413
+run 160526451
+plan: region stamp_linear 423 1062639 1360661
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 70408
+part 1 fixedNodes 167
+part 2 contributions g c 5292628
+part 2 locate 5965086
+part 2 pull maps 5056397
+part 2 rows table 419204
+part 2 reduction and its table 2717227
+part 2 block tables 5001262
+part 2 step charges 192023
+part 1 systemOf 24701479
+part 2 transversal 71269
+part 2 order 5113341
+part 2 postorder 366670
+part 3 finish 2899909
+part 2 structureOf 6220048
+part 1 minimum degree symbolic 11784863
+part 3 transversal 54466
+part 3 order 20839593
+part 3 postorder 382228
+part 2 nested dissection pivots 21313614
+part 2 countsOf twice 1613082
+part 4 finish 2057551
+part 3 structureOf 5798001
+part 2 dissected structure 5799140
+part 1 dissectedOf 28731498
+part 1 lanesOf 151
+part 2 hold 443370
+part 2 N2 120
+part 1 extend 447559
+part 0 symbolic 65824817
+part 0 (outside) heldEntries 11744432
+run 387038016
+plan: region stamp_linear 104 2568804 4995999
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 38438
+part 1 fixedNodes 157
+part 2 contributions g c 2339611
+part 2 locate 3909384
+part 2 pull maps 2795537
+part 2 rows table 473415
+part 2 reduction and its table 2087120
+part 2 block tables 2661720
+part 2 step charges 331379
+part 1 systemOf 14639472
+part 2 transversal 71444
+part 2 order 5291394
+part 2 postorder 337226
+part 3 finish 995457
+part 2 structureOf 2980119
+part 1 minimum degree symbolic 8689199
+part 3 transversal 64481
+part 3 order 15576502
+part 3 postorder 382674
+part 2 nested dissection pivots 16052617
+part 2 countsOf twice 1713164
+part 1 dissectedOf 17771330
+part 1 lanesOf 124
+part 2 hold 476947
+part 2 N2 116
+part 1 extend 479342
+part 0 symbolic 41675665
+part 0 (outside) heldEntries 7169612
+run 555120603
+plan: region stamp_linear 166 3237173 5204494
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 107331
+part 1 fixedNodes 143
+part 2 contributions g c 5001430
+part 2 locate 4488494
+part 2 pull maps 4280000
+part 2 rows table 197269
+part 2 reduction and its table 1156125
+part 2 block tables 157
+part 2 step charges 155225
+part 1 systemOf 15317583
+part 2 transversal 14623
+part 2 order 289488
+part 2 postorder 55462
+part 3 finish 63137
+part 2 structureOf 156306
+part 1 minimum degree symbolic 520249
+part 1 dissectedOf 1144
+part 2 transversal 10175
+part 2 order 386761
+part 2 postorder 1659
+part 3 finish 112608
+part 2 structureOf 283196
+part 1 lanesOf 1225875
+part 2 hold 4493
+part 2 N2 118
+part 1 extend 6367
+part 0 symbolic 17225257
+part 0 (outside) heldEntries 651
+run 290088388
+plan: region stamp_linear 233 1320886 2530212
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 39500
+part 1 fixedNodes 154
+part 2 contributions g c 2563295
+part 2 locate 4080108
+part 2 pull maps 3042089
+part 2 rows table 537018
+part 2 reduction and its table 2536097
+part 2 block tables 4119005
+part 2 step charges 407058
+part 1 systemOf 17331439
+part 2 transversal 117067
+part 2 order 6050529
+part 2 postorder 411817
+part 3 finish 1059368
+part 2 structureOf 3259735
+part 1 minimum degree symbolic 9850560
+part 3 transversal 75717
+part 3 order 20541310
+part 3 postorder 478982
+part 2 nested dissection pivots 21136971
+part 2 countsOf twice 1882147
+part 4 finish 1061188
+part 3 structureOf 3516890
+part 2 dissected structure 3517824
+part 1 dissectedOf 26543505
+part 1 lanesOf 264
+part 2 hold 655931
+part 2 N2 166
+part 1 extend 660143
+part 0 symbolic 54482122
+part 0 (outside) heldEntries 8276087
+run 550673634
+plan: region stamp_linear 166 3753988 6164428
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 87662
+part 1 fixedNodes 231
+part 2 contributions g c 5198925
+part 2 locate 5572206
+part 2 pull maps 5097673
+part 2 rows table 262603
+part 2 reduction and its table 2152914
+part 2 block tables 191
+part 2 step charges 81522
+part 1 systemOf 18410081
+part 2 transversal 24897
+part 2 order 2121992
+part 2 postorder 201581
+part 3 finish 135374
+part 2 structureOf 367974
+part 1 minimum degree symbolic 2724906
+part 1 dissectedOf 1908
+part 1 lanesOf 283
+part 2 hold 6612
+part 2 N2 117
+part 1 extend 9053
+part 0 symbolic 21285175
+part 0 (outside) heldEntries 381
+run 512443535
+plan: region stamp_linear 146 2147759 5582480
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 73042
+part 1 fixedNodes 150
+part 2 contributions g c 5367402
+part 2 locate 5109501
+part 2 pull maps 4591862
+part 2 rows table 375770
+part 2 reduction and its table 1639167
+part 2 block tables 154
+part 2 step charges 119748
+part 1 systemOf 17249432
+part 2 transversal 160249
+part 2 order 364675
+part 2 postorder 75862
+part 3 finish 92273
+part 2 structureOf 281912
+part 1 minimum degree symbolic 890715
+part 1 dissectedOf 1694
+part 2 transversal 15128
+part 2 order 307349
+part 2 postorder 1961
+part 3 finish 117731
+part 2 structureOf 284367
+part 1 lanesOf 1189014
+part 2 hold 4827
+part 2 N2 124
+part 1 extend 6959
+part 0 symbolic 19461629
+part 0 (outside) heldEntries 448
+run 276997127
+plan: region stamp_linear 115 563424 1091713
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 17791
+part 1 fixedNodes 137
+part 2 contributions g c 493789
+part 2 locate 469463
+part 2 pull maps 430581
+part 2 rows table 57053
+part 2 reduction and its table 315817
+part 2 block tables 407922
+part 2 step charges 16739
+part 1 systemOf 2206688
+part 2 transversal 7159
+part 2 order 199127
+part 2 postorder 37901
+part 3 finish 34775
+part 2 structureOf 146346
+part 1 minimum degree symbolic 394133
+part 1 dissectedOf 1170
+part 1 lanesOf 407
+part 2 hold 33181
+part 2 N2 140
+part 1 extend 35863
+part 0 symbolic 2695457
+part 0 (outside) heldEntries 432
+run 159765069
+plan: region stamp_linear 423 1062639 1207199
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 70502
+part 1 fixedNodes 149
+part 2 contributions g c 6659112
+part 2 locate 6635226
+part 2 pull maps 5552049
+part 2 rows table 528517
+part 2 reduction and its table 3383615
+part 2 block tables 5465851
+part 2 step charges 216555
+part 1 systemOf 28496976
+part 2 transversal 73816
+part 2 order 7367961
+part 2 postorder 358040
+part 3 finish 2175584
+part 2 structureOf 5525441
+part 1 minimum degree symbolic 13338924
+part 3 transversal 52314
+part 3 order 20378524
+part 3 postorder 400523
+part 2 nested dissection pivots 20872577
+part 2 countsOf twice 1555355
+part 4 finish 2043460
+part 3 structureOf 5345662
+part 2 dissected structure 5346927
+part 1 dissectedOf 27780255
+part 1 lanesOf 299
+part 2 hold 430727
+part 2 N2 121
+part 1 extend 433235
+part 0 symbolic 70170807
+part 0 (outside) heldEntries 11611630
+run 392747659
+plan: region stamp_linear 104 2568804 5359711
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 37695
+part 1 fixedNodes 154
+part 2 contributions g c 2286638
+part 2 locate 3801567
+part 2 pull maps 2812064
+part 2 rows table 548333
+part 2 reduction and its table 2056636
+part 2 block tables 2604326
+part 2 step charges 381189
+part 1 systemOf 14535812
+part 2 transversal 70040
+part 2 order 5293943
+part 2 postorder 341630
+part 3 finish 940594
+part 2 structureOf 2819560
+part 1 minimum degree symbolic 8535319
+part 3 transversal 62484
+part 3 order 16193011
+part 3 postorder 408334
+part 2 nested dissection pivots 16694991
+part 2 countsOf twice 1725252
+part 1 dissectedOf 18424397
+part 1 lanesOf 316
+part 2 hold 491447
+part 2 N2 122
+part 1 extend 494107
+part 0 symbolic 42076345
+part 0 (outside) heldEntries 7151138
+run 526005122
+plan: region stamp_linear 166 3237173 4999213
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 61647
+part 1 fixedNodes 172
+part 2 contributions g c 5023196
+part 2 locate 4364332
+part 2 pull maps 4404962
+part 2 rows table 153897
+part 2 reduction and its table 1180251
+part 2 block tables 166
+part 2 step charges 115168
+part 1 systemOf 15275497
+part 2 transversal 18377
+part 2 order 329058
+part 2 postorder 57004
+part 3 finish 63431
+part 2 structureOf 154530
+part 1 minimum degree symbolic 564854
+part 1 dissectedOf 821
+part 2 transversal 9767
+part 2 order 328943
+part 2 postorder 1521
+part 3 finish 159564
+part 2 structureOf 333293
+part 1 lanesOf 1288081
+part 2 hold 5577
+part 2 N2 121
+part 1 extend 7710
+part 0 symbolic 17246734
+part 0 (outside) heldEntries 446
+run 292395462
+plan: region stamp_linear 233 1320886 2494113
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 43261
+part 1 fixedNodes 1333
+part 2 contributions g c 2670368
+part 2 locate 4226788
+part 2 pull maps 2986085
+part 2 rows table 661987
+part 2 reduction and its table 2283700
+part 2 block tables 3125551
+part 2 step charges 436114
+part 1 systemOf 16433069
+part 2 transversal 74544
+part 2 order 6085400
+part 2 postorder 396707
+part 3 finish 920076
+part 2 structureOf 3147377
+part 1 minimum degree symbolic 9715164
+part 3 transversal 74533
+part 3 order 20551156
+part 3 postorder 504136
+part 2 nested dissection pivots 21167202
+part 2 countsOf twice 1896234
+part 4 finish 1018026
+part 3 structureOf 3439632
+part 2 dissected structure 3440514
+part 1 dissectedOf 26509686
+part 1 lanesOf 253
+part 2 hold 616791
+part 2 N2 269
+part 1 extend 621183
+part 0 symbolic 53375026
+part 0 (outside) heldEntries 8201829
+run 541750401
+plan: region stamp_linear 166 3753988 5965127
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 69281
+part 1 fixedNodes 149
+part 2 contributions g c 5412950
+part 2 locate 5814969
+part 2 pull maps 4770405
+part 2 rows table 311377
+part 2 reduction and its table 2191726
+part 2 block tables 200
+part 2 step charges 94902
+part 1 systemOf 18642816
+part 2 transversal 23495
+part 2 order 2473564
+part 2 postorder 252245
+part 3 finish 117116
+part 2 structureOf 314358
+part 1 minimum degree symbolic 3079703
+part 1 dissectedOf 1300
+part 1 lanesOf 154
+part 2 hold 3717
+part 2 N2 121
+part 1 extend 6183
+part 0 symbolic 21842034
+part 0 (outside) heldEntries 441
+run 490522685
+plan: region stamp_linear 146 2147759 5287372
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 64599
+part 1 fixedNodes 179
+part 2 contributions g c 5009111
+part 2 locate 4596544
+part 2 pull maps 4313580
+part 2 rows table 318505
+part 2 reduction and its table 1583046
+part 2 block tables 167
+part 2 step charges 117031
+part 1 systemOf 15971592
+part 2 transversal 20224
+part 2 order 397065
+part 2 postorder 75655
+part 3 finish 91502
+part 2 structureOf 292999
+part 1 minimum degree symbolic 791888
+part 1 dissectedOf 1059
+part 2 transversal 15153
+part 2 order 314958
+part 2 postorder 1841
+part 3 finish 123659
+part 2 structureOf 323758
+part 1 lanesOf 1163442
+part 2 hold 4179
+part 2 N2 120
+part 1 extend 6581
+part 0 symbolic 18041863
+part 0 (outside) heldEntries 451
+run 291892599
+plan: region stamp_linear 115 563424 1018644
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 16979
+part 1 fixedNodes 150
+part 2 contributions g c 530009
+part 2 locate 416795
+part 2 pull maps 462774
+part 2 rows table 56764
+part 2 reduction and its table 272842
+part 2 block tables 397348
+part 2 step charges 15063
+part 1 systemOf 2167796
+part 2 transversal 6724
+part 2 order 232852
+part 2 postorder 37635
+part 3 finish 35074
+part 2 structureOf 211853
+part 1 minimum degree symbolic 493537
+part 1 dissectedOf 906
+part 1 lanesOf 149
+part 2 hold 1236
+part 2 N2 117
+part 1 extend 3211
+part 0 symbolic 2720583
+part 0 (outside) heldEntries 569
+run 163607538
+plan: region stamp_linear 423 1062639 1256427
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case logic_10k
+part 1 layout 79078
+part 1 fixedNodes 193
+part 2 contributions g c 5871733
+part 2 locate 6028229
+part 2 pull maps 5213458
+part 2 rows table 459430
+part 2 reduction and its table 3425644
+part 2 block tables 5852832
+part 2 step charges 212586
+part 1 systemOf 27116811
+part 2 transversal 78785
+part 2 order 6090569
+part 2 postorder 445814
+part 3 finish 3407753
+part 2 structureOf 7666009
+part 1 minimum degree symbolic 14294872
+part 3 transversal 69554
+part 3 order 26804146
+part 3 postorder 584080
+part 2 nested dissection pivots 27502815
+part 2 countsOf twice 1962564
+part 4 finish 3063431
+part 3 structureOf 7472098
+part 2 dissected structure 7473818
+part 1 dissectedOf 36948104
+part 1 lanesOf 195
+part 2 hold 648185
+part 2 N2 251
+part 1 extend 653666
+part 0 symbolic 79147822
+part 0 (outside) heldEntries 14898957
+run 510480277
+plan: region stamp_linear 104 2568804 7811800
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case digital_pll
+part 1 layout 38246
+part 1 fixedNodes 182
+part 2 contributions g c 2416508
+part 2 locate 4022786
+part 2 pull maps 2873402
+part 2 rows table 528163
+part 2 reduction and its table 2247784
+part 2 block tables 2668875
+part 2 step charges 339924
+part 1 systemOf 15136315
+part 2 transversal 69678
+part 2 order 5338495
+part 2 postorder 369195
+part 3 finish 955708
+part 2 structureOf 2896785
+part 1 minimum degree symbolic 8685305
+part 3 transversal 100729
+part 3 order 15604417
+part 3 postorder 425652
+part 2 nested dissection pivots 16163068
+part 2 countsOf twice 1689785
+part 1 dissectedOf 17857949
+part 1 lanesOf 294
+part 2 hold 498815
+part 2 N2 117
+part 1 extend 501825
+part 0 symbolic 42268651
+part 0 (outside) heldEntries 7187466
+run 552727528
+plan: region stamp_linear 166 3237173 5018275
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case tran_chain_10k
+part 1 layout 64892
+part 1 fixedNodes 156
+part 2 contributions g c 4920574
+part 2 locate 4428876
+part 2 pull maps 4518720
+part 2 rows table 188719
+part 2 reduction and its table 1169104
+part 2 block tables 142
+part 2 step charges 110854
+part 1 systemOf 15370493
+part 2 transversal 16599
+part 2 order 276649
+part 2 postorder 92609
+part 3 finish 66939
+part 2 structureOf 167287
+part 1 minimum degree symbolic 559305
+part 1 dissectedOf 1072
+part 2 transversal 9782
+part 2 order 344734
+part 2 postorder 1584
+part 3 finish 124292
+part 2 structureOf 297929
+part 1 lanesOf 1235647
+part 2 hold 6465
+part 2 N2 121
+part 1 extend 8734
+part 0 symbolic 17285871
+part 0 (outside) heldEntries 667
+run 337745684
+plan: region stamp_linear 233 1320886 3348421
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case caravel_clocking
+part 1 layout 50059
+part 1 fixedNodes 213
+part 2 contributions g c 3140676
+part 2 locate 5250441
+part 2 pull maps 4212377
+part 2 rows table 729910
+part 2 reduction and its table 3033609
+part 2 block tables 4354689
+part 2 step charges 581247
+part 1 systemOf 21355847
+part 2 transversal 97936
+part 2 order 7903748
+part 2 postorder 558250
+part 3 finish 1318050
+part 2 structureOf 4246687
+part 1 minimum degree symbolic 12821473
+part 3 transversal 144140
+part 3 order 26701633
+part 3 postorder 713823
+part 2 nested dissection pivots 27610715
+part 2 countsOf twice 2401878
+part 4 finish 1613235
+part 3 structureOf 4775710
+part 2 dissected structure 4777013
+part 1 dissectedOf 34797669
+part 1 lanesOf 533
+part 2 hold 843480
+part 2 N2 195
+part 1 extend 848731
+part 0 symbolic 69945199
+part 0 (outside) heldEntries 11358240
+run 768744783
+plan: region stamp_linear 166 3753988 9460121
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         held_factor                  tolerance  registered item, admitted by the features and proven
+plan: ordering       nested_dissection            exact      registered item, admitted by the features and proven
+case sram_10k
+part 1 layout 88554
+part 1 fixedNodes 222
+part 2 contributions g c 6747972
+part 2 locate 6156025
+part 2 pull maps 6417812
+part 2 rows table 352611
+part 2 reduction and its table 2841133
+part 2 block tables 236
+part 2 step charges 119121
+part 1 systemOf 22689617
+part 2 transversal 29360
+part 2 order 3470683
+part 2 postorder 188718
+part 3 finish 186771
+part 2 structureOf 496820
+part 1 minimum degree symbolic 4196624
+part 1 dissectedOf 1402
+part 1 lanesOf 265
+part 2 hold 4483
+part 2 N2 171
+part 1 extend 6746
+part 0 symbolic 27039447
+part 0 (outside) heldEntries 491
+run 497812615
+plan: region stamp_linear 146 2147759 5549713
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+case ring_10k
+part 1 layout 83413
+part 1 fixedNodes 195
+part 2 contributions g c 6612090
+part 2 locate 5538763
+part 2 pull maps 6305205
+part 2 rows table 443923
+part 2 reduction and its table 2184106
+part 2 block tables 214
+part 2 step charges 177655
+part 1 systemOf 21318914
+part 2 transversal 34652
+part 2 order 563877
+part 2 postorder 123685
+part 3 finish 146635
+part 2 structureOf 435058
+part 1 minimum degree symbolic 1162729
+part 1 dissectedOf 1545
+part 2 transversal 30623
+part 2 order 472267
+part 2 postorder 3950
+part 3 finish 176362
+part 2 structureOf 480472
+part 1 lanesOf 1758285
+part 2 hold 7808
+part 2 N2 278
+part 1 extend 10120
+part 0 symbolic 24396120
+part 0 (outside) heldEntries 520
+run 315491526
+plan: region stamp_linear 115 563424 1658558
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       independent_sets             rounding   the thin factor's rows repeat enough to run in lanes
+case logic_1k
+part 1 layout 16348
+part 1 fixedNodes 166
+part 2 contributions g c 542549
+part 2 locate 444075
+part 2 pull maps 457614
+part 2 rows table 94675
+part 2 reduction and its table 277274
+part 2 block tables 400341
+part 2 step charges 15692
+part 1 systemOf 2249705
+part 2 transversal 7130
+part 2 order 201704
+part 2 postorder 60647
+part 3 finish 35164
+part 2 structureOf 143505
+part 1 minimum degree symbolic 417153
+part 1 dissectedOf 841
+part 1 lanesOf 195
+part 2 hold 1015
+part 2 N2 111
+part 1 extend 2661
+part 0 symbolic 2735411
+part 0 (outside) heldEntries 622
+run 155878816
+plan: region stamp_linear 423 1062639 1246488
+plan: plan
+plan: nonlinear      newton_limiting              exact      the reference path
+plan: linear         sparse_lu                    exact      the features do not admit the alternative
+plan: ordering       minimum_degree               exact      the features do not admit the alternative
+DISTURBED: others used 40% of a core over 24 s
