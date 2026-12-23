@@ -120,22 +120,14 @@ fn build(gpa: Allocator, stage: Stage, moved: []const ?Moved) !Circuit {
     b.voltageSource(in, ground, stage.input);
     b.resistor(supply, out, stage.load);
     for (moved) |change| {
-        const list = try gpa.dupe(device.Parameter, stage.card);
-        defer gpa.free(list);
-        if (change) |one| for (list) |*parameter| {
-            if (std.ascii.eqlIgnoreCase(parameter.name, one.name)) parameter.value = one.value;
-        };
-        const card = try device.prepare(gpa, stage.kind, list, &.{});
+        // Set after the card's own, so it stands in its place.
+        const last: []const device.Parameter = if (change) |one| &.{.{ .name = one.name, .value = one.value }} else &.{};
+        const card = try device.prepare(gpa, stage.kind, stage.card, last);
         defer gpa.free(card);
         const batch = try device.productionCard(&b, stage.kind, card, 1);
         try batch.instance(&b, if (stage.kind == .diode) &.{ out, in } else &.{ out, in, ground, ground }, &.{});
     }
     return b.finish();
-}
-
-fn valueOf(stage: Stage, name: []const u8) f64 {
-    for (stage.card) |parameter| if (std.ascii.eqlIgnoreCase(parameter.name, name)) return parameter.value;
-    unreachable;
 }
 
 /// One analysis of `circuit` at its operating point.
@@ -183,9 +175,11 @@ fn columnOf(arena: Allocator, result: core.Result, name: []const u8) ![]Complex 
 
 /// Expects `got` to be the derivative of what `outputAt(context, value)` gives
 /// at `value`, by the five-point difference at a thousandth of it, within
-/// `line` of it and what the difference at half the step says of its own doubt.
+/// `line` of it, what the difference at half the step says of its own doubt,
+/// and the rounding of a solved output over that step.
 fn expectDerivative(name: []const u8, got: []const Complex, value: f64, line: f64, context: anytype) !void {
     var slopes: [2][]Complex = undefined;
+    var largest: f64 = 0;
     for (&slopes, [_]f64{ 1e-3, 0.5e-3 }) |*slope, relative| {
         const step = relative * value;
         slope.* = try context.arena.alloc(Complex, got.len);
@@ -193,15 +187,17 @@ fn expectDerivative(name: []const u8, got: []const Complex, value: f64, line: f6
         for ([_]f64{ 1, -1, 2, -2 }, [_]f64{ 8, -8, -1, 1 }) |offset, weight| {
             const outputs = try context.at(value + offset * step);
             const scale = weight / (12 * step);
+            for (outputs) |output| largest = @max(largest, output.magnitude());
             for (slope.*, outputs) |*sum, output| sum.* = sum.add(.init(output.re * scale, output.im * scale));
         }
     }
+    const rounding = 1e-15 * largest / @abs(0.5e-3 * value);
     for (got, slopes[0], slopes[1], 0..) |one, coarse, want, point| {
         const doubt = coarse.sub(want).magnitude();
         errdefer std.debug.print("{s}, point {d}: {e} {e}, wanted {e} {e}, doubt {e}\n", .{ name, point, one.re, one.im, want.re, want.im, doubt });
         // An oracle that doubts itself by more than the line proves nothing.
-        try testing.expect(doubt <= line * want.magnitude());
-        try testing.expect(one.sub(want).magnitude() <= line * want.magnitude() + doubt);
+        try testing.expect(doubt <= line * want.magnitude() + rounding);
+        try testing.expect(one.sub(want).magnitude() <= line * want.magnitude() + doubt + rounding);
     }
 }
 
@@ -224,7 +220,7 @@ test "a derivative by a production model's parameter is the slope of the circuit
         for (stage.parameters) |name| {
             const column = try std.fmt.allocPrint(arena.allocator(), "{s}.0.{s}", .{ @tagName(stage.kind), name });
             const got = try columnOf(arena.allocator(), report.results[0], column);
-            try expectDerivative(column, got, valueOf(stage, name), if (sweep != null) alternating_line else direct_line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = name, .sweep = sweep });
+            try expectDerivative(column, got, try device.parameterOf(circuit.batches[0], name), if (sweep != null) alternating_line else direct_line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = name, .sweep = sweep });
         }
     };
 }
@@ -260,7 +256,7 @@ test "a derivative by one device's parameter moves that device alone" {
         const alone = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.1.vth0");
         const both = try columnOf(arena.allocator(), report.results[0], "bsim4va.0.VTH0");
         for (alone, both) |one, two| try testing.expect(two.sub(one).sub(one).magnitude() <= line * two.magnitude());
-        try expectDerivative("vth0 of one", alone, valueOf(stage, "vth0"), line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = "vth0", .beside = 1, .sweep = sweep });
+        try expectDerivative("vth0 of one", alone, try device.parameterOf(circuit.batches[0], "vth0"), line, StageAt{ .gpa = gpa, .arena = arena.allocator(), .stage = stage, .name = "vth0", .beside = 1, .sweep = sweep });
     }
 }
 
@@ -304,6 +300,10 @@ test "a parameter no derivative is taken by refuses its row by name, with the re
     const Case = struct { stage: Stage, card: []const device.Parameter = &.{}, named: Named, why: Why };
     const bsim4 = stages[0];
     const diode = stages[3];
+    // A hand-written batch: its fields are all listed already.
+    var shared = try shared_example.build(gpa, .reference);
+    defer shared.deinit();
+    try testing.expectEqual(Why.hand_written, (try small_signal.changed.faultOf(gpa, &shared, &.{.{ .batch = 0, .name = "r0" }})).?.why);
     for ([_]Case{
         .{ .stage = bsim4, .named = .{ .batch = 0, .name = "nonsense" }, .why = .unknown },
         .{ .stage = bsim4, .named = .{ .batch = 0, .name = "mobmod" }, .why = .integer },

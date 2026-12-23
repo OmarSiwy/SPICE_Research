@@ -156,6 +156,8 @@ pub fn name(arena: Allocator, circuit: *const Circuit, named: []const Named, par
         },
         .named => {
             const one = named[parameter.row];
+            // A row refused for naming no batch of the circuit still names its columns.
+            if (one.batch >= circuit.batches.len) return std.fmt.allocPrint(arena, "{d}.{s}", .{ one.batch, one.name });
             const model = @tagName(device.modelOfKernel(device.kindOf(circuit.batches[one.batch])));
             if (one.instance) |instance| return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ model, one.batch, instance, one.name });
             return std.fmt.allocPrint(arena, "{s}.{d}.{s}", .{ model, one.batch, one.name });
