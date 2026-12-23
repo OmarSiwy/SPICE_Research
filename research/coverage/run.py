@@ -3,12 +3,19 @@
 tags     holds what circuits.tsv says of devices, sources, coils and size against the deck itself
 decks    writes every deck, ngspice's (.cir) and the core's (.txt), into $COVERAGE/decks
 reader   ngspice on a fetched netlist as it came against ngspice on our rendering of it: the check of fetched.py
+fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fine; beside other work
+time     ngspice (Sparse and KLU, serial and OpenMP) and the core on one core and on four, into $COVERAGE/results; inside
+         `timed.sh`, resumed where it stopped, no longer than nine minutes a call
+table    the results as research/coverage/TABLE.md and logs/table.tsv
 working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
 $COVERAGE is /home/omare/Documents/Projects/Ongoing/spice-work/coverage by default, $NGSPICE the serial build of the oracle."""
 import bisect
 import csv
+import json
+import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -17,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "vs-ngspice")]
 import blocks  # noqa: E402
+import compare  # noqa: E402
 import deck  # noqa: E402
 import fetched  # noqa: E402
 import user  # noqa: E402
@@ -25,7 +33,13 @@ ROOT = os.environ.get("COVERAGE", "/home/omare/Documents/Projects/Ongoing/spice-
 ORACLE = os.environ.get("ORACLE", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/r4/oracle")
 CIRCUITS = list(csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t"))
 OSDI = {"psp103": os.path.join(ROOT, "osdi", "psp103.osdi")}
-FETCHED = {"power_grid_ibm": fetched.power_grid("ibmpg6"), "power_grid_ibm_tran": fetched.power_grid("ibmpg2t")}
+def layout_100k():
+    d = deck.of_text(os.path.join(ROOT, "layout", "cases", "RAM128.txt"), "RAM128, its supply up and everything else at rest")
+    d.starts, d.analysis = [("vdd", 1.2)], ("tran", 10e-12, 0.3e-9)
+    return d
+
+
+FETCHED = {"layout_100k": layout_100k, "power_grid_ibm": fetched.power_grid("ibmpg6"), "power_grid_ibm_tran": fetched.power_grid("ibmpg2t")}
 # What a circuit is asked beside the analysis its function sets, by a short word for the file's name.
 MORE = {
     "ldo_load_step": {"op": ("op",), "ac": ("ac", "vref", 20, 10.0, 1e8), "noise": ("noise", "vref", 10, 10.0, 1e6)},
@@ -38,7 +52,7 @@ MORE = {
     "lna_sige": {"op": ("op",), "noise": ("noise", "vin", 20, 1e8, 1e11)},
     "filter_bank_1k": {"op": ("op",), "ac": ("ac", "vin0", 20, 1e3, 1e10), "noise": ("noise", "vin0", 10, 1e3, 1e9)},
     "opamp_macromodel": {"op": ("op",), "ac": ("ac", "vin", 20, 1.0, 1e8)},
-    "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
+    "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "schmitt_sweep": {"down": ("dc", "vin", 4.0, 0.0, -0.01)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
 }
 
 
@@ -142,6 +156,179 @@ def reader():
         print(f"{name}: {len(theirs)} points, {len(rows)} of ours, at most {apart:.2g} apart, {spent} s", flush=True)
 
 
+LIMIT = 400  # seconds a process may take
+DRIVER = os.environ.get("DRIVER", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/coverage/bin/vs-driver")
+
+
+def cap_of(d):
+    """ngspice's own longest step for a transient: the least of the print step and a fiftieth of the run, or the deck's."""
+    _, step, end, *own = d.analysis
+    return own[0] if own else min(step, end / 50)
+
+
+def careful(d, stem, **how):
+    """ngspice with tolerances a hundredth, and in time steps of at most a tenth of its own longest."""
+    fine = dict(options="reltol=1e-5 vntol=1e-8 abstol=1e-14 chgtol=1e-16 trtol=1", solver="klu")
+    if d.analysis[0] == "tran":
+        fine["step_max"] = cap_of(d) / 10
+    return ngspice(d, stem, seconds=3000, **fine, **how)
+
+
+def fine():
+    folder = os.path.join(ROOT, "fine")
+    os.makedirs(folder, exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            stem = os.path.join(folder, f"{name}.{word}")
+            if os.path.exists(stem + ".json"):
+                continue
+            try:
+                spent, rows, log = careful(d, stem)
+            except deck.Unsupported as error:
+                continue
+            with open(stem + ".json", "w") as file:
+                json.dump({"seconds": spent, "rows": rows, "said": "" if rows else log[-600:]}, file)
+            print(f"{name}.{word}: {spent} s, {len(rows)} rows", flush=True)
+
+
+def core(text, stem, workers, repeats, pins=()):
+    """The timing driver on fresh copies, as ab.py does: its own report, or why there is none."""
+    program, answers = stem + ".driver", stem + f".{workers}.out"
+    shutil.copy(DRIVER, program)
+    with open(stem + ".txt", "w") as file:
+        file.write(text)
+    if os.path.exists(answers):
+        os.remove(answers)
+    try:
+        done = subprocess.run(["taskset", "-c", cpus(workers), program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=LIMIT)
+    except subprocess.TimeoutExpired:
+        return {"status": f"over {LIMIT} s", "rows": []}
+    finally:
+        os.remove(program)
+    if done.returncode or not os.path.exists(answers):
+        return {"status": "stopped: " + " ".join((done.stderr or f"exit code {done.returncode}").split("\n")[0].split())[:160], "rows": []}
+    with open(answers) as file:
+        out = compare.parse_core(file.read())
+    os.remove(answers)
+    return out
+
+
+def cpus(count):
+    first = int(os.environ.get("CPUS", "0-3").split("-")[0])
+    return str(first) if count == 1 else f"{first}-{first + count - 1}"
+
+
+def apart(d, rows, truth, watch):
+    """How far `rows` are from the careful run: the most and the root mean square, over each node's own swing, the worst node's.
+    A transient is read at 400 even times on the line between points; a sweep and an operating point row by row."""
+    if not rows or not truth or len(rows[0]) != len(truth[0]):
+        return None
+    worst = [0.0, 0.0]
+    columns, fine_columns = list(zip(*rows)), list(zip(*truth))
+    times = [truth[0][0] + (truth[-1][0] - truth[0][0]) * (k + 0.5) / 400 for k in range(400)] if d.analysis[0] == "tran" else None
+    if times is None and len(rows) != len(truth):
+        return None
+    for k in range(1, len(columns)):
+        a, b = (at(columns, k, times), at(fine_columns, k, times)) if times else (columns[k], fine_columns[k])
+        swing = max(max(fine_columns[k]) - min(fine_columns[k]), 1e-3 if d.analysis[0] != "noise" else max(fine_columns[k]))
+        if d.analysis[0] == "op":
+            swing = 1.0  # volts
+        off = [abs(x - y) / swing for x, y in zip(a, b)]
+        worst = [max(worst[0], max(off)), max(worst[1], math.sqrt(sum(v * v for v in off) / len(off)))]
+    return worst
+
+
+def at(columns, k, times):
+    out, j, t = [], 0, columns[0]
+    for when in times:
+        while j < len(t) - 2 and t[j + 1] < when:
+            j += 1
+        span = t[j + 1] - t[j]
+        out.append(columns[k][j] + (columns[k][j + 1] - columns[k][j]) * ((when - t[j]) / span if span else 1))
+    return out
+
+
+def rows_of_core(d, out):
+    """The core's rows in the order of the watch list, as ngspice's file has them."""
+    named = out.get("columns")
+    if not named or not out["rows"]:
+        return []
+    if d.analysis[0] == "noise":
+        return [[row[0], row[1]] for row in out["rows"]]
+    parts = 2 if out.get("complex") else 1
+    if d.analysis[0] == "op":
+        places = [named.index(f"v({n})") for n in d.watch if f"v({n})" in named]
+        return [[0.0] + [row[k] for k in places] for row in out["rows"]]
+    places = [named.index(f"v({n})") for n in d.watch if f"v({n})" in named]
+    return [[row[0]] + [row[parts * k + p] for k in places for p in range(parts)] for row in out["rows"]]
+
+
+def once(name, word, d, folder):
+    stem = os.path.join("/dev/shm", f"coverage.{name}.{word}")
+    record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": {}, "core": {}, "stood in": []}
+    for tag, solver, binary, threads in (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4)):
+        taken = [r["seconds"] for r in record["ngspice"].values() if r["seconds"]]
+        try:
+            os.sched_setaffinity(0, eval(f"set(range({cpus(4).replace('-', ',')}+1))") if threads else {int(cpus(1))})
+            runs, spent = [], 1.0
+            for _ in range(3):
+                spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=LIMIT)
+                runs.append(spent)
+                if spent is None or spent > 5 or taken and spent > 2 * min(taken):
+                    break
+        except deck.Unsupported as error:
+            record["ngspice"] = {"refused": {"seconds": None, "said": str(error)}}
+            break
+        said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
+        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "error": apart(d, rows, truth_of(name, word), d.watch) if tag in ("Sparse", "KLU") else None}
+    os.sched_setaffinity(0, range(os.cpu_count()))
+    try:
+        text = d.core_text()
+        if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
+            d.watch = d.watch[:64]
+        record["stood in"] = d.stood_in
+        pins = [f"noise={d.watch[0]}"] if word == "noise" else []
+        for workers in (1, 4):
+            out = core(text, stem, workers, 1, pins)
+            if out.get("run_ns", [1e18])[0] < 3e9:
+                out = core(text, stem, workers, 5, pins)
+            rows = rows_of_core(d, out)
+            record["core"][str(workers)] = {"status": out["status"], "seconds": (min(out["run_ns"]) + out["build_ns"]) / 1e9 if "run_ns" in out else None, "steps": out.get("steps"), "unknowns": out.get("unknowns"),
+                                            "krylov": out.get("krylov"), "continuation": out.get("continuation"), "evaluations": out.get("evaluations"), "plan": out.get("plan"), "error": apart(d, rows, truth_of(name, word), d.watch)}
+            if out["status"].startswith("over"):
+                break
+    except deck.Unsupported as error:
+        record["core"] = {"1": {"status": f"no way in: {error}", "seconds": None}}
+    for end in (".cir", ".data", ".txt"):
+        if os.path.exists(stem + end):
+            os.remove(stem + end)
+    return record
+
+
+def truth_of(name, word):
+    path = os.path.join(ROOT, "fine", f"{name}.{word}.json")
+    return json.load(open(path))["rows"] if os.path.exists(path) else []
+
+
+def timed():
+    folder, began = os.path.join(ROOT, "results"), time.time()
+    os.makedirs(folder, exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            path = os.path.join(folder, f"{name}.{word}.json")
+            if os.path.exists(path):
+                continue
+            if time.time() - began > 300:
+                print("more to do", flush=True)
+                return
+            record = once(name, word, d, folder)
+            with open(path, "w") as file:
+                json.dump(record, file, indent=1)
+            fast = lambda side: min((r["seconds"] for r in side.values() if r["seconds"]), default=None)
+            print(f"{name}.{word}: ngspice {fast(record['ngspice'])}, core {fast(record['core'])} ({record['core'].get('1', {}).get('status')})", flush=True)
+    print("all done", flush=True)
+
+
 def working():
     os.makedirs(os.path.join(ROOT, "try"), exist_ok=True)
     for name in names():
@@ -176,4 +363,4 @@ def write():
 
 
 if __name__ == "__main__":
-    {"tags": tags, "decks": write, "reader": reader, "working": working}[sys.argv[1]]()
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed}[sys.argv[1]]()

@@ -398,7 +398,8 @@ def opamp_macromodel():
 def colpitts():
     d = Deck("a bipolar Colpitts oscillator at 100 MHz")
     d.model("qn", "gummel_poon", type=1.0, **{"is": 1e-16, "bf": 100.0, "rb": 50.0, "rc": 5.0, "re": 1.0, "cje": 1e-12, "cjc": 0.5e-12, "tf": 20e-12, "vaf": 60.0})
-    d.v("vcc", "vcc", "0", ("pulse", 0.0, 5.0, 1e-9, 1e-9, 1e-9, 1.0, 2.0))
+    d.v("vcc", "vcc", "0", ("dc", 5.0))
+    d.i("ikick", "c", "0", ("pulse", 0.0, 1e-3, 1e-9, 0.5e-9, 0.5e-9, 2e-9, 1.0))
     d.l("vcc", "c", 100e-9)
     d.r("vcc", "c", 2e3)
     d.c("c", "e", 50e-12)
