@@ -510,3 +510,9 @@ It has the renewal after 25 directions, one such factor for a doubling of the st
 
 Making costs 4.3 million ticks on `digital_pll@10`, some 25 to 40 directions; two sorts of lists whose order the tree fixes were a fifth of it. A higher price than 25 was slower.
 
+### `digital_pll@30` misses the line in one run: scatter or shift? (reading fixed before the run)
+
+Judged anew, the form without the comparison has 0.03643 V rms of total error on `digital_pll@30`; today's has 0.03525, ngspice 0.03444. That is 3.4% of ngspice's own, where 0.5% is allowed. Its worst error is lower (1.394 V for 1.424). Rejections there differ from run to run of the same form on two machines (26 and 22), so one run of each cannot tell a shift from scatter.
+
+So thirty runs of each with the held factor, today's (`whole_matrix=0`) and the new one, `share` from 0.8e-5 to 1.2e-5 in equal steps. Reading: the difference of the two means, in rms, with its standard error. **Miss** if it is over 0.5% of ngspice's own error by more than two standard errors; **met** if it is under 0.5% by as much, or under zero; **undecided** between, and then more runs. If today's form alone scatters by more than 0.5%, no single run on this deck judges anything, which is then said of the earlier passes as well.
+
