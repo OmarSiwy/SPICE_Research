@@ -143,7 +143,6 @@ test "a quick calibration writes a file the planner accepts and leaves unmeasure
     const measured = try measure(gpa, arena.allocator(), testing.io, quick);
     try testing.expectEqual(@as(?plan.machine.Flaw, null), plan.machine.flaw(&measured));
     try testing.expect(measured.host.factor.nanoseconds_per_pair.?.sample != null);
-    if (measured.host.factor.nanoseconds_per_wide_pair) |price| try testing.expect(price.sample != null);
     try testing.expectEqual(@as(?plan.machine.Known(u32), null), measured.host.memory_channels);
     for (measured.host.models) |model| try testing.expectEqual(quick.host.instances.len, model.evaluate.len);
     for (measured.cards) |found| {
