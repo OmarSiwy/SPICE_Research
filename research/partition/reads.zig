@@ -192,7 +192,7 @@ pub fn main(init: std.process.Init) !void {
     const history = try arena.alloc(f64, n);
     @memset(history, 0);
 
-    const owns = try arena.alignedAlloc(Own, .@"128", workers);
+    const owns = try arena.alignedAlloc(Own, .of(Own), workers);
     var all: Assembly = .{
         .io = io,
         .system = &system,
