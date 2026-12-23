@@ -18,7 +18,8 @@ for name in names:
     except Exception as why:
         print("PARTS", name, "no deck:", why); continue
     open("/tmp/" + name, "w").write(text)
-    done = subprocess.run(["taskset", "-c", "0", driver, "/tmp/" + name, "/tmp/answers", "workers=1", "repeats=2"], capture_output=True, text=True)
+    try: done = subprocess.run(["taskset", "-c", "0", driver, "/tmp/" + name, "/tmp/answers", "workers=1", "repeats=2"], capture_output=True, text=True, timeout=1200)
+    except subprocess.TimeoutExpired: print("PARTS", name, "over 20 minutes"); continue
     if done.returncode:
         print("PARTS", name, "failed", done.stderr[-300:]); continue
     run, symbolic, head, regions = 0, 0, {}, {}
