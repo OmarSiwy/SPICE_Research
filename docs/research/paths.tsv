@@ -430,3 +430,18 @@ lin-compressed	closed by bound: the held factor is in f32 already (D-K18), an en
 D-P10	cannot exist: the calibration times a kernel on this very processor in a second	closed as written, measured: a count of operations fitted on one card misses the other by 1.95x, line 1.5. A count of bytes, spilled registers included, hits both without a fit: 0.42 against 0.441 ns on an H100, 0.78 against 0.754 on an A100
 r5-jump	closed, measured: with two teams of 4 on 4 processors a barrier takes 11 to 13 us with the clock's jump, 7 to 10 by yielding after 2 us, 3.2 to 4.0 by sleeping after 2 us, 190 to 960 by spinning on	cannot exist: a card's threads are not taken away
 r5-eval-PSP	taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; 178 of 5,000 points give a derivative that is not a number, cause found, request 48	taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+zen-loads	taken, measured on Zen 2	does not apply: a card's load is indexed already
+short-index	taken, measured on Zen 2	taken in the design, argued: a third fewer bytes an entry in f32, where bandwidth binds; not timed
+rb-dealt	taken, measured	closed, argued: on a card every transistor of a window is evaluated, which costs less than choosing
+rb-lines	closed, measured: no gain; stays as no more code	does not apply: no replay on the card
+dev-chain-bound	closed, measured: the chain binds, not data nor fetch	argued: a card runs thousands of such chains side by side, so the chain's length is latency only
+tc-one-library	taken, measured	the same library holds the card's kernels
+tc-widths	taken, measured	does not apply
+code-align	closed, measured: 1.004 and 1.007 of the time	does not apply
+lin-thin-crew	taken: built, capped at the four cores of one L3	not judged there as a crew: a card runs the lane plan's 11 to 13 levels as launches (r5-S1); the sets would make the parts independent and leave the tree's height as launches
+lin-held-sum	closed, measured: missed its line, and 1% for a hundred lines and other digits in the supply's current	changes no cost: a card sums such a row in one reduction as it is
+D-HF11	taken: built	the same: a symbolic step runs on the host before the first launch
+setup-once	taken: built; its fourth clause, two cores, missed by 0.007	the same: set-up stays on the host
+setup-no-sorts	taken: built	the same: host work. A held inverse made on the card would replace the column's flags
+mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines and three barriers a direction	not judged there as an idea: a card gives every row of such a product its own thread, so its top is shared by nature; what it pays is the launches, one a product
+mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share

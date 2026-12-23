@@ -11,6 +11,18 @@ Verdicts in depth: [threads](verdicts/11a-cpu-threads.md), [memory and layout](v
 5. **Allocate once a lifetime**, on huge pages, and keep it.
 6. **Check the five properties in the build**, because each had drifted when first measured.
 
+**Where cores stop paying today** (23 December 2026, in core, Ryzen 9 3950X, four cores an L3, ms at 1, 2, 4, 8 and 16 workers):
+
+| Region | `logic_10k` | `digital_pll` | Why it stops |
+|---|---|---|---|
+| whole run | 332, 244, 185, 197, 243 | 502, 343, 247, 276, 346 | |
+| solve | 62, 48, 37, 52, 84 | 160, 114, 91, 117, 172 | lines cross L3 groups past four; within four, narrow sweeps and uneven parts (mx-top-shared) |
+| evaluate | 124, 77, 43, 44, 50 | 203, 123, 77, 69, 75 | past four little is left a worker |
+| factor | 40, 42, 40, 36, 37 | 20, 17, 15, 14, 14 | the operating point's exact factor was serial; both of its iterations need one, and both are replays |
+| symbolic | 27, 20, 19, 18, 18 | 18, 12, 13, 12, 12 | two halves, no third (setup-once) |
+
+So four cores of one L3 give about twice one core, and eight give less than four. On `logic_10k` 74 of the 185 ms on four were serial.
+
 The low estimate for 16 cores is no longer bound by the model or the solver but by time no region claims, step passes and tests ([r5 check, 8. Combined](sources/r5/check/REPORT.md#8-combined-estimate-16-cores-against-stock-ngspice-at-16-threads), argued).
 
 ## What to do
@@ -67,7 +79,7 @@ All of it was timed with 142 outputs a device and 900 ns an evaluation, in a cop
 | Gather's solution reads; pull's cells | x1.00 to 1.04 | closed up to 10,000 devices (pf-read) |
 | Sparse factor and solves, nine streams | 0.57 to 1.02x; 1.10x on a 40 MB lane tape | closed under a 504 MB L3 (pf-solver) |
 | Lines another core wrote | reader 10 to 22% slower (real cores) | closed; send a packed copy (pf-cross, mem-pack) |
-| Huge pages | `op_chain_10k` 0.926, `ac_amp_100` 0.906, transients in the noise | taken (mem-pages) |
+| Huge pages | fifteen transients 0.95 to 0.96 with kept memory, page walks 1/24 on `tran_chain_10k`; `op_chain_10k` 0.926 | built (mem-pages) |
 
 **The owner's question, "sometimes the cache grabs stuff we don't want", has no measurement yet** (mem-lines). Counts on layouts alone ([`cache_lines_used.py`](examples/cache_lines_used.py)): picking 24 of 142 outputs from records uses 17% of the bytes, from columns 100%, and a call of 2 instances in columns 25%. Suspects in the core: the operating point's two-instance calls, scattered pending lists, border rows. Streaming stores are named in PLAN step 6 and tested nowhere (mem-stream).
 
@@ -120,7 +132,7 @@ Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs m
 | Pull assembly | `src/kernel/pull.zig`, `reduce.zig` | built; by owner planned (1B) |
 | History planes rotate | `src/solver/integrate/past.zig` | built |
 | Entry-wise vectors | `src/solver/integrate/` built; `newton.accept`, `limitedLanes` scalar | partly (step 2) |
-| Arenas, alignment, huge pages | none | planned (step 2) |
+| Kept memory on huge pages | `src/run/memory.zig` | built; one arena a lifetime planned |
 | Gate | `tools/hotpath/`, `zig build hotpath` | built, being rewritten on branch `base` |
 | Prefetch | none | step 2, after 1A |
 

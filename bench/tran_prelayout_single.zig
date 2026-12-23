@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub const end`, `pub const print_step`: the window and ngspice's print step.
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const tran.Params`
@@ -19,7 +19,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const tran = @import("analyses").Module(.tran);
 
@@ -42,9 +41,6 @@ pub const expected_binding: probe.Region = .evaluate;
 pub const evidence = "brief 2.2 (round-4 oracle: ngspice 45.2, KLU, one BSIM4 card): device evaluation is " ++
     "83-88% of the pre-layout transient at 1k transistors and 77-81% at 10k; brief 4.11: " ++
     "pre-layout single, evaluate";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The window, in seconds.
 pub const end: f64 = 20e-9;

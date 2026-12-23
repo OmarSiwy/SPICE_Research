@@ -398,3 +398,17 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 - **Lesson.** Handed from the reader of the audit to the toolchain topic, whose writer did not have that file.
 - **Improve or reopen.** Recheck each when the pin moves. (2) and (4) deserve a test the day a session launches (CORE-45).
 - **Evidence.** [r3 sources 2.10](../sources/r3/sources/REPORT.md#210-gompute-abd75e4-against-main), [r3 sources 1.2](../sources/r3/sources/REPORT.md#12-section-23-gompute). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### tc-one-library One compiled model library for every build: TAKEN
+
+- **What it is.** VerA's models are compiled once per model into `libvera_models.a`, and every build links it, a release too.
+- **Reasoning.** A release used to compile every model again inside every program: 5 minutes instead of 100 s.
+- **Measured.** What the inline form gained: 0.989 of the time on seven circuits (0.974 to 1.005), same bytes; a Debug build of VerA writes a library that takes 0.987, so nothing is lost. Cold build 590 to 87 s, `test` after a core edit 115 to 28 s, another filter 4.7 to 0.9 s.
+- **What would improve or reopen it.** A loop that calls a kernel many times a pack, where inlining would pay more than 1%.
+- **Evidence.** DECISIONS ML11.
+
+### tc-widths Compile only the widths a host can use: TAKEN
+
+- **What it is.** A body over the lane family was compiled at widths 1, 2, 4 and 8. A program now holds those its host uses; the tests hold all four, since width 1 is the oracle of the others.
+- **Measured.** `vs-driver` 112 to 81 s of one core; runs 0.990 to 1.004, same bytes.
+- **Evidence.** DECISIONS ML12.
