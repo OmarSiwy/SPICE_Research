@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The held solve's settings inside candidate A's program, judged as the combined batch judges its rows.
 
-    python3 held_rows.py [--budget] [--unseen] <combined.py's arguments>
+    python3 held_rows.py [--budget | --budget2] [--unseen | --unseen2] <combined.py's arguments>
 
 Rows: `was` (every solve to the same share, a factor for every length), `near` (a new length leans on the nearest factor),
 `loose3`, `loose2`, `loose1` (near, and a solve that cannot be the step's last stops at 1e-3, 1e-2, 1e-1 of Newton's test).
@@ -27,6 +27,16 @@ if "--budget" in sys.argv:
     combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0}), "ground": (("a-timed",), {**HELD, "whole": 1}),
                       "wires": (("a-timed",), {**HELD, "whole": 2}), **{f"low{v}": (("a-timed",), {**HELD, "whole": 1, "low": v}) for v in ("0.05", "0.1", "0.2", "0.4", "1")}}
     SHOWN = "was,ground,low0.05,low0.1,low0.2,low0.4"
+if "--budget2" in sys.argv:
+    sys.argv.remove("--budget2")
+    HELD = {"factor": "held"}
+    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0, "low": 0}), "ground0.05": (("a-timed",), {**HELD, "whole": 1, "low": 0.05}),
+                      **{f"low{v}": (("a-timed",), {**HELD, "whole": 0, "low": v}) for v in ("0.02", "0.05", "0.1")}}
+    SHOWN = "was,low0.02,low0.05,ground0.05,low0.1"
+if "--unseen2" in sys.argv:
+    sys.argv.remove("--unseen2")
+    import unseen2
+    sys.argv += ["--cases", ",".join(unseen2.UNSEEN)]
 if "--unseen" in sys.argv:
     sys.argv.remove("--unseen")
     import own
