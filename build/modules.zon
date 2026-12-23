@@ -112,6 +112,8 @@
         .{ .path = "devices.zig" },
         // Every exported GPU entry against the host's width-1 run, bit for bit, one test per entry: the oracle of a card.
         .{ .path = "gpu_oracle.zig" },
+        // The card path of a window on the host: its kernels thread by thread, its steps against the window's.
+        .{ .path = "card_window.zig" },
         .{ .path = "assembly.zig", .probe = .in },
         .{ .path = "output_round_trip.zig" },
         .{ .path = "schedule.zig" },
