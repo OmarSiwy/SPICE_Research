@@ -30,6 +30,7 @@
 //!     - `pub fn columnOf(reduction: *const Reduction, source: usize) [2]u32`
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool`
 //!     - `pub fn enterInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void`
 //!     - `pub fn leaveInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
@@ -227,6 +228,15 @@ pub const Reduction = struct {
                 shared.takeSteps(F, shared.inner, null, first);
             }
         }.group);
+    }
+
+    /// Whether a source moves its node in the one lane `rhs` is of: only then does `enter` change a row.
+    pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool {
+        assert(rhs.len == reduction.whole_count);
+        for (reduction.sources) |source| {
+            if (rhs[source.branch] != 0) return true;
+        }
+        return false;
     }
 
     /// `enter` of one lane for a solve that reads the remaining unknowns

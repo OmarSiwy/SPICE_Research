@@ -26,6 +26,7 @@
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
 //!     - `pub fn totals(numeric: *const Numeric) system.Totals`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
 const std = @import("std");
@@ -180,6 +181,23 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     }
 }
 
+/// Newton's step: solves `A x = -residual` for every lane into `x`. The
+/// same bits as `solve` of the negated residual; one lane's thin factor
+/// reads the residual itself where no source moves, each worker its own rows. Otherwise as `solve`.
+pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
+    assert(residual.len == x.len);
+    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt() and !split.anyMoves(residual)) {
+        for (split.sources) |source| {
+            x[source.node] = -residual[source.node];
+            x[source.branch] = -residual[source.branch];
+        }
+        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = residual, .places = split.unknowns, .negated = true }, x, pool);
+        return split.leaveInPlace(numeric.entries, x);
+    };
+    for (x, residual) |*entry, right| entry.* = -right;
+    return solve(symbolic, numeric, x, gpa, pool, width);
+}
+
 /// Solves `A x = rhs` in place for every lane with the factors of the last
 /// `factor`. Allocates only for N2's direct fallbacks. Errors:
 /// `OutOfMemory`, after which the lanes' results are not to be used.
@@ -189,7 +207,7 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
     // One lane's thin factor reads and writes the whole vector itself: nothing is copied (SO9).
     if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt()) {
         split.enterInPlace(numeric.entries, rhs);
-        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, rhs, split.unknowns, pool);
+        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = rhs, .places = split.unknowns }, rhs, pool);
         return split.leaveInPlace(numeric.entries, rhs);
     };
     const right = if (symbolic.split != null) numeric.inner else rhs;

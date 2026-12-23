@@ -9,6 +9,7 @@
 //! Cites: docs/DECISIONS.md SO5, SO7 and SO9.
 //!
 //! Contents:
+//! - `pub const Right`: where a larger system's right-hand side lies.
 //! - `pub const Plan`: the lane plan at this host's width.
 //! - `pub const Layouts = struct`: a thin matrix's plan, and the same rows laid out for crews.
 //!     - `pub fn under(layouts: Layouts, workers: u32) ?usize`
@@ -18,7 +19,7 @@
 //!     - `pub fn factor(numeric: *Numeric, layouts: Layouts, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn solve(numeric: *Numeric, layouts: Layouts, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn solvesAt(numeric: *const Numeric) bool`
-//!     - `pub fn solveAt(numeric: *Numeric, layouts: Layouts, rhs: []f64, places: []const u32, pool: *exec.Pool) void`
+//!     - `pub fn solveAt(numeric: *Numeric, layouts: Layouts, right: Right, x: []f64, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -28,6 +29,9 @@ const exec = @import("exec");
 const laneIndex = core.lanes.laneIndex;
 const sparse_lu = @import("sparse_lu/root.zig");
 const row_lanes = sparse_lu.row_lanes;
+
+/// Where a larger system's right-hand side lies for a thin factor.
+pub const Right = sparse_lu.lane_crew.Right;
 
 /// The lane plan at this host's width.
 pub const Plan = row_lanes.Plan(row_lanes.host_width);
@@ -160,7 +164,7 @@ pub const Numeric = struct {
         const plan = layouts.whole;
         assert(rhs.len == plan.n * lane_count);
         if (numeric.crewed) |index| {
-            if (!numeric.refused[0]) numeric.crews[index].solve(&layouts.shared[index], rhs, null, pool);
+            if (!numeric.refused[0]) numeric.crews[index].solve(&layouts.shared[index], .{ .values = rhs }, rhs, pool);
         } else switch (numeric.kernel) {
             .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs),
             .batch => |*member| member.solve(plan, rhs, pool, width),
@@ -179,13 +183,13 @@ pub const Numeric = struct {
         return numeric.own.len == 1 and !numeric.refused[0];
     }
 
-    /// `solve` where the matrix is part of a system whose vector `rhs` is:
-    /// unknown and row `k` at `rhs[places[k]]`, the rest of it left as it is. Allocates
-    /// nothing. Asserts `solvesAt`.
-    pub fn solveAt(numeric: *Numeric, layouts: Layouts, rhs: []f64, places: []const u32, pool: *exec.Pool) void {
+    /// `solve` where the matrix is part of a larger system: its right-hand
+    /// side as `right` says, unknown `k` into `x[right.places[k]]`, the rest of
+    /// `x` left as it is. Allocates nothing. Asserts `solvesAt`.
+    pub fn solveAt(numeric: *Numeric, layouts: Layouts, right: Right, x: []f64, pool: *exec.Pool) void {
         assert(numeric.solvesAt());
-        if (numeric.crewed) |index| return numeric.crews[index].solve(&layouts.shared[index], rhs, places, pool);
-        numeric.kernel.alone.solveAt(layouts.whole, rhs, places);
+        if (numeric.crewed) |index| return numeric.crews[index].solve(&layouts.shared[index], right, x, pool);
+        numeric.kernel.alone.solveAt(layouts.whole, right, x);
     }
 };
 

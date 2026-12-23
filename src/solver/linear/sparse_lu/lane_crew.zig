@@ -8,11 +8,12 @@
 //! Cites: docs/DECISIONS.md SO9 and HF6.
 //!
 //! Contents:
+//! - `pub const Right`: where a right-hand side lies (`lane_kernel.zig`).
 //! - `pub fn Numeric(comptime width: comptime_int) type`: one circuit's factor on a shared plan.
 //!     - `pub fn init(gpa: Allocator, plan: *const Plan(width)) Allocator.Error!Self`
 //!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
 //!     - `pub fn factor(numeric: *Self, plan: *const Plan(width), values: []const f64, pivot_floor: f64, pool: *exec.Pool) bool`
-//!     - `pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64, places: ?[]const u32, pool: *exec.Pool) void`
+//!     - `pub fn solve(numeric: *Self, plan: *const Plan(width), right: kernel.Right, x: []f64, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -25,6 +26,9 @@ const lane_cut = @import("lane_cut.zig");
 const Plan = lanes.Plan;
 const Crew = lane_cut.Crew;
 const Worker = lane_cut.Worker;
+
+/// Where a right-hand side lies.
+pub const Right = kernel.Right;
 
 /// One circuit's factor on a `Plan(width)` for several workers.
 pub fn Numeric(comptime width: comptime_int) type {
@@ -105,17 +109,17 @@ pub fn Numeric(comptime width: comptime_int) type {
             return numeric.rows.verdict(&whole);
         }
 
-        /// Solves `A x = rhs` in place on the last factor, on the workers of
-        /// `pool`, unknown and row `k` at `rhs[k]` or, in a longer vector, at
-        /// `rhs[places[k]]`. Allocates nothing. Asserts the sizes.
-        pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64, places: ?[]const u32, pool: *exec.Pool) void {
-            assert(rhs.len >= plan.n);
-            assert(if (places) |known| known.len == plan.n else rhs.len == plan.n);
+        /// Solves `A x = right` on the last factor, on the workers of
+        /// `pool`: unknown `k` into `x[k]` or, in a longer vector, into
+        /// `x[right.places[k]]`. `x` and the right-hand side may be one. Allocates nothing. Asserts the sizes.
+        pub fn solve(numeric: *Self, plan: *const Plan(width), right: kernel.Right, x: []f64, pool: *exec.Pool) void {
+            assert(x.len >= plan.n and right.values.len == x.len);
+            assert(if (right.places) |known| known.len == plan.n else x.len == plan.n);
             const Run = struct {
                 numeric: *Self,
                 plan: *const Plan(width),
-                rhs: []f64,
-                places: ?[]const u32,
+                right: kernel.Right,
+                x: []f64,
 
                 const Job = @This();
 
@@ -128,23 +132,23 @@ pub fn Numeric(comptime width: comptime_int) type {
                 }
 
                 fn forward(run: *const Job, set: u32) void {
-                    run.numeric.rows.forward(run.plan, run.plan.shared.?.marks[set..][0..2].*, run.rhs, run.places);
+                    run.numeric.rows.forward(run.plan, run.plan.shared.?.marks[set..][0..2].*, run.right);
                 }
 
-                /// The top starts once every forward sweep is done, so nobody reads `rhs` any more.
+                /// The top starts once every forward sweep is done, so nobody reads the right-hand side any more.
                 fn backward(run: *const Job, set: u32) void {
                     const shared = &run.plan.shared.?;
                     run.numeric.rows.backward(run.plan, shared.marks[set..][0..2].*);
                     const unknowns = run.numeric.rows.unknowns.ptr;
                     const position_of = run.plan.position_of_column.ptr;
-                    const rhs_of = run.rhs.ptr;
+                    const x_of = run.x.ptr;
                     const columns = shared.columns[shared.column_starts[set]..shared.column_starts[set + 1]];
-                    if (run.places) |known| {
-                        for (columns) |column| rhs_of[known.ptr[column]] = unknowns[position_of[column]];
-                    } else for (columns) |column| rhs_of[column] = unknowns[position_of[column]];
+                    if (run.right.places) |known| {
+                        for (columns) |column| x_of[known.ptr[column]] = unknowns[position_of[column]];
+                    } else for (columns) |column| x_of[column] = unknowns[position_of[column]];
                 }
             };
-            const run: Run = .{ .numeric = numeric, .plan = plan, .rhs = rhs, .places = places };
+            const run: Run = .{ .numeric = numeric, .plan = plan, .right = right, .x = x };
             pool.run(numeric.begin(plan, pool), &run, Run.work);
             numeric.crew.end(&numeric.last);
         }

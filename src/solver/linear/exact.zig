@@ -6,6 +6,7 @@
 //! Cites: docs/DECISIONS.md SO5 (the lane plan) and HF1.
 //!
 //! Contents:
+//! - `pub const Right`: where a larger system's right-hand side lies.
 //! - `pub const Exact = struct`: the symbolic step and the form its solves take.
 //! - `pub const Numeric = struct`: the factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, part: Exact, lane_count: u32) Allocator.Error!Numeric`
@@ -13,7 +14,7 @@
 //!     - `pub fn refactor(numeric: *Numeric, part: Exact, plane: []const f64, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn solvesAt(numeric: *const Numeric) bool`
-//!     - `pub fn solveAt(numeric: *Numeric, part: Exact, rhs: []f64, places: []const u32, pool: *exec.Pool) void`
+//!     - `pub fn solveAt(numeric: *Numeric, part: Exact, right: Right, x: []f64, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -23,6 +24,9 @@ const exec = @import("exec");
 const sparse_lu = @import("sparse_lu/root.zig");
 const thin = @import("thin.zig");
 const solve_forms = sparse_lu.solve_forms;
+
+/// Where a larger system's right-hand side lies.
+pub const Right = thin.Right;
 
 /// The sparse factor's symbolic step and the form its solves take. A
 /// rounding-class form needs its schedule, built once for this symbolic
@@ -113,9 +117,9 @@ pub const Numeric = struct {
         return if (numeric.lanes) |*own| own.solvesAt() else false;
     }
 
-    /// Solves as `solve` where unknown and row `k` lie at `rhs[places[k]]`
-    /// of a longer vector. Allocates nothing. Asserts `solvesAt`.
-    pub fn solveAt(numeric: *Numeric, part: Exact, rhs: []f64, places: []const u32, pool: *exec.Pool) void {
-        numeric.lanes.?.solveAt(part.lanes.?, rhs, places, pool);
+    /// Solves the system as part of a larger one: its right-hand side as
+    /// `right` says, unknown `k` into `x[right.places[k]]`. Allocates nothing. Asserts `solvesAt`.
+    pub fn solveAt(numeric: *Numeric, part: Exact, right: Right, x: []f64, pool: *exec.Pool) void {
+        numeric.lanes.?.solveAt(part.lanes.?, right, x, pool);
     }
 };

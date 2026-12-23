@@ -17,7 +17,9 @@
 //! - `pub fn Elimination(comptime Wide: type) type`: the pass that factors.
 //!     - `pub fn join(pass: *Self, other: Self) void`
 //!     - `pub inline fn eliminate(pass: *Self, at: anytype, shape: Shape, tape: [*]const u32, values: [*]const f64, plane: [*]const f64, stored: [*]f64, buffer: [*]f64) [*]const u32`
-//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, places: ?[*]const u32, unknowns: [*]const f64, own: [*]f64) void`
+//! - `pub const Right = struct`: where a solve's right-hand side lies.
+//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void`
+//! - `pub fn Reader(comptime placed: bool, comptime negated: bool) type`: a right-hand side as a sweep reads it.
 //! - `pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
 
 const std = @import("std");
@@ -37,6 +39,10 @@ pub const Shape = struct {
     lower: u32,
     upper: u32,
 };
+
+/// The right-hand side of one circuit's solve: row `r`'s is `values[r]`, or
+/// `values[places[r]]` where the system is part of a longer vector, or less that.
+pub const Right = struct { values: []const f64, places: ?[]const u32 = null, negated: bool = false };
 
 /// The least share of a diagonal entry its pivot may be, or of a pivot its
 /// diagonal entry: under it the subtraction left fewer than four of a
@@ -109,6 +115,17 @@ pub fn Points(comptime F: type, comptime rows: comptime_int) type {
         inline fn read(at: At, plane: [*]const f64, reads: [*]const u32) F.V {
             return F.load(plane, laneIndex(reads[at.row], at.lane % block_lanes, block_lanes));
         }
+    };
+}
+
+/// A right-hand side as a sweep reads it, its form known to the compiler.
+pub fn Reader(comptime placed: bool, comptime negated: bool) type {
+    return struct {
+        values: [*]const f64,
+        places: if (placed) [*]const u32 else void,
+
+        const in_places = placed;
+        const is_negated = negated;
     };
 }
 
@@ -203,12 +220,12 @@ pub fn Elimination(comptime Wide: type) type {
 }
 
 /// One row a lane of the forward sweep: its right-hand side less what its L
-/// entries read, times the pivot's inverse. Row `r`'s right-hand side is
-/// `rhs[r]`, or `rhs[places[r]]` for the rows of one circuit that lie in a longer vector.
-pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, places: ?[*]const u32, unknowns: [*]const f64, own: [*]f64) void {
+/// entries read, times the pivot's inverse. `right` is a `Reader`.
+pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void {
     const At = @TypeOf(at);
     const F = At.Family;
-    var sum = if (places) |known| at.inputAt(rhs, known, reads) else at.input(rhs, reads);
+    const input = if (@TypeOf(right).in_places) at.inputAt(right.values, right.places, reads) else at.input(right.values, reads);
+    var sum = if (@TypeOf(right).is_negated) -input else input;
     for (0..shape.lower) |term| sum -= F.load(stored, term * At.stride) * at.read(unknowns, reads + (1 + term) * At.indices);
     F.store(own, 0, sum * F.load(stored, shape.lower * At.stride));
 }

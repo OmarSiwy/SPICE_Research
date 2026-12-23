@@ -554,8 +554,7 @@ fn Batch(comptime T: type) type {
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
                 const solved = probe.begin(site.io);
-                for (self.dx, self.planes.residual) |*entry, residual| entry.* = -residual;
-                try direct.solve(context.linear, &self.numeric, self.dx, gpa, context.pool, context.width);
+                try direct.step(context.linear, &self.numeric, self.planes.residual, self.dx, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, count);
 
                 const converged = probe.begin(site.io);
