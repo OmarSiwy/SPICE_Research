@@ -1,0 +1,17 @@
+run ws-bits for whole b3e04fdf at 06:48:17 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts && cd ../.. && export MATRIX_DATA=/home/claude/work/testbed-data && python3 research/campaign/matrix/bits.py digital_pll,caravel_clocking,digital_pll@10,caravel_clocking@10,digital_pll@30,caravel_clocking@30,digital_pll@100,caravel_clocking@100,digital_pll^10,digital_pll^100,caravel_clocking^10,caravel_clocking^100
+digital_pll              the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('6f4d7f1c0e816603', 164, 485, 4208, 1, 0, 1)
+caravel_clocking         the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('6cd00a3adfb68536', 164, 452, 3209, 0, 0, 0)
+digital_pll@10           the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('5ff0c87bff0ca671', 164, 648, 6640, 104, 22, 1)
+caravel_clocking@10      the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('7a819b97bfd7731f', 164, 626, 5503, 99, 5, 1)
+digital_pll@30           the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('13efcd42d1122eb2', 221, 1148, 13121, 196, 91, 1)
+caravel_clocking@30      the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('4bf44a27f551cb69', 212, 1074, 11038, 181, 59, 0)
+digital_pll@100          the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('3a5c80e14b349180', 433, 2863, 34632, 493, 230, 0)
+caravel_clocking@100     the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('ea9462a1a2c5e2a1', 239, 1484, 15989, 302, 185, 0)
+digital_pll^10           the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('07662b2116144d40', 283, 1025, 10868, 93, 28, 9)
+digital_pll^100          the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('222009ff0d2ac2c5', 623, 3341, 37964, 482, 186, 8)
+caravel_clocking^10      the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('9d4c0a57cb5cf7e9', 253, 884, 7418, 104, 7, 2)
+caravel_clocking^100     the same: hash, steps, iterations, directions, whole factors, renewed, dropped ('3f2b9fd6bf1104b1', 467, 2104, 19510, 268, 75, 2)
+=== exit 0

@@ -1,0 +1,5 @@
+digital_pll_use fine, 10013 points: rms 0.001 mV, worst 0.11, quiet 0.001, edges 0.01, later 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+islands fine, 3583 points: rms 0.012 mV, worst 1.45, quiet 0.006, edges 0.07, later -0.00 -0.00 -0.00 -0.00 -0.00 -0.00 -0.00 -0.00 -0.00 -0.00
+islands ngspice, 1004 points: rms 0.472 mV, worst 59.92, quiet 0.312, edges 2.38, later -0.04 -0.05 -0.03 -0.03 -0.04 -0.02 -0.06 -0.03 -0.04 -0.04
+caravel_clocking_use fine, 13397 points: rms 0.001 mV, worst 0.13, quiet 0.000, edges 0.01, later 0.00 0.00 0.00 0.00 0.00 -0.00 0.00 0.00 0.00 0.00
+caravel_clocking_use ngspice, 1401 points: rms 0.096 mV, worst 16.71, quiet 0.047, edges 1.16, later 0.06 0.05 0.08 0.03 0.11 -0.03 0.00 0.03 0.08 0.05

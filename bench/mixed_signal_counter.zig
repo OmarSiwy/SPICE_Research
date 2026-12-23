@@ -22,7 +22,7 @@ const circuits = @import("circuits");
 const tran = @import("analyses").Module(.tran);
 const digital = circuits.digital;
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "mixed_signal_counter";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Mixed-signal";

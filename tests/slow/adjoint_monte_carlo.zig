@@ -1,7 +1,7 @@
-//! Suite, slow tier: A6's backward sweep against a transient-noise Monte
+//! Suite: A6's backward sweep against a transient-noise Monte
 //! Carlo of 8,000 lanes on the same backward-Euler recursion, round 1's tone
 //! trajectory (`tests/fixtures/adjoint_noise.zig`). About 5 s in a Debug
-//! build, so it runs under `zig build test-slow`, not `zig build test`.
+//! build.
 //! Cites: build brief 4.10 (A6 against noise Monte Carlo); round 1
 //! `e1_noise_mc.py` (A2).
 //!

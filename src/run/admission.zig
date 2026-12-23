@@ -24,6 +24,7 @@
 //! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn layingOf(queries: []const core.Query) Technique.Laying`
+//! - `pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks`
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
@@ -170,6 +171,13 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
 /// sorting (docs/DECISIONS.md GA3). The bytes are the same either way.
 pub fn layingOf(queries: []const core.Query) Technique.Laying {
     return if (expectedRefactors(queries) >= grouped_iterations_min) .grouped else .listed;
+}
+
+/// Whether the session's system may hold the tables that a step of a stage
+/// that replays reads (docs/DECISIONS.md GA4): where a pin asks for replay, or the planner may choose it.
+pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks {
+    const may = if (overrides.bypass) |pin| pin == .budget else contract.allows(.tolerance) and contract.proven.contains(.replay_budget);
+    return if (may and layingOf(queries) == .grouped) .where_less else .never;
 }
 
 /// Nested dissection's pivot sequence for `pattern`, which the caller owns,

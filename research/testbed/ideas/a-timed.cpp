@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, probe=<file> (every held solve beside an exact one), whole_matrix=1 (a thinned L U of the matrix itself where steps are long; 0: never), renew=25, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries (a thin exact factor: whatever it adds, since its steps go by eights only where there are branches); amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
 //          More threads than parts only evaluate. The bits depend on it,
@@ -100,7 +100,7 @@ inline F8 larger(F8 a, F8 b) { return a > b ? a : b; }
 struct Choice {
     double exact_us = 0, held_us = 0, exact_timed_us = 0;
     bool held = true, open = false;
-    struct Band { double a; int tried = 0; double us = 0; bool exact = false; };      // exact without a trial: from its neighbour
+    struct Band { double a; int tried = 0; double us = 0; bool exact = false, whole = false; };      // exact without a trial: from its neighbour
     int exact_tried = 0;
     double exact_run_us = 0;
     double exact_now() const { return exact_tried >= 3 ? exact_run_us : exact_timed_us; }
@@ -202,8 +202,9 @@ struct Program {
         const std::string rule_ = text("replay", "budget");
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
+        if (const std::string to = text("probe", ""); !to.empty()) probe = std::fopen(to.c_str(), "w");
         rule.length = r.end;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1) != 0; linear.renew = r.option("renew", 25); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
         lay_out(first, a);
@@ -775,12 +776,17 @@ struct Program {
             way = {choice.held, false, nullptr, seconds_now()};
             if (choice.open) {
                 way.band = &choice.band(a);
-                if (way.band->tried >= 3) way.band->exact = way.band->us > choice.exact_now();
+                // A thinned factor of the matrix itself serves some eight solves, and the first of them pays for it.
+                if (way.band->tried >= (way.band->whole ? 12 : 3)) way.band->exact = way.band->us > choice.exact_now();
                 way.held = !way.band->exact;
             }
-            if (way.held) way.made = !linear.pick(a);
+            if (way.held) way.made = !linear.choose(a) && !linear.pick(a);
         });
         if (way.held) {
+            if (linear.build) {
+                linear.make_whole(A.data(), t);
+                if (linear.whole_on < 0) team.alone(t, 0, [&] { linear.build = false; way.made = !linear.pick(a); });
+            }
             if (way.made) {
                 linear.make(a, t);
                 team.alone(t, 0, [&] { const double now = seconds_now(); held_factor_s += now - way.from; way.from = now; });
@@ -795,13 +801,14 @@ struct Program {
                     if (!way.band) return;
                     Choice::Band& band = *way.band;
                     const double us = 1e6 * (seconds_now() - way.from);
-                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, 10) : us;
+                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, band.whole ? 24 : 10) : us;
                     band.tried++;
+                    band.whole |= linear.whole_on >= 0;
                     choice.by_held++;
                 });
             } else { team.wait(t); if (t == 0) way.held = false; team.wait(t); }
             if (way.held) { my_unknowns(t, [&](int lo, int hi) { for (int k = lo; k < hi; k++) y[k] = linear.x[k]; }); return; }
-            if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 3; }      // never again at this length
+            if (t == 0 && way.band) { way.band->exact = true; way.band->us = 1e300; way.band->tried = 12; }      // never again at this length
         }
         if (thin) {
             if (t == 0) way.from = seconds_now();
@@ -832,6 +839,43 @@ struct Program {
         team.trace.phase = 7;
         team.run([&](int t) { while (!now_.done) step(t); });
         run.count.factors += linear.factors;
+    }
+
+    // probe=<file>, one thread: after a held solve the same system is solved exactly. A line: step, iteration, time, h, on a whole
+    // factor, directions, reach; the largest error in Newton's tolerances, its node and volts there; the largest in volts and
+    // its node; the errors' sum and that of their sizes; devices woken at the point found, at the exact one, and by one alone;
+    // then the update in tolerances, and whether it ended the step.
+    std::FILE* probe = nullptr;
+    bool looked = false;
+    void look() {
+        if (!way.held) return;
+        const std::vector<double> found(y.begin(), y.begin() + U), stood(x.begin(), x.end());
+        const auto count = run.count;
+        by_exact();
+        run.count = count;
+        double most = 0, volts = 0, sum = 0, sizes = 0;
+        int where = 0, there = 0;
+        for (int n = 0; n < U; n++) {
+            const double e = found[n] - y[n], over = std::fabs(e) / tolerance_of[n];
+            if (over > most) { most = over; where = n; }
+            if (std::fabs(e) > volts) { volts = std::fabs(e); there = n; }
+            sum += e; sizes += std::fabs(e);
+        }
+        const double there_ = found[where] - y[where];
+        std::vector<char> woken[2];
+        long awake[2] = {};
+        for (int which : {0, 1}) {
+            for (int n = 0; n < U; n++) x[n] = stood[n] + (which ? y[n] : found[n]);
+            for (int n = U; n < N; n++) x[n] = target[n];
+            woken[which].assign(device_at.size(), 0);
+            for (int p = 0; p < (int)part.size(); p++) { test(p); awake[which] += part[p].awake; for (const Ints& list : part[p].wake) for (int d : list) woken[which][d] = 1; }
+        }
+        long apart = 0;
+        for (size_t d = 0; d < device_at.size(); d++) apart += woken[0][d] != woken[1][d];
+        std::copy(stood.begin(), stood.end(), &x[0]);
+        std::copy(found.begin(), found.end(), &y[0]);
+        std::fprintf(probe, "%ld %d %.6g %.4g %d %d %.4g %.4g %d %.4g %.4g %d %.4g %.4g %ld %ld %ld", (long)run.count.steps, now_.iterations, now_.time, now_.h, linear.whole_on >= 0, linear.used, linear.reach, most, node_at[where], there_, volts, node_at[there], sum, sizes, awake[0], awake[1], apart);
+        looked = true;
     }
 
     void step(int t) {
@@ -875,6 +919,7 @@ struct Program {
             lap(2);
             if (t == 0) at.exact_ones = run.count.factors;
             solve_system(at.a, t);
+            if (probe && t == 0) look();
             // The update, its largest part in ngspice's tolerances, and what the sources now deliver.
             mine(t, [&](int p) {
                 double worst = 0;
@@ -910,6 +955,7 @@ struct Program {
                 }
                 at.good = at.iterations >= 2 && !junction_somewhere() && worst <= 1 && settled && stand(x);
                 std::swap(x, next_x);
+                if (probe && looked) { std::fprintf(probe, " %.4g %d\n", worst, at.good); looked = false; }
             });
             lap(choice.held || choice.open ? 3 : 4);
             if (at.good || at.iterations > 100) break;
@@ -1001,6 +1047,7 @@ IDEA(program, "a-timed") {
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
+        if (program.linear.whole_factors) { notes["whole_factors"] = program.linear.whole_factors; notes["whole_solves"] = program.linear.whole_solves; notes["renewed"] = program.linear.renewed; notes["dropped"] = program.linear.dropped; notes["whole_gticks"] = 1e-9 * program.linear.whole_ticks; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
         if (program.team.trace.on) {
             const char* phase[8] = {"test", "evaluate", "assemble", "held", "exact", "publish", "bound", "step"};
