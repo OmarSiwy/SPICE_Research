@@ -224,7 +224,7 @@ fn stepped(arena: Allocator, circuit: *const Circuit, workers: u32, overrides: p
         },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = overrides,
+        .overrides = overrides.onAll(pool.workerCount()),
     });
 }
 
@@ -251,7 +251,7 @@ fn supplied(arena: Allocator, circuit: *const Circuit, workers: u32, width: exec
         .parameters = .{ .op = points, .tran = transients },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = .{ .lane_width = width },
+        .overrides = (plan.Overrides{ .lane_width = width }).onAll(pool.workerCount()),
     });
 }
 

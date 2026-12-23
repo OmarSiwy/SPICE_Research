@@ -24,6 +24,7 @@
 //! - `pub fn hostPairs(host: *const Host, features: *const Features, threads: u32) ?f64`
 //! - `pub fn hostSolve(host: *const Host, features: *const Features) ?f64`
 //! - `pub const Threads = struct`, `pub fn bestThreads(host: *const Host, features: *const Features) Threads`
+//! - `pub fn workersForWork(host: *const Host, features: *const Features) u32`
 //! - `pub fn bindingModel(host: *const Host, features: *const Features) ?*const ModelCount`
 //! - `pub fn modelWidth(host: *const Host, model: *const ModelCount) ?exec.Width`
 //! - `pub const BothSides = struct`, `pub fn evaluateBothSides(...) ?BothSides`
@@ -111,6 +112,10 @@ pub const LanePrice = struct {
 /// the whole pass or a floor under it. Null where the card has no row of
 /// this very kernel: no other row stands in on a card.
 pub const CardPrice = struct { microseconds: f64, basis: Basis, covers: machine.Coverage };
+
+/// The host microseconds of evaluation from which one more worker is woken
+/// for an iteration, where no row was measured (docs/DECISIONS.md KR5).
+const worker_microseconds = 75;
 
 /// The outputs a model whose features do not count them is taken to stage: a transistor kernel's.
 const uncounted_outputs = 20;
@@ -262,6 +267,14 @@ pub fn bestThreads(host: *const Host, features: *const Features) Threads {
     for (host.factor.scaling) |row| considerThreads(host, features, row.threads, &best, &best_cost);
     assert(best.count >= 1);
     return best;
+}
+
+/// The workers one iteration of `features` has work for: one for every
+/// `worker_microseconds` its lanes' evaluation takes on one core, at least one.
+/// What a pool and its hand-offs cost is in that number, no machine's row.
+pub fn workersForWork(host: *const Host, features: *const Features) u32 {
+    const microseconds = toFloat(features.lanes) * hostEvaluate(host, features, 1);
+    return @intFromFloat(std.math.clamp(@floor(microseconds / worker_microseconds), 1, std.math.maxInt(u16)));
 }
 
 /// The model the host spends most of an evaluation pass in, by its price
@@ -579,6 +592,17 @@ test bestThreads {
     var no_factor = features_fixture;
     no_factor.factor_pairs = 0;
     try std.testing.expectEqual(Threads{ .count = 1, .measured = true }, bestThreads(&factor_gain_only, &no_factor));
+}
+
+test workersForWork {
+    // Oracle: hand arithmetic on the fixture. One pass is 70.4 + 2 = 72.4 us: one worker; two
+    // lanes of it 144.8, still one short of two shares of 75; three 217.2, two; 32 lanes
+    // 2,316.8, thirty.
+    var features = features_fixture;
+    for ([_][2]u32{ .{ 1, 1 }, .{ 2, 1 }, .{ 3, 2 }, .{ 32, 30 } }) |case| {
+        features.lanes = case[0];
+        try std.testing.expectEqual(case[1], workersForWork(&host_fixture, &features));
+    }
 }
 
 test modelPrice {

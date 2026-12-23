@@ -20,6 +20,7 @@
 //! - `pub const Basis = enum(u8)`: what the price of an evaluation rests on.
 //!     - `pub fn text(basis: Basis) []const u8`
 //! - `pub const Overrides = struct`: the caller's pins.
+//!     - `pub fn onAll(overrides: Overrides, count: u32) Overrides`
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
@@ -205,6 +206,8 @@ pub const Reason = enum(u8) {
     rows_alike,
     /// Ideal sources against ground fix nodes, which then need not be solved for.
     sources_fix_nodes,
+    /// No measured row names a thread count: as many as an iteration has work for.
+    work_an_iteration,
     /// No ideal source alone ties a node to ground, or no other unknown is left.
     no_source_fixes_a_node,
     /// An analysis of the session works on the whole matrix, and a session has one.
@@ -245,6 +248,7 @@ pub const Reason = enum(u8) {
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
             .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
+            .work_an_iteration => "no measured row; as many as an iteration has work for",
             .no_source_fixes_a_node => "no source alone ties a node to ground",
             .matrix_read_whole => "an analysis of the session reads the whole matrix",
             .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
@@ -302,6 +306,15 @@ pub const Overrides = struct {
     model_width: ?exec.Width = null,
     threads: ?u32 = null,
     window: ?u32 = null,
+
+    /// The same pins with `threads` at `count` where the caller pinned none:
+    /// a run on every one of `count` workers, whatever its work.
+    pub fn onAll(overrides: Overrides, count: u32) Overrides {
+        assert(count >= 1);
+        var pinned = overrides;
+        if (pinned.threads == null) pinned.threads = count;
+        return pinned;
+    }
 };
 
 /// The plan of one query, or of one lane batch placed whole.
@@ -331,15 +344,14 @@ pub const Plan = struct {
 
     /// How many of the `available` workers of its caller's pool a run of
     /// this plan wakes. A pinned `threads` is that many; a count a measured
-    /// row chose is too, but never fewer than the window has steps, whose
-    /// lanes are one a worker. A count nobody measured is no reason to leave
-    /// workers asleep: all of them.
+    /// row or an iteration's work chose is too, but never fewer than the window
+    /// has steps, whose lanes are one a worker. Where neither did, all of them.
     /// Asserts that there is a worker.
     pub fn workers(plan: Plan, available: u32) u32 {
         assert(available >= 1);
         const wanted = switch (plan.reasonOf(.threads)) {
             .pinned => plan.where.threads,
-            .measured_row => @max(plan.where.threads, plan.where.window),
+            .measured_row, .work_an_iteration => @max(plan.where.threads, plan.where.window),
             else => available,
         };
         assert(wanted >= 1);

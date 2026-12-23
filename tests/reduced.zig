@@ -112,7 +112,7 @@ fn solve(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Report {
         .accuracy = asked.accuracy,
         .machine = &machine,
         .contract = asked.contract,
-        .overrides = asked.pins,
+        .overrides = asked.pins.onAll(pool.workerCount()),
     });
 }
 

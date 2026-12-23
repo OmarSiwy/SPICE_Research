@@ -51,7 +51,7 @@ fn runQueries(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *cons
         .queries = queries,
         .parameters = .{ .op = points },
         .machine = &machine,
-        .overrides = overrides,
+        .overrides = overrides.onAll(pool.workerCount()),
         .destination = destination,
     });
 }
@@ -257,7 +257,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
         "initialiser    continuation                 exact      the features do not admit the alternative\n",
         "evaluate       cpu                          exact      the machine file lists no card\n",
         "factor         cpu                          exact      the machine file lists no card\n",
-        "threads        1                            exact      no measured row; the build's default\n",
+        "threads        1                            exact      no measured row; as many as an iteration has work for\n",
         " ms  a model without a row, at a default an output\n",
         "exact      the binding model has no row; a fallback price and the build's default\n",
     };
