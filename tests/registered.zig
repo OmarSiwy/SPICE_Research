@@ -24,6 +24,7 @@ const files = .{
     solver.integrate.adjoint_noise,
     estimate.multilevel,
     solver.linear.torn_krylov,
+    solver.linear.held,
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,

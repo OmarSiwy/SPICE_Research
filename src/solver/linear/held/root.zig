@@ -24,6 +24,8 @@
 //! and `stale.cpp`; docs/DECISIONS.md HF1 to HF5.
 //!
 //! Contents:
+//! - `pub const item`, `pub const class`, `pub const requires`: the registration.
+//! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Structure`: what is kept of one topology (`structure.zig`).
 //! - `pub const Options = struct`: the campaign's settings.
 //! - `pub const Price = struct`: what an exact solve and a direction cost.
@@ -34,6 +36,7 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn totals(numeric: *const Numeric) Totals`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn entriesOf(gpa: Allocator, structure: *const Structure, passive: []const f64) Allocator.Error!?u64`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
 const std = @import("std");
@@ -45,6 +48,7 @@ const exact = @import("../exact.zig");
 const system = @import("../system.zig");
 const gcr = @import("gcr.zig");
 const shelf = @import("shelf.zig");
+const thinned = @import("thinned.zig");
 const laneIndex = core.lanes.laneIndex;
 const Values = system.Values;
 const Totals = system.Totals;
@@ -55,6 +59,17 @@ pub const Structure = @import("structure.zig").Structure;
 pub const Options = shelf.Options;
 /// The prices a length of step is chosen by.
 pub const Price = shelf.Price;
+
+/// The planner's tag for this item (`plan.Item`).
+pub const item = .held_factor;
+/// Its class (`plan.Class`): the solution moves within the stop test.
+pub const class = .tolerance;
+/// Nothing beyond the system's own: it reads the assembled matrix.
+pub const requires: core.requirements.Set = .empty;
+/// None of R5, R6 or R9: no transposed or complex solve.
+pub const provides: core.requirements.Set = .empty;
+/// Against frozen-pattern replay.
+pub const lever: core.LeverClass = .tolerance;
 
 /// The topology's part, which outlives the batches on it.
 pub const Symbolic = struct {
@@ -197,6 +212,16 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     return products;
 }
 
+/// The entries the sweeps of a held factor of `passive` read, a matrix on
+/// the pattern as `Values.passive` gives it; null where it has none.
+/// Scratch from `gpa`, freed before it returns.
+pub fn entriesOf(gpa: Allocator, structure: *const Structure, passive: []const f64) Allocator.Error!?u64 {
+    const defaults: Options = .{};
+    var sweeps = try thinned.symmetric(gpa, structure, passive, defaults.cut) orelse return null;
+    defer sweeps.deinit();
+    return sweeps.entries;
+}
+
 /// Solves `A x = rhs` in place for every running lane, `A` the matrix of the
 /// last `factor`; a lane whose exact factor is singular gets NaN. Allocates
 /// where a lane needs more directions than ever before, a factor of its own
@@ -301,7 +326,7 @@ fn refactor(symbolic: Symbolic, numeric: *Numeric, index: usize, gpa: Allocator,
 test {
     _ = @import("slices.zig");
     _ = @import("structure.zig");
-    _ = @import("thinned.zig");
+    _ = thinned;
     _ = gcr;
     _ = shelf;
     _ = @import("tests.zig");

@@ -6,6 +6,7 @@
 //! Cites: build brief 4.5 and 4.9; docs/DECISIONS.md OR3, OR4, ST7, SO6 and AS1.
 //!
 //! Contents:
+//! - `pub const Held = struct`: what a held factor is made on.
 //! - `pub const Topology = struct`
 //!     - `pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
@@ -27,6 +28,10 @@ const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const solve_forms = sparse_lu.solve_forms;
 
+/// What a held factor is made on, and the entries its sweeps read once the
+/// trial has made one; null where the matrix has none.
+pub const Held = struct { structure: solver.linear.held.Structure, entries: ?u64 = null };
+
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
 /// step (whose counts the planner prices), the dense LU's shape when
@@ -47,6 +52,8 @@ pub const Topology = struct {
     schedules: [2]?solve_forms.Schedule = .{ null, null },
     /// N2's symbolic part, borrowing `sparse` for its fallback.
     torn: ?torn_krylov.Symbolic = null,
+    /// What a held factor is made on, where a transient could be solved behind one.
+    held: ?Held = null,
     /// What N2's trial solve measured, when it ran and solved.
     trial: ?admission.Trial = null,
     /// Whether `system` holds the matrix without the nodes ideal sources fix, or why not.
@@ -78,6 +85,7 @@ pub const Topology = struct {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
+        try topology.hold(gpa, session);
         const pinned = session.overrides.linear == .torn_krylov;
         if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
@@ -98,6 +106,7 @@ pub const Topology = struct {
 
     /// Frees everything built. Call it on the one that is in its place.
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
+        if (topology.held) |*held| held.structure.deinit();
         inline for (.{ &topology.torn, &topology.lanes, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
         for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
@@ -106,6 +115,20 @@ pub const Topology = struct {
     }
 
     // ---- private ----
+
+    /// The held factor's structure where the session pins it, or its
+    /// contract may choose it and the matrix's counts leave it a chance.
+    fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
+        if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
+        const pattern = topology.factored();
+        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
+        for (0..pattern.unknownCount()) |row| {
+            // A branch current or a device's internal unknown: no node, so no branch of the held matrix.
+            if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
+        }
+        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.counts else null)) return;
+        topology.held = .{ .structure = try .init(gpa, pattern, topology.sparse.column_of_step) orelse return };
+    }
 
     fn factoredOf(system: *const techniques.Module(.charge_flux_mna).System) Pattern {
         return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;

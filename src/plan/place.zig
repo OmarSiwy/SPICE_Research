@@ -159,7 +159,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.classes[@backingInt(field)] = from.classes[index];
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
-    plan.estimate_nanoseconds = estimating.nanoseconds(plan.where, machine, &priced);
+    plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
@@ -183,8 +183,13 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     // reorders the elimination against replay.
     if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
     if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
+    // The held factor is a transient's, on the host, on a matrix the trial found one for.
+    const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features) and (overrides.factor orelse .cpu) == .cpu;
+    if (overrides.linear == .held_factor and (family != .transient or features.held_entries == null)) return error.PinNotApplicable;
     set(&combined, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
+    else if (holds)
+        try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .held_factor, .held_factor, features, contract)
     else
         try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features, contract));
 
@@ -315,7 +320,10 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const evaluate_card = located.values.card;
 
     at.* = .factor;
-    if (features.lanes > 1) {
+    if (what.linear == .held_factor) {
+        if ((overrides.factor orelse .cpu) != .cpu) return error.PinNotApplicable;
+        set(&located, .factor, Choice(exec.Backend){ .value = .cpu, .reason = if (overrides.factor == null) .not_applicable else .pinned });
+    } else if (features.lanes > 1) {
         if (overrides.factor) |pin| if (pin != located.values.evaluate) return error.PinNotApplicable;
         set(&located, .factor, Choice(exec.Backend){ .value = located.values.evaluate, .class = located.classes[comptime positionIn(planning.Placement, .evaluate)], .reason = .whole_batch });
     } else if (overrides.factor) |pin| {
@@ -348,6 +356,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
         const class: Class = if (pin == .replay) .exact else .rounding;
         if (!contract.allows(class)) return error.PinForbidden;
+        if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
     } else solveForm(&machine.host, on_card, features, contract);
     set(&located, .solve_form, form_choice);

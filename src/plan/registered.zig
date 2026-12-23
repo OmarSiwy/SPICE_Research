@@ -25,6 +25,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const Features = @import("features.zig").Features;
+const holding = @import("holding.zig");
 
 /// What kind of choice a plan entry is. The first four are the lever
 /// classes of `core.LeverClass`, by distance from the reference path; the
@@ -70,6 +71,11 @@ pub const Item = enum(u8) {
     /// parasitics exist, the iteration count g is known and refactor pairs
     /// over nnz(L+U) exceed 2g + 4.
     torn_krylov,
+    /// The held factor: one factor that no device's state enters, thinned,
+    /// kept for a length of step, and GCR on the exact matrix (the campaign's
+    /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
+    /// exact factor costs more than the directions that replace it.
+    held_factor,
     /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
     bit_equal_bypass,
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
@@ -84,7 +90,7 @@ pub const Item = enum(u8) {
     pub fn class(item: Item) Class {
         return switch (item) {
             .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
-            .torn_krylov => .tolerance,
+            .torn_krylov, .held_factor => .tolerance,
             .step_machine, .wave_order_start => .mode,
             .adjoint_sampled_noise, .warped_envelope => .analysis,
             .multilevel_monte_carlo => .estimator,
@@ -100,6 +106,7 @@ pub const Item = enum(u8) {
             .adjoint_sampled_noise => features.family == .transient,
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
+            .held_factor => features.family == .transient and holding.pays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
@@ -195,7 +202,7 @@ fn iterativePays(features: *const Features) bool {
 }
 
 comptime {
-    assert(@typeInfo(Item).@"enum".field_names.len == 9);
+    assert(@typeInfo(Item).@"enum".field_names.len == 10);
 }
 
 // ---- tests ----
@@ -220,6 +227,7 @@ test "Item.class is the class the brief registers each item under" {
         .{ .adjoint_sampled_noise, .analysis },
         .{ .multilevel_monte_carlo, .estimator },
         .{ .torn_krylov, .tolerance },
+        .{ .held_factor, .tolerance },
         .{ .bit_equal_bypass, .exact },
         .{ .wave_order_start, .mode },
         .{ .warped_envelope, .analysis },
@@ -253,7 +261,18 @@ test "Item.admits follows the features each item is registered for" {
     var dear = cheap;
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
+    // The held factor by `holding`'s own table: 500,000 pairs and 10,000 entries cost
+    // 153,000 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 112,800.
+    var held = thick;
+    held.family = .transient;
+    held.held_entries = 2_000;
+    var held_point = held;
+    held_point.family = .operating_point;
+
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
+        .{ .features = held, .item = .held_factor, .expected = true },
+        .{ .features = held_point, .item = .held_factor, .expected = false },
+        .{ .features = thick, .item = .held_factor, .expected = false },
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
         .{ .features = thick, .item = .nested_dissection, .expected = false },
         .{ .features = counted, .item = .nested_dissection, .expected = true },

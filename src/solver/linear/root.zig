@@ -22,6 +22,7 @@
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
 //! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
+//! - `pub const exact`: the sparse factor of the matrix itself, in the way the plan has it.
 //! - `pub const held`: one factor for many matrices, and GCR on the exact one.
 //! - `pub const system`: what a member reads of a system, and what its solves count.
 //! - `pub const gmres`: flexible GMRES on a lane batch, one Arnoldi step at a time.
@@ -48,6 +49,8 @@ pub const cache = @import("cache.zig");
 pub const dense_eigen = @import("dense_eigen.zig");
 /// N2, the torn-Krylov solver: registered item 5.
 pub const torn_krylov = @import("torn_krylov/root.zig");
+/// The sparse factor of the matrix itself, as the plan has it factored and solved.
+pub const exact = @import("exact.zig");
 /// The held factor.
 pub const held = @import("held/root.zig");
 /// What a member reads and counts.
@@ -70,6 +73,6 @@ test {
     _ = dense_eigen;
     _ = torn_krylov;
     _ = held;
-    _ = @import("exact.zig");
+    _ = exact;
     _ = gmres;
 }
