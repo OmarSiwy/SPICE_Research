@@ -461,3 +461,71 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
         }
     }.attempt, .{ &bench, &circuit });
 }
+
+/// Hands out memory `shift` times 16 bytes past a multiple of 128 where the alignment asked for allows it, and counts.
+const Shifted = struct {
+    under: Allocator,
+    shift: usize,
+    count: usize = 0,
+    fn allocator(self: *Shifted) Allocator {
+        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = Allocator.noResize, .remap = Allocator.noRemap, .free = free } };
+    }
+    fn offset(self: *const Shifted, alignment: std.mem.Alignment) usize {
+        return if (alignment.toByteUnits() <= 16) self.shift * 16 else 0;
+    }
+    fn alloc(raw: *anyopaque, len: usize, alignment: std.mem.Alignment, at: usize) ?[*]u8 {
+        const self: *Shifted = @ptrCast(@alignCast(raw));
+        self.count += 1;
+        const got = self.under.rawAlloc(len + 128, .@"128", at) orelse return null;
+        return got + self.offset(alignment);
+    }
+    fn free(raw: *anyopaque, memory: []u8, alignment: std.mem.Alignment, at: usize) void {
+        const self: *Shifted = @ptrCast(@alignCast(raw));
+        self.under.rawFree((memory.ptr - self.offset(alignment))[0 .. memory.len + 128], .@"128", at);
+    }
+};
+
+test "a window allocates as often wherever its memory lies" {
+    // Oracle: the same run on memory that lies elsewhere in its cache lines.
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 4, .resistors = 1, .capacitors = 1 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        const out = b.node("out");
+        b.voltageWaveform(in, core.circuit.ground, .{ .step = .{ .from = 0, .to = 1, .delay = 1e-9, .rise = 1e-9 } });
+        b.resistor(in, out, 1e3);
+        b.capacitor(out, core.circuit.ground, 1e-12);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
+    defer bench.deinit(testing.allocator);
+    var differ = false;
+    var counts: [8]usize = undefined;
+    for ([_]u32{ 1, 2, 3, 4, 8 }) |lanes| {
+        for (&counts, 0..) |*count, shift| {
+            var shifted: Shifted = .{ .under = testing.allocator, .shift = shift };
+            const gpa = shifted.allocator();
+            var waveform: registry.analysis.Waveform = .{};
+            defer waveform.points.deinit(gpa);
+            defer waveform.events.deinit(gpa);
+            var last: [3]f64 = undefined;
+            const outcome = try windowed.run(technique, gpa, bench.context(&circuit), .{
+                .lane = fixture.laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
+                .held = std.math.maxInt(u32),
+                .held_volts = 0,
+                .start = &.{ 0, 0, 0 },
+                .crossings = &.{.{ .node = .from(1), .threshold = 0.5 }},
+                .lanes = lanes,
+                .published = .updated,
+            }, &waveform, &last);
+            try testing.expect(outcome.ran.done);
+            count.* = shifted.count;
+        }
+        for (counts) |count| if (count != counts[0]) {
+            std.debug.print("{d} lanes: {any} allocations\n", .{ lanes, counts });
+            differ = true;
+        };
+    }
+    if (differ) return error.CountFollowsTheAddress;
+}
