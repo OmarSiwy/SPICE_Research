@@ -70,8 +70,11 @@ pub const Run = struct {
 /// Entries `to ..` of a plane that are the slots `from ..` in the same order, `count` of them.
 pub const Stretch = struct { from: u32, to: u32, count: u32 };
 
-/// Runs `runs[0] .. runs[1]` and stretches `bare[0] .. bare[1]` of a table, about `work_per_chunk` of work.
-pub const Chunk = struct { runs: [2]u32, bare: [2]u32, work: u32 };
+/// Runs `runs[0] .. runs[1]` and stretches `bare[0] .. bare[1]` of a table,
+/// about `work_per_chunk` of work, and from `runs[1]` to `runs[2]` its long
+/// destinations, a run each: sums of so many terms that what they cost is
+/// the wait of each addition for the last.
+pub const Chunk = struct { runs: [3]u32, bare: [2]u32, work: u32 };
 
 /// One plane's destinations: destination `d` is written at entry `to[d]`
 /// over what the step-size plane holds at `from[d]`. No entry is named twice.
@@ -172,12 +175,11 @@ pub const Products = struct {
     }
 };
 
-/// Terms from which a destination's sum is priced by the latency of its
-/// additions: it finds no seven others like it.
+/// Terms in one list from which a destination is a long one.
 const long_from = 256;
 
 /// Bits of a length in a sort key; a longer list sorts among the longest.
-const key_bits = 14;
+const key_bits = 13;
 
 /// A table while it is built, in scratch memory: its lists grow.
 const Maker = struct {
@@ -207,16 +209,19 @@ const Maker = struct {
     fn finish(maker: *Maker, keys: []u64, first: u32, first_bare: u32, work: u64) Allocator.Error!void {
         std.sort.pdq(u64, keys, {}, std.sort.asc(u64));
         const first_run: u32 = @intCast(maker.runs.items.len);
+        var first_long: ?u32 = null;
         const lists = maker.lists;
         var next: usize = 0;
         while (next < keys.len) {
             const counts = lists.countsOf(lists.from[entryOf(keys[next], first)]);
             const run: Run = .{ .counts = counts, .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len) };
             const start = next;
+            const long = isLong(counts);
+            if (long and first_long == null) first_long = @intCast(maker.runs.items.len);
             while (next < keys.len) : (next += 1) {
                 const entry = entryOf(keys[next], first);
                 const slot = lists.from[entry];
-                if (!std.meta.eql(counts, lists.countsOf(slot))) break;
+                if (!std.meta.eql(counts, lists.countsOf(slot)) or (long and next > start)) break;
                 try maker.to.append(maker.gpa, entry);
                 try maker.from.append(maker.gpa, slot);
             }
@@ -224,8 +229,9 @@ const Maker = struct {
             maker.runs.items[maker.runs.items.len - 1].count = @intCast(next - start);
             try maker.addWords(run, maker.from.items[run.first..]);
         }
+        const end: u32 = @intCast(maker.runs.items.len);
         try maker.chunks.append(maker.gpa, .{
-            .runs = .{ first_run, @intCast(maker.runs.items.len) },
+            .runs = .{ first_run, first_long orelse end, end },
             .bare = .{ first_bare, @intCast(maker.bare.items.len) },
             .work = @intCast(work),
         });
@@ -350,26 +356,30 @@ pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Or
 
 comptime {
     assert(@sizeOf(Run) == 24);
-    assert(@sizeOf(Chunk) == 20);
+    assert(@sizeOf(Chunk) == 24);
     assert(@sizeOf(Order.Ref) == 4);
     assert(group == @bitSizeOf(u8));
 }
 
 // ---- private ----
 
+/// Whether a destination is a long one.
+fn isLong(counts: [3]u32) bool {
+    return @max(counts[1], counts[2]) >= long_from;
+}
+
 /// The work of one destination: a load and a store of each plane, and its
-/// terms; of a long sum, whose additions wait for each other, four times
-/// the longer list (both run at once).
+/// terms; of a long one, whose additions wait for each other while the
+/// worker does something else, twice the longer list (both run at once).
 fn workOf(counts: [3]u32) u64 {
-    const longest = @max(counts[0], counts[1], counts[2]);
-    if (longest >= long_from) return 4 * @as(u64, longest);
+    if (isLong(counts)) return 2 * @as(u64, @max(counts[1], counts[2]));
     return 4 + 2 * @as(u64, counts[0]) + counts[1] + counts[2];
 }
 
-/// The sort key of the destination `offset` entries into its chunk: by lengths, then by place.
+/// The sort key of the destination `offset` entries into its chunk: the long ones last, by lengths, then by place.
 fn keyOf(counts: [3]u32, offset: u32) u64 {
     comptime assert(work_per_chunk <= 1 << 22);
-    var key: u64 = 0;
+    var key: u64 = @intFromBool(isLong(counts));
     for (counts) |count| key = key << key_bits | @min(count, (1 << key_bits) - 1);
     // A chunk of stretches alone may be longer than any key's place: eight entries for one of work.
     assert(offset < 1 << 22);
