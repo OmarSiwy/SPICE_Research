@@ -2413,6 +2413,13 @@ slower than that; the same bytes in every run; three lines of code. The two layo
 **four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
 0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
 
+**KR8. The first helpers follow the caller from one last-level cache to another.** (The line, the lead's, before the code.)
+KR7's scan says that the place is worth more than the count: four workers on one L3 take 0.79 of the time of sixteen, four that the system places 0.92, KR7's eight 0.91. KR7's first form
+kept the helpers where the caller had been when the pool was made, and the caller wandered off. Here it stays free, and now and then a run looks where it is; the helpers that fit beside it on
+its L3 move themselves there at their next run. Two simulators on one L3 part when the system moves either caller, for only the helpers are held.
+*Its line* (Ryzen 9 3950X, 16 workers allowed, no affinity set, undisturbed, against KR7): (1) at most 0.90 of the time over the 15 decks, no deck over 1.02; (2) two simulators started together, each no slower than two of today's;
+(3) on a host with one L3, and for a caller with an affinity of its own, nothing changes; (4) the same bytes; (5) about 90 lines in `src/`, and at 120 it stops. Beside it: what asking the kernel costs, and whether four or eight is then the count.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
