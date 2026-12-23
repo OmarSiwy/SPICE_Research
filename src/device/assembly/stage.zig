@@ -130,8 +130,9 @@ pub const Layout = struct {
             if (batch.plane != .iteration) continue;
             const shape = blocks.Shape.of(batch) orelse continue;
             place.* = @intCast(blocked.items.len);
-            try blocked.append(arena.allocator(), .{ .shape = shape, .batch = @intCast(index), .first_cell = row.first_cell, .first_entry = @intCast(block_cells), .instance_count = batch.instance_count });
-            block_cells += @as(u64, blocks.entry_count) * batch.instance_count;
+            const own: Blocked = .init(shape, @intCast(index), row.first_cell, @intCast(block_cells), batch.instance_count);
+            try blocked.append(arena.allocator(), own);
+            block_cells += @as(u64, own.column_count) * batch.instance_count;
             assert(block_cells <= staging.cell_max);
         }
 

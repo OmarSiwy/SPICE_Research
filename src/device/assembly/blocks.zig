@@ -11,8 +11,8 @@
 //! partials (`charge_flux_mna.System.replayed`): formed in every iteration from
 //! partials that lie in the third cache they cost more than they save.
 //!
-//! The blocks lie behind the staged cells (`Stage.padded`), so
-//! that a pull map names their entries as it names a cell. They stand while no lane's
+//! The blocks lie behind the staged cells (`Stage.padded`), a column an entry, so
+//! that a pull map names them as it names a cell. They stand while no lane's
 //! weight moves, since whoever evaluates a transistor writes its block
 //! with it (`replay.zig`); told the weight ahead (`Stage.expect`), the same pass
 //! forms them all when it has moved. What does not stand at an assembly `form`
@@ -21,18 +21,17 @@
 //! Cites: the testbed's `ideas/a-timed.cpp` (`assemble`); docs/DECISIONS.md GA4.
 //!
 //! Contents:
-//! - `pub const directions`, `pub const rows`, `pub const entry_count`: a transistor's shape, and the numbers it has here.
+//! - `pub const directions`, `pub const rows`: a transistor's shape.
 //! - `pub const Shape = struct`: where such a model's outputs sit among its staged ones.
 //!     - `pub const absent`: one the card makes zero.
 //!     - `pub fn of(batch: Batch) ?Shape`
 //!     - `pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source`
 //! - `pub const Source = struct`: a staged partial and which of its places an entry is.
 //! - `pub const Blocked = struct`: the blocks of one batch.
+//!     - `pub fn init(shape: Shape, batch: u32, first_cell: u32, first_entry: u32, instance_count: u32) Blocked`
 //!     - `pub fn hasRow(blocked: Blocked, row: usize) bool`
 //!     - `pub fn rowCell(blocked: Blocked, row: usize, instance: u32) u32`
 //!     - `pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32`
-//!     - `pub inline fn put(blocked: *const Blocked, comptime F: type, stage: *const Stage, elements: *const [F.width]u32, block: [rows][rows]F.V) void`
-//!     - `pub inline fn putRows(blocked: *const Blocked, comptime F: type, stage: *const Stage, elements: *const [F.width]u32, entries: [rows]F.V) void`
 //! - `pub const Part = struct`, `pub fn partCount(blocked: []const Blocked, lane_count: u32) usize`, `pub fn cut(blocked: []const Blocked, lane_count: u32, parts: []Part) void`: the elements a worker takes at a time.
 //! - `pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [directions][directions]F.V, weight: F.V) [rows][rows]F.V`
 //! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void`
@@ -45,7 +44,6 @@ const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const Stage = @import("stage.zig").Stage;
-const turned = @import("turned.zig").turned;
 const staging = device.staging;
 const Batch = core.circuit.Batch;
 
@@ -53,8 +51,6 @@ const Batch = core.circuit.Batch;
 pub const directions = 3;
 /// Its terminals.
 pub const rows = directions + 1;
-/// The numbers an instance has here: its block, then its row entries.
-pub const entry_count = rows * rows + rows;
 
 /// Where a transistor model's outputs sit among its staged ones: per
 /// direction its unknown; per row its current, its charge and their
@@ -140,9 +136,7 @@ pub const Shape = struct {
 /// Staged output `output`, and which of the places it enters (`assembly.placesOf`).
 pub const Source = struct { output: u8, place: u8 };
 
-/// The blocks of one batch, an instance's `entry_count` numbers side by side:
-/// its 4 by 4 row by row, then its four row entries. The slots that read them
-/// lie apart, so nothing is lost by it, and an instance is written in a few stores.
+/// The blocks of one batch: a column of `instance_count` for each entry some partial enters.
 pub const Blocked = struct {
     shape: Shape,
     /// The batch, and its first staged cell.
@@ -151,49 +145,48 @@ pub const Blocked = struct {
     /// The first of its entries, numbered on from the staged cells and their zero.
     first_entry: u32,
     instance_count: u32,
+    /// The column of each entry, `Shape.absent` for one that no partial enters.
+    column: [rows][rows]u8,
+    /// The column of each row's `f + w q`, `Shape.absent` for a row without either.
+    row_column: [rows]u8,
+    column_count: u8,
+
+    /// The blocks of batch `batch` of `shape`, whose entries begin at cell number `first_entry`.
+    pub fn init(shape: Shape, batch: u32, first_cell: u32, first_entry: u32, instance_count: u32) Blocked {
+        var blocked: Blocked = .{ .shape = shape, .batch = batch, .first_cell = first_cell, .first_entry = first_entry, .instance_count = instance_count, .column = @splat(@splat(Shape.absent)), .row_column = @splat(Shape.absent), .column_count = 0 };
+        for (&blocked.column, 0..) |*columns, r| for (columns, 0..) |*column, k| {
+            if (shape.sourceOf(r, k, true) == null) continue;
+            column.* = blocked.column_count;
+            blocked.column_count += 1;
+        };
+        for (0..directions) |r| {
+            if (shape.current[r] != Shape.absent or shape.charge[r] != Shape.absent) blocked.row_column[r] = 0;
+        }
+        if (!std.mem.allEqual(u8, &blocked.row_column, Shape.absent)) blocked.row_column[directions] = 0;
+        for (&blocked.row_column) |*column| if (column.* != Shape.absent) {
+            column.* = blocked.column_count;
+            blocked.column_count += 1;
+        };
+        return blocked;
+    }
 
     /// Whether row `row` has a current or a charge.
     pub fn hasRow(blocked: Blocked, row: usize) bool {
-        const shape = &blocked.shape;
-        if (row == directions) return blocked.hasRow(0) or blocked.hasRow(1) or blocked.hasRow(2);
-        return shape.current[row] != Shape.absent or shape.charge[row] != Shape.absent;
+        return blocked.row_column[row] != Shape.absent;
     }
 
-    /// The cell number of row `row`'s `f + w q` of `instance`.
+    /// The cell number of row `row`'s `f + w q` of `instance`. Asserts that the row has one.
     pub fn rowCell(blocked: Blocked, row: usize, instance: u32) u32 {
-        assert(row < rows);
-        return blocked.cell(rows, row, instance);
-    }
-
-    /// The cell number of entry (`row`, `column`) of `instance`; row 4 is that of the row entries.
-    pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32 {
-        assert(row <= rows and column < rows);
+        assert(blocked.row_column[row] != Shape.absent);
         assert(instance < blocked.instance_count);
-        return blocked.first_entry + instance * entry_count + @as(u32, @intCast(row * rows + column));
+        return blocked.first_entry + @as(u32, blocked.row_column[row]) * blocked.instance_count + instance;
     }
 
-    /// Writes the blocks of `elements`, a lane each.
-    pub inline fn put(blocked: *const Blocked, comptime F: type, stage: *const Stage, elements: *const [F.width]u32, block: [rows][rows]F.V) void {
-        blocked.store(F, 0, 8, stage, elements, block[0] ++ block[1]);
-        blocked.store(F, 8, 8, stage, elements, block[2] ++ block[3]);
-    }
-
-    /// Writes the row entries of `elements`, a lane each.
-    pub inline fn putRows(blocked: *const Blocked, comptime F: type, stage: *const Stage, elements: *const [F.width]u32, entries: [rows]F.V) void {
-        blocked.store(F, rows * rows, rows, stage, elements, entries);
-    }
-
-    inline fn store(blocked: *const Blocked, comptime F: type, comptime first: u32, comptime count: u32, stage: *const Stage, elements: *const [F.width]u32, numbers: [count]F.V) void {
-        const lanes = stage.lane_count;
-        if (F.width > 1 and lanes == 1) {
-            const own = turned(f64, count, F.width, numbers);
-            inline for (elements, own) |element, all| stage.pulled[blocked.first_entry + @as(usize, element) * entry_count + first ..][0..count].* = all;
-            return;
-        }
-        inline for (elements, 0..) |element, k| inline for (numbers, 0..) |number, at| {
-            const entry = blocked.first_entry + @as(usize, element / lanes) * entry_count + first + at;
-            stage.pulled[core.lanes.laneIndex(entry, element % lanes, lanes)] = F.lane(number, k);
-        };
+    /// The cell number of entry (`row`, `column`) of `instance`. Asserts that some partial enters it.
+    pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32 {
+        assert(blocked.column[row][column] != Shape.absent);
+        assert(instance < blocked.instance_count);
+        return blocked.first_entry + @as(u32, blocked.column[row][column]) * blocked.instance_count + instance;
     }
 };
 
@@ -288,56 +281,60 @@ pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Wi
 
 /// `formRange` at width `W`.
 fn formAt(comptime W: usize, stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64) void {
+    const elements = @as(usize, blocked.instance_count) * stage.lane_count;
     const nothing: [part_len]f64 = @splat(0);
     var partials: [2][directions][directions][*]const f64 = undefined;
     for (&partials, [2]*const [directions][directions]u8{ &blocked.shape.conductance, &blocked.shape.capacitance }) |*columns, plane| for (columns, plane) |*row, outputs| for (row, outputs) |*column, output| {
         column.* = if (output == Shape.absent) &nothing else staging.column(f64, stage.cells, blocked.first_cell, blocked.instance_count, output, stage.lane_count)[from..].ptr;
     };
+    var into: [rows][rows]?[*]f64 = undefined;
+    for (&into, blocked.column) |*row, columns| for (row, columns) |*column, which| {
+        column.* = if (which == Shape.absent) null else stage.padded()[@as(usize, blocked.first_entry) * stage.lane_count + which * elements + from ..].ptr;
+    };
     const count = end - from;
     var element: usize = 0;
-    while (element + W <= count) : (element += W) one(W, stage, blocked, &partials, weights, from, element);
-    while (element < count) : (element += 1) one(1, stage, blocked, &partials, weights, from, element);
+    while (element + W <= count) : (element += W) one(W, &partials, &into, weights, from, element);
+    while (element < count) : (element += 1) one(1, &partials, &into, weights, from, element);
 }
 
 /// `W` elements from `element` past `from` on.
-inline fn one(comptime W: usize, stage: *const Stage, blocked: *const Blocked, partials: *const [2][directions][directions][*]const f64, weights: []const f64, from: usize, element: usize) void {
+inline fn one(comptime W: usize, partials: *const [2][directions][directions][*]const f64, into: *const [rows][rows]?[*]f64, weights: []const f64, from: usize, element: usize) void {
     const F = core.lanes.Lanes(f64, W);
     var loaded: [2][directions][directions]F.V = undefined;
     inline for (0..2) |plane| inline for (0..directions) |r| inline for (0..directions) |k| {
         loaded[plane][r][k] = F.load(partials[plane][r][k][0 .. element + W], element);
     };
     const weight = laneWeights(F, weights, from + element);
-    blocked.put(F, stage, &numbered(W, from + element), of(F, loaded[0], loaded[1], weight));
+    const block = of(F, loaded[0], loaded[1], weight);
+    inline for (0..rows) |r| inline for (0..rows) |k| if (into[r][k]) |column| F.store(column[0 .. element + W], element, block[r][k]);
 }
 
 /// `formRows` at width `W`.
 fn rowsAt(comptime W: usize, stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64) void {
+    const elements = @as(usize, blocked.instance_count) * stage.lane_count;
     const nothing: [part_len]f64 = @splat(0);
     var staged: [2][directions][*]const f64 = undefined;
     for (&staged, [2]*const [directions]u8{ &blocked.shape.current, &blocked.shape.charge }) |*columns, outputs| for (columns, outputs) |*column, output| {
         column.* = if (output == Shape.absent) &nothing else staging.column(f64, stage.cells, blocked.first_cell, blocked.instance_count, output, stage.lane_count)[from..].ptr;
     };
+    var into: [rows]?[*]f64 = undefined;
+    for (&into, blocked.row_column) |*column, which| {
+        column.* = if (which == Shape.absent) null else stage.padded()[@as(usize, blocked.first_entry) * stage.lane_count + which * elements + from ..].ptr;
+    }
     const count = end - from;
     var element: usize = 0;
-    while (element + W <= count) : (element += W) oneRow(W, stage, blocked, &staged, weights, from, element);
-    while (element < count) : (element += 1) oneRow(1, stage, blocked, &staged, weights, from, element);
+    while (element + W <= count) : (element += W) oneRow(W, &staged, &into, weights, from, element);
+    while (element < count) : (element += 1) oneRow(1, &staged, &into, weights, from, element);
 }
 
 /// The row entries of `W` elements from `element` past `from` on.
-inline fn oneRow(comptime W: usize, stage: *const Stage, blocked: *const Blocked, staged: *const [2][directions][*]const f64, weights: []const f64, from: usize, element: usize) void {
+inline fn oneRow(comptime W: usize, staged: *const [2][directions][*]const f64, into: *const [rows]?[*]f64, weights: []const f64, from: usize, element: usize) void {
     const F = core.lanes.Lanes(f64, W);
     const weight = laneWeights(F, weights, from + element);
     var entries: [rows]F.V = undefined;
     inline for (0..directions) |r| entries[r] = F.load(staged[0][r][0 .. element + W], element) + weight * F.load(staged[1][r][0 .. element + W], element);
     entries[directions] = -((entries[0] + entries[1]) + entries[2]);
-    blocked.putRows(F, stage, &numbered(W, from + element), entries);
-}
-
-/// The elements `first ..`, one a lane.
-inline fn numbered(comptime W: usize, first: usize) [W]u32 {
-    var elements: [W]u32 = undefined;
-    inline for (&elements, 0..) |*element, k| element.* = @intCast(first + k);
-    return elements;
+    inline for (into, entries) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
 }
 
 /// The weights of the lanes of elements `first ..`, an element an instance in one lane.

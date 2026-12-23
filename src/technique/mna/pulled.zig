@@ -161,7 +161,7 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slo
             continue;
         }
         const blocked = &layout.blocked[place];
-        for (0..4) |row| for (0..4) |column| {
+        for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
             const source = blocked.shape.sourceOf(row, column, charges) orelse continue;
             const conducts = staged.outputs[source.output].plane == .g;
             const slots = if (conducts) g_slots else c_slots;
