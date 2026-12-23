@@ -1,0 +1,35 @@
+run layoutcores for layouts-run 7959c291 at 09:40:34 | completed success
+--- job data: success
+--- job 1: success
+=== command: ../held/cores.sh 36b73fd52acefb25f958cc25cd792fb770d9ef86 repeats=11 workers=1,2 logic_10k mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 7763 64-Core Processor; 2 real cores; load 1.39
+logic_10k: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+       2: evaluate 290.6, assemble 44.3, factor 40.6, solve 72.1, converge 1.1, symbolic 73.0, both 112.5, run 557.8 ms
+       1: evaluate 550.3, assemble 69.3, factor 44.6, solve 101.9, converge 0.8, symbolic 73.3, both 146.5, run 883.7 ms
+  before: evaluate 549.5, assemble 69.5, factor 44.6, solve 102.0, converge 0.8, symbolic 73.2, both 146.4, run 883.0 ms
+  before over 1, factor: 0.997 (0.993 to 1.006)
+  before over 1, solve: 0.999 (0.997 to 1.003)
+  before over 1, both: 1.000 (0.996 to 1.004)
+  before over 1, run: 0.999 (0.997 to 1.001)
+  1 over 2, factor: 1.103 (1.091 to 1.106)
+  1 over 2, solve: 1.415 (1.407 to 1.420)
+  1 over 2, both: 1.301 (1.295 to 1.308)
+  1 over 2, run: 1.584 (1.582 to 1.588)
+mesh_600: held_factor registered item, admitted by the features and proven; bits on 1,2 workers equal
+       2: evaluate 32.8, assemble 7.2, factor 13.4, solve 41.1, converge 0.4, symbolic 15.9, both 54.4, run 123.9 ms
+       1: evaluate 32.5, assemble 11.8, factor 15.9, solve 53.7, converge 0.3, symbolic 15.8, both 69.6, run 143.2 ms
+  before: evaluate 32.5, assemble 11.7, factor 15.5, solve 53.7, converge 0.3, symbolic 15.8, both 69.2, run 142.9 ms
+  before over 1, factor: 0.977 (0.973 to 0.984)
+  before over 1, solve: 1.001 (0.998 to 1.003)
+  before over 1, both: 0.996 (0.992 to 0.998)
+  before over 1, run: 0.997 (0.992 to 1.000)
+  1 over 2, factor: 1.186 (1.184 to 1.196)
+  1 over 2, solve: 1.306 (1.295 to 1.310)
+  1 over 2, both: 1.277 (1.270 to 1.280)
+  1 over 2, run: 1.159 (1.154 to 1.163)
+=== exit 0
