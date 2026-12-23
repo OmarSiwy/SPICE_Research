@@ -33,7 +33,7 @@ Not on the list because nobody can rent it for us today: any AMD card. Our code 
 | Question | Until he answers |
 |---|---|
 | Match ngspice's accuracy at full speed, or spend some speed on being clearly more accurate? A tenth of the worst error costs 1.6 to 3.4 times the iterations on most small circuits | Match |
-| Which point of a time step is saved when steps are taken one at a time: ngspice's, or the better solved one? The better one removes Newton's error but the worst error stays, and on four small cases it grows by 3 to 9%, since ngspice's leftover happened to cancel part of the steps' own | ngspice's |
+| **Asked on 23 Dec.** May transients of 500 transistors and more skip resting transistors by default? It needs the better solved point of each step to be saved, not ngspice's. Ten circuits of about 1,000 transistors: 7.9x ngspice instead of 5.5x on one core, 6.4x instead of 3.9x on two. Worst error against the truth 0.97 to 1.01 of ngspice's; point by point the two can lie up to 31 mV apart on a steep edge. `published=linearised` gives ngspice's point and no skipping | Off: ngspice's point |
 | May a CPU and a card differ in the last digits, both inside the accuracy limit? | Yes. On one machine every thread count gives the same bits |
 | Stop Newton slightly early (1.1 to 1.4x less work)? It missed its line and reads close to an active patent | Off |
 | Hold one factor for a whole time step (2.4x, modelled)? The matrix method gives the same without changing Newton | Off |
