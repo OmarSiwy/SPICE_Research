@@ -3675,7 +3675,8 @@ step, which misses the ramps (200 on `tran_chain`).
 
 **FC2. The high end is what runs did, and it is not a bound.**
 A step may shrink 1e11 times, so no count is safe. Without a log the
-assumption is 3 times the least and 4 iterations a step; from ten logged
+assumption is twice the least and 3.5 iterations a step (the comparison ran at
+1.00 to 1.30 and 2.06 to 2.77, all at one print step); from ten logged
 runs on it is their extreme and a fifth more.
 
 **FC3. Every price is a timed stage of a whole run.**
@@ -3719,6 +3720,26 @@ picked unless the caller pins it.
 price the answer says "At least", the low end alone, and names the stage first.
 Alternative: the sum with a note under it, as first built: it read "About
 463 us" for a transient whose evaluation nobody had priced.
+
+**FC12. The range is where runs landed, not a product of worst cases.**
+First built, the range took the most steps times the most iterations times
+the slowest pace seen, which never come together: 18 times from low to high
+with 28 runs logged, on a dry run. Now each logged run gives one number, its
+time over the middle the same habits would have told it, and the range is
+from the least to the most of them. Of n runs in any order the next falls outside
+2 times in n + 1, so from 19 runs the extremes hold it 9 times in 10; a
+shorter record is widened a fifth, and never under the measured band. It
+assumes the next circuit is like the logged ones; nothing can promise that.
+Without a record of this machine the product of worst cases stands.
+
+**FC13. A stage is priced for the work the plan makes, not for the circuit's worst.**
+The first timed acceptance told circuits with thick or torn factors about
+twice too long, and those few set the width for every other transient. Three faults: the
+minimum-degree factor was priced where the plan orders by nested dissection;
+the torn solver was charged a whole factor, 25 times what it took on
+`mesh_600`, and none of its Krylov steps; a wire's node was charged step
+control and convergence as a device's node, 4 times too much on
+`tran_post_2k`. The calibration now runs the chain with wires too.
 
 ## A session's memory between its runs (the plan's step 2)
 

@@ -8,8 +8,8 @@
 //! Contents:
 //! - `pub const history`: the log of runs, and the habits and pace read from it.
 //! - rounds (`rounds.zig`): `Range`, `Kind`, `Span`, `Extent`, `Habits`, `Rounds`, `leastSteps`, `least`, `inWindow`
-//! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `RatioRow`, `Evaluation`, `Count`,
-//!   `Basis`, `Price`, `run_regions`, `countOf`, `sizeOf`
+//! - the machine's stage rows (`stages.zig`): `Stages`, `Row`, `Wire`, `RatioRow`, `Evaluation`, `Count`,
+//!   `Basis`, `Price`, `run_regions`, `countOf`, `sizeOf`, `wiresOf`
 //! - the forecast (`forecast.zig`): `Asked`, `Term`, `Forecast`, `RegionSet`, `of`, `cardMeasured`
 
 const rounds = @import("rounds.zig");
@@ -31,6 +31,7 @@ pub const inWindow = rounds.inWindow;
 
 pub const Stages = stages.Stages;
 pub const Row = stages.Row;
+pub const Wire = stages.Wire;
 pub const RatioRow = stages.RatioRow;
 pub const Evaluation = stages.Evaluation;
 pub const Count = stages.Count;
@@ -39,6 +40,7 @@ pub const Price = stages.Price;
 pub const run_regions = stages.run_regions;
 pub const countOf = stages.countOf;
 pub const sizeOf = stages.sizeOf;
+pub const wiresOf = stages.wiresOf;
 
 pub const Asked = forecast.Asked;
 pub const Term = forecast.Term;

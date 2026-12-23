@@ -86,7 +86,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
     try writer.print("\nMethod {t}, {t},\n  {t}, vectors of {d}\n", .{ placed.what.integrator, placed.what.linear, placed.where.ordering, placed.where.lane_width.lanes() });
     if (best.published) |point| try writer.print("Publishes {s}\n  (published={t}, a setting of yours)\n", .{ if (point == .linearised) "ngspice's point of each step" else "each step's updated point", point });
     if (placed.where.window > 1) try writer.print("{d} time steps solved at once\n", .{placed.where.window});
-    try writer.print("Memory about {d} MB\n", .{@max(1, answer.bytes >> 20)});
+    try writer.print("Memory at least {d} MB\n", .{@max(1, answer.bytes >> 20)});
     try writer.writeAll("Change it with threads=1, evaluate=cpu,\n  linear=sparse_lu, lane_width=w4 and others\n");
 }
 
@@ -134,7 +134,10 @@ fn reasonOf(answer: *const Answer, best: *const Option) []const u8 {
     if (best.standing != .runs) return best.standing.text();
     var running: usize = 0;
     for (answer.options) |option| running += @intFromBool(option.standing == .runs);
-    return if (running > 1) "the quicker of the ways it can run here" else "the one way it can run here";
+    if (running == 1) return "the one way it can run here";
+    // The second is quicker by less than another thread must earn (`ask.better`).
+    if (answer.options[1].seconds.middle < best.seconds.middle) return "as quick as on more threads, near enough";
+    return "the quicker of the ways it can run here";
 }
 
 /// What the prices rest on, and what a missing calibration costs.
@@ -142,7 +145,7 @@ fn printBasis(best: *const Option, known: Known, writer: *std.Io.Writer) std.Io.
     const basis = best.basis();
     const paced = if (best.queries[0].forecast) |one| one.pace else null;
     try writer.print("  prices {s}\n", .{basis.text()});
-    if (paced) |pace| try writer.print("  corrected by {d} runs here\n", .{pace.runs});
+    if (paced) |pace| try writer.print("  and by where {d} runs landed here\n", .{pace.runs});
     if (!known.measuredHere()) {
         try writer.print("  NOT CALIBRATED: each price may be off {d:.0}x,\n  not {d:.1}x. Calibrate this machine first.\n", .{ forecast.Basis.borrowed.band(), forecast.Basis.measured.band() });
     }

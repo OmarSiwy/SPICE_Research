@@ -7,6 +7,8 @@
 //! Contents:
 //! - `pub const Taken = struct`: the rounds of one query.
 //! - `pub fn roundsOf(extent: forecast.Extent, circuit: *const Circuit, ledger: *const probe.Ledger, row: core.QueryId, steps: registry.analysis.Steps, iterations: u64) Taken`
+//! - `pub const StageTaken = struct`: one stage of a run beside its forecast.
+//! - `pub fn stagesOf(told: *const forecast.Forecast, took: Taken, ledger: *const probe.Ledger, row: core.QueryId) [forecast.run_regions.len]StageTaken`
 //! - `pub fn setUp(ledger: *const probe.Ledger, rows: u32) ?f64`
 
 const std = @import("std");
@@ -20,6 +22,10 @@ const Circuit = core.circuit.Circuit;
 /// The rounds of one query, as `forecast.Rounds` counts them.
 pub const Taken = struct { steps: u64, iterations: u64 };
 
+/// One stage of a run beside its forecast: the seconds its price gives the
+/// rounds the run took, and the seconds the ledger holds, over every worker.
+pub const StageTaken = struct { stage: probe.Region, priced_seconds: f64, taken_seconds: f64 };
+
 /// The rounds query `row` of a run took: `steps` and `iterations` are its
 /// report's. An iteration of an operating point or a sweep is one
 /// evaluation of every device, wherever the ledger counted them.
@@ -32,6 +38,18 @@ pub fn roundsOf(extent: forecast.Extent, circuit: *const Circuit, ledger: *const
     const evaluated = ledger.totals(row, .evaluate).items;
     const passes = if (devices > 0 and evaluated > 0) @divCeil(evaluated, devices) else iterations;
     return .{ .steps = least, .iterations = @max(1, passes) };
+}
+
+/// Every stage of query `row` that `told` prices, beside what it took: where
+/// a price is wrong shows here, whatever the rounds were. Zeros taken without a probe.
+pub fn stagesOf(told: *const forecast.Forecast, took: Taken, ledger: *const probe.Ledger, row: core.QueryId) [forecast.run_regions.len]StageTaken {
+    var stages: [forecast.run_regions.len]StageTaken = undefined;
+    for (&stages, told.pricedStages(took.steps, took.iterations), told.terms) |*stage, priced, term| stage.* = .{
+        .stage = term.region,
+        .priced_seconds = priced,
+        .taken_seconds = @as(f64, @floatFromInt(ledger.totals(row, term.region).nanoseconds)) * 1e-9,
+    };
+    return stages;
 }
 
 /// The seconds a run of `rows` rows spent planning and on its symbolic step; null without a probe.

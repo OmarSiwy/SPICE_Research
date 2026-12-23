@@ -15,6 +15,7 @@
 //!     - `pub fn basis(forecast: *const Forecast) Basis`
 //!     - `pub fn unpriced(forecast: *const Forecast) RegionSet`
 //!     - `pub fn pricedAt(forecast: *const Forecast, steps: u64, iterations: u64) f64`
+//!     - `pub fn pricedStages(forecast: *const Forecast, steps: u64, iterations: u64) [stages_file.run_regions.len]f64`
 //! - `pub const RegionSet`: a set of stages.
 //! - `pub fn of(asked: Asked) Forecast`
 //! - `pub fn cardMeasured(card: *const Card, features: *const Features) bool`
@@ -50,7 +51,7 @@ pub const Asked = struct {
     /// Whether the rows were measured on the machine that will run it.
     rows_here: bool,
     habits: rounds_file.Habits,
-    /// What runs here took over their price; null when too few are recorded.
+    /// Where runs here landed around their middle; null when too few are recorded.
     pace: ?Pace = null,
 };
 
@@ -80,7 +81,7 @@ pub const Forecast = struct {
     terms: [stages_file.run_regions.len]Term,
     /// What its rounds rest on.
     habits: rounds_file.Habits,
-    /// The factor the log's runs put on the priced time; null without them.
+    /// Where the log's runs landed around their middle; null without them.
     pace: ?Pace,
 
     /// What the time rests on: the weakest basis among the stages that
@@ -109,18 +110,23 @@ pub const Forecast = struct {
     /// The seconds these prices give `steps` and `iterations`, without the
     /// pace: what a finished run's record holds its time against.
     pub fn pricedAt(forecast: *const Forecast, steps: u64, iterations: u64) f64 {
-        const taken: Rounds = .{ .steps = .exactly(@floatFromInt(steps)), .iterations = .exactly(@floatFromInt(iterations)) };
         var sum: f64 = 0;
-        for (forecast.terms) |term| if (term.price) |known| {
-            sum += countIn(taken, term.count).middle * known.nanoseconds * 1e-9;
-        };
+        for (forecast.pricedStages(steps, iterations)) |seconds| sum += seconds;
         return sum;
+    }
+
+    /// `pricedAt` stage by stage, in the order of `terms`; 0 for one without a price.
+    pub fn pricedStages(forecast: *const Forecast, steps: u64, iterations: u64) [stages_file.run_regions.len]f64 {
+        const taken: Rounds = .{ .steps = .exactly(@floatFromInt(steps)), .iterations = .exactly(@floatFromInt(iterations)) };
+        var seconds: [stages_file.run_regions.len]f64 = undefined;
+        for (forecast.terms, &seconds) |term, *each| each.* = if (term.price) |known| countIn(taken, term.count).middle * known.nanoseconds * 1e-9 else 0;
+        return seconds;
     }
 };
 
-/// Forecasts one query. The range is the product of two: the rounds, and
-/// the price of a round, each stage's from its rows within its basis's
-/// band, or, where runs here have shown a pace, that pace's own range.
+/// Forecasts one query. Where runs here have shown a pace, the range is
+/// where they landed around the middle; without one it is the product of
+/// two worst cases, the rounds and each stage's price within its basis's band.
 /// Asserts at least one thread, and a window over one step on a transient only.
 pub fn of(asked: Asked) Forecast {
     assert(asked.threads >= 1);
@@ -133,9 +139,9 @@ pub fn of(asked: Asked) Forecast {
         term.* = .{ .region = region, .count = count, .rounds = countIn(taken, count), .price = priceOf(asked, region) };
         const known = term.price orelse continue;
         const band = known.basis.band();
-        const wander: Range = if (asked.pace) |pace| pace.ratio else .{ .low = 1 / band, .middle = 1, .high = band };
-        const each: Range = .exactly(known.nanoseconds * 1e-9);
-        forecast.seconds = forecast.seconds.plus(term.rounds.times(each).times(wander));
+        const each = known.nanoseconds * 1e-9;
+        const rounds = if (asked.pace != null) Range.exactly(term.rounds.middle) else term.rounds;
+        forecast.seconds = forecast.seconds.plus(rounds.times(if (asked.pace) |pace| pace.ratio.times(.exactly(each)) else .{ .low = each / band, .middle = each, .high = each * band }));
     }
     assert(forecast.seconds.low <= forecast.seconds.high);
     return forecast;
@@ -221,18 +227,42 @@ fn priceOf(asked: Asked, region: Region) ?Price {
     return .{ .nanoseconds = found.nanoseconds, .basis = found.basis.weaker(.borrowed) };
 }
 
-/// A stage of the host from its row, and the factor's pairs beyond the
-/// entries, which the row's thin factors do not show, at the pair price.
+/// A stage of the host from its row, what its wires add, and what the
+/// linear solver the plan names does beyond the row's thin factors: a direct
+/// factor's pairs at the pair price, or, for the torn solver, which factors next
+/// to nothing, the 2g + 4 passes over the factor's entries that its g Krylov
+/// steps cost each solve (the planner's own rule for it).
 fn stageOf(asked: Asked, region: Region) ?Price {
-    const features = asked.features;
-    var found = asked.stages.price(asked.extent, region, asked.threads, stages_file.sizeOf(region, features)) orelse return null;
-    if (region == .factor) {
-        const thick = 1e3 * (plan.cost.hostFactor(&asked.machine.host, features, asked.threads) orelse return null);
-        // Where the pairs bind, the price is the pair's, whatever the entries.
-        if (thick > found.nanoseconds) found.basis = .measured;
-        found.nanoseconds += thick;
-    }
+    const ordered = underOrdering(asked);
+    const features = &ordered;
+    const host = &asked.machine.host;
+    const wires = stages_file.wiresOf(region, features);
+    const each_wire = asked.stages.wire(asked.extent, region, asked.threads);
+    // Wires nobody timed are priced as nodes with a device, which is too much.
+    const size = stages_file.sizeOf(region, features) + if (each_wire == null) wires else 0;
+    var found = asked.stages.price(asked.extent, region, asked.threads, size) orelse return null;
+    if (each_wire) |nanoseconds| found.nanoseconds += nanoseconds * @as(f64, @floatFromInt(wires));
+    const torn = asked.plan.what.linear == .torn_krylov;
+    const beyond = switch (region) {
+        .factor => if (torn) return found else 1e3 * (plan.cost.hostFactor(host, features, asked.threads) orelse return null),
+        .solve => if (!torn) return found else krylov: {
+            const steps = features.krylov_iterations orelse return null;
+            const pass = 1e3 * (plan.cost.hostSolve(host, features) orelse return null);
+            break :krylov pass * @as(f64, @floatFromInt(2 * steps + 4));
+        },
+        else => return found,
+    };
+    // Where the pairs bind, the price is the pair's, whatever the entries.
+    if (beyond > found.nanoseconds) found.basis = .measured;
+    found.nanoseconds += beyond;
     return found;
+}
+
+/// The features with the factor the plan's ordering gives: the counts beside
+/// them are minimum degree's.
+fn underOrdering(asked: Asked) Features {
+    if (asked.plan.where.ordering == .nested_dissection) if (asked.features.dissected) |factor| return asked.features.withFactor(factor);
+    return asked.features.*;
 }
 
 /// The device evaluation: on the host the bare pass of the machine file
@@ -323,6 +353,42 @@ test "a forecast is rounds times prices, and names what it could not price" {
     try testing.expect(!told.unpriced().contains(.factor));
     // A run of 110 steps and 230 iterations is 340 x 25 + 230 x 6 + 110 x 4 = 10,320 us.
     try testing.expectApproxEqRel(@as(f64, 10_320e-6), told.pricedAt(110, 230), 1e-9);
+}
+
+test "the factor priced is the one the plan's ordering and solver make" {
+    // Oracle: hand arithmetic. The fixture's factor is 3 us of entries and 1,000 pairs, 4 us; under
+    // nested dissection it has 300 entries and 400 pairs, 3.4 us. The torn solver factors no pairs, 3 us, and its
+    // solve of 2 us makes 2 x 5 + 4 = 14 passes over 300 entries at 1 ns more, 6.2 us.
+    var features = features_fixture;
+    features.dissected = .{ .nonzeros = 300, .pairs = 400, .depth = 5, .widest_front = 4, .wide_front_share = 0 };
+    features.krylov_iterations = 5;
+    var placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.features = &features;
+    try testing.expectApproxEqRel(@as(f64, 4_000), priceOf(asked, .factor).?.nanoseconds, 1e-12);
+    placed.where.ordering = .nested_dissection;
+    try testing.expectApproxEqRel(@as(f64, 3_400), priceOf(asked, .factor).?.nanoseconds, 1e-12);
+    placed.where.ordering = .minimum_degree;
+    placed.what.linear = .torn_krylov;
+    try testing.expectApproxEqRel(@as(f64, 3_000), priceOf(asked, .factor).?.nanoseconds, 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 6_200), priceOf(asked, .solve).?.nanoseconds, 1e-12);
+}
+
+test "a wire's node costs what one was timed at, not what a device's node does" {
+    // Oracle: hand arithmetic. 100 devices on 600 unknowns: 100 nodes at the row's 4 us, and 500
+    // wires at 2 ns, 5 us. With no wire timed, 600 nodes at the row's rate, 24 us from 100.
+    var features = features_fixture;
+    features.unknowns = 600;
+    var stages = stages_fixture;
+    const step_row = [_]stages_file.Row{.{ .kind = .tran, .region = .step_control, .threads = 1, .rows = &.{timeRow(100, 4)} }};
+    stages.rows = &step_row;
+    const placed = try plan.place(&machine_fixture, &features_fixture, .{}, .{});
+    var asked = askedOf(&placed);
+    asked.features = &features;
+    asked.stages = &stages;
+    try testing.expectApproxEqRel(@as(f64, 24_000), priceOf(asked, .step_control).?.nanoseconds, 1e-12);
+    stages.wires = &.{.{ .kind = .tran, .region = .step_control, .threads = 1, .nanoseconds = 2 }};
+    try testing.expectApproxEqRel(@as(f64, 5_000), priceOf(asked, .step_control).?.nanoseconds, 1e-12);
 }
 
 test "borrowed rows say so and widen the range; a pace replaces the band" {

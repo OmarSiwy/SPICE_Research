@@ -197,7 +197,7 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     if (what == .estimate or !arguments.json) try (if (arguments.json) advise.printJson(&answer, known, writer) else advise.print(&answer, known, writer));
     if (what == .estimate) return;
     const pick = answer.pick() orelse return error.Refused;
-    try writer.writeAll("\nRunning.\n");
+    if (!arguments.json) try writer.writeAll("\nRunning.\n");
     try writer.flush();
 
     session.overrides = pick.pins;
@@ -209,13 +209,30 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     const started: std.Io.Timestamp = .now(io, .awake);
     const report = try run.run(gpa, arena, io, &pool, &ledger, session);
     const seconds = since(io, started);
-    const inside = pick.seconds.holds(seconds);
-    try writer.print("Took {f}: {s} the range,\n  {d:.2} of the middle. Status: {t}\n", .{ advise.Duration{ .seconds = seconds }, if (inside) "inside" else "OUTSIDE", seconds / pick.seconds.middle, report.statuses[0] });
     if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |record| {
         var line: std.Io.Writer.Allocating = .init(arena);
         try forecast.history.write(record, &line.writer);
         try append(io, store, log_name, line.written());
     }
+    if (arguments.json) return runJson(pick, session, &report, &ledger, seconds, writer);
+    const inside = pick.seconds.holds(seconds);
+    try writer.print("Took {f}: {s} the range,\n  {d:.2} of the middle. Status: {t}\n", .{ advise.Duration{ .seconds = seconds }, if (inside) "inside" else "OUTSIDE", seconds / pick.seconds.middle, report.statuses[0] });
+}
+
+/// What a run took beside what it was told, stage by stage, as JSON.
+fn runJson(pick: *const advise.Option, session: run.Session, report: *const run.Report, ledger: *const probe.Ledger, seconds: f64, writer: *std.Io.Writer) !void {
+    const told = &pick.queries[0];
+    const one = &(told.forecast orelse return error.Refused);
+    const took = advise.roundsOf(told.extent.?, session.circuit, ledger, .from(0), report.steps[0], report.iterations[0]);
+    try std.json.Stringify.value(.{
+        .status = report.statuses[0],
+        .told_seconds = pick.seconds,
+        .taken_seconds = seconds,
+        .threads = pick.threads,
+        .rounds = took,
+        .stages = advise.stagesOf(one, took, ledger, .from(0)),
+    }, .{ .whitespace = .indent_2 }, writer);
+    try writer.writeByte('\n');
 }
 
 /// The stored file `name`, or null when there is none yet.

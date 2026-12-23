@@ -15,15 +15,18 @@
 //!     - `pub fn weaker(a: Basis, b: Basis) Basis`
 //! - `pub const Price = struct`: a price and its basis.
 //! - `pub const Row = struct`: one stage of one analysis on one thread count, by size.
+//! - `pub const Wire = struct`: what an unknown without a device adds to a stage.
 //! - `pub const RatioRow`, `pub const Evaluation = struct`: a run's evaluation over the bare pass.
 //! - `pub const Stages = struct`: every row of one machine.
 //!     - `pub fn flawed(stages: Stages) bool`
 //!     - `pub fn measuredAt(stages: Stages, kind: Kind, threads: u32) bool`
 //!     - `pub fn price(stages: Stages, kind: Kind, region: Region, threads: u32, size: u64) ?Price`
+//!     - `pub fn wire(stages: Stages, kind: Kind, region: Region, threads: u32) ?f64`
 //!     - `pub fn evaluationRatio(stages: Stages, kind: Kind, threads: u32, instances: u64) ?f64`
 //! - `pub const run_regions`: the stages a forecast prices, in the order they are shown.
 //! - `pub fn countOf(kind: Kind, region: Region) Count`
 //! - `pub fn sizeOf(region: Region, features: *const plan.Features) u64`
+//! - `pub fn wiresOf(region: Region, features: *const plan.Features) u64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -93,6 +96,10 @@ pub const Price = struct { nanoseconds: f64, basis: Basis };
 /// size (`sizeOf`), sorted by size, strictly ascending.
 pub const Row = struct { kind: Kind, region: Region, threads: u32, rows: []const TimeRow };
 
+/// Nanoseconds a round of a stage gains with each unknown no device
+/// touches: a wire's node takes no limiting test and holds no device's charge.
+pub const Wire = struct { kind: Kind, region: Region, threads: u32, nanoseconds: f64 };
+
 /// The evaluation inside a run of `size` instances over the bare pass of
 /// the machine file on one thread.
 pub const RatioRow = struct { size: u64, ratio: f64, sample: ?Sample = null };
@@ -103,6 +110,7 @@ pub const Evaluation = struct { kind: Kind, threads: u32, rows: []const RatioRow
 /// Every row of one machine.
 pub const Stages = struct {
     rows: []const Row = &.{},
+    wires: []const Wire = &.{},
     evaluations: []const Evaluation = &.{},
 
     /// Whether some list is empty, unsorted, or holds a time that is negative, or a ratio or a size that is not positive.
@@ -114,6 +122,7 @@ pub const Stages = struct {
                 if (index > 0 and row.rows[index - 1].size >= time.size) return true;
             }
         }
+        for (stages.wires) |each| if (!(std.math.isFinite(each.nanoseconds) and each.nanoseconds >= 0)) return true;
         for (stages.evaluations) |evaluation| {
             if (evaluation.rows.len == 0 or evaluation.threads == 0) return true;
             for (evaluation.rows, 0..) |row, index| {
@@ -146,6 +155,12 @@ pub const Stages = struct {
         }
         const microseconds = plan.cost.interpolate(rows, @max(size, rows[0].size)).?;
         return .{ .nanoseconds = microseconds * 1e3, .basis = .measured };
+    }
+
+    /// What each unknown without a device adds to a round of `region`; null where nobody measured it.
+    pub fn wire(stages: Stages, kind: Kind, region: Region, threads: u32) ?f64 {
+        for (stages.wires) |each| if (each.kind == kind and each.region == region and each.threads == threads) return each.nanoseconds;
+        return null;
     }
 
     /// A run's evaluation over the bare pass, at `instances` devices: on
@@ -195,14 +210,11 @@ pub fn countOf(kind: Kind, region: Region) Count {
 
 /// The count of `features` that `region`'s time grows with: devices for the
 /// evaluation, staged outputs for the assembly, the factor's entries for
-/// the factor and the solve, matrix entries for the linear stamps, unknowns for the rest.
+/// the factor and the solve, matrix entries for the linear stamps, and for
+/// the rest the unknowns, at most one a device: the others are `wiresOf`'s.
 pub fn sizeOf(region: Region, features: *const plan.Features) u64 {
     return switch (region) {
-        .evaluate => instances: {
-            var sum: u64 = 0;
-            for (features.models) |model| sum += model.instances;
-            break :instances sum;
-        },
+        .evaluate => instancesOf(features),
         .assemble => staged: {
             var sum: u64 = features.jacobian_nonzeros;
             for (features.models) |model| sum += @as(u64, model.instances) * model.outputs;
@@ -210,11 +222,26 @@ pub fn sizeOf(region: Region, features: *const plan.Features) u64 {
         },
         .factor, .solve => features.factor_nonzeros,
         .stamp_linear => features.jacobian_nonzeros,
-        else => features.unknowns,
+        else => @min(features.unknowns, instancesOf(features)),
+    };
+}
+
+/// The unknowns past `sizeOf` that `region` still walks: wires' nodes, for a
+/// stage that goes by unknowns; 0 for one that goes by another count.
+pub fn wiresOf(region: Region, features: *const plan.Features) u64 {
+    return switch (region) {
+        .evaluate, .assemble, .factor, .solve, .stamp_linear => 0,
+        else => features.unknowns - sizeOf(region, features),
     };
 }
 
 // ---- private ----
+
+fn instancesOf(features: *const plan.Features) u64 {
+    var sum: u64 = 0;
+    for (features.models) |model| sum += model.instances;
+    return sum;
+}
 
 fn positive(value: f64) bool {
     return std.math.isFinite(value) and value > 0;

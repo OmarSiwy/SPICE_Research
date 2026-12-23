@@ -131,7 +131,8 @@ pub const Answer = struct {
     refusal: ?run.Refusal,
     /// Seconds the planning and the symbolic step took just now; a run repeats them.
     setup_seconds: f64,
-    /// Bytes a run holds at its middle count of points: matrices, planes and results.
+    /// The fewest bytes a run holds at its middle count of points: its
+    /// matrices, planes and results, counted and not measured.
     bytes: u64,
     /// Whether some query is of an analysis no forecast covers, and so not in any time.
     uncovered: bool,
@@ -178,7 +179,10 @@ const Situation = struct {
         const machine = &known.calibration.machine;
         const here = known.measuredHere();
         const queries = try arena.alloc(Told, situation.preview.rows.len);
-        var seconds: Range = .exactly(situation.setup_seconds);
+        // The set-up was timed once, and a run repeats it: it wanders as any measured price does.
+        const band = Basis.measured.band();
+        const setup = situation.setup_seconds;
+        var seconds: Range = .{ .low = setup / band, .middle = setup, .high = setup * band };
         var backend: exec.Backend = .cpu;
         var standing: Standing = .runs;
         var point: ?Published = null;
@@ -203,6 +207,7 @@ const Situation = struct {
             if (where.window > 1 and situation.session.overrides.window == null) standing = .not_measured;
             const kind = extent orelse continue;
             const circuit = extents.fingerprint(situation.session.circuit, kind);
+            const habits = forecast.history.habits(known.log, kind, circuit);
             told.forecast = forecast.of(.{
                 .extent = kind,
                 .plan = &told.plan,
@@ -212,8 +217,8 @@ const Situation = struct {
                 .machine = machine,
                 .stages = &known.calibration.stages,
                 .rows_here = here,
-                .habits = forecast.history.habits(known.log, kind, circuit),
-                .pace = forecast.history.pace(known.log, kind, known.hardware.hash()),
+                .habits = habits,
+                .pace = forecast.history.pace(known.log, kind, known.hardware.hash(), habits),
             });
             seconds = seconds.plus(told.forecast.?.seconds);
         }
@@ -245,7 +250,8 @@ pub fn ask(gpa: Allocator, arena: Allocator, io: std.Io, session: run.Session, k
     for (preview.rows, wanted) |row, *extent| extent.* = try extents.extentOf(gpa, arena, session, row.query);
     const situation: Situation = .{ .session = asked, .known = known, .preview = &preview, .extents = wanted, .setup_seconds = setup_seconds };
     var options: std.ArrayList(Option) = .empty;
-    const cores = if (machine.host.cores) |count| count.value else 1;
+    // A borrowed calibration may be of a larger machine.
+    const cores = @min(if (machine.host.cores) |count| count.value else 1, known.hardware.cores);
     if (session.overrides.threads) |pin| {
         if (try situation.option(arena, asked.overrides, pin)) |made| try options.append(arena, made);
     } else for ([_]u32{ 1, cores }, 0..) |threads, index| {
@@ -298,6 +304,7 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
     if (session.queries.len != 1 or report.statuses[0] != .complete) return null;
     var priced: f64 = 0;
     var main: taken_file.Taken = undefined;
+    var start: u64 = 0;
     for (option.queries, 0..) |*told, row| {
         const extent = told.extent orelse return null;
         if (told.plan.where.window > 1) return null;
@@ -306,6 +313,7 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
         const iterations: u64 = if (row == 0) report.iterations[0] else @intFromFloat(one.rounds.iterations.middle);
         const took = taken_file.roundsOf(extent, session.circuit, ledger, .from(row), if (row == 0) report.steps[0] else .{}, iterations);
         if (row == 0) main = took;
+        if (row > 0 and extent == .op and probe.enabled) start = took.iterations;
         priced += one.pricedAt(took.steps, took.iterations);
     }
     if (!(priced > 0)) return null;
@@ -322,6 +330,7 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
         .least = forecast.least(extent),
         .steps = main.steps,
         .iterations = main.iterations,
+        .start_iterations = start,
         .priced_seconds = priced,
         // The set-up a preview timed may exceed the run's own; a run simulates at least a little.
         .simulated_seconds = @max(seconds - setup, seconds / 20),
@@ -332,11 +341,15 @@ pub fn record(answer: *const Answer, option: *const Option, session: run.Session
 
 // ---- private ----
 
-/// Options that run before those that do not, then the quicker by its middle; a tie keeps fewer threads.
+/// Options that run before those that do not, then the quicker by its middle.
 fn better(_: void, a: Option, b: Option) bool {
     if (a.standing != b.standing) return @backingInt(a.standing) < @backingInt(b.standing);
-    if (a.seconds.middle != b.seconds.middle) return a.seconds.middle < b.seconds.middle;
-    return a.threads < b.threads;
+    return a.seconds.middle * priceOfThreads(a) < b.seconds.middle * priceOfThreads(b);
+}
+
+/// A second thread must earn its core: more than one costs a twentieth.
+fn priceOfThreads(option: Option) f64 {
+    return if (option.threads > 1) 1.05 else 1;
 }
 
 /// The bytes a run of `option` holds, in doubles: per query two copies of its factor
