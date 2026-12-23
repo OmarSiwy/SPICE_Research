@@ -266,6 +266,7 @@ struct HeldLinear {
     // at a length whose last solve took `many` directions. A length where such a factor, its making included, cost no less a solve
     // than the device-free one keeps the latter. All of it is decided from counts, at a meeting.
     double whole = 0;                       // 0: never
+    bool by_rows = true, by_pace = true, whole_alone = false;       // leave-outs: the comparison ahead; the slow solve; the team
     int renew = 25, many = 12;
     struct Whole { double a = 0, spent = 0; int solves = 0; bool tired = true; Sliced sliced; };
     std::vector<Whole> wholes;
@@ -397,10 +398,18 @@ struct HeldLinear {
             now_a = a; whole_on = at_length = -1; build = false;
             for (size_t k = 0; k < seen.size(); k++) if (std::fabs(std::log(a / seen[k].a)) <= std::log(same_a)) at_length = k;
             if (at_length < 0) { at_length = seen.size(); seen.push_back({a, 0, {}}); }
+            if (!by_rows) {
+                ask = false;
+                if (shelf.empty() || seen[at_length].never) return;
+                for (size_t k = 0; k < wholes.size(); k++) if (std::fabs(std::log2(a / wholes[k].a)) <= .5) whole_on = k;
+                if (whole_on >= 0) { build = wholes[whole_on].tired; on = 0; leaning = -1; }
+                return;
+            }
             ask = !shelf.empty() && seen[at_length].last >= many && !seen[at_length].never;
             fill_free = ask && seen[at_length].free.empty();
             if (fill_free) seen[at_length].free.assign(rows.column.size(), 0);
         });
+        if (!by_rows && build) make_whole(values, t);
         if (!ask) return;
         const unsigned long long from = __rdtsc();
         if (fill_free) { device_free(seen[at_length].a, seen[at_length].free, t); team.wait(t); }
@@ -437,10 +446,11 @@ struct HeldLinear {
             full.begin(parts);
         });
         Sliced& s = wholes[whole_on].sliced;
-        walk(t, true, [&](int i) {
+        const auto one = [&](int i) {
             for (int v : shares.set[i].nodes) full.make(parts, rows, mirror, values, cut, v);
             if (full.piece[shares.set[i].nodes.back()].good) full.slices(parts, shares.set[i], i, s);
-        });
+        };
+        if (whole_alone) team.alone(t, 0, [&] { for (size_t i = 0; i < shares.set.size(); i++) one(i); }); else walk(t, true, one);
         team.alone(t, 0, [&] {
             if (full.piece.back().good) { Whole& w = wholes[whole_on]; w.a = now_a; w.spent = renew; w.solves = 0; w.tired = false; whole_factors++; }
             else { wholes.erase(wholes.begin() + whole_on); whole_on = -1; }
@@ -484,8 +494,10 @@ struct HeldLinear {
 
     void sweep(const Sliced& f, float* z, int t) {
         const float *r = rf.data(), *back = inverse_scale.data(), *by = f.inverse.data();
-        walk(t, true, [&](int s) { for (const Span& w : shares.set[s].rows) for (int i = w.from; i < w.to; i++) z[i] = r[i] * back[i]; f.down[s].run(z); });
-        walk(t, false, [&](int s) { for (const Span& w : shares.set[s].rows) for (int i = w.from; i < w.to; i++) z[i] *= by[i]; f.up[s].run(z); });
+        const auto down = [&](int s) { for (const Span& w : shares.set[s].rows) for (int i = w.from; i < w.to; i++) z[i] = r[i] * back[i]; f.down[s].run(z); };
+        const auto up = [&](int s) { for (const Span& w : shares.set[s].rows) for (int i = w.from; i < w.to; i++) z[i] *= by[i]; f.up[s].run(z); };
+        if (whole_alone && whole_on >= 0) { team.wait(t); team.alone(t, 0, [&] { const int m = shares.set.size(); for (int s = 0; s < m; s++) down(s); for (int s = m; s-- > 0;) up(s); }); }
+        else { walk(t, true, down); walk(t, false, up); }
     }
 
     void combine(int k) {
@@ -571,8 +583,8 @@ struct HeldLinear {
                     shrunk[k] = float(std::min(worst, 1e38));
                     const bool slow = k >= 12 && shrunk[k] > .5f * shrunk[k - 6];        // rounding is what is left, or the factor does not fit
                     if (largest >= 1e300 || worst > 1e30 || k + 1 == most) state = bad_end;
-                    else if (whole > 0 && !gave_up && (slow || k == renew)) state = renewing;
-                    else if (slow) state = bad_end;
+                    else if (whole > 0 && !gave_up && ((slow && by_pace) || k == renew)) state = renewing;
+                    else if (slow && (by_pace || k > renew || gave_up || whole <= 0)) state = bad_end;
                 }
                 room(k + 1);
             });

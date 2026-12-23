@@ -1,14 +1,16 @@
 #!/bin/bash
-# On a runner: what the plain decks pay. a-timed at <hash>, then the present one without the factor of the matrix itself,
-# with its call but no comparison of rows, and as it is.
-#   tree_sides.sh <hash> <pairs> <case>,...
+# On a runner: a-timed at <hash> first, then the present one once for each line of settings, back to back; the counts of each before.
+#   tree_sides.sh <hash> <pairs> <case>[@f|^f],... "<cores>" "<settings>" ["<settings>" ...]
 set -e
 here=$(cd "$(dirname "$0")" && pwd); export MATRIX_DATA=/home/claude/work/testbed-data TESTBED_DATA=/home/claude/work/testbed-data IDEA=a-timed
-bash "$here/../combined/prepare.sh" layouts in_use "before=$1"
+before=$1 pairs=$2 list=$3 all=$4; shift 4
+bash "$here/../combined/prepare.sh" layouts in_use "before=$before"
 make -s -j4 -C "$here/../../testbed" BUILD=$MATRIX_DATA/testbed-build
+(cd "$here" && python3 -c 'import sys, long_steps; [long_steps.deck(c) for c in sys.argv[1].split(",") if not c.endswith("_use")]' "$list")
 now=$MATRIX_DATA/testbed-build/testbed
-for case in ${3//,/ }; do taskset -c 0 $now tran "$case" data=$MATRIX_DATA ideas=a-timed factor=held | python3 -c 'import json, sys; r = json.load(sys.stdin); print(sys.argv[1], r["counts"]["iterations"], "solves,", {k: v for k, v in r["notes"].items() if "asked" in k or "whole" in k})' "$case"; done
-for cores in 1 2; do
+for case in ${list//,/ }; do for set in "$@"; do $now tran "$case" data=$MATRIX_DATA ideas=a-timed factor=held $set | python3 -c 'import json, sys; r = json.load(sys.stdin); c = r["counts"]; print(sys.argv[1], "|", sys.argv[2], "|", c["steps"], c["rejected"], c["iterations"], c["solves"], {k: v for k, v in r["notes"].items() if k in ("asked", "asked_gticks", "whole_factors", "whole_solves", "whole_gticks", "renewed", "dropped")})' "$case" "$set"; done; done
+for cores in $all; do
   echo "== $cores core(s)"
-  CORES=$([ $cores = 1 ] && echo 0 || echo 0,2) python3 "$here/pairs.py" "$2" "$3" "/tmp/before/build/testbed factor=held threads=$cores" "$now factor=held threads=$cores whole_matrix=0" "$now factor=held threads=$cores many=1000" "$now factor=held threads=$cores"
+  sides=("/tmp/before/build/testbed threads=$cores"); for set in "$@"; do sides+=("$now threads=$cores $set"); done
+  CORES=$([ "$cores" = 1 ] && echo 0 || echo 0,2) python3 "$here/pairs.py" "$pairs" "$list" "${sides[@]}"
 done

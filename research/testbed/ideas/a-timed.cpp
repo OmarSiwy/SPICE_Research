@@ -133,6 +133,7 @@ struct Program {
     bool is_thin = false;
     std::string data, exact_kind, wanted;
     Choice choice;
+    int trials = 12;
     // Nodes in the program's order: the unknowns by their place in the elimination, ground (U), the sources (U + 1 + s).
     Ints place, node_at;                        // node -> place and back
     Rows rows;                                  // the matrix in that order
@@ -203,7 +204,7 @@ struct Program {
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
         data = text("data", ".");
         rule.length = r.end;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1); linear.renew = r.option("renew", 25); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1); linear.renew = r.option("renew", 25); linear.by_rows = r.option("rows", 1) != 0; linear.by_pace = r.option("pace", 1) != 0; linear.whole_alone = r.option("whole_alone", 0) != 0; trials = r.option("trials", 12); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
         lay_out(first, a);
@@ -776,7 +777,7 @@ struct Program {
             if (choice.open) {
                 way.band = &choice.band(a);
                 // A thinned factor of the matrix itself serves some eight solves, and the first of them pays for it.
-                if (way.band->tried >= (way.band->whole ? 12 : 3)) way.band->exact = way.band->us > choice.exact_now();
+                if (way.band->tried >= (way.band->whole ? trials : 3)) way.band->exact = way.band->us > choice.exact_now();
                 way.held = !way.band->exact;
             }
             if (way.held && linear.whole <= 0) way.made = !linear.pick(a);
