@@ -87,6 +87,10 @@ module diode(a, c);
     parameter real ctp  = 0.0;                   // 1/K  CJP linear temp coeff (TLEVC=1)
     parameter real tphp = 0.0;                   // V/K  PHP linear temp coeff (TLEVC=1)
 
+    // ---- flicker noise (dionoise.c; off by default) -----------------------
+    parameter real kf   = 0.0    from [0:inf);  //      coefficient
+    parameter real af   = 1.0;                   //      exponent of the current
+
     // ---- temperature (diotemp.c / diosetup.c defaults) --------------------
     // tnom is in degC, like the ngspice TNOM/TREF card (diompar.c).
     parameter real tnom = $simparam("tnom");     // degC .model TNOM / TREF
@@ -321,9 +325,10 @@ module diode(a, c);
 
         // Noise (LRM §4.6.4, dionoise.c): shot noise of the junction current,
         // 2q|Id|, across (DIOposPrimeNode, DIOnegNode) = (ai, c); RS thermal
-        // noise is in the series branch below. Flicker is gated on KF, which
-        // ngspice defaults to 0 and this model does not carry.
+        // noise is in the series branch below. Flicker is KF |Id|^AF / f, of
+        // one device's current; KF is 0 by default, as in ngspice.
         I(ai, c) <+ white_noise(2.0 * 1.6021766208e-19 * abs(ihi), "id");
+        I(ai, c) <+ flicker_noise(kf * pow(max(abs(ihi), 1e-38), af), 1.0, "flicker");
 
         // One junction charge, depletion plus diffusion, in one ddt site:
         // ngspice truncates it as the single state DIOcapCharge (diotrunc.c).

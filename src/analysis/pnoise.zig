@@ -27,6 +27,7 @@
 //! Contents:
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
+//! - `pub const carried_noise: device.Carried`: the kinds of source it folds.
 //! - `pub const Params = struct`: one PNOISE sweep.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
@@ -39,6 +40,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -58,6 +60,10 @@ pub const name = "pnoise";
 /// (bias-dependent noise along the period, the devices'); R8 by
 /// rebuilding `G` and `C` at the orbit's samples.
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .adjoint_solves, .complex_solves, .noise_definitions });
+
+/// White sources alone: a sideband folds a flicker source by its own
+/// frequency, which this sum does not. A run names those it leaves out (NO1).
+pub const carried_noise: device.Carried = .white;
 
 /// The formulation PNOISE is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
@@ -83,7 +89,7 @@ pub const Params = struct {
 /// What a sweep publishes on `circuit`: the frequency, the output's
 /// density, then one column per noise source.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .pnoise, .columns = 2 + noise_sources.count(circuit), .portless = false, .plotname = "PNOISE Analysis", .scale = "frequency" };
+    return .{ .kind = .pnoise, .columns = 2 + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "PNOISE Analysis", .scale = "frequency" };
 }
 
 /// A sweep needs its periodic steady state first.
@@ -143,7 +149,7 @@ pub fn run(
         const plane = n * samples;
 
         const densities = probe.begin(site.io);
-        var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples);
+        var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, samples, carried_noise);
         defer sources.deinit(gpa);
         sources.evaluate(context.circuit, context.layout, conversion.linearized.x);
         probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * samples);
@@ -191,12 +197,12 @@ pub fn run(
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = params;
     _ = names;
-    const columns = 2 + noise_sources.count(circuit);
+    const columns = 2 + noise_sources.count(circuit, carried_noise);
     assert(points.len % columns == 0);
     const varnames = try arena.alloc([]const u8, columns);
     varnames[0] = "frequency";
     varnames[1] = "onoise_spectrum";
-    for (varnames[2..], 0..) |*column, source| column.* = try noise_sources.name(arena, circuit, @intCast(source));
+    for (varnames[2..], 0..) |*column, source| column.* = try noise_sources.name(arena, circuit, @intCast(source), carried_noise);
     return .{ .plotname = "PNOISE Analysis", .varnames = varnames, .is_complex = false, .npoints = points.len / columns, .data = try arena.dupe(f64, points) };
 }
 

@@ -306,7 +306,7 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
         for ([_]Case{
             .{ .entry = entries.linearize, .input_count = inputCount(record), .output_count = record.linearize_count },
             .{ .entry = entries.residual, .input_count = inputCount(record), .output_count = record.residual_count },
-            .{ .entry = entries.noise, .input_count = inputCount(record), .output_count = record.generator_count },
+            .{ .entry = entries.noise, .input_count = inputCount(record), .output_count = 2 * @as(usize, record.generator_count) },
             .{ .entry = entries.accept, .input_count = inputCount(record), .output_count = record.state_count },
             .{ .entry = entries.limit, .input_count = 2 * n + record.field_count, .output_count = n, .limit = true },
         }) |case| {

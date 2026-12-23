@@ -409,10 +409,13 @@ const Spine = struct {
 /// leaves out: none for an analysis that reads no noise. `run` reports them,
 /// and a front end can ask before it runs. Lives in `arena`.
 pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission {
-    const every = try device.omittedNoise(arena, session.circuit);
     const lists = try arena.alloc([]const device.Omission, session.queries.len);
     for (lists, session.queries) |*list, query| list.* = switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions)) every else &.{},
+        // What an analysis that reads noise carries, it declares.
+        inline else => |tag| if (comptime analyses.Module(tag).requires.contains(.noise_definitions))
+            try device.omittedNoise(arena, session.circuit, analyses.Module(tag).carried_noise)
+        else
+            &.{},
     };
     return lists;
 }
