@@ -48,3 +48,6 @@ are timed under the pin all the same.
 What I expect of it: `held` brings `logic_10k` to some 0.87 s, of it 0.30 in 2,986,984 evaluations. With replay 352,000 woken at
 277 ns and 2,986,984 tested at 25 are 0.17 s: 0.87 over 0.74 is 1.18x, and 1.24x if the woken cost 125. So I expect the 1.4x
 to fail on `logic_10k` unless evaluation is a larger part there than that.
+
+**Result** at 582ec73 (`logs/home-582ec73.txt`): fails on `digital_pll`, 1.03x where 1.4 was asked; every other part holds, `logic_10k` at
+1.40x. My expectation for `logic_10k` was too low: its loop without replay took 1.04 s, not 0.87.
