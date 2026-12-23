@@ -104,6 +104,97 @@ fn build(gpa: Allocator, n: u32, rows: []const U, columns: []const U) !core.patt
     return .{ .pattern = .{ .column_starts = column_starts, .row_of = row_of }, .slot_map = .{ .segment_starts = segment_starts, .cell_of = cell_of } };
 }
 
+/// What the matrix's builder makes of `core.pattern.build` (`unionSlots` of technique/charge_flux_mna.zig): the slot of each contribution.
+fn slotsOfSorted(gpa: Allocator, assembled: core.pattern.Assembly) ![]u32 {
+    const map = assembled.slot_map;
+    const slots = try gpa.alloc(u32, map.cell_of.len);
+    @memset(slots, none);
+    for (0..assembled.pattern.slotCount()) |slot| {
+        for (map.segment_starts[slot]..map.segment_starts[slot + 1]) |position| slots[position] = @intCast(slot);
+    }
+    const by_position = try gpa.dupe(u32, slots);
+    defer gpa.free(by_position);
+    for (slots, map.cell_of) |*slot, position| slot.* = by_position[position.index()];
+    return slots;
+}
+
+const none: u32 = std.math.maxInt(u32);
+const Marked = struct { pattern: core.pattern.Pattern, slots: []u32 };
+
+/// The same pattern and slots, with no duplicate sorted: contributions dealt to their columns, and in each column a mark a
+/// row that says which of the column's rows it is. Only the rows that are new are sorted.
+fn marked(gpa: Allocator, n: u32, rows: []const U, columns: []const U) !Marked {
+    const Entry = struct { place: u32, row: u32 };
+    const Mark = struct { column: u32, local: u32 };
+    const starts = try gpa.alloc(u32, @as(usize, n) + 1);
+    defer gpa.free(starts);
+    const slots = try gpa.alloc(u32, rows.len);
+    @memset(starts, 0);
+    for (rows, columns) |row, column| {
+        if (row != .none and column != .none) starts[column.index()] += 1;
+    }
+    var top: u32 = 0;
+    for (starts) |*start| {
+        const here = start.*;
+        start.* = top;
+        top += here;
+    }
+    const dealt = try gpa.alloc(Entry, top);
+    defer gpa.free(dealt);
+    for (rows, columns, 0..) |row, column, k| {
+        if (row == .none or column == .none) {
+            slots[k] = none;
+            continue;
+        }
+        const at = &starts[column.index()];
+        dealt[at.*] = .{ .place = @intCast(k), .row = row.index() };
+        at.* += 1;
+    }
+    const marks = try gpa.alloc(Mark, n);
+    defer gpa.free(marks);
+    @memset(marks, .{ .column = none, .local = 0 });
+    // A new row and its number in the column, in one word that sorts by row.
+    const fresh = try gpa.alloc(u64, n);
+    defer gpa.free(fresh);
+    const rank = try gpa.alloc(u32, n);
+    defer gpa.free(rank);
+    const column_starts = try gpa.alloc(u32, @as(usize, n) + 1);
+    var row_of: std.ArrayList(U) = try .initCapacity(gpa, top / 2 + 1);
+    var from: u32 = 0;
+    for (starts[0..n], 0..) |end, column| {
+        const first: u32 = @intCast(row_of.items.len);
+        column_starts[column] = first;
+        var count: u32 = 0;
+        for (dealt[from..end]) |*entry| {
+            const mark = &marks[entry.row];
+            if (mark.column != column) {
+                mark.* = .{ .column = @intCast(column), .local = count };
+                fresh[count] = @as(u64, entry.row) << 32 | count;
+                count += 1;
+            }
+            entry.row = mark.local;
+        }
+        const list = fresh[0..count];
+        if (count <= 32) {
+            if (count > 1) for (1..count) |k| {
+                const moving = list[k];
+                var at = k;
+                while (at > 0 and list[at - 1] > moving) : (at -= 1) list[at] = list[at - 1];
+                list[at] = moving;
+            };
+        } else std.sort.pdq(u64, list, {}, std.sort.asc(u64));
+        try row_of.ensureUnusedCapacity(gpa, count);
+        for (list, first..) |word, slot| {
+            rank[@as(u32, @truncate(word))] = @intCast(slot);
+            row_of.appendAssumeCapacity(.from(@as(u32, @intCast(word >> 32))));
+        }
+        for (dealt[from..end]) |entry| slots[entry.place] = rank[entry.row];
+        from = end;
+    }
+    column_starts[n] = @intCast(row_of.items.len);
+    return .{ .pattern = .{ .column_starts = column_starts, .row_of = try row_of.toOwnedSlice(gpa) }, .slots = slots };
+}
+
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     var prng: std.Random.DefaultPrng = .init(5);
@@ -113,8 +204,7 @@ pub fn main(init: std.process.Init) !void {
         defer rows.deinit(gpa);
         var columns: std.ArrayList(U) = .empty;
         defer columns.deinit(gpa);
-        for (0..2) |plane| for (0..2) |polarity| for (0..stages) |k| {
-            _ = plane;
+        for (0..2) |_| for (0..2) |polarity| for (0..stages) |k| {
             const in: U = .from(if (k == 0) 1 else if (random) 2 + prng.random().uintLessThan(usize, k) else 1 + k);
             const rail: U = if (polarity == 0) .none else .from(0);
             const ends = [4]U{ .from(2 + k), in, rail, rail };
@@ -123,22 +213,37 @@ pub fn main(init: std.process.Init) !void {
                 try columns.append(gpa, column);
             };
         };
-        var least = [2]f64{ 1e9, 1e9 };
+        const names = [_][]const u8{ "as the core does", "one pass and small sorts", "marks" };
+        var least: [names.len]f64 = @splat(1e9);
         for (0..9) |_| {
             var made: [2]core.pattern.Assembly = undefined;
-            const t: [3]std.Io.Timestamp = .{ .now(init.io, .awake), blk: {
-                made[0] = try core.pattern.build(gpa, n, rows.items, columns.items);
-                break :blk .now(init.io, .awake);
-            }, blk: {
-                made[1] = try build(gpa, n, rows.items, columns.items);
-                break :blk .now(init.io, .awake);
-            } };
-            for (0..2) |k| least[k] = @min(least[k], @as(f64, @floatFromInt(t[k].durationTo(t[k + 1]).nanoseconds)) / 1e6);
-            const same = std.mem.eql(u32, made[0].pattern.column_starts, made[1].pattern.column_starts) and std.mem.eql(U, made[0].pattern.row_of, made[1].pattern.row_of) and
-                std.mem.eql(u32, made[0].slot_map.segment_starts, made[1].slot_map.segment_starts) and std.mem.eql(u8, std.mem.sliceAsBytes(made[0].slot_map.cell_of), std.mem.sliceAsBytes(made[1].slot_map.cell_of));
-            if (!same) return error.Differs;
-            for (&made) |*each| each.deinit(gpa);
+            var slots: [2][]u32 = undefined;
+            for (0..2) |k| {
+                const from: std.Io.Timestamp = .now(init.io, .awake);
+                made[k] = if (k == 0) try core.pattern.build(gpa, n, rows.items, columns.items) else try build(gpa, n, rows.items, columns.items);
+                slots[k] = try slotsOfSorted(gpa, made[k]);
+                least[k] = @min(least[k], since(init.io, from));
+            }
+            const from: std.Io.Timestamp = .now(init.io, .awake);
+            const other = try marked(gpa, n, rows.items, columns.items);
+            least[2] = @min(least[2], since(init.io, from));
+            for ([_]core.pattern.Pattern{ made[1].pattern, other.pattern }, [_][]const u32{ slots[1], other.slots }) |pattern, one| {
+                if (!std.mem.eql(u32, made[0].pattern.column_starts, pattern.column_starts) or !std.mem.eql(U, made[0].pattern.row_of, pattern.row_of) or !std.mem.eql(u32, slots[0], one)) return error.Differs;
+            }
+            for (&made, slots) |*each, one| {
+                each.deinit(gpa);
+                gpa.free(one);
+            }
+            gpa.free(other.pattern.column_starts);
+            gpa.free(other.pattern.row_of);
+            gpa.free(other.slots);
         }
-        std.debug.print("{s} of {d} transistors, {d} contributions: two passes {d:.2} ms, one pass and small sorts {d:.2}, x{d:.2}, same bytes\n", .{ if (random) "random" else "chain", 2 * stages, rows.items.len, least[0], least[1], least[1] / least[0] });
+        std.debug.print("{s} of {d} transistors, {d} contributions:", .{ if (random) "random" else "chain", 2 * stages, rows.items.len });
+        for (names, least) |name, time| std.debug.print(" {s} {d:.2} ms x{d:.2};", .{ name, time, time / least[0] });
+        std.debug.print(" the same pattern and slots\n", .{});
     };
+}
+
+fn since(io: std.Io, from: std.Io.Timestamp) f64 {
+    return @as(f64, @floatFromInt(from.durationTo(.now(io, .awake)).nanoseconds)) / 1e6;
 }

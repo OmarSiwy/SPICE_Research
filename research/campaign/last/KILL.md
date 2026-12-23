@@ -21,3 +21,9 @@ A line in quotation marks is the verdict's own. "Bound" means that the bound alo
 | r5-eval-PSP | whether the generated kernel of PSP103 gives finite derivatives today, and its time | "over 250 ns"; without a correct kernel it waits for the kernel builder |
 | r5-run-R6 | by counts: the parts and separators of 16 on the two circuits of its toy, at today's evaluation and row costs | "under 1.3x over R1 at 16" |
 | cA12-mor2, lin-sketch | bounds that stand in paths.tsv; what of them is left beside the kept GMRES polynomial | under 2% of every testbed case, or a reduction that is not exact where the exact one was already refused |
+
+Added after the parts were measured and before their first runs:
+
+| Idea | What is run | Dead if |
+|---|---|---|
+| D-A3s, second form: nothing sorted that is a duplicate. The matrix's builder wants each contribution's slot and not an order of contributions, so: one counting pass by column, a mark a row to find what the column already holds, and a sort of the few rows that are new | the same contributions, the same pattern and slots checked | it saves under 10% of the symbolic region on `tran_chain_10k`, `tran_chain_100k` and `sram_10k` (parts of `logs/parts.txt`: the pattern is 50, 51 and 57% of it, so under 1.25x to it), or is slower than the core's on any size or numbering |
