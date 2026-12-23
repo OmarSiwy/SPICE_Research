@@ -35,17 +35,17 @@ const kt = 1.380649e-23 * 300.0;
 
 // ---- private ----
 
-fn session(gpa: Allocator, arena: Allocator, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters) !run.Report {
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+fn session(gpa: Allocator, arena: Allocator, circuit: *const Circuit, queries: []const core.Query, parameters: run.Parameters, workers: u32) !run.Report {
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
     defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 4);
+    var ledger: probe.Ledger = try .init(gpa, workers, 4);
     defer ledger.deinit(gpa);
     return run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = &machine });
 }
 
 /// The variance of `output` at each of `instants`, on a run of `end` seconds.
 fn variances(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u32, end: f64, print_step: f64, instants: []const f64) ![]f64 {
-    const report = try session(gpa, arena, circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = end, .print_step = print_step }}, .tnoise = &.{.{ .output = .from(output), .instants = instants }} });
+    const report = try session(gpa, arena, circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = end, .print_step = print_step }}, .tnoise = &.{.{ .output = .from(output), .instants = instants }} }, 1);
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     const result = report.results[0];
     const stride = result.varnames.len;
@@ -110,7 +110,7 @@ test "a BSIM4 amplifier that has come to rest has the variance its noise spectru
     var circuit = try b.finish();
     defer circuit.deinit();
     const got = try variances(gpa, arena.allocator(), &circuit, 2, 1e-6, 1e-8, &.{1e-6});
-    const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .{ .op = &.{.{}}, .noise = &.{@as(noise.Params, .{ .output = .from(2), .sweep = .{ .scale = .decade, .points = 200, .start = 1, .stop = 1e12 } })} });
+    const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .{ .op = &.{.{}}, .noise = &.{@as(noise.Params, .{ .output = .from(2), .sweep = .{ .scale = .decade, .points = 200, .start = 1, .stop = 1e12 } })} }, 1);
     const result = report.results[0];
     try testing.expectApproxEqRel(result.data[(result.npoints - 1) * result.varnames.len + 3], got[0], 1e-3);
 }
@@ -145,7 +145,7 @@ test "a peak detector's shot noise is the covariance recursion's while its input
         .op = &.{.{}},
         .tran = &.{@as(tran.Params, .{ .end = 10e-9, .print_step = 2e-11 })},
         .tnoise = &.{@as(tnoise.Params, .{ .output = .from(1), .instants = &instants })},
-    });
+    }, 1);
     for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
     const wave = report.results[0];
     const stride = wave.varnames.len;
@@ -196,7 +196,7 @@ test "an output without charge has no variance at an instant, and an instant pas
     defer circuit.deinit();
     const rows = [_]tnoise.Params{ .{ .output = .from(1), .instants = &.{1e-8} }, .{ .output = .from(2), .instants = &.{1e-6} }, .{ .output = .from(2), .instants = &.{1e-8} } };
     const queries = [_]core.Query{ .{ .analysis = run.tagOf("tnoise"), .params = 0 }, .{ .analysis = run.tagOf("tnoise"), .params = 1 }, .{ .analysis = run.tagOf("tnoise"), .params = 2 } };
-    const report = try session(gpa, arena.allocator(), &circuit, &queries, .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-7, .print_step = 1e-9 }}, .tnoise = &rows });
+    const report = try session(gpa, arena.allocator(), &circuit, &queries, .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-7, .print_step = 1e-9 }}, .tnoise = &rows }, 1);
     try testing.expectEqual(sched.Status.failed, report.statuses[0]);
     try testing.expectEqual(sched.Status.failed, report.statuses[1]);
     // The charged one: kT/C with 1.5 kohm before it, at 6.7 of its times.
@@ -212,6 +212,21 @@ test "a circuit with digital primitives is refused: noise at a clock moves the j
     defer arena.deinit();
     var circuit = try circuits.digital.ripple(gpa, .{ .flip_flops = 1 });
     defer circuit.deinit();
-    const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-9, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(1), .instants = &.{5e-10} }} });
+    const report = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = 1e-9, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(1), .instants = &.{5e-10} }} }, 1);
     try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+}
+
+test "the noise of a chain of BSIM4 inverters as its input falls has one worker's bytes on three" {
+    // Oracle: the run on one worker. 32 transistors are two parts of a pass over the densities.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, .{ .stages = 16, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
+    defer circuit.deinit();
+    var reports: [2]run.Report = undefined;
+    for (&reports, [_]u32{ 1, 3 }) |*report, workers| {
+        report.* = try session(gpa, arena.allocator(), &circuit, &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }}, .{ .op = &.{.{}}, .tran = &.{.{ .end = 2e-10, .print_step = 1e-11 }}, .tnoise = &.{.{ .output = .from(4), .instants = &.{ 1e-10, 2e-10 } }} }, workers);
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    }
+    try testing.expectEqualSlices(f64, reports[0].results[0].data, reports[1].results[0].data);
 }

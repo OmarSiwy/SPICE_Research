@@ -81,7 +81,8 @@ pub const Params = struct {
     output: core.UnknownId,
     /// How many poles and how many zeros are given, a conjugate pair never
     /// cut; null for all of them or, past `dense_eigen.unknowns_max`
-    /// unknowns, `nearest_default`.
+    /// unknowns, `nearest_default`. Fewer are given where the next stands a
+    /// million times farther from the point than the nearest: it is not told from infinity.
     nearest: ?u16 = null,
     /// The real point they are the nearest to, in radians a second.
     around: f64 = 0,

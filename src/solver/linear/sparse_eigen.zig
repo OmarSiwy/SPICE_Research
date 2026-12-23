@@ -7,7 +7,8 @@
 //! until the wanted values stand (`Settings.tolerance`), with no restart. One
 //! start sees one copy of a repeated value, and a circuit of equal cells has
 //! many: so the values found are deflated and a new start is taken, until one
-//! finds nothing nearer than what is kept. *It is for a pencil without long
+//! finds nothing nearer than what is kept. What is deflated is the subspace of the
+//! values, not their vectors, which for equal stages in a row are all but one. *It is for a pencil without long
 //! chains at infinity:* `eps^(1/k)` of a chain of `k` is a ring of values that
 //! are none. `pencil.zig` cuts them off first and tests what comes out.
 //! Cites: Saad, Numerical Methods for Large Eigenvalue Problems, 2nd ed., 6.2
@@ -160,24 +161,36 @@ const Search = struct {
             }
             if (settled == 0) return false;
             if (values[settled - 1].im < 0) settled -= 1; // a lower half without its upper is one too many
+            const chain = try gpa.alloc(Complex, 2 * size);
+            defer gpa.free(chain);
+            var y, var last = .{ chain[0..size], chain[size..] };
+            @memset(last, .init(0, 0));
+            const held = search.locked.items.len;
             for (values[0..settled]) |mu| {
+                // Of a pair the first half's vector holds both, so the second is locked by it, and only in the chain.
+                const second = mu.im > 0;
+                vectorOf(h, room, size, mu, if (second) last else null, y);
+                if (!second and !try search.lock(basis.items, y, mu.im != 0)) {
+                    vectorOf(h, room, size, mu, last, y);
+                    // Nor a direction in the chain: another copy of one locked, which the next start finds afresh.
+                    if (!try search.lock(basis.items, y, mu.im != 0)) break;
+                }
                 try kept.append(gpa, mu);
-                if (mu.im >= 0) try search.lock(basis.items, h, room, size, mu);
+                std.mem.swap([]Complex, &y, &last);
             }
+            if (search.locked.items.len == held) return error.NoConvergence;
             return true;
         }
         unreachable;
     }
 
-    /// Locks the vector of `mu`, or the two of its pair, from the subspace.
-    fn lock(search: *Search, basis: []const f64, h: []const f64, room: usize, size: usize, mu: Complex) Allocator.Error!void {
-        const gpa = search.gpa;
+    /// Locks `y`, a vector in the subspace: its real part and, of a pair, its
+    /// imaginary one. False, with nothing locked, where the vectors locked already all but hold it.
+    fn lock(search: *Search, basis: []const f64, y: []const Complex, pair: bool) Allocator.Error!bool {
         const n = search.n;
-        const y = try gpa.alloc(Complex, size);
-        defer gpa.free(y);
-        vectorOf(h, room, size, mu, y);
-        for (0..if (mu.im == 0) 1 else 2) |part| {
-            const x = try search.locked.addManyAsSlice(gpa, n);
+        const held = search.locked.items.len;
+        for (0..@as(usize, 1) + @intFromBool(pair)) |part| {
+            const x = try search.locked.addManyAsSlice(search.gpa, n);
             @memset(x, 0);
             for (y, 0..) |weight, row| {
                 const share = if (part == 0) weight.re else weight.im;
@@ -187,10 +200,14 @@ const Search = struct {
             const first = norm(x);
             search.unlock(x);
             const left = norm(x);
-            if (!(left > 1e-10 * first)) continue; // nothing of its own beside those locked
+            if (!(left > own_share * first)) {
+                search.locked.items.len = held;
+                return false;
+            }
             for (x) |*value| value.* /= left;
             search.locked.items.len += n;
         }
+        return true;
     }
 };
 
@@ -198,6 +215,9 @@ const Search = struct {
 /// infinite eigenvalue on a chain of two comes out of rounding at about
 /// 1.5e-8 (DECISIONS SS8, whose cut this is).
 const infinite_share = 1e-6;
+
+/// The least a vector may have of its own beside those locked: less, and the digits of what is left are few.
+const own_share = 1e-3;
 
 /// Two sizes closer than this are one: a tie of the farthest kept.
 const tie = 1e-9;
@@ -275,17 +295,21 @@ fn eigenvaluesOf(gpa: Allocator, h: []const f64, room: usize, size: usize, out: 
 fn lastOf(gpa: Allocator, h: []const f64, room: usize, size: usize, mu: Complex) Allocator.Error!f64 {
     const y = try gpa.alloc(Complex, size);
     defer gpa.free(y);
-    vectorOf(h, room, size, mu, y);
+    vectorOf(h, room, size, mu, null, y);
     return y[size - 1].magnitude();
 }
 
-/// The unit vector of `mu` in the subspace, by Hyman's recurrence from its
-/// last entry up, scaled as it grows.
-fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, y: []Complex) void {
-    y[size - 1] = .init(1, 0);
+/// The unit vector `y` of `mu` in the subspace, by Hyman's recurrence from its
+/// last entry up, scaled as it grows. After a vector `before` of other values, the
+/// next of their chain: `(H - mu) y = before`, a divided difference of the vectors
+/// by their values. It has a direction of its own where the vectors themselves
+/// have not, as those of four equal stages. Scales `before`.
+fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, before: ?[]Complex, y: []Complex) void {
+    y[size - 1] = .init(if (before == null) 1 else 0, 0);
     var row = size - 1;
     while (row > 0) : (row -= 1) {
         var sum = mu.mul(y[row]);
+        if (before) |rest| sum = sum.add(rest[row]);
         for (row..size) |column| {
             const entry = h[row * room + column];
             sum = .init(sum.re - entry * y[column].re, sum.im - entry * y[column].im);
@@ -293,7 +317,7 @@ fn vectorOf(h: []const f64, room: usize, size: usize, mu: Complex, y: []Complex)
         const below = h[row * room + row - 1];
         y[row - 1] = .init(sum.re / below, sum.im / below);
         const size_now = y[row - 1].magnitude();
-        if (size_now > 1e100) for (y[row - 1 ..]) |*value| {
+        if (size_now > 1e100) for ([_][]Complex{ y[row - 1 ..], if (before) |rest| rest[0..row] else &.{} }) |part| for (part) |*value| {
             value.* = .init(value.re / size_now, value.im / size_now);
         };
     }

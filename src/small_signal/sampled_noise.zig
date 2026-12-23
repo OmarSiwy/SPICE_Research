@@ -236,7 +236,7 @@ fn Sweep(comptime T: type) type {
             sweep.points.evaluate(context.circuit, context.layout, system, context.pool, context.width, context.site);
             const site = context.site;
             const densities = probe.begin(site.io);
-            sweep.sources.evaluate(context.circuit, context.layout, sweep.points.x);
+            sweep.sources.evaluate(context.circuit, context.layout, sweep.points.x, context.pool);
             probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sweep.sources.count) * lanes);
 
             // Each lane's matrix: the stage's `C + w G` with `w = gamma h / 2`, the end's with
@@ -290,6 +290,7 @@ fn Sweep(comptime T: type) type {
         }
 
         /// Adds `(c C + g G)' y` at point `at`, `y` lane `from` of `solution`, to lane `into` of `out`.
+        /// One product at a time: each reads another pair of lanes, and with the solves they are 8% of a sweep over 1,000 BSIM4.
         fn addProduct(sweep: *const Self, system: *const T.System, at: usize, c: f64, g: f64, solution: []const f64, from: usize, out: []f64, into: usize, out_lanes: usize) void {
             inline for (.{ .{ system.capacitance.pattern, sweep.points.capacitance(), c }, .{ system.conductance.pattern, sweep.points.conductance(), g } }) |part| {
                 const pattern = part[0];
