@@ -108,12 +108,16 @@ fn tangle(gpa: Allocator, nodes: u32, chords: u32) !Circuit {
 test "a transient behind a held factor takes the exact one's steps to its answers" {
     // Oracle: the same run with sparse LU pinned: steps, rejections and iterations equal,
     // answers within 1e-5 of each column's greatest, a hundredth of Newton's `reltol`. BSIM4 on
-    // ideal rails, on two resistive meshes with coupled wires, and a ring of square-law
+    // ideal rails, the same with a drain and a source node inside every transistor, BSIM4 on two resistive meshes with coupled wires, and a ring of square-law
     // devices, whose only charges are its wires'. A held factor serves many iterations, or the run was not one.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var chain = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 12, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer chain.deinit();
+    const inside = [_]device.Parameter{ .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 }, .{ .name = "nrd", .value = 1 }, .{ .name = "nrs", .value = 1 } };
+    var resistive = try circuits.cmosChain(testing.allocator, .bsim4va, .{ .stages = 12, .segments = 2, .pulse = true, .n = &(cards.bsim4_nch.parameters[0..].* ++ inside), .p = &(cards.bsim4_pch.parameters[0..].* ++ inside) });
+    defer resistive.deinit();
+    try testing.expect(resistive.unknown_count == chain.unknown_count + 2 * 24);
     var grid = try circuits.cmosGrid(testing.allocator, .bsim4va, .{ .rows = 4, .stages = 4, .segments = 2, .pulse = true, .n = cards.bsim4_nch.parameters, .p = cards.bsim4_pch.parameters });
     defer grid.deinit();
     var ring = try circuits.ring(testing.allocator, .{ .stages = 7, .segments = 2 });
@@ -123,6 +127,7 @@ test "a transient behind a held factor takes the exact one's steps to its answer
     const Case = struct { circuit: *const Circuit, params: tran.Params, factors_max: u64 };
     for ([_]Case{
         .{ .circuit = &chain, .params = .{ .end = 1.2e-9, .print_step = 10e-12 }, .factors_max = 30 },
+        .{ .circuit = &resistive, .params = .{ .end = 1.2e-9, .print_step = 10e-12 }, .factors_max = 30 },
         .{ .circuit = &grid, .params = .{ .end = 1.2e-9, .print_step = 10e-12 }, .factors_max = 30 },
         .{ .circuit = &chain, .params = .{ .end = 1.2e-9, .print_step = 10e-12, .method = .gear2 }, .factors_max = 60 },
         .{ .circuit = &ring, .params = .{ .end = 5e-9, .print_step = 50e-12, .start = .{ .initial = start } }, .factors_max = 60 },
