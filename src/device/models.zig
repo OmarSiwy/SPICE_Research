@@ -166,7 +166,7 @@ fn layoutFrom(comptime D: type) abi.Layout {
     const generators = comptime list: {
         var list: [contract.generatorCount(D)]abi.Generator = undefined;
         if (contract.declares(D, .noise_generators)) for (&list, D.noise_generators) |*into, generator| {
-            into.* = .{ .name = std.fmt.comptimePrint("{s}", .{generator.name}), .row = @backingInt(generator.row), .return_row = if (generator.return_row) |row| @backingInt(row) else abi.no_row };
+            into.* = .{ .name = std.fmt.comptimePrint("{s}", .{generator.name}), .row = @backingInt(generator.row), .return_row = if (generator.return_row) |row| @backingInt(row) else abi.no_row, .kind = @fromBackingInt(@backingInt(generator.kind)) };
         };
         break :list list;
     };

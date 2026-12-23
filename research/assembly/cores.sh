@@ -13,7 +13,14 @@ driver() {
 git -C "$root" cat-file -e "$old" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$old"
 mkdir -p /tmp/old; git -C "$root" archive "$old" | tar -x -C /tmp/old
 driver /tmp/old /tmp/old/made; driver "$root" /tmp/new
-python3 "$here/runs.py" decks /tmp/decks "$@"
+# A layout is made on the runner (deck, settled start, ngspice's run); the rest are the testbed's.
+plain=(); layouts=()
+for name in "$@"; do case $name in digital_pll | caravel_clocking) layouts+=("$name") ;; *) plain+=("$name") ;; esac; done
+[ ${#plain[@]} = 0 ] || python3 "$here/runs.py" decks /tmp/decks "${plain[@]}"
+if [ ${#layouts[@]} != 0 ]; then
+  bash "$root/research/campaign/iterations/layout_cases.sh" "${layouts[@]}" > /tmp/layouts.log 2>&1 || { tail -40 /tmp/layouts.log; exit 1; }
+  mkdir -p /tmp/decks; python3 -I "$here/../held/decks.py" /tmp/decks "${layouts[@]}"
+fi
 # The first thread of every core.
 cores=$(lscpu -p=CPU,CORE | grep -v '^#' | awk -F, '!seen[$2]++ {print $1}' | paste -sd,)
 count=$(tr , '\n' <<< "$cores" | wc -l)

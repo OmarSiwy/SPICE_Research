@@ -253,7 +253,7 @@ fn stageOf(asked: Asked, region: Region) ?Price {
     };
     const torn = asked.plan.what.linear == .torn_krylov;
     const beyond = switch (region) {
-        .factor => if (torn) return found else 1e3 * (plan.cost.hostFactor(host, features, asked.threads) orelse return null),
+        .factor => if (torn) return found else 1e3 * (plan.cost.hostPairs(host, features, asked.threads) orelse return null),
         .solve => if (!torn) return found else krylov: {
             const steps = features.krylov_iterations orelse return null;
             const pass = 1e3 * (plan.cost.hostSolve(host, features) orelse return null);

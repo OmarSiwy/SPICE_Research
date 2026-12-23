@@ -21,6 +21,7 @@
 //! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64`
 //! - `pub fn evaluateBasis(host: *const Host, features: *const Features) Basis`
 //! - `pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64`
+//! - `pub fn hostPairs(host: *const Host, features: *const Features, threads: u32) ?f64`
 //! - `pub fn hostSolve(host: *const Host, features: *const Features) ?f64`
 //! - `pub const Threads = struct`, `pub fn bestThreads(host: *const Host, features: *const Features) Threads`
 //! - `pub fn bindingModel(host: *const Host, features: *const Features) ?*const ModelCount`
@@ -37,6 +38,7 @@ const exec = @import("exec");
 const machine = @import("machine.zig");
 const describing = @import("features.zig");
 const Basis = @import("plan.zig").Basis;
+const FactorPrice = @import("factor_price.zig").FactorPrice;
 const Host = machine.Host;
 const Card = machine.Card;
 const TimeRow = machine.TimeRow;
@@ -210,22 +212,37 @@ pub fn evaluateBasis(host: *const Host, features: *const Features) Basis {
     return weakest;
 }
 
-/// Host microseconds of one refactor of one lane on `threads` threads.
-/// Null when the host's pair price is unknown.
+/// Host microseconds of one refactor of one lane on `threads` threads, by
+/// its entries and pairs, or on its lane plan where the plan's order has one
+/// and the host the rows. Null when the host's pair price is unknown.
 pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64 {
-    const price = host.factor.nanoseconds_per_pair orelse return null;
-    assert(price.value > 0);
-    const pairs: f64 = @floatFromInt(features.factor_pairs);
-    const time = pairs * price.value * 1e-3 / threadGain(host.factor.scaling, threads);
+    const pair = host.factor.nanoseconds_per_pair orelse return null;
+    const price: FactorPrice = .{
+        .entry = valueOr(host.factor.nanoseconds_per_entry, 0),
+        .pair = pair.value,
+        .lane_operation = valueOr(host.factor.nanoseconds_per_lane_operation, 0),
+        .lane_unknown = valueOr(host.factor.nanoseconds_per_lane_unknown, 0),
+    };
+    const on_lanes = features.factor_in_lanes and price.lane_operation > 0 and price.lane_unknown > 0;
+    const nanoseconds = if (on_lanes) price.lanes(features.lane_operations, features.unknowns) else price.columns(features.factor_nonzeros, features.factor_pairs);
+    const time = nanoseconds * 1e-3 / threadGain(host.factor.scaling, threads);
     assert(time >= 0);
     return time;
 }
 
+/// Host microseconds of the arithmetic of one refactor alone, its pairs at
+/// the pair price: what a tool adds to a time that has the visits in it.
+/// Null when that price is unknown.
+pub fn hostPairs(host: *const Host, features: *const Features, threads: u32) ?f64 {
+    const pair = host.factor.nanoseconds_per_pair orelse return null;
+    return pair.value * toFloat(features.factor_pairs) * 1e-3 / threadGain(host.factor.scaling, threads);
+}
+
 /// Host microseconds of the forward and backward solve of one right-hand
-/// side: one pair per factor nonzero, at the factor's pair price. Null when
-/// that price is unknown.
+/// side, by the factor's entries: at their own price, or at the pair price
+/// where the host has none. Null when that price is unknown.
 pub fn hostSolve(host: *const Host, features: *const Features) ?f64 {
-    const price = host.factor.nanoseconds_per_pair orelse return null;
+    const price = host.factor.nanoseconds_per_solve_entry orelse host.factor.nanoseconds_per_pair orelse return null;
     assert(price.value > 0);
     const pairs: f64 = @floatFromInt(features.factor_nonzeros);
     return pairs * price.value * 1e-3;
@@ -437,6 +454,10 @@ fn considerThreads(host: *const Host, features: *const Features, threads: u32, b
     best_cost.* = candidate;
 }
 
+fn valueOr(known: ?machine.Known(f64), otherwise: f64) f64 {
+    return if (known) |row| row.value else otherwise;
+}
+
 fn toFloat(count: u64) f64 {
     return @floatFromInt(count);
 }
@@ -509,6 +530,23 @@ test "host prices are rows times counts, and a missing pair price is no price" {
     try std.testing.expectApproxEqRel(@as(f64, 100), hostFactor(&host_fixture, &features_fixture, 1).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 25), hostFactor(&host_fixture, &features_fixture, 8).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 20), hostSolve(&host_fixture, &features_fixture).?, 1e-12);
+
+    // With a price an entry: 40,000 at 4 ns are 160 us beside the pairs' 100, and the solve
+    // at 2 ns 80. On a lane plan of 30,000 operations at 1 ns and 2,000 unknowns at 5: 40 us,
+    // where the plan's order is one and the host has both rows.
+    var host_both = host_fixture;
+    host_both.factor.nanoseconds_per_entry = .{ .value = 4, .evidence = .measured };
+    host_both.factor.nanoseconds_per_solve_entry = .{ .value = 2, .evidence = .measured };
+    try std.testing.expectApproxEqRel(@as(f64, 260), hostFactor(&host_both, &features_fixture, 1).?, 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 100), hostPairs(&host_both, &features_fixture, 1).?, 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 80), hostSolve(&host_both, &features_fixture).?, 1e-12);
+    var features_lanes = features_fixture;
+    features_lanes.lane_operations = 30_000;
+    features_lanes.factor_in_lanes = true;
+    try std.testing.expectApproxEqRel(@as(f64, 260), hostFactor(&host_both, &features_lanes, 1).?, 1e-12);
+    host_both.factor.nanoseconds_per_lane_operation = .{ .value = 1, .evidence = .measured };
+    host_both.factor.nanoseconds_per_lane_unknown = .{ .value = 5, .evidence = .measured };
+    try std.testing.expectApproxEqRel(@as(f64, 40), hostFactor(&host_both, &features_lanes, 1).?, 1e-12);
 
     const bare: Host = .{ .name = "bare" };
     try std.testing.expectEqual(@as(?f64, null), hostFactor(&bare, &features_fixture, 1));
