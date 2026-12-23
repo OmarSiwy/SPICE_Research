@@ -230,6 +230,7 @@ fn runJson(pick: *const advise.Option, session: run.Session, report: *const run.
         .taken_seconds = seconds,
         .threads = pick.threads,
         .rounds = took,
+        .evaluations = report.steps[0].evaluations,
         .stages = advise.stagesOf(one, took, ledger, .from(0)),
     }, .{ .whitespace = .indent_2 }, writer);
     try writer.writeByte('\n');
