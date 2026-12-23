@@ -128,6 +128,8 @@ pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu
     if (overrides.ordering != null or !contract.proven.contains(.nested_dissection)) return null;
     var pivots = try dissectionThatPays(gpa, pattern, incumbent, expectedRefactors(queries)) orelse return null;
     errdefer pivots.deinit(gpa);
+    const s_ = core.lab.begin("dissected structure");
+    defer core.lab.end(s_);
     return try .initOn(gpa, pattern, pivots);
 }
 
@@ -173,14 +175,18 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
     assert(incumbent.column_of_step.len == n);
     if (!plan.ordering.worthOrdering(refactors, incumbent.counts.pairs, entries)) return null;
 
+    const m_ = core.lab.begin("nested dissection pivots");
     // The matched pattern: row r becomes the column that pivots on it.
     const matched = try gpa.alloc(u32, entries);
     defer gpa.free(matched);
     for (matched, pattern.row_of) |*row, original| row.* = incumbent.column_of_step[incumbent.step_of_row[original.index()]];
     var pivots: sparse_lu.Pivots = try .init(gpa, pattern, .nested_dissection);
     errdefer pivots.deinit(gpa);
+    core.lab.end(m_);
+    const c_ = core.lab.begin("countsOf twice");
     const minimum = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, incumbent.column_of_step);
     const nested = try nested_dissection.countsOf(gpa, pattern.column_starts, matched, pivots.column_of_step);
+    core.lab.end(c_);
     if (plan.ordering.pays(.{
         .refactors = refactors,
         .pairs = incumbent.counts.pairs,

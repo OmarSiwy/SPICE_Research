@@ -514,13 +514,19 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
     const column_starts = pattern.column_starts;
     const row_of_column = try gpa.alloc(u32, n);
     defer gpa.free(row_of_column);
+    const t_ = core.lab.begin("transversal");
     try transversal.match(gpa, column_starts, rows, row_of_column);
+    core.lab.end(t_);
+    const o_ = core.lab.begin("order");
     switch (ordering) {
         .natural => for (column_of_step, 0..) |*column, step| {
             column.* = @intCast(step);
         },
         .minimum_degree, .nested_dissection, .independent_sets => try orderLeadingThenRest(gpa, ordering, column_starts, rows, row_of_column, column_of_step),
     }
+    core.lab.end(o_);
+    const p_ = core.lab.begin("postorder");
+    defer core.lab.end(p_);
     for (column_of_step, 0..) |column, step| step_of_row[row_of_column[column]] = @intCast(step);
     // The same fill, with each subtree's steps contiguous (K25).
     if (ordering == .minimum_degree or ordering == .nested_dissection) try etree.postorderSteps(gpa, column_starts, rows, column_of_step, step_of_row);
@@ -532,6 +538,8 @@ pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_
 /// they stay the caller's. Errors: `OutOfMemory`.
 /// Asserts that every step's pivot is an entry of the pattern.
 pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic {
+    const w_ = core.lab.begin("structureOf");
+    defer core.lab.end(w_);
     const n: u32 = @intCast(column_of_step.len);
     const row_of_step = try gpa.alloc(u32, n);
     defer gpa.free(row_of_step);
@@ -551,6 +559,8 @@ pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32
         assert(walk.lower_rows.items.len - walk.lower_starts[step] < reached.len);
         walk.prune(step, row_of_step[step], step_of_row);
     }
+    const x_ = core.lab.begin("finish");
+    defer core.lab.end(x_);
     return walk.finish(gpa, column_starts, rows, column_of_step, step_of_row, null);
 }
 

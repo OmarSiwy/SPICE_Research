@@ -86,3 +86,5 @@ test {
     _ = classes;
     _ = boundary;
 }
+
+pub const lab = @import("lab.zig");

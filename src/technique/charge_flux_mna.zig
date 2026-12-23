@@ -312,14 +312,19 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     const source_rows = try memory.alloc(u32, sources.volts.len);
     for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
 
+    var l_ = core.lab.begin("contributions g c");
     var g_list = try contributed.of(gpa, circuit, layout, .g);
     defer g_list.deinit(gpa);
     var c_list: Contributions = if (wanted.charges) try contributed.of(gpa, circuit, layout, .c) else .empty;
     defer c_list.deinit(gpa);
+    core.lab.end(l_);
+    l_ = core.lab.begin("locate");
     // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
     const g_count = g_list.rows.len;
     const both = try core.pattern.locate(memory, gpa, n, .{ .{ .rows = g_list.rows, .columns = g_list.columns }, .{ .rows = c_list.rows, .columns = c_list.columns } });
     defer gpa.free(both.slots);
+    core.lab.end(l_);
+    l_ = core.lab.begin("pull maps");
     // `jacobianOf` reads the iteration plane of `G` and nothing keeps it.
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
@@ -334,10 +339,16 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     var q_list: Contributions = if (wanted.charges) try contributed.of(gpa, circuit, layout, .q) else .empty;
     defer q_list.deinit(gpa);
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
+    core.lab.end(l_);
+    l_ = core.lab.begin("rows table");
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
+    core.lab.end(l_);
+    l_ = core.lab.begin("reduction and its table");
     var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
+    core.lab.end(l_);
+    l_ = core.lab.begin("block tables");
     const partials = if (reduced) |*part| &part.tables else &whole;
     const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
         const terms = try pulled.blockedOf(memory, gpa, layout, both.pattern.slotCount(), both.slots[0..g_count], both.slots[g_count..], inner.outer_slots, g_list, c_list);
@@ -346,6 +357,9 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
         break :made try .init(memory, block_matrix, block_rows);
     } else null;
+    core.lab.end(l_);
+    l_ = core.lab.begin("step charges");
+    defer core.lab.end(l_);
     const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{

@@ -85,7 +85,11 @@ pub const Topology = struct {
             topology.schedules[0] = try .init(gpa, &topology.sparse);
             if (topology.dissected) |*dissected| topology.schedules[1] = try .init(gpa, dissected);
         };
+        const h_ = core.lab.begin("hold");
         try topology.hold(gpa, session);
+        core.lab.end(h_);
+        const n2_ = core.lab.begin("N2");
+        defer core.lab.end(n2_);
         const pinned = session.overrides.linear == .torn_krylov;
         if (!pinned and !session.contract.allows(plan.Item.torn_krylov.class())) return;
         // N2 splits the whole matrix: without the fixed nodes it cannot run, so nothing is built for it.
@@ -136,23 +140,35 @@ pub const Topology = struct {
     }
 
     fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
+        const a_ = core.lab.begin("layout");
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
+        core.lab.end(a_);
         const technique = techniques.Module(.charge_flux_mna);
+        const f_ = core.lab.begin("fixedNodes");
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
+        core.lab.end(f_);
+        const b_ = core.lab.begin("systemOf");
         var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
         errdefer system.deinit();
+        core.lab.end(b_);
         if (system.replayed == null) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = factoredOf(&system);
+        const c_ = core.lab.begin("minimum degree symbolic");
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
         errdefer sparse.deinit(gpa);
+        core.lab.end(c_);
+        const d_ = core.lab.begin("dissectedOf");
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
         var dissected = try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
+        core.lab.end(d_);
+        const e_ = core.lab.begin("lanesOf");
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
         errdefer if (lanes) |*made| made.deinit(gpa);
+        core.lab.end(e_);
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
     }

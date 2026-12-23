@@ -207,6 +207,7 @@ const Spine = struct {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
+        const whole_ = core.lab.begin("symbolic");
         spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
@@ -217,14 +218,19 @@ const Spine = struct {
                 return;
             },
         };
+        const ext_ = core.lab.begin("extend");
         spine.topology.?.extend(spine.gpa, spine.session) catch |err| switch (err) {
             error.StructurallySingular => spine.structurally_singular = true,
             error.OutOfMemory => spine.out_of_memory = true,
         };
+        core.lab.end(ext_);
+        core.lab.end(whole_);
         const topology = &spine.topology.?;
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
+        const he_ = core.lab.begin("(outside) heldEntries");
+        defer core.lab.end(he_);
         if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
