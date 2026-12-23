@@ -487,44 +487,49 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
 }
 
 test "a window allocates as often wherever its memory lies" {
-    // Oracle: the same run on memory that lies elsewhere: requests counted by hand at the
-    // eight places that 16-byte alignment allows in a pair of cache lines. An arena whose
-    // nodes lay where the allocator put them padded its line-aligned blocks by the address,
-    // and asked for another node at some of the places; `run.Memory` promises a second run none.
-    var circuit = built: {
-        var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 4, .resistors = 1, .capacitors = 1 });
-        errdefer b.deinit();
-        const in = b.node("in");
-        const out = b.node("out");
-        b.voltageWaveform(in, core.circuit.ground, .{ .step = .{ .from = 0, .to = 1, .delay = 1e-9, .rise = 1e-9 } });
-        b.resistor(in, out, 1e3);
-        b.capacitor(out, core.circuit.ground, 1e-12);
-        break :built try b.finish();
-    };
-    defer circuit.deinit();
-    var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
-    defer bench.deinit(testing.allocator);
-    var counts: [8]usize = undefined;
-    for ([_]u32{ 1, 2, 3, 4, 8 }) |lanes| {
+    // Oracle: the same run on memory that lies elsewhere: its requests counted at the places
+    // that 16-byte alignment allows in a cache line. An arena whose nodes lay where the
+    // allocator put them padded its line-aligned blocks by the address, and asked for another
+    // node at some of the places, for some sizes: so the ladder grows a node at a time.
+    // `run.Memory` promises that a second run makes no new request.
+    for (1..17) |sections| {
+        var circuit = built: {
+            var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 17, .name_bytes = 64, .voltage_sources = 1, .waveform_values = 4, .resistors = 16, .capacitors = 16 });
+            errdefer b.deinit();
+            var before = b.node("in");
+            b.voltageWaveform(before, core.circuit.ground, .{ .step = .{ .from = 0, .to = 1, .delay = 1e-9, .rise = 1e-9 } });
+            for (0..sections) |section| {
+                const node = b.node(&.{'a' + @as(u8, @intCast(section))});
+                b.resistor(before, node, 1e3);
+                b.capacitor(node, core.circuit.ground, 1e-13);
+                before = node;
+            }
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var bench: Bench = try .init(testing.allocator, testing.io, &circuit);
+        defer bench.deinit(testing.allocator);
+        const start: [18]f64 = @splat(0);
+        var counts: [4]usize = undefined;
         for (&counts, 0..) |*count, shift| {
             var shifted: Shifted = .{ .under = testing.allocator, .shift = shift };
             const gpa = shifted.allocator();
             var waveform: registry.analysis.Waveform = .{};
             defer waveform.points.deinit(gpa);
             defer waveform.events.deinit(gpa);
-            var last: [3]f64 = undefined;
+            var last: [18]f64 = undefined;
             const outcome = try windowed.run(technique, gpa, bench.context(&circuit), .{
-                .lane = fixture.laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
+                .lane = fixture.laneOf(.{ .end = 2e-9, .print_step = 1e-9 }),
                 .held = std.math.maxInt(u32),
                 .held_volts = 0,
-                .start = &.{ 0, 0, 0 },
-                .crossings = &.{.{ .node = .from(1), .threshold = 0.5 }},
-                .lanes = lanes,
+                .start = start[0..circuit.unknown_count],
+                .crossings = &.{},
+                .lanes = 3,
                 .published = .updated,
-            }, &waveform, &last);
+            }, &waveform, last[0..circuit.unknown_count]);
             try testing.expect(outcome.ran.done);
             count.* = shifted.count;
         }
-        try testing.expectEqualSlices(usize, &@as([8]usize, @splat(counts[0])), &counts);
+        try testing.expectEqualSlices(usize, &@as([4]usize, @splat(counts[0])), &counts);
     }
 }
