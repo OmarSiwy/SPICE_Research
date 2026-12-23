@@ -4463,9 +4463,8 @@ the rows of a part that others read lie at its end.
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
 clock at 2, 8 or 16 units); waiters that never yield (2% at best).
-*Prices:* a direction is still priced by the entries of L (HF5), though it now
-costs about half of that. New prices would hold more circuits; that is a change of
-its own, with its own counts and times.
+*Prices:* a direction is priced by the entries of L (HF5), whatever form its
+sweeps have; what one costs since then is in HF9.
 
 **HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
 The sweeps were laid out for the workers there were when a factor was made, and a
@@ -4479,6 +4478,32 @@ fill fewer whole slices. The columns take less than a second layout, and a run
 that settles on one number has one.
 *The line* (the lead's, before the code): any change of the number between
 steps keeps the bits, one worker within 1%.
+
+**HF9. The prices of held and exact are those of today's sweeps.**
+HF5's constants were set before HF6 and HF7 and priced a direction at over twice
+what it takes, and an exact factor of a middling matrix too low. They are fitted anew
+on 36 circuits solved both ways (`research/held/prices.py`), still counts and constants,
+no clock and no host: 0.45 ns an entry of the sweeps, 0.33 an entry of the matrix, 7 ns an unknown, six
+directions a solve; exact 6.4 ns an entry of L and U and 0.105 a pair. The 7 ns are more than
+the vectors take: what a solve does once and the making of the factors is in them, so that
+one direction times the directions of a solve is the whole price.
+*The trial* that counts a held factor's entries ran where one of no entries at all would pay. It is granted
+0.75 of the matrix's own entries off the diagonal, the fewest any of the 36 has, or it
+would run on `sram_10k` for nothing.
+*In the run* the same prices say when a length of step turns exact (HF5). A
+direction is cheaper there too, so long steps stay held longer, behind factors of a solve's own matrix (HF4): 160 pairs
+on `digital_pll@30` show no error added by them (BENCH 38).
+*On 512 KB of L2* (Zen 2) the choice lost over 3% to a pinned solver on none of 27 circuits, before HF10.
+*Amended* (line before the run, 23 Dec): HF10 made the held solve faster still on AMD, and the choice then lost 4 to 10% to every solve held on `logic_1k`,
+`logic_1k_rc`, `v_logic_1v2` and `v_logic_0v8` (Zen 2). An unknown is therefore 5 ns, not 7 (`vector_entry` 0.25), at which the price also agrees with the
+clock on every one of the 36 circuits as the two Xeons measured them, where it had been wrong on three. *Line* (Zen 2, one worker, against 7 ns): the choice loses over 3% to a pin on none of the 27 circuits
+nor of eight it was never tried on (`u_sram_10k`, `u_logic_10k`, `u_sram_500`, `v_sram_0v8`, `u_logic_wires`, `v_logic_wires`, `v_mixed_chain`, `u_mixed_chain`); no circuit slower than 3%; the mean over
+those that move at least 1.02x; there the steps, iterations and added error as section 38's point 4 asks.
+*Its first part fails, the rest holds* (BENCH 38): the choice still loses to every solve held on two of 35, `logic_1k` 3.3% and `logic_1k_rc` 8.6%, for the run turns lengths of step
+exact there (271 of 1,180 solves, 747 of 1,199). Nine circuits move, 1.029x on the mean, none slower. The 5 ns stay, being better than 7 everywhere; what is
+left is the rule in the run, whose price should not hold the making of a factor that a length already has.
+*Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
+better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
 **HF10. An indexed load is a gather only where gathers are fast, and an index takes two bytes where it can.**
 The sweeps and the product of a held solve took `vgatherdps` on every host with AVX2. AMD's are microcode: on Zen 2 some

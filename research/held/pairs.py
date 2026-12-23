@@ -22,8 +22,9 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(HERE, "..", "assembly"))
+sys.path[:0] = [os.path.join(HERE, "..", "assembly"), os.path.join(HERE, "..", "campaign", "matrix")]
 import runs  # noqa: E402
+import unseen2  # noqa: E402,F401  (its circuits and those of ../campaign/evaluations/own.py by name)
 
 DATA = os.environ.get("TESTBED_DATA", "/home/claude/work/testbed-data")
 SHOWN = ("evaluate", "assemble", "factor", "solve", "converge", "symbolic")
@@ -46,7 +47,7 @@ def total_error(case, out):
         return math.nan
     shape = np.fromfile(path, np.int64, 2)
     fine = np.fromfile(path, np.float64, offset=16).reshape(shape[0], shape[1] + 1)
-    nodes = list(runs.testbed.describe(case).nodes) if case not in ("digital_pll", "caravel_clocking") else [
+    nodes = list(runs.testbed.describe(case).nodes) if case.partition("@")[0] not in ("digital_pll", "caravel_clocking", "gpio_control_block", "mgmt_protect") else [
         line.split()[1] for line in open(runs.write(case, None)) if line.startswith("node ")]
     rows = np.array(out["rows"])
     worst = 0.0

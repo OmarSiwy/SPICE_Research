@@ -1,0 +1,31 @@
+=== command: ../held/prices.sh judge unseen repeats=9 2c183ffd93434972758c1304ebdebbd8e0927858 without=mgmt_protect
+Model name:                              AMD EPYC 9V45 96-Core Processor
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+u_logic_10k: held_factor, the same counts and bits; symbolic 61.97 and 62.99 ms
+u_sram_10k: sparse_lu, the same counts and bits; symbolic 20.43 and 20.86 ms
+u_ring_10k: sparse_lu, the same counts and bits; symbolic 20.51 and 20.73 ms
+u_logic_2k: sparse_lu -> held_factor; before over now: run 1.210 (1.203 to 1.212), factor and solve 1.895 (1.891 to 1.907), symbolic 1.006 (0.991 to 1.007); run 271.4 -> 224.3 ms; steps equal, iterations 925 925 | solves=925 iterations=6003 fallbacks=0 refused=0 pairs=176580746 held_factors=12 own_factors=0 chosen_exact=0
+u_sram_500: sparse_lu, the same counts and bits; symbolic 1.23 and 1.29 ms
+u_ring_600: sparse_lu, the same counts and bits; symbolic 1.31 and 1.32 ms
+u_logic_1v0: sparse_lu -> held_factor; before over now: run 0.994 (0.989 to 0.996), factor and solve 1.020 (1.015 to 1.022), symbolic 0.956 (0.945 to 0.978); run 100.7 -> 101.4 ms; steps equal, iterations 1171 1171 | solves=1171 iterations=3273 fallbacks=0 refused=0 pairs=34926560 held_factors=12 own_factors=0 chosen_exact=525
+u_ring_0v7: sparse_lu, the same counts and bits; symbolic 0.77 and 0.82 ms
+u_mixed_chain: sparse_lu, the same counts and bits; symbolic 1.71 and 1.67 ms
+u_feedback_chain: sparse_lu, the same counts and bits; symbolic 0.29 and 0.29 ms
+u_wired_mesh: sparse_lu -> held_factor; before over now: run 1.716 (1.714 to 1.727), factor and solve 2.381 (2.375 to 2.398), symbolic 1.002 (0.991 to 1.010); run 71.9 -> 42.0 ms; steps equal, iterations 269 269 | solves=269 iterations=1344 fallbacks=0 refused=0 pairs=51047302 held_factors=7 own_factors=0 chosen_exact=0
+u_logic_wires: sparse_lu, the same counts and bits; symbolic 2.33 and 2.37 ms
+v_ring_0v6: sparse_lu, the same counts and bits; symbolic 0.57 and 0.62 ms
+v_ring_0v8: sparse_lu, the same counts and bits; symbolic 0.92 and 0.95 ms
+v_ring_long: sparse_lu, the same counts and bits; symbolic 0.46 and 0.46 ms
+v_logic_0v8: sparse_lu -> held_factor; before over now: run 1.041 (1.038 to 1.051), factor and solve 1.233 (1.221 to 1.242), symbolic 0.963 (0.954 to 0.970); run 216.9 -> 207.7 ms; steps equal, iterations 1641 1641 | solves=1641 iterations=5999 fallbacks=0 refused=0 pairs=97903993 held_factors=12 own_factors=0 chosen_exact=417
+v_logic_1v2: sparse_lu -> held_factor; before over now: run 1.051 (1.045 to 1.057), factor and solve 1.239 (1.226 to 1.247), symbolic 0.983 (0.966 to 0.997); run 196.1 -> 187.7 ms; steps equal, iterations 905 905 | solves=905 iterations=4032 fallbacks=0 refused=0 pairs=102068722 held_factors=13 own_factors=0 chosen_exact=200
+v_sram_0v8: sparse_lu, the same counts and bits; symbolic 1.17 and 1.20 ms
+v_mixed_chain: sparse_lu, the same counts and bits; symbolic 1.11 and 1.10 ms
+v_feedback_chain: sparse_lu, the same counts and bits; symbolic 0.22 and 0.23 ms
+v_wired_mesh: sparse_lu -> held_factor; before over now: run 1.642 (1.637 to 1.654), factor and solve 2.304 (2.282 to 2.312), symbolic 1.000 (0.994 to 1.009); run 49.8 -> 30.2 ms; steps equal, iterations 267 267 | solves=267 iterations=1347 fallbacks=0 refused=0 pairs=38148343 held_factors=7 own_factors=0 chosen_exact=0
+v_logic_wires: sparse_lu, the same counts and bits; symbolic 1.90 and 1.95 ms
+v_ring_wires: sparse_lu, the same counts and bits; symbolic 0.99 and 1.06 ms
+v_logic_5k: held_factor, the same counts and bits; symbolic 22.35 and 22.43 ms
+gpio_control_block: held_factor, the same counts and bits; symbolic 19.43 and 19.02 ms
+6 of 25 moved, geometric mean of their whole runs 1.244; slower than 3% or other steps: none
+=== exit 0

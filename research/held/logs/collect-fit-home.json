@@ -1,0 +1,1046 @@
+{
+ "tran_chain_100": {
+  "counts": {
+   "n": 50,
+   "nnz": 148,
+   "lu": 148,
+   "pairs": 49,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 485,
+   "held": 98,
+   "devices": 102
+  },
+  "krylov": "solves=589 iterations=2730 fallbacks=0 refused=0 pairs=3401580 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 589,
+  "held": {
+   "linear": 2189203.923761994,
+   "run": 11661945,
+   "symbolic": 298957,
+   "spread": 1.5079077019961573
+  },
+  "exact": {
+   "linear": 613203.923761994,
+   "run": 9737317,
+   "symbolic": 361283,
+   "spread": 1.7206184745092699
+  },
+  "point": 24934.076238006026
+ },
+ "tran_post_200": {
+  "counts": {
+   "n": 1090,
+   "nnz": 3268,
+   "lu": 3268,
+   "pairs": 1089,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 4138,
+   "held": 2178,
+   "devices": 2182
+  },
+  "krylov": "solves=476 iterations=1891 fallbacks=0 refused=0 pairs=51522186 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 476,
+  "held": {
+   "linear": 38443578.58554751,
+   "run": 64603428,
+   "symbolic": 1851277,
+   "spread": 1.503992355745333
+  },
+  "exact": {
+   "linear": 4658871.585547509,
+   "run": 27735466,
+   "symbolic": 1437186,
+   "spread": 1.555970433544045
+  },
+  "point": 354545.4144524917
+ },
+ "tran_chain_1k": {
+  "counts": {
+   "n": 500,
+   "nnz": 1498,
+   "lu": 1498,
+   "pairs": 499,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 2244,
+   "held": 998,
+   "devices": 1002
+  },
+  "krylov": "solves=589 iterations=2738 fallbacks=0 refused=0 pairs=34214048 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 589,
+  "held": {
+   "linear": 11351108.633970113,
+   "run": 89129712,
+   "symbolic": 1687761,
+   "spread": 1.1311460680381578
+  },
+  "exact": {
+   "linear": 2711322.633970114,
+   "run": 78776103,
+   "symbolic": 1640210,
+   "spread": 1.1429159096469257
+  },
+  "point": 585215.3660298862
+ },
+ "tran_post_2k": {
+  "counts": {
+   "n": 10990,
+   "nnz": 32968,
+   "lu": 32968,
+   "pairs": 10989,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 33663,
+   "held": 21978,
+   "devices": 21982
+  },
+  "krylov": "solves=476 iterations=1892 fallbacks=0 refused=0 pairs=519819432 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 476,
+  "held": {
+   "linear": 787947471.9760151,
+   "run": 1057349107,
+   "symbolic": 13362760,
+   "spread": 1.136128607804082
+  },
+  "exact": {
+   "linear": 37875819.97601509,
+   "run": 293916470,
+   "symbolic": 12897131,
+   "spread": 1.0732647421707353
+  },
+  "point": 14563252.023984913
+ },
+ "ring_100": {
+  "counts": {
+   "n": 46,
+   "nnz": 142,
+   "lu": 218,
+   "pairs": 170,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 390,
+   "held": 112,
+   "devices": 94
+  },
+  "krylov": "solves=507 iterations=2785 fallbacks=0 refused=0 pairs=3258918 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 507,
+  "held": {
+   "linear": 1869332.6622823738,
+   "run": 9791855,
+   "symbolic": 251152,
+   "spread": 1.0509985730789002
+  },
+  "exact": {
+   "linear": 575174.6622823739,
+   "run": 8435698,
+   "symbolic": 287037,
+   "spread": 1.253643105064563
+  },
+  "point": 28556.337717626127
+ },
+ "logic_100": {
+  "counts": {
+   "n": 49,
+   "nnz": 215,
+   "lu": 241,
+   "pairs": 230,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 850,
+   "held": 166,
+   "devices": 107
+  },
+  "krylov": "solves=1111 iterations=6511 fallbacks=0 refused=0 pairs=9030757 held_factors=14 own_factors=0 chosen_exact=0",
+  "iterations": 1111,
+  "held": {
+   "linear": 4855882.807896243,
+   "run": 23336816,
+   "symbolic": 373335,
+   "spread": 1.0497345515187169
+  },
+  "exact": {
+   "linear": 1371096.8078962436,
+   "run": 20002679,
+   "symbolic": 327463,
+   "spread": 1.1109979693253518
+  },
+  "point": 22287.19210375644
+ },
+ "sram_100": {
+  "counts": {
+   "n": 34,
+   "nnz": 208,
+   "lu": 244,
+   "pairs": 353,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 132,
+   "devices": 97
+  },
+  "krylov": "solves=352 iterations=1527 fallbacks=0 refused=0 pairs=1575072 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 352,
+  "held": {
+   "linear": 1201628.467665327,
+   "run": 7340332,
+   "symbolic": 245714,
+   "spread": 1.66042503111649
+  },
+  "exact": {
+   "linear": 803926.467665327,
+   "run": 7106555,
+   "symbolic": 242181,
+   "spread": 1.6113292012377876
+  },
+  "point": 20342.532334673
+ },
+ "sampler_100": {
+  "counts": {
+   "n": 56,
+   "nnz": 262,
+   "lu": 304,
+   "pairs": 310,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 594,
+   "held": 224,
+   "devices": 122
+  },
+  "krylov": "solves=625 iterations=3988 fallbacks=0 refused=0 pairs=6494256 held_factors=8 own_factors=0 chosen_exact=0",
+  "iterations": 625,
+  "held": {
+   "linear": 3193302.8036097693,
+   "run": 14419991,
+   "symbolic": 349780,
+   "spread": 1.051382627683785
+  },
+  "exact": {
+   "linear": 1009053.8036097692,
+   "run": 11963470,
+   "symbolic": 341316,
+   "spread": 1.0548630247392135
+  },
+  "point": 60262.19639023081
+ },
+ "ring_1k": {
+  "counts": {
+   "n": 486,
+   "nnz": 1494,
+   "lu": 2322,
+   "pairs": 1818,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 1752,
+   "held": 1152,
+   "devices": 974
+  },
+  "krylov": "solves=507 iterations=2783 fallbacks=0 refused=0 pairs=34318566 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 507,
+  "held": {
+   "linear": 8951967.022366248,
+   "run": 77039915,
+   "symbolic": 1754056,
+   "spread": 1.032015396009203
+  },
+  "exact": {
+   "linear": 3093895.022366247,
+   "run": 71379122,
+   "symbolic": 1764300,
+   "spread": 1.228498334862391
+  },
+  "point": 138242.9776337527
+ },
+ "logic_1k": {
+  "counts": {
+   "n": 523,
+   "nnz": 2747,
+   "lu": 6355,
+   "pairs": 39786,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 3230,
+   "devices": 1055
+  },
+  "krylov": "solves=1180 iterations=7425 fallbacks=0 refused=0 pairs=125808045 held_factors=11 own_factors=0 chosen_exact=0",
+  "iterations": 1180,
+  "held": {
+   "linear": 36473378.78106144,
+   "run": 210083436,
+   "symbolic": 2384108,
+   "spread": 1.0713441766514311
+  },
+  "exact": {
+   "linear": 49139071.78106144,
+   "run": 222131039,
+   "symbolic": 2274005,
+   "spread": 1.1973233725486614
+  },
+  "point": 704314.2189385563
+ },
+ "sram_1k": {
+  "counts": {
+   "n": 356,
+   "nnz": 2616,
+   "lu": 3176,
+   "pairs": 9570,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 1840,
+   "devices": 1037
+  },
+  "krylov": "solves=346 iterations=1473 fallbacks=0 refused=0 pairs=17075548 held_factors=6 own_factors=0 chosen_exact=0",
+  "iterations": 346,
+  "held": {
+   "linear": 7342792.995514001,
+   "run": 57986990,
+   "symbolic": 1907053,
+   "spread": 1.0323943049959816
+  },
+  "exact": {
+   "linear": 7729274.995514001,
+   "run": 58125626,
+   "symbolic": 1883835,
+   "spread": 1.090475105344577
+  },
+  "point": 163777.00448599894
+ },
+ "sampler_1k": {
+  "counts": {
+   "n": 518,
+   "nnz": 2440,
+   "lu": 2878,
+   "pairs": 2950,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 2449,
+   "held": 2138,
+   "devices": 1079
+  },
+  "krylov": "solves=662 iterations=4239 fallbacks=0 refused=0 pairs=64256696 held_factors=8 own_factors=0 chosen_exact=0",
+  "iterations": 662,
+  "held": {
+   "linear": 20918737.45047325,
+   "run": 115845262,
+   "symbolic": 2096888,
+   "spread": 1.060262613689804
+  },
+  "exact": {
+   "linear": 4737810.450473249,
+   "run": 99776202,
+   "symbolic": 2072889,
+   "spread": 1.1138907274251535
+  },
+  "point": 272469.54952675063
+ },
+ "logic_100_t50": {
+  "counts": {
+   "n": 49,
+   "nnz": 215,
+   "lu": 241,
+   "pairs": 230,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 850,
+   "held": 166,
+   "devices": 107
+  },
+  "krylov": "solves=931 iterations=5863 fallbacks=0 refused=0 pairs=8131905 held_factors=16 own_factors=0 chosen_exact=0",
+  "iterations": 931,
+  "held": {
+   "linear": 4687997.708891391,
+   "run": 20969107,
+   "symbolic": 382691,
+   "spread": 1.0581400277798234
+  },
+  "exact": {
+   "linear": 1295378.7088913913,
+   "run": 17226943,
+   "symbolic": 362769,
+   "spread": 1.2920784346760876
+  },
+  "point": 25293.291108608777
+ },
+ "sampler_100_t50": {
+  "counts": {
+   "n": 56,
+   "nnz": 262,
+   "lu": 304,
+   "pairs": 310,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 594,
+   "held": 224,
+   "devices": 122
+  },
+  "krylov": "solves=368 iterations=2997 fallbacks=0 refused=0 pairs=4883198 held_factors=11 own_factors=0 chosen_exact=0",
+  "iterations": 368,
+  "held": {
+   "linear": 2579581.80002717,
+   "run": 9625637,
+   "symbolic": 363450,
+   "spread": 1.0968315903984995
+  },
+  "exact": {
+   "linear": 670271.8000271702,
+   "run": 7754442,
+   "symbolic": 373938,
+   "spread": 1.1362722555947464
+  },
+  "point": 65896.19997282978
+ },
+ "logic_1k_t50": {
+  "counts": {
+   "n": 523,
+   "nnz": 2747,
+   "lu": 6355,
+   "pairs": 39786,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 3230,
+   "devices": 1055
+  },
+  "krylov": "solves=1036 iterations=6902 fallbacks=0 refused=0 pairs=116630904 held_factors=14 own_factors=0 chosen_exact=0",
+  "iterations": 1036,
+  "held": {
+   "linear": 34968549.83760373,
+   "run": 188479724,
+   "symbolic": 2638989,
+   "spread": 1.2712259616365638
+  },
+  "exact": {
+   "linear": 45327159.83760373,
+   "run": 196936020,
+   "symbolic": 2416922,
+   "spread": 1.2027021852963133
+  },
+  "point": 707800.1623962668
+ },
+ "sampler_1k_t50": {
+  "counts": {
+   "n": 518,
+   "nnz": 2440,
+   "lu": 2878,
+   "pairs": 2950,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 2449,
+   "held": 2138,
+   "devices": 1079
+  },
+  "krylov": "solves=371 iterations=3123 fallbacks=0 refused=0 pairs=47342252 held_factors=9 own_factors=0 chosen_exact=0",
+  "iterations": 371,
+  "held": {
+   "linear": 25251966.659590658,
+   "run": 100503287,
+   "symbolic": 2879206,
+   "spread": 1.6448107158403005
+  },
+  "exact": {
+   "linear": 4254650.659590656,
+   "run": 76428853,
+   "symbolic": 2930813,
+   "spread": 1.515614267434568
+  },
+  "point": 455442.34040934383
+ },
+ "logic_100_rc": {
+  "counts": {
+   "n": 109,
+   "nnz": 395,
+   "lu": 507,
+   "pairs": 427,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 1615,
+   "held": 370,
+   "devices": 227
+  },
+  "krylov": "solves=1114 iterations=6601 fallbacks=0 refused=0 pairs=19609723 held_factors=13 own_factors=0 chosen_exact=0",
+  "iterations": 1114,
+  "held": {
+   "linear": 7048463.292077553,
+   "run": 27333966,
+   "symbolic": 480854,
+   "spread": 1.56272873225509
+  },
+  "exact": {
+   "linear": 3960462.292077553,
+   "run": 30340408,
+   "symbolic": 607684,
+   "spread": 1.537335419011879
+  },
+  "point": 56341.70792244693
+ },
+ "mesh_100": {
+  "counts": {
+   "n": 414,
+   "nnz": 2282,
+   "lu": 9870,
+   "pairs": 87070,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 4598,
+   "devices": 1127
+  },
+  "krylov": "solves=267 iterations=1318 fallbacks=0 refused=0 pairs=19429046 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 267,
+  "held": {
+   "linear": 7265140.061396174,
+   "run": 18099789,
+   "symbolic": 1957534,
+   "spread": 1.464926895613737
+  },
+  "exact": {
+   "linear": 15434136.061396174,
+   "run": 25389493,
+   "symbolic": 1828176,
+   "spread": 1.6704663766492527
+  },
+  "point": 300906.9386038255
+ },
+ "logic_1k_rc": {
+  "counts": {
+   "n": 1201,
+   "nnz": 4781,
+   "lu": 9935,
+   "pairs": 44057,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 5660,
+   "devices": 2411
+  },
+  "krylov": "solves=1199 iterations=7438 fallbacks=0 refused=0 pairs=260601026 held_factors=12 own_factors=0 chosen_exact=0",
+  "iterations": 1199,
+  "held": {
+   "linear": 72076849.37773708,
+   "run": 282827341,
+   "symbolic": 3023351,
+   "spread": 1.6141905075117067
+  },
+  "exact": {
+   "linear": 92581560.37773708,
+   "run": 306205260,
+   "symbolic": 2973889,
+   "spread": 1.4814692285210038
+  },
+  "point": 2680180.622262929
+ },
+ "mesh_600": {
+  "counts": {
+   "n": 2194,
+   "nnz": 12522,
+   "lu": 94542,
+   "pairs": 2155092,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 30188,
+   "devices": 6127
+  },
+  "krylov": "solves=269 iterations=1450 fallbacks=0 refused=0 pairs=121772400 held_factors=6 own_factors=0 chosen_exact=0",
+  "iterations": 269,
+  "held": {
+   "linear": 41216804.93424134,
+   "run": 99173393,
+   "symbolic": 12100477,
+   "spread": 1.0258880569749667
+  },
+  "exact": {
+   "linear": 200367944.93424132,
+   "run": 259789042,
+   "symbolic": 11902499,
+   "spread": 1.2116416364766334
+  },
+  "point": 4030134.065758664
+ },
+ "tran_post_200_shuffled": {
+  "counts": {
+   "n": 1090,
+   "nnz": 3268,
+   "lu": 3268,
+   "pairs": 1089,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 4138,
+   "held": 2178,
+   "devices": 2182
+  },
+  "krylov": "solves=476 iterations=1892 fallbacks=0 refused=0 pairs=51549432 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 476,
+  "held": {
+   "linear": 36847973.46220996,
+   "run": 62500442,
+   "symbolic": 1529902,
+   "spread": 1.1199516990919514
+  },
+  "exact": {
+   "linear": 4225989.462209966,
+   "run": 28052898,
+   "symbolic": 1466580,
+   "spread": 1.5465111067178174
+  },
+  "point": 865904.5377900342
+ },
+ "sram_10k": {
+  "counts": {
+   "n": 3444,
+   "nnz": 26792,
+   "lu": 32722,
+   "pairs": 248639,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 19292,
+   "devices": 10221
+  },
+  "krylov": "solves=341 iterations=1341 fallbacks=0 refused=0 pairs=154253252 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 341,
+  "held": {
+   "linear": 89351374.65821692,
+   "run": 623658590,
+   "symbolic": 20528940,
+   "spread": 1.109106527782554
+  },
+  "exact": {
+   "linear": 92508968.65821692,
+   "run": 616973482,
+   "symbolic": 20486028,
+   "spread": 1.3235646166367643
+  },
+  "point": 2146216.3417830747
+ },
+ "pulse_train": {
+  "counts": {
+   "n": 2,
+   "nnz": 4,
+   "lu": 4,
+   "pairs": 1,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 2,
+   "devices": 7
+  },
+  "krylov": "solves=1576 iterations=4262 fallbacks=0 refused=0 pairs=196052 held_factors=10 own_factors=0 chosen_exact=0",
+  "iterations": 1576,
+  "held": {
+   "linear": 1714300.9038449551,
+   "run": 5797166,
+   "symbolic": 60710,
+   "spread": 1.695427861893215
+  },
+  "exact": {
+   "linear": 351213.90384495514,
+   "run": 4026483,
+   "symbolic": 54353,
+   "spread": 1.4887966020593222
+  },
+  "point": 1368.0961550448553
+ },
+ "logic_10k": {
+  "counts": {
+   "n": 5222,
+   "nnz": 28284,
+   "lu": 315984,
+   "pairs": 33420189,
+   "dlu": 328584,
+   "dpairs": 23135383,
+   "lanes": 0,
+   "ops": 0,
+   "held": 35652,
+   "devices": 10453
+  },
+  "krylov": "solves=286 iterations=1584 fallbacks=0 refused=0 pairs=273132842 held_factors=6 own_factors=0 chosen_exact=0",
+  "iterations": 286,
+  "held": {
+   "linear": 70576069.64755985,
+   "run": 616179836,
+   "symbolic": 61018838,
+   "spread": 1.1434745787411345
+  },
+  "exact": {
+   "linear": 1307187197.64756,
+   "run": 1879608029,
+   "symbolic": 60065867,
+   "spread": 1.0407441400946227
+  },
+  "point": 32325218.35244015
+ },
+ "ring_10k": {
+  "counts": {
+   "n": 5022,
+   "nnz": 15438,
+   "lu": 23994,
+   "pairs": 18786,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 14310,
+   "held": 11904,
+   "devices": 10046
+  },
+  "krylov": "solves=268 iterations=1391 fallbacks=0 refused=0 pairs=177270462 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 268,
+  "held": {
+   "linear": 46051972.79361826,
+   "run": 439474229,
+   "symbolic": 18420387,
+   "spread": 1.0767072898557508
+  },
+  "exact": {
+   "linear": 15070034.79361826,
+   "run": 403362948,
+   "symbolic": 18621828,
+   "spread": 1.1674062489422656
+  },
+  "point": 1274837.2063817398
+ },
+ "tran_chain_10k": {
+  "counts": {
+   "n": 5000,
+   "nnz": 14998,
+   "lu": 14998,
+   "pairs": 4999,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 16022,
+   "held": 9998,
+   "devices": 10002
+  },
+  "krylov": "solves=589 iterations=2738 fallbacks=0 refused=0 pairs=342239048 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 589,
+  "held": {
+   "linear": 183359454.42754138,
+   "run": 1007022623,
+   "symbolic": 17776366,
+   "spread": 1.0359963648213502
+  },
+  "exact": {
+   "linear": 20947681.427541386,
+   "run": 833165483,
+   "symbolic": 17560214,
+   "spread": 1.1510397344943029
+  },
+  "point": 12619312.572458614
+ },
+ "opamp_loop": {
+  "counts": {
+   "n": 5,
+   "nnz": 21,
+   "lu": 21,
+   "pairs": 18,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 14,
+   "devices": 13
+  },
+  "krylov": "solves=847 iterations=1891 fallbacks=0 refused=0 pairs=255285 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 847,
+  "held": {
+   "linear": 827821.68329603,
+   "run": 4908000,
+   "symbolic": 79007,
+   "spread": 1.1423797520232346
+  },
+  "exact": {
+   "linear": 303748.68329603,
+   "run": 3966812,
+   "symbolic": 76741,
+   "spread": 1.137742962411268
+  },
+  "point": 2833.3167039700043
+ },
+ "opamp_open": {
+  "counts": {
+   "n": 4,
+   "nnz": 12,
+   "lu": 12,
+   "pairs": 6,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 4,
+   "devices": 12
+  },
+  "krylov": "solves=853 iterations=2313 fallbacks=0 refused=0 pairs=231252 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 853,
+  "held": {
+   "linear": 822268.5466165413,
+   "run": 4823664,
+   "symbolic": 68209,
+   "spread": 1.1290604967203561
+  },
+  "exact": {
+   "linear": 254984.54661654137,
+   "run": 3856275,
+   "symbolic": 66656,
+   "spread": 1.235729096603957
+  },
+  "point": 2526.453383458647
+ },
+ "chain_analog": {
+  "counts": {
+   "n": 8,
+   "nnz": 22,
+   "lu": 22,
+   "pairs": 7,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 14,
+   "devices": 18
+  },
+  "krylov": "solves=915 iterations=4969 fallbacks=0 refused=0 pairs=973924 held_factors=5 own_factors=0 chosen_exact=0",
+  "iterations": 915,
+  "held": {
+   "linear": 1558763.5756590602,
+   "run": 4844169,
+   "symbolic": 73722,
+   "spread": 1.108299028305927
+  },
+  "exact": {
+   "linear": 369985.57565906015,
+   "run": 3681223,
+   "symbolic": 72121,
+   "spread": 1.4022808784786025
+  },
+  "point": 6558.424340939877
+ },
+ "sleeper": {
+  "counts": {
+   "n": 8,
+   "nnz": 22,
+   "lu": 22,
+   "pairs": 7,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 14,
+   "devices": 18
+  },
+  "krylov": "solves=1150 iterations=2546 fallbacks=0 refused=0 pairs=499016 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 1150,
+  "held": {
+   "linear": 1021092.587641022,
+   "run": 5232008,
+   "symbolic": 76256,
+   "spread": 1.1251612812251028
+  },
+  "exact": {
+   "linear": 472546.587641022,
+   "run": 4804392,
+   "symbolic": 75114,
+   "spread": 1.3967108671450459
+  },
+  "point": 4919.412358978006
+ },
+ "latch": {
+  "counts": {
+   "n": 4,
+   "nnz": 8,
+   "lu": 8,
+   "pairs": 2,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 4,
+   "devices": 22
+  },
+  "krylov": "solves=828 iterations=1859 fallbacks=0 refused=0 pairs=171028 held_factors=4 own_factors=0 chosen_exact=0",
+  "iterations": 828,
+  "held": {
+   "linear": 774507.0714285715,
+   "run": 4133732,
+   "symbolic": 81354,
+   "spread": 1.1745826429486979
+  },
+  "exact": {
+   "linear": 231421.07142857142,
+   "run": 3227438,
+   "symbolic": 78968,
+   "spread": 1.3147862470278513
+  },
+  "point": 2116.9285714285716
+ },
+ "crossing": {
+  "counts": {
+   "n": 9,
+   "nnz": 21,
+   "lu": 21,
+   "pairs": 6,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 0,
+   "devices": 22
+  },
+  "krylov": "solves=1043 iterations=4202 fallbacks=0 refused=0 pairs=893482 held_factors=8 own_factors=0 chosen_exact=0",
+  "iterations": 1043,
+  "held": {
+   "linear": 1471028.7607511764,
+   "run": 5631961,
+   "symbolic": 83628,
+   "spread": 1.0986100013471605
+  },
+  "exact": {
+   "linear": 377372.76075117645,
+   "run": 4087363,
+   "symbolic": 81287,
+   "spread": 1.648175099703253
+  },
+  "point": 2477.2392488235655
+ },
+ "snap": {
+  "counts": {
+   "n": 6,
+   "nnz": 12,
+   "lu": 12,
+   "pairs": 3,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 6,
+   "devices": 17
+  },
+  "krylov": "solves=406 iterations=1536 fallbacks=0 refused=0 pairs=211968 held_factors=5 own_factors=0 chosen_exact=0",
+  "iterations": 406,
+  "held": {
+   "linear": 554752.6803038751,
+   "run": 2306118,
+   "symbolic": 69433,
+   "spread": 1.1783055926391917
+  },
+  "exact": {
+   "linear": 130531.68030387511,
+   "run": 1915124,
+   "symbolic": 68742,
+   "spread": 1.5201757890531362
+  },
+  "point": 2896.3196961248955
+ },
+ "crowd": {
+  "counts": {
+   "n": 421,
+   "nnz": 1299,
+   "lu": 1299,
+   "pairs": 477,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 1,
+   "ops": 2619,
+   "held": 878,
+   "devices": 865
+  },
+  "krylov": "solves=920 iterations=3871 fallbacks=0 refused=0 pairs=41020987 held_factors=8 own_factors=0 chosen_exact=0",
+  "iterations": 920,
+  "held": {
+   "linear": 24564030.315789472,
+   "run": 133774311,
+   "symbolic": 1386568,
+   "spread": 1.062967483355673
+  },
+  "exact": {
+   "linear": 5610702.315789473,
+   "run": 122741841,
+   "symbolic": 1580720,
+   "spread": 1.554605956560414
+  },
+  "point": 182957.68421052632
+ },
+ "digital_pll": {
+  "counts": {
+   "n": 4091,
+   "nnz": 29961,
+   "lu": 168605,
+   "pairs": 5554261,
+   "dlu": 0,
+   "dpairs": 0,
+   "lanes": 0,
+   "ops": 0,
+   "held": 59108,
+   "devices": 13259
+  },
+  "krylov": "solves=487 iterations=4264 fallbacks=0 refused=0 pairs=658247212 held_factors=7 own_factors=0 chosen_exact=0",
+  "iterations": 487,
+  "held": {
+   "linear": 206548590.0,
+   "run": 642656512,
+   "symbolic": 37961399,
+   "spread": 1.0284849124121953
+  },
+  "exact": {
+   "linear": 796991465.0,
+   "run": 1237193098,
+   "symbolic": 37969524,
+   "spread": 1.0451348728660428
+  },
+  "point": 0.0
+ },
+ "caravel_clocking": {
+  "counts": {
+   "n": 5138,
+   "nnz": 34908,
+   "lu": 180014,
+   "pairs": 5097112,
+   "dlu": 195436,
+   "dpairs": 4644421,
+   "lanes": 0,
+   "ops": 0,
+   "held": 71216,
+   "devices": 14482
+  },
+  "krylov": "solves=454 iterations=3308 fallbacks=0 refused=0 pairs=634301920 held_factors=8 own_factors=0 chosen_exact=0",
+  "iterations": 454,
+  "held": {
+   "linear": 212824912.0,
+   "run": 673515934,
+   "symbolic": 49509798,
+   "spread": 1.0529396912664757
+  },
+  "exact": {
+   "linear": 919991585.0,
+   "run": 1395091780,
+   "symbolic": 48615723,
+   "spread": 1.0321006934433208
+  },
+  "point": 0.0
+ }
+}

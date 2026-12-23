@@ -825,7 +825,7 @@ incumbent with exact levers only. A pin of a class the ceiling forbids is
 | P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
 | P4 wave-order start | mode | an operating point | `initialiser` |
 | S4 warped envelope | analysis | a transient with an oscillator hint | (an analysis) |
-| Y5c held factor | tolerance | a transient on the host whose matrix has a held factor cheaper than its exact one (`plan/holding.zig`, HF5) | `linear` |
+| Y5c held factor | tolerance | a transient on the host whose matrix has a held factor cheaper than its exact one (`plan/holding.zig`, HF5, HF9) | `linear` |
 | H1 host-ceiling gate | exact | always | a rule of `locate` |
 
 **Where a part runs.** A card is considered in this order, and the first
@@ -988,7 +988,7 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
-| 9 | Y5c held factor | `src/solver/linear/held/`, `src/technique/mna/passive.zig` | tolerance | real; proven by default; chosen by counts (DECISIONS HF1 to HF5, BENCH section 33); a pin on a small circuit may use 0.86 of the accuracy limit |
+| 9 | Y5c held factor | `src/solver/linear/held/`, `src/technique/mna/passive.zig` | tolerance | real; proven by default; chosen by counts (DECISIONS HF1 to HF9, BENCH sections 33, 38); a pin on a small circuit may use 0.86 of the accuracy limit |
 | 10 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 
 Each file's header carries its contract, codes, class, admitting features
