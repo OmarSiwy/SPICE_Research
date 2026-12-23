@@ -9,7 +9,8 @@
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
 // options: tau=3e-4 (V); longest=32 (in ngspice's longest steps); wake=1 (of tau); foresee=6 (a curve may miss its next point by
-//          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
+//          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); 
+//          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
 //          nothing); cut=0.01 (of the thinned factor); ramp=1 (ticks of a moving source in a longest step); unit=64 (nodes of a
 //          net that steps as one); fit=1 (2: damped channels too, 0: the trapezoid for wires too);
 //          mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
@@ -620,7 +621,7 @@ struct Clocks {
             if (ramps) to = std::min(to, (before / grain + 1) * grain);
             now = time_of(to); last = time_of(before);
             const bool at_corner = to == corner_tick[next_corner];
-            ticks++;
+            if (++ticks > 400000) refuse("over 400,000 ticks");
             // What is due.
             for (int e : active) in_active[e] = 0;
             for (int u : units_in) in_unit[u] = 0;
