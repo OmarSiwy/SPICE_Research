@@ -596,10 +596,11 @@ are the devices', R5, R6, R8 and R9 the solvers'). These four make every
 analysis the collection's matrix marks native for f/q MNA met; R10 is needed
 by none of the matrix's rows and is not claimed (`tests/spine.zig`).
 
-**L7. A device's internal unknown is tested as a current.**
-The contract does not say whether an internal unknown is a node or a flow;
-the only one the shipped models have is LRS's branch current. Request 13
-asks for the unit.
+**L7. A device's internal unknown is tested as what its layout record says: a node's voltage or a current.**
+VerA writes the kind of each unknown into a generated model (`u_kinds`), and
+the record carries it (`flows`, HF12). The hand-written contract still does not
+say it, so there an internal unknown is a current, which holds for LRS's
+branch, the only one. Until HF12 every model's were taken for currents.
 
 **L8. An operating point's parameter row is one source at another value.**
 That is a DC sweep point, which is what the lane test sweeps. Newton starts
@@ -2068,7 +2069,13 @@ near miss is not possible. Order: the shapes that also fold the cards'
 zeros and ones, then the same shapes with flags only, then VerA's own
 evaluation, as before. Built: the bench cards with the decks' junction
 areas and without any (without, `eval` skips both diodes: another set of
-flags) and PTM 45 nm HP. PSP103 has none (VK7). A kernel is a production model of its own in the device table,
+flags) and PTM 45 nm HP; since `bsim4va_ends_flags` also the bench cards with
+a square of resistive diffusion at each end (`rdsmod = 1`: a drain and a
+source node inside, six unknowns). That one is seven lines of
+`build/shapes.zig`: `logic_10k` with such cards takes 0.42 of the time on one
+core and 0.52 on four (0.24 and 0.27 of the `evaluate` region), 1,000 of them 0.32 and
+0.60, at the same steps, iterations and error against ngspice (Ryzen 9 3950X,
+three rounds of least times). PSP103 has none (VK7). A kernel is a production model of its own in the device table,
 with its own layout record, and `productionCard` picks it, so no stage
 knows of kernels and the device interface does not change.
 
@@ -4502,9 +4509,9 @@ the mean of its output over its batch's instances, of a pair the smaller
 direction, so that a transconductance leaves nothing and a channel its output
 conductance. That is a matrix of branches, which has a thinned `L D L'`
 whatever is left out. Candidate A builds the same from BSIM4's terminals; this
-reads staged outputs, so any model has it. An unknown that is no node (a
-branch current, a device's internal unknown) has no branch, and a circuit
+reads staged outputs, so any model has it. An unknown that is no node (a branch current) has no branch, and a circuit
 that keeps one in its matrix has no held factor: refused by name when pinned.
+A device's internal node is a node (HF12).
 *O-BA:* it is never part of a system. Every round assembles every device's
 own cells; this is read ten times a run and only factored.
 *O-NV:* both factors are made in a working row of their own.
@@ -4664,6 +4671,23 @@ assembly's tables need nothing of each other, so two workers halve the rest.
 *The price.* A bound is not a proof: a matrix that dissects better keeps a held factor of up to 1/0.6 of the exact one's cost. And a
 fallback, or an operating point before the transient, factors under minimum degree: `logic_10k`'s `factor` region takes 5 to 7 ms more, against
 the 30 to 40 that `symbolic` saves.
+
+**HF12. A device's internal node is a node of the held matrix.**
+One BSIM4 card with a drain or source resistance (`rdsmod=1`) refused the held factor for the whole circuit, since the core took every
+unknown past the circuit's own nodes for a current (L7). Such a node has a diagonal and its device's own branches; the layout record says
+now which unknowns are currents (`abi.Layout.flows`, from VerA's `u_kinds`; ABI 6, so every model compiles once more), and nothing in the
+held solver changes. HF2's mean of a conductance over a batch is right for a series resistance too, because a geometry is a batch of its own.
+Newton tests such a node on `vntol`, as ngspice does, and the ladder's gmin and the clamp on voltages reach it.
+*The line, written before the first timed run* (`logic_10k` with `rdsmod=1`, `rsh=5`, a square of diffusion at each end, against `main` with its
+exact factor, Ryzen 9 3950X): `factor` and `solve` together take at most 0.5 of the time, at one worker and at four; at most two directions a
+solve more than the same circuit without those nodes; iterations within 1%; the error against ngspice at tight tolerances no larger than
+`main`'s by over 1%, or than ngspice's own at the default ones; every circuit without internal nodes keeps its bytes.
+*What came out* (`research/flows/logs/internal.txt`, `main` at 2068d8df). `factor` and `solve` take 0.25 at one worker and 0.20 at four; whole runs
+0.67 and 0.53, for the devices are the rest. 7.3 directions a solve for 5.6. The error is `main`'s and ngspice's own to three digits. *Missed:* the
+iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on 1,000 transistors, which are ngspice's own counts on both decks;
+the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
+On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
+*What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
