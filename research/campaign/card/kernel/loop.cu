@@ -103,7 +103,7 @@ struct View {
     R *x, *Q, *I, *site_q, *site_i, *point;                                     // pools: [row * P + slot]; sites gate, drain, bulk; point[(4 * d + t) * P + slot]
     R *in, *out, *F, *T, *stat, *shift, *source_x; Half *G, *C, *inverse, *within, *scale, *dx; int stride;
     R *part, *sums;                                                             // of the source nodes: [chunk * w + k][2], [s * w + k][2]
-    Half *V, *Z, *w, *gz, *cz; R *first, *second, *worst, *bound; int *limited;      // bound[2 * k]
+    Half *V, *Z, *w, *gz, *cz; R *parts, *worst, *bound; int *limited;      // bound[2 * k]
     R *kept;                                                                    // published points: [node * steps + step]
     int kept_steps, w_; const Round* r;
 };
@@ -268,29 +268,29 @@ __global__ void dots_(View s, int j, R* out) {
     cell[threadIdx.x] = t; for (int d = PER / 2; d; d >>= 1) { __syncthreads(); if (threadIdx.x < d) cell[threadIdx.x] += cell[threadIdx.x + d]; }
     if (threadIdx.x == 0) out[i * PARTS + part] = cell[0];
 }
-__global__ void leave_(View s, int j, const R* parts, int last) {
-    __shared__ R h[PER]; __shared__ Half c[PER]; const int i = threadIdx.x; if (i <= j + last) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; c[i] = (Half)t; } __syncthreads();
-    if (last && i == 0) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; c[j + 1] = left > 0 ? (Half)(1 / sqrt(left)) : 0; } __syncthreads();
+__global__ void leave_(View s, int j, const R* parts) {
+    __shared__ R h[PER]; __shared__ Half c[PER]; const int i = threadIdx.x; if (i <= j + 1) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; c[i] = (Half)t; } __syncthreads();
+    if (i == 0) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; c[j + 1] = left > 0 ? (Half)(1 / sqrt(left)) : 0; } __syncthreads();
     const size_t size = (size_t)s.n * s.w_, e = (size_t)blockIdx.x * PER + threadIdx.x; if (e >= size) return;
     Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= c[k] * s.V[k * size + e];
-    if (last) s.V[(j + 1) * size + e] = t * c[j + 1]; else s.w[e] = t;
+    s.V[(j + 1) * size + e] = t * c[j + 1];
 }
-static void dots(const View& s, int j, int self, R* out) { dots_<<<(j + 1 + self) * PARTS, PER>>>(s, j, out); mark("dots"); }
-static void leave(const View& s, int j, const R* parts, int last) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, parts, last); mark("leave"); }
+static void dots(const View& s, int j) { dots_<<<(j + 2) * PARTS, PER>>>(s, j, s.parts); mark("dots"); }
+static void leave(const View& s, int j) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, s.parts); mark("leave"); }
 #else
-static void dots(const View& s, int j, int self, R* out) {
+static void dots(const View& s, int j) {
     const size_t size = (size_t)s.n * s.w_;
-    for (int i = 0; i <= j + self; i++) for (int part = 0; part < PARTS; part++) {
+    for (int i = 0; i <= j + 1; i++) for (int part = 0; part < PARTS; part++) {
         const size_t from = size * part / PARTS, to = size * (part + 1) / PARTS; const Half* v = i <= j ? s.V + i * size : s.w; R cell[PER] = {};
         for (size_t e = from; e < to; e++) cell[(e - from) % PER] += (R)v[e] * s.w[e];
         for (int d = PER / 2; d; d >>= 1) for (int t = 0; t < d; t++) cell[t] += cell[t + d];
-        out[i * PARTS + part] = cell[0];
+        s.parts[i * PARTS + part] = cell[0];
     }
 }
-static void leave(const View& s, int j, const R* parts, int last) {
-    const size_t size = (size_t)s.n * s.w_; std::vector<R> h(j + 2); for (int i = 0; i <= j + last; i++) for (int p = 0; p < PARTS; p++) h[i] += parts[i * PARTS + p];
-    R left = last ? h[j + 1] : 0; if (last) for (int k = 0; k <= j; k++) left -= h[k] * h[k];
-    for (size_t e = 0; e < size; e++) { Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= (Half)h[k] * s.V[k * size + e]; if (last) s.V[(j + 1) * size + e] = left > 0 ? t * (Half)(1 / std::sqrt(left)) : 0; else s.w[e] = t; }
+static void leave(const View& s, int j) {
+    const size_t size = (size_t)s.n * s.w_; std::vector<R> h(j + 2); for (int i = 0; i <= j + 1; i++) for (int p = 0; p < PARTS; p++) h[i] += s.parts[i * PARTS + p];
+    R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k];
+    for (size_t e = 0; e < size; e++) { Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= (Half)h[k] * s.V[k * size + e]; s.V[(j + 1) * size + e] = left > 0 ? t * (Half)(1 / std::sqrt(left)) : 0; }
 }
 #endif
 
@@ -384,9 +384,9 @@ int main(int argc, char** argv) {
     s.x = room<R>((size_t)N * P); s.Q = room<R>((size_t)n * P); s.I = room<R>((size_t)n * P); s.site_q = room<R>((size_t)3 * D * P); s.site_i = room<R>((size_t)3 * D * P); s.point = room<R>((size_t)4 * D * P);
     s.in = room<R>(IN * wide); s.out = room<R>(OUT * wide); s.F = room<R>(4 * wide); s.T = room<R>(8 * wide); s.stat = room<R>(size); s.shift = room<R>(size); s.G = room<Half>((size_t)entries * W); s.C = room<Half>((size_t)entries * W);
     s.inverse = room<Half>((size_t)4 * s.blocks * W); s.within = room<Half>((size_t)4 * s.blocks * W); s.scale = room<Half>(size); s.dx = room<Half>(size); s.source_x = room<R>((size_t)512 * S); s.part = room<R>((size_t)2 * s.chunks * W + 2); s.sums = room<R>((size_t)2 * S * W + 2);
-    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.gz = room<Half>(size); s.cz = room<Half>(size); s.first = room<R>(PARTS * (MOST + 2)); s.second = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
+    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.gz = room<Half>(size); s.cz = room<Half>(size); s.parts = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
     s.kept = room<R>((size_t)N * s.kept_steps); Round* far = room<Round>(1); s.r = far;
-    Round* r = near<Round>(1); R *first = near<R>(PARTS * (MOST + 2)), *second = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
+    Round* r = near<Round>(1); R *parts = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
     { std::vector<R> ones(wide, 1); up(s.in + 4 * wide, ones.data(), wide); wait(); }
 #ifdef __CUDACC__
     // The constants the kernel's image was made for, one table a card in the deck's order (logic_10k_cards.f64).
@@ -448,13 +448,13 @@ int main(int argc, char** argv) {
 
         // GMRES over all steps.
         std::vector<std::vector<R>> H; std::vector<R> g, cosine, sine; int used = 0; R start = 0;
-        dots(s, -1, 1, s.second); leave(s, -1, s.second, 1); down(second, s.second, PARTS); wait(); for (int k = 0; k < PARTS; k++) start += second[k]; start = std::sqrt(start); g.push_back(start);
+        dots(s, -1); leave(s, -1); down(parts, s.parts, PARTS); wait(); for (int k = 0; k < PARTS; k++) start += parts[k]; start = std::sqrt(start); g.push_back(start);
         while (start > 0 && std::fabs(g.back()) > stop * start && used < MOST) {
             const int j = used; const Half* z = s.Z + j * (size_t)n * w;
             EACH(s.blocks, precondition(s, j, i)); EACH(n * w, product(s, z, i)); EACH(n, through_time(s, i));
-            dots(s, j, 0, s.first); leave(s, j, s.first, 0); dots(s, j, 1, s.second); leave(s, j, s.second, 1); down(first, s.first, PARTS * (j + 1)); down(second, s.second, PARTS * (j + 2)); wait();
-            std::vector<R> c(j + 2); R left = 0; for (int k = 0; k < PARTS; k++) left += second[(j + 1) * PARTS + k];
-            for (int i = 0; i <= j; i++) { R a = 0, b = 0; for (int k = 0; k < PARTS; k++) { a += first[i * PARTS + k]; b += second[i * PARTS + k]; } c[i] = a + b; left -= b * b; }
+            dots(s, j); leave(s, j); down(parts, s.parts, PARTS * (j + 2)); wait();
+            std::vector<R> c(j + 2); R left = 0; for (int k = 0; k < PARTS; k++) left += parts[(j + 1) * PARTS + k];
+            for (int i = 0; i <= j; i++) { R b = 0; for (int k = 0; k < PARTS; k++) b += parts[i * PARTS + k]; c[i] = b; left -= b * b; }
             c[j + 1] = std::sqrt(std::max(left, 0.)); for (int i = 0; i < j; i++) { const R t = cosine[i] * c[i] + sine[i] * c[i + 1]; c[i + 1] = cosine[i] * c[i + 1] - sine[i] * c[i]; c[i] = t; }
             const R l = std::hypot(c[j], c[j + 1]); cosine.push_back(c[j] / l); sine.push_back(c[j + 1] / l); c[j] = l; g.push_back(-sine[j] * g[j]); g[j] *= cosine[j]; H.push_back(c); used++;
         }
