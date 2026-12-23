@@ -2811,6 +2811,17 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+That build sorted every contribution twice over (by row, then by column),
+though seven of eight hit an entry another has hit and nobody reads the
+order. `core.pattern.locate` deals them to their columns once, marks which
+rows a column already holds and sorts only the new ones: the same pattern
+and the same slots in a third of the time, 1,000 to 100,000 transistors, in
+the circuit's own numbering and in a random one. The pattern was half of the
+symbolic step, which is over half of an operating point's run
+(`research/campaign/last/logs/parts.txt`). `build` stays for callers that
+want the staging order. Tried and refused: one counting pass by column and
+a small sort of each column's contributions, 0.75x, and 1.5x where 100,000
+transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
@@ -3271,6 +3282,12 @@ diagonal entry both ways; there is none on U's entries, because a chain's
 gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
+A rail that stays in the matrix (a supply behind a resistor, or one that
+AS1 may not take out) is every stage's neighbour. Its list of neighbours is
+amended when a stage goes, never written again: written again, ordering
+100,000 transistors on one supply took 1,206 ms against 14.8 for 10,000,
+now 6.8 against 0.56, the order the same number for number (one core,
+`research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under
@@ -3448,6 +3465,45 @@ Not in `plan.Overrides`: a plan never changes an answer past its class. Not
 in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
+
+**SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
+`limitedLanes` walked every unknown of every limiting transistor, one at a
+time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
+an iteration at 10,000 (the `machine` batch). Each chunk now compares its
+points with their iterates right after `limit`, eight elements at a time
+while both lie in cache (`src/kernel/moved.zig`), and sets its lanes' flags;
+`limitedLanes` copies them. The meaning is SC6's to the bit: the same
+expression, on the few elements a comparison stops at. Three cases keep the
+walk: a stage that bypasses (an element not evaluated again keeps its last
+answer), one evaluated in part (`linearizeInstances`), and a safety build,
+which walks as well and asserts that both agree in every test. A cold start
+beside lanes under way reports from its second pass alone, the one that
+leaves every lane's final point.
+*The line, committed before the timing.* Old (main) against new (this branch)
+on this host, one machine to itself, runs back to back in 25 pairs a case and
+thread count with the order turning: `tran_chain_1k`, `logic_1k`,
+`tran_chain_10k` and `logic_10k`, one thread and two (two threads of one core
+here, so no parallel result). The same bytes, steps and iterations everywhere.
+It lands if no case is slower (no median of a case's 25 ratios over 1.00 by
+more than that median's own uncertainty, the half-width of its 95% interval)
+and both 10k cases are faster on two threads (the whole interval under 1.00).
+Else it is closed and taken out: the walk is the simpler code. This replaces
+the first line (0.99 on `tran_chain_10k` alone), whose runs were disturbed.
+*The result: it lands.* Programs from GitHub (`program.sh`: old 0414095, new
+5189038), the machine alone, new over old, median and its 95% interval; bytes,
+steps and iterations the same in all eight rows:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.980 (0.975 to 0.985) | 0.967 (0.966 to 0.976) |
+| `logic_1k` | 1.001 (0.998 to 1.005) | 0.996 (0.990 to 1.002) |
+| `tran_chain_10k` | 0.976 (0.970 to 0.979) | 0.939 (0.930 to 0.952) |
+| `logic_10k` | 0.972 (0.963 to 0.981) | 0.989 (0.976 to 0.998) |
+
+Alternative: the limit hook saying it itself. It knows, but the generated
+one returns points and no mask, and the hand-written one's mask is dropped
+by `Limit`; that is a change to VerA and to the library's ABI for what is
+left, one comparison an unknown.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
