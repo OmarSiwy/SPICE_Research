@@ -40,9 +40,9 @@ const Before = struct {
     left: f64 = 0.1,
 };
 
-/// How much further from the truth than before a run may be, as a share: where
-/// Newton's part and the steps' part of the error cancelled, as on the
-/// rectifier's shooting (0.64% further, and 0.02% of Newton's part left).
+/// How much further from the truth than before a run may be, as a share: Newton's
+/// part and the steps' part of the error may cancel, and did on the rectifier's
+/// shooting, 0.64% further now with nothing of Newton's part left.
 const cancelling = 0.01;
 
 /// One circuit: its period (an oscillator's guess), how many of its unknowns are node
@@ -231,8 +231,6 @@ test "harmonic balance and shooting at the default tolerances are no further fro
             try testing.expect(from_solved <= before.left * before.from_solved);
             try testing.expect(report.iterations[0] <= before.iterations);
             try testing.expect(report.steps[0].iterations <= before.inner);
-            std.debug.print("ROW {s} {t}: truth {e} solved {e} iterations {d} {d}\n", .{ case.name, steady, from_truth, from_solved, report.iterations[0], report.steps[0].iterations });
         }
     }
-    return error.Shown;
 }

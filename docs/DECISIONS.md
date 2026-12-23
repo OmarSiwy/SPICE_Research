@@ -2530,8 +2530,8 @@ the core shoots on all of `x`: the fixed point is the same (it is
 consistent, so the algebraic rows hold), the algebraic columns of `M` are
 harmless (`M - I` has `-1` there), and nothing needs a state selection. The
 derivative of the discrete map is the same recursion on the sensitivity
-columns with each step's own factor: Newton's acceptance keeps the point it
-linearised at, so the last factor of a step is at the converged point
+columns with each step's own factor: the last factor of a step is at the point
+Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
@@ -3478,9 +3478,8 @@ off to ngspice's 0.11.
 *What else it moved.* The step machine's comparison (T11). A deck that settles
 carries its start's error, so a transient's figures below 1e-3 V taken before
 this may hold some of it.
-*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
-`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
-converge on. ngspice has no case beside them here, and no error was measured.
+*The same in harmonic balance and shooting:* SC10. docs/ARCHITECTURE.md 7.1
+lists every publisher and its point.
 
 **SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
@@ -3531,6 +3530,41 @@ the period, but for the truth's own doubt; and as many iterations of either
 loop as before. The truth is harmonic balance with more harmonics solved
 fully, checked against the long transient settled at a tight tolerance and
 extrapolated to a step of zero. One case over it and this is not the fix.
+*Result, at the default tolerances, the same iterations of either loop in all ten rows* (volts, the worst node):
+
+| Case | Solver | From the truth, before; now | From its own grid solved fully, before; now |
+|---|---|---|---|
+| `driven` | balance | 1.2e-5; 7.8e-6 | 4.0e-6; 1.7e-9 |
+| | shooting | 1.25e-3; 3.35e-4 | 1.2e-3; 3.5e-7 |
+| `diode` | balance | 7.9e-5; 5.3e-7 | 7.9e-5; 7.5e-8 |
+| | shooting | 1.03e-4; 1.5e-5 | 1.2e-4; 1.0e-9 |
+| `rectifier` | balance | 1.3e-3; 1.3e-3 | 1.5e-12; 2e-15 |
+| | shooting | 4.626e-4; **4.656e-4** | 6.3e-6; 8.4e-11 |
+| `clipper` | balance | 5.6e-3; 5.6e-3 | 1.7e-7; 1.4e-10 |
+| | shooting | 1.07e-3; **1.27e-3** | 9.3e-4; 1.3e-7 |
+| `oscillator` | balance | 5.86e-4; 5.82e-4 | 5.87e-4; 5.82e-4 |
+| | shooting | 8.5e-5; 2.7e-6 | 8.6e-5; 2.2e-11 |
+
+*The line is missed on one row and not decided on another.* The rectifier's
+shooting is 3 uV further from the truth, where the truth is sure to 0.28 uV.
+The clipper's is 0.2 mV further, inside a truth sure only to 0.33 mV. On both,
+Newton's error had the other sign than the steps' and hid part of it: what is
+left is the grid's own error, to 1e-10 and 1e-7 V. Kept all the same: an error
+that depends on where Newton happens to stop is no accuracy to keep, and eight
+rows are nearer or equal. The test allows 1% for it.
+*How.* Harmonic balance adds the step it accepts, and the frequency's. A time
+step of shooting moves its point and its charges as a transient does
+(`T.moveTo`). Shooting's last step moves the start, so it moves the whole
+orbit: `Flow` keeps every step's sensitivities, `8 n^2 (steps + 1)` bytes a
+lane (0.8 GB at 1,000 unknowns and 100 steps), and nothing is evaluated.
+Alternative: one more period without sensitivities, no memory and two to three
+Newton iterations a step; the choice for large circuits, on a card too, where
+the sensitivities' solves outweigh it. Not built.
+*Open: where GMRES stops.* The oscillator's balance keeps 0.58 mV because GMRES
+stops at `reltol` of the residual, which its tank answers with a large move.
+Stopped 1,000 times further it is 0.32 uV off, for 41 GMRES iterations in place
+of 30, and 1.2 to 1.7 times as many on the other four (one Newton iteration
+fewer on two). Not taken here: it is another cost and another line.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
