@@ -229,7 +229,7 @@ A first turn (`mh-time-void.txt`) is void: alone on the machine, one program sti
 - *Fewer products:* none found. They are a fifth of what is left; without any, the linear part would gain 1.2x.
 - *Lanes of like-shaped rows:* the `combined` batch's slices were already there, 2.4 and 2.8 times sooner than by columns (`sweeps.cpp`). Filling slices up with empty rows and laying the vector out by level were both slower, by 3 to 40%.
 
-**Accuracy** (`held_rows.py`): steps and rejections equal on all 37 circuits (19 seen, 6 large, 12 unseen, these last once); iterations within 0.4%; at most 0.10 of the limit, as before. Counts were judged with the held factor forced; with the program's own choice between held and exact they were not run again.
+**Accuracy** (`held_rows.py`): steps and rejections equal on all 37 circuits (19 seen, 6 large, 12 unseen, these last once); iterations within 0.4%; at most 0.10 of the limit, as before. With the program's own choice between held and exact, and with four threads, 19 cases again: no worse, 0.10 of the limit at most, steps and rejections as in the `combined` batch's last run (`mh-program.txt`). Two rows with four threads differ from it by 4 and 10% in iterations, where the choice, which goes by the clock, took the exact factor for another share of the systems.
 
 ### `logic_10k` with all steps solved at once, on 16 cores
 
