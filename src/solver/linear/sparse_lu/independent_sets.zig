@@ -27,16 +27,45 @@ const degree_slack = 1;
 /// stage on it would be one step from every other.
 const wire_degree_max = 16;
 
+/// The degree of a vertex that is out of the graph.
+const gone: u32 = std.math.maxInt(u32);
+
 /// The graph under elimination: each vertex's neighbours as a span of
 /// `pool`, moved to the end with room to spare when it outgrows its span.
+/// A rail's span also holds, until `settle`, neighbours that are gone.
 const Graph = struct {
     start: []u32,
     degree: []u32,
     room: []u32,
     pool: std.ArrayList(u32),
+    rails: Rails,
 
     fn neighbours(graph: *const Graph, vertex: u32) []u32 {
         return graph.pool.items[graph.start[vertex]..][0..graph.degree[vertex]];
+    }
+};
+
+/// The vertices with a neighbour in every part of the circuit, such as a
+/// supply no ideal source holds. A stage taken next to one changes a few
+/// entries of a list as long as the circuit, so the list is amended and not
+/// rewritten: rewritten, ordering 50,000 stages on one supply took 1,200 ms
+/// where it takes 12. What each vertex is next to stays the same.
+const Rails = struct {
+    /// Each vertex's number among the rails, or `none`.
+    of: []u32,
+    /// Entries of each rail's span, those that are gone included.
+    length: []u32,
+    /// Whether two rails are neighbours, by `a * length.len + b`, both ways.
+    joined: std.DynamicBitSetUnmanaged,
+
+    const none: u32 = std.math.maxInt(u32);
+
+    /// The least degree of a rail among `n` vertices: the ordering by
+    /// minimum degree draws the line for its dense rows at the same place.
+    /// No more than `entries / leastDegree(n)` vertices reach it.
+    fn leastDegree(n: usize) u32 {
+        const root: u32 = std.math.sqrt(@as(u32, @intCast(n)));
+        return @max(wire_degree_max + 1, 10 * root);
     }
 };
 
@@ -46,17 +75,26 @@ const Graph = struct {
 /// the wires meets them, so that alike rows read their neighbours in one
 /// order whatever the caller called them: with ties by number the lane
 /// factor of an RC chain cost up to twice as much under another numbering. Scratch from
-/// `gpa`, freed before it returns. O(fill) time on a thin structure.
+/// `gpa`, freed before it returns. O(fill) time on a thin structure, a
+/// rail's share of it no more than a wire's.
 /// Asserts that `column_starts` has one entry per column and one more and
 /// that every row is below the column count.
 pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32) Allocator.Error!void {
+    return orderWithRails(gpa, column_starts, rows, elimination, Rails.leastDegree(elimination.len));
+}
+
+// ---- private ----
+
+/// `order`, with the vertices of degree `rail_degree` and more as rails.
+/// The order does not depend on it, the time does.
+fn orderWithRails(gpa: Allocator, column_starts: []const u32, rows: []const u32, elimination: []u32, rail_degree: u32) Allocator.Error!void {
     const n = elimination.len;
     assert(column_starts.len == n + 1);
     assert(rows.len == column_starts[n]);
-    const words = try gpa.alloc(u32, 7 * n);
+    const words = try gpa.alloc(u32, 8 * n);
     defer gpa.free(words);
     var rest = words;
-    var graph: Graph = .{ .start = take(&rest, n), .degree = take(&rest, n), .room = take(&rest, n), .pool = .empty };
+    var graph: Graph = .{ .start = take(&rest, n), .degree = take(&rest, n), .room = take(&rest, n), .pool = .empty, .rails = .{ .of = take(&rest, n), .length = &.{}, .joined = .{} } };
     defer graph.pool.deinit(gpa);
     // The last pass that touched each vertex, and the last round a taken neighbour barred it from.
     const mark = take(&rest, n);
@@ -67,6 +105,9 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
     @memset(barred, 0);
     try symmetrize(gpa, &graph, column_starts, rows, mark);
     alongWires(&graph, live, merged);
+    try findRails(gpa, &graph, rail_degree);
+    defer gpa.free(graph.rails.length);
+    defer graph.rails.joined.deinit(gpa);
 
     var live_count = n;
     var step: usize = 0;
@@ -81,6 +122,7 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
         for (live[0..live_count]) |vertex| least = @min(least, graph.degree[vertex]);
         for (least..least + degree_slack + 1) |degree| for (live[0..live_count]) |vertex| {
             if (graph.degree[vertex] != degree or barred[vertex] == round) continue;
+            settle(&graph, vertex);
             for (graph.neighbours(vertex)) |neighbour| barred[neighbour] = round;
             barred[vertex] = round;
             elimination[step] = vertex;
@@ -89,20 +131,18 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
         assert(step > first);
         for (elimination[first..step]) |vertex| {
             try eliminate(gpa, &graph, vertex, mark, &pass, merged);
-            graph.degree[vertex] = std.math.maxInt(u32);
+            graph.degree[vertex] = gone;
         }
         var kept: usize = 0;
         for (live[0..live_count]) |vertex| {
             live[kept] = vertex;
-            kept += @intFromBool(graph.degree[vertex] != std.math.maxInt(u32));
+            kept += @intFromBool(graph.degree[vertex] != gone);
         }
         assert(live_count - kept == step - first);
         live_count = kept;
     }
     assert(step == n);
 }
-
-// ---- private ----
 
 /// The graph of A + A^T without its diagonal, each neighbour once.
 fn symmetrize(gpa: Allocator, graph: *Graph, column_starts: []const u32, rows: []const u32, mark: []u32) Allocator.Error!void {
@@ -181,13 +221,91 @@ fn alongWires(graph: *const Graph, sequence: []u32, seen: []u32) void {
     }
 }
 
+/// Numbers the rails of the whole graph, the vertices of degree `least` and
+/// more, and notes which are neighbours.
+/// The caller frees `length` and `joined` with `gpa`.
+fn findRails(gpa: Allocator, graph: *Graph, least: u32) Allocator.Error!void {
+    const rails = &graph.rails;
+    var count: u32 = 0;
+    for (rails.of, graph.degree) |*rail, degree| {
+        rail.* = if (degree >= least) count else Rails.none;
+        count += @intFromBool(degree >= least);
+    }
+    rails.length = try gpa.alloc(u32, count);
+    errdefer gpa.free(rails.length);
+    rails.joined = try .initEmpty(gpa, @as(usize, count) * count);
+    if (count == 0) return;
+    for (rails.of, graph.degree, 0..) |rail, degree, vertex| {
+        if (rail == Rails.none) continue;
+        rails.length[rail] = degree;
+        for (graph.neighbours(@intCast(vertex))) |other| {
+            if (rails.of[other] != Rails.none) rails.joined.set(@as(usize, rail) * count + rails.of[other]);
+        }
+    }
+}
+
+/// Drops the neighbours that are gone from the span of `vertex` when it is
+/// a rail, so that `neighbours` gives its list as it does any other's.
+fn settle(graph: *Graph, vertex: u32) void {
+    const rail = graph.rails.of[vertex];
+    if (rail == Rails.none) return;
+    const span = graph.pool.items[graph.start[vertex]..][0..graph.rails.length[rail]];
+    var kept: u32 = 0;
+    for (span) |other| {
+        span[kept] = other;
+        kept += @intFromBool(graph.degree[other] != gone);
+    }
+    assert(kept == graph.degree[vertex]);
+    graph.rails.length[rail] = kept;
+}
+
+/// Takes `vertex` out of the list of its neighbour `rail_vertex`, a rail,
+/// and joins the rail to the other neighbours of `vertex`. Whether it was
+/// joined to one before is read from the other's list, the short one. O(the
+/// degrees of the neighbours of `vertex`) time.
+fn amendRail(gpa: Allocator, graph: *Graph, vertex: u32, rail_vertex: u32) Allocator.Error!void {
+    const rails = &graph.rails;
+    const rail = rails.of[rail_vertex];
+    graph.degree[rail_vertex] -= 1;
+    for (0..graph.degree[vertex]) |at| {
+        const other = graph.neighbours(vertex)[at];
+        if (other == rail_vertex) continue;
+        const other_rail = rails.of[other];
+        if (other_rail == Rails.none) {
+            if (std.mem.findScalar(u32, graph.neighbours(other), rail_vertex) != null) continue;
+        } else {
+            const place = @as(usize, rail) * rails.length.len + other_rail;
+            if (rails.joined.isSet(place)) continue;
+            rails.joined.set(place);
+        }
+        const length = rails.length[rail];
+        if (length == graph.room[rail_vertex]) {
+            const room = 2 * length;
+            const start: u32 = @intCast(graph.pool.items.len);
+            const wider = try graph.pool.addManyAsSlice(gpa, room);
+            @memcpy(wider[0..length], graph.pool.items[graph.start[rail_vertex]..][0..length]);
+            graph.start[rail_vertex] = start;
+            graph.room[rail_vertex] = room;
+        }
+        graph.pool.items[graph.start[rail_vertex] + length] = other;
+        rails.length[rail] = length + 1;
+        graph.degree[rail_vertex] += 1;
+    }
+}
+
 /// Takes `vertex` out of the graph and joins its neighbours to each other.
 /// `mark` holds the last pass that saw each vertex, `pass` the last one
 /// used; `merged` is scratch of one word a vertex.
 fn eliminate(gpa: Allocator, graph: *Graph, vertex: u32, mark: []u32, pass: *u32, merged: []u32) Allocator.Error!void {
     const degree = graph.degree[vertex];
+    // The rails first: they read the other neighbours' lists as they were.
     for (0..degree) |at| {
         const neighbour = graph.neighbours(vertex)[at];
+        if (graph.rails.of[neighbour] != Rails.none) try amendRail(gpa, graph, vertex, neighbour);
+    }
+    for (0..degree) |at| {
+        const neighbour = graph.neighbours(vertex)[at];
+        if (graph.rails.of[neighbour] != Rails.none) continue;
         pass.* += 1;
         var count: u32 = 0;
         mark[neighbour] = pass.*;
@@ -269,6 +387,42 @@ test "a path is ordered as cyclic reduction, and random trees with chords give a
         for (elimination) |vertex| {
             try testing.expect(!seen[vertex]);
             seen[vertex] = true;
+        }
+    }
+}
+
+test "the order does not depend on which vertices are rails" {
+    // Oracle: a metamorphic relation. Random wires on up to three supplies, joined to each other or
+    // not, ordered with every list rewritten (no rail) and with the lists of the vertices of
+    // degree 8, 20 and 40 and more amended: one order.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x7a11);
+    const random = prng.random();
+    const n = 200;
+    for (0..60) |trial| {
+        var present: std.DynamicBitSetUnmanaged = try .initEmpty(gpa, n * n);
+        defer present.deinit(gpa);
+        const supplies = 1 + trial % 3;
+        for (0..n) |vertex| present.set(vertex * n + vertex);
+        for (supplies..n) |vertex| {
+            if (vertex > supplies) present.set(vertex * n + if (random.uintLessThan(u32, 5) > 0) vertex - 1 else random.intRangeLessThan(usize, supplies, vertex));
+            for (0..supplies) |supply| if (random.uintLessThan(u32, 10) < 7) present.set(supply * n + vertex);
+        }
+        if (random.boolean()) for (1..supplies) |supply| present.set(supply);
+        var column_starts: [n + 1]u32 = undefined;
+        var entries: std.ArrayList(u32) = .empty;
+        defer entries.deinit(gpa);
+        for (0..n) |column| {
+            column_starts[column] = @intCast(entries.items.len);
+            for (0..n) |row| if (present.isSet(row * n + column)) try entries.append(gpa, @intCast(row));
+        }
+        column_starts[n] = @intCast(entries.items.len);
+        var plain: [n]u32 = undefined;
+        try orderWithRails(gpa, &column_starts, entries.items, &plain, gone);
+        for ([_]u32{ 8, 20, 40 }) |least| {
+            var amended: [n]u32 = undefined;
+            try orderWithRails(gpa, &column_starts, entries.items, &amended, least);
+            try testing.expectEqualSlices(u32, &plain, &amended);
         }
     }
 }
