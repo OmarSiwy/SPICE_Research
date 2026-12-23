@@ -23,7 +23,7 @@ const registry = @import("registry");
 const circuits = @import("circuits");
 const ac = @import("analyses").Module(.ac);
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "ac_sweep";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Pre-layout sweeps";

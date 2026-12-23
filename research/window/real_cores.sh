@@ -17,8 +17,8 @@ ngspice() {
       --disable-cider --disable-osdi --enable-openmp && make -j"$(nproc)" && make install
 }
 ngspice > "$work/ngspice.log" 2>&1 & building=$!
-mkdir -p "$root/zig-pkg"; cd "$root/research/vs-ngspice"
-python3 -m ziglang build --cache-dir ../../.zig-cache -Drelease --prefix "$work/driver" > "$work/driver.log" 2>&1 || { tail -30 "$work/driver.log" | cut -c1-400; exit 3; }
+cd "$root"
+python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$work/driver" > "$work/driver.log" 2>&1 || { tail -30 "$work/driver.log" | cut -c1-400; exit 3; }
 say "driver built"; wait $building || { tail -20 "$work/ngspice.log"; exit 3; }; say "ngspice built"
 cd "$here"; python3 -B kill_line.py decks "$work/decks"
 cpus=$(for cpu in /sys/devices/system/cpu/cpu[0-9]*; do cat "$cpu/cache/index2/shared_cpu_list" 2>/dev/null || basename "$cpu" | tr -d cpu; done |

@@ -10,7 +10,7 @@ the regions are `probe.Region`, the spine's stages, and nothing finer
 
 ```
 zig build bench                                   # every case
-zig build bench -Dcase=postlayout_thick_dc
+zig build bench -- postlayout_thick_dc
 zig build bench > bench.tsv                       # the TSV alone; the table stays on the terminal
 ```
 

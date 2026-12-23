@@ -45,7 +45,7 @@ test "calls and items are identical for 1 and N workers; with the probe out, all
     // with it out, the ledger holds no bytes and every count is zero, which one run
     // shows. Time is never compared.
     // With the probe out one case shows the zeros; the transient sweep's counts
-    // (19 of the suite's 20 s in Debug) are the slow tier's
+    // (19 of the suite's 20 s in Debug) are
     // (tests/slow/transient_counts.zig), and `zig build bench` checks every case's.
     const gpa = testing.allocator;
     const counted = if (probe.enabled) .{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op } else .{cases.Tag.prelayout_sweep};
