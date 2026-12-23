@@ -270,7 +270,7 @@ pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: pla
 
 /// Whether the exact factors counted leave a held one a chance at no entries of its own.
 pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
-    return plan.holding.mayPay(&.{
+    return true or plan.holding.mayPay(&.{
         .family = .transient,
         .unknowns = pattern.unknownCount(),
         .devices = 0,

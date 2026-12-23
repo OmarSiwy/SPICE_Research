@@ -277,6 +277,7 @@ const Spine = struct {
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                 }, models);
+                if (problem.family == .transient) std.debug.print("HELD unknowns {d} matrix {d} entries {d} pairs {d} dentries {d} dpairs {d} lanes {d} operations {d} held {d} now {}\n", .{ problem.unknowns, problem.jacobian_nonzeros, problem.factor_nonzeros, problem.factor_pairs, if (problem.dissected) |o| o.nonzeros else 0, if (problem.dissected) |o| o.pairs else 0, @intFromBool(problem.rows_in_lanes), problem.lane_operations, problem.held_entries orelse 0, plan.holding.pays(&problem) });
                 var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
                 const rows = @field(spine.session.parameters, A.name);
                 // A row that asks for ngspice's point has its steps one at a time, unless the session pins otherwise.
