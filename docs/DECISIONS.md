@@ -2332,6 +2332,32 @@ cache, because a run factors after an evaluation has emptied it. The least of
 nine turns: 4.44 and 0.113, 0.76 to 1.26 on the fitted half; 0.587 and 3.93,
 0.72 to 1.17. The clock here has two speeds, 1.4 apart, and one turn alone
 misses by 1.3 to 2.1.
+*The other half, opened after that commit (484572a0): 28 of its 30 points
+hold, one misses, one is out of the line's reach.*
+
+| Told over taken | Fitted prices | Calibrated, the least of nine turns |
+|---|---|---|
+| Column by column, 20 points | 0.83 to 1.19, all hold | 0.77 to 1.13, all hold, the worst 1.298 |
+| of them `logic_10k`, nested dissection | 0.92 (the old price: about 2) | 0.92 |
+| On lane plans, 9 points | 0.72 to 1.23, `tran_chain_100` misses | 0.62 to 1.16, `tran_chain_100` and `sampler_100` miss |
+
+- *The miss.* A factor of some fifty unknowns takes 0.1 to 0.2 us more than
+  its counts say, a call and its clock; the four smallest circuits are all
+  told short by that. A third term would carry it. Not built: over a whole
+  transient it is a tenth of a millisecond.
+- *Out of reach.* `logic_10k` pinned to a lane plan is told 0.36: 30 million
+  operations, whose tape is far past every cache. The line covers lane plans
+  where the planner takes them, and there it never does. It was in the set by
+  my mistake and is shown because it was opened.
+- *Held or exact* (36 transients of the testbed, `digital_pll` and
+  `caravel_clocking` among them): with these prices in place of
+  `holding.zig`'s the choice is the same on every one, held on `logic_10k`,
+  `mesh_600` and the two layouts. So `holding.zig` keeps its constants, in
+  the same form (`FactorPrice`): they decide the bits of an answer and must
+  be one set on every host.
+- *One calibration here is not enough.* The second column is the least of
+  nine; the tool makes one. On a host whose clock moves, take the least of
+  several; on a steady one the question does not arise. No other host was tried.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
