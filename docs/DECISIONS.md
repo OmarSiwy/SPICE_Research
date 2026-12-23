@@ -3592,7 +3592,7 @@ step of shooting moves its point and its charges as a transient does
 (`T.moveTo`). Shooting's last step moves the start, so it moves the whole
 orbit, one of two ways (`steady.shooting.Moved`), counted before anything is
 allocated. While every step's sensitivities take at most 8 MB a lane
-(`8 n (n + 1) (steps + 1)` bytes: 99 unknowns at 100 steps), `Flow` keeps
+(`8 n (n + 1) (steps + 1)` bytes: 101 unknowns at 100 steps), `Flow` keeps
 them and nothing is evaluated. Above that one more period is run from the
 moved start without sensitivities: no memory, and two to three Newton
 iterations a step, which `n` solves a step outweigh there, on a card too. At

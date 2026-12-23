@@ -113,6 +113,10 @@ pub const Params = struct {
     /// The source this lane holds constant at `volts`, or `none`.
     source: SourceId = .none,
     volts: f64 = 0,
+    /// How shooting's orbit follows the last step of its start; null leaves
+    /// it to the memory it takes (`shooting.movedBy`), and `Steps.moved`
+    /// says which it was.
+    moved: ?shooting.Moved = null,
 };
 
 /// What a periodic steady state publishes on `circuit`: the time, then one column per unknown.
@@ -214,9 +218,11 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
         assert(row.steps == steps);
+        assert(row.moved == table[lanes.parameterRow(0)].moved);
         autonomous = autonomous or row.oscillator != null;
     }
 
+    const moved = shooting.movedBy(table[lanes.parameterRow(0)].moved, n, steps);
     const gathered = probe.begin(site.io);
     const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
     defer gpa.free(starts);
@@ -242,7 +248,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     @memset(last, 0);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
     // The flow's step-size planes open their own regions.
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)));
+    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)), moved == .by_sensitivities);
     defer flow.deinit(gpa);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
@@ -298,24 +304,46 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     // The orbit after the last step of its start and period (DECISIONS SC10).
-    const published = probe.begin(site.io);
-    flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
+    const moving = probe.begin(site.io);
     for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
     for (periods, last[n * count ..]) |*length, change| length.* += change;
+    if (moved == .by_sensitivities) flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
+    probe.end(moving, site.io, site.ledger, site.worker, site.query, .converge, count);
+    var again: ?periodic.Flow(T) = if (moved == .by_period) try rerun(T, gpa, context, lanes, table, starts[0 .. n * count], periods, steps) else null;
+    defer if (again) |*period| period.deinit(gpa);
+    if (again) |*period| for (settled, totals, period.failed, period.iterations) |*mark, *total, failed, iterations| {
+        if (failed) mark.* = std.math.maxInt(u16);
+        total.* += @floatFromInt(iterations);
+    };
+    const orbit = if (again) |*period| period else &flow;
+    const published = probe.begin(site.io);
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
         const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];
         outcome.converged[row_index] = settled[lane] != 0 and settled[lane] != std.math.maxInt(u16);
         outcome.iterations[row_index] = @intCast(@min(runs, std.math.maxInt(u16)));
-        outcome.steps[row_index] = .{ .accepted = runs * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
+        outcome.steps[row_index] = .{ .moved = moved, .accepted = (runs + @intFromBool(moved == .by_period)) * steps, .iterations = @intFromFloat(totals[lane]), .factors = @intFromFloat(totals[lane]), .restamps = runs };
         for (0..n) |unknown| outcome.values[row_index * n + unknown] = starts[laneIndex(unknown, lane, count)];
         const waveform = &outcome.waveforms[row_index];
         for (0..steps + 1) |step| {
             const time = periods[lane] * @as(f64, @floatFromInt(step)) / @as(f64, @floatFromInt(steps));
-            try waveform.append(gpa, time, flow.point(step), lane, count);
+            try waveform.append(gpa, time, orbit.point(step), lane, count);
         }
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * (steps + 1) * (n + 1) * @sizeOf(f64));
+}
+
+/// One period of the flow from `starts` over `periods`, without
+/// sensitivities: the orbit of a start that has moved. Caller owns the flow.
+fn rerun(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, starts: []const f64, periods: []const f64, steps: u32) Allocator.Error!periodic.Flow(T) {
+    var flow: periodic.Flow(T) = try .init(gpa, context, lanes.count(), steps, 0, false);
+    errdefer flow.deinit(gpa);
+    for (0..lanes.count()) |lane| {
+        const row = table[lanes.parameterRow(lane)];
+        if (row.source != .none) flow.hold(lane, @intCast(row.source.index()), row.volts);
+    }
+    try flow.period(gpa, context, starts, periods);
+    return flow;
 }
 
 /// Harmonic balance on one lane: its guess (the start in every sample, or
@@ -345,7 +373,7 @@ fn balance(comptime T: type, gpa: Allocator, context: Context(T), lanes: registr
         const one: registry.analysis.Lanes = .{ .rows = lanes.rows[lane..][0..1], .queries = lanes.queries, .prerequisite_starts = lanes.prerequisite_starts, .prerequisites = lanes.prerequisites };
         try warmUp(T, gpa, context, one, &.{row}, start, &.{row.period}, @intCast(per_sample * samples));
         if (row.oscillator) |phase| start[phase.entry.index()] = phase.level;
-        var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0);
+        var flow: periodic.Flow(T) = try .init(gpa, context, 1, @intCast(per_sample * samples), 0, false);
         defer flow.deinit(gpa);
         if (row.source != .none) flow.hold(0, hold.source, hold.volts);
         try flow.period(gpa, context, start, &.{row.period});
@@ -382,7 +410,7 @@ fn warmUp(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry
     var most: u16 = 0;
     for (0..count) |lane| most = @max(most, table[lanes.parameterRow(lane)].settle);
     if (most == 0) return;
-    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, 0);
+    var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, 0, false);
     defer flow.deinit(gpa);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];

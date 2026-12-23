@@ -16,8 +16,8 @@
 //! point before its last step, which the orbit takes: SC10): `(G + wC) X_(k+1) =
 //! w C_k X_k + Q'_k`, `Q'_(k+1) = w C_(k+1) X_(k+1) - w C_k X_k - Q'_k`;
 //! the period's column adds the weight's own derivative, `dw/dT = -w/T`.
-//! Every step's `X` is kept, so that shooting's last step, a move of the
-//! start, moves the whole orbit with it and no other period is run (SC10).
+//! Where asked, every step's `X` is kept, so that shooting's last step, a
+//! move of the start, moves the whole orbit and no other period is run (SC10).
 //! The first step is TR-BDF2: the trapezoid to `gamma h`, then Gear-2 to
 //! `h`, both of weight `w = 2 / (gamma h)`. The trapezoid alone multiplies
 //! a mode much faster than the step, or the current of a capacitor across
@@ -34,7 +34,7 @@
 //!
 //! Contents:
 //! - `pub fn Flow(comptime T: type) type`: one lane batch's flow on technique `T`.
-//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32) Allocator.Error!Self`
+//!     - `pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32, kept: bool) Allocator.Error!Self`
 //!     - `pub fn deinit(flow: *Self, gpa: Allocator) void`
 //!     - `pub fn hold(flow: *Self, lane: usize, source: u32, volts: f64) void`
 //!     - `pub fn period(flow: *Self, gpa: Allocator, context: anytype, starts: []const f64, periods: []const f64) Allocator.Error!void`
@@ -91,8 +91,8 @@ pub fn Flow(comptime T: type) type {
         moved: []f64,
         /// Per column: the sensitivity `X`, its charges `C X`, and their rate `Q'`.
         sensitivities: []f64,
-        /// Every column's `X` at every point of the period: `steps + 1` times
-        /// `columns` planes, `8 n^2 (steps + 1)` bytes a lane.
+        /// Every column's `X` at every point of the period, `steps + 1` times
+        /// `columns` planes; empty where they are not kept.
         paths: []f64,
         weights: []f64,
         times: []f64,
@@ -116,11 +116,12 @@ pub fn Flow(comptime T: type) type {
         const Self = @This();
 
         /// Allocates a flow of `steps` steps a period over `lane_count`
-        /// lanes carrying `columns` sensitivity columns, and stamps the
+        /// lanes carrying `columns` sensitivity columns, `kept` at every step
+        /// for `moveBy` or not (`steady.shooting.movedBy`), and stamps the
         /// step-size planes once. Caller owns it and must `deinit` it.
         /// Errors: `OutOfMemory`, with nothing left allocated.
         /// Asserts at least one step and lane and at most `n + 1` columns.
-        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32) Allocator.Error!Self {
+        pub fn init(gpa: Allocator, context: anytype, lane_count: u32, steps: u32, columns: u32, kept: bool) Allocator.Error!Self {
             const system = context.system;
             const n: usize = system.unknown_count;
             const plane = n * lane_count;
@@ -131,7 +132,8 @@ pub fn Flow(comptime T: type) type {
             flow.lane_count = lane_count;
             flow.steps = steps;
             flow.columns = columns;
-            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + (3 + @as(usize, steps) + 1) * columns * plane + 3 * @as(usize, lane_count));
+            const points: usize = if (kept) @as(usize, steps) + 1 else 0;
+            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + (3 + points) * columns * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
             flow.x = take(&rest, plane + lane_count);
@@ -140,7 +142,7 @@ pub fn Flow(comptime T: type) type {
             for (&flow.charges) |*charges| charges.* = take(&rest, plane);
             inline for (.{ "rate", "history", "rhs", "base", "moved" }) |field| @field(flow, field) = take(&rest, plane);
             flow.sensitivities = take(&rest, 3 * @as(usize, columns) * plane);
-            flow.paths = take(&rest, (@as(usize, steps) + 1) * columns * plane);
+            flow.paths = take(&rest, points * columns * plane);
             inline for (.{ "weights", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
             assert(rest.len == 0);
             const counters = try gpa.alloc(u32, 2 * @as(usize, lane_count));
@@ -249,7 +251,7 @@ pub fn Flow(comptime T: type) type {
                 try flow.advance(gpa, context, periods, @floatFromInt(step + 1), .step);
                 const kept = probe.begin(site.io);
                 flow.keep(step + 1);
-                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, (1 + @as(u64, flow.columns)) * plane * @sizeOf(f64));
+                probe.end(kept, site.io, site.ledger, site.worker, site.query, .commit_snapshot, (plane + flow.paths.len / (@as(u64, flow.steps) + 1)) * @sizeOf(f64));
             }
         }
 
@@ -257,11 +259,12 @@ pub fn Flow(comptime T: type) type {
         /// of `n` unknowns by which each lane's start moves, then, with a
         /// period's column, by how much its period does. Every point moves
         /// along its own sensitivities; nothing is evaluated.
-        /// Asserts one plane a column.
+        /// Asserts one plane a column, and that the sensitivities were kept.
         pub fn moveBy(flow: *Self, by: []const f64) void {
             const lanes = flow.lane_count;
             const plane = flow.x.len - lanes;
             assert(by.len == @as(usize, flow.columns) * lanes);
+            assert(flow.paths.len == (@as(usize, flow.steps) + 1) * flow.columns * plane);
             for (0..flow.steps + 1) |step| for (0..flow.columns) |j| {
                 const slope = flow.paths[(step * flow.columns + j) * plane ..][0..plane];
                 for (flow.orbit[step * plane ..][0..plane], slope, 0..) |*value, x, index| value.* += x * by[laneIndex(j, index % lanes, lanes)];
@@ -288,7 +291,7 @@ pub fn Flow(comptime T: type) type {
         fn keep(flow: *Self, step: usize) void {
             const plane = flow.x.len - flow.lane_count;
             @memcpy(flow.orbit[step * plane ..][0..plane], flow.x[0..plane]);
-            for (0..flow.columns) |j| @memcpy(flow.paths[(step * flow.columns + j) * plane ..][0..plane], flow.sensitivity(j));
+            if (flow.paths.len != 0) for (0..flow.columns) |j| @memcpy(flow.paths[(step * flow.columns + j) * plane ..][0..plane], flow.sensitivity(j));
         }
 
         /// Sets the weight `2 / (fraction h)` of every lane's step `h` and
