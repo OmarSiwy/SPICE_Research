@@ -96,7 +96,7 @@ What is known, all measured one case at a time:
 7. **Relaxed supernodes** were built, measured and dropped without a recorded number.
 8. **Contradiction.** Round 5's admission for thin lanes says 80% of rows in lanes; the check showed that refuses three of the cases it was meant for; the branch uses pairs a row instead. The branch wins.
 9. **Contradiction.** DECISIONS TK8 says N2's trial solve is not built. The code has it (`run/admission.zig`) and cites decisions OR3 and OR4 that are in no document.
-10. **Circuits the held factor refuses.** One coil, one source between two nodes or one device with internal nodes refuses it for the whole circuit (HF2). The first two are one mechanism, the third a flag nobody reads ([held-flows, held-internal](verdicts/06c-linear-solver-reuse-solve-sweeps.md), counted on a made-up block).
+10. **Circuits the held factor refuses.** One coil or one source between two nodes refuses it for the whole circuit (HF2); both are one mechanism ([held-flows](verdicts/06c-linear-solver-reuse-solve-sweeps.md), counted on a made-up block). A device's internal nodes did so too until HF12.
 11. **Weak evidence.** Lane factor on irregular thin wires: no such design was available. Everything on Zen 4 and AVX2.
 
 ## Where it lives in the code

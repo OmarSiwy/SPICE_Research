@@ -132,8 +132,7 @@ pub const System = struct {
     /// The unknowns: the circuit's, in its order.
     unknown_count: u32,
     /// Per unknown, whether it is a node voltage (tested on `vntol`) or a
-    /// current (`abstol`). An internal unknown of a device is taken for a
-    /// current, as the only one the shipped models have is LRS's branch.
+    /// current (`abstol`); of a device's internal unknown its layout record says which.
     voltage: []const bool,
     /// `G = df/dx`.
     conductance: Matrix,
@@ -583,6 +582,11 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const n = circuit.unknown_count;
     const voltage = try memory.alloc(bool, n);
     for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
+    for (circuit.batches) |batch| if (batch.instance_count > 0) for (0..batch.internal_count) |internal| {
+        const flows = device.layoutOf(device.kindOf(batch)).flows;
+        if (!batch.ownsInternal(@intCast(internal)) or flows >> @intCast(batch.terminal_count + internal) & 1 == 1) continue;
+        @memset(voltage[batch.internal(@intCast(internal), 0).index()..][0..batch.instance_count], true);
+    };
     const sources = circuit.voltage_sources;
     const source_rows = try memory.alloc(u32, sources.volts.len);
     for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
