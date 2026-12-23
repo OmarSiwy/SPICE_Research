@@ -11,11 +11,12 @@
 //! Contents:
 //! - `pub const Class = enum(u8)`: what kind of choice an item is.
 //!     - `pub fn lever(class: Class) ?core.LeverClass`
-//! - `pub const Item = enum(u8)`: the nine registered items.
+//! - `pub const Item = enum(u8)`: the registered items, the brief's nine first.
 //!     - `pub fn class(item: Item) Class`
 //!     - `pub fn admits(item: Item, features: *const Features) bool`
 //! - `pub const Set = std.EnumSet(Item)`: a set of items.
 //! - `pub const Contract = struct`: which classes and items a plan may hold.
+//! - `pub const replay_instances_min`: the transistors from which replay on a budget is considered.
 //! - `pub const wave_order_outputs_min`: the outputs per instance that admit P4.
 //!     - `pub const reference: Contract`
 //!     - `pub fn allows(contract: Contract, class: Class) bool`
@@ -168,6 +169,12 @@ pub const Contract = struct {
 /// times (docs/BENCH.md section 20).
 pub const wave_order_outputs_min = 64;
 
+/// Transistors from which replay is considered. At 100, 35 to 60% of them
+/// wake at an iteration, and a woken one costs what 1.25 plain evaluations
+/// do and a tested one a fifth of one, so nothing is left; at 1,000, 28 to 51%
+/// and 1.14 to 1.40 times faster (research/replay).
+pub const replay_instances_min = 500;
+
 // ---- private ----
 
 /// Whether the circuit's device instances stage, on average, at least
@@ -184,12 +191,14 @@ fn dearEvaluation(features: *const Features) bool {
     return instances > 0 and outputs >= wave_order_outputs_min * instances;
 }
 
-/// Whether some transistor is of the model the replay budget was judged for.
+/// Whether the transistors of the model the replay budget was judged for
+/// are enough of them (`replay_instances_min`).
 fn judgedForReplay(features: *const Features) bool {
+    var instances: u64 = 0;
     for (features.models) |model| {
-        if (model.instances > 0 and std.mem.startsWith(u8, model.kernel, "bsim4va")) return true;
+        if (std.mem.startsWith(u8, model.kernel, "bsim4va")) instances += model.instances;
     }
-    return false;
+    return instances >= replay_instances_min;
 }
 
 /// ESpice's rule for an iterative path: it pays when one refactor costs
@@ -268,6 +277,8 @@ test "Item.admits follows the features each item is registered for" {
 
     var stepped = dear;
     stepped.family = .transient;
+    var large = stepped;
+    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19 }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45 } };
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
@@ -286,7 +297,8 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
         .{ .features = mixed, .item = .replay_budget, .expected = false },
         .{ .features = dear, .item = .replay_budget, .expected = false },
-        .{ .features = stepped, .item = .replay_budget, .expected = true },
+        .{ .features = stepped, .item = .replay_budget, .expected = false },
+        .{ .features = large, .item = .replay_budget, .expected = true },
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },

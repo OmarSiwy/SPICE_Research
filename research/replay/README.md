@@ -16,3 +16,29 @@ A transistor whose terminals moved little since its last evaluation keeps its li
 else. The core's own regions on `logic_10k` (`research/campaign/combined/logs/core_regions.txt`): 2.56 s in all, 0.52 s
 in `evaluate`, 1.35 s in `factor`. With evaluation free the run is 1.25x faster, so part 4 cannot hold on `logic_10k`
 on top of today's factor; it is judged as written, and again on top of `held` when that is merged.
+
+## What came of it, on `main` without `held`
+
+Parts 1 to 3 hold on all 25 cases (`counts.py`, cb682cd). **Parts 4 and 5 failed** at 003721c: `tran_chain_10k` 1.86x, but
+`logic_10k` 1.02x, `logic_100` 0.91x and `sampler_100` 0.92x (`logs/home-003721c.txt`). At cdc12b0 part 4 still fails, on
+`logic_10k` at 1.09x, and part 5 on `sram_10k`, whose turns ran from 0.80 to 1.17 (`logs/home-cdc12b0.txt`); the chain has 2.17x.
+
+**Prices**, fitted to that second table: a transistor tested and carried costs some 20 ns an iteration; a woken one 125 ns in
+all up to 1,000 transistors and 277 at 10,000; the plain loop's 100. `a-timed` pays 236 to 273 for a woken one.
+
+**Why the campaign's leave-one-out promised more.** `a-timed replay=none` still learns the curvature of every transistor it
+evaluates (`evaluate` calls `learn` whatever the rule), so its loop without replay pays 274 ns an evaluation where the
+core's pays 100. Its 2.3x on `logic_10k` is over that loop. The core has less to win.
+
+## The line on `held` and `main` (committed before the first run there; the old one's failure stands)
+
+Expected on `logic_10k`: `held` brings the run to some 0.87 s, of it 0.30 in 2,986,984 evaluations. With replay 352,000 woken
+at 277 ns and 2,986,984 tested at 25 are 0.17 s: 0.87 over 0.74, 1.18x; 1.24x if the woken cost 125.
+
+1. Parts 1 to 3 as before, on the same 25 cases.
+2. Whole run on one core: at least 1.5x on `tran_chain_10k`, 1.15x on `logic_10k` and 1.15x on `ring_10k`.
+3. No case of 500 transistors or more slower than 1.03. Under 500 the planner leaves replay off: there 35 to 60% wake, and at
+   the prices above little or nothing is saved.
+
+Each by the median of the pairs' ratios over at least 11 alternating turns, the machine alone.
+
