@@ -57,3 +57,9 @@ Dead if any of these fails:
 4. price over 0.5 of A's loop on one core on either layout.
 
 `logic_10k` and `sram_10k` are reported. If it passes, a program is timed before anything is claimed.
+
+## Line of the program (`ideas/r7a-own.cpp`), 23 December, before it was made fast
+
+The count passed (below). The program does what the count did, by the same rules, on one core. It was first timed as written, before this line: 4.5 to 5.4 s on `digital_pll_use` where A takes 3.0 to 3.6 s in turn with it.
+
+Dead for the CPU if, made fast, its loop is over 0.5 of A's (`a-timed`, same core, in turn, alone, median of five) on `digital_pll_use` or `caravel_clocking_use`. Between 0.5 and 0.8 it is a gain and not this one: it stays on the list with its number.

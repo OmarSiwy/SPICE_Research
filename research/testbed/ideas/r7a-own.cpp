@@ -8,7 +8,7 @@
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
 // options: as r7a-clocks: tau=5e-4, wake=0.5, foresee=1.5, longest=8, edge=0.02, least=8, reject=3, settle=1e-3, third=3,
-//          cut=0.001, linear=1e-5; clock=1: cycles by part; points=1 (written to each of ngspice's longest steps; 4 as r7a-clocks)
+//          cut=0.001, linear=1e-4 and slack=1e-6 V (where a solve stops); clock=1: cycles by part; points=1 (written to each of ngspice's longest steps; 4 as r7a-clocks)
 // kill: research/round7/a/B.md, Line of the program
 // record: research/round7/a/B.md
 #include "../engine/budget.hpp"
@@ -23,6 +23,8 @@
 #include <x86intrin.h>
 
 namespace {
+
+template <class T> inline void fetch(const T& what, int from = 0, int to = sizeof(T)) { for (int k = from; k < to; k += 64) _mm_prefetch((const char*)&what + k, _MM_HINT_T0); }
 
 typedef int64_t Tick;
 
@@ -50,7 +52,7 @@ inline __m256d along_rows(const double* f, const double* g, __m256d d) {
 struct Own {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, cut, edge, linear, third, damping = 1. / 16, floor_length, least_length;
+    const double tau, longest, wake, foresee, reject, settle, cut, edge, linear, slack, third, damping = 1. / 16, floor_length, least_length;
     const int damp = 2, ramp = 16, most_unit = 64, late_solves = 2;
     static const int fine = 1024;
 
@@ -96,7 +98,7 @@ struct Own {
     long ticks = 0, taken_back = 0, node_visits = 0, device_visits = 0, catching_up = 0, caught_nodes = 0, device_iterations = 0, factors = 0, sweeps = 0, unit_visits = 0, rounds = 0, wakes = 0;
 
     explicit Own(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 5e-4)), longest(r.option("longest", 8)), wake(r.option("wake", .5)), foresee(r.option("foresee", 1.5)),
-        reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)),
+        reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), linear(r.option("linear", 1e-4)), slack(r.option("slack", 1e-6)), third(r.option("third", 3)),
         floor_length(r.longest_step), least_length(r.longest_step / r.option("least", 8)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
@@ -187,7 +189,13 @@ struct Own {
     }
     void read_all() {
         In part(READ);
-        for (int e : in.four) { if (read4[e].phase != phase) begin(e); read_one(e); }
+        const size_t F = in.four.size();
+        for (size_t j = 0; j < F; j++) {
+            if (j + 6 < F) { const int f = in.four[j + 6]; fetch(lane.device[f].model); fetch(read4[f]); fetch(four[f].node, 0, 16); }
+            const int e = in.four[j];
+            if (read4[e].phase != phase) begin(e);
+            read_one(e);
+        }
         for (int e : in.wire) { if (read2[e].phase != phase) begin_wire(e); read2[e].i = wire[e].g * (x[wire[e].node[0]] - x[wire[e].node[1]]); }
     }
 
@@ -199,7 +207,9 @@ struct Own {
         In part(TEST);
         awake.clear(); points.clear();
         bool limited_any = false;
-        for (int e : in.four) {
+        for (size_t j = 0; j < in.four.size(); j++) {
+            if (j + 6 < in.four.size()) { const int f = in.four[j + 6]; fetch(curve[f], 192, 240); fetch(lane.device[f], 0, 64); }
+            const int e = in.four[j];
             const Four& s = four[e];
             DeviceState& d = lane.device[e];
             std::array<double, 4> point{x[s.node[0]], x[s.node[1]], x[s.node[2]], x[s.node[3]]};
@@ -437,7 +447,9 @@ struct Own {
         std::swap(sys, side);
     }
     void pass(double t) {
-        for (int e : in.four) {
+        for (size_t j = 0; j < in.four.size(); j++) {
+            if (j + 6 < in.four.size()) fetch(four[in.four[j + 6]]);
+            const int e = in.four[j];
             Four& s = four[e];
             const Read& r = read4[e];
             const bool first = t > s.seen;
@@ -508,7 +520,9 @@ struct Own {
         double* to = a.data();
         const int sink = sys.m.column.size();
         for (int k = 0; k < n; k++) { const int r = in.node[k]; b[k] = start_charge[r] + left_owing(r) - sum0[r] - sum1[r] * now - sums[r] * x[r]; to[sys.diagonal[k]] += sums[r]; }
-        for (int e : in.four) {
+        for (size_t j = 0; j < in.four.size(); j++) {
+            if (j + 6 < in.four.size()) { const int f = in.four[j + 6]; fetch(lane.device[f].model); fetch(read4[f]); fetch(four[f].node, 0, 80); }
+            const int e = in.four[j];
             const Four& s = four[e];
             const Read& r = read4[e];
             const Linear& d = lane.device[e].model;
@@ -562,9 +576,23 @@ struct Own {
     static void add(double* y, double f, const double* u, int n) {
 #pragma omp simd
         for (int k = 0; k < n; k++) y[k] += f * u[k]; }
+    void dense(int n) {                                 // Gauss, pivots on the diagonal's column
+        double t[12][13];
+        for (int k = 0; k < n; k++) { for (int l = 0; l < n; l++) t[k][l] = 0; for (int p = sys.m.start[k]; p < sys.m.start[k + 1]; p++) t[k][sys.m.column[p]] += a[p]; t[k][n] = b[k]; }
+        dx.resize(n);
+        for (int k = 0; k < n; k++) {
+            int best = k;
+            for (int l = k + 1; l < n; l++) if (std::fabs(t[l][k]) > std::fabs(t[best][k])) best = l;
+            if (best != k) std::swap_ranges(t[k], t[k] + n + 1, t[best]);
+            const double inverse = 1 / t[k][k];
+            for (int l = k + 1; l < n; l++) { const double f = t[l][k] * inverse; if (f != 0) for (int j = k + 1; j <= n; j++) t[l][j] -= f * t[k][j]; }
+        }
+        for (int k = n - 1; k >= 0; k--) { double v = t[k][n]; for (int l = k + 1; l < n; l++) v -= t[k][l] * dx[l]; dx[k] = v / t[k][k]; }
+    }
     void solve() {
         In part(PRODUCT);
         const int n = sys.m.n;
+        if (n <= 12) { dense(n); return; }
         if (sys.factored == 0 || n > sys.factored * 1.3) make_factor(cut);
         weight.resize(n);
         for (int k = 0; k < n; k++) { const double d = 1 / a[sys.diagonal[k]]; weight[k] = d * d; }
@@ -580,7 +608,7 @@ struct Own {
 #pragma omp simd reduction(max : most, all)
                 for (int k = 0; k < n; k++) { most = std::max(most, std::fabs(z[k])); all = std::max(all, std::fabs(dx[k])); }
                 if (!std::isfinite(most)) break;
-                if (it && most <= std::max(linear * all, 1e-8)) { add(dx.data(), 1, z.data(), n); return; }
+                if (it && most <= std::max(linear * all, slack)) { add(dx.data(), 1, z.data(), n); return; }
                 az.resize(n);
                 for (int k = 0; k < n; k++) { double t = 0; for (int p = sys.m.start[k]; p < sys.m.start[k + 1]; p++) t += a[p] * z[sys.m.column[p]]; az[k] = t; }
                 if ((int)as.size() <= it) { as.push_back({}); ps.push_back({}); }
