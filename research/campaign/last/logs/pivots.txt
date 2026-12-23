@@ -41,3 +41,38 @@ op: fresh factors; pairs of a pivoted factor over the diagonal's, worst and all;
   tran_post_200_shuffled      2    1.00   1.00    1.00   1.00     0       0   1.63e+03 pairs
   tran_post_2k               22    1.00   1.00    1.00   1.00     0       0   1.65e+04 pairs
 tran: fresh factors; pairs of a pivoted factor over the diagonal's, worst and all; over a second order's, worst and all; over 2 times; pivots moved
+  chain_analog                1    1.00   1.00    1.00   1.00     0       0   10.5 pairs
+  crossing                    1    1.00   1.00    1.00   1.00     0       0   9 pairs
+  crowd                       1    1.00   1.00    1.00   1.00     0       0   696 pairs
+  latch                       1    1.00   1.00    1.00   1.00     0       0   3 pairs
+  logic_100                   1    1.00   1.00    1.00   1.00     0       0   278 pairs
+  logic_100_rc                1    1.00   1.00    1.00   1.00     0       0   526 pairs
+  logic_100_t50               1    1.00   1.00    1.00   1.00     0       0   278 pairs
+  logic_10k                   1    1.00   1.00    1.00   1.00     0       0   3.16e+07 pairs
+  logic_1k                    1    1.00   1.00    1.00   1.00     0       0   4.26e+04 pairs
+  logic_1k_rc                 1    1.00   1.00    1.00   1.00     0       0   4.77e+04 pairs
+  logic_1k_t50                1    1.00   1.00    1.00   1.00     0       0   4.26e+04 pairs
+  mesh_100                    1    1.00   1.00    1.00   1.00     0       0   8.92e+04 pairs
+  mesh_600                    1    1.00   1.00    1.00   1.00     0       0   2.14e+06 pairs
+  opamp_loop                  1    1.00   1.00    1.00   1.00     0       0   22 pairs
+  opamp_open                  1    1.00   1.00    1.00   1.00     0       0   8 pairs
+  pulse_train                 1    1.00   1.00    1.00   1.00     0       0   1.5 pairs
+  ring_100                    1    1.00   1.00    1.00   1.00     0       0   213 pairs
+  ring_10k                    1    1.00   1.00    1.00   1.00     0       0   2.35e+04 pairs
+  ring_1k                     1    1.00   1.00    1.00   1.00     0       0   2.28e+03 pairs
+  sampler_100                 1    1.00   1.00    1.00   1.00     0       0   426 pairs
+  sampler_100_t50             1    1.00   1.00    1.00   1.00     0       0   426 pairs
+  sampler_1k                  1    1.00   1.00    1.00   1.00     0       0   4.02e+03 pairs
+  sampler_1k_t50              1    1.00   1.00    1.00   1.00     0       0   4.02e+03 pairs
+  sleeper                     1    1.00   1.00    1.00   1.00     0       0   10.5 pairs
+  snap                        1    1.00   1.00    1.00   1.00     0       0   4.5 pairs
+  sram_100                    1    1.00   1.00    1.00   1.00     0       0   406 pairs
+  sram_10k                    1    1.00   1.00    1.00   1.00     0       0   2.56e+05 pairs
+  sram_1k                     1    1.00   1.00    1.00   1.00     0       0   1.03e+04 pairs
+  tran_chain_100              1    1.00   1.00    1.00   1.00     0       0   73.5 pairs
+  tran_chain_10k              1    1.00   1.00    1.00   1.00     0       0   7.5e+03 pairs
+  tran_chain_1k               1    1.00   1.00    1.00   1.00     0       0   748 pairs
+  tran_post_200               1    1.00   1.00    1.00   1.00     0       0   1.63e+03 pairs
+  tran_post_200_shuffled      1    1.00   1.00    1.00   1.00     0       0   1.63e+03 pairs
+  tran_post_2k                1    1.00   1.00    1.00   1.00     0       0   1.65e+04 pairs
+=== exit 0
