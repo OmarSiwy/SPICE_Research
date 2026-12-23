@@ -1,5 +1,6 @@
 //! The host's rows of a machine file: this machine's processor in; its
-//! identity, stream rate, sparse factor's prices, width and thread gain, and each device model's evaluation rows out, each measured through
+//! identity, stream rate, sparse factor's prices, width and thread gain, and
+//! each device model's evaluation rows out, each measured through
 //! the core's own code (the sum kernel, the sparse LU, the device stage of
 //! the spine), never a stand-in.
 //! Cites: build brief 4.9 ("Machine file": per host, sockets, memory
