@@ -21,12 +21,13 @@ for name in names:
     done = subprocess.run(["taskset", "-c", "0", driver, "/tmp/" + name, "/tmp/answers", "workers=1", "repeats=2"], capture_output=True, text=True)
     if done.returncode:
         print("PARTS", name, "failed", done.stderr[-300:]); continue
-    run, symbolic, head = 0, 0, {}
+    run, symbolic, head, regions = 0, 0, {}, {}
     for line in open("/tmp/answers"):
         f = line.split()
         if f[0] == "row": break
         if f[0] == "run_ns": run = float(f[2]) / 1e6
         if f[0] == "region" and f[1] == "symbolic": symbolic = float(f[4]) / 1e6
+        if f[0] == "region": regions[f[1]] = float(f[4]) / 1e6
         if f[0] in ("unknowns", "steps"): head[f[0]] = " ".join(f[1:])
     line = [l for l in done.stderr.splitlines() if l.startswith("split")][-1]
     v = [float(x) for x in line.replace("{", " ").replace("}", " ").replace(",", " ").split()[1:]]
@@ -34,3 +35,5 @@ for name in names:
     parts = " ".join(f"{p} {t * ms:.2f}" for p, t in zip(PARTS, v[1:]) if p != "-" and t)
     whole = sum(v[1 + k] for k in (0, 1, 2, 3, 4, 9)) * ms
     print(f"PARTS {name}: unknowns {head.get('unknowns')} run {run:.0f} ms, first run's symbolic region {symbolic:.1f}, second run's {whole:.1f} = {whole / run:.1%} | {parts}", flush=True)
+    total = sum(regions.values()) or 1
+    print("  shares of the first run: " + ", ".join(f"{k} {t / total:.1%}" for k, t in sorted(regions.items(), key=lambda e: -e[1]) if t > .002 * total), flush=True)
