@@ -233,3 +233,19 @@
 - **Lesson.** `two_time_scales` was meant to stress step control and measures assembly, since the cap hides the slow scale. A case that does not bind where it should tells you about the case.
 - **What would improve or reopen it.** As a mode only: print from the dense output and let the error alone choose the step. Compare steps on `two_time_scales` at equal error.
 - **Evidence.** Two bench cases never reach the step their error allows because the print step caps it. Best number: about 2,000 steps in 20 ns at 10 ps (core). [BENCH, 12](../../BENCH.md#12-the-transient-cases). Code: `src/solver/integrate/policy.zig`.
+
+### rb-dealt Collect the awake transistors and deal them in packs of 64: TAKEN
+
+- **What it is.** Replay used to hand out blocks of 256 transistors and evaluate the awake of each where they stood. Now one pass tests every block, lists the awake batch by batch, and the workers take packs of 64 from the list.
+- **Reasoning.** What wakes lies together in a circuit, so equal blocks are unequal work: the busiest of four workers had 1.5 times its share of the evaluations.
+- **Measured.** Four workers: `digital_pll` 0.94, `logic_10k` 0.97 of the run, evaluation alone 0.82 and 0.86; one worker 0.99 to 1.02. A first reading said it gave nothing; that run had been disturbed.
+- **On a card.** All transistors of a window are evaluated: choosing costs more than it saves.
+- **Evidence.** DECISIONS RB8; `research/audit/`.
+
+### rb-lines A sleeper's rows off one line: DISCARDED as a gain
+
+- **What it is.** A sleeping transistor's row entries come from one number a terminal and its block, 12 numbers in place of the 30 of its staged currents and charges.
+- **Reasoning.** Bookkeeping is 18 to 30% of a run and stands waiting for data, so fewer numbers read should have been time won.
+- **Measured.** 0.99 to 1.005 of the run. The numbers left out lay on cache lines that were fetched anyway for the others: a count of numbers is no count of lines.
+- **What would improve or reopen it.** A layout that brings fewer lines, counted in lines before it is written.
+- **Evidence.** DECISIONS RB8 (it stays in the code, being no longer than what it replaced); `research/audit/`.

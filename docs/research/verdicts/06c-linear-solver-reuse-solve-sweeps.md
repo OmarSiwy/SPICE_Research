@@ -345,3 +345,19 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Priced.** A product and four more recurrences a solve: some 7 ms of 72 on one worker of `logic_10k`, so 2.2 us a direction on two workers and 0.3 on 16. A meeting of two costs 0.08 to 0.13 us on three EPYCs (measured: two flags and an answer).
 - **What would improve or reopen it.** 16 real cores where a meeting takes over 0.3 us; and then the true residual looked at, with a restart, since f32 recurrences drift.
 
+### zen-loads Load an indexed row instead of gathering it: TAKEN
+
+- **What it is.** The held solve's sweeps and product read eight entries of a vector by index. A gather does it in one instruction; eight plain loads and the shuffles that join them do it in more.
+- **Reasoning.** On AMD's processors before Zen 4 the gather is microcode. On a Ryzen 9 3950X it took some 16 cycles for eight `f32`, the loads 6. The compiler's `fast_gather` says which host is which, so no list of ours is needed.
+- **Measured.** Whole runs, one core, pairs, same bytes: layouts 0.86, `logic_10k` 0.93; circuits with an exact factor unmoved. The older tables taken on EPYCs, AMD's too, probably stand too low; none was repeated.
+- **What would improve or reopen it.** A Zen 4 or 5 host, where gathers are better and nobody timed them here.
+- **Evidence.** DECISIONS HF10; `research/audit/`.
+
+### short-index Row indices of two bytes: TAKEN
+
+- **What it is.** Up to 65,535 unknowns an index fits a `u16`; four are taken in one 64-bit load.
+- **Reasoning.** After the loads above the loop was bound by them: 34 loads for 16 entries, two a cycle. Two bytes leave 22, and a quarter of the bytes read.
+- **Measured.** On top of `zen-loads`: layouts 0.94, `logic_10k` 0.96, same bytes. Vectors longer than 65,535 keep four bytes, so there the gain is missing.
+- **On a card.** Two thirds of an entry's bytes in `f32`; argued, not timed.
+- **What would improve or reopen it.** Offsets from the row's own number for larger circuits.
+- **Evidence.** DECISIONS HF10; `research/audit/`.
