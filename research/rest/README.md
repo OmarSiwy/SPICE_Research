@@ -24,3 +24,22 @@ old decks and on the ones in use of both layouts:
 1. the sum of the five rows above at most 0.55 of main's on every one of the four;
 2. the whole run at least 1.04x as fast on `digital_pll_use` and `caravel_clocking_use`, and no testbed case slower than 1.03;
 3. the bytes of every answer and every step as main's, in every case, at every worker count and width.
+
+## The pieces of a step
+
+A throwaway build (branch `rest-probe`, 46f53e6; the first change below in it), a runner's EPYC 7763, so not comparable with the table above; ms (`logs/pieces-46f53e6.txt`):
+
+| Piece of step_control | `digital_pll` | `digital_pll_use` | `caravel_clocking_use` |
+|---|---|---|---|
+| publishing the updated point (`moveTo`: every kept charge read again, the rows' sums, the charges) | 19.1 | 114.4 | 169.5 |
+| rates of the rows' and the devices' charges | 8.8 | 52.1 | 76.8 |
+| the bound | 8.7 | 48.1 | 71.4 |
+| the limiter's points at the step's start | 1.3 | 8.0 | 11.9 |
+| step_control in all | 38.7 | 227.0 | 337.7 |
+
+**First change (36fd1b2, not gated, not timed against main):** an accepted step moved the stage point and the rejected lanes' iterate entry by entry although
+no lane was flagged. `commit_snapshot` is 0.1 ms on `digital_pll_use` with it, 33.1 on main on the Xeon. Writing a point in one copy, in the same
+commit, gained nothing to be seen: `output` is still 39.9 ms, so its time is not in the copying loop. Growing the waveform
+is my next guess: a run has at least `end / longest step` points, which could be asked for at once.
+
+What the line needs: half of step_control is publishing, so 0.55 of the sum cannot be met without making that cheaper.
