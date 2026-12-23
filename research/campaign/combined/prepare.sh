@@ -8,6 +8,8 @@ export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
   bash exact/build.sh
   for what in "$@"; do case $what in
     layouts) bash ../iterations/layout_cases.sh digital_pll caravel_clocking ;;
+    in_use) bash ../matrix/in_use_cases.sh ;;          # after layouts: the same two as the chip uses them
+    in_use_fine) bash ../matrix/in_use_cases.sh --fine ;;
     before=*)
       git fetch -q --depth 1 origin "${what#before=}"; mkdir -p /tmp/before/tree /tmp/before/build
       git -C "$(git rev-parse --show-toplevel)" archive "${what#before=}" research/testbed | tar x -C /tmp/before/tree
