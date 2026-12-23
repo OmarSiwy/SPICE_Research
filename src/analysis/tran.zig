@@ -657,13 +657,13 @@ fn Batch(comptime T: type) type {
         /// and the charges into `defects[0]`; the dense output under `region`.
         fn residualAt(self: *Self, context: Context(T), theta: []const f64, starts: []const f64, region: probe.Region) void {
             const count = self.lane_count;
-            const n: usize = context.system.unknown_count;
             const site = context.site;
-            const at = self.interpolated[0 .. n * count];
+            const at = self.interpolated[0 .. @as(usize, context.system.unknown_count) * count];
             const interpolated = probe.begin(site.io);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], starts, self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
+            self.stage.expect(&.{});
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);

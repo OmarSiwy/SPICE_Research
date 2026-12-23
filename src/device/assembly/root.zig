@@ -35,7 +35,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
-//! - `pub const Blocked`, `pub const Source`, `pub const formBlocks`: a transistor's own block of the Newton matrix (`blocks.zig`).
+//! - `pub const Blocked`, `pub const Source`: a transistor's own block of the Newton matrix (`blocks.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -78,11 +78,10 @@ pub const StepCharges = step_charges.StepCharges;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
 pub const carryCharges = moved_charges.carryCharges;
 pub const moveCharges = moved_charges.moveCharges;
-/// The transistors' own blocks of the Newton matrix: which batches have them, and `G + w C` into them.
+/// The transistors' own blocks of the Newton matrix: which batches have them.
 pub const Blocked = blocks.Blocked;
 /// A staged partial and which of its places an entry of such a block is.
 pub const Source = kept_shape.Source;
-pub const formBlocks = blocks.form;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
