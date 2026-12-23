@@ -1,0 +1,63 @@
+## NG-Kernel ¦ TAKEN ¦ 13
+R: ngspice's C BSIM4 is the natural limit to compare with: same equations, same machine, 466 to 512 ns at DC and 577 to 695 in a transient, stamps included. VerA's took 951 to 1,155 and 722 to 935 without stamps. Our own bench compared the core with its own calibrated rate and reported "at its ceiling, change the algorithm" at 1.40x.
+A: That a rate measured on our own code is a ceiling. It is only a record of today.
+L: A ceiling must come from somewhere else: a hand count, another program or a stripped prototype. With the right one, the next step (compile the model differently) would have been named before any other work on evaluation.
+N: Put 76 ns (prototype, 8 wide) in the machine file as `evaluate`'s ceiling.
+## NG-Count ¦ TAKEN ¦ 13
+R: Two simulators that take the same steps and iterations differ only in cost, so a time ratio means something. Count differences then point at causes: 822 evaluations against 589 was one more per accepted step; 25 rejections against 5 was a bound on the wrong charge.
+L: Log both programs' decision at every attempt when counts differ. One table of 142 attempts settled what tuning a factor could not.
+N: Keep "ngspice's counts, or more by the known limiter iterations" as the gate (SC4).
+## NG-Busy ¦ TAKEN ¦ 13
+R: In the 13 first cases a pulse walks down a chain and most transistors stand still: 88% of a chain's nodes moved under 1 mV in round 4's decks. Skipping looks 200 times better there than on logic, and a wrong step bound agrees by luck. The busy set (rings, eight-clock random logic, SRAM, samplers) keeps most transistors moving; the shuffled ones caught an ordering that depended on node numbers.
+L: Round 4 wrote "replace the bench card before ranking bypass or multirate"; the ranking went on for a round without it.
+N: A second card family and a real extracted block are still missing (R4-Card).
+## NG-OMP ¦ TAKEN ¦ 13
+R: The first comparison used ngspice with one thread. The owner's target is stock ngspice, whose OpenMP threads the BSIM4 loads: at 16 threads 1.5x on 200 transistors, 3.6x on 10,000. Against it the core won 3x on 2 of 13 cases, not 5.
+L: Name the opponent, its build flags and its thread count before the first ratio.
+N: Rerun at PLAN step 6 on 16 and 32 real cores, both sets.
+## NG-Batch ¦ TAKEN ¦ 13
+W: A device batch is one card and one polarity. The core forks and joins its threads once or twice per batch, and a circuit has tens to thousands of batches an iteration.
+R: At 11 to 29 us a fork, a batch of 161 devices (157 us of work) splits badly over 16 workers and one of 39 not at all. The evaluation kernel itself scales 24 to 30x at 32 threads on a million instances, so the loss is in how work is handed out: 1.0x on `tran_chain_100`, 2.4x on 1k, 8.1x on 10k.
+A: 1 us evaluations. At 76 ns the same batch is 12 us of work, so one fork a batch would never pay again.
+L: The estimate of 10 to 14x (FIDELITY W1) rested on "evaluation is compute-bound", which is true and beside the point.
+N: PLAN 1B: one region an analysis, devices owned by workers across batches.
+## NG-Wave ¦ OPEN ¦ 13
+R: In the wave start an evaluation costs 1,546 to 1,753 ns against 951 to 1,155 on the ladder: two devices a call pay the call's fixed cost. Calling once a wave needs the pass to gather all blocks of a wave first, solve them after. FIDELITY listed it as W7 (x0.62); PLAN replaced it silently with the memo, which helps repeated stages only.
+L: An item left the work list without a line saying why.
+N: With an 8-wide kernel the loss is larger (2 devices fill a quarter of a vector). Measure on `logic_10k`'s start after 1A. Kill under 1.3x of the start's time.
+## NG-Par ¦ OPEN ¦ 13
+W: The wave order lists blocks whose inputs are known. Inside one wave they are independent, which is the parallelism the owner asks for.
+R: No source tested it. On chains a wave is one block, so the bench could not show it; 10,000 transistors of random logic in, say, 20 levels are 250 gates a level.
+A: The fork cost of 11 to 29 us, which would eat it. At 0.9 us it would not.
+N: Count blocks a wave on the three `logic_*` and `sram_*` cases first (cheap, no timing). Kill if the median is under 8.
+## NG-ParNg ¦ DISCARDED ¦ 13
+R: ngspice reuses a device's old currents and slopes when its voltages and currents moved little, never on the predicted first iterate (half of all evaluations). It bought 8 to 15% before layout and nothing certain after, and cost up to 43% more iterations on a large SRAM, because old currents at a new voltage are a first-order error that Newton must repair.
+L: The predicted first iterate is where the skipping should happen: on a quiet device it is already right.
+N: First-order replay (PLAN 1C) is this idea with the slope kept and the first iterate allowed.
+## NG-Restart ¦ DISCARDED ¦ 13
+R: On a pulse train ngspice spends about 5.6 steps at every corner because it falls to order 1 and a tenth of the step. A self-starting method (one TR-BDF2 step after a corner, trapezoid elsewhere) was tried in round 2 and gave 0.96 to 1.36x fewer steps and up to 8% more iterations, so the starter alone is not the gain.
+A: One circuit of four unknowns, equal error estimators, 52 edges.
+L: The full TR-BDF2 gains (1.5 to 1.9x fewer steps in the core) and the starter does not, so what helps is not restarting the step size, more than the order.
+N: See D-T10. Its rule after an edge (`min(saved, step_max)`, no cut) could be tried under the trapezoid at fixed error; no source did. It leaves ngspice's grid.
+## NG-Cap ¦ TAKEN ¦ 13
+R: Default ngspice is itself 2 to 100 mV from the true waveform, so agreeing with it proves the rules, not the answer. Each fixture has a tolerance with its reason, and busy cases are judged against 1 ps steps at a tenth of the tolerances.
+L: Round 4's fixtures looked good to 1 to 3 mV only because their decks capped the step at 2 ps.
+## NG-OSDI ¦ TAKEN ¦ 13
+R: ngspice running our own Verilog-A checks the mapping, not the physics, and past 1,000 transistors it fails (a node at 1.3e39 V reported as complete). ngspice's C BSIM4 is the independent check. PSP103 has only the OSDI one.
+N: A second route for PSP103 is missing: compare with another simulator, or with its published test values.
+## REF-P1 ¦ DISCARDED ¦ 14
+R: Element (d) of its independent claims is a joint solve with the step as an unknown. Our three outcomes contain no such system. The gap round 4 found, "what does B5 do when the check fails", was closed by rejecting and clipping.
+N: Not ours to reopen.
+## REF-P2 ¦ TAKEN ¦ 14
+R: The owner decided to proceed. The comparison in round 4 lists the elements side by side: we split index sets and not circuits, solve the whole matrix by GMRES, impose no convergence condition and stop on the full residual. No legal conclusion is drawn.
+N: Its dependent claims were never read; nobody needs to unless the solver becomes a default.
+## REF-P3 ¦ TAKEN ¦ 14
+R: The claims were not reached; the page showed the patent expired. S4 follows the published paper of the same authors (TCAS-I 50(7), 2003).
+## REF-P4 ¦ OPEN ¦ 14
+R: Shown expired, so nothing is asked of us. It is listed because the memo of solved stages copies a whole subcircuit's solution at near-equal boundaries, which is nearer to this patent than device-level sharing was, and the records should say so.
+N: Add one line to DECISIONS when ST5 merges.
+## REF-P5 ¦ TAKEN ¦ 14
+R: A6 makes one forward and one backward sweep and draws no random numbers.
+## REF-P6 ¦ OPEN ¦ 14
+R: One title search per registered item was made in round 4. PLAN's rules on US 10,002,217 and US 9,170,836 come from round 5. The items that now carry the plan (straight-line kernels, awake threads, replay, the lane factor, the stage memo) have no search recorded in the sources on this list, beyond those two.
+N: The owner's call. A search is facts only; no conclusion.

@@ -1,0 +1,116 @@
+## D-L2 ¦ TAKEN ¦ 12c
+R: Solving for the step means the acceptance test reads the step itself and no kernel is needed for each device's companion current. The published point is the one the last iteration was linearised at, as ngspice publishes.
+N: First-order replay evaluates `f + g dx` for skipped devices, which fits this form.
+## D-L3 ¦ TAKEN ¦ 12c
+R: A limiter moves one device's own copy of its voltages; the current is then carried back along the device's slope. Limiting the shared iterate would let two devices on one node pull against each other.
+## D-L4 ¦ TAKEN ¦ 12c
+R: A lane is done when no device was limited, the iteration is not the first, and each unknown moved within its tolerance. ESpice's extra residual gate and runaway bound are numbers of its own.
+A: "Not the first iteration" costs one extra iteration on every step whose prediction was already right. It is ngspice's rule and part of matching its counts.
+N: On quiet circuits every step takes exactly two iterations because of this rule. Under replay the second is nearly free, which is the better cure.
+## D-L5 ¦ TAKEN ¦ 12c
+R: Resistors and capacitors do not change between iterations, so they are stamped once a step size. ngspice restamps them every iteration, 21 to 29% of its time on thin extracted decks.
+## D-SC4 ¦ DISCARDED ¦ 12c
+R: ngspice accepts an iteration in which a MOS gate or drain voltage was limited and only refuses when a junction was. The core refuses both, since the device was not evaluated at the point that would be accepted. It costs at most 3 iterations in 355 and 5 in 1,185.
+A: An iteration's cost is all that is at stake. Fine.
+N: One extra iteration of `ring_10k` is unexplained; it is one in thousands.
+## D-C2 ¦ OPEN: re-judge ¦ 12c
+R: ngspice raises any iteration limit under 100 to 100 inside its solver, so each rung of its ladder may run 100 iterations. Ours stops at `itl2` (50) and backs off. The floor was left out because "the rules of `cktop.c` do not see it".
+A: That the difference is rare. The fidelity audit later listed it among the reasons for more iterations on hard points, and the plan now asks for every rung of ngspice's ladder.
+L: The number was refused as unprincipled, yet it is the reference's behaviour, and matching the reference was the oracle.
+N: Make it an option, run the busy operating points both ways, take the fewer iterations. Kill if no case uses 51 to 100.
+## D-C3 ¦ OPEN: re-judge ¦ 12c
+R: After its first gmin method fails ngspice steps the models' own `gmin`. It was left out because no hand-written model read `gmin`. The production models do read it, so the reason has gone.
+N: PLAN step 5, with `gmin` reaching the kernel as a parameter.
+## D-C3o ¦ OPEN ¦ 12c
+R: Ramp the sources in time and let the circuit settle. It needed the transient loop, which did not exist then and does now. ngspice runs it only on request.
+N: PLAN step 5. First find a circuit where both ladders fail; C9 found none among the five toy models.
+## D-C5 ¦ TAKEN ¦ 12c
+R: A nodeset is a large conductance to the wanted voltage on that node alone. ngspice instead searches every node for every nodeset at every load, 37 of 39 s on one SRAM.
+N: ngspice also holds nodesets in the first solve of each stepping method; the core does not. Untested on a circuit whose plain Newton fails.
+## D-C6 ¦ TAKEN ¦ 12c
+R: `DEVfetlim` and `DEVlimvds` as in `mos1load.c`, applied to the device's own voltages. Chains settle to about 140 stages in place of 10.
+## D-C10 ¦ OPEN ¦ 12c
+R: The ladder's saved point is one more array of every unknown in every lane, allocated even when plain Newton settles. Marked as a shortcut.
+N: Only for ensembles that fill memory. Four lines to fix; do it when an ensemble's memory is measured.
+## D-T2 ¦ TAKEN ¦ 12f
+R: One pattern holds conductances and capacitances, so ordering is done once for the operating point and the transient. The cost: an operating point carries the capacitors' fill. ST7 drops them for sessions without a transient.
+N: See D-ST7b for the sessions that have one.
+## D-T3 ¦ TAKEN ¦ 12f
+R: ngspice's truncation bound, its constants (even their truncated decimals) and its rules after breakpoints, ported exactly. On three decks the accepted points agree to 2e-15 s. This is what makes every comparison fair: same steps, same iterations, only the cost differs.
+L: The port summed charges per node where ngspice tests each device (D-SC1), and quiet circuits hid it.
+## D-SC1 ¦ TAKEN ¦ 12f
+R: ngspice bounds the step on each device's own charge. The core first bounded the sum at each node. The sum adds every device's error after an edge and rejects steps ngspice takes; where charges cancel it accepts steps ngspice rejects. Both simulators' bounds were logged for every attempt, which settled it.
+L: On a chain the two bounds differ at every attempt and still choose the same steps. Thirteen quiet cases agreed with ngspice for the wrong reason. A busy set must exist before a claim of parity.
+N: B5 still bounds per node, by design; nobody has compared it on busy circuits.
+## D-SC3 ¦ TAKEN ¦ 12f
+R: Device charges are contiguous columns, so the bound runs in vectors with no index; accepting a step renames arrays in place of copying them.
+## D-T10 ¦ OPEN: re-judge ¦ 12f
+R: TR-BDF2 takes two solves a step, needs no history and so does not restart after an edge. At equal accuracy it took 1.53 to 1.91x fewer steps at 1.01 to 1.36x the iterations. The integrator is chosen when the circuit holds digital blocks.
+A: Judged by iterations, because an iteration was the cost. With kernels, lanes and replay an iteration is cheap and each step's fixed work (bound, history, output, prediction) is a larger share, so fewer steps are worth more. And the comparison was against a loop that restarts on every edge: busy logic is all edges.
+L: Wall time of B5 was never measured on any case, only counts.
+N: After PLAN steps 1 and 2, run B5 pinned on `logic_1k` and `sram_1k` at equal error (measured against the fine reference). Kill under 1.2x wall. It leaves ngspice's grid, so it stays a mode the user or planner picks, never the reference.
+## D-T12 ¦ TAKEN ¦ 12f
+R: Newton starts on the line through the last two points, as ngspice does. It also decides where Newton stops: without it an edge was 5.4 mV off, with it 7.6 uV.
+L: The first guess is part of the answer when the tolerance is loose.
+## D-ML7a ¦ OPEN: re-judge ¦ 12f
+R: Accepting a step evaluated each device once more to update its remembered state and charges. VerA offers one call that does both, and the contract kept them apart. That call was 28% of all evaluations.
+L: The cost was written down as "one more evaluation per accepted step" and nobody multiplied it out until an audit counted evaluations against ngspice.
+N: PLAN step 2 removes the evaluation altogether by keeping the last iteration's charges. BSIM4's latches move no value, so it applies.
+## D-RM1 ¦ TAKEN ¦ 12f
+R: The key is what the evaluation reads: unknowns, the limiter's past, committed state. Instance fields have one writer, which clears the batch.
+L: The brief asked for fields in the key; measured, that doubled the traffic. The one-writer rule replaced it.
+N: Reuse for first-order replay, with a distance in place of equality.
+## D-RM2 ¦ TAKEN ¦ 12f
+R: Skipping scattered devices means moving their inputs and 142 outputs in and out of packed arrays, which cost 25 to 31% of an evaluation at 5,000 devices. Evaluating whole ranges that contain a changed device costs 5 to 17% and moves nothing.
+A: 1 us evaluations and 142 outputs. With 76 ns and 24 outputs both sides shrink; the choice must be measured again.
+N: First-order replay faces the same question at once. Test compact against ranges with the kernel at 10, 30 and 60% changed devices.
+## D-RM4 ¦ DISCARDED ¦ 12f
+R: Bit-equal inputs almost never recur on BSIM4 (0.06 to 4.7% skipped); sharing equal devices took 12% off one chain and added 8 to 11% on sweeps.
+A: A toy model with exact repeats had promised 13x on memory and 2.1x on chains. Real voltages differ in the last bits.
+L: Exactness was the owner's default, and exact keys cannot see "almost the same". First-order replay keeps the linear model within `vntol` and skips 3.5 to 218x on the same circuits. The idea was right and the key was wrong.
+N: None for the exact key.
+## D-D17 ¦ DISCARDED ¦ 12f
+R: See D-RM4. Two bugs found on the way: the class key must include the lane's own fields once one is set.
+## D-RM5 ¦ TAKEN ¦ 12c
+R: The contract cannot say that a gate draws no current, so the graph is read off two evaluations at made-up voltages. At all-zero volts every gate edge vanished, so the probe points are hashed values.
+A: Two extra evaluations were 40% of the wave start's five. With the contract's DC pattern they are free.
+N: Branch `vera` adds the pattern. Until then an edge that is zero at both points can be missed; Newton corrects it.
+## D-RM6 ¦ TAKEN ¦ 12c
+R: Solve blocks in signal order, each with its inputs known, then check with ordinary Newton. 2.7 to 9.7x on BSIM4. It costs host work per unknown, so on cheap square-law models it loses up to 11x; the rule asks for 64 outputs a device.
+A: 64 outputs was a stand-in for "dear". Kernels cut both outputs and cost, so the stand-in broke; branch `vera` counts the model's outputs again, which keeps the choice but not the reason.
+N: Re-time the break-even at 76 ns. If a wave costs more than it saves, prefer the memo (D-ST5), which evaluates 20 devices in place of 300. Waves are also independent inside a level: nobody has run one level's blocks on several cores.
+## D-RM8 ¦ OPEN: re-judge ¦ 12e
+R: Every sample iterates on the nominal circuit's factor; one that does not settle within `itl1` starts again alone. Measured in core (BENCH 21): 1,024 supply samples of a small ring 9.05 to 2.68 ms, 64 BSIM4 lanes 450 to 22.8 ms (against the ladder from zero, not against the wave start), no lane left the factor. It is off by default because a DC sweep looks like an ensemble and its far points waste 100 iterations.
+A: The BSIM4 gain is mostly the good start (every lane begins at the nominal answer: 2 iterations against 61), not the shared factor. The wave start has since made a cold lane cheap, so the 19.7x must be measured again.
+L: It was refused as a default for lack of one bit ("these lanes are samples, not a sweep") that no table carries. That is a one-field change. It also accepts on the plain step test, which round 1 measured up to 65 times further from the root.
+N: Both measured ensembles moved the supply, never the devices (B11), so the claim about mismatch is untested. Add the bit, the rate-aware test (R1-A4r), stop at `itl4` and not `itl1`, and run 256 lanes of device mismatch on a mesh circuit. Kill if over 10% of lanes leave.
+## D-ST1 ¦ TAKEN ¦ 12c
+R: On a resistive supply every stage's current moves every other stage's supply, so the graph is one block and the wave start had nothing to order. Giving each node of the net its nearest source's voltage cuts the graph; Newton then corrects the drop. A node is held only while the net outweighs everything else on its row, so no number is needed. 2 iterations against ngspice's 26.
+L: The mesh case had been attacked through the factor (11.5 ms each, 50 of them). The start removed 24 of 26 factors. Look at the count before the cost.
+## D-ST4 ¦ OPEN ¦ 12c
+R: Where no ideal source reaches the net (a regulator, an inductor, a current sink), the guess is wrong or refused, and the lane loses up to 10 iterations before it starts again. The loss is bounded and was accepted.
+A: Ideal supplies in the bench. Real blocks sit behind regulators.
+N: Two cheap ideas, both untested: stop when the third step is no smaller than half the second; or give the net the regulator's own solved output, since the regulator is a small block that can be solved first. Kill if the 6 by 6 follower grid still costs more than the start from zero.
+## D-ST5 ¦ TAKEN ¦ 12c
+R: Identical stages with equal inputs have equal solutions, so the solution is copied and used as a start only. A wrong match costs iterations, never the answer. 300 evaluations became 20 in the prototype.
+N: Being merged. The same memo is untested for transients, where equal gates switch at different times.
+## D-ST6 ¦ TAKEN ¦ 12c
+R: The graph belongs to the topology, the start to a point. Sharing it exposed cells nobody had written.
+L: Debug's fill pattern reads as 1e-103 and hid the bug; an allocator that fills with NaN showed it.
+## D-ST7 ¦ TAKEN ¦ 12c
+R: At rest a capacitor carries nothing, but its slots fill the factor. Sessions of `op` and `dc` alone build a pattern without them (mesh 695 to 216 ms in the prototype).
+## D-ST7b ¦ OPEN: re-judge ¦ 12c
+R: Refused because a second symbolic step costs 10 to 12 ms on the mesh and the operating point before a transient now takes 2 iterations.
+A: 2 iterations holds with ideal supplies only.
+N: Decide by counts: build the static pattern when its saved pairs times expected iterations exceed its own cost, the rule of OR3. Kill if no busy case takes over 10 iterations.
+## D-ST8 ¦ TAKEN ¦ 12c
+R: Starting a sweep point at the last one costs 2 to 4 evaluations a transistor against 9 from zero. The slope between points saved 0.02 iterations and moved answers by 0.95 of the bound, so it was dropped. A point that needs over 10 iterations takes the wave start.
+L: At 0.571 V the chain's flip walks down 50 stages one iteration at a time. The prototype's cap of 100 hid it, the core's 50 failed: record the caps a prototype ran under.
+## D-PA2 ¦ TAKEN ¦ 12c
+R: Sweep points are not independent when each starts from the last, so the sweep is cut into segments, each on one worker, and the cut depends on the sweep alone. Its first form ran segments in lockstep lanes, which wasted evaluations on lanes that had finished.
+N: This is the pattern for making dependent work independent: pay a cold start a segment. Branch `start` shortens segments to 4 points where the wave start makes a cold point cheap.
+## D-SS5 ¦ DISCARDED ¦ 12c
+R: Every point from zero as a lane of one batch gives independence and full vectors, at 2.6 to 4.3 times the evaluations. BSIM4 did not run in vectors at all, so the lanes bought nothing and sweeps ran at 0.10 to 0.21x ngspice.
+A: Vectorised evaluation, which did not exist. It does now, 8 wide.
+L: An independence argument was used to justify more work before the hardware part that pays for it was built.
+N: With 8-wide kernels a cold lane costs about 9/8 evaluation-times and a warm point 2 to 4 of a device-parallel kernel. On chips with cheap lanes, cards above all, the cold form may win again. Re-time after PLAN 1A.

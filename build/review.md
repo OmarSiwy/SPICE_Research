@@ -1,0 +1,26 @@
+# Task brief: the `review` builder
+
+Read /home/claude/work/build/SHARED.md first and follow it exactly; read the build brief it names in full, then every file under `docs/` in the repository. You wrote none of this code. The owner's bar, verbatim: "make sure they all implement it according to the standards I want, it should be the cleanest code and most performant." Your job is to hold the whole repository to that bar, fix what falls short, and write the final report. You work directly in /home/claude/work/circuit-core on branch `main`; no other builder is active.
+
+Out of bounds: `src/output/` and the files `tools/check_style.py` lists as copied (they are byte-identical to ESpice by the owner's instruction; never edit them).
+
+1. **Read the owner's standards properly first**: every SKILL.md that SHARED.md lists, and ESpice's AGENTS.md "The method". Your findings must cite the rule they rest on.
+
+2. **Review every file** under `src/`, `bench/`, `tests/`, `tools/` and `build*` that is not out of bounds. For each, check:
+   - Data: one array per field, narrowest widths, typed handles, hot and cold split, tables sized once, a comptime size assertion on every hot struct, lanes as the inner axis of every batched value array.
+   - Logic: one spine per pipeline, ifs up and fors down, dispatch per batch, no seam without a second case today, no dead code, no commented-out code, no duplicate of something that exists elsewhere in the tree, no wrapper that only forwards.
+   - Performance: kernel bodies generic over the lane family and straight-line; no allocation, no error-union churn, no bounds-checked indexing inside a hot loop that a slice walk would avoid, no per-element indirect call, no false sharing between workers; the vector forms really are vector code (use the repository's assembly probe on every kernel body and on the reduce, the dense LU inner loops and the pool's chunk loop; add the probe pair where one is missing).
+   - Contracts: at least two assertions per non-trivial function, a bound on every loop, errors returned to the caller that can decide, input validated once at the edge.
+   - Tests: every test names its oracle, the oracle does not recompute the answer the way the code does, known gaps are named markers, and no test is skipped.
+   - Words: every `pub` item documented with what it is for, file headers accurate, names are full words, files under 500 code lines, no em dashes.
+   Write findings to `docs/REVIEW.md` as a table: file and line, rule, severity (must fix, should fix, note), and the fix. Then **fix every must-fix and as many should-fix as you can**, in small commits that each keep the gates green; mark each row fixed with its commit, or left with the reason.
+
+3. **Measure, do not assert.** Run `python3 -m ziglang build bench -Dprobe` before your changes and after; any change you call a speed-up needs the bench or a micro-benchmark to show it, and any abstraction you keep on a hot path needs its probe verdict. Report the before and after tables.
+
+4. **Consistency across builders**: the contracts in `docs/ARCHITECTURE.md` against the code (fix whichever is wrong); the registry's contract rows tightened from presence to signature where the spine now fixes the signature; `docs/REQUESTS.md` with every request answered or listed open; `docs/DECISIONS.md` holding every default taken from brief section 6 and the owner's decisions 6.1, 6.6 and 6.10; `docs/PROVENANCE.md` complete (search the tree for code ported from ESpice, VerA, Gompute or the research scripts that is not recorded).
+
+5. **The Gompute dependency.** The foundation vendored it because the fetch through this workspace's proxy failed. The owner's method wants every dependency pinned by commit and content hash. If you can verify the content hash offline (for example `python3 -m ziglang fetch` on the local copy at /home/claude/omarsiwy/gompute-017, which is commit abd75e41e9027b37b271348ae23e4e80ff002ddc) and a `build.zig.zon` entry with the GitHub URL and that hash then builds here from the global cache and from a fresh clone of the repository, switch to it and remove the vendored copy; otherwise keep the vendored copy and say exactly why in `docs/DECISIONS.md`.
+
+6. **The done criteria of brief section 7**, one by one, with the command that proves each. Then write `docs/REPORT.md`, the final report the brief asks for: what is real, what is stubbed (the known-gap table by name), what could not be verified, which GPU measurements remain, the decisions that most need the owner's review, the bottleneck-bench report for every runnable case on this machine, and how to add an analysis, a technique, a device model and a bench case (one file each, with the exact contract).
+
+Gates at hand-back, by exit code, from a fresh clone as well as the working tree: `python3 -m ziglang build`, `python3 -m ziglang build test` (also with `-Doptimize=ReleaseFast` and with `-Dprobe`), `python3 -m ziglang build bench -Dprobe`, and `python3 tools/check_style.py src tests bench tools build build.zig`. Hand back at most 400 words: the count of findings by severity and how many are fixed, the before and after bench numbers, anything you could not bring to the bar and why.

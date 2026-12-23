@@ -1,0 +1,110 @@
+## D-F2 ¦ TAKEN ¦ 12a
+R: One lane family serves f32 and f64, so a preconditioner in single precision is a type argument and not a second copy of a kernel. The torn mesh factor (N2) and the f32 replay bodies use it. Refusing it would have meant widening every kernel body later.
+A: That single precision is wanted only inside preconditioners. Still true: round 5 closed f32 iterates.
+## D-F4 ¦ OPEN ¦ 12a
+R: Zig cannot generate a function's parameter list, so each GPU entry is flattened by hand and checked at compile time against its declaration. The alternative, one struct passed by value, would let the build generate every entry. It was refused because no driver had been run with a block that size. Round 3 emitted PTX with one 200-byte parameter and never launched it, so the reason is an untested doubt, not a failure.
+A: Five models with a few outputs each. A production model has 24 to 142 outputs, where hand-written lists stop being reasonable.
+L: Two ideas (F4, D6) were refused for the same missing five-minute test, and no later GPU session ran it.
+N: In the next card session launch one kernel with a 200-byte block and compare its bits and launch time with the flat form. Kill: a driver refuses it, or a launch costs over 1 us more.
+## D-F5 ¦ DISCARDED ¦ 12b
+R: Helpers slept on a futex after every run and spinning was avoided, on ESpice's report of 11% of cycles spent in spin at 8 threads. The cost of the opposite choice was not seen until the bottleneck research: waking a sleeping worker takes 20 to 24 us, which is more than most Newton iterations of a small circuit. At 0.9 us a barrier (measured on 16 real cores) a short bounded spin wins, so F5's choice no longer holds and PLAN 1B replaces it.
+A: Evaluations of about 1 us, so a run lasted long enough to hide a 20 us wake; and a pool woken once per kernel run, several times an iteration.
+L: ESpice's 11% was measured with a different pool on a hybrid laptop, and it was cited as if it were a law. Measure the wake on the target before choosing how to wait.
+N: PLAN 1B: one parallel region an analysis, spin then yield. Bytes must match for 1 and N workers.
+## D-F6 ¦ TAKEN ¦ 12b
+R: If chunk edges follow the worker count, the scalar tail moves and any body that is not exact per lane changes its bytes with the thread count. A fixed 4,096 makes the cut a function of the batch alone.
+A: 4,096 cheap elements. For BSIM4 the library already cuts by cost (57 elements a chunk at 1 us each), which left 100 transistors on two workers at most.
+L: The property to keep is "the cut does not depend on workers". The number 4,096 was never the property. At 76 ns an evaluation a chunk worth 20 us is about 260 transistors, so the size must follow the measured cost.
+N: PLAN 1B: chunks sized in microseconds from the machine file, still independent of the worker count.
+## D-F7 ¦ TAKEN ¦ 12a
+R: Width is chosen per kernel at run time from a closed list, so bodies compile once a width and the width-1 body checks the others. Round 4 refused width 8 as a default because a body with a scalar `log1p` lost at 8.
+A: Kernels that call math functions lane by lane.
+N: The new model kernels are branch-free with table-free `exp` and `log` and run 8 wide. Re-measure the default width per kernel after they land; keep 4 where 8 gains under 5%.
+## D-F8 ¦ OPEN ¦ 12a
+R: Only PTX is built so that the build does not need `ptxas`. That is right for a core whose card kernels are small hand-written models. For BSIM4 round 4 measured 14.5 s (and 49.5 s for PSP103) to compile PTX at first load against 3 to 9 ms with embedded machine code, so a production model shipped as PTX is unusable.
+A: No production model on a card.
+N: Build machine code per card architecture with the first BSIM4 entry (PLAN step 5, GPU path). Kill: none, the numbers are measured.
+## D-F13 ¦ TAKEN ¦ 12a
+R: A panic ends a Zig test, so "this assertion exists" can only be shown by a program that is expected to abort. One run a case, checked for the message.
+## D-F20 ¦ TAKEN ¦ 12a
+R: A script compares the machine code of an abstraction with a hand-written twin and the build pins the verdict. An earlier version accepted "more instructions but some packed" as good, so a residue passed.
+L: The pairs pinned are the solver's and the five toy models'. The kernel that takes 80% of a run, the BSIM4 evaluation, has no pinned pair, which is how a scalar 1 us evaluation stayed unnoticed by the gate.
+N: Add a packed-width check for the model kernels (PLAN step 0 gate already asks for it).
+## D-O2 ¦ TAKEN ¦ 12a
+R: The output layer is ESpice's, unchanged, with six of its core files cut out as the boundary. Stubs would have been new code with no oracle; taking all fifteen files would have made ESpice's request format part of this core. A round-trip suite was seen red on eight mutated writers before it was trusted.
+N: Nothing to win here; output is outside the hot path.
+## D-S2 ¦ OPEN: re-judge ¦ 12b
+R: Queries run in waves of longest prerequisite chains, fixed before anything runs. The plan can be printed and is the same for one and many workers. The price is that a slow row holds back the independent rows of the next wave. A ready queue was deferred until the bench shows idle workers.
+A: One or two workers, where nothing idles. The owner's question is now independence, and this is the one place where work that is independent by construction is made to wait.
+L: "Until the bench shows it" is only a plan if the bench has a case that could show it. No case has many queries of unequal length.
+N: Add one bench case: 16 operating points, then 16 transients of very different length, on 16 cores. Kill the queue if the fixed waves keep idle time under 10%. Key the queue by wave and row, never by completion time, or bytes will depend on timing.
+## D-S3 ¦ TAKEN ¦ 12b
+R: Rows of one analysis on one pattern form one batch, placed once from the session's whole population. Placing each cut batch alone could send one family to two devices.
+A: Lanes are cut at 16,384, a card's figure. On a CPU a batch that leaves L2 is slower; round 5 found 64 lanes an entry best (PLAN step 4).
+N: PLAN step 4 "wide batches: 64 lanes an entry".
+## D-S4 ¦ OPEN: re-judge ¦ 12b
+R: The pool cannot be entered twice, so a wave has two modes: many batches with one worker each, or few batches in turn with all workers. With 16 workers and, say, 5 transients of 300 transistors, the first mode leaves 11 cores idle and the second gives each circuit 16 cores it cannot use (circuits under about 1,000 devices run best on one worker, PLAN 1B).
+A: Two cores.
+L: The rule tests "fewer batches than workers", not "is one batch worth more than one worker". The second question is the one PLAN 1B answers.
+N: Give each batch as many workers as its size repays, and run batches side by side in those teams. Test: 5 transients of 300 transistors on 16 cores should take the time of the longest one. Kill under 2x over today's rule.
+## D-P3 ¦ TAKEN ¦ 12b
+R: Moving work costs more than a wrong stay, so a card must win by a margin. ESpice's 3.3 was the largest error of a hand-built price table and kept a deck on the host that a card ran 5.6x faster; 1.3 puts every recorded deck on its measured winner except one whose device had no row.
+A: ESpice's laptop prices.
+N: Refit after the GPU path exists, from the ledger's estimate against actual time.
+## D-P4 ¦ TAKEN ¦ 12b
+R: Nobody knows in advance how long a pivot order lives. Rent (factor on the host) until the time a card would have saved equals 1.3x the cost of moving, then buy. The bound is within a constant of the best choice made with foresight.
+A: A card factor worth buying. Round 4 found today's device factor only equals 8 host cores, so nothing is bought yet.
+N: The card path of requests 45 and 46.
+## D-P5 ¦ TAKEN ¦ 12b
+R: If the part that stays on the host already takes as long as the whole host run, no card can win, whatever its price. This needs no card number and decided 9 of ESpice's 20 recorded decks, all correctly.
+A: Host evaluation at about 1 us. With evaluation 12x cheaper the host part becomes a larger share, so the gate will refuse a card more often, which is right.
+## D-P6 ¦ OPEN: re-judge ¦ 12b
+R: The planner takes the cheapest of one thread and the thread counts a scaling row measured. No machine file has such a row, so the choice never happens and the caller's pool decides. It was recorded as "complete" in the fidelity audit with that remark.
+L: A rule whose input nothing writes is not built. The same fault held B5 (`digital_share`) and N2 (`krylov_iterations`) off until an audit looked for features nobody filled.
+N: Let the calibrator write rows for 1, 2, 4, 8 and 16 workers on a real host and check the plan on `tran_chain_100` (one worker) and `tran_chain_10k` (all).
+## D-P10 ¦ OPEN ¦ 12b
+R: Pricing a card kernel from its count of divides and multiplies needs no card. It was left out because every price today is a measured row. A production model on an uncalibrated card has no row, so the planner can only refuse.
+N: After BSIM4 runs on a card, predict its time from the census and compare. Kill if the error is over 1.5x; then keep refusing.
+## D-B8 ¦ TAKEN ¦ 12a
+R: Counts of calls and items are exact, so they are compared and never timed. A count that moves between 1 and N workers is a bug found without a clock.
+## D-B4 ¦ TAKEN ¦ 12a
+R: The largest region is often at its limit already; the useful name is the region that is both large and far from its measured ceiling. Score: share x (1 - ceiling / median), only for regions over a tenth of the run.
+A: Ceilings were another machine's (0.4 ns a pair, a laptop), and most regions have none. BSIM4's evaluation had no ceiling, so the bench printed it as large and never as wrong.
+L: A bench without a ceiling for its largest region cannot say it is 12x too slow. ngspice's own time per evaluation (466 to 695 ns) was the missing ceiling, and the 76 ns kernel is the next one.
+N: Write the kernel's rate into the machine file as the ceiling of `evaluate`.
+## D-HG ¦ TAKEN ¦ 12a
+R: The first gate only checked results, so allocations inside a step, page faults and scalar code went unseen until an audit counted them. The gate runs six circuits under every analysis and counts them; the count of failures may only fall.
+L: Its four decisions (HG1 to HG4) are cited in the code and exist nowhere. See the lesson on dangling decisions.
+N: Write HG1 to HG4 down from `tools/hotpath/main.zig` and `gate.py`.
+## D-BA7 ¦ TAKEN ¦ 12a
+R: `std.debug.assert(f(x))` calls `f` even in a release build, because the argument is evaluated before the call. Checks that walk a whole plane therefore ran in the shipped code. They are now guarded by `std.debug.runtime_safety`, and the style check refuses an unguarded one.
+L: An assertion is free only if its argument is.
+N: Assertions over lanes stay unguarded by eye; a wide batch (64 lanes) makes those loops cost.
+## D-O-TI ¦ DISCARDED ¦ 14
+R: The owner ruled it out on 2026-12-20. US 8,437,988 claims event detection followed by a joint solve of the state and the crossing time; Google Patents showed it active with an adjusted expiry of 2031-12-10. Every located event therefore has three outcomes only: no crossing, cut the step on its dense output, or reject and clip.
+A: Nothing about speed. The three outcomes cost one device evaluation an event and no solve.
+N: Not to be reopened by us. The test "owner rule O-TI" fails if a fourth outcome appears.
+## D-O-BA ¦ DISCARDED ¦ 14
+R: US 10,002,217 covers keeping one summed matrix for all bypassed devices. First-order replay needs the skipped devices' stamps, so it must read each device's own cells.
+A: Reading the cells costs a pull per device output, about what assembly costs already.
+L: This rule constrains PLAN 1C, not the linear solver where it is recorded. Whoever builds replay must know it.
+N: None.
+## D-O-NV ¦ DISCARDED ¦ 14
+R: US 9,170,836 covers writing the new matrix into the zeroed L+U pattern and eliminating there. Values pass through a per-worker work buffer instead. The lane factor keeps the rule with a buffer of one row's entries and still takes 6.04 us against KLU's 30.1.
+N: None.
+## D-6.2 ¦ OPEN: re-judge ¦ 12f
+W: Newton's last iteration usually only confirms the one before. P3 takes the step with the held factor, evaluates the residual alone at the new point and accepts if it is small, so the confirming iteration costs values without derivatives and no factor.
+R: ESpice rejected the same shape after corpus failures: an operating point 1.6e-6 of tolerance away grew to 60 times the current tolerance at the first transient point. P3 adds a structural guard (the full rule after the operating point and after breakpoints), tested on four toys. Its gain was 0.81 to 0.93 of the evaluation cost at the measured price of values against derivatives (0.56 to 0.62). It also needs an accuracy number of our own, which the owner's rule keeps off the reference path.
+A: Dual-number evaluations, where derivatives cost 40% of the call. In the 76 ns kernel derivatives come with the values, so skipping them saves less, while the skipped factor and assembly are now a larger share. Nobody has re-priced it.
+N: Price it again on the kernel and the lane factor before asking the owner. Kill under 10% of a busy transient.
+## D-R5 ¦ TAKEN ¦ 12f
+R: Every accepted step already has end values and slopes, so a cubic through them costs nothing and is third order. Events are found on it and checked by one evaluation, with no rejected step.
+## D-R8 ¦ OPEN ¦ 12f
+R: The trajectory store keeps every step's matrices and refuses to drop one when full. Checkpoints (keep some steps, rebuild the rest by running forward again) were round 1's answer and were left out. The store has never been filled by a transient at all.
+A: Small tests. A 10,000-transistor run of 1,000 steps holds several GB (estimate here: 200,000 slots, two planes, 8 bytes), so the refusal will be the normal case once A6 runs.
+L: The dependency was planned and then lost: A6 works on a store nothing fills.
+N: Fill the store first (PLAN step 5, A6), measure bytes a step, then choose square-root checkpointing if a 1k-transistor run exceeds 1 GB.
+## D-R16 ¦ OPEN ¦ 12e
+R: Independent samples are the default because their error bar is standard. Scrambled Sobol cut the variance of B4's cheap level 15 to 53x on six parameters and 24.8x inside 96 dimensions, both on toys; published gains (1.9 to 51x at 31 to 403 variables) ordered the dimensions by sensitivity and did not scramble.
+A: That an error estimate is needed; scrambling with 8 to 16 replicates provides one.
+N: PLAN step 5, B4. Kill as an option if it gives under 3x on 100 mismatch parameters of a real amplifier.

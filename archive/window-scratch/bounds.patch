@@ -1,0 +1,72 @@
+diff --git a/src/analysis/tran.zig b/src/analysis/tran.zig
+index d25d6fd..efdbc47 100644
+--- a/src/analysis/tran.zig
++++ b/src/analysis/tran.zig
+@@ -566,6 +566,7 @@ fn Batch(comptime T: type) type {
+             const site = context.site;
+             const measured = probe.begin(site.io);
+             T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
++            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
+             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
+             self.rate(context);
+             const own = context.integrator != .step_machine;
+@@ -573,7 +574,6 @@ fn Batch(comptime T: type) type {
+             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
+                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
+             }
+-            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
+             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
+         }
+ 
+@@ -590,11 +590,9 @@ fn Batch(comptime T: type) type {
+         /// publishes the updated one, past Newton's last update, its charges and all rates with it
+         /// (DECISIONS TW10); its bounds stay ngspice's, of the point before.
+         fn update(self: *Self, context: Context(T)) void {
+-            for (self.flags[0], self.published, self.outcomes, self.clock.column(.status)) |*moves, published, outcome, status| moves.* = published == .updated and outcome.converged and status == .running;
++            for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
+             integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
+             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, self.interpolated, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
+-            @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
+-            self.rate(context);
+         }
+ 
+         /// For each lane whose attempt ends a converged step and whose
+diff --git a/src/window/pass.zig b/src/window/pass.zig
+index 37bf4b2..1cf8c96 100644
+--- a/src/window/pass.zig
++++ b/src/window/pass.zig
+@@ -107,14 +107,10 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
+     const measured = probe.begin(site.io);
+     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
+     if (converged) {
+-        const point = turn.point;
+-        const past = turn.past;
+-        companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate, past[0].device_charge }, lane.device_history);
+-        companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
+-        const bounds = grade.boundsOf(window, context, turn, .{ point.device_rate, past[0].device_rate });
++        settle(window, context, lane, turn, moved);
++        const bounds = grade.boundsOf(window, context, turn, .{ turn.point.device_rate, turn.past[0].device_rate });
+         outcome.bound = bounds.bound;
+         outcome.promoted = bounds.promoted;
+-        settle(window, context, lane, turn, moved);
+         if (window.watch.sides.len > 0) outcome.event = crossing.locate(window, context, lane, turn);
+     }
+     turn.after, const result = clock.verdict(window.track.lane, window.track.breakpoints, turn.attempt, outcome);
+@@ -144,11 +140,13 @@ fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved:
+         @memcpy(point.updated, point.x);
+         @memcpy(point.carried, point.charge);
+         companion.rate(context.pool, context.width, &.{turn.weights.current}, point.charge, lane.history, point.rate);
+-        return;
++    } else {
++        handOn(context, lane, turn, moved);
++        assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
++        window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
+     }
+-    handOn(context, lane, turn, moved);
+-    assembly.moveCharges(context.circuit, context.layout, &lane.stage, lane.dx);
+-    window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
++    const past = turn.past;
++    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate, past[0].device_charge }, lane.device_history);
+     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
+ }
+ 

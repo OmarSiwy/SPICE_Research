@@ -1,0 +1,86 @@
+--- raw/_b4ld.c.orig	2026-12-19 11:39:36.806383024 -0500
++++ ngspice-src/src/spicelib/devices/bsim4/b4ld.c	2026-12-19 11:39:36.821804321 -0500
+@@ -66,6 +66,8 @@
+ 
+ int BSIM4polyDepletion(double phi, double ngate,double epsgate, double coxe, double Vgs, double *Vgs_eff, double *dVgs_eff_dVg);
+ 
++long oracle_b4_inst[2][2], oracle_b4_bypass[2][2]; /* ORACLE instrumentation: [dc|tran][initpred|other] */
++
+ int
+ BSIM4load(
+ GENmodel *inModel,
+@@ -256,6 +258,7 @@
+ 
+           Check = Check1 = Check2 = 1;
+           ByPass = 0;
++          oracle_b4_inst[(ckt->CKTmode & MODETRAN) ? 1 : 0][(ckt->CKTmode & MODEINITPRED) ? 0 : 1]++; /* ORACLE */
+           pParam = here->pParam;
+ 
+           if ((ckt->CKTmode & MODEINITSMSIG))
+@@ -580,6 +583,7 @@
+ /*** qdef should not be kept fixed even if vgs, vds & vbs has converged
+ ****               qdef = *(ckt->CKTstate0 + here->BSIM4qdef);
+ ***/
++                   oracle_b4_bypass[(ckt->CKTmode & MODETRAN) ? 1 : 0][(ckt->CKTmode & MODEINITPRED) ? 0 : 1]++; /* ORACLE */
+                    cdrain = here->BSIM4cd;
+ 
+                    if ((ckt->CKTmode & (MODETRAN | MODEAC)) ||
+--- raw/_cktload.c.orig	2026-12-19 11:39:36.808282076 -0500
++++ ngspice-src/src/spicelib/analysis/cktload.c	2026-12-19 11:39:36.822634798 -0500
+@@ -28,6 +28,29 @@
+ static int ZeroNoncurRow(SMPmatrix *matrix, CKTnode *nodes, int rownum);
+ 
+ // #define PER_DEVICE_STATS
++
++/* ORACLE instrumentation (round-4 measurement patch, not part of ngspice) */
++#include <time.h>
++#include <stdlib.h>
++static double oracle_devtime[2][400];
++static long oracle_devcalls[2][400];
++static double oracle_clear[2];
++static long oracle_loads[2];
++extern long oracle_b4_inst[2][2], oracle_b4_bypass[2][2];
++static int oracle_reg = 0;
++static double oracle_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9; }
++static void oracle_dump(void)
++{
++    int m, i;
++    for (m = 0; m < 2; m++) {
++        fprintf(stderr, "ORACLE loads mode=%s calls=%ld clear_s=%.6f\n", m ? "tran" : "dc", oracle_loads[m], oracle_clear[m]);
++        for (i = 0; i < DEVmaxnum && i < 400; i++)
++            if (oracle_devcalls[m][i])
++                fprintf(stderr, "ORACLE dev mode=%s name=%s calls=%ld sec=%.6f\n", m ? "tran" : "dc", DEVices[i]->DEVpublic.name, oracle_devcalls[m][i], oracle_devtime[m][i]);
++        fprintf(stderr, "ORACLE bsim4 mode=%s inst_initpred=%ld inst_other=%ld bypass_initpred=%ld bypass_other=%ld\n", m ? "tran" : "dc",
++                oracle_b4_inst[m][0], oracle_b4_inst[m][1], oracle_b4_bypass[m][0], oracle_b4_bypass[m][1]);
++    }
++}
+ int
+ CKTload(CKTcircuit *ckt)
+ {
+@@ -57,12 +80,16 @@
+     ckt->CKTstat->devCounts[DEVmaxnum]++;
+ #endif
+ 
++    int oracle_m = (ckt->CKTmode & MODETRAN) ? 1 : 0; double oracle_t0, oracle_t1;
++    if (!oracle_reg) { oracle_reg = 1; atexit(oracle_dump); }
++    oracle_t0 = oracle_now();
+     startTime = SPfrontEnd->IFseconds();
+     size = SMPmatSize(ckt->CKTmatrix);
+     for (i = 0; i <= size; i++) {
+         ckt->CKTrhs[i] = 0;
+     }
+     SMPclear(ckt->CKTmatrix);
++    oracle_t1 = oracle_now(); oracle_clear[oracle_m] += oracle_t1 - oracle_t0; oracle_loads[oracle_m]++;
+ #ifdef STEPDEBUG
+     noncon = ckt->CKTnoncon;
+ #endif /* STEPDEBUG */
+@@ -72,7 +99,9 @@
+ #ifdef PER_DEVICE_STATS
+             td0 = SPfrontEnd->IFseconds();
+ #endif
++            oracle_t0 = oracle_now();
+             error = DEVices[i]->DEVload (ckt->CKThead[i], ckt);
++            if (i < 400) { oracle_devtime[oracle_m][i] += oracle_now() - oracle_t0; oracle_devcalls[oracle_m][i]++; }
+ #ifdef PER_DEVICE_STATS
+             ckt->CKTstat->devTimes[i] += SPfrontEnd->IFseconds() - td0;
+             ckt->CKTstat->devCounts[i]++;

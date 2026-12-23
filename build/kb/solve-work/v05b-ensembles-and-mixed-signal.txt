@@ -1,0 +1,201 @@
+Verdicts: Monte Carlo, mismatch and tails; mixed-signal and digital blocks
+Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's samples are independent already, so the question here is how few passes are needed.
+@ cA13-mc | Plain Monte Carlo on lanes | TAKEN | built | none
+idx: Every sample is a lane of one batch sharing pattern and ordering; samples that finish leave the batch
+why: The reference: no assumption, unbiased, and the oracle for everything below. Its error falls as one over the root of the count.
+held: Holds; the kernel makes each sample about ten times cheaper and leaves every ratio below unchanged.
+next: None.
+best: sigma to 0.5% with 20,000 lanes (toy)
+ev: measured, toy; built
+src: {A13:2. Monte Carlo}; {br:4.5}
+code: `src/estimate/points.zig`, operating-point lanes
+@ cA13-dc | Mismatch by sensitivities | OPEN | never tested | none
+idx: Output variance is the sum of each parameter's sensitivity times its spread, squared, from one adjoint solve
+why: 51.42 mV against 51.74 from 20,000 samples, for two solves, and it ranks the causes. It misses the mean shift and the skew.
+held: Waits for cA05-sens: production models have no parameter derivatives yet.
+next: As cA05-sens.
+best: 2 solves for 20,000 (toy)
+ev: measured, toy
+src: {A13:1. Sensitivity-based}
+@ r1-A5 | Control variate and shifted sampling from the linear model | TAKEN | pinned only | evaluations
+idx: Sample only the difference between the circuit and its linear model, whose mean and variance are known; reach a tail by shifting the samples to the linear model's failure point
+why: 313 times fewer samples for the mean, 110 for sigma, about 120 for a 3-sigma tail on six parameters. The gain is `1/(1 - rho^2)`: 10 at a correlation of 0.95. It is unbiased whatever the correlation, so a bad model costs only efficiency.
+held: Holds. Absorbed by r2-B4; the shift is built as one weight function.
+next: An amplifier offset and a ring frequency with BSIM4 mismatch. Dead as a default under 5 times on both.
+best: 313x fewer samples for the mean (toy)
+ev: measured, toy
+src: {c1:A5}; {c2:A5}
+code: `src/estimate/combine.zig`
+@ r1-A4 | One nominal factor for every lane | TAKEN | pinned only | factor
+idx: Factor the nominal circuit once and iterate every lane with it; accept by a rate-aware test, or restart a lane that does not settle on its own factor
+why: 5.14 iterations a lane against 3.09, none with a Jacobian or a factor. The plain update test accepts points up to 65 times further from the root under a linear rate, so the contraction must enter the test.
+held: Its gain was a factor-to-solve ratio of about 50 on thick circuits. On thin ones a factor now costs about one solve, so it saves little there and per-lane Newton in lanes of 8 is simpler. A DC sweep's far points leave the nominal factor, which is why it runs only under a pin.
+next: A signal that a batch is an ensemble. Dead if over 10% of lanes fall back.
+best: 5.14 against 3.09 iterations, no refactor (toy)
+ev: measured, toy; built
+src: {c1:A4}; {c2:A4}; {dec:RM8}
+code: `src/operating_point/root.zig` (`Batch.chord`)
+@ r2-B4 | Multilevel Monte Carlo over the iteration index | TAKEN | pinned only | evaluations, factor
+idx: Level 1 is one chord pass minus the linear model; level l is pass l minus pass l-1; most lanes stop after one pass and a few run deep, and the sum has no bias
+why: 580 times fewer passes than plain sampling for the mean and 82 for the second moment, with no refactor; 590 at 400 mismatch parameters on one 120-unknown cascade. It stands 1.68 times above the floor of its own control variate under independent sampling.
+held: The structure holds; the size is from toys at DC. Passes became ten times cheaper for every estimator alike.
+next: Plan step 5: admitted by features, Sobol points, mean-shift sampling, unbiased against plain sampling. Dead as a default if level 2's variance is over a quarter of level 1's.
+best: 580x fewer passes for the mean (toy)
+ev: measured, toys; built, pinned
+src: {c2:B4}; {br:2.5}; {a3:(g) The ensemble}; {fid:1. The fidelity table}; {pl:Step 5}
+code: `src/estimate/multilevel.zig`; example `multilevel_monte_carlo.py`
+@ r2-B4f32 | A cheap level in f32 | OPEN | never tested | ns per evaluation
+idx: Compute the first level, 87% of the lanes, in single precision and add one tiny f64 level that removes its bias
+why: The telescope is unbiased whatever the lower levels compute, as long as each is computed the same way in both its places. No accuracy number is needed.
+held: Proposed for consumer cards. The kernel in f32 at 16 lanes takes 38 ns against 78, so it would now halve the CPU cost of an ensemble too.
+next: The toy ensemble with level 1 in f32: variance of the correction level. Dead over a hundredth of level 1's.
+best: no number
+ev: argued; principle published for coarse meshes
+src: {c2:B4}; {evl:2. Candidates}
+@ r3-X4 | Scrambled Sobol points | TAKEN | planned | evaluations
+idx: Draw lanes from a low-discrepancy set instead of independently, several scrambles giving the error bar
+why: 15 to 53 times less variance on B4's first level at 64 to 1,024 lanes with six parameters; 3 to 5.5 on a 2-sigma indicator. Published: 1.9 to 51 times at 31 to 403 variables with the dimensions ordered by importance.
+held: Holds. In 96 dimensions 24.8 in plain order; putting the gradient first made it worse (13.2), against expectation.
+next: A deck with 100 or more parameters. Dead under 2 at 1,024 lanes.
+best: 15 to 53x less variance (toy)
+ev: measured, toy; published
+src: {x3:X4}; {a3:(g) The ensemble}; {pl:Step 5}
+code: `src/estimate/points.zig`
+@ r3-X5 | Surrogate as control variate | OPEN | hook | evaluations
+idx: Fit a quadratic model to a pilot of 56 to 500 lanes and use it in place of the linear one
+why: 45 to 1,448 times under B4 for the mean, but it pays only below a target error of 96 to 284 uV at a sigma of 51.7 mV; measured at six parameters, its limit of about 30 is argued.
+held: Round 2 named "a better control variate" as the only lever left on an ensemble's floor. Holds.
+next: 30 and 100 parameters on a cascade; a cut-HDMR surrogate (r4-Y2c) for more.
+best: 45 to 1,448x (toy)
+ev: measured, toy
+src: {x3:X5}; {a3:(g) The ensemble}; {c2:D. Lower bounds}
+@ r4-Y2c | Cut-HDMR surrogate | OPEN | hook | evaluations
+idx: Build the surrogate of X5 from sums of functions of one or two parameters
+why: Left as a hook under X5; the same report found reduced bases across mismatch dead (101 of 120 modes above 1e-2).
+held: Holds.
+next: With r3-X5.
+best: no number here
+ev: measured elsewhere
+src: {x4:2. Tensor trains}; {br:2.5}
+@ r2-adj2 | Second-order adjoint control variate | OPEN | never tested | evaluations
+idx: Add the curvature along the few strongest directions to the linear model
+why: Named once as the lever that remains on an ensemble's floor, then not followed: X5's fit took its place.
+held: Needs second derivatives or a few extra solves along chosen directions; no pilot.
+next: On the toy: curvature by finite differences along the gradient and two more directions. Dead under 3 times less variance.
+best: no number
+ev: argued
+src: {c2:D. Lower bounds}
+@ r3-X11 | Predicted start of each lane | OPEN | hook | iterations
+idx: Start a sample's Newton from the linear model's prediction of its whole solution
+why: 2.00 to 1.27 iterations on the four-unknown circuit.
+held: One toy; for B4 the first pass already is this prediction.
+next: Lanes of an operating-point batch on `op_chain_100` with 5% mismatch.
+best: 2.00 to 1.27 iterations (toy)
+ev: measured, toy
+src: {a3:4. Overclaims}; {br:2.5}
+@ li-IS | Adaptive mean-shift importance sampling for tails | TAKEN | planned | evaluations
+idx: Search for the most likely failure point, sample around it and weight the samples back; stratify along the shift
+why: Published on four circuits: 1.2e3 to 6.8e7 times fewer runs at failure rates of 8e-5 to 1.2e-9, against the theoretical plain count; 3.2 times near 1e-3; no convergence near 1e5 variables.
+held: Holds; assumes one dominant failure region.
+next: Plan step 5. An SRAM write failure against 1e6 plain lanes at 4 sigma.
+best: 5,000 to 9,000 runs at 8e-5 to 1.2e-9 (published)
+ev: published, read
+src: {li:1.7 Variance}; {a3:3. Citations}; {pl:Step 5}
+@ li-block | Statistical blockade | OPEN | never tested | evaluations
+idx: Train a classifier to skip samples unlikely to reach the tail and fit the tail's distribution
+why: Published 10 to 100 times on SRAM; biased if the classifier misses tail points; one classifier a metric.
+held: Beaten by li-IS where that works; survives several failure regions better.
+next: Only after li-IS fails on a circuit.
+best: 5,379 runs for 100,000 (published)
+ev: published, read
+src: {li:1.7 Variance}
+@ li-pseudo | Mismatch as low-frequency noise through periodic noise | OPEN | never tested | none
+idx: Treat each parameter's offset as a very slow noise source and read delay, offset or frequency spread from one periodic noise run
+why: Published: 100 to 1,000 times faster than 1,000 samples; its error passes 10% once the 3-sigma current mismatch exceeds 39%.
+held: The core has the periodic noise analysis; what is missing is again the parameter derivative (cA05-sens).
+next: Spread of a ring's frequency against plain lanes, after cA05-sens.
+best: 100 to 1,000x (published)
+ev: published, read; the audit could not re-open it
+src: {li:1.7 Variance}
+@ cA13-pce | Polynomial chaos | OPEN | never tested | evaluations
+idx: Fit the output by orthogonal polynomials of the random parameters from solves at quadrature points
+why: Nine solves gave sigma within one standard error of 20,000 samples for two variables. Terms grow as (d+p choose p): 729 solves for six variables on a tensor grid.
+held: No round took it up; r3-X5 is its regression form with a correction that keeps it unbiased, which is better.
+next: None beyond r3-X5.
+best: 9 solves for 2 variables (toy)
+ev: measured, toy
+src: {A13:3. Polynomial}; {A13:4. Comparison}
+@ cA13-intr | Intrusive chaos and stochastic testing | DISCARDED | closed: argued | none
+idx: Solve one large coupled system for all polynomial coefficients at once
+why: The coupled system is (d+p choose p) times larger, against independent samples.
+held: Holds under the owner's question: it couples what was independent.
+next: None.
+best: hundreds to thousands of times (published, authors' own circuits)
+ev: published
+src: {A13:3. Polynomial}; {A13:7. Complexity}
+@ r3-S2 | Lookahead at the digital boundary | OPEN | hook | steps
+idx: A digital block declares its shortest response delay; all input crossings before the earliest possible reply are located on the dense output and handed over together, so the step is cut only once
+why: Engine runs fall from 3.0 to 5.3 an event to 1 and step cuts from 10-150 a run to 6-8; Newton iterations at most 9% lower.
+held: Holds, with one condition: the compiler's default delay is zero, where it does nothing. **For a window it is more than an optimisation**: a declared delay is a stretch of time in which digital feedback cannot arrive, so steps inside it are safe to iterate together.
+next: `min_response_delay` in the device contract. Dead if runs an event stay over 1.5 on a real flip-flop deck.
+best: 1.8 to 5.5x fewer engine runs (toy)
+ev: measured, toy
+src: {ts:S2. Lookahead}; {ts:4.3 Prototype}; {a3:4. Overclaims}
+@ r3-S3 | Charge-exact ramps | OPEN | hook | steps
+idx: Give each stage the source value that makes its share of a ramp's charge exact, so only the first corner of a cluster of ramps must be a step
+why: Half the steps when 50 or more ramps overlap; loses or ties below that, because the error estimate cannot see corners inside a step.
+held: Holds.
+next: An estimate that knows the corners. Dead if it still loses at 17 pins.
+best: 1,215 to 611 steps at 10,000 gates (toy)
+ev: measured, toy
+src: {ts:S3. Charge-exact}; {ts:4.3 Prototype}
+@ r4-D7 | Counters that declare their next edge in clock edges | OPEN | never tested | none
+idx: A divider by N tells the solver to wake it at the N-th edge, not at every edge
+why: On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.
+held: Holds; it is part of r3-S2's contract and what r4-D5 uses.
+next: With r3-S2.
+best: 6x fewer wake-ups (counted, not run)
+ev: argued from counts
+src: {dy:5. Candidates}; {dy:3.3 Results}
+@ dec-P9 | Digital blocks as devices with committed bits | TAKEN | built | none
+idx: A flip-flop is a device whose bits change only in the commit of an accepted step; its output drives a pin through a conductance and a capacitance
+why: One contract for analog and digital means no second simulator to synchronise.
+held: Holds. Missing: a block cannot schedule a delayed edge, and a periodic analysis refuses any circuit with committed bits.
+next: Carry the bits through the period map: a clock divider under `pss` is the open known-gap test.
+best: a ripple counter counts on located crossings (test)
+ev: built and tested
+src: {dec:P9}; {tst:|TESTING, known gaps}
+code: `src/device/models/toggle.zig`, `nand.zig`
+@ br-engine | Keep a digital engine alive between steps | OPEN | hook | none
+idx: Do not rebuild a Verilog block's event engine from a snapshot at every active step
+why: In ESpice the rebuild costs 1.30 times the engine's own run after patches, 3.93 before.
+held: Holds; no Verilog block runs in the core yet.
+next: When one does.
+best: 1.30x of the engine's run time to save (ESpice)
+ev: measured in ESpice
+src: {br:4.7}; {ts:4.1 What was read}; {c1:A9}
+@ r3-RNM | Real-number and functional-form blocks | OPEN | hook | steps
+idx: Blocks whose signals are ramps, exponentials or sinusoids between events, advanced algebraically and joined to the circuit at their pins
+why: The contract can host them with three additions: a waveform descriptor with exact integrals, sampling at a located event, and the response delay of r3-S2. Vendors claim 100 to 10,000 times and publish no matched-accuracy measurement.
+held: Holds; a modelling choice of the user's.
+next: After r3-S2.
+best: about 110x on a boost converter (vendor claim)
+ev: vendor claims
+src: {ts:4.2 Can the device}; {li:1.8 Piecewise}
+@ r3-gpulogic | Gate-level logic on a card inside the analog loop | DISCARDED | closed: argued | none
+idx: Evaluate the digital netlist on a card at each clock
+why: Published gains come from batching many cycles with registers known in advance; here every clock depends on the analog state. On a CPU 64 lanes of logic fit one word, so a sweep's digital side is nearly free.
+held: Holds under 100,000 gates.
+next: One levelised pass of 100,000 gates at 1 and 8,192 lanes.
+best: 28 to 1,198x for batched cycles (published)
+ev: argued; published figures corrected by the audit
+src: {ts:6. GPU}; {a3:3. Citations}
+@ r3-S5pins | Cost model of the boundary | TAKEN | built | steps
+idx: The cost of mixed-signal follows pins and the spread of edges, not gates; locating events is 2% of attempts, restarting after them is the rest
+why: From counts at 10 to 10,000 gates: the incumbent takes 6.9 to 12 steps a landing, the step machine 1.9 to 5.9.
+held: Holds; synthetic generator.
+next: Used by the planner's digital share.
+best: 2.0 to 3.7x fewer steps with B5 (toy)
+ev: measured, toy
+src: {ts:4.4 Cost model}; {ts:4.3 Prototype}
+code: `src/run/features.zig` (`digital_share`)

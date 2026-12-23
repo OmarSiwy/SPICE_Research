@@ -1,0 +1,2 @@
+cd /home/claude/work/window-scratch
+for c in digital_pll logic_10k sram_10k; do for r in 1 2 3; do for b in none budget; do ./probe/zig-out/release/bin/vs-driver decks/$c.txt /tmp/prof.$b.out workers=1 repeats=1 window=1 bypass=$b; echo "$c $b $(grep -E '^run_ns' /tmp/prof.$b.out) $(grep -E '^region (evaluate|assemble|factor|solve|step_control|converge)' /tmp/prof.$b.out | awk '{printf "%s %s %d %.1f | ", $2,$3,$4,$5/1e6}')"; done; done; done

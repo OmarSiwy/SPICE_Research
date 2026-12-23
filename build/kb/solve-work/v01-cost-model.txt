@@ -1,0 +1,118 @@
+Verdicts: the cost model, and the levers that act on the loop as a whole
+Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 to 87 ns an evaluation in vector lanes, a 0.9 us barrier at 16 workers, a thin factor and solve of 0.6 us (54 unknowns) to 6 us (1,094), and 16 or more cores.
+@ r2-LB | Lower bounds by class | TAKEN | built | none
+idx: State for each problem class the least work, bytes and dependent steps, then judge a method by its distance from it
+what: The bounds: post-layout work is nnz(A) a Newton iteration; time is `steps x iterations` dependent solves; an ensemble's mean costs one pass a sample with a given control variate; an event already bracketed by an accepted step costs no solve.
+why: It turned "is this good" into a number: the incumbent stood 232 to 455 times above nnz(A) on a synthetic mesh, B4 stood 1.68 times above its own floor, plain Monte Carlo 977. The time bound is the one that decides now: depth can be bought only with extra arithmetic.
+held: The bounds stand. The conclusion "that purchase is nearly free on a datacenter card and nowhere else" was priced at 900 ns an evaluation on one core. At 76 ns and 16 to 64 cores the purchase is cheap on a CPU too for circuits under a few thousand transistors.
+lesson: A bound of the form `steps x iterations` was written down in round 2 and nobody asked how to break it for nonlinear circuits until the owner did in round 5.
+next: The window study; see r5w-W.
+best: 1.68x above the floor (B4, prototype); 232 to 455 x nnz(A) (synthetic matrices)
+ev: argued bounds, distances measured on prototypes
+src: {c2:D. Lower bounds}; {c2:B4}
+@ r5-floor2 | Two iterates a step: the floor of the acceptance rule | TAKEN | built | iterations
+idx: ngspice accepts a point only after a second iterate confirms it, so a run cannot take fewer than two dependent iterations a step
+why: The quiet cases take 2.06 to 2.55 iterations a step, so any method that only improves Newton's rate can save 3 to 21% there. On the busy set the count is 2.4 to 2.8 (1,185 iterations over 422 attempts on `logic_1k`), so the ceiling is 1.2x to 1.4x. This is why chord, Broyden, Anderson, inexact Newton and nonlinearly preconditioned Newton (ASPIN, RASPEN) were all closed without a run.
+held: Holds at any evaluation cost: it is a count. Only three things pass under it: a rule that accepts one iterate, a second iterate that overlaps the next step (pipelining), and many steps iterated together (a window).
+next: Count iterations a step on every busy case with the core as it stands. A case above 3.5 would reopen the rate-improving methods.
+best: 589 of 462 possible (`tran_chain_100`, measured)
+ev: measured counts, argued bound
+src: {tl:1. Candidates}; {vs:8.}
+@ r5s-S5 | Skip the fixed costs around small operating points | TAKEN | building | set-up
+idx: Do not rewrite every current after limiting when nothing moved, do not commit device state, and build the pattern on 45 outputs a transistor instead of 142
+why: `op_chain_100` is a 2 ms run: evaluation 1.42, symbolic 0.60, the rest 0.38. The shift after limiting was 17% of samples although limiting almost never moves a point. The symbolic step was sorting and mapping 142 entries a transistor, not ordering (about 20 of 4,613 samples).
+held: Stronger now. With evaluation at a tenth of its old cost the fixed part is most of what is left, and `op_chain_100` is the one case under 3x in the low estimate.
+lesson: `small` first credited ordering with this time; the sampler and the check both corrected it. Attribute by samples before choosing a lever.
+next: Kill line: symbolic over 0.2 ms on `op_chain_100`. Branch `start` measured the case at 1.03 ms against ngspice's 2.15 on one worker.
+best: 2.40 to about 0.58 ms (estimate); 2.13 to 1.03 ms (measured in core, branch `start`)
+ev: prototype, plus core measurements on branch `start`
+src: {sm:S5}; {ck:1. Corrections}
+code: PLAN step 2 "Set-up"; `src/kernel/library.zig` (`shift`), `src/technique/charge_flux_mna.zig`
+@ r5s-S6 | Lockstep team | DISCARDED | closed: measured | none
+idx: Every worker evaluates its share, meets once, then assembles and solves the same small system on its own copy, so nothing is broadcast and an iteration has one meeting instead of two
+why: On real cores it gained 7% over fork and join at 8 workers on an EPYC and lost a third at 16 on an Intel host. The check then showed that `tran_chain_100` with replay and the kernel takes 1.72 ms on one core, so no team is needed there.
+held: Holds. The stand-in device cost 740 ns, nine times the new kernel, which flattered every team shape: at 76 ns the work to share is nine times smaller.
+lesson: A synchronisation idea must be timed with the evaluation cost it will meet in the core.
+next: A circuit of 300 to 1,000 busy transistors, where an iteration is 25 to 90 us: re-time with the kernel. Dead unless one meeting beats two by 15%.
+best: 1.07x at 8 workers (real cores, stand-in device)
+ev: measured on rented cores
+src: {sm:S6}; {mod:Kill lines}; {ck:7. Interactions}
+@ r5s-D1 | Straight-line code generated for one circuit | DISCARDED | closed: measured | solve
+idx: Compile the factor and solve of this circuit's pattern into branch-free machine code
+why: At 50 unknowns it takes 0.15 us against a flat tape's 0.52, saving 0.2 ms of the run for 0.4 s of compiling. At 1,092 unknowns the code is 286 kB, outgrows the instruction cache and is no faster than the lane tape (5.90 against 5.96 us).
+held: Holds for one short run. It fails only by its fixed cost, so it is a question of run length: 0.37 us an iteration repays 0.4 s after about 1.1 million iterations, and a copy-and-patch compiler, reported about 100 times faster than LLVM, after about 10,000. A long oscillator run or a large ensemble of a small circuit passes that.
+next: Copy-and-patch on a 50-unknown circuit with 100,000 iterations. Kill line: under 10% of the run saved with the kernel and replay in place.
+best: 0.15 against 0.52 us at 50 unknowns (prototype)
+ev: prototype
+src: {sm:5. Compiling}
+@ r5s-D2 | SIMD across transistors in small transients | OPEN: re-judge | closed: measured | ns per evaluation
+idx: Evaluate 4 or 8 transistors of one circuit per vector call
+why: Closed because the transistors left awake after replay sit in different regions, and VerA's batches rerun when points disagree: widths 4 and 8 were no faster than 1.
+held: Does not hold. The straight-line kernel has no branches, so mixed regions cost nothing, and the check measured pending lists filling 78 to 90% of eight lanes: 95 to 112 ns an evaluation with gather and scatter against 740. It is taken as plan item 1A with 1C.
+lesson: "SIMD does not pay here" was a fact about one code generator, not about the circuit.
+next: Nothing to reopen; the kill line is plan item 1A's.
+best: 95 ns against 740 (measured, device stage)
+ev: prototype, superseded by a later prototype
+src: {sm:3. Candidates}; {ck:7. Interactions}
+code: PLAN 1A
+@ r5s-D3 | Eight-wide groups that mix regions of VerA's code | DISCARDED | closed: measured | ns per evaluation
+idx: Fill a vector with transistors of any region and rerun the ones that disagree with the first
+why: 16.5 ms against 13.2 with the odd ones run alone.
+held: Moot: the kernel has no region to agree on.
+next: None; it returns only for a model that cannot be if-converted.
+best: 16.5 against 13.2 ms (prototype)
+ev: prototype
+src: {sm:3. Candidates}
+@ r5s-D8 | Colouring stamps so that threads can write the matrix directly | DISCARDED | closed: argued | assembly
+idx: Colour the graph of transistors that share an entry and stamp one colour at a time in parallel
+why: Assembly is 0.24 us an iteration at 100 transistors once outputs are rooted. Pull assembly already gives a fixed order without atomics.
+held: Holds: the time it could save is below one barrier.
+next: Only if pull assembly shows over 10% of an iteration at 10,000 transistors and 16 workers.
+best: 0.24 us an iteration to attack (prototype)
+ev: argued from a measured cost
+src: {sm:3. Candidates}; {c1:A13}
+@ r5s-D9 | Asynchronous Newton | DISCARDED | closed: argued | none
+idx: Workers update shared voltages without waiting for each other, as stochastic gradient codes do
+why: The answer would depend on timing, which breaks the rule that one worker equals many.
+held: The rule holds, so the discard does. The speed was never estimated.
+next: A deterministic relative exists: Jacobi over blocks with a fixed schedule (see cA11-WR). That one is worth a count; this one is not.
+best: no number
+ev: argued
+src: {sm:3. Candidates}
+@ r5s-D10 | Topology cache on disk | DISCARDED | closed: argued | set-up
+idx: Keep the ordering and pattern of a netlist between runs
+why: It would save about 0.1 ms after S5, less the cost of reading the file.
+held: Holds for the 13 cases. It was priced on 54 unknowns. A post-layout design with a dissection ordering spends seconds there, and corner runs repeat it.
+next: Time the symbolic step of a 100,000-unknown design. Worth building if it exceeds 5% of a run that is repeated.
+best: 0.1 ms (estimate)
+ev: argued
+src: {sm:3. Candidates}
+@ r5s-D11 | Warm process | DISCARDED | closed: measured | set-up
+idx: Keep one process alive so that page faults and allocations are paid once
+why: A first run costs about 0.35 ms more than a repeat. The comparison starts a process a run, so it cannot count.
+held: Holds for the comparison. For a user who runs corners in a session it is a real 0.35 ms, and the arena kept between batches (PLAN step 2) captures it.
+next: Taken through the arena; nothing else to do.
+best: 0.35 ms (prototype)
+ev: prototype
+src: {sm:3. Candidates}
+code: PLAN step 2 "Memory"
+@ cx-batch | The batch dimension test | TAKEN | built | none
+idx: Before choosing hardware, name the dimension along which the same arithmetic repeats: devices, time samples, frequencies, parameter sets, circuit copies
+why: It ranks analyses for a card: ensembles and frequency sweeps, then harmonic balance, then explicit grid methods; one transient last, because "time is sequential".
+held: The test holds; the last line of the ranking is what the window study questions. A window makes time steps a batch dimension of the nonlinear transient.
+lesson: The file states "Newton iterations cannot be parallelised" and "a GPU accelerates the inside of a step, not the sequence" as facts. They are true of one formulation of the loop.
+next: Re-rank after r5/window reports.
+best: no number
+ev: argued
+src: {cx:2.1 Principles}; {cx:2.4 Ranking}
+code: `src/sched/` forms the batches
+@ fid-W | The work list of the fidelity audit (W0 to W14) | TAKEN | building | none
+idx: Fifteen items that turn what `main` had built into what the research chose, each with an oracle
+why: Superseded item by item by round 5: W0 parity landed; W1 became plan 1B; W3 and W5 plan step 4; W7 the memo; W11 plan 1A; W12 plan step 5; W2, W9 and W10 plan step 2.
+held: Its 16-core figures assumed 14x evaluation scaling and 900 ns an evaluation; use the check's table instead.
+lesson: The audit found that items had been simplified while being ported (one stage of a two-stage factor kernel, a partitioner weaker than the one measured) and nobody had noticed for a round.
+next: None: follow the plan.
+best: 12 of 13 cases at 3x (estimate, superseded)
+ev: model
+src: {fid:3. Ordered work list}; {ck:8. Combined}
+code: PLAN steps 0 to 5

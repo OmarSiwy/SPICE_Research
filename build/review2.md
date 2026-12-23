@@ -1,0 +1,23 @@
+# Task brief: the second `review` (the whole codebase against the owner's standards, after phases 1 to 7)
+
+Read /home/claude/work/build/SHARED.md first and follow it exactly; read every one of the owner's skill files it lists, and ESpice's AGENTS.md "The method", before you review a line; your findings must cite the rule they rest on. Then read /home/claude/work/build/review.md: it was the brief of the first review, and everything in it applies again, with these changes.
+
+The owner's bar, verbatim: "make sure they all implement it according to the standards I want, it should be the cleanest code and most performant." Since the first review (commit e1cbad7, whose findings are `docs/REVIEW.md`), twelve builders added about 44,000 lines across 262 files: production models through VerA and a precompiled model library, the continuation ladder, the transient and B5, the small-signal analyses and A6, nested dissection, supernodes, solve forms and the factor cache, circuit classes and N2, PSS, harmonic balance, PAC and PNOISE, digital primitives, the research's performance fixes, the GPU oracle and calibration, bypass, the wave-order start and B4 on a shared factor. You work directly in /home/claude/work/circuit-core on branch `main`; no other builder is active.
+
+Out of bounds: `src/output/`, `models/`, the other files `tools/check_style.py` lists as copied, and the generated VerA code. `src/device/vera_map.zig` and `src/vera/` are in scope (the mapping is the owner's temporary file: review it for cost and clarity, never change the device interface). Owner rules that bind: the device interface does not change; owner rule O-TI; tests print nothing when they pass.
+
+## What to do
+
+1. **Review everything that changed since e1cbad7** (`git diff --stat e1cbad7 HEAD`), file by file, against the checklist of review.md section 2, and with three extra questions this time, because many builders worked in parallel:
+   - Duplication across builders: two ways of doing the same thing (two GMRES, two gap mechanisms, two pool entry points, parallel copies of a helper, a second accessor for the lane layout). Keep the better one, port its callers, delete the other.
+   - Seams without a second case today, and options, pins or rows nothing uses (a knob for measurement only does not stay).
+   - Files and folders against the layout of `docs/ARCHITECTURE.md`: does the architecture document still describe the code? Fix whichever is wrong.
+   Record findings in `docs/REVIEW.md` as a new section "Second review" in the same table form (file and line, rule, severity, fix, status), fix every must-fix and as many should-fix as you can in small commits that keep every gate green.
+2. **Measure, do not assert**: run `python3 -m ziglang build bench -Dprobe` before and after (alternate old and new builds back to back for any speed claim; the machine has 2 vCPUs that appear to share one core, so report medians, spread and load). Any change on a hot path needs the bench or the assembly probe to show it is no slower.
+3. **The build loop**: report the cost of `zig build test` after a unique edit to a core file, cold and warm, and of `zig build check --watch -fincremental`; if anything regressed since the research's 40 s, find why.
+4. **docs**: `docs/DECISIONS.md` holds every decision; `docs/REQUESTS.md` has every request answered or open with its owner; `docs/TESTING.md`'s known-gap table matches `tests/known_gaps.zig`; `docs/PROVENANCE.md` covers every port; `AGENTS.md`'s gates are the ones that exist.
+5. **The final report**: rewrite `docs/REPORT.md` for the owner as it now stands: the done criteria with the command for each; what is real (by analysis, solver, device class, hardware path); what is stubbed (the known gaps by name); what could not be verified; what the GPU work showed and what remains for a card path; the bench on this machine for every case with its weakest region; the decisions that most need the owner's review (one line each: what was decided, the alternative); the requests left open, grouped by who could close them (this core, VerA, the owner); and how to add an analysis, a technique, a device model and a bench case.
+
+## Gates at hand-back
+
+By exit code, from the working tree and from a fresh clone: `python3 -m ziglang build`, `build test` (also `-Dprobe=true` and `-Doptimize=ReleaseFast`), `build test-slow`, `build bench -Dprobe`, `build test-release -Drelease`, and `python3 tools/check_style.py src tests bench tools build build.zig`. No test prints on a passing run. Hand back at most 400 words: the count of findings by severity and how many are fixed, the before and after bench and build-loop numbers, and anything you could not bring to the bar and why.

@@ -1,0 +1,4 @@
+#!/bin/bash
+A=/home/claude/work/r5/audit-linear; H=$A/bin/hp-native/bin/hotpath-linear
+for c in ac_amp_100 amp_1k; do for i in 1 2 3; do $H kernels $A/cases/$c.txt factor_columns/complex/L64/W8 factor_columns/complex/L1001/W8 factor_columns/complex/L64/W4 solve_columns/complex/L64/W8 solve_columns/complex/L1001/W8 solve_transposed/complex/L64/W8 solve_transposed/complex/L1001/W8 2>&1 | grep ^kernel | sed "s/^/$c /"; done; done
+for c in "ac_amp_100 101" "amp_1k 1001"; do set -- $c; for a in noise sp ac; do for p in 12 200; do for i in 1 2 3; do $H case $A/cases/$1.txt $a source=1 source2=0 output=$2 points=$p start=1e6 stop=1e11 2>&1 | awk -F'\t' -v c=$1 -v a=$a -v p=$p '/^run/{n=$9;f=$21} /^region/{r[$2]=$5} END{printf "layout %s %s points %d faults %d us/point factor %.2f solve %.2f assemble %.2f output %.2f\n",c,a,n,f,r["factor"]/n/1e3,r["solve"]/n/1e3,r["assemble"]/n/1e3,r["output"]/n/1e3}'; done; done; done; done

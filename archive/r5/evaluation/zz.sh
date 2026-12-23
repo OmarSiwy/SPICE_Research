@@ -1,0 +1,1 @@
+flock /home/claude/work/build/heavy.lock bash -c 'time python3 -m ziglang build-exe -OReleaseFast -j1 benchz.zig -femit-bin=out/benchz' 2>&1; flock /home/claude/work/build/heavy.lock taskset -c 1 ./out/benchz

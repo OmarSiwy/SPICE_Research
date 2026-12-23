@@ -1,0 +1,18 @@
+# Task brief: the `perf` builder (the bottleneck research's remaining fixes)
+
+Read /home/claude/work/build/SHARED.md first and follow it exactly (including the "Worktrees" section); read the owner's skill files it lists, above all `dod/data-oriented-design`, `dod/simd-loops`, `dod/branchless`, `dod/zig` and `hardware/spice-engine`; then in the repository read `research/bottlenecks/REPORT.md` in full (it is your specification: sections 1 and 2 above all), `docs/ARCHITECTURE.md`, `docs/BENCH.md`, `docs/DECISIONS.md` (the K-, ML- and T-series), and the code each item names.
+
+The owner asked for the bottlenecks found on the bench to be researched; the research found them, and its measured fixes 1, 2, 6 and 12 are on `main`. You apply the rest that belong to this core. Each change must keep the class the report states (exact or rounding), every gate green, and must be shown by the bench: run the cases it targets before and after, alternating old and new builds back to back (the report's method), with the median and spread of at least three runs and the load at the time. A change the bench does not show as a gain is reverted, not kept.
+
+## The items (report section 2)
+
+1. **Item 3: lane batches keep SIMD after a re-pivot** (`src/solver/linear/sparse_lu/root.zig`: `factor`, `freshFactor`, `solveWith`). Today every lane of the op sweeps fails its replay at iterate 2, takes a fresh allocating pivoted factor, and replays alone at width 1 from then on, while the shared planes still replay all lanes. When lanes fall back onto one common new sequence, re-key the planes to it; skip own-factor lanes in the planes' replay and solve; no allocation per fallback. Exact only if each lane's sequence stays its own fresh choice (decision K10): prove it with the existing bitwise tests and a new one on a batch that re-pivots. Expected (argued): factor ÷5–10 on `prelayout_sweep`, `dc_sweep`, `ensemble_op`.
+2. **Item 4: assembly by existence** (`src/technique/charge_flux_mna.zig`: `assembleTransient`, `assemble`, the pull maps). The iteration pull covers device-touched slots only (the linear plane is assembled once per step size, `J = J_step + 0` then device slots, keeping signed zeros), and the transient's nine passes fuse into one slot pass and one row pass. Expected (argued): assemble −50 to −70% on the thin post-layout transient, −14 to −19% wall.
+3. **Item 5: the pool wakes a worker only for work worth it** (`src/exec/run.zig` `mapAt`, `src/exec/pool.zig`). Waking an idle core costs 20–24 µs here, and 2-worker lane sweeps run at 0.54× of one worker (`tran_prelayout_sweep`: 301 against 560 ms). Chunk every map by cost (as item 1 did for the model library), with a measured threshold from the machine file, or spin briefly before sleeping; choose by measurement and keep the deterministic chunking and fixed-order joins (1 worker against N, same bytes).
+4. **Item 11: cheaper pattern and pull-map build** (`charge_flux_mna.zig` `matrix`, `pullOf`): about 1,300 instructions per slot on the 10k ring, 67% of `symbolic` there. Expected (argued): −20 to −30% of `symbolic`.
+
+Items 8 and 10 are requests to VerA (record them in `docs/REQUESTS.md` if they are not already); item 9 (bypass) is a registered item for a later phase. Leave them.
+
+## Hand-back
+
+Update `docs/BENCH.md` with the before and after tables and `research/bottlenecks/REPORT.md` section 2's "Prototype" column with each item's commit. Merge `main` before you hand back and rerun every gate. Hand back at most 300 words: each item's measured gain (or why it was reverted), its class, and the commands that pass.

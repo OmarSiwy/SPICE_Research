@@ -1,0 +1,2 @@
+# Audit scope `linear`
+Everything under `src/solver/linear/` (sparse LU: tiles, front, replay, pivot, element, schedule, symbolic, minimum degree, transversal, nested dissection, solve forms; dense LU; dense eigen; GMRES; torn Krylov; the factor cache), `src/small_signal/`, and the analyses built on them (ac, noise, sens, tf, sp, pz), `src/periodic/` and shooting's linear algebra. Follow `/home/claude/work/r5/AUDIT-BRIEF.md`; output in `/home/claude/work/r5/audit-linear/`. For allocation, cover the lifetimes inside this scope; `audit-loops` covers the whole-program view.

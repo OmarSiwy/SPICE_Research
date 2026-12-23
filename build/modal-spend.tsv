@@ -1,0 +1,31 @@
+when_utc	batch	container	seconds	usd	what	result
+2026-12-22 17:27	lead	16 cores	30	0.03	launcher test	clones and builds in a minute
+2026-12-22 17:50	kernel	16 cores 32 GB	530	0.46	hotpath and lane test of vera 994ca8f	lane passes, fault counts fail
+2026-12-22 17:47	matrix	32 cores 48 GB and 4 cores 16 GB	120	0.20	times of the held solve	setup failed, no data
+2026-12-22 17:52	steps	8 cores 16 GB	720	0.31	ngspice and transistor from source into volume cc-steps	tools ready
+2026-12-22 17:54	steps	16 cores 64 GB	20	0.02	fine files of 14 cases	copy lacked bench folder, failed
+2026-12-22 17:54	card	8 cores	410	0.18	build of the straight-line BSIM4 as PTX	built from public sources
+2026-12-22 17:55	card	H100	12	0.02	run 1: straight-line BSIM4	0.555 ns an instance at 160k
+2026-12-22 17:55	card	A100-80GB	12	0.01	run 1: straight-line BSIM4	0.912 ns an instance at 160k
+2026-12-22 17:43	base	16 cores, 32 GB	600	0.52	mesh-limit red/green, first try	void: test runner breaks there
+2026-12-22 17:45	base	16 cores, 64 GB	2500	2.72	mesh-limit counts, 32 cases twice	meshes take ngspice's counts
+2026-12-22 17:52	base	16 cores, 32 GB, vm	900	0.78	mesh-limit red/green, hotpath	red then green; faults differ
+2026-12-22 18:10	kernel	16 cores 32 GB	1900	1.65	hotpath of vera and main side by side	main fails more: container, not code
+2026-12-22 17:33	evaluations	2 x 8 cores	2300	1.00	wake lists, packing, lossy lines, tangents	two machines agree within 6%
+2026-12-22 17:36	evaluations	32 cores	1000	1.50	tail and ring statistics, 16.8M plain runs	all estimators judged against a truth
+2026-12-22 18:04	testbed	8 cores 16 GB	570	0.25	VerA 591672b0, shapes and kernels (one failed run before it)	generated; kernels in volume cc-testbed
+2026-12-22 18:02	testbed	16 cores 32 GB	60	0.05	core with probes, regions	did not build, run again
+2026-12-22 18:06	card	4 cores	60	0.02	compile run 2	compiled
+2026-12-22 18:06	card	8 cores	330	0.15	testbed in a container	failed: wrong VerA repository in public.sh
+2026-12-22 18:16	card	8 cores 16 GB	405	0.18	testbed in a container	killed: workspace spend limit reached
+2026-12-22 18:14	steps	16 cores 64 GB	1080	1.18	fine tables of 14 large cases into volume cc-steps	all made, equal ours
+2026-12-22 18:10	base	2 x 16 cores, 64 GB, vm	840	1.45	mesh-limit on the merge, with and without the fix	the fix closes the gap
+2026-12-22 17:57	iterations	16 cores 32 GB	900	0.78	setup for ci-relax-timed	killed at the limit, nothing kept
+2026-12-22 18:15	matrix	32 cores 48 GB	1400	2.30	the held solve on 1 to 32 cores	logic_10k linear 0.157 s
+2026-12-22 18:16	testbed	16 cores 32 GB, vm	420	0.36	core with probes: time by region at 1 and 16 cores	killed at the limit, nothing kept
+2026-12-22 18:25	matrix	4 cores 16 GB	1830	0.50	ngspice whole with KLU and Sparse 1.3	logic_10k 7.2 s with KLU
+2026-12-22 17:49	window	2 x 32 vCPU 48 GB, vm	60	0.1	kill line, first try	zig-pkg missing in clone, failed
+2026-12-22 17:51	window	8 cores 16 GB	560	0.24	red check of the published point	void: test runner hangs there
+2026-12-22 17:59	window	32 vCPU 48 GB, vm	120	0.19	kill line, second try	stopped by me: main's kernels came
+2026-12-22 18:13	window	32 vCPU 48 GB, vm (EPYC 9655)	300	0.49	kill line on 24115f0	killed at the limit, no rows
+2026-12-22 18:13	window	8 cores 16 GB, vm	300	0.13	red check, second try	killed at the limit, no rows

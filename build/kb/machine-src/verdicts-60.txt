@@ -1,0 +1,175 @@
+## ES15-Outer ¦ OPEN: re-judge ¦ 12b
+R: Two independent circuits on two cores need no barrier, no shared line and no waiting inside a step. ESpice's own numbers say eight cores return two to three times more that way. HSPICE's manual draws the same line. The core's scheduler has only the two modes of D-S4.
+A: Old engines, separate processes, a laptop with two kinds of core.
+L: This is independence that needs no new mathematics. It was researched for sweeps and never carried into the plan for transients.
+N: 16 transients of 300 transistors on 16 cores: one team of one core each against a pool of 16 in turn. Expect over 10x; kill the special rule if D-S4's existing mode already gives it.
+## ES15-Job ¦ OPEN ¦ 12b
+R: Outer scaling falls with circuit size (17.0 to 11.1x from 855 to 8,505 unknowns) as runs fight for cache and memory. A planner that assumes J cores give J is wrong by 1.5x.
+N: One calibration row a size class. Do it with the thread rows of D-P6.
+## ES15-Lane ¦ TAKEN ¦ 12b
+R: A lane's bytes must be a function of the circuit, its own values and the backend. Every rule removes one way a neighbour can leak in; the core tests it by running each lane alone.
+L: ESpice listed seven leaks, all from sharing one pivot order and retrying as a group. K2's choice of per-lane pivots came from that list.
+N: The lane factor (SO6) relaxes it knowingly for lone transients.
+## ES15-Gen ¦ OPEN ¦ 12b
+R: Inside the plan a generation can be printed, cancelled and mixed with other work; outside it is a loop nobody can schedule. The brief advises keeping the optimiser outside for everything beyond the deck's own cards. The core has no netlist cards, so nothing asks for it.
+N: Only if the owner wants sizing in the core. The estimator's request loop (R9) already has the right shape.
+## ES15-Ksec ¦ OPEN ¦ 12b
+R: Bisection waits for each answer. K points at once cut the interval by K + 1 a round: more runs, fewer rounds, and the runs are independent. Good only when cores are idle.
+N: A few lines over the sweep analysis, for set-up and hold searches. Kill if no user asks for them.
+## ES15-Tan ¦ OPEN ¦ 12e
+R: Derivatives along the run cost one extra solve per parameter and step on a factor that exists, in place of a whole second run per parameter. Exact on the same time grid, so no difference noise. Not built because models declare no parameter derivatives.
+A: ESpice's timings with 1 us evaluations, where avoided runs were dear.
+L: One missing hook (parameter derivatives) blocks tangents, device sensitivities, control variates and ordered Sobol. It is on the plan as a detail of "noise and sensitivity".
+N: After D-SS10. With shared-factor solves (D-K16s) many parameters ride on one factor.
+## ES15-Cancel ¦ OPEN ¦ 12b
+R: A synchronous batch ends with its slowest lane. The scheduler has no way to stop a run whose measure is already known. ESpice has the first half (`early_stop`, `abort_after`) and names the second as missing.
+N: Needs measures inside the run, which the core lacks. Low until sweeps with measures exist.
+## ES15-Split ¦ OPEN ¦ 12b
+R: While the card runs its share, the host's cores are idle. The model predicts 6.4 s where either side alone takes 9.45 or 14.6. Two results of one sweep would then come from two backends.
+A: That host and card differ in bits. Our hand-written kernels are bitwise equal on four cards, so the objection may not hold here.
+N: After the card path exists. Kill under 1.25x over the better side.
+## ES-C3 ¦ OPEN ¦ 12f
+W: With no nonlinear device, the first solve of a step is exact. The second iteration assembles and solves the same system again only because ngspice's rule never accepts a first iteration.
+R: ESpice proved the matrix bitwise unchanged at the second iteration on every step of three decks (over a million steps), and argued 1.37x if only the solve is skipped, 2x if the evaluation goes too. RSpice does it. In the core a device-free transient keeps its factor (K15) but still runs both iterations.
+A: That linear circuits matter. The 13 cases and the busy set have none, so nobody would notice. Extracted grids and package models are linear.
+L: Read from ESpice's list as part of "one-solve linear tier, unsound", which was a different item; round 3's audit already corrected that confusion once.
+N: Publish the first solve when the circuit has no device batch; check the bytes against today's run. Exact, small. Kill if bytes differ.
+## ES-C2 ¦ DISCARDED ¦ 12f
+R: The last factor of a step is computed only to say "converged". A census over 15 decks found that the previous factor gives the same verdict with no wrong accept at half the tolerance, saving 25 to 50% of factors. Built, the corpus was clean only with a bound a millionth of the Newton tolerance, because a tiny error at the operating point is amplified by C/h at the first step. A bound of our own breaks the owner's rule, so it was deleted.
+A: Factors that take 30 to 86% of a run (thick circuits).
+L: A census of verdicts was not evidence about results. The failing quantity was the published point, not the yes or no.
+N: First-order replay with a held factor meets the same amplification. Its tests must include the first step after the operating point.
+## ES-C4 ¦ DISCARDED ¦ 12f
+R: BSIM4's instance row changes every step through eleven latched fields, so a compare of bytes fails 65 to 97% of the time while the voltages moved in only 3 to 11%. The latches feed charges only, so they can leave a key for currents and slopes.
+A: An evaluation much dearer than its key.
+L: The first iterate of a step is 25 to 50% of evaluations and was excluded by a rule for one old model. Ask which devices need a restriction, not which one might.
+N: Replay takes this over: key on voltages, take charges from the straight-line kernel, include the first iterate.
+## ES-C8 ¦ OPEN: re-judge ¦ 12d
+R: At an operating point's strange voltages the pivots leave the diagonal the order was made for, and fill triples. Ordering again for the pivots really used took one thick deck from 42.2 to 30.3 s and changed nothing on three others.
+A: A ladder of many iterations from zero volts. The wave and torn starts avoid most of it, where they apply.
+N: The core's shuffled mesh from a cold start (61 iterations, 2.4 s) is the test. Kill if the torn start covers every case where fill grows over 1.5x.
+## ES06-4 ¦ OPEN ¦ 12i
+R: Junction capacitances use `(1 - v/pb)^-mj`; with the usual `mj = 0.5` that is a square root, 13% of two decks' time as `pow`. ngspice branches on it. The new kernels are made per card shape, which is the natural place to choose.
+A: Models whose evaluation is small (diodes, MOS1). In BSIM4 the share is lower and unmeasured.
+L: Constant folding by card shape should be a checklist: exponents of 0.5 and 1, zero coefficients, switched-off effects.
+N: Read the kernels on branch `vera` for a `pow` with a constant exponent. Rounding class.
+## ES06-12 ¦ DISCARDED ¦ 12c
+R: Four gmin rungs burned 100 iterations each on one deck. ESpice tried ending a rung on a repeated iterate and a smaller budget and rejected both by measurement; the reason is one line in its ranking table ("rejected"), with the detail in its page 13.
+N: See topic 03 for page 13's numbers. With better starts fewer lanes reach a ladder.
+## ES06-29 ¦ OPEN ¦ 12a
+R: Whether plain Newton converges in 98 or 101 iterations is chance on some circuits, and a limit of 100 turns that into a factor of two in time. One run of one deck then "proves" any change good or bad.
+L: ESpice threw away several timings before finding this.
+N: For every claim about a start, run 30 copies with `gmin` or the sources moved within 1% and give the spread. Cheap; add it to `compare.py`.
+## RS-Acc0 ¦ DISCARDED ¦ 12f
+R: Accepting after one iteration needs a residual proof at the new point, so it saves only when the prediction was already right, at most 10% of steps in round 3's count, and it publishes another point than ngspice.
+A: ngspice's grid and iterates as the oracle.
+## RS-Volt ¦ OPEN ¦ 12f
+R: No reason recorded for or against. RSpice limits how far any device terminal moves in a step (0.4 V), which catches a gate that switches on and off inside one step. ngspice has no such rule.
+N: Only relevant to accuracy: `sram_100` shows ngspice itself 67 mV from the fine reference. Not for speed.
+## RS-Grow ¦ OPEN ¦ 12f
+R: No reason recorded beyond "it moves the grid". On a linear circuit after an edge the step could reach its bound in half the doublings.
+N: Count steps on a linear post-layout deck with 2x and 4x at equal error. Kill under 1.1x.
+## RQ-29 ¦ TAKEN ¦ 12c
+R: With gate, body and source resistances on, all rungs fail from zero while ngspice converges plainly. The missing piece is ngspice's first iteration, which places each junction near conduction in place of at zero volts.
+L: The cause was guessed when the gap was filed and stayed "one candidate" because the contract had no way to say it.
+N: Branch `vera` adds the start; the known gap turns red by itself when it works.
+## RQ-38 ¦ OPEN ¦ 12f
+R: Every mesh result in the project is an operating point. The one transient tried fails, probably because the trapezoid rings on a 10 fs mode, and the request has stayed open. So the class the torn solver and nested dissection were built for has no transient at all.
+A: The mesh's own capacitance of 20 fF a point at 0.5 ohm.
+L: A failing case was parked as a request and the plan was then written from the cases that run.
+N: Run ngspice on the same deck first: if it completes, compare the step bounds attempt by attempt as SC1 did. If it fails too, the deck is wrong. Then use it for N2, tiles and dissection.
+## RQ-36 ¦ OPEN: re-judge ¦ 12e
+R: 64 right-hand sides on one factor solve 7 to 15x faster together. Sensitivity to many parameters and noise from many sources are exactly that, and both solve one at a time. The plan's feature is there and no analysis fills it.
+L: Same fault as D-P6: a choice whose input nobody writes.
+N: Fill it from `sens` (one per parameter) and solve in lanes. Bits must equal the one-at-a-time solve. Part of PLAN step 4's shared driver.
+## RQ-39 ¦ OPEN ¦ 12e
+R: Harmonic balance wins on nearly linear circuits and shooting on switching ones, and the planner cannot tell them apart, so it always shoots.
+N: Count unknowns touched by devices; take harmonic balance under, say, 10%. The threshold needs a measurement on three circuits.
+## T-Red ¦ TAKEN ¦ 12a
+R: A test that was never seen failing may test nothing. The rule caught a tolerance that hid a one-ulp fault and a comparison of a build mode that changed no bit.
+## T-Gap ¦ TAKEN ¦ 12a
+R: A missing body stays visible because its check must fail in the way the table says. When it passes, the run turns red until the row goes.
+L: "Built" then came to mean "its check passes", and A6, N2, B5, the solve forms and the shared factor all passed while no user could reach them.
+N: Add a column: the session that reaches the body without a pin.
+## T-Shuffle ¦ TAKEN ¦ 12a
+R: Real netlists come in the extractor's order. The rule: 100 random numberings cost within 1.3x of each other and give the same answer.
+L: One failing prototype and one 50x slower solver were invisible in the order our generators write.
+## T-Codegen ¦ OPEN ¦ 12a
+R: The supernodal factor, the three solve forms, GMRES's lane steps, the integrator's bounds and the bypass have no hand-written twin, and the review left them as "the remaining work".
+A: That bitwise equality to width 1 is enough. It proves the answer, not that vectors are used.
+N: Do not write twins. Count packed against scalar instructions in each hot function and fail under a floor.
+## T-Lic ¦ TAKEN ¦ 14
+R: The Verilog-A BSIM4 in `models/` is licensed for non-commercial use only. The straight-line kernel is derived from it. The owner has said the project is open source and not monetised.
+L: The restriction is known in one table row; a user who ships the core with the default model set would not see it.
+N: Put it in the README and in `-Dmodels`' help. A commercial user needs the C BSIM4's terms or another source.
+## R1-A4r ¦ OPEN: re-judge ¦ 12c
+W: With an exact factor each iteration squares the error, so a small last move means a tiny error. With a held factor the error only shrinks by a constant rho, and the true error is about rho / (1 - rho) times the last move.
+R: Round 1 proposed the test with the shared factor and measured the plain one accepting points 65 times further out (3.8e-4 V at worst on a toy). The core built the shared factor and kept the plain test, and no decision mentions the other half.
+A: That Newton's own test covers every path ("one acceptance function for every solver", W3). It covers exact factors.
+L: The method was ported without its safety half.
+N: Same test for first-order replay, whose slopes are also held. It uses two moves the solver already has and no new constant. Check that no iteration count changes where the factor is fresh.
+## R1-A6k ¦ OPEN ¦ 12e
+R: The backward sweep is sequential in time and independent across outputs, so K outputs are K lanes on the same factors. Cheap independence, never tried because A6 has no trajectory.
+N: After A6 runs: 8 instants in one sweep should cost under 1.5 sweeps.
+## R1-Drung ¦ OPEN ¦ 12g
+R: When a step grows by up to 2x the old factor is still close: 5 to 11 iterations to 1e-6 on the synthetic mesh. It pays when a factor costs more than about 2g + 4 solves, so only on thick circuits, where real designs cost 93 to 555.
+A: Devices that did not change either. Round 1 also measured stale devices: 9, 22 and 46 iterations after 1, 5 and all cells moved.
+N: Same experiment as D-K15's: the torn solver with the mesh's old factor on a real transient (RQ-38 first).
+## R1-Dwood ¦ OPEN: re-judge ¦ 12g
+R: If k columns changed, the old factor plus a k by k system gives the exact answer. Rejected in one line because GMRES on the stale factor needs at most rank + 1 steps without bookkeeping.
+A: Many devices changing every iteration, and one right-hand side. With replay, a quiet or half-quiet circuit re-evaluates perhaps 5 to 50 devices an iteration, each touching about 3 columns.
+N: Arithmetic first: k = 100 columns cost 100 solves to set up, so it needs a factor dearer than about 100 solves. On extracted designs that holds, on the 13 cases it does not. Kill unless such a design is in the set.
+## R2-B5m ¦ OPEN ¦ 12f
+R: Multirate failed because a sleeping part did not notice its neighbour. The proposal: hold the sleeping part by its interpolant and check at every fast step whether its boundary currents still balance; if not, wake it. It uses the current tolerance and no hop counts. The defect kernel is built for B5; nobody connected the two.
+A: Round 3 later measured LTE-only multirate dead (15 to 80 times the error) and a stamp ledger with gains of 0.5 to 2.5x in evaluations once a rail is shared.
+N: Replay takes most of multirate's gain (skipped evaluations) without its risk. Reopen only if, after replay, factor and solve of quiet parts dominate a large circuit.
+## R2-B5c ¦ OPEN: re-judge ¦ 12f
+R: TR-BDF2 saves steps and costs iterations; it wins when a step's fixed work is worth more than 4 to 6 iterations. The rule exists in code and the planner replaced it by "are there digital blocks".
+A: Iterations at 1 us a device. With kernels, lanes and replay the iteration shrinks by about ten and a step's fixed work by less.
+N: Feed `choose` the measured cost of a step and an iteration after PLAN step 2. See D-T10 for the experiment.
+## R3-X4o ¦ OPEN ¦ 12e
+R: Low-discrepancy points are best in their first dimensions. The published gains sorted parameters by influence first. Our plan says "Sobol" and mentions no order.
+N: Needs sensitivities. One line in the B4 item: order before scrambling.
+## R3-T2 ¦ OPEN ¦ 12i
+R: Gompute's f64 `log1p` runs one lane after another, which made width 8 slower than 4 on a body that uses it.
+N: Search the straight-line kernels for `log1p`. If none calls it, close this.
+## R4-Card ¦ OPEN: re-judge ¦ 13
+R: Round 4 found its BSIM4 card so slow that 47 to 88% of nodes moved under 1 mV, and asked for another before ranking anything that skips work. The busy set fixed the circuits and kept the card family.
+A: One card at 100 nm lengths, one default PSP103.
+L: The kernels are made per card shape, so the shape we test is the only one known to be fast.
+N: Add one more public BSIM4 card with other switches on (resistance modes, gate current). Compare kernel time, columns and skip rate. Branch `vera` already converts a 45 nm predictive card.
+## D-L8 ¦ TAKEN ¦ 12c
+R: Newton from zero volts turns every transistor off, then all on, and the chain repairs itself a stage and a half an iteration. ngspice's first iteration ignores the node voltages and evaluates each device at its threshold, so every stage starts with gain. On a 200-stage MOS1 chain that is 8 iterations against 298. The core left it out because the device contract had no way to ask a model for its starting voltages.
+A: The wave start covers chains, so the gap stopped hurting there. It still hurts where the wave start is refused or wrong: samplers, regulated rails, resistance networks.
+L: A 37-fold difference stood in the bench text ("ngspice settles the same chain in 8 iterations") through seven phases. It was a remark and not an item.
+N: Being merged. Then rerun the starts table: ladder with junction start against the wave start on every busy case.
+## BN-Inner ¦ OPEN ¦ 12b
+R: The planner sees a query. A sweep of 1,024 points or 101 frequencies is one query with its independence hidden inside, so it is priced as one lane, 1,194 times under its real cost on one case. Threads, width and any card are chosen from that price.
+L: The largest supply of independent work is invisible to the part that hands out work.
+N: One number from each analysis: its inner lane count. Kill nothing; it only corrects a price.
+## BN-Probe ¦ OPEN ¦ 12a
+R: "One region per stage, opened by the spine" works while all workers do the same stage together. With one parallel region an analysis, worker 3 may assemble while worker 5 evaluates, and there is no spine between them to open anything. The rule "a stage no region names means the architecture is wrong" then condemns the faster design.
+N: Let each worker keep its own row of nanoseconds a stage (the ledger already has a block per worker) and add a region for waiting at a barrier. Counts stay exact. Test: worker times plus waiting add up to workers times wall within 3%.
+## BN-Print ¦ TAKEN ¦ 12f
+R: The cap is ngspice's and gives its grid. The ring cases sit on it for their whole run.
+A: ngspice's points as the oracle.
+L: `two_time_scales` was meant to stress step control and measures assembly, since the cap hides the slow scale. A case that does not bind where it should tells you about the case.
+N: As a mode only: print from the dense output and let the error alone choose the step. Compare steps on `two_time_scales` at equal error.
+## D-Docs ¦ OPEN ¦ 12a
+R: Code merged from three stopped sessions cites 13 decisions that are in no document, and prices nested dissection from "BENCH section 23", which is about bug fixes. The measurements behind the tile threshold, the relaxed supernodes, the ordering's quality against METIS and the 32-point segments are lost or live in code comments.
+L: Every gate was green. No gate reads a citation.
+N: Twenty lines in `tools/check_style.py`: collect ids cited as `DECISIONS X` and fail on one that has no entry; the same for BENCH sections. Then rebuild the lost entries from commits a238dbf, 8bf030e, 5d61a87, 88b25c7, e39b476 and b286d75 by rerunning `research/factor` and `research/ordering`.
+## D-L7 ¦ OPEN: re-judge ¦ 12c
+W: Newton accepts an unknown when it moved by less than reltol times its size plus a floor: 1 uV for a voltage, 1 pA for a current. The contract cannot say whether a model's internal unknown is a node or a current, so the core takes all of them for currents.
+R: That was exact for the first models, whose only internal unknown is a coil's current. BSIM4 with gate, body and source resistances has internal nodes. Their floor is then 1e-12 volts. A body node resting near 0 V has almost no relative allowance, so rounding noise alone can keep it from passing. The ladder's gmin is also loaded only on rows marked as voltages, so those nodes get no help from it.
+A: Models without internal nodes: the default BSIM4 card collapses all of them.
+L: The request (13) was filed as a missing declaration with "would be wrong for an internal node" in it. The known gap where exactly such nodes fail (request 29) was filed later by someone else and names another cause.
+N: Ten lines: mark an internal unknown as a voltage when the layout record says so (VerA knows each unknown's nature), run the check of `bsim4_resistance_modes`. If it passes, the gap closes without the junction start. Kill if the iteration log shows those rows were never the ones that failed. This is an inference from reading the code; it was not run.
+## D-B11 ¦ OPEN ¦ 12e
+R: One supply sample shifts every transistor the same way, so all lanes stay close to the nominal solution and share its factor easily. Mismatch moves each transistor its own way, by tens of millivolts, and flips the balance of pairs. "No lane left the shared factor" and "2 iterations" were measured on the easy case.
+A: Per-lane device fields did not exist when the case was written. They came with parameter sweeps and set one field of one device.
+L: A stand-in was chosen for lack of an interface and kept after the interface came.
+N: 256 lanes, sigma 10 mV on every threshold, on the amplifier and the SRAM. Report lanes that leave the factor and the variance ratio of the levels.
+## R4-DMD ¦ DISCARDED ¦ 12e
+R: The brief lists it among the dead of round 4: starts from fitted modes needed as many periods as plain warm-up. The numbers are in round 4's `dynamics` or `crossfield2` report, which topic 05's writer holds.
+N: None planned; matrix-free shooting (D-P3s) attacks the same cost.

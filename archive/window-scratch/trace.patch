@@ -1,0 +1,50 @@
+--- a/src/window/grade.zig
++++ b/src/window/grade.zig
+@@ -40,6 +40,16 @@
+         if (turn.move == .keep and turn.lost and !turn.front) turn.move = .enter;
+         turn.onward = if (turn.move == .idle) turn.next else grid.forecast(track, turn.next, if (turn.move == .keep) bounds else null, turn.heard.last_promoted);
+     }
++    if (turn.live and std.c.getenv("TRACE") != null) {
++        var worst: f64 = 0;
++        var where: usize = 0;
++        const n: usize = context.system.unknown_count;
++        for (turn.point.x[0..n], turn.point.updated[0..n], context.system.voltage, 0..) |x, y, is_voltage, unknown| if (is_voltage) {
++            const by = @abs(lane.dx[unknown]) / (1e-3 * @max(@abs(x), @abs(y)) + 1e-6);
++            if (by > worst) { worst = by; where = unknown; }
++        };
++        std.debug.print("r{d} s{d} it{d} P{d} R{d} lim{d} {t} t{d:.6} h{d:.6} o{d} w{e:.3} u{d} x{d:.6}\n", .{ round, turn.step, lane.iterates, @intFromBool(turn.published), @intFromBool(turn.rejected), @intFromBool(lane.limited[0]), turn.move, turn.attempt.target * 1e12, turn.attempt.step * 1e12, turn.attempt.order, worst, where, turn.point.x[where] });
++    }
+     lane.graded.raise(site.io, round);
+     if (turn.step + 1 == turn.first + window.lanes.len) window.finished.raise(site.io, round);
+     if (turn.published) lane.step += window.lanes.len;
+--- a/src/window/enter.zig
++++ b/src/window/enter.zig
+@@ -107,7 +107,7 @@
+             const second = if (next.front) next.past[1].updated else if (before.?.front) before.?.past[0].updated else window.waited(context, .ready, lane.step - 2, next.round).point.x;
+             sweep.extrapolate(context.pool, context.width, last[0..n], second[0..n], next.weights.predict, x[0..n]);
+             // Limited against a published point: an iterate before it may be volts off.
+-            assembly.seedLimits(context.circuit, context.layout, &lane.stage, next.known.settled.updated, context.pool);
++            assembly.seedLimits(context.circuit, context.layout, &lane.stage, if (std.c.getenv("SEED") != null) last else next.known.settled.updated, context.pool);
+             lane.iterates = 0;
+             lane.led = 0;
+         },
+@@ -117,7 +117,7 @@
+     lane.sourcesAt(context, next.attempt.at);
+     // A step far ahead starts across edges it has not seen: its sources are known.
+     if (window.lanes.len > 1) knownNodes(context.circuit, lane.volts, x);
+-    if (!next.front) hold(context.system.voltage, window.band, next.known.settled.updated[0..n], x[0..n]);
++    if (!next.front and std.c.getenv("NOBAND") == null) hold(context.system.voltage, window.band, next.known.settled.updated[0..n], x[0..n]);
+ }
+ 
+ /// The window's trajectory in round `round` at `time`, for step
+--- a/src/window/lane.zig
++++ b/src/window/lane.zig
+@@ -320,7 +320,7 @@
+ 
+             assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, point.x, context.pool, context.width, site);
+             // The steps after a guess read its charges: at its iterate, not where a limited device was evaluated.
+-            if (lane.limited[0] and !turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
++            if (lane.limited[0] and !turn.front and std.c.getenv("NOCARRY") == null) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
+             T.assembleAhead(context.system, lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
+ 
+             const charged = probe.begin(site.io);

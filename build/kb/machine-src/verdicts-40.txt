@@ -1,0 +1,100 @@
+## D-D3 ¦ TAKEN ¦ 12i
+R: A declared dependency must be exactly what the code computes, so no structural zero is stamped and a model change cannot hide a new dependency.
+L: Exact against the code is not minimal for the circuit. BSIM4 staged 142 outputs, most of them zero, constant or collapsed for a given card; the prototype kernel needs 24 columns. The check answered the wrong question for the largest cost in the simulator.
+N: PLAN step 2: the pattern from the kernel's columns.
+## D-D7 ¦ OPEN ¦ 12i
+R: Seven optional hooks are declared, checked for presence and called by nobody. Two matter: `crossing` (a device names the voltage at which it changes, so the loop need not be told by hand) and `min_response_delay` (a digital block promises not to answer sooner, so its events can be looked ahead).
+N: Mixed-signal work of PLAN step 5. `region` is dead: sorting by region was closed.
+## D-D8 ¦ DISCARDED ¦ 12i
+R: A model with branches decides for the first unfinished point and others follow or run again. Unsorted BSIM4 took 2.7 to 3.7 runs a batch, slower than scalar. The straight-line kernel computes both sides and selects.
+A: Taking both sides was thought too dear. Measured, it is 12 times faster than the scalar model.
+L: The whole width discussion of rounds 3 and 4 took VerA's code shape as given.
+N: A model whose rare side costs more than everything else.
+## D-D11 ¦ DISCARDED ¦ 12i
+R: The slot map depends on which rows a formulation gives a device's terminals, so it belongs to the technique.
+## D-D13 ¦ TAKEN ¦ 12i
+R: One zero entry stands for ground, so gathering needs no test; writes to ground are dropped by the map.
+## D-D22 ¦ OPEN: re-judge ¦ 12i
+R: A cell written by one core and summed by another travels between their caches. ESpice lost 18% of its cycles to it at 8 threads. The core kept "same worker each time" but not "same worker for both", waiting for the bench to show it. The bench had two threads on one core, sharing the cache, so it could not.
+L: A cost that only separate cores have was deferred to a machine without separate cores.
+N: PLAN 1B: each worker owns its devices and its rows. Measure the share of cells that cross workers and `assemble` at 16 cores.
+## D-M5 ¦ OPEN ¦ 12i
+R: A model may ask for the step to be retried earlier. Nothing in the loop can act on it, so the state becomes NaN and the run fails loudly.
+N: Low priority: none of the four default models uses it. Turn it into a rejected step with the asked time as a breakpoint, which the loop already supports.
+## D-M6 ¦ OPEN ¦ 12i
+R: Models that ask which analysis or iteration runs always hear "operating point". MOS1's Meyer capacitances in time need the truth, so its transient charges could not be mapped when this was decided.
+A: BSIM4, PSP103 and the diode never ask.
+N: Pass one flag, "static or time", as a card field; it adds no coupling to the iteration. Check MOS1 against ngspice.
+## D-ML1 ¦ TAKEN ¦ 12i
+R: A generated model is about 24,000 lines. Compiled in every test program it made builds run past 50 minutes. One object a model behind a table of functions, called once a chunk, costs nothing at run time (-2.4 to +4.6%, inside the noise) and is bitwise the inline build.
+L: Calling per chunk in place of per device also gave 18 to 27%.
+## D-ML4 ¦ OPEN ¦ 12i
+R: The models would compile to a card the way they compile to a CPU object; only the place for it exists. It fell out of the plan until 2026-12-22.
+N: PLAN step 5, GPU path. See topic 08.
+## D-G4 ¦ DISCARDED ¦ 12i
+R: The row "gain of every core on one lane's replay" reads 1 because one replay is serial. See D-K6b.
+## D-A2 ¦ OPEN: re-judge ¦ 12b
+W: After a parallel run, workers spin for about the time a wake would take before they sleep, and the caller spins for them.
+R: Built and reverted. In a microbenchmark a run inside the spin cost 0.93 us against 22.6 to 24.2. In the bench it lost on five of seven cases (0.84 to 0.97x), because the host's two processors are two threads of one core: a spinning thread takes half the working one's units.
+A: Sibling threads. On 16 separate cores round 5 measured a 0.90 us barrier.
+L: The finding was correct for the machine and wrong as a verdict on the idea; the decision said so and named the reopening condition, which is why it could be reopened quickly. The first runs, not interleaved, had shown a gain that was noise.
+N: PLAN 1B, starting from commit 9c2599b.
+## D-SS3 ¦ TAKEN ¦ 12e
+R: At low frequency `G + jwC` is close to G, so G's own pivots serve every frequency and all replay together: 73.5 to 12.0 ms for 101 frequencies.
+N: D-K23c for frequencies that still deviate.
+## D-K23c ¦ OPEN: re-judge ¦ 12e
+R: K23 proves "this lane would have chosen the same pivot" from the multipliers. For complex numbers measured as |re| + |im| that proof fails, because the measure is not multiplicative, so complex lanes that deviate take slow factors. An exact test inside the kernel was refused because no bench case needed it. `ac_amp_100` later ran at 0.74x ngspice with fallbacks suspected and never counted.
+N: Count fallbacks on `ac_amp_100` first. A margin of 2 in place of 1 would cover the measure's error (within sqrt 2 of the modulus) and needs no second table; that variant is not in any source and is untested.
+## D-PA6 ¦ TAKEN ¦ 12e
+R: Frequencies are independent, so they go in blocks of 64 to the workers; fill, factor and solve of one block stay in one cache. An AC run evaluates once, so the lane width must come from the factor and not the model.
+N: PLAN step 4: the same driver for noise, S-parameters and sensitivity. They still run the old way.
+## D-SS8 ¦ OPEN ¦ 12e
+R: Dense, up to 200 unknowns; past that the analysis refuses. QZ was recommended and a shifted QR built.
+N: PLAN step 5: shift-invert Arnoldi on the sparse factor, checked against the dense path under 200.
+## D-SS9 ¦ OPEN ¦ 12e
+R: The contract gives one density a source and no frequency, so flicker noise cannot be said. A noise run on such a model gives NaN and not a wrong number.
+N: PLAN step 5. An amplitude and an exponent beside the white part are enough for ngspice's models.
+## D-SS9t ¦ OPEN ¦ 12e
+R: No reason recorded beyond "the circuit has no temperature". Resistor noise uses 300 K; ngspice's default is 300.15 K.
+N: Not in PLAN. One field on the circuit, read by noise and by the cards' preparation. Needed before any deck with `.temp`.
+## D-SS10 ¦ OPEN ¦ 12e
+R: Sensitivities exist for sources, resistors and capacitors only, since a model does not declare how its current depends on its parameters. Device fields read NaN.
+A: That nobody asks for it. The control variate of B4 needs exactly these derivatives, so the 313x of A5 is unreachable without them.
+L: The dependency between two open items (device sensitivity and Monte Carlo) is written in no plan.
+N: PLAN step 5, done before B4. A central difference of the kernel per mismatch parameter is enough for a control variate, because a biased surrogate costs samples and not correctness.
+## D-SS11 ¦ OPEN ¦ 12e
+R: One forward run and one backward sweep replace hundreds of noisy transients. Built for backward Euler, while the transient is trapezoidal, and nothing records a transient. So a proven body has no caller.
+L: The body was finished against its known gap's test, whose fixture was hand-made; the gap closed while the feature did not exist.
+N: PLAN step 5: record, trapezoid adjoint, jumps at events.
+## D-P2f ¦ OPEN ¦ 12e
+R: Shooting asks "which start returns to itself after a period". With error-controlled steps the grid changes with the start, so the map jumps and Newton fails. A fixed uniform grid was chosen.
+A: That the only alternative to a uniform grid is an adaptive one.
+N: Take the grid of one ordinary transient period and freeze it. Steps gather at the edges, and the map stays smooth. Test on the ring oscillator case: kill under 2x fewer steps at equal waveform error.
+## D-P3s ¦ OPEN ¦ 12e
+R: The start's correction needs `(M - I) dx = r`, with M the period's sensitivity. Building M costs one extra solve per unknown per step. Matrix-free GMRES needs one a Krylov step. The dense form was built because the planner had no field for the choice.
+L: A missing enum value decided an algorithm.
+N: PLAN step 5; `linear/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
+## D-P4b ¦ OPEN ¦ 12e
+R: For an oscillator the frequency is one more unknown. Its row and column are left out of the preconditioner. No reason recorded.
+N: Count GMRES steps with and without a bordered preconditioner (one more solve, stored). Kill under 1.3x.
+## D-P6c ¦ OPEN ¦ 12e
+R: Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.
+N: Only if periodic noise becomes a target. The element-generic factor (SS1) shows the way: one body over two element types.
+## D-P8o ¦ OPEN ¦ 12e
+R: On an oscillator the periodic noise matrix is singular at the carrier. The code runs and publishes numbers. The decision itself says nothing refuses it.
+L: A known wrong answer was written into the decisions and not into a test or a refusal.
+N: Refuse it now; it is a one-line check. Phase noise proper needs the projection vector of Demir, Mehrotra and Roychowdhury.
+## D-P9 ¦ OPEN ¦ 12e
+R: Digital blocks run on state and thresholds. Three things need an interface change and are requests 40 and 41: a time in `accept`, so a block can schedule a delayed edge and a clock can exist; and device-declared crossings.
+A: Hand-named crossings in the analysis parameters, enough for a counter.
+N: PLAN rule: the interface gains `seed` and the DC pattern, nothing else. So this waits for the owner.
+## D-P9p ¦ OPEN ¦ 12e
+R: A divider's bits must return after a period, not be restored. `pss` refuses such circuits.
+N: Two periods of a divide-by-two is a period; let the user give the ratio and check the bits at the end.
+## D-P13 ¦ OPEN ¦ 12e
+R: 127 iterations against 6,281 on a voltage-controlled oscillator. Not started for lack of time; the stub sits in a module that cannot evaluate devices.
+L: The seam was drawn before the algorithm was understood, so the body cannot be written where its stub is.
+N: PLAN step 5, as an analysis over `periodic.Balance`.
+## D-BA1 ¦ TAKEN ¦ 12e
+R: The trapezoid turns a very fast mode's sign each step and never damps it, so after an even number of steps the start error returns unchanged and the shooting system is singular. One TR-BDF2 step at the start of the period forgets it, at the trapezoid's accuracy and one more solve a period. Backward Euler for the first step cost six times the error.
+L: Odd step counts worked, so the fault showed only when someone asked for an even one. Sweep parity and size in tests of periodic code.

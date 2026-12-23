@@ -1,0 +1,169 @@
+diff -ru ours/factor/src/solver/linear/sparse_lu/element.zig ours/lab/src/solver/linear/sparse_lu/element.zig
+--- ours/factor/src/solver/linear/sparse_lu/element.zig	2026-12-22 04:24:53.000000000 -0500
++++ ours/lab/src/solver/linear/sparse_lu/element.zig	2026-12-22 05:42:01.255626713 -0500
+@@ -247,6 +247,16 @@
+         pub inline fn div(a: V, b: V) V {
+             return a / b;
+         }
++        pub inline fn inverse(_: V) void {}
++        pub inline fn kept(pivot: V, _: void) V {
++            return pivot;
++        }
++        pub inline fn over(a: V, pivot: V, _: void) V {
++            return a / pivot;
++        }
++        pub inline fn byKept(a: V, diagonal: V) V {
++            return a / diagonal;
++        }
+ 
+         /// `|a|`: what a pivot test and the estimates compare.
+         pub inline fn magnitude(a: V) F.V {
+@@ -318,6 +328,19 @@
+             const modulus = b.re * b.re + b.im * b.im;
+             return .{ .re = (a.re * b.re + a.im * b.im) / modulus, .im = (a.im * b.re - a.re * b.im) / modulus };
+         }
++        pub inline fn inverse(b: V) V {
++            const modulus = b.re * b.re + b.im * b.im;
++            return .{ .re = b.re / modulus, .im = -b.im / modulus };
++        }
++        pub inline fn kept(_: V, inverted: V) V {
++            return inverted;
++        }
++        pub inline fn over(a: V, _: V, inverted: V) V {
++            return mul(a, inverted);
++        }
++        pub inline fn byKept(a: V, diagonal: V) V {
++            return mul(a, diagonal);
++        }
+ 
+         /// `|re| + |im|`, ngspice's `ELEMENT_MAG`: within a factor of `sqrt 2`
+         /// of the modulus, NaN when either part is.
+diff -ru ours/factor/src/solver/linear/sparse_lu/replay.zig ours/lab/src/solver/linear/sparse_lu/replay.zig
+--- ours/factor/src/solver/linear/sparse_lu/replay.zig	2026-12-22 04:24:53.000000000 -0500
++++ ours/lab/src/solver/linear/sparse_lu/replay.zig	2026-12-22 06:43:18.351063292 -0500
+@@ -97,14 +97,15 @@
+             E.store(planes.upper, laneIndex(entry, first, lane_count), x);
+             not_finite |= bitsOf(F, E.residue(x));
+             largest_factor = @max(largest_factor, bitsOf(F, E.magnitude(x)));
+-            for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
++            if (comptime F.width == 1 and @TypeOf(planes.work) == []f64) scatterPairs(work, tables.lower_steps, planes.lower, tables.lower_starts[earlier], tables.lower_starts[earlier + 1], x, first, lane_count) else for (tables.lower_starts[earlier]..tables.lower_starts[earlier + 1]) |below| {
+                 const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+                 E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), x)));
+             }
+         }
+         const pivot = E.load(work, laneIndex(@as(usize, step), first, lane_count));
+         E.store(work, laneIndex(@as(usize, step), first, lane_count), E.zero());
+-        E.store(planes.diagonal, laneIndex(@as(usize, step), first, lane_count), pivot);
++        const inverse = E.inverse(pivot);
++        E.store(planes.diagonal, laneIndex(@as(usize, step), first, lane_count), E.kept(pivot, inverse));
+         const magnitude = E.magnitude(pivot);
+         // The bit pattern of a magnitude orders as the magnitude does, and a
+         // NaN's sorts above infinity, so a NaN entry fails the test below.
+@@ -114,7 +115,7 @@
+             const v = E.load(work, at);
+             E.store(work, at, E.zero());
+             column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
+-            E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
++            E.store(planes.lower, laneIndex(below, first, lane_count), E.over(v, pivot, inverse));
+         }
+         const kept = F.cmp(.gte, magnitude, F.splat(@floatCast(relative)) * valueOf(F, column_largest));
+         const above_floor = F.cmp(.gt, magnitude, F.splat(@floatCast(absolute)));
+@@ -251,7 +252,8 @@
+     }
+     const pivot = E.load(work, laneIndex(step, first, lane_count));
+     E.store(work, laneIndex(step, first, lane_count), E.zero());
+-    E.store(planes.diagonal, laneIndex(step, first, lane_count), pivot);
++    const inverse = E.inverse(pivot);
++    E.store(planes.diagonal, laneIndex(step, first, lane_count), E.kept(pivot, inverse));
+     const magnitude = E.magnitude(pivot);
+     var column_largest = bitsOf(F, magnitude);
+     for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+@@ -259,7 +261,7 @@
+         const v = E.load(work, at);
+         E.store(work, at, E.zero());
+         column_largest = @max(column_largest, bitsOf(F, E.magnitude(v)));
+-        E.store(planes.lower, laneIndex(below, first, lane_count), E.div(v, pivot));
++        E.store(planes.lower, laneIndex(below, first, lane_count), E.over(v, pivot, inverse));
+     }
+     estimates.pivot(magnitude, valueOf(F, column_largest), relative, absolute);
+ }
+@@ -279,7 +281,7 @@
+     for (0..n) |row| E.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), E.load(rhs, laneIndex(row, first, lane_count)));
+     for (0..n) |step| {
+         const y = E.load(work, laneIndex(step, first, lane_count));
+-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
++        if (comptime F.width == 1 and @TypeOf(planes.work) == []f64) scatterPairs(work, tables.lower_steps, planes.lower, tables.lower_starts[step], tables.lower_starts[step + 1], y, first, lane_count) else for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+             const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+             E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
+         }
+@@ -434,9 +436,9 @@
+     var step = n;
+     while (step > 0) {
+         step -= 1;
+-        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
++        const z = E.byKept(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
+         E.store(work, laneIndex(step, first, lane_count), z);
+-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
++        if (comptime E.V == f64) scatterPairs(work, tables.upper_steps, planes.upper, tables.upper_starts[step], tables.upper_starts[step + 1], z, first, lane_count) else for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
+             const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
+             E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
+         }
+@@ -444,6 +446,16 @@
+     for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+ }
+ 
++/// ESpice's scatterAxpy: two at a time, since a circuit's columns are one to a few entries.
++inline fn scatterPairs(work: anytype, steps: anytype, plane: anytype, from: u32, to: u32, x: f64, first: usize, lane_count: usize) void {
++    var p = from;
++    while (p + 1 < to) : (p += 2) {
++        work[laneIndex(@as(usize, steps[p]), first, lane_count)] -= plane[laneIndex(@as(usize, p), first, lane_count)] * x;
++        work[laneIndex(@as(usize, steps[p + 1]), first, lane_count)] -= plane[laneIndex(@as(usize, p + 1), first, lane_count)] * x;
++    }
++    if (p < to) work[laneIndex(@as(usize, steps[p]), first, lane_count)] -= plane[laneIndex(@as(usize, p), first, lane_count)] * x;
++}
++
+ /// The bit patterns of `F.V`, as signed integers: for magnitudes their
+ /// order is the values' order, with a NaN above infinity.
+ fn Bits(comptime F: type) type {
+diff -ru ours/factor/src/solver/linear/sparse_lu/root.zig ours/lab/src/solver/linear/sparse_lu/root.zig
+--- ours/factor/src/solver/linear/sparse_lu/root.zig	2026-12-22 05:42:47.902574293 -0500
++++ ours/lab/src/solver/linear/sparse_lu/root.zig	2026-12-22 06:43:31.419111487 -0500
+@@ -59,6 +59,7 @@
+ const symbolic_step = @import("symbolic.zig");
+ const pivot = @import("pivot.zig");
+ pub const x_pivot = pivot;
++pub var x_runs: bool = true;
+ const resuming = @import("resume.zig");
+ const replay = @import("replay.zig");
+ const element = @import("element.zig");
+@@ -440,6 +441,8 @@
+             switch (orientation) {
+                 .direct => if (bySupernodes(structure))
+                     replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
++                else if (lane_count == F.width)
++                    replay.solveLanes(F, .{ .n = structure.n, .column_starts = structure.column_starts, .column_of_step = structure.column_of_step, .step_of_slot = structure.step_of_slot, .step_of_row = structure.step_of_row, .lower_starts = structure.lower_starts, .lower_steps = structure.lower_steps, .upper_starts = structure.upper_starts, .upper_steps = structure.upper_steps, .supernode_starts = structure.supernode_starts, .supernode_of_step = structure.supernode_of_step }, .{ .lower = planes.lower, .upper = planes.upper, .diagonal = planes.diagonal, .work = planes.work }, right_hand_sides, count, F.width, 0)
+                 else
+                     replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+                 .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+@@ -514,7 +517,11 @@
+                 };
+                 break :failed if (bySupernodes(tables))
+                     replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
+-                else
++                else if (batch.lane_count == F.width) one: {
++                    const by_value = .{ .n = tables.n, .column_starts = tables.column_starts, .column_of_step = tables.column_of_step, .step_of_slot = tables.step_of_slot, .step_of_row = tables.step_of_row, .lower_starts = tables.lower_starts, .lower_steps = tables.lower_steps, .upper_starts = tables.upper_starts, .upper_steps = tables.upper_steps, .supernode_starts = tables.supernode_starts, .supernode_of_step = tables.supernode_of_step };
++                    const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
++                    break :one replay.refactorLanes(F, by_value, shared_context.values, planes, batch.condition, batch.growth, tables.n, F.width, 0, thresholds.relative, thresholds.absolute);
++                } else
+                     replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
+             };
+             var lanes_failed: [F.width]bool = @splat(false);
+@@ -764,7 +771,7 @@
+ /// kernel repays its staging; elsewhere the column walk, in step order.
+ /// Both give the same bits.
+ fn bySupernodes(structure: *const Symbolic) bool {
+-    return structure.counts.widest_supernode >= front.wide_supernode;
++    return x_runs and structure.counts.widest_supernode >= front.wide_supernode;
+ }
+ 
+ 

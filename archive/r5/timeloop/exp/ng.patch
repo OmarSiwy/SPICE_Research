@@ -1,0 +1,286 @@
+--- a/src/include/ngspice/tl.h	1969-12-31 19:00:00.000000000 -0500
++++ b/src/include/ngspice/tl.h	2026-12-21 20:07:35.874943572 -0500
+@@ -0,0 +1,12 @@
++
++#ifndef TL_H
++#define TL_H
++#include <stdio.h>
++extern int tl_on; extern double tl_delta; extern int tl_pred; extern FILE *tl_dev, *tl_it;
++extern long tl_evals, tl_replays;      /* since the last load began */
++extern long tl_tot_evals, tl_tot_replays, tl_tot_empty, tl_tot_iter;
++extern double tl_auditmax;
++extern int tl_nolimit;
++extern long tl_load, tl_extra; extern int tl_audit; extern long tl_naud; extern double tl_amax[11]; extern FILE *tl_mask;
++void tl_init(void);
++#endif
+--- a/src/maths/ni/niiter.c	2026-12-19 11:31:35.698272641 -0500
++++ b/src/maths/ni/niiter.c	2026-12-21 20:07:35.882920461 -0500
+@@ -19,6 +19,36 @@
+ #include "ngspice/smpdefs.h"
+ #include "ngspice/sperror.h"
+ #include "ngspice/fteext.h"
++#include "ngspice/tl.h"
++#include <stdlib.h>
++#include <string.h>
++long tl_load = 0, tl_extra = 0; int tl_audit = 0; long tl_naud = 0; double tl_amax[11]; FILE *tl_mask = NULL; int tl_nolimit = 0; int tl_on = 0; double tl_delta = 0.0; int tl_pred = 1; FILE *tl_dev = NULL, *tl_it = NULL;
++long tl_evals = 0, tl_replays = 0, tl_tot_evals = 0, tl_tot_replays = 0, tl_tot_empty = 0, tl_tot_iter = 0;
++static long tl_m[2][3]; /* [dc|tran][evals,replays,empty iterations] */
++static int tl_x0done = 0; static long tl_tag = 0;
++static void tl_end(void) {
++    fprintf(stderr, "TL dc evals=%ld replays=%ld empty=%ld tran evals=%ld replays=%ld empty=%ld iters=%ld pipe_extra=%ld\n", tl_m[0][0], tl_m[0][1], tl_m[0][2], tl_m[1][0], tl_m[1][1], tl_m[1][2], tl_tot_iter, tl_extra);
++    if (tl_audit) { int k; fprintf(stderr, "TLAUDIT audited=%ld remainder/tol cd,csub,cbs,cbd:", tl_naud); for (k=0;k<4;k++) fprintf(stderr," %.3g",tl_amax[k]); fprintf(stderr," charge remainder/cgg [V]:"); for (k=4;k<11;k++) fprintf(stderr," %.3g",tl_amax[k]); fprintf(stderr,"\n"); }
++    if (tl_mask) fclose(tl_mask);
++    if (tl_dev) fclose(tl_dev);
++    if (tl_it) fclose(tl_it);
++}
++static CKTcircuit *tl_ckt;
++void tl_init(void) { char *s; if (tl_on) return; tl_on = 1;
++    if ((s = getenv("TL_DELTA"))) tl_delta = atof(s);
++    if ((s = getenv("TL_PRED"))) tl_pred = atoi(s);
++    if ((s = getenv("TL_DEV"))) tl_dev = fopen(s, "wb");
++    if ((s = getenv("TL_IT"))) tl_it = fopen(s, "w");
++    if ((s = getenv("TL_AUDIT"))) tl_audit = atoi(s);
++    if ((s = getenv("TL_MASK"))) tl_mask = fopen(s, "wb");
++    atexit(tl_end); }
++static double tl_ratio(CKTcircuit *ckt, double *vmax) { /* the largest |dx|/tolerance, and the largest voltage move */
++    int i, size = SMPmatSize(ckt->CKTmatrix); double r = 0; CKTnode *node = ckt->CKTnodes; *vmax = 0;
++    for (i = 1; i <= size; i++) { double a, b, q; node = node->next; a = ckt->CKTrhs[i]; b = ckt->CKTrhsOld[i];
++        q = fabs(a-b) / (ckt->CKTreltol * MAX(fabs(a),fabs(b)) + (node->type == SP_VOLTAGE ? ckt->CKTvoltTol : ckt->CKTabstol));
++        if (q > r) r = q;
++        if (node->type == SP_VOLTAGE && fabs(a-b) > *vmax) *vmax = fabs(a-b); }
++    return r; }
+ 
+ /* Limit the number of 'singular matrix' warnings */
+ static int msgcount = 0;
+@@ -34,6 +64,7 @@
+     int iterno = 0;
+     int ipass = 0;
+ 
++    tl_init(); tl_tag++;
+     /* some convergence issues that get resolved by increasing max iter */
+     if (maxIter < 100)
+         maxIter = 100;
+@@ -75,7 +106,10 @@
+ #endif
+         {
+ 
++            tl_evals = tl_replays = 0; tl_load++;
++            if (tl_mask) { int r[5]; r[0] = -1; r[1] = (ckt->CKTmode & MODETRAN) ? 1 : 0; r[2] = iterno + 1; r[3] = ckt->CKTorder; r[4] = (int) floor(ckt->CKTdelta * 1e18 + 0.5) ; fwrite(r,4,5,tl_mask); }
+             error = CKTload(ckt);
++            { int m = (ckt->CKTmode & MODETRAN) ? 1 : 0; tl_m[m][0] += tl_evals; tl_m[m][1] += tl_replays; tl_m[m][2] += (tl_evals == 0); tl_tot_iter++; tl_nolimit = 0; }
+             /* printf("loaded, noncon is %d\n", ckt->CKTnoncon); */
+             /* fflush(stdout); */
+             iterno++;
+@@ -287,6 +321,9 @@
+                 ckt->CKTnoncon = NIconvTest(ckt);
+             else
+                 ckt->CKTnoncon = 1;
++            if (tl_it) { double vm, r = tl_ratio(ckt, &vm);
++                fprintf(tl_it, "%ld %d %ld %d %.17g %.17g %d %.6g %.6g %ld %ld\n", tl_tag, (ckt->CKTmode & MODETRAN) ? 1 : 0, (long)(ckt->CKTmode & INITF), iterno, ckt->CKTtime, ckt->CKTdelta, ckt->CKTorder, r, vm, tl_evals, tl_replays);
++                fprintf(tl_it, "R %d\n", ckt->CKTnoncon); }
+ 
+ #ifdef STEPDEBUG
+             printf("noncon is %d\n", ckt->CKTnoncon);
+--- a/src/spicelib/analysis/cktop.c	2026-12-19 11:31:35.701639425 -0500
++++ b/src/spicelib/analysis/cktop.c	2026-12-21 19:50:02.552443853 -0500
+@@ -23,6 +23,16 @@
+ static int spice3_src(CKTcircuit *, long int, long int, int);
+ 
+ 
++#include <string.h>
++#include <stdlib.h>
++extern int tl_nolimit;
++static int tl_start(CKTcircuit *ckt)
++{   static int done = 0; char *s = getenv("TL_X0"), name[256]; double v; FILE *f; int hits = 0;
++    if (!s || done) return 0;
++    done = 1; f = fopen(s, "r"); if (!f) return 0;
++    while (fscanf(f, "%255s %lf", name, &v) == 2) { CKTnode *n;
++        for (n = ckt->CKTnodes; n; n = n->next) if (n->name && !strcmp((char*)n->name, name)) { ckt->CKTrhsOld[n->number] = v; hits++; break; } }
++    fclose(f); fprintf(stderr, "TL start: %d values\n", hits); return hits; }
+ int
+ CKTop (CKTcircuit *ckt, long int firstmode, long int continuemode,
+        int iterlim)
+@@ -43,6 +53,7 @@
+         ckt->enh->conv_debug.last_NIiter_call =
+             (ckt->CKTnumGminSteps <= 0) && (ckt->CKTnumSrcSteps <= 0);
+ #endif
++        if (getenv("TL_X0")) { if (ckt->CKTniState & NIUNINITIALIZED) { NIreinit(ckt); ckt->CKTniState &= ~NIUNINITIALIZED; } if (tl_start(ckt)) { ckt->CKTmode = continuemode; ckt->CKTniState |= NISHOULDREORDER; tl_nolimit = 1; } }
+         converged = NIiter (ckt, iterlim);
+         if (converged == 0)
+             return converged;   /* successfull */
+--- a/src/spicelib/devices/bsim4/b4ld.c	2026-12-19 11:39:36.821804321 -0500
++++ b/src/spicelib/devices/bsim4/b4ld.c	2026-12-21 20:07:35.891020583 -0500
+@@ -24,6 +24,7 @@
+ 
+ #include "ngspice/ngspice.h"
+ #include "ngspice/cktdefs.h"
++#include "ngspice/tl.h"
+ #include "bsim4def.h"
+ #include "ngspice/trandefs.h"
+ #include "ngspice/const.h"
+@@ -239,6 +240,7 @@
+ double vs, Fsevl, dvs_dVg, dvs_dVd, dvs_dVb, dFsevl_dVg, dFsevl_dVd, dFsevl_dVb;
+ double vgdx, vgsx, epssub, toxe, epsrox;
+ struct bsim4SizeDependParam *pParam;
++int tl_replayed = 0, tl_aud = 0; double tl_a[11] = {0};
+ int ByPass, ChargeComputationNeeded, error, Check, Check1, Check2;
+ double m, mult_i, mult_q;
+ 
+@@ -325,26 +327,37 @@
+ #ifndef PREDICTOR
+                if ((ckt->CKTmode & MODEINITPRED))
+                {   xfact = ckt->CKTdelta / ckt->CKTdeltaOld[1];
++                   double tl_l1=0, tl_l2=0, tl_l3=0; int tl_quad = 0;
++                   if (tl_pred == 0) xfact = 0.0;
++                   if (tl_pred == 2 && (ckt->CKTmode & MODETRAN) && ckt->CKTorder == 2) {
++                       double h=ckt->CKTdelta, h1=ckt->CKTdeltaOld[1], h2=ckt->CKTdeltaOld[2];
++                       if (h <= 2.0*h1 && h1 <= 2.0*h2) { tl_quad = 1;
++                         tl_l1=(h+h1)*(h+h1+h2)/(h1*(h1+h2)); tl_l2=-h*(h+h1+h2)/(h1*h2); tl_l3=h*(h+h1)/((h1+h2)*h2); } }
+                    *(ckt->CKTstate0 + here->BSIM4vds) =
+                          *(ckt->CKTstate1 + here->BSIM4vds);
+                    vds = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vds))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vds)));
++                   if (tl_quad) vds = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vds) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vds) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vds);
+                    *(ckt->CKTstate0 + here->BSIM4vgs) =
+                          *(ckt->CKTstate1 + here->BSIM4vgs);
+                    vgs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vgs))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vgs)));
++                   if (tl_quad) vgs = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vgs) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vgs) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vgs);
+                    *(ckt->CKTstate0 + here->BSIM4vges) =
+                          *(ckt->CKTstate1 + here->BSIM4vges);
+                    vges = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vges))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vges)));
++                   if (tl_quad) vges = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vges) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vges) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vges);
+                    *(ckt->CKTstate0 + here->BSIM4vgms) =
+                          *(ckt->CKTstate1 + here->BSIM4vgms);
+                    vgms = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vgms))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vgms)));
++                   if (tl_quad) vgms = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vgms) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vgms) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vgms);
+                    *(ckt->CKTstate0 + here->BSIM4vbs) =
+                          *(ckt->CKTstate1 + here->BSIM4vbs);
+                    vbs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vbs))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vbs)));
++                   if (tl_quad) vbs = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vbs) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vbs) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vbs);
+                    *(ckt->CKTstate0 + here->BSIM4vbd) =
+                          *(ckt->CKTstate0 + here->BSIM4vbs)
+                          - *(ckt->CKTstate0 + here->BSIM4vds);
+@@ -352,6 +365,7 @@
+                          *(ckt->CKTstate1 + here->BSIM4vdbs);
+                    vdbs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vdbs))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vdbs)));
++                   if (tl_quad) vdbs = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vdbs) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vdbs) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vdbs);
+                    *(ckt->CKTstate0 + here->BSIM4vdbd) =
+                          *(ckt->CKTstate0 + here->BSIM4vdbs)
+                          - *(ckt->CKTstate0 + here->BSIM4vds);
+@@ -359,6 +373,7 @@
+                          *(ckt->CKTstate1 + here->BSIM4vsbs);
+                    vsbs = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vsbs))
+                          - (xfact * (*(ckt->CKTstate2 + here->BSIM4vsbs)));
++                   if (tl_quad) vsbs = tl_l1 * *(ckt->CKTstate1 + here->BSIM4vsbs) + tl_l2 * *(ckt->CKTstate2 + here->BSIM4vsbs) + tl_l3 * *(ckt->CKTstate3 + here->BSIM4vsbs);
+                    *(ckt->CKTstate0 + here->BSIM4vses) =
+                          *(ckt->CKTstate1 + here->BSIM4vses);
+                    vses = (1.0 + xfact)* (*(ckt->CKTstate1 + here->BSIM4vses))
+@@ -509,6 +524,63 @@
+                        + here->BSIM4gdtotb * delvbs;
+ 
+ 
++          /* ---- TL: first-order replay of a device whose terminals moved at most tl_delta since its last evaluation ---- */
++          tl_replayed = 0; tl_aud = 0;
++          if (tl_nolimit) { *(ckt->CKTstate0 + here->BSIM4vds)=vds; *(ckt->CKTstate0 + here->BSIM4vgs)=vgs; *(ckt->CKTstate0 + here->BSIM4vbs)=vbs; *(ckt->CKTstate0 + here->BSIM4vbd)=vbd; }
++          if (tl_delta > 0.0 && here->tl_ok && !(ckt->CKTmode & (MODEINITJCT|MODEINITSMSIG|MODEINITTRAN|MODEINITFIX)))
++          {   double dd = vds - here->tl_v[0], dg = vgs - here->tl_v[1], db = vbs - here->tl_v[2];
++              if (fabs(dd) <= tl_delta && fabs(dg) <= tl_delta && fabs(db) <= tl_delta
++                  && fabs(dg-dd) <= tl_delta && fabs(db-dd) <= tl_delta
++                  && ((vds >= 0.0) == (here->BSIM4mode > 0)))
++              {   double ld, lg, lb, lgb, ldb, lsb;   /* local drain/source, by mode */
++                  if (tl_audit) { tl_aud = 1; }
++                  if (here->BSIM4mode > 0) { ld = dd; lg = dg; lb = db; } else { ld = -dd; lg = dg - dd; lb = db - dd; }
++                  lgb = lg - lb; ldb = ld - lb; lsb = -lb;
++                  if (tl_audit) {
++                    tl_a[0] = here->tl_i[0] + here->BSIM4gm*lg + here->BSIM4gds*ld + here->BSIM4gmbs*lb;
++                    tl_a[1] = here->tl_i[1] + here->BSIM4gbgs*lg + here->BSIM4gbds*ld + here->BSIM4gbbs*lb;
++                    tl_a[2] = here->tl_i[2] + here->BSIM4gbs*db; tl_a[3] = here->tl_i[3] + here->BSIM4gbd*(db-dd);
++                    tl_a[4] = here->tl_q[0] + here->BSIM4cggb*lgb + here->BSIM4cgdb*ldb + here->BSIM4cgsb*lsb;
++                    tl_a[5] = here->tl_q[1] + here->BSIM4cdgb*lgb + here->BSIM4cddb*ldb + here->BSIM4cdsb*lsb;
++                    tl_a[6] = here->tl_q[2] + here->BSIM4cbgb*lgb + here->BSIM4cbdb*ldb + here->BSIM4cbsb*lsb;
++                    tl_a[7] = here->tl_q[3] + here->BSIM4cgdo*(dg-dd); tl_a[8] = here->tl_q[4] + here->BSIM4cgso*dg;
++                    tl_a[9] = here->tl_q[5] + here->BSIM4capbs*db; tl_a[10] = here->tl_q[6] + here->BSIM4capbd*(db-dd);
++                    tl_naud++;
++                    goto tl_full;
++                  }
++                  here->BSIM4cd = here->tl_i[0] + here->BSIM4gm*lg + here->BSIM4gds*ld + here->BSIM4gmbs*lb;
++                  here->BSIM4csub = here->tl_i[1] + here->BSIM4gbgs*lg + here->BSIM4gbds*ld + here->BSIM4gbbs*lb;
++                  here->BSIM4cbs = here->tl_i[2] + here->BSIM4gbs*db;
++                  here->BSIM4cbd = here->tl_i[3] + here->BSIM4gbd*(db-dd);
++                  cdrain = here->BSIM4cd;
++                  vbd = vbs - vds; vgd = vgs - vds; vgb = vgs - vbs; vged = vges - vds; vgmd = vgms - vds; vgmb = vgms - vbs;
++                  vdbd = vdbs - vds; vbs_jct = vbs; vbd_jct = vbd;
++                  if (ChargeComputationNeeded) {
++                      qgate = here->tl_q[0] + here->BSIM4cggb*lgb + here->BSIM4cgdb*ldb + here->BSIM4cgsb*lsb;
++                      qdrn  = here->tl_q[1] + here->BSIM4cdgb*lgb + here->BSIM4cddb*ldb + here->BSIM4cdsb*lsb;
++                      qbulk = here->tl_q[2] + here->BSIM4cbgb*lgb + here->BSIM4cbdb*ldb + here->BSIM4cbsb*lsb;
++                      cgdo = here->BSIM4cgdo; cgso = here->BSIM4cgso;
++                      qgdo = here->tl_q[3] + cgdo*(dg-dd); qgso = here->tl_q[4] + cgso*dg;
++                      *(ckt->CKTstate0 + here->BSIM4qbs) = here->tl_q[5] + here->BSIM4capbs*db;
++                      *(ckt->CKTstate0 + here->BSIM4qbd) = here->tl_q[6] + here->BSIM4capbd*(db-dd);
++                  }
++                  *(ckt->CKTstate0 + here->BSIM4vds) = vds; *(ckt->CKTstate0 + here->BSIM4vgs) = vgs;
++                  *(ckt->CKTstate0 + here->BSIM4vbs) = vbs; *(ckt->CKTstate0 + here->BSIM4vbd) = vbd;
++                  *(ckt->CKTstate0 + here->BSIM4vges) = vges; *(ckt->CKTstate0 + here->BSIM4vgms) = vgms;
++                  *(ckt->CKTstate0 + here->BSIM4vdbs) = vdbs; *(ckt->CKTstate0 + here->BSIM4vdbd) = vdbd;
++                  *(ckt->CKTstate0 + here->BSIM4vsbs) = vsbs; *(ckt->CKTstate0 + here->BSIM4vses) = vses;
++                  *(ckt->CKTstate0 + here->BSIM4vdes) = vdes; *(ckt->CKTstate0 + here->BSIM4qdef) = qdef;
++                  tl_replays++; tl_replayed = 1;
++                  if ((ckt->CKTmode & MODEINITPRED) && here->tl_when == tl_load - 1) { /* the reference of the verifying iterate is not visible to a pipelined first iterate */
++                      if (!here->tl_okold || fabs(vds-here->tl_vold[0]) > tl_delta || fabs(vgs-here->tl_vold[1]) > tl_delta || fabs(vbs-here->tl_vold[2]) > tl_delta) tl_extra++; }
++                  if (tl_dev) { double r[3]; r[0]=vds; r[1]=vgs; r[2]=vbs; fwrite(r,8,3,tl_dev); }
++                  if (ChargeComputationNeeded) goto line755; else goto line850;
++              }
++          }
++tl_full:
++          if (!(ckt->CKTmode & MODEINITSMSIG)) tl_evals++;
++          if (tl_mask && !tl_aud) { int r[5]; r[0]=here->BSIM4dNodePrime; r[1]=here->BSIM4gNodePrime; r[2]=here->BSIM4sNodePrime; r[3]=here->BSIM4bNodePrime; r[4]=0; fwrite(r,4,5,tl_mask); }
++
+ #ifndef NOBYPASS
+                /* Following should be one IF statement, but some C compilers
+                 * can't handle that all at once, so we split it into several
+@@ -4130,6 +4202,15 @@
+           *(ckt->CKTstate0 + here->BSIM4qdef) = qdef;
+ 
+ 
++          if (tl_aud) { double e;
++              #define TLC(k,val) e = fabs(tl_a[k]-(val))/(ckt->CKTreltol*fabs(val)+ckt->CKTabstol); if (e > tl_amax[k]) tl_amax[k] = e;
++              TLC(0,cdrain) TLC(1,here->BSIM4csub) TLC(2,here->BSIM4cbs) TLC(3,here->BSIM4cbd) }
++          else {
++          here->tl_vold[0]=here->tl_v[0]; here->tl_vold[1]=here->tl_v[1]; here->tl_vold[2]=here->tl_v[2]; here->tl_okold=here->tl_ok; here->tl_when=tl_load;
++          here->tl_v[0]=vds; here->tl_v[1]=vgs; here->tl_v[2]=vbs;
++          here->tl_i[0]=cdrain; here->tl_i[1]=here->BSIM4csub; here->tl_i[2]=here->BSIM4cbs; here->tl_i[3]=here->BSIM4cbd;
++          here->tl_ok = (Check == 0) && !(ckt->CKTmode & (MODEINITJCT|MODEINITFIX)); }
++          if (tl_dev) { double r[3]; r[0]=vds; r[1]=vgs; r[2]=vbs; fwrite(r,8,3,tl_dev); }
+           if (!ChargeComputationNeeded)
+               goto line850;
+ 
+@@ -4185,6 +4266,13 @@
+           here->BSIM4qgso = qgso;
+ 
+ 
++          if (tl_aud) { double e, c = here->BSIM4cggb; if (c < 1e-17) c = 1e-17;
++              #define TLQ(k,val) e = fabs(tl_a[k]-(val))/c; if (e > tl_amax[k]) tl_amax[k] = e;
++              TLQ(4,qgate) TLQ(5,qdrn) TLQ(6,qbulk) TLQ(7,qgdo) TLQ(8,qgso) TLQ(9,*(ckt->CKTstate0 + here->BSIM4qbs)) TLQ(10,*(ckt->CKTstate0 + here->BSIM4qbd)) }
++          else {
++          here->tl_q[0]=qgate; here->tl_q[1]=qdrn; here->tl_q[2]=qbulk; here->tl_q[3]=qgdo; here->tl_q[4]=qgso;
++          here->tl_q[5]=*(ckt->CKTstate0 + here->BSIM4qbs); here->tl_q[6]=*(ckt->CKTstate0 + here->BSIM4qbd); }
++
+ line755:
+           ag0 = ckt->CKTag[0];
+           if (here->BSIM4mode > 0)
+--- a/src/spicelib/devices/bsim4/bsim4def.h	2026-12-19 11:31:35.724179039 -0500
++++ b/src/spicelib/devices/bsim4/bsim4def.h	2026-12-21 20:07:35.866960275 -0500
+@@ -144,6 +144,7 @@
+     double BSIM4mult_fn;
+     double BSIM4nf;
+     int BSIM4off;
++    int tl_ok; long tl_when; int tl_okold; double tl_vold[3]; double tl_v[3]; double tl_i[6]; double tl_q[7];
+ 
+     int BSIM4mode;
+     int BSIM4trnqsMod;

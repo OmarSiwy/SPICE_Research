@@ -1,0 +1,2 @@
+# builds one checker: sh build.sh thinbuf|mfbuf|perm|perm3|diagmatch  (needs round 4's KLU tree and r5/solver's headers)
+N=/home/claude/work/r4/oracle; cd "$(dirname "$0")"; gcc -O3 -march=native -w -I$N/ngspice-src/src/include/ngspice -I$N/ngspice-src/src/maths/KLU -I$N/build/src/include -I$N/ngspice-src/src/include -I/home/claude/work/r5/solver $1.c -o $1 -pthread $N/build/src/maths/KLU/.libs/libKLU.a -lm

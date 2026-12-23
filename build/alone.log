@@ -1,0 +1,182 @@
+15:47:33 DISTURBED: others used 200% of a core over 3 s | sleep 3
+15:47:33 DISTURBED: others used 630% of a core over 0 s | bash -c exit 3
+15:54:33 DISTURBED: others used 13% of a core over 305 s | ./timed.sh logic_10k 1
+15:54:55 ALONE: others used 9% of a core over 16 s | bash -c cat /proc/loadavg > /tmp/kcal2-2.load; /tmp/kcal-bin size=full largest=100000 commit=e922f87 out=/tmp/kcal2-2.zon; echo exit $? >> /
+15:59:04 DISTURBED: others used 14% of a core over 248 s | sh -c date; cat /proc/loadavg; python3 choose.py; cat /proc/loadavg; date
+15:59:08 DISTURBED: others used 30% of a core over 4 s | bash again.sh
+16:02:16 ALONE: others used 12% of a core over 187 s | python3 /home/claude/work/cc-testbed/research/campaign/combined/time.py logic_10k a-timed / ci-relax-timed
+16:07:04 ALONE: others used 11% of a core over 288 s | bash /tmp/cm_time.sh
+16:08:34 ALONE: others used 19% of a core over 19 s | /tmp/onecal.sh /tmp/kcal2-3.zon
+16:10:23 ALONE: others used 0% of a core over 0 s | bash /tmp/astime1.sh
+16:10:26 ALONE: others used 1% of a core over 3 s | bash again.sh
+16:10:47 DISTURBED: others used 60% of a core over 20 s | /tmp/onecal.sh /tmp/kcal2-4.zon
+16:11:26 DISTURBED: others used 102% of a core over 22 s | /tmp/onecal.sh /tmp/kcal2-5.zon
+16:12:07 DISTURBED: others used 103% of a core over 21 s | /tmp/onecal.sh /tmp/kcal2-6.zon
+16:14:55 DISTURBED: others used 38% of a core over 167 s | python3 -I /tmp/klan.py
+16:15:09 DISTURBED: others used 27% of a core over 2 s | bash /tmp/astime2.sh
+16:18:01 ALONE: others used 14% of a core over 172 s | bash /tmp/astime3.sh
+16:19:01 DISTURBED: others used 21% of a core over 20 s | python3 -I /tmp/kwid.py small
+16:19:01 ALONE: others used 0% of a core over 0 s | bash /tmp/fc/timed4.sh
+16:23:09 ALONE: others used 8% of a core over 248 s | ./timed.sh logic_10k 1
+16:26:20 DISTURBED: others used 52% of a core over 105 s | python3 -I /tmp/kwid.py large
+16:27:40 ALONE: others used 13% of a core over 80 s | bash /tmp/fc/timed4.sh
+16:37:48 ALONE: others used 13% of a core over 207 s | python3 /home/claude/work/cc-testbed/research/campaign/combined/time.py digital_pll,caravel_clocking,logic_10k a-timed
+16:57:13 ALONE: others used 13% of a core over 85 s | bash /tmp/fc/timed5.sh
+17:01:20 ALONE: others used 13% of a core over 248 s | bash /tmp/astime4.sh
+17:04:11 ALONE: others used 16% of a core over 169 s | bash /tmp/fc/timed5.sh
+17:07:15 DISTURBED: others used 24% of a core over 41 s | timeout 540 python3 -B research/window/memory.py times /home/claude/work/window-scratch/wmem/zig-out/release/bin/window-memory /home/claude/
+17:35:41 ALONE: others used 7% of a core over 5 s | timeout 200 python3 -B research/window/memory.py times /home/claude/work/window-scratch/wmem/zig-out/release/bin/window-memory /home/claude/
+17:42:36 ALONE: others used 3% of a core over 415 s | bash /tmp/astime5.sh
+17:45:07 ALONE: others used 5% of a core over 151 s | bash /tmp/fc/timed7.sh
+17:49:41 ALONE: others used 6% of a core over 274 s | python3 /home/claude/work/cc-testbed/research/campaign/combined/time.py logic_10k,digital_pll,caravel_clocking a-timed
+17:54:57 ALONE: others used 7% of a core over 304 s | bash /home/claude/work/window-scratch/memtime.sh
+18:15:16 ALONE: others used 0% of a core over 2 s | bash /tmp/mh_sw.sh
+18:24:16 ALONE: others used 0% of a core over 79 s | bash /tmp/mh_time.sh
+18:28:10 ALONE: others used 0% of a core over 221 s | python3 research/campaign/matrix/pairs.py 25 logic_10k,digital_pll,caravel_clocking /home/claude/work/testbed-data-matrix/held/build/testbed
+20:02:43 ALONE: others used 9% of a core over 159 s | python3 research/campaign/matrix/pairs.py 25 digital_pll,caravel_clocking,logic_10k /home/claude/work/testbed-data-matrix/held/build/testbed
+20:05:31 ALONE: others used 5% of a core over 134 s | bash /tmp/lanepairs.sh tran_chain_1k,logic_1k,tran_chain_10k
+20:05:38 ALONE: others used 5% of a core over 5 s | bash mt.sh bin/g1-asm
+20:08:24 ALONE: others used 1% of a core over 4 s | bash prof.sh
+20:11:51 ALONE: others used 3% of a core over 206 s | bash /tmp/lanepairs.sh logic_10k
+20:13:56 ALONE: others used 2% of a core over 125 s | bash /tmp/latchpairs.sh tran_chain_1k,logic_1k,tran_chain_10k 1,2
+20:15:20 ALONE: others used 5% of a core over 84 s | taskset -c 0 python3 -I runp.py 9 1 /home/claude/work/machine-scratch/bin/base-probe/zig-out/probe/bin/vs-driver /home/claude/work/machine-s
+20:21:52 DISTURBED: others used 69% of a core over 28 s | timeout 400 python3 research/campaign/matrix/pairs.py 25 tran_post_2k,logic_1k_rc /home/claude/work/testbed-data-matrix/held/build/testbed f
+20:25:19 DISTURBED: others used 70% of a core over 206 s | timeout 540 python3 -B research/replay/times.py /home/claude/work/window-scratch/replaytime/zig-out/release/bin/window-memory /home/claude/w
+20:28:58 ALONE: others used 1% of a core over 217 s | bash /tmp/latchpairs.sh logic_10k 1,2
+20:33:52 ALONE: others used 2% of a core over 0 s | bash /home/claude/work/machine-scratch/stub/go.sh
+20:34:57 ALONE: others used 14% of a core over 0 s | bash /home/claude/work/machine-scratch/stub/go.sh
+20:40:42 ALONE: others used 4% of a core over 345 s | timeout 540 python3 research/campaign/matrix/pairs.py 5 digital_pll@10,digital_pll@30,digital_pll@100,digital_pll^10,digital_pll^100,caravel
+20:40:45 ALONE: others used 0% of a core over 2 s | bash /tmp/pp.sh
+20:46:04 ALONE: others used 2% of a core over 207 s | timeout 400 python3 -B research/replay/times.py /home/claude/work/window-scratch/replaytime/zig-out/release/bin/window-memory /home/claude/w
+20:46:54 ALONE: others used 4% of a core over 30 s | timeout 400 python3 research/campaign/matrix/pairs.py 25 tran_post_2k,logic_1k_rc /home/claude/work/testbed-data-matrix/held/build/testbed f
+20:47:54 ALONE: others used 18% of a core over 2 s | python3 -I /tmp/fw.py
+20:55:00 ALONE: others used 7% of a core over 203 s | python3 -I /tmp/fw.py
+20:55:37 ALONE: others used 9% of a core over 1 s | bash /home/claude/work/machine-scratch/stub/go.sh
+21:00:23 ALONE: others used 10% of a core over 277 s | bash /tmp/held/t1.sh
+21:03:50 DISTURBED: others used 112% of a core over 2 s | bash /home/claude/work/machine-scratch/stub/go.sh
+21:04:00 ALONE: others used 6% of a core over 3 s | taskset -c 0 python3 -I /home/claude/work/machine-scratch/stub/alt.py 7 1 1 one w8 gather4 gather8 pad pad8 padg4 padg8
+21:04:03 ALONE: others used 18% of a core over 3 s | taskset -c 0 python3 -I /home/claude/work/machine-scratch/stub/alt.py 7 1 1 one w8 gather4 gather8 pad pad8 padg4 padg8
+21:04:06 ALONE: others used 4% of a core over 3 s | taskset -c 0 python3 -I /home/claude/work/machine-scratch/stub/alt.py 7 1 1 one w8 gather4 gather8 pad pad8 padg4 padg8
+21:36:20 DISTURBED: others used 37% of a core over 9 s | bash /tmp/pw.sh
+21:45:22 ALONE: others used 9% of a core over 490 s | bash /tmp/held/t2.sh
+21:49:50 ALONE: others used 5% of a core over 19 s | bash /tmp/pw.sh
+21:51:51 ALONE: others used 11% of a core over 121 s | bash t3.sh
+21:55:32 ALONE: others used 15% of a core over 216 s | timeout 400 python3 -B research/replay/times.py /home/claude/work/window-scratch/replaytime/zig-out/release/bin/window-memory /home/claude/w
+21:59:02 ALONE: others used 11% of a core over 159 s | timeout 400 python3 research/campaign/matrix/pairs.py 25 digital_pll,caravel_clocking,logic_10k /home/claude/work/testbed-data-matrix/held/b
+22:11:38 ALONE: others used 6% of a core over 69 s | python3 -I /tmp/fp.py
+22:15:43 ALONE: others used 8% of a core over 245 s | bash /home/claude/work/window-scratch/rt4.sh
+22:18:57 ALONE: others used 8% of a core over 14 s | bash t4.sh
+22:28:04 ALONE: others used 12% of a core over 498 s | bash /tmp/held/t5.sh
+22:32:17 DISTURBED: others used 83% of a core over 253 s | timeout 420 python3 ab.py 11 replaytime,rtnew sram_10k ring_10k logic_10k tran_chain_10k
+22:39:13 ALONE: others used 10% of a core over 252 s | bash /tmp/held/t6.sh
+22:40:00 ALONE: others used 10% of a core over 0 s | bash /home/claude/work/machine-scratch/stub/go.sh
+22:55:28 ALONE: others used 16% of a core over 344 s | bash /home/claude/work/window-scratch/rt5.sh
+22:56:26 DISTURBED: others used 20% of a core over 58 s | python3 -I /tmp/points.py 7 small
+22:57:41 DISTURBED: others used 111% of a core over 57 s | python3 -I /tmp/points.py 7 small
+22:59:57 DISTURBED: others used 132% of a core over 65 s | python3 -I /tmp/points.py 7 small
+23:00:20 DISTURBED: others used 138% of a core over 23 s | bash /home/claude/work/window-scratch/prof2.sh
+23:01:32 DISTURBED: others used 123% of a core over 60 s | python3 -I /tmp/points.py 7 small
+23:02:26 DISTURBED: others used 105% of a core over 49 s | bash /tmp/held/t7.sh
+23:12:33 DISTURBED: others used 120% of a core over 57 s | python3 -I /tmp/points.py 7 small
+23:21:09 DISTURBED: others used 200% of a core over 6 s | sleep 6 | BY 6 s /usr/local/lib/python3.13/dist-packages/ziglang/zig build-exe -Ofast --dep contr in /home/claude/work/cc-lanes; 6 s /home/claude/work/testbed-data-matrix/held2/build/testbed tran digital_pll@100 d in /home/claude/work/cc-c-matrix
+23:30:38 ALONE: others used 3% of a core over 9 s | bash /tmp/cal.sh
+23:31:28 DISTURBED: others used 79% of a core over 50 s | bash /tmp/held/t8.sh | BY 31 s /usr/local/lib/python3.13/site-packages/ziglang/zig build-exe -OReleaseFast --de in /tmp/held/trace
+23:32:13 DISTURBED: others used 22% of a core over 45 s | python3 -I /tmp/points.py 7 small | BY 3 s python3 /tmp/wr/rest2.py in /home/claude/work/cc-c-matrix
+23:32:50 ALONE: others used 0% of a core over 1 s | bash t7.sh
+23:35:30 ALONE: others used 13% of a core over 160 s | python3 -m ziglang build hotpath -j1
+23:36:47 ALONE: others used 5% of a core over 43 s | python3 -I /tmp/points.py 7 small
+23:37:49 ALONE: others used 2% of a core over 63 s | timeout 400 bash /tmp/wr/bound.sh
+23:39:12 ALONE: others used 8% of a core over 83 s | python3 -B research/replay/gap.py /home/claude/work/window-scratch/probe/zig-out/release/bin/vs-driver /home/claude/work/window-scratch/deck
+23:39:13 ALONE: others used 17% of a core over 0 s | bash ../machine-scratch/builtt.sh
+23:42:34 ALONE: others used 4% of a core over 182 s | python3 -I /tmp/points.py 5 big
+23:45:01 ALONE: others used 16% of a core over 2 s | bash /tmp/held/tv.sh 5 logic_10k,digital_pll,caravel_clocking bold 1 1 bnew 1 16 bsl 1 16 tnew 1 16 tnew 2 16 tsl 1 16 tsl 2 16 tsl 8 16 tsl
+23:48:57 ALONE: others used 9% of a core over 91 s | bash t9.sh
+23:50:26 ALONE: others used 14% of a core over 88 s | bash /tmp/held/tv.sh 5 logic_10k,digital_pll,caravel_clocking bold 1 1 bnew 1 16 bsl 1 16 bsl 1 116 tsl 1 16 tsl 2 16 tsl 4 16 tsl 8 16 tsl 
+23:55:07 ALONE: others used 18% of a core over 56 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll,caravel_clocking tsl 2 16 6 .7 tsl 2 16 3 .5 tsl 2 16 1.5 .4 tsl 2 116 6 .7 tsl 2 116 3 .5 tsl 
+23:56:49 ALONE: others used 6% of a core over 3 s | timeout 280 python3 ab.py 11 rtold,replaytime digital_pll caravel_clocking logic_10k sram_10k ring_10k tran_chain_10k logic_1k sampler_1k lo
+00:03:48 DISTURBED: others used 59% of a core over 279 s | timeout 280 python3 ab.py 11 rtold,replaytime digital_pll caravel_clocking logic_10k sram_10k ring_10k tran_chain_10k logic_1k sampler_1k lo | BY 61 s /tmp/r7c/data/build/testbed tran digital_pll ideas=r7c-bend,ce-publish,mx-incomp in /home/claude/work; 13 s /tmp/r7c/data/build/testbed tran digital_pll ideas=ce-budget,ce-publish,r7c-wild in /home/claude/work/cc-r7-c; 9 s /tmp/r7c/data/build/testbed tran logic_1k ideas=r7c-bend,ce-publish,mx-incomplet in /home/claude/work; 9 s /home/claude/work/r4/oracle/ng/bin/ngspice -b /tmp/tmprjq8bh3u/deck.cir in /tmp/tmprjq8bh3u
+00:03:56 DISTURBED: others used 152% of a core over 0 s | bash t10.sh
+00:07:10 DISTURBED: others used 63% of a core over 105 s | bash t10.sh | BY 30 s /tmp/r7c/data/build/testbed tran digital_pll ideas=ce-budget,ce-publish,r7c-rate in /home/claude/work/cc-r7-c; 6 s /tmp/r7c/data/build/testbed tran digital_pll ideas=ce-budget,ce-publish,r7c-patc in /home/claude/work; 2 s /tmp/r7c/data/build/testbed tran digital_pll ideas=ce-budget,ce-publish,r7c-patc in /home/claude/work/cc-r7-c; 1 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-r7-c/research/testbed
+00:11:46 DISTURBED: others used 23% of a core over 270 s | timeout 270 python3 ab.py 15 rtold,replaytime digital_pll caravel_clocking logic_10k sram_10k ring_10k | BY 21 s /tmp/r7c/data/build/testbed tran digital_pll ideas=ce-budget,ce-publish,r7c-rate in /home/claude/work/cc-r7-c; 1 s python3 /home/claude/work/cc-r7-a/research/round7/a/clocks.py islands in /tmp; 1 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude
+00:12:30 ALONE: others used 4% of a core over 44 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll,caravel_clocking bold 1 1 bnew 1 16 bsl 1 16 binv 1 16 tinv 1 16 tinv 2 16 tinv 4 16 tinv 8 16 
+00:12:44 ALONE: others used 13% of a core over 7 s | bash /tmp/pcal.sh
+00:21:59 ALONE: others used 7% of a core over 270 s | timeout 270 python3 ab.py 15 rtold,replaytime digital_pll caravel_clocking logic_10k sram_10k ring_10k
+00:28:30 DISTURBED: others used 23% of a core over 44 s | bash /tmp/btw.sh
+00:28:39 DISTURBED: others used 82% of a core over 9 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll binv 1 16 bscr 1 16 tscr 1 16 tscr 2 16 | BY 5 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-testbed/research/testbed
+00:29:40 DISTURBED: others used 99% of a core over 54 s | bash /tmp/btw.sh | BY 24 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-testbed/research/testbed; 9 s /home/claude/work/testbed-data-r7b/build/testbed tran logic_1k data=/home/claude in /home/claude/work/cc-r7-b/research/testbed
+00:30:46 ALONE: others used 9% of a core over 45 s | bash /tmp/btw.sh
+00:33:42 ALONE: others used 13% of a core over 0 s | bash -c cat /proc/loadavg; for k in 1 2 3 4 5; do /tmp/r7c/tangent; done; cat /proc/loadavg
+00:39:34 ALONE: others used 7% of a core over 16 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll bold 1 1 bscr 1 16 blaz 1 16 tlaz 1 16 tlaz 2 16 tlaz 16 16
+00:44:22 ALONE: others used 6% of a core over 287 s | bash f.sh
+00:55:41 DISTURBED: others used 56% of a core over 1 s | bash ../machine-scratch/pll.sh
+00:58:25 DISTURBED: others used 45% of a core over 30 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll,caravel_clocking bold 1 1 blaz 1 16 bcar 1 16 tcar 1 16 tcar 2 16 tcar 16 16 | BY 7 s python3 - in /home/claude/work/cc-base
+01:05:34 ALONE: others used 7% of a core over 226 s | timeout 560 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 3 digital_pll@10,digital_pll@30,digital_pll@100,digital_
+01:10:28 ALONE: others used 7% of a core over 207 s | timeout 560 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 3 digital_pll@10,digital_pll@30,digital_pll@100,digital_
+01:11:33 ALONE: others used 8% of a core over 66 s | bash ../machine-scratch/r.sh
+01:14:19 ALONE: others used 9% of a core over 43 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll,caravel_clocking bold 1 1 bsl 1 16 bsrt 1 16 bsid 1 16 tsid 1 16 tsid 2 16 tsid 4 16 tsid 8 16 
+01:14:33 ALONE: others used 18% of a core over 14 s | timeout 100 bash -c for d in digital_pll@10 caravel_clocking@100; do taskset -c 0 /tmp/probe_b/testbed tran  $d data=/home/claude/work/testb
+01:20:38 ALONE: others used 5% of a core over 39 s | bash /tmp/held/tv.sh 4 logic_10k,digital_pll,caravel_clocking bsid 1 16 bshr 1 16 tsid 2 16 tshr 2 16 tsid 8 16 tshr 8 16 tsid 16 16 tshr 16
+01:20:49 ALONE: others used 12% of a core over 11 s | timeout 100 bash -c bash /tmp/probe.sh; bash /tmp/probe.sh
+01:32:24 ALONE: others used 6% of a core over 237 s | timeout 420 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 2 digital_pll@10,digital_pll@30,digital_pll@100,digital_
+01:54:23 ALONE: others used 12% of a core over 9 s | timeout 90 bash /tmp/mw_bits.sh digital_pll@10 caravel_clocking@30 digital_pll
+01:55:40 ALONE: others used 7% of a core over 44 s | timeout 250 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 5 digital_pll,caravel_clocking,logic_10k,sram_10k /tmp/b
+02:03:25 ALONE: others used 8% of a core over 395 s | /tmp/r7c/timed.sh
+02:08:17 ALONE: others used 6% of a core over 253 s | /tmp/r7c/timed.sh
+02:36:17 DISTURBED: others used 30% of a core over 296 s | bash /tmp/held/t9.sh | BY 64 s /home/claude/work/cc-r7-a-data/build/testbed tran digital_pll_use data=/home/cla in /home/claude/work/circuit-core; 5 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-r7-a/research/testbed; 1 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude
+02:42:00 DISTURBED: others used 23% of a core over 222 s | timeout 400 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 3 digital_pll@10,digital_pll@30,digital_pll@100,digital_ | BY 32 s /home/claude/work/cc-r7-a-data/build/testbed tran digital_pll_use data=/home/cla in /home/claude/work/circuit-core; 6 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-r7-a/research/testbed
+03:04:41 ALONE: others used 19% of a core over 19 s | bash kt.sh
+03:06:00 DISTURBED: others used 22% of a core over 79 s | python3 -B /home/claude/work/cc-window/research/replay/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/c | BY 11 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I engine -I /home/claude/wo in /home/claude/work/cc-testbed/research/testbed
+03:09:19 DISTURBED: others used 25% of a core over 199 s | bash /tmp/held/t10.sh | BY 16 s ./merged tran logic_10k ideas=a-timed data=/home/claude/work/testbed-data-combin in /tmp/tbx; 9 s ./merged tran digital_pll ideas=a-timed data=/home/claude/work/testbed-data-comb in /tmp/tbx; 2 s ./merged tran tran_chain_10k ideas=a-timed data=/home/claude/work/testbed-data-c in /tmp/tbx
+03:12:48 ALONE: others used 9% of a core over 209 s | bash /tmp/held/t11.sh
+03:18:25 ALONE: others used 11% of a core over 201 s | timeout 400 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 3 digital_pll@10,digital_pll@30,digital_pll@100,digital_
+03:18:25 ALONE: others used 3% of a core over 0 s | bash kp.sh
+03:19:22 ALONE: others used 10% of a core over 57 s | python3 -B /home/claude/work/cc-window/research/replay/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/c
+03:24:58 ALONE: others used 9% of a core over 232 s | python3 -B /home/claude/work/cc-window/research/replay/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/c
+03:25:22 ALONE: others used 9% of a core over 23 s | bash kq.sh kd desc/digital_pll desc/logic_10k bypass=budget
+03:26:57 ALONE: others used 9% of a core over 60 s | bash kq.sh kr desc/digital_pll desc/logic_10k desc/caravel_clocking desc/tran_chain_10k desc/sram_10k desc/ring_10k bypass=budget
+03:30:14 ALONE: others used 5% of a core over 83 s | python3 -B /home/claude/work/cc-window/research/replay/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/c
+03:33:58 ALONE: others used 6% of a core over 93 s | bash kq.sh kr desc/digital_pll desc/logic_10k desc/caravel_clocking desc/tran_chain_10k desc/sram_10k desc/ring_10k bypass=none
+03:40:10 DISTURBED: others used 20% of a core over 372 s | python3 -B /home/claude/work/cc-window/research/replay/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/c | BY 4 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude; 3 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I /home/claude/work/testbed in /home/claude/work/cc-r7-b/research/campaign/card; 2 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -I /home/claude/work/testbed in /home/claude/work/cc-r7-b/research/campaign/card/first; 1 s /home/claude/work/testbed-data-r7b/nv/nvidia/cu13/bin/../nvvm/bin/cicc --c++17 - in /home/claude/work/cc-r7-b/research/campaign/card
+03:50:19 DISTURBED: others used 21% of a core over 438 s | python3 -B /home/claude/work/window-scratch/default.py /home/claude/work/window-scratch/default/zig-out/bin/window-memory /home/claude/work/ | BY 17 s /usr/local/lib/python3.13/site-packages/ziglang/zig build-lib --listen=- -dynami in /home/claude/work/cc-base/models; 4 s /home/claude/work/testbed-data-r7b/tmp/copy/sweep /home/claude/work/testbed-data in /home/claude/work/cc-r7-b/research/campaign/card/first; 3 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude; 1 s /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -imultiarch x86_64-linux-gnu in /home/claude/work/cc-r7-b/research/campaign/card/first
+03:53:32 ALONE: others used 3% of a core over 26 s | bash kq.sh kw desc/ring_10k desc/digital_pll desc/tran_chain_10k bypass=budget
+03:56:55 ALONE: others used 9% of a core over 55 s | bash kp2.sh
+03:59:17 ALONE: others used 8% of a core over 33 s | bash /tmp/held/tl.sh
+04:01:36 ALONE: others used 2% of a core over 26 s | bash /tmp/held/tl.sh
+04:13:58 ALONE: others used 5% of a core over 60 s | bash kz.sh large
+04:14:44 ALONE: others used 10% of a core over 25 s | bash kz.sh small
+04:15:53 ALONE: others used 4% of a core over 69 s | bash kz.sh use
+04:17:13 ALONE: others used 7% of a core over 37 s | bash kz.sh plain
+04:17:25 ALONE: others used 6% of a core over 12 s | bash kc.sh
+04:32:11 DISTURBED: others used 23% of a core over 3 s | /tmp/tbx/lanecrew/counts 200 /tmp/tbx/dump/tran_chain_10k.bin /tmp/tbx/dump/tran_post_2k.bin /tmp/tbx/dump/ring_10k.bin
+04:34:34 ALONE: others used 3% of a core over 29 s | bash kz.sh small
+04:37:42 ALONE: others used 4% of a core over 68 s | bash kz.sh large
+04:40:44 ALONE: others used 5% of a core over 70 s | bash kz.sh use
+04:45:45 ALONE: others used 2% of a core over 209 s | timeout 400 python3 /home/claude/work/cc-c-matrix/research/campaign/matrix/pairs.py 3 digital_pll@10,digital_pll@30,digital_pll@100,digital_
+04:49:42 ALONE: others used 6% of a core over 43 s | bash kz.sh plain
+05:03:04 ALONE: others used 3% of a core over 58 s | bash kz.sh large
+05:10:53 ALONE: others used 4% of a core over 42 s | bash kv.sh
+05:32:33 ALONE: others used 11% of a core over 71 s | bash kz.sh large
+05:33:01 DISTURBED: others used 33% of a core over 29 s | bash kz.sh small | BY 1 s /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-for in /home/claude
+05:37:03 ALONE: others used 8% of a core over 85 s | bash kz.sh use
+05:44:58 ALONE: others used 11% of a core over 41 s | bash kz.sh plain
+05:45:02 ALONE: others used 7% of a core over 4 s | /tmp/tbx/lanecrew/counts 300 /tmp/tbx/dump/tran_chain_10k.bin /tmp/tbx/dump/tran_post_2k.bin /tmp/tbx/dump/ring_10k.bin
+05:45:30 ALONE: others used 9% of a core over 28 s | bash kz.sh small
+05:55:39 DISTURBED: others used 51% of a core over 0 s | bash /tmp/held/pfit.sh
+05:56:35 ALONE: others used 15% of a core over 29 s | bash /tmp/go21.sh
+06:06:33 ALONE: others used 5% of a core over 82 s | bash /tmp/held/pfit.sh
+06:08:47 DISTURBED: others used 78% of a core over 134 s | python3 -B /home/claude/work/window-scratch/rest-pairs.py /home/claude/work/window-scratch/rest-old/zig-out/bin/vs-driver /home/claude/work/ | BY 93 s /home/claude/work/ngosdi/ng/bin/ngspice -b /tmp/nn/vt.cir in /tmp/nn
+06:11:55 DISTURBED: others used 101% of a core over 93 s | bash /tmp/held/pfit.sh | BY 91 s /home/claude/work/ngosdi/ng/bin/ngspice -b /tmp/nn/vt.cir in /tmp/nn
+06:14:19 ALONE: others used 5% of a core over 79 s | bash /tmp/held/pfit.sh
+06:16:28 ALONE: others used 13% of a core over 0 s | bash sl.sh
+06:26:32 DISTURBED: others used 40% of a core over 24 s | bash sl.sh
+06:40:30 ALONE: others used 8% of a core over 22 s | bash sl.sh
+06:48:40 ALONE: others used 11% of a core over 66 s | python3 -I /home/claude/work/cc-third/research/campaign/third/timed.py 3 logic_1k,mesh_600,islands,digital_pll_use third=3 ahead=0 ahead=1 t
+06:59:38 ALONE: others used 10% of a core over 104 s | python3 -B /home/claude/work/window-scratch/rest-pairs.py /home/claude/work/window-scratch/rest-old/zig-out/bin/vs-driver /home/claude/work/
+06:59:38 ALONE: others used 11% of a core over 0 s | bash sz.sh sbase s1 desc/logic_10k desc/digital_pll desc/caravel_clocking desc/tran_chain_10k desc/sram_10k desc/ring_10k
+07:03:17 ALONE: others used 6% of a core over 219 s | bash /tmp/held/phome.sh
+07:03:51 ALONE: others used 8% of a core over 34 s | python3 -B /home/claude/work/window-scratch/rest-pairs.py /home/claude/work/window-scratch/rest-old/zig-out/bin/vs-driver /home/claude/work/
+07:04:51 ALONE: others used 14% of a core over 60 s | bash sz.sh sl1 s1 desc/logic_10k desc/digital_pll desc/caravel_clocking desc/tran_chain_10k desc/sram_10k desc/ring_10k
+07:25:58 ALONE: others used 12% of a core over 63 s | python3 -I /home/claude/work/cc-third/research/campaign/third/timed.py 3 logic_1k,sram_1k,islands,digital_pll_use third=3 stretch=1.6 per_ra
+07:49:20 ALONE: others used 11% of a core over 124 s | python3 -B /home/claude/work/window-scratch/rest-pairs.py /home/claude/work/window-scratch/m-old/zig-out/bin/vs-driver /home/claude/work/win
+07:49:34 ALONE: others used 6% of a core over 14 s | bash ev.sh
+08:05:37 ALONE: others used 8% of a core over 60 s | bash sz.sh sbase s3 desc/logic_10k desc/digital_pll desc/caravel_clocking desc/tran_chain_10k desc/sram_10k desc/ring_10k

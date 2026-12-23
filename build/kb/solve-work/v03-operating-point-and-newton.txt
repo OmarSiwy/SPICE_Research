@@ -1,0 +1,278 @@
+Verdicts: the operating point, sweeps, and Newton's iteration
+Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.md).
+@ r3-P4 | Wave-order start | TAKEN | built | iterations, evaluations
+idx: Solve the DC circuit component by component in signal-flow order, then run ordinary Newton from that point under the unchanged acceptance test
+what: Build the graph of which node's current depends on which voltage (gate to drain and source; drain and source both ways; resistors both ways). Contract strongly connected components, level the rest, and solve level by level, each component by its own small Newton with everything upstream final. The core reads the graph from the nonzeros of the Jacobian at two probe points and matches equations to unknowns first, so rails tear without a list.
+why: Plain Newton dies on a chain because the first linear solve overflows: each stage has gain near 30, so the update grows geometrically with depth, and no limiter that acts after the solve can help. In wave order each device is evaluated only in its own level, so the count does not depend on depth. In the core: 2 Newton iterations on chains of 100 to 10,000 transistors where ngspice takes 30, 101 and 412.
+held: Holds, and it is why the core wins its largest operating points. The round-3 comparison flattered it: its MOS limiting was a simplified port, and on five of nine toys a plain clamp was as good. On the busy set it wins on rings, logic and SRAM (2 to 9 iterations against 8 to 42) and loses on the samplers (23 against 22, 31 evaluations a transistor against 22), whose point does not settle within `itl4`.
+lesson: The idea is 40 years old (Wei 1982; also the sorting step of cF07). It waited in the "candidate, low confidence" column until it was run on real decks.
+next: An early sign that a start is bad (a third update that does not contract), so the samplers and regulated rails stop paying `itl4` iterations. The same order applied to a window in time is r5w-order.
+best: 412 to 2 iterations; 11.5x ngspice on `op_chain_10k` (measured in core, one worker)
+ev: measured in core
+src: {pr:P4. SCC}; {dec:RM5}; {dec:RM6}; {vs:7.}
+code: `src/operating_point/waves.zig`, `src/solver/nonlinear/wave_order.zig`; test `tests/wave_order.zig`; example `wave_order_start.py`
+@ r5t-R2 | Torn-rail start | TAKEN | built | iterations
+idx: Before the wave order, give every node of a resistive supply net the voltage of its nearest source by resistance and take it out of the graph
+why: On a resistive supply mesh every stage reads every other's current, so the graph is one component and the wave order had nothing to solve. With the rails held the mesh takes 2 iterations against ngspice's 26 (1,495 at 341 mV of drop). The first form contracted a net only if it held one source value, which fails on any rail with a bleed path to the other; the check found it and the rule became "nearest by resistance". A node is held only while its conductance to neighbours held at the same source outweighs everything else on its row, which needs no number.
+held: Holds for ideal supplies. Behind a regulator it costs: a loaded rail no ideal source reaches is put at the wrong side, and Newton loses 10 iterations before the ladder takes over (8 to 25 on a follower, 12 to 22 on a current sink).
+lesson: One start did what a faster factor, its threading and a second pattern were planned to do (the check: "R2 makes S4, S5 and most of R4 unnecessary for this case"). Ask for a better start before a faster solver.
+next: A real regulator deck. Also a rail that is tied through a pass transistor: solve the regulator loop first as its own component.
+best: 26 to 2 iterations; 540 to 40 ms, 4.4x ngspice (measured in core)
+ev: measured in core
+src: {tl:2.2 R2}; {ck:4. Timeloop}; {dec:ST1}; {ben:24.}
+code: `src/operating_point/supplies.zig`
+@ r5t-R3 | Bit-exact copy of solved components | DISCARDED | closed: measured | evaluations
+idx: In the wave order, a component whose inputs equal a solved one's bit for bit copies its result and its device outputs
+why: It works on chains (3 distinct stages of 50) but on the mesh 1,152 devices take 1,018 states at 1e-12 V and 18 only at 1e-9 V. The looser r5s-S4 needs no exactness because Newton judges the result.
+held: Superseded.
+next: None.
+best: 3 distinct stages of 50 (measured)
+ev: measured counts
+src: {tl:2.2 R2}; {sm:S4: a memo}
+@ r5s-S4 | Memo of solved stages | TAKEN | building | evaluations
+idx: Key a component by its cards, wiring and boundary voltages; within vntol of a solved one copy its solution, otherwise start its Newton from the nearest solved one
+why: As a start it needs no exactness, so a hash collision costs iterations and no accuracy. Evaluations of the pass fell from 300 to 20, and on branch `start` from 5,000 to 20 instances on `op_chain_1k` and 5,760 to 40 on the mesh. With every stage a different size (20% in width, 40 mV in threshold) it still saves 2.4 to 2.6x.
+held: Holds. It is what lifts `op_chain_100` over 3x in the check's low estimate.
+next: On a shuffled mesh it finds fewer copies because the wiring is hashed in the order unknowns are numbered: use a canonical order. Not valid where a gate draws current unless the load enters the key.
+best: 5,000 to 20 evaluations; `op_chain_1k` 27.5 to 12.3 ms (measured in core, branch `start`)
+ev: measured in core on a branch
+src: {sm:S4: a memo}; {ck:4. Timeloop}; {pl:Step 3}
+code: branch `start`, `src/operating_point/wave_graph.zig` (decision ST5 there)
+@ cA01-pnjlim | Junction limiting | TAKEN | built | iterations
+idx: Limit a junction voltage's change logarithmically, evaluate the device at the limited voltage, and never accept that iteration
+why: From zero the shared circuit takes 11 iterations against 18, and the residual peaks at 0.36 A instead of 636 A, which on a larger circuit is an overflow.
+held: Holds.
+next: None; it is ngspice's rule and part of matching its grid.
+best: 18 to 11 iterations (toy, reproduced by the example)
+ev: measured; built
+src: {A01:3. Walk-through}; {dec:C6}
+code: `src/kernel/limit.zig`; example `newton_limiting.py`
+@ dec-C6 | MOS limiting (fetlim, limvds) | TAKEN | built | iterations
+idx: ngspice's limits on gate and drain voltage steps, by region
+why: Needed for plain Newton to settle chains up to about 140 stages. One deliberate difference: the core refuses any iteration a limit moved, ngspice only those `pnjlim` moved.
+held: The difference costs 3 iterations in 355 on `sram_100` and 5 in 1,185 on `logic_1k`, and none on ten other transients.
+next: If iteration parity is wanted exactly, copy ngspice's flag; the core's rule is the safer one, since the device was not evaluated at the accepted point.
+best: 33 iterations at 50 stages, 99 at 138 (measured in core)
+ev: measured in core
+src: {dec:C6}; {dec:SC4}; {vs:8.}
+code: `src/kernel/limit.zig`
+@ fid-seed | Junction start | TAKEN | building | iterations
+idx: Begin Newton from zero with every junction at its critical voltage, as ngspice's MODEINITJCT does
+why: On the pinned ladder the core's plain Newton gives up after 2 to 3 iterations where ngspice's converges in 30 at 100 transistors. The likely cause, not verified at the time, is the all-zero start. It needs a `seed` in the device contract, one of the two additions the plan allows.
+held: Holds; it matters wherever the wave order is refused.
+next: The ladder's counts on the busy set with and without it.
+best: no number yet
+ev: argued from ngspice's counts
+src: {fid:1. The fidelity table}; {vs:5. Findings}; {pl:Binding rules}
+code: branch `vera`
+@ dec-C1 | Continuation ladder per lane | TAKEN | built | iterations
+idx: Plain Newton, then gmin stepping with an adaptive factor, then source stepping, each lane of a batch on its own rung
+why: ngspice's own rules (`cktop.c`) with no number added. A published point always comes from the unmodified system: the last solve of every rung is at `gmin = 0` and full sources.
+held: Holds. On ngspice's own ladder the core runs at 0.28 to 0.89 of ngspice, all of it evaluation cost.
+next: The missing rungs are plan step 5 (below).
+best: gmin stepping carries the 200-stage chain in 198 iterations (measured in core)
+ev: measured in core
+src: {dec:C1}; {A01:4. Continuation}; {fid:1. The fidelity table}
+code: `src/solver/nonlinear/continuation.zig`
+@ dec-C2 | ngspice's floor of 100 iterations a rung | OPEN | closed: argued | iterations
+idx: ngspice raises any limit under 100 to 100 inside NIiter, so its rungs run longer than the option set says
+why: Not copied because it is a number the rules do not show.
+held: It makes the core's ladder back off where ngspice would settle in 51 to 100 iterations. Round 5 met the same limit in a sweep: a change walks down a chain about a stage an iteration and needs 60.
+next: Count rungs lost on the busy operating points. Copy the floor if more than one deck needs it.
+best: no number
+ev: argued
+src: {dec:C2}; {fid:1. The fidelity table}
+@ dec-C3 | Two missing rungs: device gmin and an operating point by transient | TAKEN | planned | iterations
+idx: Step the device models' own gmin; or ramp the supplies in a transient and stop when nothing moves
+why: No hand-written model reads `gmin`, so the first would have repeated plain Newton then; production models do read it.
+held: The reason expired when production models arrived. The second rung is also the only fallback that follows a physical path.
+next: Plan step 5: every rung of ngspice's ladder.
+best: no number
+ev: argued
+src: {dec:C3}; {pl:Step 5}; {A01:4. Continuation}
+@ cA01-ptran | Pseudo-transient | DISCARDED | closed: measured | iterations
+idx: Integrate `C x' = -f(x)` with artificial or real capacitances and growing steps until rest
+why: On nine toy circuits, with the devices' own capacitances and a cap of 400, it failed on seven.
+held: Weak evidence: one step rule, a cap of 400, a simplified model. It is a rung of last resort in ngspice, not a rival to the wave order.
+next: With dec-C3.
+best: 379 evaluations an instance on logic against 8.8 for the wave order (toy)
+ev: measured, toy
+src: {pr:3. Hard operating points}
+@ cA01-arc | Arc-length homotopy | OPEN | hook | iterations
+idx: Follow the solution curve of a deformed problem by its arc length, so the path may turn back
+why: Failed on 200 stages and more, took 88 to 271 evaluations an instance where it converged. The one thing it does that nothing else here does is pass a fold: a Schmitt trigger's transfer curve, where a plain sweep has no next point.
+held: As a start it is beaten. For sweeps through folds nothing is built.
+next: A Schmitt trigger swept both ways. Build pseudo-arc-length only if users sweep bistable circuits.
+best: 88 evaluations an instance at 50 stages against 4 (toy)
+ev: measured, toy
+src: {pr:3. Hard operating points}; {A02:1. DC sweep}
+@ r3-clamp | A bare clamp on node updates | DISCARDED | closed: measured | iterations
+idx: Limit every node's Newton update to 0.3 V
+why: 10 evaluations an instance on chains to 200 stages and 8 on an amplifier cascade, the best simple rung; it failed at 2,000 stages and took 92 on logic.
+held: Holds as a finding: it equals or beats the wave order on five of nine toys, which the audit used to correct the claim. It is an accuracy-free number but not SPICE's.
+next: As an inner damping of a component's own solve it is already in the pass.
+best: 8 to 92 evaluations an instance (toy)
+ev: measured, toy
+src: {pr:3. Hard operating points}; {a3:4. Overclaims}
+@ br-nodeset | Nodesets at a cost of O(nodesets) | TAKEN | built | set-up
+idx: Hold each nodeset through one diagonal entry found by one search, instead of walking every node for each
+why: ngspice spends 37 of 39 s of one SRAM operating point there.
+held: Holds.
+next: None.
+best: 37 of 39 s of ngspice's time avoided (measured on ngspice)
+ev: measured on ngspice; built
+src: {br:4.6}; {dec:C5}; {a4:1. Rerun}
+code: `src/solver/nonlinear/homotopy.zig`
+@ r3-P5 | Deflation: all operating points | OPEN | never tested | none
+idx: After a root is found, divide it out of the equations by a scalar factor and run Newton again; it reuses the ordinary factor and costs one dot product a known root
+why: It found all 3 states of a latch cell in 6, 5 and 9 iterations and all 3 of a self-biased loop, including the dead state at start-up. It is a new analysis, not a faster one, so no round built it.
+held: Cost is not the question. Counts grow as 3^k for k latches, so it is for loops of about 100 unknowns.
+next: A bandgap with a start-up circuit on BSIM4: does it find the dead state? A few days of work, no rival in ngspice.
+best: 3 of 3 states in 25 iterations in all (toy)
+ev: measured, toy; never tested on a production model
+src: {pr:P5. Deflated}; {br:2.5}
+code: the step-scale hook in `src/solver/nonlinear/newton.zig`
+@ r1-A7 | Load-line junction limiter | OPEN | hook | iterations
+idx: Limit a junction to the exact crossing of the device's curve with the load line the linearised circuit already gives, a scalar solve a junction
+why: From zero 4 iterations against 8 on the shared circuit at SPICE tolerance. Kept as a hook for junctions only: internal nodes lead just 8.6% of hard iterates in ESpice's census, and the decks where the operating point is expensive are MOS logic.
+held: Two junctions are weak evidence. The wave order has since taken most cold starts.
+next: Diode and bipolar decks, total iterations against `pnjlim`. Dead under 20% fewer.
+best: 8 to 4 iterations (toy)
+ev: measured, toy
+src: {c1:A7}; {c2:A7}; {li:2. Novelty}
+@ r3-A7MOS | The load-line limiter extended to MOS devices | DISCARDED | closed: measured | iterations
+idx: The same scalar solve on a transistor's drain curve
+why: Failed on 7 of 9 circuits and was 13 and 2.3 times slower on the other two; each iteration adds three evaluations.
+held: Holds: a failure to converge does not depend on cost. It is also the evidence against wave-domain iteration (cF09-SIM).
+next: None.
+best: 7 failures of 9 (toy)
+ev: measured, toy
+src: {pr:3. Hard operating points}
+@ dc-warm | Warm sweeps in segments | TAKEN | built | iterations, evaluations
+idx: Each sweep point starts at the point before; a sweep is cut into segments so that workers and lanes can share it
+why: Cold lanes cost 9.1 evaluations a transistor a point against ngspice's 2.1. Warm segments of 32 cut `dc_sweep_1024` from 1,386 to 273 ms. A failed warm point now falls to the wave-order start after `itl4` instead of running 50 iterations and then the ladder: at 0.571 V a change walks down the 50-stage chain a stage an iteration, and the start takes 2.
+held: Holds. The kill line, 3x ngspice, is not met on one worker (0.71 and 0.59): 86% of the time is the model at 2 to 3 evaluations a point, which the kernel and replay take.
+lesson: The first build made every point a cold lane "for throughput", from an argument in the collection. It cost 5x.
+next: Kernel and replay along the segment (plan 1A, 1C): the prototype reaches 0.047 to 0.23 evaluations a point.
+best: 2.1 and 8.1 ms on one worker (prototype) against 11.2 and 103 for ngspice at 16 threads
+ev: measured in core; target from a prototype
+src: {sm:Sweeps}; {fid:1. The fidelity table}; {A02:5. Complexity}; {pl:Step 3}
+code: `src/analysis/dc.zig`
+@ r5t-R6 | Coarse scout sweep | DISCARDED | closed: argued | iterations
+idx: Run 16 points in series first, then one warm segment a worker from its scout point
+why: Superseded: a segment started by the wave order costs about a warm point, so no scout is needed.
+held: Holds where the wave order applies. For a circuit it refuses, a scout is still the cheap way to start 16 segments.
+next: Use it only if a sweep's segments start from the ladder.
+best: 16 scout points for about 1,200 evaluations (measured counts)
+ev: measured counts; superseded
+src: {tl:2.4 R5 and R6}; {sm:Sweeps}
+@ r5s-D12 | Linear predictor along a sweep | DISCARDED | closed: measured | iterations
+idx: Extrapolate the next sweep point from the last two
+why: Saves 0.012 evaluations a point and moves answers by 0.95 of the acceptance bound; in the core it saved nothing.
+held: Holds.
+next: None.
+best: 0.059 to 0.047 evaluations a point (prototype)
+ev: prototype and core
+src: {sm:3. Candidates}
+@ r3-pred | Linear prediction of the next time point | TAKEN | built | iterations
+idx: Start each step's Newton from the line through the last two accepted points
+why: ngspice does it, so matching its points requires it: without it the chain lay 5.4 mV from ngspice at an edge, with it 7.6 uV. Turning it off costs 682 iterations instead of 589.
+held: Holds. Round 3 compared its modes with "no predictor" and so overstated every gain by 13 to 26%.
+lesson: Wrong baseline: the incumbent was assumed simpler than it is.
+next: A window needs predictions many steps ahead; see r5w-pred.
+best: 682 to 589 iterations (measured)
+ev: measured
+src: {dec:T12}; {tl:3. The deaths}; {pr:2. Newton-level}
+code: `src/analysis/tran.zig`
+@ r5t-C5 | Quadratic prediction | OPEN: re-judge | closed: measured | iterations
+idx: Extrapolate from three points instead of two
+why: 589 to 519-526 iterations on the chain, 476 to 479-483 post-layout. Closed because it moves the waveform 1.4 mV from ngspice's, over the comparison's 1.2 mV bound.
+held: The iterations do not depend on cost. But the reason for closing is **distance from ngspice's own default run, not error**: on the busy set ngspice's default run is itself 10 to 67 mV from a fine-step reference. Changing any predictor moves where Newton stops inside its tolerance.
+lesson: Two oracles are in use: "ngspice's points" and "the true waveform". A discard should say which one it failed.
+next: Judge it, and the better predictors a window needs, against the fine-step reference (`reference.py`). Worth 11% on chains, nothing post-layout.
+best: 589 to 519 iterations (measured)
+ev: measured, two agents
+src: {tl:1. Candidates}; {sm:3. Candidates}; {vs:7.}
+@ r5s-D4 | Prediction from one stimulus period ago | OPEN: re-judge | closed: measured | iterations
+idx: Start a step from the waveform one clock period earlier, as video codecs predict a block
+why: As the start of the next step it is worse than the line: 589 to 626 and 476 to 491 iterations.
+held: For the next step, yes. A window needs guesses 8 to 32 steps ahead, where a line fails at every edge and a stored period does not. That use was not tested.
+next: Inside the window study: rounds at W = 16 with the periodic guess against the extrapolated one on a clocked deck.
+best: 589 to 626 (worse; measured)
+ev: measured for one step ahead
+src: {sm:3. Candidates}
+@ r3-C1b | Accept the first iterate | DISCARDED | closed: measured | iterations
+idx: Skip the confirming iterate when the predicted point already passes the test
+why: It fires on 17 of 231 steps, at most 10% on toys. The reason is structural: a step limited by truncation error is one whose predictor missed by more than Newton's tolerance. On a source with 801 corners it published the previous point again and again, 2.5e-2 V of error.
+held: Holds at any cost.
+next: None.
+best: 17 of 231 steps (measured)
+ev: measured, three agents
+src: {pr:2. Newton-level}; {tl:1. Candidates}; {sm:3. Candidates}
+@ r5t-C7 | Skip the confirming iterate on an estimate of curvature | OPEN: re-judge | closed: argued | iterations
+idx: The first update and the change of the Jacobian predict the size of the second update; where that is far under tolerance, accept after one iterate
+why: Post-layout the second update is 0.018 of tolerance in the median, so nearly every step there spends a confirming iterate for nothing; on chains it is 1.14, so it cannot be skipped. Closed with the words "R1 and R4 take the cost", and because US 9,002,692 claims Newton run only where a linearity value says so.
+held: **Half the reason is gone.** R4, pipelining, was not built. Replay takes the evaluations of the confirming iterate but not its factor and solve, about 6 us on `tran_post_200` and now the largest part of its iteration. It would shorten the chain of `tran_post_200` from 476 towards 250.
+lesson: Closed because two other ideas would cover it; one of the two was then closed.
+next: Read the patent's independent claims first. Then count skips on the 13 cases and the busy set at an estimate 100 times under tolerance. It needs an accuracy number derived from `reltol`, so it is the owner's decision (brief 6.1). Dead under 1.3x fewer iterations post-layout.
+best: second update 0.018 of tolerance, median (measured)
+ev: measured distribution; the method argued
+src: {tl:1. Candidates}; {tl:2.3 R4}; {br:6. Open decisions}
+@ r3-P3 | Residual-confirmed step | OPEN | hook | evaluations, factor
+idx: One full evaluation, factor and solve; then values only at the new point, one solve on the held factor, and SPICE's own test on that update
+why: On four toys it cost 0.69 to 0.79 of Newton with prediction, priced at a values-only evaluation of 0.37 of a full one. The real ratio is 0.56 to 0.62 on BSIM4 with dual numbers, which gives 0.81 to 0.93, and 61 against 78 ns with the new kernel, which leaves at most 11% of the evaluations and one factor in two.
+held: The gain has shrunk at every re-pricing. It has the shape of a lever the owner rejected in ESpice (C2) after corpus failures: an operating point 1.6e-6 of tolerance away became 60 times the current tolerance at the first transient point.
+next: Off by default, the owner's decision; needs an accuracy number for how far the held factor may be. On thick factors it halves the factor count, the one place it may still matter.
+best: 0.81 to 0.93 of the evaluation cost (toy counts at the measured ratio)
+ev: measured, toy; ratio measured on real models
+src: {pr:P3. Residual-confirmed}; {a4:5. Consistency}; {evl:2. Candidates}; {a3:(f) The owner's ruling}; {pl:Not built}
+@ r5t-C8 | Chord, Broyden, Anderson, ASPIN, RASPEN, inexact Newton | DISCARDED | closed: argued | iterations, factor
+idx: Cheaper or globally better iterations than Newton with a fresh factor
+why: Newton already takes 2.06 to 2.55 iterations a step and the test needs 2, so 3 to 21% is the most they can save. Chord, Broyden and Anderson were also run on toys: 2.5 to 4.8 times the error at the tight tolerance on rings and chains.
+held: The bound was taken from quiet cases; on the busy set it is 1.2x to 1.4x. Still small against a window. ASPIN and RASPEN (local nonlinear solves as a preconditioner) were never run on anything.
+next: Only a circuit that takes 4 or more iterations a step.
+best: at most 21% on quiet cases (counts)
+ev: argued bound; chord family measured on toys
+src: {tl:1. Candidates}; {pr:2. Newton-level}; {br:2.2}
+@ cA11-MLN | Multilevel Newton | OPEN | never tested | iterations
+idx: An inner Newton solves each subcircuit for given interface voltages; an outer Newton solves the interface with each block's exact slope
+what: Unlike relaxation it has no convergence rate to lose at tight coupling. Inner solves are independent of each other.
+why: Only the collection names it. No round tried or refused it. The nearest results: nonlinear elimination of internal nodes was closed in ESpice by a census (they lead few hard iterates), and the acceptance floor leaves at most 1.4x in outer iterations.
+held: For one step it cannot pay, by that floor. Two uses are open: hard operating points where one component is large (the samplers), and a window, where a block's inner solve could cover several time steps.
+next: The sampler operating points: blocks from the DC graph's weak edges. Dead if outer iterations plus the largest inner count exceed the ladder's 22.
+best: no number
+ev: published method; not tried here
+src: {A11:2. Related}; {tl:1. Candidates}; {br:2.2}
+@ es-JFNK | Jacobian-free Newton-Krylov as the default | DISCARDED | closed: measured | factor
+idx: Never form the Jacobian; approximate its products by differences of residuals
+why: ESpice closed it as slower on every fixture.
+held: Priced on ESpice's evaluation cost, where each Krylov product is an evaluation. At 61 ns a values-only evaluation a product costs as much as a sparse solve of 100 unknowns, so it still loses: the Jacobian comes for 17 ns more.
+next: None for transients. Shooting uses it where the matrix is dense (cA08-mf).
+best: slower on every fixture (ESpice)
+ev: measured elsewhere, quoted by the brief
+src: {br:2.2}; {c1:D. Considered}
+@ es-stale | Stale factor under GMRES | OPEN | hook | factor
+idx: Keep an old factor as preconditioner while the matrix moves
+why: ESpice: a net loss on thin circuits, where a factor costs 0.66 to 1.4 solves. It pays above about `2g + 4` solves a factor; real designs over 70,000 unknowns cost 93 to 555. Round 1: 9, 22 and 46 iterations after 1%, 5% and all cells changed state.
+held: The bar is met by large designs, not by the cases in the plan. The lane factor has since cut the thin factor to about one solve.
+next: The `linear` writer's files; tested form is N2.
+best: 93 to 555 solves a factor on six real designs (counts)
+ev: measured counts
+src: {br:2.2}; {c1:D. Considered}; {a4:Changes to the brief}
+@ dec-pub | Publish the point last linearised at | TAKEN | built | none
+idx: The accepted point is the iterate the devices were evaluated at, not the result of the final solve
+why: ngspice does so, and charges and currents then belong to the published voltages exactly. Publishing the solve instead moved waveforms by 87 uV. It is also what makes an accepted step cost no evaluation, and pipelining bitwise.
+held: Holds.
+next: None.
+best: 87 uV of difference avoided (prototype)
+ev: measured
+src: {sm:S2 and S3}; {tl:2.3 R4}
+code: `src/solver/nonlinear/newton.zig`
+@ es-retry | Speculative retry lanes | DISCARDED | closed: measured | steps
+idx: Run the next attempt at two step sizes side by side in case the first is rejected
+why: ESpice closed it by census. Round 5: no rejections in five of five quiet cases (r5t-C1), and at most 5 in 422 attempts on the busy set with the right step bound.
+held: Holds. Early busy runs showed up to 25 rejections, all caused by the core's own wrong bound.
+next: None.
+best: 0 to 5 rejections a run (measured)
+ev: measured
+src: {tl:1. Candidates}; {vs:8.}; {br:2.2}

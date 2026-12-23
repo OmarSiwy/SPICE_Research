@@ -1,0 +1,1 @@
+gcc -O3 -march=native -w -I/home/claude/work/r4/oracle/ngspice-src/src/include/ngspice -I/home/claude/work/r4/oracle/ngspice-src/src/maths/KLU -I/home/claude/work/r4/oracle/build/src/include -I/home/claude/work/r4/oracle/ngspice-src/src/include $1.c -o $1 /home/claude/work/r4/oracle/build/src/maths/KLU/.libs/libKLU.a -lm
