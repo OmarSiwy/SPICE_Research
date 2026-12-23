@@ -1,0 +1,10 @@
+=== command: ../held/prices.sh judge long repeats=9 2c183ffd93434972758c1304ebdebbd8e0927858
+Model name:                              AMD EPYC 9V74 80-Core Processor
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+digital_pll@10: held_factor -> held_factor; before over now: run 1.343 (1.334 to 1.350), factor and solve 1.648 (1.636 to 1.673), symbolic 0.995 (0.987 to 1.004); run 1436.5 -> 1072.4 ms; steps equal, iterations 648 650 | solves=650 iterations=7842 fallbacks=26 refused=0 pairs=1180110468 held_factors=6 own_factors=81 chosen_exact=0
+digital_pll@30: held_factor -> held_factor; before over now: run 1.304 (1.298 to 1.310), factor and solve 1.512 (1.506 to 1.513), symbolic 0.998 (0.994 to 1.010); run 2728.3 -> 2093.5 ms; steps equal, iterations 1153 1156 | solves=1156 iterations=15791 fallbacks=152 refused=0 pairs=2650946492 held_factors=7 own_factors=157 chosen_exact=0
+caravel_clocking@10: held_factor -> held_factor; before over now: run 1.581 (1.573 to 1.597), factor and solve 2.104 (2.093 to 2.138), symbolic 0.997 (0.993 to 1.001); run 1746.6 -> 1104.9 ms; steps equal, iterations 630 630 | solves=630 iterations=6256 fallbacks=1 refused=0 pairs=1113184108 held_factors=4 own_factors=81 chosen_exact=0
+caravel_clocking@30: held_factor -> held_factor; before over now: run 1.538 (1.529 to 1.551), factor and solve 1.949 (1.941 to 1.966), symbolic 1.005 (0.997 to 1.006); run 3113.9 -> 2007.2 ms; steps equal, iterations 1092 1092 | solves=1092 iterations=11407 fallbacks=45 refused=0 pairs=2059657142 held_factors=4 own_factors=168 chosen_exact=0
+4 of 4 moved, geometric mean of their whole runs 1.437; slower than 3% or other steps: none
+=== exit 0

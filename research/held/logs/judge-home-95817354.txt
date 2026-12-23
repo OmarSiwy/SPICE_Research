@@ -1,0 +1,68 @@
+tran_chain_100: sparse_lu, the same counts and bits; symbolic 0.25 and 0.24 ms
+tran_post_200: sparse_lu, the same counts and bits; symbolic 1.29 and 1.28 ms
+tran_chain_1k: sparse_lu, the same counts and bits; symbolic 1.58 and 1.52 ms
+tran_post_2k: sparse_lu, the same counts and bits; symbolic 12.03 and 12.27 ms
+ring_100: sparse_lu, the same counts and bits; symbolic 0.24 and 0.25 ms
+logic_100: sparse_lu, the same counts and bits; symbolic 0.37 and 0.33 ms
+sram_100: sparse_lu, the same counts and bits; symbolic 0.25 and 0.26 ms
+sampler_100: sparse_lu, the same counts and bits; symbolic 0.33 and 0.33 ms
+ring_1k: sparse_lu, the same counts and bits; symbolic 1.74 and 1.76 ms
+logic_1k: sparse_lu -> held_factor; before over now: run 1.028 (1.009 to 1.052), factor and solve 1.188 (1.162 to 1.227), symbolic 0.969 (0.957 to 0.995); run 214.9 -> 208.6 ms; steps equal, iterations 1180 1180 | solves=1180 iterations=3771 fallbacks=0 refused=0 pairs=63963991 held_factors=8 own_factors=0 chosen_exact=494
+sram_1k: sparse_lu, the same counts and bits; symbolic 1.81 and 1.83 ms
+sampler_1k: sparse_lu, the same counts and bits; symbolic 2.06 and 2.01 ms
+logic_100_t50: sparse_lu, the same counts and bits; symbolic 0.31 and 0.36 ms
+sampler_100_t50: sparse_lu, the same counts and bits; symbolic 0.33 and 0.34 ms
+logic_1k_t50: sparse_lu -> held_factor; before over now: run 1.030 (1.019 to 1.058), factor and solve 1.244 (1.202 to 1.286), symbolic 0.976 (0.955 to 0.997); run 189.8 -> 184.2 ms; steps equal, iterations 1036 1036 | solves=1036 iterations=4049 fallbacks=0 refused=0 pairs=68661489 held_factors=8 own_factors=0 chosen_exact=324
+sampler_1k_t50: sparse_lu, the same counts and bits; symbolic 2.04 and 2.12 ms
+logic_100_rc: sparse_lu, the same counts and bits; symbolic 0.45 and 0.43 ms
+mesh_100: sparse_lu -> held_factor; before over now: run 1.459 (1.447 to 1.460), factor and solve 2.110 (2.075 to 2.156), symbolic 0.992 (0.947 to 1.019); run 25.3 -> 17.4 ms; steps equal, iterations 267 267 | solves=267 iterations=1318 fallbacks=0 refused=0 pairs=19429046 held_factors=7 own_factors=0 chosen_exact=0
+logic_1k_rc: sparse_lu, the same counts and bits; symbolic 3.00 and 2.85 ms
+mesh_600: held_factor, the same counts and bits; symbolic 12.15 and 12.26 ms
+tran_post_200_shuffled: sparse_lu, the same counts and bits; symbolic 1.36 and 1.48 ms
+sram_10k: sparse_lu, the same counts and bits; symbolic 19.00 and 20.68 ms
+pulse_train: sparse_lu, the same counts and bits; symbolic 0.07 and 0.07 ms
+logic_10k: held_factor, the same counts and bits; symbolic 58.31 and 59.20 ms
+ring_10k: sparse_lu, the same counts and bits; symbolic 18.51 and 18.21 ms
+tran_chain_10k: sparse_lu, the same counts and bits; symbolic 17.96 and 17.06 ms
+opamp_loop: sparse_lu, the same counts and bits; symbolic 0.09 and 0.10 ms
+opamp_open: sparse_lu, the same counts and bits; symbolic 0.09 and 0.09 ms
+chain_analog: sparse_lu, the same counts and bits; symbolic 0.11 and 0.08 ms
+sleeper: sparse_lu, the same counts and bits; symbolic 0.08 and 0.11 ms
+latch: sparse_lu, the same counts and bits; symbolic 0.09 and 0.11 ms
+crossing: sparse_lu, the same counts and bits; symbolic 0.08 and 0.08 ms
+snap: sparse_lu, the same counts and bits; symbolic 0.10 and 0.07 ms
+crowd: sparse_lu, the same counts and bits; symbolic 1.39 and 1.41 ms
+digital_pll: held_factor, the same counts and bits; symbolic 38.47 and 39.59 ms
+caravel_clocking: held_factor, the same counts and bits; symbolic 49.70 and 49.27 ms
+u_logic_10k: held_factor, the same counts and bits; symbolic 62.79 and 60.62 ms
+u_sram_10k: sparse_lu, the same counts and bits; symbolic 25.95 and 25.98 ms
+u_ring_10k: sparse_lu, the same counts and bits; symbolic 20.04 and 20.20 ms
+u_logic_2k: sparse_lu -> held_factor; before over now: run 1.258 (1.219 to 1.271), factor and solve 2.318 (2.296 to 2.341), symbolic 0.990 (0.978 to 1.030); run 359.6 -> 289.7 ms; steps equal, iterations 925 925 | solves=925 iterations=6003 fallbacks=0 refused=0 pairs=176580746 held_factors=12 own_factors=0 chosen_exact=0
+u_sram_500: sparse_lu, the same counts and bits; symbolic 1.07 and 1.05 ms
+u_ring_600: sparse_lu, the same counts and bits; symbolic 1.18 and 1.10 ms
+u_logic_1v0: sparse_lu -> held_factor; before over now: run 1.006 (1.002 to 1.034), factor and solve 1.103 (0.998 to 1.137), symbolic 0.997 (0.955 to 1.023); run 134.0 -> 133.1 ms; steps equal, iterations 1171 1171 | solves=1171 iterations=3273 fallbacks=0 refused=0 pairs=34926560 held_factors=12 own_factors=0 chosen_exact=525
+u_ring_0v7: sparse_lu, the same counts and bits; symbolic 0.73 and 0.73 ms
+u_mixed_chain: sparse_lu, the same counts and bits; symbolic 1.39 and 1.36 ms
+u_feedback_chain: sparse_lu, the same counts and bits; symbolic 0.22 and 0.23 ms
+u_wired_mesh: sparse_lu -> held_factor; before over now: run 1.886 (1.855 to 1.963), factor and solve 3.032 (2.963 to 3.176), symbolic 1.000 (0.983 to 1.007); run 81.9 -> 43.5 ms; steps equal, iterations 269 269 | solves=269 iterations=1344 fallbacks=0 refused=0 pairs=51047302 held_factors=7 own_factors=0 chosen_exact=0
+u_logic_wires: sparse_lu, the same counts and bits; symbolic 2.13 and 2.04 ms
+v_ring_0v6: sparse_lu, the same counts and bits; symbolic 0.45 and 0.48 ms
+v_ring_0v8: sparse_lu, the same counts and bits; symbolic 0.77 and 0.90 ms
+v_ring_long: sparse_lu, the same counts and bits; symbolic 0.41 and 0.36 ms
+v_logic_0v8: sparse_lu -> held_factor; before over now: run 1.030 (1.016 to 1.046), factor and solve 1.302 (1.292 to 1.316), symbolic 0.956 (0.936 to 0.988); run 282.3 -> 273.9 ms; steps equal, iterations 1641 1641 | solves=1641 iterations=5999 fallbacks=0 refused=0 pairs=97903993 held_factors=12 own_factors=0 chosen_exact=417
+v_logic_1v2: sparse_lu -> held_factor; before over now: run 1.050 (1.037 to 1.057), factor and solve 1.298 (1.272 to 1.336), symbolic 0.972 (0.966 to 0.980); run 255.2 -> 242.2 ms; steps equal, iterations 905 905 | solves=905 iterations=4032 fallbacks=0 refused=0 pairs=102068722 held_factors=13 own_factors=0 chosen_exact=200
+v_sram_0v8: sparse_lu, the same counts and bits; symbolic 0.96 and 1.00 ms
+v_mixed_chain: sparse_lu, the same counts and bits; symbolic 0.96 and 0.90 ms
+v_feedback_chain: sparse_lu, the same counts and bits; symbolic 0.23 and 0.16 ms
+v_wired_mesh: sparse_lu -> held_factor; before over now: run 1.701 (1.686 to 1.743), factor and solve 2.670 (2.665 to 2.731), symbolic 0.979 (0.972 to 0.992); run 54.5 -> 31.6 ms; steps equal, iterations 267 267 | solves=267 iterations=1347 fallbacks=0 refused=0 pairs=38148343 held_factors=7 own_factors=0 chosen_exact=0
+v_logic_wires: sparse_lu, the same counts and bits; symbolic 1.89 and 1.62 ms
+v_ring_wires: sparse_lu, the same counts and bits; symbolic 0.82 and 0.88 ms
+v_logic_5k: held_factor, the same counts and bits; symbolic 22.73 and 20.88 ms
+gpio_control_block: held_factor, the same counts and bits; symbolic 17.15 and 17.62 ms
+mgmt_protect: held_factor, the same counts and bits; symbolic 2026.80 and 2047.25 ms
+digital_pll@10: held_factor -> held_factor; before over now: run 1.388 (1.368 to 1.391), factor and solve 1.800 (1.769 to 1.802), symbolic 0.995 (0.994 to 1.011); run 1446.5 -> 1042.0 ms; steps equal, iterations 648 650 | solves=650 iterations=7813 fallbacks=26 refused=0 pairs=1176128375 held_factors=6 own_factors=81 chosen_exact=0
+digital_pll@30: held_factor -> held_factor; before over now: run 1.302 (1.293 to 1.322), factor and solve 1.517 (1.513 to 1.530), symbolic 1.005 (0.985 to 1.008); run 2800.5 -> 2152.8 ms; steps DIFFER, iterations 1165 1155 | solves=1155 iterations=16011 fallbacks=159 refused=0 pairs=2687543423 held_factors=7 own_factors=158 chosen_exact=0
+caravel_clocking@10: held_factor -> held_factor; before over now: run 1.714 (1.694 to 1.728), factor and solve 2.501 (2.481 to 2.538), symbolic 1.005 (0.997 to 1.011); run 1870.2 -> 1091.6 ms; steps equal, iterations 630 630 | solves=630 iterations=6277 fallbacks=1 refused=0 pairs=1113894604 held_factors=4 own_factors=81 chosen_exact=0
+caravel_clocking@30: held_factor -> held_factor; before over now: run 1.539 (1.532 to 1.546), factor and solve 2.033 (2.027 to 2.045), symbolic 0.996 (0.986 to 1.010); run 3145.7 -> 2037.6 ms; steps equal, iterations 1092 1092 | solves=1092 iterations=11295 fallbacks=44 refused=0 pairs=2036776364 held_factors=4 own_factors=168 chosen_exact=0
+13 of 66 moved, geometric mean of their whole runs 1.307; slower than 3% or other steps: digital_pll@30
+ALONE: others used 6% of a core over 219 s
