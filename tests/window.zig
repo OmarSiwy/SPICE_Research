@@ -461,3 +461,65 @@ test "a window that runs out of memory anywhere ends with the error and frees ev
         }
     }.attempt, .{ &bench, &circuit });
 }
+
+/// Fills what it hands out with one byte, or with noise that differs from run to run.
+const Poison = struct {
+    under: Allocator,
+    byte: u8,
+    noise: std.Random.DefaultPrng,
+    fn allocator(poison: *Poison) Allocator {
+        return .{ .ptr = poison, .vtable = &.{ .alloc = alloc, .resize = Allocator.noResize, .remap = Allocator.noRemap, .free = free } };
+    }
+    fn alloc(raw: *anyopaque, len: usize, alignment: std.mem.Alignment, at: usize) ?[*]u8 {
+        const poison: *Poison = @ptrCast(@alignCast(raw));
+        const got = poison.under.rawAlloc(len, alignment, at) orelse return null;
+        if (poison.byte == 1) poison.noise.random().bytes(got[0..len]) else @memset(got[0..len], poison.byte);
+        return got;
+    }
+    fn free(raw: *anyopaque, memory: []u8, alignment: std.mem.Alignment, at: usize) void {
+        const poison: *Poison = @ptrCast(@alignCast(raw));
+        poison.under.rawFree(memory, alignment, at);
+    }
+};
+
+test "POISON" {
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(testing.allocator, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 4, .resistors = 1, .capacitors = 1 });
+        errdefer b.deinit();
+        const in = b.node("in");
+        const out = b.node("out");
+        b.voltageWaveform(in, core.circuit.ground, .{ .step = .{ .from = 0, .to = 1, .delay = 1e-9, .rise = 1e-9 } });
+        b.resistor(in, out, 1e3);
+        b.capacitor(out, core.circuit.ground, 1e-12);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    for ([_]u8{ 0, 0xff, 0x7f, 0x41, 0xaa, 1, 1, 1, 1, 1, 1, 1, 1 }, 0..) |byte, seed| {
+        var poison: Poison = .{ .under = testing.allocator, .byte = byte, .noise = .init(seed) };
+        const gpa = poison.allocator();
+        var bench: Bench = try .init(gpa, testing.io, &circuit);
+        defer bench.deinit(gpa);
+        const outcome = testing.checkAllAllocationFailures(gpa, struct {
+            fn attempt(inner: Allocator, of: *Bench, on: *const Circuit) !void {
+                var waveform: registry.analysis.Waveform = .{};
+                defer waveform.points.deinit(inner);
+                defer waveform.events.deinit(inner);
+                var last: [3]f64 = undefined;
+                const outcome = try windowed.run(technique, inner, of.context(on), .{
+                    .lane = fixture.laneOf(.{ .end = 4e-9, .print_step = 1e-9 }),
+                    .held = std.math.maxInt(u32),
+                    .held_volts = 0,
+                    .start = &.{ 0, 0, 0 },
+                    .crossings = &.{.{ .node = .from(1), .threshold = 0.5 }},
+                    .lanes = 3,
+                    .published = .updated,
+                }, &waveform, &last);
+                var h: std.hash.Wyhash = .init(0);
+                h.update(std.mem.sliceAsBytes(waveform.points.items));
+                std.debug.print("{x} {d} {d} {}\n", .{ h.final(), waveform.points.items.len, waveform.events.items.len, outcome.ran.done });
+                try testing.expect(outcome.ran.done);
+            }
+        }.attempt, .{ &bench, &circuit });
+        std.debug.print("POISON byte {x} seed {d}: {any}\n", .{ byte, seed, outcome });
+    }
+}
