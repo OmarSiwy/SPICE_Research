@@ -20,6 +20,7 @@
 //! - `pub const Settings = struct`: how many, and how well.
 //! - `pub const Error`: why no eigenvalues came out.
 //! - `pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, out: []std.math.Complex(f64), pool: *exec.Pool, width: exec.Width) Error!usize`
+//! - `pub fn inner(a: []const f64, b: []const f64) f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -57,6 +58,7 @@ pub const Error = Allocator.Error || error{
 
 /// A complex number.
 const Complex = std.math.Complex(f64);
+const Eight = @Vector(8, f64);
 
 /// One pencil's search: its operator, and the basis of what is deflated.
 const Search = struct {
@@ -246,6 +248,18 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, out: []Comple
     return count;
 }
 
+/// `a . b`, summed in eights whatever the plan's width: one pencil, one answer.
+pub fn inner(a: []const f64, b: []const f64) f64 {
+    assert(a.len == b.len);
+    const whole = a.len - a.len % 8;
+    var sums: Eight = @splat(0);
+    var at: usize = 0;
+    while (at < whole) : (at += 8) sums += @as(Eight, a[at..][0..8].*) * @as(Eight, b[at..][0..8].*);
+    var sum = @reduce(.Add, sums);
+    for (a[whole..], b[whole..]) |x, y| sum += x * y;
+    return sum;
+}
+
 // ---- private ----
 
 /// The eigenvalues of the leading `size` rows of `h`, `room` wide.
@@ -298,16 +312,16 @@ fn larger(_: void, x: Complex, y: Complex) bool {
     return x.im < y.im;
 }
 
-/// `x <- x - (v . x) v`; returns `v . x`.
+/// `x <- x - (v . x) v`; returns `v . x`. With `inner`, nearly all of a large pencil's time.
 fn remove(x: []f64, v: []const f64) f64 {
-    var dot: f64 = 0;
-    for (x, v) |a, b| dot += a * b;
-    for (x, v) |*a, b| a.* -= dot * b;
-    return dot;
+    const share = inner(x, v);
+    const whole = x.len - x.len % 8;
+    var at: usize = 0;
+    while (at < whole) : (at += 8) x[at..][0..8].* = @as(Eight, x[at..][0..8].*) - @as(Eight, @splat(share)) * @as(Eight, v[at..][0..8].*);
+    for (x[whole..], v[whole..]) |*value, b| value.* -= share * b;
+    return share;
 }
 
 fn norm(x: []const f64) f64 {
-    var sum: f64 = 0;
-    for (x) |value| sum += value * value;
-    return @sqrt(sum);
+    return @sqrt(inner(x, x));
 }

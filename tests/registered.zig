@@ -15,13 +15,14 @@ const core = @import("core");
 const solver = @import("solver");
 const estimate = @import("estimate");
 const plan = @import("plan");
+const analyses = @import("analyses");
 
 /// The file of each registered item, in the brief's order. The host-ceiling
 /// gate has none: it is a rule of `plan.place`.
 const files = .{
     solver.linear.nested_dissection,
     solver.integrate.step_machine,
-    solver.integrate.adjoint_noise,
+    analyses.Module(.tnoise),
     estimate.multilevel,
     solver.linear.torn_krylov,
     solver.nonlinear.bypass,
@@ -53,7 +54,7 @@ test "the codes a registered item needs from the formulation are ones charge/flu
     // Oracle: L6 and the collection's section 6: a formulation answers for R1, R2, R4,
     // R10 and R11; devices for R3 and R7; solvers for R5, R6, R8 and R9. An item's
     // formulation and device codes must lie in those scopes; the solver codes it needs
-    // (A6's R5 and R8) are listed here by hand, since no built solver provides R5 yet.
+    // (A6's R5) are listed here by hand.
     const formulation: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .index_one, .partitioning, .ports });
     const device_scope: core.requirements.Set = .initMany(&.{ .smoothness, .noise_definitions });
     const solver_scope: core.requirements.Set = .initMany(&.{ .adjoint_solves, .complex_solves, .time_varying_linearisation, .matrix_free });
@@ -62,6 +63,4 @@ test "the codes a registered item needs from the formulation are ones charge/flu
         try testing.expect(outside.subsetOf(solver_scope));
         if (outside.count() != 0) try testing.expect(std.mem.eql(u8, @tagName(file.item), "adjoint_sampled_noise"));
     }
-    // A6's R8 is the trajectory store's; its R5 has no provider yet (known gap).
-    try testing.expect(solver.integrate.trajectory.provides.contains(.time_varying_linearisation));
 }

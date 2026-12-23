@@ -6,8 +6,9 @@
 //! chain of `k` at infinity, and equal stages in a row have one pole `k`
 //! times; either comes out of rounding as a ring of `eps^(1/k)`, values that
 //! are none. Such chains run from block to block, and a block alone has not
-//! got them. A block of one is `-a / b`; one of up to `dense_max` is solved
-//! dense (`dense_eigen.zig`); a larger one by its nearest (`sparse_eigen.zig`).
+//! got them. A block of one is `-a / b`; one of up to `dense_max`, or whose
+//! every value is wanted, is solved dense (`dense_eigen.zig`); a larger one by
+//! its nearest (`sparse_eigen.zig`).
 //! A chain inside a large block is still possible, so every value from one is
 //! tested: Newton on the block's own resolvent, a complex factor, must leave it
 //! where it is. One that moves is no eigenvalue, and then no answer is given.
@@ -104,7 +105,7 @@ const Cut = struct {
     }
 };
 
-/// The largest block solved dense: some 25 cubes of it, a millisecond's work.
+/// The largest block solved dense where not all of it is wanted: some 25 cubes of it, milliseconds' work.
 const dense_max = 100;
 
 /// How far Newton may move a value a large block gave, over its distance
@@ -129,13 +130,13 @@ pub fn nearest(gpa: Allocator, pencil: Pencil, settings: Settings, pool: *exec.P
     for (0..cut.blocks.count()) |block| {
         const unknowns = cut.blocks.unknownsOf(@intCast(block));
         for (unknowns, 0..) |unknown, at| place[unknown] = @intCast(at);
-        switch (unknowns.len) {
-            1 => for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
+        if (unknowns.len == 1) {
+            for (cut.pattern.column_starts[unknowns[0]]..cut.pattern.column_starts[unknowns[0] + 1]) |entry| {
                 if (cut.pattern.row_of[entry].index() == unknowns[0] and cut.b[entry] != 0) try found.append(gpa, .init(-cut.a[entry] / cut.b[entry], 0));
-            },
-            2...dense_max => try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found),
-            else => try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width),
-        }
+            }
+        } else if (unknowns.len <= @as(usize, if (settings.wanted < unknowns.len) dense_max else dense_eigen.unknowns_max)) {
+            try denseBlock(gpa, cut, unknowns, @intCast(block), place, &found);
+        } else try sparseBlock(gpa, cut, unknowns, @intCast(block), place, settings, &found, pool, width);
     }
     std.mem.sort(Complex, found.items, settings.around, nearer);
     var count: usize = @min(found.items.len, settings.wanted);
@@ -181,7 +182,7 @@ fn denseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, place
     try found.ensureUnusedCapacity(gpa, n);
     const count = dense_eigen.finite(gpa, planes[0 .. n * n], planes[n * n ..], n, found.unusedCapacitySlice()[0..n]) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        error.TooLarge => unreachable, // `dense_max` is under its limit
+        error.TooLarge => unreachable, // `nearest` sends none over its limit
         error.SingularPencil => return error.SingularPencil,
         error.NoConvergence => return error.NoConvergence,
     };
@@ -289,12 +290,7 @@ fn stand(gpa: Allocator, symbolic: *const sparse_lu.Symbolic, pattern: Pattern, 
 
 /// `l' x`, `x` a complex plane.
 fn dot(left: []const f64, x: anytype) Complex {
-    var sum: Complex = .init(0, 0);
-    for (left, x.re, x.im) |l, re, im| {
-        sum.re += l * re;
-        sum.im += l * im;
-    }
-    return sum;
+    return .init(sparse_eigen.inner(left, x.re), sparse_eigen.inner(left, x.im));
 }
 
 /// Nearer to `around` first; a pair's halves together, the lower first.

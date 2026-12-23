@@ -182,6 +182,7 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         .{ .bar = .grid_or_method, .reason = .replay_not_judged },
         .{ .bar = .crossings, .reason = .replay_not_judged },
         .{ .bar = .kept_state, .reason = .replay_not_judged },
+        .{ .bar = .noise_read, .reason = .replay_not_judged },
         .{ .pins = .{ .integrator = .step_machine }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 4 }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 1 }, .bypass = .budget, .reason = .registered },

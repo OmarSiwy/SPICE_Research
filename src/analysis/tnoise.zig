@@ -16,6 +16,7 @@
 //! round 1 `RESEARCH-challengers.md`, A6; docs/DECISIONS.md SS11, TN1.
 //!
 //! Contents:
+//! - `pub const item`, `pub const class`: registered item 3 (A6).
 //! - `pub const name`, `pub const requires`, `pub const carried_noise`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const Params = struct`: the noise of one transient.
@@ -42,10 +43,15 @@ const noise_sources = small_signal.noise_sources;
 const direct = solver.linear.direct;
 const Circuit = core.circuit.Circuit;
 
+/// The planner's tag for this item (`plan.Item`), A6: it needs no choice, a user asks for it by name.
+pub const item = .adjoint_sampled_noise;
+/// Its class (`plan.Class`).
+pub const class = .analysis;
+
 /// The name a user asks for.
 pub const name = "tnoise";
 
-/// A05's box for noise (R1, R2, R5, R7) and R8: `G` and `C` along the trajectory, which it evaluates itself.
+/// A05's box for noise (R1, R2, R5, R7). `G` and `C` along the run (R8) it evaluates itself.
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .adjoint_solves, .noise_definitions });
 
 /// White sources alone. A run names those it leaves out (NO1).
