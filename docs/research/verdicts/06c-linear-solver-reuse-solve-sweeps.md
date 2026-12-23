@@ -361,3 +361,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **On a card.** Two thirds of an entry's bytes in `f32`; argued, not timed.
 - **What would improve or reopen it.** Offsets from the row's own number for larger circuits.
 - **Evidence.** DECISIONS HF10; `research/audit/`.
+### mx-top-shared The top of the held factor's tree shared by every worker: DISCARDED
+
+- **What it is.** After HF7 a node above the parts is products with every row independent: what it reads of the parts, its triangle's thinned inverse, that inverse turned. One worker did them for the top node. Here each worker takes a stretch of whole cache lines of each product, balanced by entries, from vector to vector so that nothing is copied back.
+- **Reasoning.** A cycle counter in every worker showed where a direction goes on four cores: the busiest worker spends 5.4 of 19 us above the parts, and the others wait for it. The critical path had 50,000 entries where an even share is 30,000.
+- **What it assumed.** A gain of about 5% of a run. It gave 0.7%. The top went from 3.1 us to 2.4, not to 0.8: its three products are 0.3 to 0.6 us each once shared, a barrier costs 0.2 to 0.3, and each worker now fetches lines the one had already.
+- **Lesson.** Independent is not the same as large enough. Below about a microsecond a product is not worth sharing on this machine.
+- **What it showed besides.** The parts' own sweeps take 6.0 us a direction on four workers, where one worker's time over four is 3.9. Not for lack of full slices (45 of 16 rows against 20 narrower ones); what each slice pays to read and write its own rows, one at a time, is the first suspect.
+- **What would improve or reopen it.** Layouts past 50,000 unknowns, whose top is larger; or a cut that prices the top as shared, which changes bits.
+- **Evidence.** [DECISIONS HF7](../../DECISIONS.md#the-held-factor-candidate-as-linear-part). Branch `held-cores` (d7351a92).
