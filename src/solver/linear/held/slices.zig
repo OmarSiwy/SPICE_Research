@@ -344,13 +344,13 @@ fn cheapest(order: []const u32, starts: []const u32, ends: []const u32, widths: 
             at -= 1;
             const length = starts[order[at] + 1] - starts[order[at]];
             cost[at] = std.math.maxInt(u32);
-            for (sweep_widths, slice_cycles, entry_cycles) |width, own, entry| {
-                if (at + width > end) continue;
+            inline for (sweep_widths, slice_cycles, entry_cycles) |width, own, entry| if (at + width <= end) {
                 const whole = own + entry * length + cost[at + width];
-                if (whole >= cost[at]) continue;
-                cost[at] = whole;
-                widths[at] = width;
-            }
+                if (whole < cost[at]) {
+                    cost[at] = whole;
+                    widths[at] = width;
+                }
+            };
         }
         first = end;
     }
