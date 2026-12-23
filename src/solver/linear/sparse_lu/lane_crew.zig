@@ -248,8 +248,6 @@ pub fn Numeric(comptime width: comptime_int) type {
     };
 }
 
-// ---- private ----
-
 /// What a crew writes at every run, on lines of its own: the factor lies in a record that every worker reads.
 const Team = struct {
     crew: Crew align(exec.line_pair),
@@ -266,6 +264,8 @@ const Team = struct {
         std.debug.assert(@sizeOf(Team) % exec.line_pair == 0);
     }
 };
+
+// ---- private ----
 
 /// The largest lane of `v`.
 fn largestOf(comptime F: type, v: F.V) f64 {
