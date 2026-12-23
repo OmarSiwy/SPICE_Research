@@ -4677,3 +4677,30 @@ covariance recursion.
 *Held* (`tests/tran_noise.zig`). The first run failed every row: the sweep's
 matrices were in farads and `pivtol` is in siemens; they are divided by the
 step now.
+
+**K26. A pivot under `pivtol` that carries digits is taken, and named.** (Line written before it was built.)
+A floating-body SOI transistor's body conducts some 1e-16 S and `pivtol` is
+1e-13 (request 53). ngspice takes the largest entry left and warns; so it also
+"solves" a floating node, by rounding. Here size does not decide, digits do.
+*The rule.* Where no candidate of a column passes `pivtol`, the lane's factor is
+made again with no absolute floor, and stands only if the matrix still has
+digits: with `w` the sum of magnitudes of each row, the solution of `A x = w`,
+its rows' signs drawn once and for all, is at most 1e12 in every unknown. That
+is Skeel's condition number, blind to a row's scale: the body's row is as good as
+any. A floating island gives one over what rounding leaves, 1e13 and more,
+whatever its conductances, since `w` holds the whole island's, and a loop of
+sources the same. A row's own size alone would not do: 1e-2 S and 1e-10 S in
+one island leave 1e-8 of the small one's row.
+*A lane on such a factor* is replayed with no floor and tested so again, at two
+solves an iteration. Every other lane is replayed by the same code as before.
+*The line.* (1) Every matrix that factors today keeps its pivots and its bits, and a
+reused factor's code is the same, instruction for instruction. (2) Singular as
+before: a floating node; islands of 1,000 resistors, a chain, a mesh and a tree;
+one behind capacitors at DC; a loop of voltage sources; two current sources in
+series; at 1e-15 to 1e6 S, alike and mixed in one island where today refuses
+them; `gmin` 0. (3) The result names the unknown taken under `pivtol`. (4) A
+BSIM3SOI-DD circuit at SPICE's options: operating point, AC and transient against
+ngspice within 0.1%, and the operating point's own residual under `abstol` and
+`reltol` of its currents. (5) The sparse, dense, thin, torn and held members give
+the same verdict and, within Newton's tolerances, the same answer. One miss and it
+is not in.
