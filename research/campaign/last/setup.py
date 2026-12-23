@@ -29,7 +29,7 @@ for name in names:
         if f[0] == "run_ns": run = float(f[2]) / 1e6
         if f[0] == "region" and f[1] == "symbolic": symbolic = float(f[4]) / 1e6
         if f[0] == "region": regions[f[1]] = float(f[4]) / 1e6
-        if f[0] in ("unknowns", "steps"): head[f[0]] = " ".join(f[1:])
+        if f[0] in ("unknowns", "steps"): head.setdefault(f[0], " ".join(f[1:]))
     line = [l for l in done.stderr.splitlines() if l.startswith("split")][-1]
     v = [float(x) for x in line.replace("{", " ").replace("}", " ").replace(",", " ").split()[1:]]
     ms = run / v[0]

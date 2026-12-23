@@ -194,7 +194,7 @@ index 601ddbe..87d81ca 100644
      // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
      const g_count = g_list.rows.len;
 +    stamps.since(10, &last);
-     const both = try unionSlots(memory, gpa, n, g_list, c_list);
+     const both = try core.pattern.locate(memory, gpa, n, .{ .{ .rows = g_list.rows, .columns = g_list.columns }, .{ .rows = c_list.rows, .columns = c_list.columns } });
      defer gpa.free(both.slots);
 +    stamps.since(11, &last);
      // `jacobianPull` reads the iteration plane of `G` and nothing keeps it.
