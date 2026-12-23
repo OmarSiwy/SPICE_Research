@@ -11,7 +11,53 @@
 //! Usage: `thin-crew <description> [rounds=<n>]`, on two real cores.
 //!
 //! Contents:
-//! - `/// One round's step by two workers as `lane_crew` walks it, with every worker's clock at each turn, in the median
+//! - `pub fn main(init: std.process.Init) !void`
+
+const std = @import("std");
+const core = @import("core");
+const exec = @import("exec");
+const assembly = @import("assembly");
+const description = @import("description");
+const solver = @import("solver");
+const technique = @import("techniques").Module(.charge_flux_mna);
+const direct = solver.linear.direct;
+const sparse_lu = solver.linear.sparse_lu;
+const lanes = sparse_lu.row_lanes;
+const Plan = lanes.Plan(lanes.host_width);
+
+/// Blocks of rounds each way, in turn.
+const block_count = 31;
+
+/// What a run of the pool is given.
+const Halves = struct {
+    from: []const f64,
+    to: []f64,
+    residual_from: []const f64,
+    residual: []f64,
+    x: []const f64,
+    sums: *[2]f64,
+    count: u32,
+
+    fn span(halves: *const Halves, length: usize, index: u32) [2]usize {
+        return .{ length * index / halves.count, length * (index + 1) / halves.count };
+    }
+
+    fn write(halves: *const Halves, index: u32, _: u32) void {
+        const a = halves.span(halves.to.len, index);
+        @memcpy(halves.to[a[0]..a[1]], halves.from[a[0]..a[1]]);
+        const b = halves.span(halves.residual.len, index);
+        @memcpy(halves.residual[b[0]..b[1]], halves.residual_from[b[0]..b[1]]);
+    }
+
+    fn read(halves: *const Halves, index: u32, _: u32) void {
+        const a = halves.span(halves.x.len, index);
+        var sum: f64 = 0;
+        for (halves.x[a[0]..a[1]]) |value| sum += value;
+        halves.sums[index] = sum;
+    }
+};
+
+/// One round's step by two workers as `lane_crew` walks it, with every worker's clock at each turn, in the median
 /// microsecond after the caller's start: the worker begins, its forward sweep
 /// is done, (the top, by its owner), its backward sweep begins, ends, its unknowns are written; then the held rows.
 const Traced = struct {
@@ -55,52 +101,6 @@ const Traced = struct {
         run.numeric.rows.backward(run.plan, shared.marks[set..][0..2].*);
         if (set == own.index) run.stamp(own.index, 4);
         for (shared.columns[shared.column_starts[set]..shared.column_starts[set + 1]]) |column| run.x[run.split.unknowns[column]] = run.numeric.rows.unknowns[run.plan.position_of_column[column]];
-    }
-};
-
-pub fn main(init: std.process.Init) !void`
-
-const std = @import("std");
-const core = @import("core");
-const exec = @import("exec");
-const assembly = @import("assembly");
-const description = @import("description");
-const solver = @import("solver");
-const technique = @import("techniques").Module(.charge_flux_mna);
-const direct = solver.linear.direct;
-const sparse_lu = solver.linear.sparse_lu;
-const lanes = sparse_lu.row_lanes;
-const Plan = lanes.Plan(lanes.host_width);
-
-/// Blocks of rounds each way, in turn.
-const block_count = 31;
-
-/// What a run of the pool is given.
-const Halves = struct {
-    from: []const f64,
-    to: []f64,
-    residual_from: []const f64,
-    residual: []f64,
-    x: []const f64,
-    sums: *[2]f64,
-    count: u32,
-
-    fn span(halves: *const Halves, length: usize, index: u32) [2]usize {
-        return .{ length * index / halves.count, length * (index + 1) / halves.count };
-    }
-
-    fn write(halves: *const Halves, index: u32, _: u32) void {
-        const a = halves.span(halves.to.len, index);
-        @memcpy(halves.to[a[0]..a[1]], halves.from[a[0]..a[1]]);
-        const b = halves.span(halves.residual.len, index);
-        @memcpy(halves.residual[b[0]..b[1]], halves.residual_from[b[0]..b[1]]);
-    }
-
-    fn read(halves: *const Halves, index: u32, _: u32) void {
-        const a = halves.span(halves.x.len, index);
-        var sum: f64 = 0;
-        for (halves.x[a[0]..a[1]]) |value| sum += value;
-        halves.sums[index] = sum;
     }
 };
 
