@@ -169,6 +169,15 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     for (both, &limited) |each, *flags| assembly.limitedLanes(&circuit, bench.layout, each.*, flags);
     try testing.expectEqual(limited[0], limited[1]);
     try testing.expect(limited[0][0]);
+    // The same iterate again and again: the limiter's points walk to it, and once all
+    // transistors replay they stand at it, moved by none (the safety build's walk agrees).
+    for (0..20) |_| {
+        stage.kept.?.evaluations = 0;
+        linearize(&bench, &circuit, &stage, x, .w4);
+        if (stage.kept.?.evaluations == 0) break;
+    } else return error.NeverSettled;
+    assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
+    try testing.expect(!limited[1][0]);
 }
 
 test "a chain with replay takes the loop's steps with fewer evaluations, inside the accuracy rule, on any workers" {

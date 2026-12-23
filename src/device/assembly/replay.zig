@@ -35,6 +35,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
+const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
 const budget = solver.nonlinear.budget;
@@ -68,8 +69,6 @@ pub const Kept = struct {
     /// vectors of them, and the points they were evaluated at.
     awake: []u32,
     points: [][rows]f64,
-    /// Whether some element of a lane stood off its iterate in the last `linearize`.
-    limited_lanes: []bool,
     /// Per worker, the columns of one pack.
     scratch: []align(64) f64,
     pointers: [][*]f64,
@@ -114,12 +113,9 @@ pub const Kept = struct {
         errdefer gpa.free(kept.awake);
         kept.points = try gpa.alloc([rows]f64, block_len * worker_count);
         errdefer gpa.free(kept.points);
-        kept.limited_lanes = try gpa.alloc(bool, lane_count);
-        errdefer gpa.free(kept.limited_lanes);
         kept.scratch = try gpa.alignedAlloc(f64, .@"64", kept.columns_max * pack * worker_count);
         errdefer gpa.free(kept.scratch);
         kept.pointers = try gpa.alloc([*]f64, kept.columns_max * worker_count);
-        @memset(kept.limited_lanes, false);
         // Far from everywhere, so that the first test wakes every element, and its first evaluation teaches nothing.
         @memset(kept.hot, 0);
         for ([_]Column{ .at_0, .at_1, .at_2 }) |at| @memset(kept.column(at), 1e30);
@@ -130,7 +126,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "points", "limited_lanes", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -402,22 +398,19 @@ const Task = struct {
     }
 
     /// Makes `points` the points of the evaluated `elements`, over the
-    /// iterates `carry` left, and flags the lanes of those a limiter moved.
+    /// iterates `carry` left, and sets the lanes a limiter moved one in.
     fn place(task: *const Task, elements: []const u32, points: []const [rows]f64) void {
         const stage = task.stage;
+        var iterate: [rows][*]const f64 = undefined;
+        var evaluated: [rows][*]f64 = undefined;
+        for (&iterate, &evaluated, 0..) |*from, *to, at| {
+            from.* = task.unknown(stage.unknowns, at).ptr;
+            to.* = task.unknown(stage.limited, at).ptr;
+        }
+        const flags: kernel.moved.Flags = .{ .lanes = stage.moved_lanes, .offset = 0, .unknown_count = rows };
         for (elements, points) |element, point| {
-            var moved: u32 = 0;
-            for (point, 0..) |volts, at| {
-                const into = &task.unknown(stage.limited, at)[element];
-                moved |= @as(u32, @intFromBool(into.* != volts)) << @intCast(at);
-                into.* = volts;
-            }
-            if (moved == 0) continue;
-            const off = for (0..rows) |at| {
-                if (moved >> @intCast(at) & 1 != 0 and !planes.rebuilt(stage.*, task.offsets.first_unknown * stage.lane_count, task.elements, rows, at * task.elements + element)) break true;
-            } else false;
-            // Blocks of several workers may flag one lane.
-            if (off) @atomicStore(bool, &task.kept.limited_lanes[element % stage.lane_count], true, .monotonic);
+            for (point, evaluated) |volts, column| column[element] = volts;
+            kernel.moved.mark(flags, &iterate, @ptrCast(&evaluated), element, element + 1);
         }
     }
 

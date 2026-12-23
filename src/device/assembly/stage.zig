@@ -27,7 +27,6 @@
 //!     - `pub fn deinit(planes: *Remembered, gpa: Allocator) void`
 //!     - `pub fn heldCount(batch: Batch) u32`
 //! - `pub fn stateCount(batch: Batch) u32`: the committed state fields of one instance of a batch.
-//! - `pub fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool`: whether a point is its iterate but for rounding.
 //! - `pub fn columnsNeeded(batch: Batch) usize`: the column pointers a production batch's calls take.
 
 const std = @import("std");
@@ -200,6 +199,10 @@ pub const Stage = struct {
     /// The lanes the next `linearize` starts cold (`assembly.seedJunctions`):
     /// every limiting batch at its model's cold-start point, unlimited.
     junction_lanes: []bool,
+    /// Whether each lane had a branch voltage moved, or a NaN iterate, in
+    /// the last `linearize`; what it says only while `moved_known`.
+    moved_lanes: []bool,
+    moved_known: bool = false,
     /// Whether `linearize` takes `limited` as the points to evaluate at, not
     /// as the previous ones: set only while a cold start is evaluated.
     unlimited: bool = false,
@@ -236,6 +239,9 @@ pub const Stage = struct {
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
         @memset(junction_lanes, false);
+        const moved_lanes = try gpa.alloc(bool, lane_count);
+        errdefer gpa.free(moved_lanes);
+        @memset(moved_lanes, false);
         for (circuit.batches, layout.offsets) |batch, row| {
             const lanes = fields[@as(usize, row.first_field) * lane_count ..][0 .. batch.values.len * lane_count];
             for (batch.values, 0..) |value, entry| @memset(lanes[entry * lane_count ..][0..lane_count], value);
@@ -244,7 +250,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -263,6 +269,7 @@ pub const Stage = struct {
         gpa.free(stage.limited);
         gpa.free(stage.columns);
         gpa.free(stage.junction_lanes);
+        gpa.free(stage.moved_lanes);
         stage.state.deinit(gpa);
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         if (stage.kept) |*kept| kept.deinit(gpa);
@@ -469,25 +476,6 @@ const Sizes = struct {
 /// model's `State` fields, or none.
 pub fn stateCount(batch: Batch) u32 {
     return device.layoutOf(device.kindOf(batch)).state_count;
-}
-
-/// Whether element `element` of a batch's unknown columns (`stride` apart
-/// from `first`) was evaluated away from its iterate by rounding alone. A
-/// limit hook may write a terminal as another plus the branch voltage
-/// between them; where it moved neither, that gives `base + (iterate -
-/// base)`, whose two roundings need not give the iterate back. So the exact
-/// value of that expression, over a terminal that kept its bits, is no move.
-pub fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool {
-    assert(element < stride * unknown_count);
-    const iterate = stage.unknowns[first + element];
-    const point = stage.limited[first + element];
-    assert(iterate != point);
-    for (0..unknown_count) |unknown| {
-        const at = first + unknown * stride + element % stride;
-        const base = stage.unknowns[at];
-        if (stage.limited[at] == base and point == base + (iterate - base)) return true;
-    }
-    return false;
 }
 
 /// The column pointers a production batch's library calls take at most
