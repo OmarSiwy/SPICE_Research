@@ -50,6 +50,7 @@ pub const Asked = struct {
     structure: *const solver.linear.held.Structure,
     accuracy: core.Accuracy,
     lanes: u32,
+    pool: *exec.Pool,
 };
 
 /// What stands on the host.
@@ -91,6 +92,7 @@ pub const Tables = struct {
             } else return null;
         }
         const kinds = try arena.alloc(Transistors, production.on_card.len);
+        try making.kinds.resize(gpa, kinds.len);
         for (kinds, production.on_card, 0..) |*into, name, kernel| {
             const kind = std.meta.stringToEnum(device.Kind, name).?;
             const record = device.layoutOf(kind);
@@ -101,32 +103,27 @@ pub const Tables = struct {
                 try all.add(gpa, batch, record) orelse return null;
             };
             const instances = all.multipliers.items.len;
-            const rows = try gpa.alloc(u32, record.terminal_count * instances);
+            const rows = try gpa.alloc(u32, terminals * instances);
             defer gpa.free(rows);
-            const into_rows = try gpa.alloc(u32, rows.len);
-            defer gpa.free(into_rows);
-            for (0..record.terminal_count) |terminal| for (all.terminals.items, 0..) |own, i| {
-                rows[terminal * instances + i] = making.rowOf(own[terminal]);
-                into_rows[terminal * instances + i] = try making.matrixRow(rows[terminal * instances + i]);
+            const kernels = &making.kinds.items[kernel];
+            kernels.* = .{ .record = record, .instances = instances, .rows = try arena.alloc(u32, rows.len), .first_of = undefined, .entries = try arena.alloc(u32, terminals * rows.len) };
+            for (0..terminals) |terminal| for (all.terminals.items, rows[terminal * instances ..][0..instances], kernels.rows[terminal * instances ..][0..instances]) |own, *row, *into_row| {
+                row.* = making.rowOf(own[terminal]);
+                into_row.* = try making.matrixRow(row.*);
+            };
+            // Until the pattern stands, an entry is its column.
+            for (0..terminals) |row| for (0..terminals) |column| {
+                const into_entries = kernels.entries[(row * terminals + column) * instances ..][0..instances];
+                for (into_entries, kernels.rows[row * instances ..][0..instances], rows[column * instances ..][0..instances]) |*entry, own, at| entry.* = if (own == none or at >= n) none else at;
             };
             // Currents and charges lie in one plane, the partials in another, each in the record's order.
             var next: [2]u32 = .{ cells, partials };
-            var first_of: [64]u32 = undefined;
-            for (record.outputs[0..record.linearize_count], first_of[0..record.linearize_count]) |output, *into_first| {
+            for (record.outputs[0..record.linearize_count], kernels.first_of[0..record.linearize_count]) |output, *into_first| {
                 const plane = &next[@intFromBool(output.plane == .g or output.plane == .c)];
                 into_first.* = plane.*;
                 plane.* += @intCast(instances);
             }
-            for (record.outputs[0..record.linearize_count], first_of[0..record.linearize_count]) |output, first| {
-                var buffer: [assembly.places_max]assembly.Place = undefined;
-                for (assembly.placesOf(record, output, &buffer)) |place| for (0..instances) |instance| {
-                    const row = into_rows[place.row * instances + instance];
-                    const column = if (place.column) |own| rows[own * instances + instance] else 0;
-                    if (row == none or column >= n) continue;
-                    try making.stamps[@backingInt(output.plane)].append(gpa, .{ .row = row, .column = column, .term = first + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(place.minus)) << 31 });
-                };
-            }
-            try listSites(gpa, record, instances, &first_of, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
+            try listSites(gpa, record, instances, &kernels.first_of, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
             try point_rows.appendSlice(gpa, rows);
             into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
@@ -166,7 +163,7 @@ pub const Tables = struct {
             try site_scale.append(gpa, farads);
         }
         const matrix_rows = n + @as(u32, @intCast(making.parts.items.len));
-        const entries = try making.pattern(queue, view, matrix_rows);
+        const entries = try making.pattern(asked.pool, queue, view, matrix_rows);
 
         const lanes: usize = asked.lanes;
         const rows = making.ground + 1;
@@ -203,11 +200,11 @@ pub const Tables = struct {
         inline for (.{ "scale", "pivot", "right", "middle", "guess", "dx" }) |name| @field(view, name) = try queue.column(f32, plane);
         view.sums = try queue.column(f64, card.view.parts * (card.view.basis_max + 2));
         const last = try queue.column(f64, points * slots);
-        const terminals = try put(queue, u32, point_rows.items);
+        const point_table = try put(queue, u32, point_rows.items);
         for (kinds) |*batch| {
             batch.args.x = view.x;
             batch.args.last = last;
-            batch.args.rows = terminals;
+            batch.args.rows = point_table;
             batch.args.slot = &view.round[0].slot;
             batch.args.seed = &view.round[0].seed;
             batch.args.limited = &view.round[0].limited;
@@ -270,8 +267,23 @@ const Gathered = struct {
     }
 };
 
-/// A cell that enters a row, or an entry of one.
-const Stamp = struct { row: u32, column: u32, term: u32 };
+/// Terminals of a transistor.
+const terminals = 4;
+
+/// The transistors of one kernel in the matrix: each terminal's row of it, and each pair's entry, `none` for none;
+/// where each staged output lies in its plane.
+const Kind = struct {
+    record: *const abi.Layout,
+    instances: usize,
+    rows: []u32,
+    entries: []u32,
+    first_of: [64]u32,
+
+    /// Where the entry of `rows[at]`'s terminal and terminal `column` of the same transistor lies.
+    fn pair(kind: Kind, at: usize, column: usize) usize {
+        return (at / kind.instances * terminals + column) * kind.instances + at % kind.instances;
+    }
+};
 
 /// The matrix in the making.
 const Making = struct {
@@ -284,13 +296,12 @@ const Making = struct {
     filled: []u32,
     /// Per part its source.
     parts: std.ArrayList(u32) = .empty,
-    /// By plane: f, g, q, c.
-    stamps: [4]std.ArrayList(Stamp) = @splat(.empty),
+    kinds: std.ArrayList(Kind) = .empty,
     /// Of G and of C.
     linear: [2]std.ArrayList(struct { row: u32, column: u32, value: f64 }) = @splat(.empty),
 
     fn deinit(making: *Making) void {
-        for (&making.stamps) |*list| list.deinit(making.gpa);
+        making.kinds.deinit(making.gpa);
         for (&making.linear) |*list| list.deinit(making.gpa);
         making.parts.deinit(making.gpa);
         making.gpa.free(making.open);
@@ -326,14 +337,18 @@ const Making = struct {
     }
 
     /// Uploads the pattern, the linear values and the lists of cells; returns the entries.
-    fn pattern(making: *Making, queue: anytype, view: *View, matrix_rows: u32) !u32 {
+    fn pattern(making: *Making, pool: *exec.Pool, queue: anytype, view: *View, matrix_rows: u32) !u32 {
         const gpa = making.gpa;
         const starts = try gpa.alloc(u32, @as(usize, matrix_rows) + 1);
         defer gpa.free(starts);
         @memset(starts, 0);
         // Every column a row is stamped in, its diagonal first, then each once.
         for (starts[1 .. making.n + 1]) |*count| count.* = 1;
-        inline for (.{ making.stamps[1].items, making.stamps[3].items, making.linear[0].items, making.linear[1].items }) |list| for (list) |stamp| {
+        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| {
+            if (row == none) continue;
+            for (0..terminals) |column| starts[row + 1] += @intFromBool(kind.entries[kind.pair(at, column)] != none);
+        };
+        for (making.linear) |list| for (list.items) |stamp| {
             starts[stamp.row + 1] += 1;
         };
         for (starts[1..], starts[0..matrix_rows]) |*end, start| end.* += start;
@@ -345,12 +360,23 @@ const Making = struct {
             columns[ends[row]] = @intCast(row);
             ends[row] += 1;
         }
-        inline for (.{ making.stamps[1].items, making.stamps[3].items, making.linear[0].items, making.linear[1].items }) |list| for (list) |stamp| {
-            const own = columns[starts[stamp.row]..ends[stamp.row]];
-            if (std.mem.findScalar(u32, own, stamp.column) != null) continue;
-            columns[ends[stamp.row]] = stamp.column;
-            ends[stamp.row] += 1;
+        const Rows = struct {
+            starts: []u32,
+            ends: []u32,
+            columns: []u32,
+
+            fn meet(rows: @This(), row: u32, column: u32) void {
+                if (std.mem.findScalar(u32, rows.columns[rows.starts[row]..rows.ends[row]], column) != null) return;
+                rows.columns[rows.ends[row]] = column;
+                rows.ends[row] += 1;
+            }
         };
+        const met: Rows = .{ .starts = starts, .ends = ends, .columns = columns };
+        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| for (0..terminals) |column| {
+            const own = kind.entries[kind.pair(at, column)];
+            if (own != none) met.meet(row, own);
+        };
+        for (making.linear) |list| for (list.items) |stamp| met.meet(stamp.row, stamp.column);
         var entries: u32 = 0;
         for (0..matrix_rows) |row| {
             const own = columns[starts[row]..ends[row]];
@@ -374,28 +400,61 @@ const Making = struct {
             for (list.items) |stamp| values[found.at(stamp.row, stamp.column)] += stamp.value;
             (if (plane == 0) &view.entry_g else &view.entry_c).* = try put(queue, f64, values);
         }
-        // The view's lists: currents, charges, G, C; the planes': f, g, q, c.
-        for ([4]usize{ 0, 2, 1, 3 }, 0..) |plane, which| {
-            const list = making.stamps[plane].items;
-            const by_entry = which >= 2;
-            const cuts = try gpa.alloc(u32, @as(usize, if (by_entry) entries else matrix_rows) + 1);
-            defer gpa.free(cuts);
-            const terms = try gpa.alloc(u32, list.len);
-            defer gpa.free(terms);
-            @memset(cuts, 0);
-            for (list) |*stamp| {
-                if (by_entry) stamp.row = found.at(stamp.row, stamp.column);
-                cuts[stamp.row + 1] += 1;
+        for (making.kinds.items) |kind| for (kind.rows, 0..) |row, at| for (0..terminals) |column| {
+            const entry = &kind.entries[kind.pair(at, column)];
+            if (entry.* != none) entry.* = found.at(row, entry.*);
+        };
+        // The view's lists: the rows' currents and charges, the entries of G and of C, each its terms in the outputs' order.
+        const Listing = struct {
+            kinds: []const Kind,
+            lists: [4]struct { starts: []u32, terms: []u32 = &.{}, count: u32 = 0 },
+
+            /// Counts, or gives, every term of list `which`; `starts[d + 1]` is where destination `d`'s next one goes.
+            fn walk(listing: *const @This(), which: u32, comptime counts: bool) void {
+                const list = listing.lists[which];
+                const plane = ([4]abi.Plane{ .f, .q, .g, .c })[which];
+                for (listing.kinds) |kind| for (kind.record.outputs[0..kind.record.linearize_count], 0..) |output, at| {
+                    if (output.plane != plane) continue;
+                    var buffer: [assembly.places_max]assembly.Place = undefined;
+                    for (assembly.placesOf(kind.record, output, &buffer)) |place| {
+                        const into = if (place.column) |column| kind.entries[(@as(usize, place.row) * terminals + column) * kind.instances ..] else kind.rows[place.row * kind.instances ..];
+                        for (into[0..kind.instances], 0..) |to, instance| {
+                            if (to == none) continue;
+                            if (!counts) list.terms[list.starts[to + 1]] = kind.first_of[at] + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(place.minus)) << 31;
+                            list.starts[to + 1] += 1;
+                        }
+                    }
+                };
             }
-            for (cuts[1..], cuts[0 .. cuts.len - 1]) |*end, start| end.* += start;
-            const next = try gpa.dupe(u32, cuts);
-            defer gpa.free(next);
-            for (list) |stamp| {
-                terms[next[stamp.row]] = stamp.term;
-                next[stamp.row] += 1;
+
+            fn count(listing: *@This(), which: u32, _: u32) void {
+                const counts = listing.lists[which].starts;
+                @memset(counts, 0);
+                listing.walk(which, true);
+                // From counts to where each begins, one place on: the second walk leaves them where the next begins.
+                var sum: u32 = 0;
+                for (counts[1..]) |*own| {
+                    const here = own.*;
+                    own.* = sum;
+                    sum += here;
+                }
+                listing.lists[which].count = sum;
             }
-            view.starts[which] = try put(queue, u32, cuts);
-            view.terms[which] = try put(queue, u32, terms);
+
+            fn fill(listing: *@This(), which: u32, _: u32) void {
+                listing.walk(which, false);
+            }
+        };
+        var listing: Listing = .{ .kinds = making.kinds.items, .lists = undefined };
+        var scratch: std.heap.ArenaAllocator = .init(gpa);
+        defer scratch.deinit();
+        for (&listing.lists, 0..) |*list, which| list.* = .{ .starts = try scratch.allocator().alloc(u32, @as(usize, if (which < 2) matrix_rows else entries) + 1) };
+        pool.run(listing.lists.len, &listing, Listing.count);
+        for (&listing.lists) |*list| list.terms = try scratch.allocator().alloc(u32, list.count);
+        pool.run(listing.lists.len, &listing, Listing.fill);
+        for (listing.lists, 0..) |list, which| {
+            view.starts[which] = try put(queue, u32, list.starts);
+            view.terms[which] = try put(queue, u32, list.terms);
         }
         return entries;
     }

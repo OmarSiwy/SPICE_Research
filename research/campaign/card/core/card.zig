@@ -182,7 +182,7 @@ fn transient(backend: exec.Backend, gpa: Allocator, io: std.Io, pool: *exec.Pool
     const breakpoints = try events.breakpoints.gather(gpa, circuit, &.{.{ .end = row.end, .merge = grid.merge, .held = std.math.maxInt(u32) }}, &starts);
     defer gpa.free(breakpoints);
     const asked: loops.Asked = .{
-        .tables = .{ .circuit = circuit, .split = split, .structure = &structure, .accuracy = .{}, .lanes = lanes },
+        .tables = .{ .circuit = circuit, .split = split, .structure = &structure, .accuracy = .{}, .lanes = lanes, .pool = pool },
         .passive = passive,
         .symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &sparse }, .options = .{ .cut = loops.cut } },
         .start = start[0..circuit.unknown_count],
