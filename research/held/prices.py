@@ -59,19 +59,25 @@ def once(driver, deck, pin, work):
 def collect(driver, path, options, cases):
     rows = json.load(open(path)) if os.path.exists(path) else {}
     for case in cases:
-        took, row = {side: [] for side in SIDES}, {}
+        took, row, points = {side: [] for side in SIDES}, {}, []
         with tempfile.TemporaryDirectory() as work:
             for k in range(int(options.get("repeats", 3))):
                 for side in list(SIDES)[:: 1 if k % 2 else -1]:
                     out, counts = once(driver, os.path.join(options["decks"], case + ".txt"), SIDES[side], work)
-                    whole, linear, _ = measured(out)
-                    took[side].append((linear, whole))
+                    whole, linear, symbolic = measured(out)
+                    took[side].append((linear, whole, symbolic))
+                    if side == "exact":
+                        points.append(before_the_steps(out))
                     if side == "held":
                         row |= {"counts": counts, "krylov": out.get("krylov", ""), "iterations": sum(out["iterations"])}
         for side, times in took.items():
-            row[side] = {"linear": statistics.median(t[0] for t in times), "run": statistics.median(t[1] for t in times),
+            row[side] = {"linear": statistics.median(t[0] for t in times), "run": statistics.median(t[1] for t in times), "symbolic": statistics.median(t[2] for t in times),
                          "spread": max(t[0] for t in times) / min(t[0] for t in times)}
-        rows[case] = row
+        # The operating point is solved exactly on both sides, and is no part of the choice.
+        point = statistics.median(points)
+        for side in SIDES:
+            row[side]["linear"] -= point
+        rows[case] = row | {"point": point}
         json.dump(rows, open(path, "w"), indent=1)
         print(f"{case}: exact over held {row['exact']['linear'] / row['held']['linear']:.2f} in factor and solve, {row['exact']['run'] / row['held']['run']:.2f} whole", flush=True)
 
@@ -79,6 +85,15 @@ def collect(driver, path, options, cases):
 def measured(out):
     region = {name: value[2] for name, value in out["regions"].items()}
     return out["run_ns"][0], region.get("factor", 0) + region.get("solve", 0), region.get("symbolic", 0)
+
+
+def before_the_steps(out):
+    """Of a run on the exact solver: what the operating point's factors and solves took, by the region's mean call."""
+    iterations, spent = sum(out["iterations"]), 0.
+    for name in ("factor", "solve"):
+        calls, _, nanoseconds = out["regions"][name]
+        spent += nanoseconds * max(0, calls - iterations) / max(1, calls)
+    return spent
 
 
 def judge(now, before, options, cases):
