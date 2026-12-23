@@ -3602,7 +3602,7 @@ oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
 last digits cause them: with the continuation start `ring_1k` had none and
 `ring_10k` one, which is unexplained.
 
-**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
+**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule.** (Settled 23 December 2026, SC12.)
 With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
 busy cases, judged against ngspice at 1 ps steps with tolerances a tenth.
 Worst error in mV (iterations against `trtol` 7, the default). The `trtol`
@@ -3813,6 +3813,19 @@ fifth iteration is run, 39 of GMRES to 30, for 0.9 and 1.7 mV down to 1e-6 uV.
 level, an exact symmetry of a circuit with no clock: never an iteration more,
 0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
 *For any error left after a tight last step:* look at its shape first.
+
+**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
+The question came from `third`: on ngspice's steps the third-order current only lowers the error; its speed comes from a longest step
+stretched past ngspice's, which gives up the comparison step by step.
+*Why not the default:* that comparison finds our bugs, and "the same steps, the same error" is the claim a reader can check. A headline
+against ngspice is always on ngspice's steps; a figure on our own stands in a column of its own, with both errors against a fine reference.
+*Why not never:* at the longest step stand 98 and 93% of the steps of the two use decks and 79 to 83% of ring, chain and post, so 0.58 to 0.66
+of the steps could be enough there (at best; `logic_10k` and the short layouts 0.84 to 0.88). Time falls by less, since longer steps wake more transistors.
+*The order.* (1) The judged run of `research/campaign/third/REPORT.md`, whose line stands as committed, on the testbed, no line in `src/`. A miss closes it.
+(2) Then the core, off unless asked for: one more value of `tran.Params.grid`, no second option. Its line is committed before its code and holds at least:
+whole runs of `digital_pll_use` and `caravel_clocking_use` at most 0.80 of `main`'s, on one core and on four; rms and worst error against the fine
+reference no greater than that of ngspice's own steps, on every case; with `grid` left alone the same bytes and no time lost. 300 lines in `src/` is a stop.
+(3) A circuit with an inductor keeps ngspice's steps and the report says so: the rule feeds a lossless oscillation, 1.0010 a period at 40 steps.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
