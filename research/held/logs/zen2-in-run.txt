@@ -1,0 +1,50 @@
+# five: main 0077b012, three: 54b1e8d4, held: 54b1e8d4 with every solve held; one worker, ratios to the first named
+logic_1k    175.22 ms  three 0.961 (0.905-0.970) DIFF  held 0.964 (0.894-1.038) DIFF
+logic_1k_t50    154.59 ms  three 0.995 (0.932-1.025) DIFF  held 0.991 (0.933-1.027) DIFF
+logic_1k_rc    227.32 ms  three 0.932 (0.889-0.935) DIFF  held 0.904 (0.875-0.957) DIFF
+u_logic_1v0    118.39 ms  three 0.980 (0.899-1.023) DIFF  held 0.981 (0.865-1.021) DIFF
+v_logic_1v2    176.48 ms  three 0.997 (0.968-1.002)  held 0.998 (0.976-1.070)
+v_logic_0v8    185.62 ms  three 0.999 (0.954-1.046)  held 1.001 (0.974-1.027)
+sram_1k     57.67 ms  three 1.001 (0.957-1.028)  held 0.998 (0.956-1.014)
+mesh_100     16.30 ms  three 1.002 (0.927-1.033)  held 1.001 (0.955-1.084)
+u_wired_mesh     41.83 ms  three 1.002 (0.973-1.022)  held 0.998 (0.980-1.005)
+v_wired_mesh     30.43 ms  three 1.001 (0.924-1.034)  held 1.001 (0.953-1.084)
+u_logic_2k    277.82 ms  three 1.000 (0.988-1.022)  held 1.000 (0.989-1.001)
+geometric mean                      three 0.988  held 0.985 {'cpus': '5', 'workers': '1', 'runs': '11', 'repeats': '2'}
+ALONE on 4-7 (others: 7% of a core)
+sram_10k    554.96 ms  three 0.996 (0.951-1.008)  held 0.997 (0.951-1.006)
+u_sram_10k    574.19 ms  three 1.004 (0.900-1.169)  held 1.001 (0.904-1.010)
+mesh_600     86.50 ms  three 0.997 (0.975-1.007)  held 0.997 (0.975-1.009)
+v_logic_5k    308.36 ms  three 1.002 (0.981-1.090)  held 1.000 (0.990-1.047)
+logic_10k    341.32 ms  three 0.999 (0.967-1.022)  held 0.993 (0.980-1.005)
+u_logic_10k    374.03 ms  three 0.996 (0.984-1.069)  held 1.000 (0.985-1.003)
+digital_pll    510.11 ms  three 0.995 (0.973-1.002)  held 0.997 (0.972-1.004)
+caravel_clocking    479.09 ms  three 1.002 (0.982-1.054)  held 1.000 (0.988-1.045)
+geometric mean                      three 0.999  held 0.998 {'cpus': '5', 'workers': '1', 'runs': '7', 'repeats': '1'}
+ALONE on 4-7 (others: 4% of a core)
+digital_pll@10    984.79 ms  three 0.999 (0.994-1.004)  held 1.003 (0.994-1.028)
+digital_pll@30   2032.37 ms  three 1.002 (0.977-1.057)  held 0.996 (0.992-1.002)
+caravel_clocking@10    919.03 ms  three 0.998 (0.997-1.000)  held 1.001 (1.001-1.029)
+caravel_clocking@30   1644.88 ms  three 0.998 (0.983-1.010)  held 0.999 (0.980-1.011)
+digital_pll_use          2370.99 ms  three 1.000 (0.999-1.009)  held 1.005 (0.994-1.011)
+caravel_clocking_use     3164.23 ms  three 1.005 (0.983-1.184)  held 1.006 (0.990-1.036)
+geometric mean                      three 1.000  held 1.002 {'cpus': '5', 'workers': '1', 'runs': '5', 'repeats': '1'}
+ALONE on 4-7 (others: 11% of a core)
+logic_1k_rc    210.55 ms  held 0.960 (0.926-0.980) DIFF
+logic_1k    163.69 ms  held 1.000 (0.956-1.070)
+geometric mean                      held 0.980 {'cpus': '1', 'workers': '1', 'runs': '15', 'repeats': '2'}
+ALONE on 0-3 (others: 5% of a core)
+# steps and added error
+logic_1k: held_factor registered item, admitted by the features and proven | steps equal 416+5 | iterations 1180 1180 | apart 1.6e-08 V, total error 4.2e-02, share of the limit 3.7e-05 | solves=1180 iterations=7404 fallbacks=0 refused=0 pairs=125451896 held_factors=11 own_factors=0 chosen_exact=0
+logic_1k_t50: held_factor registered item, admitted by the features and proven | steps equal 341+16 | iterations 1034 1034 | apart 2.3e-08 V, total error 3.3e-02, share of the limit 7.0e-05 | solves=1034 iterations=6022 fallbacks=0 refused=0 pairs=101940604 held_factors=12 own_factors=0 chosen_exact=72
+logic_1k_rc: held_factor registered item, admitted by the features and proven | steps equal 416+4 | iterations 1199 1199 | apart 2.6e-09 V, total error 1.3e-02, share of the limit 2.0e-05 | solves=1199 iterations=5349 fallbacks=0 refused=0 pairs=187276447 held_factors=11 own_factors=0 chosen_exact=268
+u_logic_1v0: held_factor registered item, admitted by the features and proven | steps equal 425+3 | iterations 1171 1171 | apart 4.2e-08 V, total error 1.9e-02, share of the limit 2.2e-04 | solves=1171 iterations=6578 fallbacks=0 refused=0 pairs=70077230 held_factors=15 own_factors=0 chosen_exact=0
+# what a direction costs, by the probe, main 0077b012 (5 ns priced)
+case         n  dirs/solve | us a direction, priced | making of factors, us a solve | exact iteration us, priced | break-even directions, in the run
+logic_1k       523 6.3 |  4.23  4.98 |  3.29 |   55.3   44.8 | 13.1  9.0
+logic_1k_t50   523 6.7 |  4.21  4.98 |  4.58 |   55.2   44.8 | 13.1  9.0
+logic_1k_rc   1201 6.2 |  7.85 10.13 |  4.78 |   80.6   68.2 | 10.3  6.7
+sram_1k        356 4.3 |  3.92  3.47 |  3.60 |   22.9   21.3 |  5.9  6.1
+mesh_100       414 4.9 |  3.94  4.89 |  6.13 |   78.9   72.3 | 20.0 14.8
+mesh_600      2194 5.4 | 19.35 28.69 | 35.09 |  925.2  831.4 | 47.8 29.0
+sram_10k      3444 3.9 | 46.58 34.74 | 42.47 |  280.8  235.5 |  6.0  6.8
