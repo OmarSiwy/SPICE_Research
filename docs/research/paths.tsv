@@ -167,7 +167,7 @@ r1-A12	measured, toy: 240 stretches against 244 steps at 0.7 mV (line 5x); one s
 r1-A14	closed, measured: its verdict	not judged
 r1-A3	closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower	closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open
 R1-A4r	closed, measured: the guard does not save the chord, 14 of 20 cases over the limit	closed: the error is the method's, the same on any machine; and it adds dependent iterates
-r1-A8	closed, measured: its verdict	not judged for layouts; without wires closed, counted: blocks need 720 waits against 862 and no transform
+r1-A8	closed, measured: its verdict	closed, counted: 733 waits and 154 complex matrices on digital_pll against 610 and 18 real ones with steps coupled in pairs
 R1-Drung	taken: 4 times fewer factors for up to 6% more sweeps, counted	taken for set-up: 3 inverses to make and send in place of 13
 R1-Dwood	closed, counted: 33 to 7,000 solves an iteration against 4 to 7	closed, counted: the solves would run side by side, but a dense system of 33 to 7,000 unknowns has to be factored every iteration, where Y5c factors nothing
 r1-pars	closed, measured: its verdict	not judged

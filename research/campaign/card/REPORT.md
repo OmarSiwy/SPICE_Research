@@ -1,6 +1,6 @@
 # Batch `card`: the shallowest transient, and what it costs on a GPU
 
-State: 2026-12-22, branch `c-card`. **One program has run on a card: BSIM4 alone.** The whole loop is written, compiled for cards and checked on the processor; its time is a price. 11 of the batch's 73 ideas are settled, 62 are not (last section).
+State: 2026-12-22, branch `c-card`. **One program has run on a card: BSIM4 alone.** The whole loop is written, compiled for cards and checked on the processor; its time is a price. Section 7 is the second sitting: layouts.
 
 ## 1. The answer
 
@@ -15,9 +15,9 @@ Newton on a window of W steps needs few rounds, and the coupling between its ste
 | `digital_pll`, layout | 7,080 | 44 + 956 = 1,000 | 7.1x |
 | `caravel_clocking`, layout | not run | 29 + 381 = 410 | |
 
-Rounds alone, `logic_1k`, exact sweep: 1,180 at W = 1, 78 at W = 128, 76 at 256. Why it stops there was not established.
+Rounds alone stop falling near 76 on `logic_1k` (W = 128 and 256); why was not established.
 
-**Accuracy.** `run.py`: no worse on all nine groups, at most 0.07 of the limit. Not run through it: the layouts, `logic_10k`, `tran_chain_10k`; there the batch's table shows added errors far under 1% of ngspice's total. It takes three things:
+**Accuracy.** `run.py`: no worse on all nine groups, at most 0.07 of the limit. `logic_10k`, `tran_chain_10k` and the layouts pass by the same rule (section 7). It takes three things:
 
 - the stop is a share of the start and nothing else. "Or under 0.1 of tolerance" puts `opamp_open` 4,117 times over the limit;
 - the published point after the last update (`ce-publish`). Without it 5 of 8 hard cases are over;
@@ -55,40 +55,53 @@ ngspice needs 7.2 s on one EPYC core, so 50x allows 140 ms, and 80 against 16 th
 
 - Time was not the hard direction. Leaving it out of the preconditioner is what costs: 33 applications a round on `logic_1k` against 7.
 - In six layouts only the two supply meshes join the chip into one block. Every other net has at most 92 unknowns.
-- With ESpice's evaluation kernel the plan would have failed on the chain. The kernel decided more than the solver.
+- In time, pairs of steps do nearly the work of the whole window.
 
 ## 5. What I distrust
 
 - Every card time but the evaluation. Scattered reads and all other kernels are unmeasured.
 - One container a card for run 1; not repeated. The one-command run itself is untested.
-- Errors were read against the references of before 14:00; the classes rest on added error, which does not use them except through the 1% share.
-- The two layouts have synthetic device values and no ngspice run beside them. The largest, 73,000 unknowns, was not tried.
-- Counts I voided on the way: a stale right side (6 times too many rounds), a wrong fix of the clock (0.28 V), two rows under a name that ran something else. Each was caught by a check against an exact twin, so I would trust a new variant only with such a check.
-- Layouts: I called `block` the main line before counting the whole device-free matrix there, which beats it 2.2 times on `digital_pll`.
-- `block` was shaped on `logic_1k` and confirmed on others; no circuit was held back as unseen.
+- Layouts have synthetic device values. ngspice's own runs there take 167 steps where the testbed without any idea, and every window, takes 164: they part in the first 95 ps, where ngspice's deck starts differently (the first report wrongly said there was no such run).
+- Voided on the way: a stale right side, a wrong fix of the clock, rows of an old program that ignored new switches (the driver now refuses one), prices that read f64 for f32. Each showed only against an exact twin: trust no variant without one.
+- `block` was my main line for layouts until the whole matrix was counted: 2.2 times fewer waits on `digital_pll`.
+- `block` was shaped on `logic_1k`; only the layout setting was confirmed on an unseen circuit.
 
 ## 6. Next, with bounds
 
 1. The loop on a card: one command, $0.85, at most $2.67 (`kernel/modal_cards.py`; lines in `solve.cu`, `loop.cu`).
-2. Layouts: the device-free matrix with its steps made independent by a transform, for unequal steps too. Bound: 445 and 472 waits (section 7).
+2. The kernels of section 7, and `mgmt_protect` (73,000 unknowns; ngspice's KLU alone 4,060 s, so 81 s allowed): there the driver's start vanishes. No window was counted at that size: this testbed's own elimination refuses it.
 3. Ordered block sweeps with this Krylov correction, jointly with `ci-relax`. Bound: rounds alone, 23 of the 198 waits.
 4. Many corners in one launch, and 100,000 transistors: they hide the driver's start. Not written.
 
-## 7. Time inside larger blocks, or left to the Krylov product
+## 7. Layouts (second sitting)
 
-Waits at W = 32, stop 1e-3 (`chain.txt`). Line: leaving time out is dead where it costs over 2.5 times.
+**What works:** GMRES over the window, preconditioned by one device-free matrix of the whole circuit, supply mesh included, held for each step length (12 to 18 a run) as a thinned inverse in f32: two sparse products, no levels. Time is coupled only inside **stretches of 2 steps**, all stretches at once.
 
-| Case | Blocks, time kept | out over 8 unknowns | out over 2 | Whole device-free matrix, time kept | without |
-|---|---|---|---|---|---|
-| `sram_10k` | 201 | 1,125 | 1,125: dead, 5.6x | | |
-| `tran_post_2k` | 126 | 813 | 813: dead, 6.5x | 107 | |
-| `caravel_clocking` | 410 | 988 | 1,281: dead, 3.1x | 472 | 1,161 |
-| `digital_pll` | 1,000 | 1,654 | 2,111: alive, 2.1x | **445** | 1,450 |
+| Layout | ngspice / 50 | Loop priced on an H100 | Waits | Class |
+|---|---|---|---|---|
+| `caravel_clocking`, W 12 | 58 ms | **40 to 50 ms: passes** | 45 + 464 | no worse, 0.001 of the limit |
+| `digital_pll`, W 8 | 65 ms | **56 to 66 ms: undecided** | 86 + 653 | no worse, 0.015 |
+| `gpio_control_block`, W 12, unseen, setting frozen before | not timed | not priced | 52 + 458, 1.22x the exact matrix (line 1.5) | no worse, 0.005 |
 
-So large blocks must be walked through time, or the time coupling removed another way. The device-free matrix is constant in time: with equal steps a transform makes its steps independent (`r1-A8`, which I had closed on cards and reopened). The last column but one is what that could reach. **It also bounds the matrix batch's thinned inverse**, which I did not port: an exact inverse of such a matrix needs 1,161 and 1,450 waits without time, 472 and 445 with it. ngspice's 2.9 and 3.3 s there allow 58 and 65 ms; at a guessed 40 us a wait the first pair is 46 and 58 ms, the second about 19.
+The lower price reads rows as laid out; the higher charges scattered reads four times. A100: 54 to 71 and 72 to 91 ms. Set-up is inside (3 to 8 batches, 36 to 39 levels). Still a price: only launches, evaluation and copy rate are measured.
+
+**The driver's start (260 ms) is outside, and is four times these budgets.** One run of a small layout does not make 50x on a card. A kept process does from 15 runs on `caravel_clocking` and 29 on `digital_pll` at the lower prices; at the higher from 31, and never.
+
+**What does not**, at W = 32 against the exact matrix walked through the whole window (445 and 472 waits):
+
+| Form | `digital_pll` | `caravel_clocking` | Line |
+|---|---|---|---|
+| the chain of 32 itself | 155 ms priced | 132 | 65, 58 ms: **dead** |
+| ParaDiag, unequal steps | 733 waits, 154 matrices | 614, 53 | 1.5x and 64: **dead** on the first |
+| no time at all | 1,453 | 1,262 | |
+| inverse cut after scaling by pivots | | 658 at 240,000 entries | 1.25x at 100,000: **dead** |
+
+The plain cut of `mx-inverse` repaired the last. Letting dropped entries feed nothing further, as it does, gave 1.0 to 2.4 times the applications and no better price.
+
+**`sram_10k`, `tran_post_2k`:** each step's own blocks, in stretches of 4: 349 and 335 waits at W = 12, against 305 and 267 with the whole chain.
+
+**Classes**, by `run.py`'s rule at the default tolerances: `logic_10k` 0.005, `tran_chain_10k` 0.002 of the limit. The layouts are held to ngspice's own distance alone, the stricter half.
 
 ## 8. Left
 
-Not judged, 62: B3 B4-f32 CORE-45 CORE-46 CORE-CACHE CORE-DBG CORE-FROWS CORE-LEVEL CORE-PIN ES-ACOMB ES-ARMS ES-BUILD ES-CR ES-DLINE ES-EMIR ES-FAKE ES-G1 ES-G2 ES-G3 ES-G4 ES-G7 ES-G8 ES-G9 ES-H1 ES-H2 ES-H3 ES-HBS ES-HK ES-JG ES-LCONF ES-M0 ES-N4 ES-N8 ES-PAR ES-PRE ES-SSCARD ES-XSTATE F1 F2 R2-ABJ R2-CBG R2-CPLX R2-DSCHUR R2-FP8 R2-IDX R3-55 R3-APPLE R3-H3 R3-HIP R3-T1 R3-Z18 R4-CTR R4-CUDSS R4-K2 R4-K3 R4-K4 R4-LANESET R4-PANEL R4-RES R4-RTX R5-F32 U3.
-
-Of the 199 ideas judged on one path, 182 are still half open. Of the short list sent early, only the coupling in time (`r5w-sweep`, `WIN`, and `r1-A8` without wires) was judged; the other six groups were not.
+62 of the 73 ideas and 182 half-judged ones went to another batch. Of my short list only the coupling in time (`r1-A8`, `r5w-sweep`, `WIN`) was judged. Open here: the two failed lines of the mesh matrix by price, which section 7 overtakes; the joint test with `ci-relax`; every kernel of section 7.
