@@ -17,6 +17,11 @@
 //       Prices: campaign/combined/window.py, written before the counts too. The plain loop's linear part there is what the
 //       two-core measurement says of 16 cores, and beside it the matrix batch's 45 ms on logic_10k; if the two answers
 //       differ, both are reported and the window is not taken
+// result (campaign/combined/logs/window): as a rule of its own it passes by a hair, 10.3% fewer evaluations than ce-budget on
+//       sram_10k at width 32, 3 to 9% elsewhere, and its two more tests a device cost as much as that saves: not worth having.
+//       The window: line NOT met. Best price over the plain loop's, by the committed units: logic_10k 0.87 to 1.04, sram_10k 1.04 to
+//       1.23, digital_pll 0.70 to 0.87, by which end of the plain loop's linear part one takes (logs/window/price.txt). With the units
+//       of the program since made faster the most favourable end reads 0.75, 0.97, 0.68, which would pass: near, not decided by counts
 #include "../engine/budget.hpp"
 #include <map>
 #include <memory>

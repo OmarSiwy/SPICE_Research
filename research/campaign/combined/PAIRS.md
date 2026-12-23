@@ -19,3 +19,4 @@ One row for every pair that touches the same thing. "Seen" names a run of `combi
 | `ce-publish` + `r5w-W` | what a published lane hands on | Needed: without it the window is up to 13.9 times over the limit (`logic_10k`, the evaluations batch). `strict=1` keeps ngspice's grid. |
 | `c-through`, any step rule + the rest | `propose`, `judge`, `bound` | Yes in the code; the row then steps by its own rule and is judged by the total error. Not in the table yet. |
 | `ci-relax` + anything above | `transient` | No: it brings its own loop, replay and solver. It is candidate B whole. |
+| `ce-budget` + `r5w-W` + `cg-couple` | evaluations of a window | Yes (22 Dec, `logs/window`): the replay takes 85% of the evaluations out on `logic_10k` (5.45 to 0.82 million at width 16; the plain loop makes 0.35), about half on `sram_10k`, two thirds on `digital_pll`; rounds and applications do not move. `latch` at width 8 is 1.36 of the limit with and without it: the window's own fault. |

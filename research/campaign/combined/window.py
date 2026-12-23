@@ -22,9 +22,12 @@ parser = argparse.ArgumentParser(usage=__doc__)
 parser.add_argument("counts")
 parser.add_argument("--linear", default="logic_10k=45")
 parser.add_argument("--cores", type=int, default=16)
+parser.add_argument("--units", help="evaluation,test,sum,step in us in place of the four above: the program since was made faster")
 a = parser.parse_args()
 linear = {k: float(v) for k, v in (p.split("=") for p in a.linear.split(","))}
 EVALUATION, TEST, SUM, STEP = 0.238, 0.0099, 0.0244, 0.0412
+if a.units:
+    EVALUATION, TEST, SUM, STEP = map(float, a.units.split(","))
 SHARE = {8: 34, 16: 55, 32: 97}
 SMALL = ("logic_10k", "sram_10k", "ring_10k", "tran_chain_10k", "logic_1k")
 

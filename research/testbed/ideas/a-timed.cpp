@@ -27,6 +27,10 @@
 //       each on a core of its own, at least 1.7 times as fast as on one on logic_10k and digital_pll, and 1.6 times on sram_10k;
 //       the same bits on one and two threads for a fixed choice of the factor. Added by us: on one thread no more than 5% slower
 //       than the program before (82c330f) on the same machine in the same turn, or the ratio is worth nothing
+//       result (campaign/combined/logs/own_final_ba0ac25.txt; three EPYC 9V74, one Xeon 6975P-C): bits equal everywhere; on one
+//       thread 3 to 18% faster than before. sram_10k 1.90 to 1.95: met. digital_pll 1.76 and 1.77 on EPYC, 1.62 on the Xeon: met on
+//       one maker's only. logic_10k 1.68 to 1.69 and 1.55: NOT met. (b41201d met all three ratios, 1.71 to 1.99, on three machines, but
+//       was 7 to 9% slower than before on one thread of a fourth kind, a Xeon 8370C, so it failed our own addition.)
 // kill-if: accuracy("logic_10k") > 1
 // record: priced at some 280 ms on one core (campaign combined, 22 Dec)
 //
