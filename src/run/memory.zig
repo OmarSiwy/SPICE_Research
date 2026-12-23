@@ -117,7 +117,7 @@ pub const Memory = struct {
             const block = memory.blocks[memory.current];
             // Long pieces side by side would all start alike in a page, and what lies at one place of each compete for
             // the same few lines of the first cache.
-            const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + if (len >= page) stagger else 0;
+            const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + @as(usize, if (len >= page) stagger else 0);
             if (at + len <= block.len) {
                 memory.end = at + len;
                 return block.ptr + at;
