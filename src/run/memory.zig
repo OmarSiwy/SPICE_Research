@@ -92,7 +92,7 @@ pub const Memory = struct {
     fn classOf(len: usize, alignment: Alignment) ?usize {
         assert(len > 0);
         const needed = @max(len, alignment.toByteUnits(), piece_min);
-        if (needed > piece_max or alignment.toByteUnits() > page) return null;
+        if (needed > piece_max or alignment.toByteUnits() > alignment_max) return null;
         return std.math.log2_int_ceil(usize, needed) - std.math.log2_int(usize, piece_min);
     }
 
@@ -115,7 +115,9 @@ pub const Memory = struct {
         assert(std.math.isPowerOfTwo(len));
         while (memory.current < memory.block_count) : (memory.current += 1) {
             const block = memory.blocks[memory.current];
-            const at = std.mem.alignForward(usize, memory.end, @min(len, page));
+            // Long pieces side by side would all start alike in a page, and what lies at one place of each compete for
+            // the same few lines of the first cache.
+            const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + if (len >= page) stagger else 0;
             if (at + len <= block.len) {
                 memory.end = at + len;
                 return block.ptr + at;
@@ -158,8 +160,11 @@ pub const Memory = struct {
 
 /// Shortest piece: a cache line, so that no two workers' pieces share one.
 const piece_min = 64;
-/// The most alignment a request may ask for.
+/// The most alignment a request may ask for: a pair of cache lines, which no two workers should share.
+const alignment_max = 128;
+/// What the first cache tells addresses apart by, and how far a piece that long starts from the end of the one before.
 const page = 4096;
+const stagger = 5 * alignment_max;
 /// How a block is aligned, what it is a multiple of, and the shortest one, which is never given back between runs: the
 /// kernel maps so much at once, and a processor finds it by one entry of its table.
 const huge_page = 2 << 20;
@@ -187,7 +192,7 @@ test "requests of every size and alignment keep their bytes while others come an
             const list = &lists[which];
             for (list.items) |byte| try testing.expectEqual(@as(u8, @intCast(which)), byte);
             if (random.uintLessThan(u32, 4) == 0) list.clearAndFree(gpa) else try list.appendNTimes(gpa, @intCast(which), random.uintLessThan(usize, 3000));
-            const alignment: Alignment = @fromBackingInt(@intCast(step % 13));
+            const alignment: Alignment = @fromBackingInt(@intCast(step % 8));
             const line = (gpa.rawAlloc(1 + step % 700, alignment, 0) orelse return error.OutOfMemory)[0 .. 1 + step % 700];
             try testing.expect(alignment.check(@intFromPtr(line.ptr)));
             @memset(line, 0xff);
