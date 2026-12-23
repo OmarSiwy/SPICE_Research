@@ -74,7 +74,7 @@ unknowns, the smallest real design of brief 2.5, each a few seconds a run.
 | `two_time_scales` | Widely separated time scales | 101-stage ring fed through a 1 ms RC (`ring`, slow supply) in transient from the kicked state, 20 ns | 104 | step_control | runnable (section 12) |
 | `periodic_steady_state` | Periodic and RF | 11-stage ring (`ring`), its period found by shooting from the kicked state after 10 settling periods, 200 steps a period | 13 | solve (argued from counts) | runnable (section 17) |
 | `harmonic_balance` | Periodic and RF | a 10 kHz sine into an RC ladder of 24 sections with a junction at every node (`drivenLadder`), 16 harmonics, harmonic balance pinned | 26 | solve | runnable (section 17) |
-| `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant | 13 | solve | known gap: the transient's trajectory for A6 (request 32); plain noise at the operating point runs, 1 MHz to 100 GHz (section 13) |
+| `noise_one_instant` | Noise at one instant | 11-stage ring, whose crossing jitter is noise sampled at an instant: 1 ns from the kicked state, then `tnoise` at its end | 13 | solve | runs since TN1; until then plain noise at the operating point stood in its place, which the tables below timed |
 | `dc_sweep` | Pre-layout sweeps | the small ring's supply swept 1.2 to 2.0 V in 64 points, a `dc` analysis, every point a lane | 27 x 64 lanes | evaluate (argued) | runnable (section 13) |
 | `ac_sweep` | Pre-layout sweeps | ring of 101 inverters, every wire an RC ladder of 10 segments, AC from the supply at 20 points a decade, 1 MHz to 100 GHz (101 frequency lanes) | 1,113 x 101 lanes | factor | runnable (section 13) |
 | `prelayout_bsim4_small` | Pre-layout, single circuit | chain of 50 CMOS inverters of BSIM4 (`cmosChain`), input low | 54 | evaluate | runnable (section 11) |
@@ -95,12 +95,6 @@ its transistor (k = 1 mA/V^2, vth 0.5 V), CNL its output load (10 fF), on a
 `pre_chain_bsim4_10k.sp`): n 0.4/0.1 um, p 0.8/0.1 um, 1.2 V supply.
 Every case's evidence string cites the brief or a report; the report prints
 it under the verdict.
-
-A known-gap case builds its circuit and runs the part of its dependency
-graph that exists: the operating point its transient or steady state would
-start from, or for `noise_one_instant` plain noise at that operating point.
-Its regions are printed, labelled as what runs in the gap's place, and no
-weakest region is named for it.
 
 The deep chain is the only case that uses `chain`. The pre-layout and thin
 post-layout cases use rings, whose closed loop keeps the iterate's Jacobian
