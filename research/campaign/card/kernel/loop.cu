@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 typedef double R;
+typedef float Half;                       // the linear system alone: its answer is a correction to a residual that is summed in R
 const int PARTS = 64, MOST = 40, PER = 256, OUT = 19, IN = 16, TABLE = 259, KEEP = 14;
 static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -100,9 +101,9 @@ struct View {
     const int *at_start, *at_item;                                              // per unknown: 4 * device + terminal
     const int *chunk_start, *chunk_item, *source_chunk; int chunks;
     R *x, *Q, *I, *site_q, *site_i, *point;                                     // pools: [row * P + slot]; sites gate, drain, bulk; point[(4 * d + t) * P + slot]
-    R *in, *out, *F, *T, *stat, *shift, *G, *C, *inverse, *within, *scale, *dx, *source_x; int stride;
+    R *in, *out, *F, *T, *stat, *shift, *source_x; Half *G, *C, *inverse, *within, *scale, *dx; int stride;
     R *part, *sums;                                                             // of the source nodes: [chunk * w + k][2], [s * w + k][2]
-    R *V, *Z, *w, *gz, *cz, *first, *second, *worst, *bound; int *limited;      // bound[2 * k]
+    Half *V, *Z, *w, *gz, *cz; R *first, *second, *worst, *bound; int *limited;      // bound[2 * k]
     R *kept;                                                                    // published points: [node * steps + step]
     int kept_steps, w_; const Round* r;
 };
@@ -169,7 +170,7 @@ HD void sum_entries(const View& s, int i) { const int e = i / s.w_, k = i % s.w_
 HD void invert(const View& s, int i) {                                          // (block, lane)
     const int w = s.w_, b = i / w, k = i % w, u[2] = {s.block[2 * b], s.block[2 * b + 1]}; R m[4] = {0, 0, 0, u[1] < 0 ? 1. : 0.}, c[4] = {0, 0, 0, 0};
     for (int r = 0; r < 2; r++) if (u[r] >= 0) for (int p = s.start[u[r]]; p < s.start[u[r] + 1]; p++) for (int o = 0; o < 2; o++) if (s.column[p] == u[o]) { const size_t e = (size_t)p * w + k; c[2 * r + o] = s.C[e]; m[2 * r + o] = s.G[e] + s.r->a[k] * s.C[e]; }
-    const R d = 1 / (m[0] * m[3] - m[1] * m[2]); R *v = s.inverse + 4 * (size_t)i, *h = s.within + 4 * (size_t)i;
+    const R d = 1 / (m[0] * m[3] - m[1] * m[2]); Half *v = s.inverse + 4 * (size_t)i, *h = s.within + 4 * (size_t)i;
     v[0] = m[3] * d; v[1] = -m[1] * d; v[2] = -m[2] * d; v[3] = m[0] * d; for (int t = 0; t < 4; t++) h[t] = c[t];
 }
 HD void right_side(const View& s, int u, R rel, R volt) {                       // one unknown, step after step
@@ -197,23 +198,23 @@ HD void sites(const View& s, int c, R rel, R amps, R least_q, R factor, int from
 }
 HD void precondition(const View& s, int j, int b) {                             // one block, step after step: Z_j = P^-1 (V_j / scale)
     const Round& r = *s.r; const int w = s.w_, u = s.block[2 * b], v = s.block[2 * b + 1]; const size_t size = (size_t)s.n * w;
-    const R* from = s.V + j * size; R *z = s.Z + j * size, q0 = 0, c0 = 0, q1 = 0, c1 = 0;
+    const Half* from = s.V + j * size; Half *z = s.Z + j * size, q0 = 0, c0 = 0, q1 = 0, c1 = 0;
     for (int k = 0; k < w; k++) {
-        const R *m = s.inverse + 4 * ((size_t)b * w + k), *c = s.within + 4 * ((size_t)b * w + k);
-        const R before0 = r.q1[k] * q0 + r.i1[k] * c0, before1 = r.q1[k] * q1 + r.i1[k] * c1; const size_t e = (size_t)u * w + k, f = (size_t)v * w + k;
-        const R r0 = from[e] / s.scale[e] - before0, r1 = v < 0 ? 0 : from[f] / s.scale[f] - before1, z0 = m[0] * r0 + m[1] * r1, z1 = m[2] * r0 + m[3] * r1;
+        const Half *m = s.inverse + 4 * ((size_t)b * w + k), *c = s.within + 4 * ((size_t)b * w + k), a = r.a[k], qk = r.q1[k], ik = r.i1[k];
+        const Half before0 = qk * q0 + ik * c0, before1 = qk * q1 + ik * c1; const size_t e = (size_t)u * w + k, f = (size_t)v * w + k;
+        const Half r0 = from[e] / s.scale[e] - before0, r1 = v < 0 ? 0 : from[f] / s.scale[f] - before1, z0 = m[0] * r0 + m[1] * r1, z1 = m[2] * r0 + m[3] * r1;
         z[e] = z0; if (v >= 0) z[f] = z1;
-        q0 = c[0] * z0 + c[1] * z1; c0 = before0 + r.a[k] * q0; q1 = c[2] * z0 + c[3] * z1; c1 = before1 + r.a[k] * q1;
+        q0 = c[0] * z0 + c[1] * z1; c0 = before0 + a * q0; q1 = c[2] * z0 + c[3] * z1; c1 = before1 + a * q1;
     }
 }
-HD void product(const View& s, const R* z, int i) {
-    const int w = s.w_, u = i / w, k = i % w; R g = 0, c = 0;
-    for (int p = s.start[u]; p < s.start[u + 1]; p++) { const R x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; }
+HD void product(const View& s, const Half* z, int i) {
+    const int w = s.w_, u = i / w, k = i % w; Half g = 0, c = 0;
+    for (int p = s.start[u]; p < s.start[u + 1]; p++) { const Half x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; }
     s.gz[i] = g; s.cz[i] = c;
 }
 HD void through_time(const View& s, int u) {
-    const Round& r = *s.r; const int w = s.w_; R charge = 0, current = 0;
-    for (int k = 0; k < w; k++) { const size_t e = (size_t)u * w + k; const R q = s.cz[e], before = r.q1[k] * charge + r.i1[k] * current; current = before + r.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; }
+    const Round& r = *s.r; const int w = s.w_; Half charge = 0, current = 0;
+    for (int k = 0; k < w; k++) { const size_t e = (size_t)u * w + k; const Half q = s.cz[e], before = (Half)r.q1[k] * charge + (Half)r.i1[k] * current; current = before + (Half)r.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; }
 }
 HD void solution(const View& s, int used, R rel, R volt, int i) {
     R t = 0; for (int j = 0; j < used; j++) t += s.r->solution[j] * s.Z[(size_t)j * s.n * s.w_ + i];
@@ -263,15 +264,16 @@ HD void join_devices(const View& s, int c) { const Round& r = *s.r; R* p = s.poi
 #ifdef __CUDACC__
 __global__ void dots_(View s, int j, R* out) {
     __shared__ R cell[PER]; const int part = blockIdx.x % PARTS, i = blockIdx.x / PARTS; const size_t size = (size_t)s.n * s.w_, from = size * part / PARTS, to = size * (part + 1) / PARTS;
-    const R* v = i <= j ? s.V + i * size : s.w; R t = 0; for (size_t e = from + threadIdx.x; e < to; e += PER) t += v[e] * s.w[e];
+    const Half* v = i <= j ? s.V + i * size : s.w; R t = 0; for (size_t e = from + threadIdx.x; e < to; e += PER) t += (R)v[e] * s.w[e];
     cell[threadIdx.x] = t; for (int d = PER / 2; d; d >>= 1) { __syncthreads(); if (threadIdx.x < d) cell[threadIdx.x] += cell[threadIdx.x + d]; }
     if (threadIdx.x == 0) out[i * PARTS + part] = cell[0];
 }
 __global__ void leave_(View s, int j, const R* parts, int last) {
-    __shared__ R h[PER]; const int i = threadIdx.x; if (i <= j + last) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; } __syncthreads();
+    __shared__ R h[PER]; __shared__ Half c[PER]; const int i = threadIdx.x; if (i <= j + last) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; c[i] = (Half)t; } __syncthreads();
+    if (last && i == 0) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; c[j + 1] = left > 0 ? (Half)(1 / sqrt(left)) : 0; } __syncthreads();
     const size_t size = (size_t)s.n * s.w_, e = (size_t)blockIdx.x * PER + threadIdx.x; if (e >= size) return;
-    R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e];
-    if (last) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; s.V[(j + 1) * size + e] = left > 0 ? t / sqrt(left) : 0; } else s.w[e] = t;
+    Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= c[k] * s.V[k * size + e];
+    if (last) s.V[(j + 1) * size + e] = t * c[j + 1]; else s.w[e] = t;
 }
 static void dots(const View& s, int j, int self, R* out) { dots_<<<(j + 1 + self) * PARTS, PER>>>(s, j, out); mark("dots"); }
 static void leave(const View& s, int j, const R* parts, int last) { leave_<<<(int)(((size_t)s.n * s.w_ + PER - 1) / PER), PER>>>(s, j, parts, last); mark("leave"); }
@@ -279,8 +281,8 @@ static void leave(const View& s, int j, const R* parts, int last) { leave_<<<(in
 static void dots(const View& s, int j, int self, R* out) {
     const size_t size = (size_t)s.n * s.w_;
     for (int i = 0; i <= j + self; i++) for (int part = 0; part < PARTS; part++) {
-        const size_t from = size * part / PARTS, to = size * (part + 1) / PARTS; const R* v = i <= j ? s.V + i * size : s.w; R cell[PER] = {};
-        for (size_t e = from; e < to; e++) cell[(e - from) % PER] += v[e] * s.w[e];
+        const size_t from = size * part / PARTS, to = size * (part + 1) / PARTS; const Half* v = i <= j ? s.V + i * size : s.w; R cell[PER] = {};
+        for (size_t e = from; e < to; e++) cell[(e - from) % PER] += (R)v[e] * s.w[e];
         for (int d = PER / 2; d; d >>= 1) for (int t = 0; t < d; t++) cell[t] += cell[t + d];
         out[i * PARTS + part] = cell[0];
     }
@@ -288,7 +290,7 @@ static void dots(const View& s, int j, int self, R* out) {
 static void leave(const View& s, int j, const R* parts, int last) {
     const size_t size = (size_t)s.n * s.w_; std::vector<R> h(j + 2); for (int i = 0; i <= j + last; i++) for (int p = 0; p < PARTS; p++) h[i] += parts[i * PARTS + p];
     R left = last ? h[j + 1] : 0; if (last) for (int k = 0; k <= j; k++) left -= h[k] * h[k];
-    for (size_t e = 0; e < size; e++) { R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e]; if (last) s.V[(j + 1) * size + e] = left > 0 ? t / std::sqrt(left) : 0; else s.w[e] = t; }
+    for (size_t e = 0; e < size; e++) { Half t = s.w[e]; for (int k = 0; k <= j; k++) t -= (Half)h[k] * s.V[k * size + e]; if (last) s.V[(j + 1) * size + e] = left > 0 ? t * (Half)(1 / std::sqrt(left)) : 0; else s.w[e] = t; }
 }
 #endif
 
@@ -380,9 +382,9 @@ int main(int argc, char** argv) {
     lists(at, s.at_start, s.at_item); lists(gs, s.g_start, s.g_item); lists(cs, s.c_start, s.c_item); s.chunk_start = put(chunk_start); s.chunk_item = put(chunk_item); s.source_chunk = put(source_chunk);
     const int* card_unknown_of = put(unknown_of); const size_t size = (size_t)n * W, wide = s.stride;
     s.x = room<R>((size_t)N * P); s.Q = room<R>((size_t)n * P); s.I = room<R>((size_t)n * P); s.site_q = room<R>((size_t)3 * D * P); s.site_i = room<R>((size_t)3 * D * P); s.point = room<R>((size_t)4 * D * P);
-    s.in = room<R>(IN * wide); s.out = room<R>(OUT * wide); s.F = room<R>(4 * wide); s.T = room<R>(8 * wide); s.stat = room<R>(size); s.shift = room<R>(size); s.G = room<R>((size_t)entries * W); s.C = room<R>((size_t)entries * W);
-    s.inverse = room<R>((size_t)4 * s.blocks * W); s.within = room<R>((size_t)4 * s.blocks * W); s.scale = room<R>(size); s.dx = room<R>(size); s.source_x = room<R>((size_t)512 * S); s.part = room<R>((size_t)2 * s.chunks * W + 2); s.sums = room<R>((size_t)2 * S * W + 2);
-    s.V = room<R>((MOST + 1) * size); s.Z = room<R>(MOST * size); s.w = room<R>(size); s.gz = room<R>(size); s.cz = room<R>(size); s.first = room<R>(PARTS * (MOST + 2)); s.second = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
+    s.in = room<R>(IN * wide); s.out = room<R>(OUT * wide); s.F = room<R>(4 * wide); s.T = room<R>(8 * wide); s.stat = room<R>(size); s.shift = room<R>(size); s.G = room<Half>((size_t)entries * W); s.C = room<Half>((size_t)entries * W);
+    s.inverse = room<Half>((size_t)4 * s.blocks * W); s.within = room<Half>((size_t)4 * s.blocks * W); s.scale = room<Half>(size); s.dx = room<Half>(size); s.source_x = room<R>((size_t)512 * S); s.part = room<R>((size_t)2 * s.chunks * W + 2); s.sums = room<R>((size_t)2 * S * W + 2);
+    s.V = room<Half>((MOST + 1) * size); s.Z = room<Half>(MOST * size); s.w = room<Half>(size); s.gz = room<Half>(size); s.cz = room<Half>(size); s.first = room<R>(PARTS * (MOST + 2)); s.second = room<R>(PARTS * (MOST + 2)); s.worst = room<R>(256); s.bound = room<R>(512); s.limited = room<int>(512);
     s.kept = room<R>((size_t)N * s.kept_steps); Round* far = room<Round>(1); s.r = far;
     Round* r = near<Round>(1); R *first = near<R>(PARTS * (MOST + 2)), *second = near<R>(PARTS * (MOST + 2)), *worst = near<R>(256), *bound = near<R>(512), *sums = near<R>((size_t)2 * S * W + 2), *source_x = near<R>((size_t)512 * S); int *limited = near<int>(512);
     { std::vector<R> ones(wide, 1); up(s.in + 4 * wide, ones.data(), wide); wait(); }
@@ -448,7 +450,7 @@ int main(int argc, char** argv) {
         std::vector<std::vector<R>> H; std::vector<R> g, cosine, sine; int used = 0; R start = 0;
         dots(s, -1, 1, s.second); leave(s, -1, s.second, 1); down(second, s.second, PARTS); wait(); for (int k = 0; k < PARTS; k++) start += second[k]; start = std::sqrt(start); g.push_back(start);
         while (start > 0 && std::fabs(g.back()) > stop * start && used < MOST) {
-            const int j = used; const R* z = s.Z + j * (size_t)n * w;
+            const int j = used; const Half* z = s.Z + j * (size_t)n * w;
             EACH(s.blocks, precondition(s, j, i)); EACH(n * w, product(s, z, i)); EACH(n, through_time(s, i));
             dots(s, j, 0, s.first); leave(s, j, s.first, 0); dots(s, j, 1, s.second); leave(s, j, s.second, 1); down(first, s.first, PARTS * (j + 1)); down(second, s.second, PARTS * (j + 2)); wait();
             std::vector<R> c(j + 2); R left = 0; for (int k = 0; k < PARTS; k++) left += second[(j + 1) * PARTS + k];
@@ -478,7 +480,7 @@ int main(int argc, char** argv) {
             if (k + 1 < w) { Clock t = clock; if (t.time >= grid.end || Grid::same(t.time, grid.end)) { in_front = false; continue; } const Step q = grid.propose(t); Lane& b = window[k + 1]; const bool same = std::fabs(t.time + q.h - (b.before.time + b.step.h)) <= 1e-9 * q.h && q.order == b.step.order; if (same) b.before = t; else in_front = false; }
         }
         // x takes the update; what was accepted is published.
-        { const int* no = s.node_of; R *x = s.x, *d = s.dx; const Round* q = s.r; const int pool = P; EACH(n * w, x[(size_t)no[i / w] * pool + q->slot[i % w]] += d[i]); }
+        { const int* no = s.node_of; R* x = s.x; const Half* d = s.dx; const Round* q = s.r; const int pool = P; EACH(n * w, x[(size_t)no[i / w] * pool + q->slot[i % w]] += d[i]); }
         r->retired = retired; r->from_step = (int)times.size() - retired; r->ops = 0; if ((int)times.size() > s.kept_steps) { std::fprintf(stderr, "more steps than room\n"); return 3; }
         if (retired) { up(far, r, 1); EACH(D * retired, publish_devices(s, retired, i)); EACH(n, publish_unknowns(s, retired, i)); EACH(3 * D, sites(s, i, rel, amps, least_q, factor, 0, retired, 0)); EACH(N, keep(s, i)); wait(); }
         for (int k = 0; k < retired; k++) history.push_front({window[k].time, window[k].step.h, window[k].bound, window[k].slot});
