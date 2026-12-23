@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Two probed builds of the core back to back, region by region: many pairs of whole runs, the ratio of each pair.
 
-    regions.py <pairs> <workers>[,<workers>...] <old vs-driver> <new vs-driver> <region>[,<region>...] <description>...
+    regions.py <pairs> <workers>[,<workers>...] <old vs-driver> <new vs-driver> <region>[,<region>...] <description>... [<plan field>=<value>...]
 
-The descriptions are those `runs.py decks` writes. After each region stand the medians, the median of the pairs' ratios with
+The descriptions are those `runs.py decks` writes; a pin such as bypass=budget goes to both builds. After each region stand the medians, the median of the pairs' ratios with
 its quartiles, and the ratio of the least; with several worker counts, what each build gains on them over the first.
 The order turns from pair to pair. A build whose answers, steps or iterations are not the other's to the last digit, at
 any worker count, is named. Under timed.sh at home; on a runner cores.sh, whose times are indicative.
@@ -16,11 +16,11 @@ import sys
 import tempfile
 
 
-def run(driver, description, workers):
+def run(driver, description, workers, pins):
     """The milliseconds of every region, and a digest of what the run answered."""
     with tempfile.TemporaryDirectory() as work:
         answers = os.path.join(work, "answers")
-        done = subprocess.run([driver, description, answers, f"workers={workers}", "repeats=1"], capture_output=True, text=True, check=False)
+        done = subprocess.run([driver, description, answers, f"workers={workers}", "repeats=1", *pins], capture_output=True, text=True, check=False)
         if done.returncode:
             raise SystemExit(f"{driver} {description}: {done.stderr[-1500:]}")
         took, said, results = {}, [], False
@@ -43,12 +43,13 @@ def main():
         return 2
     pairs, counts, builds, regions = int(sys.argv[1]), sys.argv[2].split(","), sys.argv[3:5], sys.argv[5].split(",")
     print("load", open("/proc/loadavg", encoding="ascii").read().strip(), flush=True)
-    for description in sys.argv[6:]:
+    pins = [word for word in sys.argv[6:] if "=" in word]
+    for description in (word for word in sys.argv[6:] if "=" not in word):
         took, digests = {}, set()
         for k in range(pairs):
             for workers in counts:
                 for which in ((0, 1) if k % 2 else (1, 0)):
-                    row, digest = run(builds[which], description, workers)
+                    row, digest = run(builds[which], description, workers, pins)
                     digests.add(digest)
                     for region in regions:
                         took.setdefault((region, workers, which), []).append(row.get(region, 0.0))

@@ -1,0 +1,648 @@
+run cores4 for groups d297d5ee at 05:37:24 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../assembly/cores.sh 7 a451769af426f90c90956522c6574596c1a7f3b6 assemble,converge,step_control,evaluate,factor,solve,symbolic,run digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+cores 0,2
+load 1.20 1.58 1.15 1/256 2994
+digital_pll.txt: the same bytes
+  assemble, 1 worker(s): old 209.41, new 94.38 ms; new/old 0.451 (0.446 to 0.452), of the least 0.448
+  assemble, 2 worker(s): old 148.35, new 52.68 ms; new/old 0.353 (0.349 to 0.356), of the least 0.355; over 1: old 1.41x, new 1.79x
+  converge, 1 worker(s): old 3.01, new 0.88 ms; new/old 0.295 (0.284 to 0.297), of the least 0.289
+  converge, 2 worker(s): old 3.49, new 1.44 ms; new/old 0.419 (0.404 to 0.424), of the least 0.406; over 1: old 0.87x, new 0.61x
+  step_control, 1 worker(s): old 25.64, new 18.65 ms; new/old 0.725 (0.714 to 0.739), of the least 0.714
+  step_control, 2 worker(s): old 23.97, new 12.41 ms; new/old 0.516 (0.506 to 0.530), of the least 0.509; over 1: old 1.07x, new 1.48x
+  evaluate, 1 worker(s): old 216.22, new 216.61 ms; new/old 1.002 (0.995 to 1.017), of the least 0.999
+  evaluate, 2 worker(s): old 156.81, new 158.60 ms; new/old 1.010 (1.006 to 1.014), of the least 1.013; over 1: old 1.38x, new 1.37x
+  factor, 1 worker(s): old 32.23, new 32.22 ms; new/old 1.000 (0.994 to 1.001), of the least 1.009
+  factor, 2 worker(s): old 22.06, new 21.73 ms; new/old 0.986 (0.971 to 0.997), of the least 0.990; over 1: old 1.47x, new 1.48x
+  solve, 1 worker(s): old 222.12, new 224.08 ms; new/old 1.008 (1.006 to 1.010), of the least 1.008
+  solve, 2 worker(s): old 149.09, new 146.31 ms; new/old 0.980 (0.977 to 0.988), of the least 0.988; over 1: old 1.49x, new 1.53x
+  symbolic, 1 worker(s): old 38.15, new 40.09 ms; new/old 1.050 (1.044 to 1.051), of the least 1.050
+  symbolic, 2 worker(s): old 38.15, new 40.44 ms; new/old 1.060 (1.056 to 1.066), of the least 1.060; over 1: old 1.00x, new 0.99x
+  run, 1 worker(s): old 773.57, new 653.50 ms; new/old 0.843 (0.835 to 0.847), of the least 0.844
+  run, 2 worker(s): old 566.52, new 458.03 ms; new/old 0.807 (0.804 to 0.811), of the least 0.812; over 1: old 1.37x, new 1.43x
+caravel_clocking.txt: the same bytes
+  assemble, 1 worker(s): old 217.23, new 96.93 ms; new/old 0.445 (0.441 to 0.447), of the least 0.443
+  assemble, 2 worker(s): old 151.47, new 55.58 ms; new/old 0.367 (0.366 to 0.368), of the least 0.366; over 1: old 1.44x, new 1.74x
+  converge, 1 worker(s): old 3.43, new 0.97 ms; new/old 0.282 (0.280 to 0.287), of the least 0.276
+  converge, 2 worker(s): old 3.86, new 1.57 ms; new/old 0.406 (0.401 to 0.422), of the least 0.394; over 1: old 0.89x, new 0.62x
+  step_control, 1 worker(s): old 27.71, new 19.80 ms; new/old 0.717 (0.712 to 0.721), of the least 0.712
+  step_control, 2 worker(s): old 26.29, new 13.54 ms; new/old 0.512 (0.511 to 0.517), of the least 0.512; over 1: old 1.05x, new 1.49x
+  evaluate, 1 worker(s): old 218.99, new 216.35 ms; new/old 0.989 (0.981 to 0.991), of the least 0.989
+  evaluate, 2 worker(s): old 155.61, new 155.81 ms; new/old 1.003 (0.998 to 1.010), of the least 1.000; over 1: old 1.41x, new 1.39x
+  factor, 1 worker(s): old 35.82, new 35.93 ms; new/old 1.007 (0.996 to 1.008), of the least 1.001
+  factor, 2 worker(s): old 26.64, new 26.82 ms; new/old 1.004 (1.003 to 1.006), of the least 1.005; over 1: old 1.35x, new 1.34x
+  solve, 1 worker(s): old 213.99, new 215.02 ms; new/old 1.005 (1.001 to 1.009), of the least 1.003
+  solve, 2 worker(s): old 152.86, new 150.16 ms; new/old 0.981 (0.976 to 0.988), of the least 0.983; over 1: old 1.40x, new 1.43x
+  symbolic, 1 worker(s): old 49.01, new 51.49 ms; new/old 1.053 (1.046 to 1.058), of the least 1.052
+  symbolic, 2 worker(s): old 48.99, new 51.25 ms; new/old 1.046 (1.041 to 1.054), of the least 1.047; over 1: old 1.00x, new 1.00x
+  run, 1 worker(s): old 795.86, new 665.20 ms; new/old 0.836 (0.831 to 0.838), of the least 0.836
+  run, 2 worker(s): old 594.78, new 482.11 ms; new/old 0.814 (0.809 to 0.817), of the least 0.814; over 1: old 1.34x, new 1.38x
+load 1.32 1.56 1.16 5/256 3081
+/tmp/old
+digital_pll lanes 1 workers 1 reduced: 404179 ns an assembly (389497 to 473003)
+caravel_clocking lanes 1 workers 1 reduced: 477490 ns an assembly (462387 to 532223)
+digital_pll workers 1 seed_limits: 6156 ns (6124 to 7317), 19183 charges
+digital_pll workers 1 row_charges: 16969 ns (16850 to 21562), 19183 charges
+digital_pll workers 1 read: 11945 ns (11906 to 17479), 19183 charges
+digital_pll workers 1 history: 8541 ns (8479 to 9092), 19183 charges
+digital_pll workers 1 rate: 4440 ns (4415 to 4844), 19183 charges
+digital_pll workers 1 bounds: 47972 ns (47950 to 51147), 19183 charges
+caravel_clocking workers 1 seed_limits: 6583 ns (6549 to 7744), 20232 charges
+caravel_clocking workers 1 row_charges: 19772 ns (19616 to 25068), 20232 charges
+caravel_clocking workers 1 read: 12206 ns (12165 to 12959), 20232 charges
+caravel_clocking workers 1 history: 8735 ns (8671 to 9696), 20232 charges
+caravel_clocking workers 1 rate: 5232 ns (5205 to 5622), 20232 charges
+caravel_clocking workers 1 bounds: 50714 ns (50659 to 62419), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 274514 ns an assembly (265280 to 364549)
+caravel_clocking lanes 1 workers 2 reduced: 307734 ns an assembly (295956 to 405401)
+digital_pll workers 2 seed_limits: 5846 ns (5825 to 7934), 19183 charges
+digital_pll workers 2 row_charges: 17142 ns (17035 to 22489), 19183 charges
+digital_pll workers 2 read: 12193 ns (12171 to 14455), 19183 charges
+digital_pll workers 2 history: 5841 ns (5301 to 6301), 19183 charges
+digital_pll workers 2 rate: 2708 ns (2667 to 2956), 19183 charges
+digital_pll workers 2 bounds: 48175 ns (48062 to 51813), 19183 charges
+caravel_clocking workers 2 seed_limits: 7077 ns (7052 to 7700), 20232 charges
+caravel_clocking workers 2 row_charges: 20134 ns (19947 to 27375), 20232 charges
+caravel_clocking workers 2 read: 12528 ns (12288 to 13633), 20232 charges
+caravel_clocking workers 2 history: 6046 ns (5799 to 6404), 20232 charges
+caravel_clocking workers 2 rate: 3890 ns (3833 to 4243), 20232 charges
+caravel_clocking workers 2 bounds: 50536 ns (50511 to 54312), 20232 charges
+digital_pll lanes 1 workers 1 reduced: 406153 ns an assembly (383008 to 469608)
+caravel_clocking lanes 1 workers 1 reduced: 477159 ns an assembly (461245 to 516488)
+digital_pll workers 1 seed_limits: 6170 ns (6126 to 6732), 19183 charges
+digital_pll workers 1 row_charges: 16944 ns (16822 to 21440), 19183 charges
+digital_pll workers 1 read: 12009 ns (11972 to 13370), 19183 charges
+digital_pll workers 1 history: 8547 ns (8488 to 10423), 19183 charges
+digital_pll workers 1 rate: 4517 ns (4497 to 5101), 19183 charges
+digital_pll workers 1 bounds: 48203 ns (48094 to 52001), 19183 charges
+caravel_clocking workers 1 seed_limits: 6678 ns (6661 to 7014), 20232 charges
+caravel_clocking workers 1 row_charges: 20014 ns (19826 to 25125), 20232 charges
+caravel_clocking workers 1 read: 12207 ns (12161 to 12767), 20232 charges
+caravel_clocking workers 1 history: 9258 ns (9198 to 10053), 20232 charges
+caravel_clocking workers 1 rate: 5089 ns (5071 to 7185), 20232 charges
+caravel_clocking workers 1 bounds: 50574 ns (50539 to 54545), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 274804 ns an assembly (265370 to 363178)
+caravel_clocking lanes 1 workers 2 reduced: 306863 ns an assembly (295445 to 375366)
+digital_pll workers 2 seed_limits: 5843 ns (5824 to 6936), 19183 charges
+digital_pll workers 2 row_charges: 16679 ns (16560 to 22266), 19183 charges
+digital_pll workers 2 read: 12356 ns (12261 to 13439), 19183 charges
+digital_pll workers 2 history: 5268 ns (4955 to 5646), 19183 charges
+digital_pll workers 2 rate: 2842 ns (2772 to 3230), 19183 charges
+digital_pll workers 2 bounds: 48004 ns (47970 to 50389), 19183 charges
+caravel_clocking workers 2 seed_limits: 7098 ns (7066 to 7609), 20232 charges
+caravel_clocking workers 2 row_charges: 19735 ns (19484 to 26074), 20232 charges
+caravel_clocking workers 2 read: 12471 ns (12231 to 13066), 20232 charges
+caravel_clocking workers 2 history: 5777 ns (5738 to 6272), 20232 charges
+caravel_clocking workers 2 rate: 3649 ns (3596 to 4032), 20232 charges
+caravel_clocking workers 2 bounds: 50867 ns (50692 to 53230), 20232 charges
+digital_pll lanes 1 workers 1 reduced: 417390 ns an assembly (386113 to 485432)
+caravel_clocking lanes 1 workers 1 reduced: 473594 ns an assembly (453995 to 517100)
+digital_pll workers 1 seed_limits: 6172 ns (6134 to 6939), 19183 charges
+digital_pll workers 1 row_charges: 16757 ns (16647 to 21489), 19183 charges
+digital_pll workers 1 read: 11989 ns (11953 to 14999), 19183 charges
+digital_pll workers 1 history: 8152 ns (8091 to 8663), 19183 charges
+digital_pll workers 1 rate: 4585 ns (4538 to 4883), 19183 charges
+digital_pll workers 1 bounds: 47990 ns (47958 to 51723), 19183 charges
+caravel_clocking workers 1 seed_limits: 6613 ns (6582 to 7016), 20232 charges
+caravel_clocking workers 1 row_charges: 19817 ns (19616 to 26382), 20232 charges
+caravel_clocking workers 1 read: 12210 ns (12181 to 13544), 20232 charges
+caravel_clocking workers 1 history: 8836 ns (8782 to 9812), 20232 charges
+caravel_clocking workers 1 rate: 5284 ns (5252 to 5887), 20232 charges
+caravel_clocking workers 1 bounds: 50799 ns (50707 to 53616), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 276887 ns an assembly (265620 to 350638)
+caravel_clocking lanes 1 workers 2 reduced: 306812 ns an assembly (294544 to 393263)
+digital_pll workers 2 seed_limits: 5864 ns (5844 to 6524), 19183 charges
+digital_pll workers 2 row_charges: 16644 ns (16550 to 23666), 19183 charges
+digital_pll workers 2 read: 12220 ns (12070 to 13449), 19183 charges
+digital_pll workers 2 history: 5038 ns (4977 to 5357), 19183 charges
+digital_pll workers 2 rate: 2780 ns (2759 to 3092), 19183 charges
+digital_pll workers 2 bounds: 48173 ns (48108 to 51560), 19183 charges
+caravel_clocking workers 2 seed_limits: 6986 ns (6969 to 8915), 20232 charges
+caravel_clocking workers 2 row_charges: 19641 ns (19396 to 29867), 20232 charges
+caravel_clocking workers 2 read: 12670 ns (12366 to 18411), 20232 charges
+caravel_clocking workers 2 history: 6007 ns (5952 to 6595), 20232 charges
+caravel_clocking workers 2 rate: 3882 ns (3846 to 4477), 20232 charges
+caravel_clocking workers 2 bounds: 50539 ns (50509 to 53603), 20232 charges
+/home/runner/work/SPICE_Research/SPICE_Research
+digital_pll lanes 1 workers 1 reduced: 179952 ns an assembly (175920 to 262195)
+caravel_clocking lanes 1 workers 1 reduced: 200483 ns an assembly (191294 to 359822)
+digital_pll workers 1 seed_limits: 6054 ns (6040 to 6932), 19183 charges
+digital_pll workers 1 row_charges: 10911 ns (10845 to 12161), 19183 charges
+digital_pll workers 1 read: 13355 ns (13263 to 14519), 19183 charges
+digital_pll workers 1 history: 8129 ns (8090 to 8797), 19183 charges
+digital_pll workers 1 rate: 4284 ns (4269 to 4693), 19183 charges
+digital_pll workers 1 bounds: 24459 ns (24270 to 25835), 19183 charges
+caravel_clocking workers 1 seed_limits: 6417 ns (6388 to 7030), 20232 charges
+caravel_clocking workers 1 row_charges: 11264 ns (11190 to 12720), 20232 charges
+caravel_clocking workers 1 read: 13665 ns (13611 to 15409), 20232 charges
+caravel_clocking workers 1 history: 8716 ns (8682 to 10380), 20232 charges
+caravel_clocking workers 1 rate: 5237 ns (5208 to 5506), 20232 charges
+caravel_clocking workers 1 bounds: 25474 ns (25380 to 27230), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 92914 ns an assembly (91795 to 109440)
+caravel_clocking lanes 1 workers 2 reduced: 105429 ns an assembly (104127 to 121734)
+digital_pll workers 2 seed_limits: 5965 ns (5950 to 6983), 19183 charges
+digital_pll workers 2 row_charges: 5927 ns (5867 to 7835), 19183 charges
+digital_pll workers 2 read: 10895 ns (10542 to 16901), 19183 charges
+digital_pll workers 2 history: 5904 ns (5372 to 6225), 19183 charges
+digital_pll workers 2 rate: 2660 ns (2641 to 3454), 19183 charges
+digital_pll workers 2 bounds: 14974 ns (14830 to 16713), 19183 charges
+caravel_clocking workers 2 seed_limits: 7016 ns (6986 to 8628), 20232 charges
+caravel_clocking workers 2 row_charges: 6305 ns (6237 to 8291), 20232 charges
+caravel_clocking workers 2 read: 10916 ns (10791 to 14189), 20232 charges
+caravel_clocking workers 2 history: 5912 ns (5855 to 7258), 20232 charges
+caravel_clocking workers 2 rate: 3839 ns (3637 to 4289), 20232 charges
+caravel_clocking workers 2 bounds: 16298 ns (16028 to 17605), 20232 charges
+digital_pll lanes 1 workers 1 reduced: 178414 ns an assembly (175996 to 240192)
+caravel_clocking lanes 1 workers 1 reduced: 202235 ns an assembly (197358 to 286302)
+digital_pll workers 1 seed_limits: 6080 ns (6050 to 6772), 19183 charges
+digital_pll workers 1 row_charges: 11141 ns (11048 to 12310), 19183 charges
+digital_pll workers 1 read: 12784 ns (12738 to 13795), 19183 charges
+digital_pll workers 1 history: 8146 ns (8086 to 8949), 19183 charges
+digital_pll workers 1 rate: 4300 ns (4280 to 4863), 19183 charges
+digital_pll workers 1 bounds: 24686 ns (24541 to 27103), 19183 charges
+caravel_clocking workers 1 seed_limits: 6441 ns (6425 to 6811), 20232 charges
+caravel_clocking workers 1 row_charges: 11098 ns (11004 to 12098), 20232 charges
+caravel_clocking workers 1 read: 13683 ns (13616 to 14584), 20232 charges
+caravel_clocking workers 1 history: 9105 ns (9048 to 9880), 20232 charges
+caravel_clocking workers 1 rate: 5805 ns (5751 to 6147), 20232 charges
+caravel_clocking workers 1 bounds: 25798 ns (25659 to 27334), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 92426 ns an assembly (91324 to 115374)
+caravel_clocking lanes 1 workers 2 reduced: 105870 ns an assembly (104833 to 120211)
+digital_pll workers 2 seed_limits: 5934 ns (5912 to 6676), 19183 charges
+digital_pll workers 2 row_charges: 5994 ns (5953 to 7700), 19183 charges
+digital_pll workers 2 read: 10908 ns (10791 to 12220), 19183 charges
+digital_pll workers 2 history: 5909 ns (5673 to 6553), 19183 charges
+digital_pll workers 2 rate: 3382 ns (3096 to 3649), 19183 charges
+digital_pll workers 2 bounds: 15146 ns (14854 to 16506), 19183 charges
+caravel_clocking workers 2 seed_limits: 6968 ns (6941 to 7272), 20232 charges
+caravel_clocking workers 2 row_charges: 5998 ns (5911 to 6590), 20232 charges
+caravel_clocking workers 2 read: 10836 ns (10749 to 11940), 20232 charges
+caravel_clocking workers 2 history: 5794 ns (5755 to 6294), 20232 charges
+caravel_clocking workers 2 rate: 4326 ns (3760 to 4634), 20232 charges
+caravel_clocking workers 2 bounds: 16327 ns (16093 to 17349), 20232 charges
+digital_pll lanes 1 workers 1 reduced: 178469 ns an assembly (176436 to 233301)
+caravel_clocking lanes 1 workers 1 reduced: 195210 ns an assembly (193096 to 251610)
+digital_pll workers 1 seed_limits: 6060 ns (6045 to 7317), 19183 charges
+digital_pll workers 1 row_charges: 11251 ns (11162 to 13029), 19183 charges
+digital_pll workers 1 read: 13456 ns (13387 to 14618), 19183 charges
+digital_pll workers 1 history: 8196 ns (8153 to 8761), 19183 charges
+digital_pll workers 1 rate: 4365 ns (4336 to 4885), 19183 charges
+digital_pll workers 1 bounds: 24358 ns (24257 to 29694), 19183 charges
+caravel_clocking workers 1 seed_limits: 6434 ns (6408 to 6753), 20232 charges
+caravel_clocking workers 1 row_charges: 11274 ns (11172 to 11819), 20232 charges
+caravel_clocking workers 1 read: 13402 ns (13339 to 14671), 20232 charges
+caravel_clocking workers 1 history: 9134 ns (9039 to 9789), 20232 charges
+caravel_clocking workers 1 rate: 5316 ns (5284 to 5978), 20232 charges
+caravel_clocking workers 1 bounds: 25467 ns (25328 to 27408), 20232 charges
+digital_pll lanes 1 workers 2 reduced: 92429 ns an assembly (91294 to 125805)
+caravel_clocking lanes 1 workers 2 reduced: 105114 ns an assembly (104227 to 126772)
+digital_pll workers 2 seed_limits: 5914 ns (5895 to 6627), 19183 charges
+digital_pll workers 2 row_charges: 5914 ns (5872 to 7452), 19183 charges
+digital_pll workers 2 read: 10846 ns (10756 to 17351), 19183 charges
+digital_pll workers 2 history: 5028 ns (4973 to 5970), 19183 charges
+digital_pll workers 2 rate: 3514 ns (3312 to 3901), 19183 charges
+digital_pll workers 2 bounds: 15045 ns (14774 to 17538), 19183 charges
+caravel_clocking workers 2 seed_limits: 6964 ns (6933 to 9481), 20232 charges
+caravel_clocking workers 2 row_charges: 5960 ns (5863 to 7698), 20232 charges
+caravel_clocking workers 2 read: 11610 ns (11278 to 12705), 20232 charges
+caravel_clocking workers 2 history: 6002 ns (5763 to 6723), 20232 charges
+caravel_clocking workers 2 rate: 3868 ns (3838 to 4606), 20232 charges
+caravel_clocking workers 2 bounds: 16379 ns (16107 to 17729), 20232 charges
+=== exit 0
+--- job 3: success
+=== command: bash ../assembly/cores.sh 7 a451769af426f90c90956522c6574596c1a7f3b6 assemble,converge,step_control,evaluate,factor,solve,symbolic,run sram_10k tran_post_2k
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      135%
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                260 MiB (1 instance)
+cores 0,2
+load 1.60 1.78 1.22 1/247 3322
+sram_10k.txt: the same bytes
+  assemble, 1 worker(s): old 139.13, new 51.31 ms; new/old 0.368 (0.366 to 0.369), of the least 0.365
+  assemble, 2 worker(s): old 87.94, new 32.90 ms; new/old 0.371 (0.368 to 0.376), of the least 0.369; over 1: old 1.57x, new 1.56x
+  converge, 1 worker(s): old 2.47, new 0.91 ms; new/old 0.372 (0.363 to 0.382), of the least 0.363
+  converge, 2 worker(s): old 2.85, new 1.15 ms; new/old 0.394 (0.394 to 0.406), of the least 0.394; over 1: old 0.87x, new 0.80x
+  step_control, 1 worker(s): old 49.03, new 31.61 ms; new/old 0.645 (0.640 to 0.648), of the least 0.640
+  step_control, 2 worker(s): old 45.40, new 18.90 ms; new/old 0.418 (0.411 to 0.419), of the least 0.415; over 1: old 1.08x, new 1.66x
+  evaluate, 1 worker(s): old 451.14, new 446.07 ms; new/old 0.991 (0.981 to 0.994), of the least 0.991
+  evaluate, 2 worker(s): old 240.18, new 242.47 ms; new/old 1.009 (1.002 to 1.017), of the least 1.010; over 1: old 1.87x, new 1.84x
+  factor, 1 worker(s): old 83.05, new 77.81 ms; new/old 0.936 (0.924 to 0.940), of the least 0.927
+  factor, 2 worker(s): old 85.83, new 78.17 ms; new/old 0.899 (0.895 to 0.925), of the least 0.909; over 1: old 0.97x, new 1.00x
+  solve, 1 worker(s): old 17.16, new 17.32 ms; new/old 1.001 (0.992 to 1.034), of the least 1.003
+  solve, 2 worker(s): old 17.46, new 17.65 ms; new/old 1.000 (0.990 to 1.052), of the least 1.014; over 1: old 0.99x, new 0.97x
+  symbolic, 1 worker(s): old 21.29, new 23.55 ms; new/old 1.100 (1.087 to 1.113), of the least 1.078
+  symbolic, 2 worker(s): old 21.44, new 23.29 ms; new/old 1.097 (1.067 to 1.113), of the least 1.102; over 1: old 0.99x, new 1.01x
+  run, 1 worker(s): old 779.54, new 665.32 ms; new/old 0.852 (0.847 to 0.857), of the least 0.849
+  run, 2 worker(s): old 517.20, new 430.05 ms; new/old 0.830 (0.826 to 0.838), of the least 0.832; over 1: old 1.51x, new 1.55x
+tran_post_2k.txt: the same bytes
+  assemble, 1 worker(s): old 91.79, new 51.45 ms; new/old 0.557 (0.557 to 0.564), of the least 0.557
+  assemble, 2 worker(s): old 67.33, new 29.79 ms; new/old 0.442 (0.439 to 0.446), of the least 0.439; over 1: old 1.37x, new 1.73x
+  converge, 1 worker(s): old 10.35, new 2.68 ms; new/old 0.257 (0.256 to 0.263), of the least 0.259
+  converge, 2 worker(s): old 10.39, new 3.81 ms; new/old 0.368 (0.363 to 0.374), of the least 0.369; over 1: old 1.00x, new 0.70x
+  step_control, 1 worker(s): old 52.06, new 35.70 ms; new/old 0.686 (0.675 to 0.693), of the least 0.683
+  step_control, 2 worker(s): old 48.34, new 22.25 ms; new/old 0.460 (0.458 to 0.462), of the least 0.461; over 1: old 1.07x, new 1.61x
+  evaluate, 1 worker(s): old 119.11, new 120.42 ms; new/old 1.004 (1.003 to 1.011), of the least 1.004
+  evaluate, 2 worker(s): old 73.35, new 74.34 ms; new/old 1.011 (1.000 to 1.019), of the least 1.012; over 1: old 1.63x, new 1.62x
+  factor, 1 worker(s): old 36.83, new 36.31 ms; new/old 0.982 (0.973 to 0.995), of the least 0.977
+  factor, 2 worker(s): old 36.85, new 35.68 ms; new/old 0.970 (0.958 to 0.973), of the least 0.968; over 1: old 1.00x, new 1.02x
+  solve, 1 worker(s): old 23.29, new 23.33 ms; new/old 1.005 (0.995 to 1.006), of the least 1.002
+  solve, 2 worker(s): old 23.68, new 23.57 ms; new/old 0.995 (0.994 to 1.002), of the least 1.002; over 1: old 0.98x, new 0.99x
+  symbolic, 1 worker(s): old 14.61, new 16.54 ms; new/old 1.137 (1.133 to 1.138), of the least 1.158
+  symbolic, 2 worker(s): old 14.45, new 16.20 ms; new/old 1.111 (1.084 to 1.133), of the least 1.130; over 1: old 1.00x, new 1.02x
+  run, 1 worker(s): old 399.83, new 338.27 ms; new/old 0.842 (0.839 to 0.847), of the least 0.842
+  run, 2 worker(s): old 327.25, new 256.70 ms; new/old 0.786 (0.782 to 0.788), of the least 0.787; over 1: old 1.22x, new 1.32x
+load 1.53 1.75 1.23 6/251 3413
+/tmp/old
+sram_10k lanes 1 workers 1 reduced: 402817 ns an assembly (377812 to 427592)
+tran_post_2k lanes 1 workers 1 reduced: 178097 ns an assembly (167695 to 196231)
+sram_10k workers 1 seed_limits: 14888 ns (14291 to 16781), 30648 charges
+sram_10k workers 1 row_charges: 25059 ns (22818 to 27323), 30648 charges
+sram_10k workers 1 read: 17922 ns (16749 to 20217), 30648 charges
+sram_10k workers 1 history: 23476 ns (21697 to 26894), 30648 charges
+sram_10k workers 1 rate: 14020 ns (13066 to 17401), 30648 charges
+sram_10k workers 1 bounds: 177509 ns (166532 to 207999), 30648 charges
+tran_post_2k workers 1 seed_limits: 4030 ns (3867 to 6069), 15990 charges
+tran_post_2k workers 1 row_charges: 33332 ns (30101 to 36494), 15990 charges
+tran_post_2k workers 1 read: 17516 ns (15988 to 19282), 15990 charges
+tran_post_2k workers 1 history: 9590 ns (9001 to 10213), 15990 charges
+tran_post_2k workers 1 rate: 6850 ns (6439 to 7463), 15990 charges
+tran_post_2k workers 1 bounds: 89173 ns (85462 to 95692), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 238741 ns an assembly (226636 to 274814)
+tran_post_2k lanes 1 workers 2 reduced: 131888 ns an assembly (123828 to 148632)
+sram_10k workers 2 seed_limits: 14111 ns (13504 to 16848), 30648 charges
+sram_10k workers 2 row_charges: 24962 ns (23237 to 27791), 30648 charges
+sram_10k workers 2 read: 18184 ns (16875 to 21616), 30648 charges
+sram_10k workers 2 history: 11769 ns (11217 to 13057), 30648 charges
+sram_10k workers 2 rate: 7883 ns (7398 to 8500), 30648 charges
+sram_10k workers 2 bounds: 175465 ns (163789 to 185401), 30648 charges
+tran_post_2k workers 2 seed_limits: 4035 ns (3904 to 4746), 15990 charges
+tran_post_2k workers 2 row_charges: 40004 ns (38335 to 44374), 15990 charges
+tran_post_2k workers 2 read: 17781 ns (16569 to 20856), 15990 charges
+tran_post_2k workers 2 history: 5602 ns (5259 to 6608), 15990 charges
+tran_post_2k workers 2 rate: 4296 ns (3982 to 4846), 15990 charges
+tran_post_2k workers 2 bounds: 91463 ns (82716 to 94441), 15990 charges
+sram_10k lanes 1 workers 1 reduced: 390074 ns an assembly (377593 to 413011)
+tran_post_2k lanes 1 workers 1 reduced: 167381 ns an assembly (162337 to 355766)
+sram_10k workers 1 seed_limits: 14859 ns (14228 to 17072), 30648 charges
+sram_10k workers 1 row_charges: 25340 ns (22676 to 38085), 30648 charges
+sram_10k workers 1 read: 17894 ns (16597 to 21243), 30648 charges
+sram_10k workers 1 history: 22611 ns (20845 to 26013), 30648 charges
+sram_10k workers 1 rate: 13970 ns (12935 to 15236), 30648 charges
+sram_10k workers 1 bounds: 175462 ns (158464 to 201643), 30648 charges
+tran_post_2k workers 1 seed_limits: 4029 ns (3874 to 4361), 15990 charges
+tran_post_2k workers 1 row_charges: 33113 ns (30309 to 35623), 15990 charges
+tran_post_2k workers 1 read: 17675 ns (16045 to 19248), 15990 charges
+tran_post_2k workers 1 history: 9571 ns (8971 to 10083), 15990 charges
+tran_post_2k workers 1 rate: 7015 ns (6611 to 7855), 15990 charges
+tran_post_2k workers 1 bounds: 88451 ns (82730 to 94747), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 232839 ns an assembly (224858 to 271541)
+tran_post_2k lanes 1 workers 2 reduced: 131270 ns an assembly (123910 to 142319)
+sram_10k workers 2 seed_limits: 14710 ns (13947 to 17338), 30648 charges
+sram_10k workers 2 row_charges: 24787 ns (22857 to 38670), 30648 charges
+sram_10k workers 2 read: 18099 ns (16859 to 20654), 30648 charges
+sram_10k workers 2 history: 11565 ns (10702 to 15874), 30648 charges
+sram_10k workers 2 rate: 7927 ns (7422 to 11382), 30648 charges
+sram_10k workers 2 bounds: 175511 ns (163820 to 204526), 30648 charges
+tran_post_2k workers 2 seed_limits: 4047 ns (3888 to 4482), 15990 charges
+tran_post_2k workers 2 row_charges: 39970 ns (36276 to 43294), 15990 charges
+tran_post_2k workers 2 read: 17670 ns (15987 to 22400), 15990 charges
+tran_post_2k workers 2 history: 5485 ns (5104 to 6120), 15990 charges
+tran_post_2k workers 2 rate: 4144 ns (3842 to 4773), 15990 charges
+tran_post_2k workers 2 bounds: 89111 ns (82756 to 100007), 15990 charges
+sram_10k lanes 1 workers 1 reduced: 390815 ns an assembly (377741 to 435443)
+tran_post_2k lanes 1 workers 1 reduced: 168230 ns an assembly (162395 to 176354)
+sram_10k workers 1 seed_limits: 14778 ns (14290 to 16943), 30648 charges
+sram_10k workers 1 row_charges: 24380 ns (22819 to 28950), 30648 charges
+sram_10k workers 1 read: 17465 ns (16773 to 19576), 30648 charges
+sram_10k workers 1 history: 21754 ns (20943 to 34155), 30648 charges
+sram_10k workers 1 rate: 13148 ns (12696 to 15697), 30648 charges
+sram_10k workers 1 bounds: 169114 ns (163764 to 181827), 30648 charges
+tran_post_2k workers 1 seed_limits: 4023 ns (3862 to 4430), 15990 charges
+tran_post_2k workers 1 row_charges: 33570 ns (30578 to 36306), 15990 charges
+tran_post_2k workers 1 read: 17519 ns (15988 to 24839), 15990 charges
+tran_post_2k workers 1 history: 9538 ns (9105 to 10722), 15990 charges
+tran_post_2k workers 1 rate: 6797 ns (6384 to 7843), 15990 charges
+tran_post_2k workers 1 bounds: 88756 ns (82729 to 96189), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 235597 ns an assembly (224025 to 284370)
+tran_post_2k lanes 1 workers 2 reduced: 129489 ns an assembly (123527 to 144308)
+sram_10k workers 2 seed_limits: 13974 ns (13429 to 16086), 30648 charges
+sram_10k workers 2 row_charges: 25315 ns (23633 to 34348), 30648 charges
+sram_10k workers 2 read: 17963 ns (16824 to 19202), 30648 charges
+sram_10k workers 2 history: 11711 ns (10948 to 12569), 30648 charges
+sram_10k workers 2 rate: 8006 ns (7507 to 8996), 30648 charges
+sram_10k workers 2 bounds: 173956 ns (163786 to 182963), 30648 charges
+tran_post_2k workers 2 seed_limits: 4029 ns (3858 to 4338), 15990 charges
+tran_post_2k workers 2 row_charges: 39463 ns (35466 to 44210), 15990 charges
+tran_post_2k workers 2 read: 17748 ns (16148 to 20233), 15990 charges
+tran_post_2k workers 2 history: 5514 ns (5176 to 6304), 15990 charges
+tran_post_2k workers 2 rate: 4326 ns (4010 to 4805), 15990 charges
+tran_post_2k workers 2 bounds: 91597 ns (82746 to 102532), 15990 charges
+/home/runner/work/SPICE_Research/SPICE_Research
+sram_10k lanes 1 workers 1 reduced: 134435 ns an assembly (129902 to 144815)
+tran_post_2k lanes 1 workers 1 reduced: 73968 ns an assembly (71022 to 79459)
+sram_10k workers 1 seed_limits: 14707 ns (14203 to 17628), 30648 charges
+sram_10k workers 1 row_charges: 2998 ns (2813 to 3319), 30648 charges
+sram_10k workers 1 read: 12795 ns (12255 to 14716), 30648 charges
+sram_10k workers 1 history: 21447 ns (20043 to 23455), 30648 charges
+sram_10k workers 1 rate: 14075 ns (13204 to 15537), 30648 charges
+sram_10k workers 1 bounds: 67284 ns (63110 to 73064), 30648 charges
+tran_post_2k workers 1 seed_limits: 3903 ns (3866 to 4684), 15990 charges
+tran_post_2k workers 1 row_charges: 17771 ns (17088 to 20163), 15990 charges
+tran_post_2k workers 1 read: 18755 ns (17030 to 19847), 15990 charges
+tran_post_2k workers 1 history: 9474 ns (9051 to 10109), 15990 charges
+tran_post_2k workers 1 rate: 6842 ns (6537 to 7479), 15990 charges
+tran_post_2k workers 1 bounds: 33405 ns (31242 to 37771), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 74012 ns an assembly (71245 to 83417)
+tran_post_2k lanes 1 workers 2 reduced: 41289 ns an assembly (39246 to 47872)
+sram_10k workers 2 seed_limits: 13843 ns (13283 to 15871), 30648 charges
+sram_10k workers 2 row_charges: 2847 ns (2638 to 3219), 30648 charges
+sram_10k workers 2 read: 7030 ns (6658 to 7763), 30648 charges
+sram_10k workers 2 history: 11131 ns (10408 to 12614), 30648 charges
+sram_10k workers 2 rate: 7733 ns (7278 to 9101), 30648 charges
+sram_10k workers 2 bounds: 35195 ns (32867 to 40605), 30648 charges
+tran_post_2k workers 2 seed_limits: 4034 ns (3882 to 4512), 15990 charges
+tran_post_2k workers 2 row_charges: 10247 ns (9529 to 15580), 15990 charges
+tran_post_2k workers 2 read: 12715 ns (12418 to 13877), 15990 charges
+tran_post_2k workers 2 history: 5476 ns (5243 to 7299), 15990 charges
+tran_post_2k workers 2 rate: 4124 ns (3990 to 5133), 15990 charges
+tran_post_2k workers 2 bounds: 17554 ns (16796 to 23582), 15990 charges
+sram_10k lanes 1 workers 1 reduced: 134489 ns an assembly (130082 to 175778)
+tran_post_2k lanes 1 workers 1 reduced: 74151 ns an assembly (71199 to 79833)
+sram_10k workers 1 seed_limits: 14618 ns (14101 to 17344), 30648 charges
+sram_10k workers 1 row_charges: 2801 ns (2639 to 3339), 30648 charges
+sram_10k workers 1 read: 12579 ns (11720 to 14380), 30648 charges
+sram_10k workers 1 history: 21631 ns (20097 to 26490), 30648 charges
+sram_10k workers 1 rate: 13569 ns (12448 to 16949), 30648 charges
+sram_10k workers 1 bounds: 65511 ns (60835 to 77918), 30648 charges
+tran_post_2k workers 1 seed_limits: 4034 ns (3876 to 4909), 15990 charges
+tran_post_2k workers 1 row_charges: 18688 ns (16961 to 22501), 15990 charges
+tran_post_2k workers 1 read: 18922 ns (16758 to 20150), 15990 charges
+tran_post_2k workers 1 history: 9659 ns (9104 to 10775), 15990 charges
+tran_post_2k workers 1 rate: 6970 ns (6727 to 7697), 15990 charges
+tran_post_2k workers 1 bounds: 33432 ns (31265 to 40938), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 73731 ns an assembly (70486 to 89067)
+tran_post_2k lanes 1 workers 2 reduced: 41724 ns an assembly (40187 to 47918)
+sram_10k workers 2 seed_limits: 13935 ns (13459 to 15917), 30648 charges
+sram_10k workers 2 row_charges: 3546 ns (3251 to 4354), 30648 charges
+sram_10k workers 2 read: 6982 ns (6412 to 8217), 30648 charges
+sram_10k workers 2 history: 11641 ns (10898 to 12746), 30648 charges
+sram_10k workers 2 rate: 7917 ns (7425 to 9265), 30648 charges
+sram_10k workers 2 bounds: 34867 ns (32663 to 38581), 30648 charges
+tran_post_2k workers 2 seed_limits: 4033 ns (3873 to 4356), 15990 charges
+tran_post_2k workers 2 row_charges: 9969 ns (9436 to 11369), 15990 charges
+tran_post_2k workers 2 read: 12861 ns (12354 to 14829), 15990 charges
+tran_post_2k workers 2 history: 5792 ns (5436 to 6474), 15990 charges
+tran_post_2k workers 2 rate: 4305 ns (4067 to 4718), 15990 charges
+tran_post_2k workers 2 bounds: 18082 ns (16732 to 21754), 15990 charges
+sram_10k lanes 1 workers 1 reduced: 134667 ns an assembly (130293 to 159717)
+tran_post_2k lanes 1 workers 1 reduced: 74968 ns an assembly (72562 to 80586)
+sram_10k workers 1 seed_limits: 14246 ns (14100 to 16671), 30648 charges
+sram_10k workers 1 row_charges: 2945 ns (2729 to 3195), 30648 charges
+sram_10k workers 1 read: 12323 ns (11817 to 14016), 30648 charges
+sram_10k workers 1 history: 21052 ns (20396 to 27716), 30648 charges
+sram_10k workers 1 rate: 13249 ns (12516 to 15891), 30648 charges
+sram_10k workers 1 bounds: 63968 ns (61051 to 71373), 30648 charges
+tran_post_2k workers 1 seed_limits: 3953 ns (3861 to 4333), 15990 charges
+tran_post_2k workers 1 row_charges: 18096 ns (16914 to 19609), 15990 charges
+tran_post_2k workers 1 read: 18886 ns (17634 to 20464), 15990 charges
+tran_post_2k workers 1 history: 9317 ns (8947 to 10149), 15990 charges
+tran_post_2k workers 1 rate: 6870 ns (6573 to 7516), 15990 charges
+tran_post_2k workers 1 bounds: 32581 ns (31250 to 37234), 15990 charges
+sram_10k lanes 1 workers 2 reduced: 73951 ns an assembly (70274 to 81691)
+tran_post_2k lanes 1 workers 2 reduced: 42075 ns an assembly (39411 to 45086)
+sram_10k workers 2 seed_limits: 14054 ns (13487 to 15005), 30648 charges
+sram_10k workers 2 row_charges: 3168 ns (2884 to 3807), 30648 charges
+sram_10k workers 2 read: 7006 ns (6370 to 8371), 30648 charges
+sram_10k workers 2 history: 11273 ns (10517 to 13820), 30648 charges
+sram_10k workers 2 rate: 7765 ns (7253 to 8563), 30648 charges
+sram_10k workers 2 bounds: 36013 ns (33056 to 41732), 30648 charges
+tran_post_2k workers 2 seed_limits: 4061 ns (3869 to 5051), 15990 charges
+tran_post_2k workers 2 row_charges: 10393 ns (9290 to 15772), 15990 charges
+tran_post_2k workers 2 read: 12563 ns (11915 to 15567), 15990 charges
+tran_post_2k workers 2 history: 5661 ns (5068 to 7576), 15990 charges
+tran_post_2k workers 2 rate: 4118 ns (3781 to 5175), 15990 charges
+tran_post_2k workers 2 bounds: 18097 ns (16372 to 23939), 15990 charges
+=== exit 0
+--- job 2: success
+=== command: bash ../assembly/cores.sh 7 a451769af426f90c90956522c6574596c1a7f3b6 assemble,converge,step_control,evaluate,factor,solve,symbolic,run logic_10k tran_chain_10k
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+cores 0,1
+load 1.36 1.56 1.00 1/280 2932
+logic_10k.txt: the same bytes
+  assemble, 1 worker(s): old 128.82, new 57.32 ms; new/old 0.445 (0.445 to 0.446), of the least 0.444
+  assemble, 2 worker(s): old 82.05, new 41.57 ms; new/old 0.505 (0.505 to 0.508), of the least 0.507; over 1: old 1.57x, new 1.38x
+  converge, 1 worker(s): old 2.38, new 0.74 ms; new/old 0.313 (0.307 to 0.319), of the least 0.307
+  converge, 2 worker(s): old 3.33, new 1.35 ms; new/old 0.408 (0.400 to 0.416), of the least 0.406; over 1: old 0.71x, new 0.56x
+  step_control, 1 worker(s): old 32.27, new 17.94 ms; new/old 0.555 (0.553 to 0.558), of the least 0.553
+  step_control, 2 worker(s): old 29.44, new 10.36 ms; new/old 0.352 (0.349 to 0.355), of the least 0.347; over 1: old 1.10x, new 1.73x
+  evaluate, 1 worker(s): old 309.69, new 309.70 ms; new/old 0.999 (0.997 to 1.002), of the least 1.002
+  evaluate, 2 worker(s): old 166.73, new 165.90 ms; new/old 0.994 (0.991 to 0.999), of the least 0.999; over 1: old 1.86x, new 1.87x
+  factor, 1 worker(s): old 31.86, new 32.68 ms; new/old 1.026 (1.014 to 1.036), of the least 1.033
+  factor, 2 worker(s): old 27.43, new 27.97 ms; new/old 1.025 (1.019 to 1.028), of the least 1.020; over 1: old 1.16x, new 1.17x
+  solve, 1 worker(s): old 65.71, new 66.81 ms; new/old 1.019 (1.011 to 1.022), of the least 1.019
+  solve, 2 worker(s): old 69.62, new 68.01 ms; new/old 0.976 (0.974 to 0.984), of the least 0.979; over 1: old 0.95x, new 0.98x
+  symbolic, 1 worker(s): old 53.85, new 55.56 ms; new/old 1.030 (1.030 to 1.042), of the least 1.036
+  symbolic, 2 worker(s): old 53.80, new 55.55 ms; new/old 1.033 (1.025 to 1.043), of the least 1.035; over 1: old 1.00x, new 1.01x
+  run, 1 worker(s): old 643.49, new 560.53 ms; new/old 0.871 (0.867 to 0.871), of the least 0.872
+  run, 2 worker(s): old 451.84, new 390.10 ms; new/old 0.863 (0.863 to 0.865), of the least 0.865; over 1: old 1.43x, new 1.44x
+tran_chain_10k.txt: the same bytes
+  assemble, 1 worker(s): old 123.97, new 46.25 ms; new/old 0.373 (0.372 to 0.375), of the least 0.372
+  assemble, 2 worker(s): old 94.74, new 34.48 ms; new/old 0.363 (0.362 to 0.371), of the least 0.364; over 1: old 1.31x, new 1.34x
+  converge, 1 worker(s): old 4.68, new 1.52 ms; new/old 0.325 (0.314 to 0.327), of the least 0.326
+  converge, 2 worker(s): old 5.61, new 1.76 ms; new/old 0.316 (0.304 to 0.333), of the least 0.319; over 1: old 0.84x, new 0.86x
+  step_control, 1 worker(s): old 60.64, new 46.14 ms; new/old 0.762 (0.760 to 0.764), of the least 0.761
+  step_control, 2 worker(s): old 55.32, new 26.95 ms; new/old 0.487 (0.485 to 0.488), of the least 0.486; over 1: old 1.10x, new 1.71x
+  evaluate, 1 worker(s): old 589.37, new 588.29 ms; new/old 1.000 (0.997 to 1.001), of the least 0.984
+  evaluate, 2 worker(s): old 307.65, new 305.88 ms; new/old 1.001 (0.992 to 1.003), of the least 1.001; over 1: old 1.92x, new 1.92x
+  factor, 1 worker(s): old 16.63, new 16.36 ms; new/old 0.985 (0.969 to 0.995), of the least 0.991
+  factor, 2 worker(s): old 17.16, new 17.20 ms; new/old 1.001 (0.998 to 1.011), of the least 1.001; over 1: old 0.96x, new 0.95x
+  solve, 1 worker(s): old 11.93, new 11.98 ms; new/old 1.004 (1.001 to 1.009), of the least 1.010
+  solve, 2 worker(s): old 12.45, new 12.84 ms; new/old 1.041 (1.028 to 1.044), of the least 1.043; over 1: old 0.96x, new 0.93x
+  symbolic, 1 worker(s): old 14.90, new 15.85 ms; new/old 1.059 (1.052 to 1.089), of the least 1.066
+  symbolic, 2 worker(s): old 15.14, new 15.67 ms; new/old 1.035 (1.018 to 1.069), of the least 1.061; over 1: old 0.99x, new 1.01x
+  run, 1 worker(s): old 841.91, new 746.64 ms; new/old 0.887 (0.885 to 0.887), of the least 0.876
+  run, 2 worker(s): old 527.99, new 435.22 ms; new/old 0.827 (0.824 to 0.830), of the least 0.830; over 1: old 1.60x, new 1.71x
+load 1.50 1.57 1.02 4/280 3018
+/tmp/old
+logic_10k lanes 1 workers 1 reduced: 451964 ns an assembly (434899 to 490898)
+tran_chain_10k lanes 1 workers 1 reduced: 215703 ns an assembly (197539 to 241762)
+logic_10k workers 1 seed_limits: 11783 ns (11714 to 13845), 31332 charges
+logic_10k workers 1 row_charges: 26129 ns (25084 to 38618), 31332 charges
+logic_10k workers 1 read: 12838 ns (12772 to 14738), 31332 charges
+logic_10k workers 1 history: 18276 ns (17883 to 21369), 31332 charges
+logic_10k workers 1 rate: 9491 ns (9463 to 10463), 31332 charges
+logic_10k workers 1 bounds: 128657 ns (128600 to 137114), 31332 charges
+tran_chain_10k workers 1 seed_limits: 10954 ns (10904 to 12566), 30000 charges
+tran_chain_10k workers 1 row_charges: 15356 ns (15255 to 16891), 30000 charges
+tran_chain_10k workers 1 read: 12141 ns (12039 to 13152), 30000 charges
+tran_chain_10k workers 1 history: 15562 ns (15077 to 17223), 30000 charges
+tran_chain_10k workers 1 rate: 8973 ns (8949 to 9938), 30000 charges
+tran_chain_10k workers 1 bounds: 123174 ns (123117 to 137002), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 253677 ns an assembly (245672 to 290995)
+tran_chain_10k lanes 1 workers 2 reduced: 142727 ns an assembly (139576 to 154551)
+logic_10k workers 2 seed_limits: 12246 ns (11950 to 13960), 31332 charges
+logic_10k workers 2 row_charges: 28284 ns (27232 to 45205), 31332 charges
+logic_10k workers 2 read: 12979 ns (12888 to 14401), 31332 charges
+logic_10k workers 2 history: 8574 ns (8427 to 9414), 31332 charges
+logic_10k workers 2 rate: 5578 ns (5521 to 6157), 31332 charges
+logic_10k workers 2 bounds: 128730 ns (128617 to 137185), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9531 ns (9390 to 10390), 30000 charges
+tran_chain_10k workers 2 row_charges: 16398 ns (16212 to 18320), 30000 charges
+tran_chain_10k workers 2 read: 18007 ns (17656 to 19493), 30000 charges
+tran_chain_10k workers 2 history: 7194 ns (7126 to 7762), 30000 charges
+tran_chain_10k workers 2 rate: 5358 ns (5314 to 6210), 30000 charges
+tran_chain_10k workers 2 bounds: 123184 ns (123139 to 133019), 30000 charges
+logic_10k lanes 1 workers 1 reduced: 450620 ns an assembly (434621 to 493116)
+tran_chain_10k lanes 1 workers 1 reduced: 198417 ns an assembly (196751 to 240610)
+logic_10k workers 1 seed_limits: 11794 ns (11701 to 16732), 31332 charges
+logic_10k workers 1 row_charges: 26215 ns (24553 to 37966), 31332 charges
+logic_10k workers 1 read: 12806 ns (12736 to 14291), 31332 charges
+logic_10k workers 1 history: 17095 ns (16930 to 20025), 31332 charges
+logic_10k workers 1 rate: 9459 ns (9435 to 10325), 31332 charges
+logic_10k workers 1 bounds: 128617 ns (128562 to 137622), 31332 charges
+tran_chain_10k workers 1 seed_limits: 10975 ns (10869 to 12171), 30000 charges
+tran_chain_10k workers 1 row_charges: 15911 ns (15269 to 19198), 30000 charges
+tran_chain_10k workers 1 read: 12351 ns (12052 to 14484), 30000 charges
+tran_chain_10k workers 1 history: 14447 ns (14006 to 16130), 30000 charges
+tran_chain_10k workers 1 rate: 9081 ns (8841 to 10235), 30000 charges
+tran_chain_10k workers 1 bounds: 126340 ns (123103 to 136814), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 254204 ns an assembly (246302 to 305665)
+tran_chain_10k lanes 1 workers 2 reduced: 141750 ns an assembly (140372 to 149420)
+logic_10k workers 2 seed_limits: 12265 ns (11849 to 14525), 31332 charges
+logic_10k workers 2 row_charges: 28835 ns (26922 to 40944), 31332 charges
+logic_10k workers 2 read: 12840 ns (12770 to 14327), 31332 charges
+logic_10k workers 2 history: 8473 ns (8404 to 9403), 31332 charges
+logic_10k workers 2 rate: 5603 ns (5580 to 6092), 31332 charges
+logic_10k workers 2 bounds: 128660 ns (128600 to 138534), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9344 ns (9162 to 10079), 30000 charges
+tran_chain_10k workers 2 row_charges: 16492 ns (16313 to 18249), 30000 charges
+tran_chain_10k workers 2 read: 18536 ns (18066 to 19905), 30000 charges
+tran_chain_10k workers 2 history: 7327 ns (7144 to 7937), 30000 charges
+tran_chain_10k workers 2 rate: 5385 ns (5325 to 5841), 30000 charges
+tran_chain_10k workers 2 bounds: 123159 ns (123124 to 130441), 30000 charges
+logic_10k lanes 1 workers 1 reduced: 451962 ns an assembly (434518 to 498777)
+tran_chain_10k lanes 1 workers 1 reduced: 216511 ns an assembly (197630 to 248726)
+logic_10k workers 1 seed_limits: 11815 ns (11699 to 14727), 31332 charges
+logic_10k workers 1 row_charges: 24624 ns (23474 to 38208), 31332 charges
+logic_10k workers 1 read: 12826 ns (12736 to 14049), 31332 charges
+logic_10k workers 1 history: 16990 ns (16775 to 19278), 31332 charges
+logic_10k workers 1 rate: 9536 ns (9498 to 10675), 31332 charges
+logic_10k workers 1 bounds: 128643 ns (128580 to 139651), 31332 charges
+tran_chain_10k workers 1 seed_limits: 11052 ns (10907 to 12086), 30000 charges
+tran_chain_10k workers 1 row_charges: 15937 ns (15359 to 19330), 30000 charges
+tran_chain_10k workers 1 read: 12275 ns (12009 to 14674), 30000 charges
+tran_chain_10k workers 1 history: 14546 ns (14309 to 16333), 30000 charges
+tran_chain_10k workers 1 rate: 9099 ns (8856 to 10040), 30000 charges
+tran_chain_10k workers 1 bounds: 124585 ns (123110 to 219567), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 254093 ns an assembly (247777 to 307252)
+tran_chain_10k lanes 1 workers 2 reduced: 141486 ns an assembly (139334 to 157295)
+logic_10k workers 2 seed_limits: 12289 ns (12090 to 13842), 31332 charges
+logic_10k workers 2 row_charges: 27945 ns (26155 to 41759), 31332 charges
+logic_10k workers 2 read: 12948 ns (12869 to 14255), 31332 charges
+logic_10k workers 2 history: 8658 ns (8482 to 9813), 31332 charges
+logic_10k workers 2 rate: 5667 ns (5640 to 6325), 31332 charges
+logic_10k workers 2 bounds: 128657 ns (128608 to 137108), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9626 ns (9439 to 10608), 30000 charges
+tran_chain_10k workers 2 row_charges: 16621 ns (16398 to 18200), 30000 charges
+tran_chain_10k workers 2 read: 19035 ns (18687 to 20542), 30000 charges
+tran_chain_10k workers 2 history: 7446 ns (7332 to 8097), 30000 charges
+tran_chain_10k workers 2 rate: 5429 ns (5373 to 5931), 30000 charges
+tran_chain_10k workers 2 bounds: 123158 ns (123118 to 132800), 30000 charges
+/home/runner/work/SPICE_Research/SPICE_Research
+logic_10k lanes 1 workers 1 reduced: 189078 ns an assembly (188269 to 211038)
+tran_chain_10k lanes 1 workers 1 reduced: 65646 ns an assembly (64881 to 75800)
+logic_10k workers 1 seed_limits: 11816 ns (11665 to 13610), 31332 charges
+logic_10k workers 1 row_charges: 3267 ns (3184 to 4234), 31332 charges
+logic_10k workers 1 read: 10681 ns (10578 to 12285), 31332 charges
+logic_10k workers 1 history: 16677 ns (16275 to 19580), 31332 charges
+logic_10k workers 1 rate: 9713 ns (9684 to 10806), 31332 charges
+logic_10k workers 1 bounds: 51183 ns (49304 to 56342), 31332 charges
+tran_chain_10k workers 1 seed_limits: 11122 ns (10838 to 12501), 30000 charges
+tran_chain_10k workers 1 row_charges: 3136 ns (3060 to 3423), 30000 charges
+tran_chain_10k workers 1 read: 10939 ns (10825 to 11902), 30000 charges
+tran_chain_10k workers 1 history: 14982 ns (14806 to 16808), 30000 charges
+tran_chain_10k workers 1 rate: 9022 ns (8958 to 10006), 30000 charges
+tran_chain_10k workers 1 bounds: 48110 ns (47128 to 54824), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 101768 ns an assembly (98086 to 133661)
+tran_chain_10k lanes 1 workers 2 reduced: 41977 ns an assembly (40913 to 46166)
+logic_10k workers 2 seed_limits: 12104 ns (11891 to 13912), 31332 charges
+logic_10k workers 2 row_charges: 3417 ns (3289 to 3851), 31332 charges
+logic_10k workers 2 read: 6119 ns (5993 to 7417), 31332 charges
+logic_10k workers 2 history: 8382 ns (8305 to 9887), 31332 charges
+logic_10k workers 2 rate: 5504 ns (5443 to 7083), 31332 charges
+logic_10k workers 2 bounds: 26265 ns (25872 to 29295), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9509 ns (9381 to 10137), 30000 charges
+tran_chain_10k workers 2 row_charges: 3348 ns (3292 to 3579), 30000 charges
+tran_chain_10k workers 2 read: 6055 ns (5955 to 6611), 30000 charges
+tran_chain_10k workers 2 history: 8092 ns (8005 to 8589), 30000 charges
+tran_chain_10k workers 2 rate: 5322 ns (5270 to 5626), 30000 charges
+tran_chain_10k workers 2 bounds: 26524 ns (26423 to 28457), 30000 charges
+logic_10k lanes 1 workers 1 reduced: 196719 ns an assembly (187682 to 215786)
+tran_chain_10k lanes 1 workers 1 reduced: 64756 ns an assembly (64117 to 72440)
+logic_10k workers 1 seed_limits: 11724 ns (11676 to 16677), 31332 charges
+logic_10k workers 1 row_charges: 3140 ns (3107 to 4019), 31332 charges
+logic_10k workers 1 read: 10639 ns (10500 to 13459), 31332 charges
+logic_10k workers 1 history: 16817 ns (16330 to 19174), 31332 charges
+logic_10k workers 1 rate: 9551 ns (9511 to 18793), 31332 charges
+logic_10k workers 1 bounds: 50877 ns (50164 to 55832), 31332 charges
+tran_chain_10k workers 1 seed_limits: 10980 ns (10832 to 12039), 30000 charges
+tran_chain_10k workers 1 row_charges: 3140 ns (3073 to 3419), 30000 charges
+tran_chain_10k workers 1 read: 10911 ns (10841 to 11895), 30000 charges
+tran_chain_10k workers 1 history: 15920 ns (15761 to 17437), 30000 charges
+tran_chain_10k workers 1 rate: 9155 ns (9114 to 10152), 30000 charges
+tran_chain_10k workers 1 bounds: 50081 ns (48316 to 54187), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 105357 ns an assembly (101460 to 129705)
+tran_chain_10k lanes 1 workers 2 reduced: 42660 ns an assembly (41822 to 48178)
+logic_10k workers 2 seed_limits: 12007 ns (11840 to 13000), 31332 charges
+logic_10k workers 2 row_charges: 3224 ns (3174 to 3451), 31332 charges
+logic_10k workers 2 read: 6153 ns (6036 to 6740), 31332 charges
+logic_10k workers 2 history: 8366 ns (8313 to 9296), 31332 charges
+logic_10k workers 2 rate: 5494 ns (5472 to 5901), 31332 charges
+logic_10k workers 2 bounds: 26274 ns (25855 to 27955), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9538 ns (9456 to 10261), 30000 charges
+tran_chain_10k workers 2 row_charges: 3020 ns (2982 to 3289), 30000 charges
+tran_chain_10k workers 2 read: 6080 ns (6005 to 6679), 30000 charges
+tran_chain_10k workers 2 history: 8359 ns (8212 to 8939), 30000 charges
+tran_chain_10k workers 2 rate: 5365 ns (5320 to 5842), 30000 charges
+tran_chain_10k workers 2 bounds: 26580 ns (26131 to 28369), 30000 charges
+logic_10k lanes 1 workers 1 reduced: 186676 ns an assembly (185623 to 203775)
+tran_chain_10k lanes 1 workers 1 reduced: 66878 ns an assembly (65080 to 72660)
+logic_10k workers 1 seed_limits: 11961 ns (11677 to 13527), 31332 charges
+logic_10k workers 1 row_charges: 3393 ns (3341 to 3743), 31332 charges
+logic_10k workers 1 read: 10642 ns (10575 to 12109), 31332 charges
+logic_10k workers 1 history: 18261 ns (17874 to 23023), 31332 charges
+logic_10k workers 1 rate: 10382 ns (10337 to 12079), 31332 charges
+logic_10k workers 1 bounds: 51599 ns (50498 to 57389), 31332 charges
+tran_chain_10k workers 1 seed_limits: 10923 ns (10868 to 11954), 30000 charges
+tran_chain_10k workers 1 row_charges: 3310 ns (3262 to 3607), 30000 charges
+tran_chain_10k workers 1 read: 10947 ns (10852 to 11943), 30000 charges
+tran_chain_10k workers 1 history: 15397 ns (15152 to 17179), 30000 charges
+tran_chain_10k workers 1 rate: 9475 ns (9267 to 10281), 30000 charges
+tran_chain_10k workers 1 bounds: 47907 ns (47085 to 53274), 30000 charges
+logic_10k lanes 1 workers 2 reduced: 102204 ns an assembly (99574 to 122655)
+tran_chain_10k lanes 1 workers 2 reduced: 42491 ns an assembly (41766 to 52793)
+logic_10k workers 2 seed_limits: 12203 ns (11899 to 15606), 31332 charges
+logic_10k workers 2 row_charges: 3202 ns (3129 to 5937), 31332 charges
+logic_10k workers 2 read: 6261 ns (6075 to 7688), 31332 charges
+logic_10k workers 2 history: 8530 ns (8459 to 12919), 31332 charges
+logic_10k workers 2 rate: 5533 ns (5421 to 7872), 31332 charges
+logic_10k workers 2 bounds: 26272 ns (25850 to 38283), 31332 charges
+tran_chain_10k workers 2 seed_limits: 9384 ns (9289 to 10619), 30000 charges
+tran_chain_10k workers 2 row_charges: 3278 ns (3188 to 3517), 30000 charges
+tran_chain_10k workers 2 read: 6106 ns (5955 to 6498), 30000 charges
+tran_chain_10k workers 2 history: 8315 ns (8251 to 8871), 30000 charges
+tran_chain_10k workers 2 rate: 5251 ns (5209 to 5635), 30000 charges
+tran_chain_10k workers 2 bounds: 26564 ns (26103 to 28610), 30000 charges
+=== exit 0
