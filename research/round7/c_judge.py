@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Letter c's counts, for runners (build/remote.sh), in research/testbed:
 
-    python3 ../round7/c_judge.py bend|oracle|rate|together <case> ...
+    python3 ../round7/c_judge.py bend|oracle|rate|together|lazy <case> ...
 
 Cases: the testbed's, digital_pll_use (made by ../campaign/matrix/in_use_cases.sh), c_chip (c_chip.py) and the small decks of
 ../campaign/evaluations/own.py (UNSEEN), made here with stock ngspice's run alone. Added error is the distance from the converged
@@ -30,6 +30,7 @@ SETTINGS = {
                ("ce-budget,ce-publish,r7c-wildfire,r7c-screen", ["incomplete=1e-3", "gate=.03", "down=.1", "verify=1"])],
     "together": [("ce-budget,ce-publish,r7c-rate,r7c-screen", ["incomplete=1e-3", "rate=0"]),
                  ("r7c-bend,ce-publish,r7c-rate,r7c-screen", ["incomplete=1e-3", "market=1", "rate=.1", "far=.3"])],
+    "lazy": [("r7c-bend," + HELD, A + ["market=1"]), ("r7c-bend," + HELD, A + ["market=1", "lazy=1"])],
     "rate": [("ce-budget,ce-publish,r7c-rate", ["incomplete=1e-3", *o.split()]) for o in ("rate=0", "rate=.1", "rate=.1 far=.3", "rate=0 far=.3")]}
 
 

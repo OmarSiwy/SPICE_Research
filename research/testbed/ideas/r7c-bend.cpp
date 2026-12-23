@@ -18,6 +18,7 @@
 // options: degree=2 (1: ce-budget again); bend=0.035; reach=0.02: the longest move on a parabola;
 //          lead=0: an evaluation forced by a slow drift is made this share of the last move further on, where the device is going (gunnery);
 //          market=0: 1 lets a device over its own share stay while the sum of all claims at each of its nodes is inside the node's budget
+//          lazy=0: 1 writes a new tangent only when the last one, as a straight line from where it touched, is out of budget too;
 //          audit=0: 1 evaluates every replaying device beside the run (audit_node: the worst node's sum over its budget)
 // kill: written before the first run, in research/round7/c.md
 #include "../engine/budget.hpp"
@@ -93,9 +94,9 @@ void tangent(const Bend& b, const double* point, Linear& m) {
 }
 
 IDEA(bend, "r7c-bend") {
-    struct Memory { std::vector<Curve> curve; std::vector<Bend> bend; };
+    struct Memory { std::vector<Curve> curve; std::vector<Bend> bend; std::vector<Linear> touch; Vec spent; };   // touch: the last tangent written, spent: the parabola's rest there (over 1: none)
     auto memory = std::make_shared<Memory>();
-    const bool audit = run.option("audit", 0), market = run.option("market", 0), second = run.option("degree", 2) > 1;
+    const bool lazy = run.option("lazy", 0), audit = run.option("audit", 0), market = run.option("market", 0), second = run.option("degree", 2) > 1;
     const double turn = run.option("bend", .035), longest = run.option("reach", .02), lead = run.option("lead", 0);
     run.hooks.evaluate.replace(idea, [=](Run& run, Lane& lane) {
         const Circuit& c = run.circuit;
@@ -103,8 +104,8 @@ IDEA(bend, "r7c-bend") {
         auto& note = run.count.notes;
         ReplayBudget rule = ReplayBudget::of(run);
         rule.length = lane.formula.a > 0 ? run.end : 0;
-        auto& [curve, bend] = *memory;
-        if (curve.empty()) { curve.resize(count); bend.resize(count); for (size_t i = 0; i < count; i++) { bend[i].anchor = lane.device[i].model; } }
+        auto& [curve, bend, touch, spent] = *memory;
+        if (curve.empty()) { curve.resize(count); bend.resize(count); touch.resize(count); spent.assign(count, 2); for (size_t i = 0; i < count; i++) { bend[i].anchor = lane.device[i].model; } }
 
         // The straight line's rest, over the device's own share of its nodes' budgets, and the parabola's.
         const auto claims = [&](size_t i, const double* point, double& line, double& curved) {
@@ -156,6 +157,17 @@ IDEA(bend, "r7c-bend") {
             claims(i, stands[i].data(), line, curved);
             parabola[i] = line > 1 && curved < line;
             claim[i] = parabola[i] ? curved : line;
+            if (lazy && parabola[i] && curve[i].travelled[0] < 1e8 && spent[i] < 1) {     // does the last tangent still do, as a straight line from where it touched?
+                double way[3], far = 0, most = 0, used = 0;
+                for (int k = 0; k < 3; k++) {
+                    way[k] = (stands[i][Terminal[k]] - stands[i][2]) - (touch[i].at[Terminal[k]] - touch[i].at[2]);
+                    far = std::max(far, std::fabs(way[k]));
+                    most = std::max(most, std::fabs((stands[i][Terminal[k]] - stands[i][2]) - (bend[i].anchor.at[Terminal[k]] - bend[i].anchor.at[2])));
+                }
+                bool known = most <= longest;
+                for (int k = 0; k < 3; k++) { if (std::fabs(way[k]) <= rule.tolerance.volt) continue; if (curve[i].travelled[k] + most > rule.cap) known = false; used += curve[i].weight[k] * std::fabs(way[k]); }
+                if (known && spent[i] + used * far <= 1) { parabola[i] = 2; claim[i] = spent[i] + used * far; }
+            }
             if (claim[i] <= 1) quiet.push_back(i);
             else over.push_back(i);
         }
@@ -194,6 +206,7 @@ IDEA(bend, "r7c-bend") {
                 const Linear now = lane.device[i].model;
                 rule.learn(curve[i], now, bend[i].anchor, bend[i].there);
                 learn_bend(bend[i], now);
+                spent[i] = 2;
             }
         };
         run.evaluate_devices(lane, awake, points);
@@ -212,7 +225,8 @@ IDEA(bend, "r7c-bend") {
         if (!missed.empty()) { run.evaluate_devices(lane, missed, again); settle(missed); }
 
         for (int i : quiet) {
-            if (parabola[i]) { tangent(bend[i], stands[i].data(), lane.device[i].model); note["parabolas"]++; }
+            if (parabola[i] == 2) { lane.device[i].model = touch[i]; note["touched_again"]++; }
+            else if (parabola[i]) { tangent(bend[i], stands[i].data(), lane.device[i].model); touch[i] = lane.device[i].model; spent[i] = claim[i]; note["parabolas"]++; }
             else lane.device[i].model = bend[i].anchor;
             std::copy(stands[i].begin(), stands[i].end(), lane.device[i].point);
         }
