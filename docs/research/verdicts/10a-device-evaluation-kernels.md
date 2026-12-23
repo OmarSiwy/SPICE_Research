@@ -271,3 +271,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** A design bound by evaluation. VerA can make it by merging the bulk into the source in the shape file; a kernel generated for two directions would eliminate better than this count, which only drops operations. Kill under 10% of the kernel.
 - **On a card.** The same 14% of an evaluation launch above 16,384 instances; nothing below.
 - **Evidence.** [report](../../../research/campaign/machine/REPORT.md).
+
+### dev-chain-bound What holds the BSIM4 kernel on one core, its chain of results: DISCARDED as a matter of data or fetch
+
+- **The question.** The kernel retires 1.7 instructions a cycle where the solver's loops reach 3. Instruction fetch (a long straight body), data, or dependence?
+- **Measured** (`hw.py`, Ryzen 9 3950X, three circuits). Data is there: 6 to 9 misses of L1 a thousand instructions, 0.4 to 1.5 of L2. Fetch was my first guess and is refuted: the front end does not wait. What is left is the chain, in which each result needs the one before, with some 75 divides.
+- **What follows.** Laying out its data better gives nothing. Fewer evaluations, more cores or a card do.
+- **What would improve or reopen it.** Divides taken out of the longest chain, or two packs of transistors interleaved in one body; neither was tried, and 16 vector registers speak against the second on AVX2.
+- **Evidence.** `research/audit/hw.py`.

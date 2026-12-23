@@ -241,6 +241,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r3 audit, (c)](../sources/lead/round3-AUDIT.md#c-hardware-against-round-2), [multicore, 7. The calibrated](../../../research/multicore/REPORT.md#7-the-calibrated-machine-file).
 - **Best number.** 24 to 30x at 32 threads (measured). **Where:** machine file.
 
+**2026-12-23, by region in the core** (Ryzen 9 3950X, four groups of four cores with an L3 each). For whole transients of 5,000 unknowns a smaller number than eight is right on such a host: 185, 197 and 243 ms on 4, 8 and 16 workers (`logic_10k`), 247, 276 and 346 (`digital_pll`). The solve is what turns: 91 ms on four, 172 on sixteen. The verdict stands, a constant for every host is wrong, but "what stops scaling" is lines that cross an L3 group and not the batch's size. [table](../11-cpu-architecture.md#the-answer)
+
 ### r5-D9 Asynchronous Newton: pointer to r5s-D9
 
 **Settled 2026-12-22.** One idea, one verdict: [r5s-D9](01-cost-model.md#r5s-d9-asynchronous-newton-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: argued; Closed because one and N workers would differ. That is a rule of ours, not a measurement of the idea. No one priced its gain or tested convergence..
@@ -275,3 +277,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Round 6. See `01-cost-model.md` and `04-transient-and-time.md`.
 - **Evidence.** [r5 real-core batch, The BSIM4 kernel](../sources/r5/modal-batch/REPORT.md#the-bsim4-kernel-us-an-iterate-epyc-median), [r5 check, 7. Interactions](../sources/r5/check/REPORT.md#7-interactions).
 - **Best number.** none. **Where:** none.
+
+### setup-once Set-up: each entry written once, the order beside the tables on two workers: TAKEN
+
+- **What it is.** Two changes of the symbolic step. Each transistor's 16 matrix entries are listed once, and the pull maps of its 18 partials choose among them. And the elimination order, which needs only the pattern, runs on one worker while another lays out the assembly's tables.
+- **Reasoning.** 72 places a transistor were written with row, column, kind, term and value, then dealt and sorted, for 16 distinct entries.
+- **What it assumed.** 1.3 times as fast on two cores on `logic_10k`. **Missed:** 29.67 ms on one worker and 22.59 on two, 1.293, in the first valid run. Five later valid runs gave 1.47 to 1.58; the line stays as read.
+- **Lesson.** A second worker is worth the longer half: on `tran_chain_10k` and `ring_10k` the order takes a millisecond and there is nothing to gain (0.96, 0.98).
+- **What would improve or reopen it.** `symbolic` is still 18 to 20 ms of `logic_10k`'s 185 on four cores, and does not shrink past two. A third worker could take minimum degree's second numbering.
+- **Evidence.** [research/setup](../../../research/setup/README.md), [log](../../../research/setup/logs/zen2-setup.txt).

@@ -4271,7 +4271,7 @@ run; pages nobody writes are never mapped. Blocks double, so there are few.
 
 **KM3. The blocks go back when a run used under a quarter of them.**
 All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest, 1 MiB, always stays.
+in place of one that picks blocks. The smallest always stays: 2 MiB, one huge page (KM5).
 `settle` is a call and not a guess at "nothing is in use", which also holds
 in the middle of a caller's own work.
 
@@ -4280,6 +4280,35 @@ in the middle of a caller's own work.
 found two old faults: the spine's rows were allocated one by one with nothing
 to free the first when a later one was refused, and the technique's set-up
 kept a plane when the next was refused. Both now live in an arena.
+
+**KM5. The kept blocks are huge pages, and pieces that different workers write do not start alike in a page.** (Line written before the code, 23 December.)
+`vs-driver` and `circuit-core` ran on glibc's allocator. It gives the top of the heap back after a run and faults it in again, 4 KB at a time.
+*Seen before any of it, by settings of glibc alone* (Ryzen 9 3950X, `tran_chain_10k`, main 0077b012, four workers and one): 106.6 and 224.9 ms as it is, 87.3 and 212.7
+with huge pages asked for, 93.1 and 214.8 with nothing given back.
+*The line* (the lead's), fresh copies of the programs, same bytes, a caller's own allocator as it was:
+1. `tran_chain_10k` at most 0.86 of main's time on four workers;
+2. whole runs over the deck set at most 0.98 of main's time on one worker, or at most 0.97 on four;
+3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
+4. the misses of the data TLB counted before and after, so that it is known why;
+5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
+*Read* (`research/memory/logs/zen2.txt`; same bytes in every pair):
+
+| Against main f94d8910 | 4 workers | 1 worker | `tran_chain_10k` on 4 |
+|---|---|---|---|
+| kept memory alone (4 circuits, 2) | 0.971 | 0.973 | 0.950 |
+| and huge pages (the same) | 0.947 | 0.957 | 0.926 |
+| and long pieces staggered in a page (the same) | 0.942 | 0.954 | 0.913 |
+| huge pages, 11 circuits; 4 layouts | 0.948; 0.971 | 0.960; 0.969 | 0.931 |
+
+1. **Missed:** 0.926 on `tran_chain_10k` where 0.86 was asked. glibc's own huge pages, which gave 0.82 on an older main, gave 0.903 on this one.
+2. Holds, and no circuit of the fifteen is slower on one worker or on four; 0.955 on eight and 0.961 on sixteen (four circuits).
+3. Holds: `tran_chain_1k` 0.992 of main before `thin` (with the stagger), 23 page faults in a repeated run where main had 393.
+4. On `tran_chain_10k`, a repeated run on four workers: 4.96 million misses of the first data TLB become 0.63, those that walk the page table 726,000 become 30,000.
+   A first run faults 3,229 times for 10,625. The misses of the first cache stay as they were, 153 million.
+5. The stagger is out: beside huge pages alone it gave 1.012 and 0.988.
+
+*The price:* memory. A piece is a power of two and a page is 2 MiB, so a run holds more: `tran_chain_10k` 73 MB for 43, `logic_10k` 85 for 53, `digital_pll_use` 179 for 91.
+A caller's own allocator works as before. `vs-driver` and `circuit-core` are callers like any other.
 
 ## The assembly (round 5, plan step 2)
 
@@ -4992,3 +5021,10 @@ runs beside each other; no factor of it is refused, and its instructions are the
 80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
 the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
 which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
+*It is where the code lies* (0077b012, one worker, fresh copies, 21 pairs, alone). In K26 every hot
+function had moved by 32 bytes within its line of 64. That `main` with 32 bytes of nothing before its code
+reads 1.021 against itself on `tran_chain_10k`, 1.015 on `tran_chain_1k`, 1.013 on `mesh_600`;
+K26 against the moved `main` reads 0.998, 1.000, 0.992. `logic_1k` and `sram_1k` kept
+1.013 there in `ab.py` (`main` against itself 1.000) with the instructions and user cycles of `main`,
+and read 1.005 and 0.996 over 16 sizes of the environment, which move the stack. What
+in `ab.py`'s own setting makes the difference is not known.

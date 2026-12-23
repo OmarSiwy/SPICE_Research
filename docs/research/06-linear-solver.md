@@ -19,14 +19,14 @@ Verdict on every idea, with its reasoning: [06a](verdicts/06a-linear-solver-fact
 
 1. Zero-free diagonal: take every diagonal entry, then the shortest augmenting path for each source branch. A grounded source moves two columns ([DECISIONS SO1](../DECISIONS.md#the-linear-solver-plan-step-4), built).
 2. Take the leading triangular block first, so a chain's gain does not gather on the supply row ([DECISIONS K5](../DECISIONS.md#the-sparse-lu), built).
-3. Minimum degree; from 64 pairs an entry on, run it on two numberings and keep the cheaper (SO2, built). Count nested dissection's pairs and take it only if the pairs saved over the session's refactors repay it ([07](07-large-and-post-layout.md)).
+3. Minimum degree; from 64 pairs an entry on, run it on two numberings and keep the cheaper (SO2, built). Count nested dissection's pairs and take it only if the pairs saved over the session's refactors repay it ([07](07-large-and-post-layout.md)). Settle the held factor first: where it wins whatever a dissection could give, none is made (D-HF11, built).
 4. Thin and transient: order by rounds of independent sets instead. Admission in the core's branch: at least 32 unknowns, at most 8 pairs a row under minimum degree, at least 300 expected refactors, one lane (SO6).
 
 **Factor, by kernel**
 
 | Circuit | Kernel | Data layout | Admission |
 |---|---|---|---|
-| Thin, one matrix | Rows of one level and one shape, eight a group, factored up-looking with the forward sweep fused | A group's own entries adjacent, 8 values each; indices on a tape | above; a row's level counts L **and** U |
+| Thin, one matrix | Rows of one level and one shape, eight a group, factored up-looking with the forward sweep fused; up to four workers share the rows by stretches of the matrix (lin-thin-crew) | A group's own entries adjacent, 8 values each; indices on a tape | above; a row's level counts L **and** U; shared where the longest way is 4,000 operations shorter |
 | Thick, one matrix | Tiles: up to 8 target columns, 16 rows by 8 columns in registers, a source value read once for all | Supernode rows contiguous, planes 64-byte aligned | `tile.pays`; block size from the machine, since AVX2's 16 registers lose with this block |
 | Batch, one pattern | Column walk, one matrix a lane, lanes innermost | `entry * lanes + lane` | two lanes and more |
 | AC and any G + sC | Fill, factor, solve in one loop, 8 frequencies a vector, split complex, growth folded | per segment of 64 frequencies on one worker | one pivot order valid at all points |
@@ -54,6 +54,7 @@ Verdict on every idea, with its reasoning: [06a](verdicts/06a-linear-solver-fact
 | 64 lanes innermost against groups of 8 | 2.5x to 5.9x past L2 | measured, variant | [r5 audit-linear §3](sources/r5/audit-linear/REPORT.md#3-the-fails-by-cost) |
 | One factor for 64 right-hand sides against 64 copies | 7 to 15x | measured in core | [BENCH §15.2](../BENCH.md#152-the-solve-forms-on-this-cpu) |
 | Shuffled node numbers, mesh, before SO1 | KLU 4.9 to 94-280 ms; core 0.7 to 32-39 s | measured | [r5 check §1](sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan) |
+| Thin factor and step in the core, one worker over two and over four | 1.68 to 1.97x, 2.47 to 3.27x; over sixteen, across L3 groups, 0.76 to 1.09x | measured, Ryzen 9 3950X | [DECISIONS SO9](../DECISIONS.md#the-linear-solver-plan-step-4) |
 | Thin factor over 16 cores | 4.62 to 4.89x | measured, real cores | [r5 modal-batch](sources/r5/modal-batch/REPORT.md#kill-lines) |
 | Pipelined fronts over 16 cores, 320/128 | 2.54 to 4.13x | measured, real cores | [r5 modal-batch](sources/r5/modal-batch/REPORT.md#kill-lines) |
 | Share of `tran_post_200`'s run in factor; solve | 5.3%; 3.6% | measured in core before evaluation got faster | [r5 audit-linear §1](sources/r5/audit-linear/REPORT.md#1-heavy-functions-and-their-shares) |
@@ -75,7 +76,7 @@ What is known, all measured one case at a time:
 - Chord Newton and last step's factor: 16 to 160 tolerances off Newton's step.
 - Low-rank updates: rank 355 where 10 would pay.
 - Multifrontal kernel: no faster than the tiles that already existed.
-- Threads inside one small factor or solve: under their lines on real cores.
+- Threads inside one small factor or solve: under their lines on real cores. Not so from some 5,000 unknowns on, on cores of one L3 (lin-thin-crew).
 - Subtree parallelism on thin circuits: the tree is a path.
 - Software prefetch: 0.57 to 1.10x; layout was the cure each time.
 - Block triangular form: one component holds everything, while supplies are unknowns.
@@ -104,7 +105,7 @@ What is known, all measured one case at a time:
 | Matching, ordering, symbolic step | `src/solver/linear/sparse_lu/transversal.zig`, `minimum_degree.zig`, `numbering.zig`, `symbolic.zig` | built |
 | Pivoted factor, pruning, resume | `pivot.zig`, `resume.zig` | built |
 | Replay, runs, tiles | `replay.zig`, `front.zig`, `tile.zig` | built |
-| Thin factor in lanes | `lanes.zig`, `independent_sets.zig` | branch `factor` at 6195a26, not in `main` on 2026-12-22 |
+| Thin factor in lanes, on one worker or several | `lanes.zig`, `independent_sets.zig`, `lane_order.zig`, `lane_crew.zig` | built |
 | Packed divide, 64-byte planes, 64 lanes a vector | same files, `exec/run.zig` `Width` | PLAN step 4, missing |
 | Fused AC kernel; one segment driver for noise, S-parameters, sensitivity | `analysis/ac.zig` has segments of 64 | fused kernel and siblings: PLAN step 4, missing |
 | Solve forms | `solve_forms.zig` | pinned only |

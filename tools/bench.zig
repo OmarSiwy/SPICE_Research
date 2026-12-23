@@ -3,9 +3,9 @@
 //! table per case on standard error, for a person. Arguments name
 //! the cases to run. `build.zig` builds this program from the graph's bench instance,
 //! always `ReleaseFast` with the probe in; the comptime block below fails
-//! the build of any other wiring. A runnable case with a lane that does not
+//! the build of any other wiring. A case with a lane that does not
 //! complete fails the run with `error.IncompleteCase`, after every case has
-//! written its report; a known-gap case may fail its lanes.
+//! written its report.
 //! Cites: build brief 4.11 ("One command"); docs/BENCH.md.
 //!
 //! Contents:
@@ -142,7 +142,6 @@ fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: b
         .size = entry.size,
         .expected = entry.expected_binding,
         .evidence = entry.evidence,
-        .status = entry.status,
     };
     try bottleneck.report.writeTsv(writers.tsv, case, summary);
     try writers.tsv.flush();
@@ -152,7 +151,7 @@ fn runCase(comptime tag: cases.Tag, gpa: std.mem.Allocator, io: std.Io, pools: b
         try measurement.plan.print(writers.table);
     }
     try writers.table.flush();
-    return entry.status != .runnable or measurement.outcome.failed == 0;
+    return measurement.outcome.failed == 0;
 }
 
 /// Whether a case is named `wanted`.

@@ -81,13 +81,16 @@ pub fn main(init: std.process.Init) !void {
     var rows: [rows_max][2]u64 = @splat(.{ 0, 0 });
     var runs_arena: std.heap.ArenaAllocator = .init(gpa);
     defer runs_arena.deinit();
+    var memory: run.Memory = .init(gpa, io);
+    defer memory.deinit();
     for (0..repeats) |repeat| {
         _ = runs_arena.reset(.retain_capacity);
         var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), bottleneck.ledgerRows(session));
         defer ledger.deinit(gpa);
         const started: std.Io.Timestamp = .now(io, .awake);
-        const report = try run.run(gpa, runs_arena.allocator(), io, &pool, &ledger, session);
+        const report = try run.run(memory.allocator(), runs_arena.allocator(), io, &pool, &ledger, session);
         timed.run_ns[repeat] = elapsed(started, .now(io, .awake));
+        memory.settle();
         if (repeat == 0) regions = sumRegions(&ledger, bottleneck.ledgerRows(session), &rows);
         if (repeat + 1 == repeats) last = report;
     }

@@ -104,6 +104,8 @@
 
 **2026-12-22, campaign (machine).** Not now. Building the pattern and its pull maps is 60 to 90% of the symbolic step at 10,000 transistors (in core, runners). Aimed at the right place, but r5s-S3 comes first: it takes the terms from 375,000 to 90,000 on `tran_chain_10k` and from 442,000 to 174,000 on `logic_10k`. Split what is left then. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-23: now nothing is sorted at all.** `locate` deals the contributions to their rows first and then to their columns, so every column's rows arrive ascending and a repeat is told by the column's last row. Two counting passes, eleven lines fewer, the same pattern and slots; with the other sorts that went, setup-no-sorts.
+
 ### D-TK1 Mesh block by supply component, taps included: TAKEN
 
 - **What it is.** Tear the supply net with its device taps.
