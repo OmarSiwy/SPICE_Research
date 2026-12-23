@@ -49,7 +49,9 @@ pub fn main(init: std.process.Init) !void {
         defer layout.deinit(init.gpa);
         var system = try technique.unknowns(init.gpa, &circuit, layout);
         defer system.deinit();
-        if (rounds == 0) {
+        if (rounds == 0 and lanes == 99) {
+            try dump(init, std.fs.path.stem(argument), &circuit, layout, &system);
+        } else if (rounds == 0) {
             try count(arena, std.fs.path.stem(argument), &circuit, &system);
         } else try time(init, std.fs.path.stem(argument), &circuit, layout, &system, lanes, workers, rounds);
     }
@@ -118,6 +120,37 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
         std.sort.pdq(f64, sorted, {}, std.sort.asc(f64));
         std.debug.print("{s} lanes {d} workers {d} {t}: {d:.0} ns an assembly ({d:.0} to {d:.0})\n", .{ name, lanes, workers, form, sorted[rounds / 2], sorted[0], sorted[rounds - 1] });
     }
+}
+
+/// The pull maps of the reduced form, as whole words, into <name>.maps.
+fn dump(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *technique.System) !void {
+    const gpa = init.gpa;
+    if (!try technique.reduce(system, gpa, circuit)) return error.NothingToTakeOut;
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    const split = &system.reduced.?.split;
+    var path: [200]u8 = undefined;
+    var buffer: [1 << 16]u8 = undefined;
+    var file = try std.Io.Dir.cwd().createFile(init.io, try std.fmt.bufPrint(&path, "{s}.maps", .{name}), .{});
+    defer file.close(init.io);
+    var writer = file.writer(init.io, &buffer);
+    const out = &writer.interface;
+    const j = system.jacobian;
+    const head = [_]u32{ system.unknown_count, system.conductance.pattern.slotCount(), @intCast(stage.cells.len), split.columnOf(0)[0] };
+    const parts = [_][]const u32{
+        &head, split.from, j.slots,
+        j.conductance.segment_starts, @ptrCast(j.conductance.terms),
+        j.capacitance.segment_starts, @ptrCast(j.capacitance.terms),
+        system.currents.iteration.segment_starts, @ptrCast(system.currents.iteration.terms),
+        system.charges.iteration.segment_starts, @ptrCast(system.charges.iteration.terms),
+        system.stepped.pattern.column_starts, @ptrCast(system.stepped.pattern.row_of), system.stepped.outer_slots,
+    };
+    for (parts) |part| {
+        const length = [1]u32{@intCast(part.len)};
+        try out.writeAll(std.mem.sliceAsBytes(length[0..]));
+        try out.writeAll(std.mem.sliceAsBytes(part));
+    }
+    try out.flush();
 }
 
 fn count(arena: Allocator, name: []const u8, circuit: *const Circuit, system: *const technique.System) !void {
