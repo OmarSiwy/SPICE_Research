@@ -68,10 +68,11 @@ def main():
                     region["run"] = out["run_ns"][0] / 1e6
                     took.setdefault(name, []).append(region)
                     if name != "before":
+                        chosen = pairs.linear(out)
                         answers.setdefault(name, (out["rows"], out["steps"]))
         same = all(a == answers[str(teams[0])] for a in answers.values())
         failed = "" if same else "  <-- BITS DIFFER"
-        print(f"{case}: {pairs.linear(out)}; bits on {options.get('workers', '1,2')} workers {'equal' if same else 'DIFFER'}{failed}")
+        print(f"{case}: {chosen}; bits on {options.get('workers', '1,2')} workers {'equal' if same else 'DIFFER'}{failed}")
         for name, rows in took.items():
             print("  " + f"{name:>6s}: " + ", ".join(f"{n} {statistics.median(r[n] for r in rows):.1f}" for n in rows[0]) + " ms")
         for one, other in [("before", str(teams[0]))] + [(str(teams[0]), str(t)) for t in teams[1:]]:
