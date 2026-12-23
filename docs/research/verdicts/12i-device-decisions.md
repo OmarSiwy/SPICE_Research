@@ -2,6 +2,8 @@
 
 ### D-D7 Hooks declared with no caller (`crossing`, `region`, `q_unlatched`, `min_response_delay`, `breakpoint`): OPEN
 
+**2026-12-22, campaign (interface).** Two of the hooks have a measured use: a named crossing and a declared delay together remove every refused step at a digital boundary and one run in three of the digital side; without the declared delay the crossing alone costs more than the incumbent. The case that would call them exists now: 16 and 64 behavioural flip-flops on a BSIM4 clock tree ([r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)). Worth a contract entry for correctness and for windows, not for speed: iterations fall by 1 to 3%. Card and CPU alike. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** Device-side crossings, region id, latch-free charge and response delay exist in the contract only.
 - **Reasoning.** Seven optional hooks are declared, checked for presence and called by nobody. Two matter: `crossing` (a device names the voltage at which it changes, so the loop need not be told by hand) and `min_response_delay` (a digital block promises not to answer sooner, so its events can be looked ahead).
 - **What would improve or reopen it.** Mixed-signal work of PLAN step 5. `region` is dead: sorting by region was closed.

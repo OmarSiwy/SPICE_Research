@@ -118,6 +118,8 @@
 
 ### D-P9 Digital events: delays, clocks, device crossings: OPEN
 
+**2026-12-22, campaign (interface).** What the two requests are worth is counted now: see [D-D7](12i-device-decisions.md#d-d7-hooks-declared-with-no-caller-crossing-region-q_unlatched-min_response_delay-breakpoint-open). A dated answer is needed for the model to be right at all: with the answer at the accepted time (delay 0) 104 to 249 steps are refused on circuits where a declared delay refuses none. [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** `accept` with a time, a clock primitive, `crossing` functions read by the loop.
 - **Reasoning.** Digital blocks run on state and thresholds. Three things need an interface change and are requests 40 and 41: a time in `accept`, so a block can schedule a delayed edge and a clock can exist; and device-declared crossings.
 - **What it assumed.** Hand-named crossings in the analysis parameters, enough for a counter.

@@ -352,7 +352,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### A14 Linearly implicit steps for ensembles: pointer to r1-A14
 
-**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
+**Settled 2026-12-22.** One idea, one verdict: [r1-A14](04a-steps-and-skipping.md#r1-a14-one-solve-a-step-linearly-implicit-methods-taken-as-c-ros3p). Below is this lane's reading, kept for its numbers. Its ledger row said: status closed: measured; 2.2x the error on logic.
 
 **What it is.** One linear solve a step and no Newton loop, so lanes never idle. Owner: `solve`.
 

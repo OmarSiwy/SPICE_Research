@@ -83,7 +83,10 @@ void install(Run& run, const std::string& idea, const Method& m, bool two) {
         const Circuit& c = run.circuit;
         const Tolerances& t = run.tolerance;
         const int n = c.unknowns;
-        Lane lane = run.make_lane(), stage = run.make_lane();
+        run.window.clear();
+        run.window.push_back(run.make_lane());                  // a linear solver looks its lane up there
+        Lane& lane = run.window.front();
+        Lane stage = run.make_lane();
         lane.x = run.history.front().x;
         lane.device = run.history.front().device;
         lane.clear_work();
@@ -103,6 +106,7 @@ void install(Run& run, const std::string& idea, const Method& m, bool two) {
             else if (1.6 * step > left && fixed <= 0) step = .5 * left;
 
             const double shift = 1 / (step * m.gamma);
+            lane.formula.a = shift;
             for (size_t s = 0; s < lane.G.size(); s++) if (run.entry_of_slot[s] >= 0) lane.A[run.entry_of_slot[s]] = lane.G[s] + shift * lane.C[s];
             const Counts before = run.count;
             if (!run.solver->factor(lane.A, lane.factor, run.count)) refuse("singular matrix");

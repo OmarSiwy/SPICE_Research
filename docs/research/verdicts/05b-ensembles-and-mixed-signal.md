@@ -184,7 +184,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 - **What it is.** A divider by N tells the solver to wake it at the N-th edge, not at every edge.
 - **Reasoning.** On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.
-- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open) uses.
+- **Assumed; does it still hold?** Holds; it is part of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs)'s contract and what [r4-D5](05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open-not-testable-here) uses.
 - **Improve or reopen.** With [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs).
 - **Evidence.** argued from counts. [r4 dynamics 5. Candidates](../sources/r4/dynamics/REPORT.md#5-candidates); [r4 dynamics 3.3 Results](../sources/r4/dynamics/REPORT.md#33-results).
 
@@ -208,7 +208,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 **2026-12-22, campaign (machine).** Not now. No Verilog block runs in the core. [report](../../../research/campaign/machine/REPORT.md)
 
-### r3-RNM Real-number and functional-form blocks: OPEN
+### r3-RNM Real-number and functional-form blocks: OPEN: NOT TESTABLE HERE
+
+**2026-12-22, campaign (a modelling choice).** **Not testable here:** its gain is that a block is replaced by a cheaper description, so it needs a block that exists in both forms and someone to say how wrong the cheap one may be; we have neither. What it needs from the core is what [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs) measured. The two switching-converter forms were counted: exact between edges is worth about 80x where a node rings and nothing where it does not ([r1-A12](04a-steps-and-skipping.md#r1-a12-piecewise-linear-engine-with-cached-modes-discarded-no-ringing-converter-among-the-targets)). [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Blocks whose signals are ramps, exponentials or sinusoids between events, advanced algebraically and joined to the circuit at their pins.
 - **Reasoning.** The contract can host them with three additions: a waveform descriptor with exact integrals, sampling at a located event, and the response delay of [r3-S2](05b-ensembles-and-mixed-signal.md#r3-s2-lookahead-at-the-digital-boundary-taken-for-correctness-of-a-window-and-for-the-digital-sides-runs). Vendors claim 100 to 10,000 times and publish no matched-accuracy measurement.

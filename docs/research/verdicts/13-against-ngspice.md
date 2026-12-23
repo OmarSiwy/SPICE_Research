@@ -74,6 +74,8 @@
 
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
+**2026-12-22, campaign (worse).** Reopened under the trapezoid, which may cross a corner at second order. The restart is worth its steps: it is what keeps ngspice accurate behind an edge. See [c-corner](04a-steps-and-skipping.md#c-corner-through-a-corner-without-a-restart-discarded). [report](../../../research/campaign/steps/REPORT.md).
+
 - **What it is.** Ngspice drops to order 1 and a tenth of the step at each of the 104 corners of a 52-edge pulse.
 - **Reasoning.** On a pulse train ngspice spends about 5.6 steps at every corner because it falls to order 1 and a tenth of the step. A self-starting method (one TR-BDF2 step after a corner, trapezoid elsewhere) was tried in round 2 and gave 0.96 to 1.36x fewer steps and up to 8% more iterations, so the starter alone is not the gain.
 - **What it assumed.** One circuit of four unknowns, equal error estimators, 52 edges.
