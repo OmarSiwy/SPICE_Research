@@ -56,6 +56,7 @@
 //!     - `pub fn init(gpa: Allocator, symbolic: *const Symbolic, precision: Precision, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn condition(numeric: *const Numeric, lane: u32) ?f64`
+//!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //! - `pub fn iterationsMax(counts: sparse_lu.Counts) u16`
 //! - `pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(symbolic: *const Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
@@ -69,6 +70,7 @@ const exec = @import("exec");
 const sparse_lu = @import("../sparse_lu/root.zig");
 const apply = @import("../apply.zig");
 const cache = @import("../cache.zig");
+const digits = @import("../digits.zig");
 const gmres = @import("../gmres.zig");
 const system = @import("../system.zig");
 const tear = @import("tear.zig");
@@ -279,6 +281,11 @@ pub const Numeric = struct {
             inline else => |factor_of| factor_of.condition[lane],
         };
     }
+
+    /// The last unknown of lane `lane` that its direct factor took under `pivtol`, or `digits.none`.
+    pub fn smallEver(numeric: *const Numeric, lane: usize) u32 {
+        return if (numeric.fallbacks[lane].numeric) |*direct| direct.small_ever[0] else digits.none;
+    }
 };
 
 /// The mesh factors in the plan's float, or none without a mesh block.
@@ -366,7 +373,8 @@ pub fn factor(symbolic: *const Symbolic, numeric: *Numeric, values: Values, accu
         },
     }
     for (0..lanes) |lane| {
-        numeric.refused[lane] = numeric.cell.singular[lane] or !numeric.mesh.admitted(lane);
+        // A cell block with a pivot under `pivtol` is no preconditioner to trust: K26.
+        numeric.refused[lane] = numeric.cell.singular[lane] or numeric.cell.small_unknown[lane] != digits.none or !numeric.mesh.admitted(lane);
         numeric.singular[lane] = false;
         if (numeric.refused[lane]) pairs += try fallbackFactor(symbolic, numeric, gpa, pool, lane);
     }
