@@ -445,10 +445,14 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
     if (stage.kept != null) {
         // Every kept model's charges are read again where it stands, and the rows' summed from them: no matrix is.
         exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
+        probe.tick(1);
         assembly.moveCharges(circuit, layout, stage, step, pool, width);
+        probe.tick(2);
         const product = planes.row_charges.?;
         const rows: kernel.pull.Residual = .{ .table = &product.table, .values = planes.capacitance_step, .x = x, .offset = &.{}, .charges = .{ .offset = planes.charge_offset, .history = &.{}, .out = planes.charge }, .out = charge };
-        return kernel.pull.system(pool, width, .charges, product.order, stage.padded(), &.{}, null, rows, planes.lane_count);
+        kernel.pull.system(pool, width, .charges, product.order, stage.padded(), &.{}, null, rows, planes.lane_count);
+        probe.tick(3);
+        return;
     }
     capacitance(system, stage.*, planes, pool, width);
     solver.linear.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);

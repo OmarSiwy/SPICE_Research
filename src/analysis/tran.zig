@@ -485,11 +485,14 @@ fn Batch(comptime T: type) type {
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
             const controlled = probe.begin(site.io);
+            probe.tick(null);
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
+            probe.tick(5);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
             self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x, context.pool, context.width);
+            probe.tick(6);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);
@@ -578,11 +581,16 @@ fn Batch(comptime T: type) type {
             const measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
             if (self.stage.kept == null) T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            probe.tick(null);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
+            probe.tick(4);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
+            probe.tick(7);
             self.rate(context);
+            probe.tick(9);
             const own = context.integrator != .step_machine;
             self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            probe.tick(10);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
@@ -594,6 +602,7 @@ fn Batch(comptime T: type) type {
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
             for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
+            probe.tick(8);
             if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 
@@ -604,6 +613,7 @@ fn Batch(comptime T: type) type {
         fn update(self: *Self, context: Context(T)) void {
             for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
             integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
+            probe.tick(0);
             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, self.interpolated, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
         }
 

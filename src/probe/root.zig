@@ -32,3 +32,17 @@ test {
     _ = ledgers;
     _ = scope;
 }
+
+pub var pieces: [12]u64 = @splat(0);
+pub var last: u64 = 0;
+pub inline fn tick(comptime piece: ?usize) void {
+    var low: u32 = undefined;
+    var high: u32 = undefined;
+    asm volatile ("rdtsc"
+        : [low] "={eax}" (low),
+          [high] "={edx}" (high),
+    );
+    const now = @as(u64, high) << 32 | low;
+    if (piece) |at| pieces[at] += now - last;
+    last = now;
+}

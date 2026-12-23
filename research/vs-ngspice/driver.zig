@@ -170,6 +170,7 @@ fn writeAnswers(
         try writer.print("\n", .{});
     }
     if (probe.enabled) for (std.enums.values(probe.Region), regions) |region, totals| {
+        if (region == .plan) for (probe.pieces, 0..) |ticks, at| try writer.print("piece {d} {d}\n", .{ at, ticks });
         try writer.print("region {t} {d} {d} {d}\n", .{ region, totals.calls, totals.items, totals.nanoseconds });
     };
     try report.evaluations.print(writer, "");
