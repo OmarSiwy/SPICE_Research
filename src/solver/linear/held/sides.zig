@@ -25,7 +25,9 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const Set = @import("crew.zig").Set;
-const Side = @import("slices.zig").Side;
+const slices = @import("slices.zig");
+const Side = slices.Side;
+const Direction = slices.Direction;
 const Rows = @import("rows.zig").Rows;
 const Tree = @import("tree.zig").Tree;
 
@@ -60,10 +62,8 @@ pub const Sides = struct {
     pub fn init(gpa: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Columns) Allocator.Error!Sides {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         errdefer arena.deinit();
-        const words = try gpa.alloc(u32, 2 * @as(usize, n) + 1);
-        defer gpa.free(words);
-        var draft: Draft = .{ .gpa = gpa, .memory = arena.allocator(), .n = n, .tree = tree, .set = set, .columns = columns, .place = words[0..n], .cursors = words[n..] };
-        @memset(draft.place, no_row);
+        var draft: Draft = try .init(gpa, arena.allocator(), n, tree, set, columns);
+        defer draft.deinit();
         // Nodes ascend by height: the parts, then those over two, over four and on.
         var from: usize = 0;
         while (from < set.nodes.len and set.nodes[from] < tree.parts) from += 1;
@@ -129,56 +129,119 @@ const Draft = struct {
     memory: Allocator,
     n: u32,
     tree: *const Tree,
-    set: *const Set,
     columns: []const Columns,
-    /// Per row: its place among the rows of the side in the making.
+    words: []u32,
+    /// The set's rows, node by node, and per row its place among them.
+    rows: []u32,
     place: []u32,
+    /// By place: where a row's entries of L begin, by ascending columns.
+    starts: []u32,
     cursors: []u32,
+    others: []u32,
+    values: []f32,
 
-    /// The way down for the rows of `nodes`: the columns that hold an entry in them, ascending.
-    fn reading(draft: *Draft, nodes: []const u32, taken: Taken) Allocator.Error!Side {
-        const rows = try draft.rowsOf(nodes);
-        defer draft.gpa.free(rows);
-        defer for (rows) |row| {
-            draft.place[row] = no_row;
+    /// Turns the columns of the set's nodes and those under it to rows, the set's.
+    fn init(gpa: Allocator, memory: Allocator, n: u32, tree: *const Tree, set: *const Set, columns: []const Columns) Allocator.Error!Draft {
+        const m: usize = set.row_count;
+        const words = try gpa.alloc(u32, n + 3 * m + 1);
+        errdefer gpa.free(words);
+        var draft: Draft = .{ .gpa = gpa, .memory = memory, .n = n, .tree = tree, .columns = columns, .words = words, .place = words[0..n], .rows = words[n..][0..m], .starts = words[n + m ..][0 .. m + 1], .cursors = words[n + 2 * m + 1 ..], .others = &.{}, .values = &.{} };
+        @memset(draft.place, no_row);
+        var at: u32 = 0;
+        for (set.nodes) |node| for (tree.nodes[node].rows.from..tree.nodes[node].rows.to) |row| {
+            draft.rows[at] = @intCast(row);
+            draft.place[row] = at;
+            at += 1;
         };
-        const starts = try draft.gpa.alloc(u32, rows.len + 1);
-        defer draft.gpa.free(starts);
-        @memset(starts, 0);
-        draft.visit(nodes, taken, starts, struct {
-            fn count(all: []u32, own: u32, _: u32, _: f32) void {
-                all[own + 1] += 1;
-            }
-        }.count);
-        for (0..rows.len) |k| starts[k + 1] += starts[k];
-        const others = try draft.gpa.alloc(u32, starts[rows.len]);
-        defer draft.gpa.free(others);
-        const values = try draft.gpa.alloc(f32, starts[rows.len]);
-        defer draft.gpa.free(values);
-        @memcpy(draft.cursors[0..rows.len], starts[0..rows.len]);
-        const Lists = struct {
-            cursors: []u32,
-            others: []u32,
-            values: []f32,
+        @memset(draft.starts, 0);
+        for (tree.nodes, columns) |node, list| {
+            if (node.lo < set.lo or node.hi > set.hi) continue;
+            for (list.own.others.items) |row| if (draft.place[row] != no_row) {
+                draft.starts[draft.place[row] + 1] += 1;
+            };
+        }
+        for (0..m) |k| draft.starts[k + 1] += draft.starts[k];
+        @memcpy(draft.cursors, draft.starts[0..m]);
+        draft.others = try gpa.alloc(u32, draft.starts[m]);
+        errdefer gpa.free(draft.others);
+        draft.values = try gpa.alloc(f32, draft.starts[m]);
+        for (tree.nodes, columns) |node, list| {
+            if (node.lo < set.lo or node.hi > set.hi) continue;
+            for (node.rows.from..node.rows.to, 0..) |column, j| for (list.own.starts.items[j]..list.own.starts.items[j + 1]) |k| {
+                const own = draft.place[list.own.others.items[k]];
+                if (own == no_row) continue;
+                draft.others[draft.cursors[own]] = @intCast(column);
+                draft.values[draft.cursors[own]] = list.own.values.items[k];
+                draft.cursors[own] += 1;
+            };
+        }
+        return draft;
+    }
 
-            fn put(lists: @This(), own: u32, column: u32, value: f32) void {
-                lists.others[lists.cursors[own]] = column;
-                lists.values[lists.cursors[own]] = value;
-                lists.cursors[own] += 1;
+    fn deinit(draft: *Draft) void {
+        draft.gpa.free(draft.words);
+        draft.gpa.free(draft.others);
+        draft.gpa.free(draft.values);
+        draft.* = undefined;
+    }
+
+    /// The way down for the rows of `nodes`, which follow each other in the set.
+    fn reading(draft: *const Draft, nodes: []const u32, taken: Taken) Allocator.Error!Side {
+        const rows = draft.rowsOf(nodes);
+        const from = if (rows.len == 0) 0 else draft.place[rows[0]];
+        if (taken == .below) return .init(draft.memory, draft.gpa, draft.n, rows, draft.starts[from..][0 .. rows.len + 1], draft.others, draft.values, .down);
+        if (taken == .inverse) return draft.turned(nodes, rows);
+        // A row's entries in its own node's columns come last.
+        var lists: Rows = try .init(draft.gpa, rows.len, draft.starts[from + rows.len] - draft.starts[from]);
+        defer lists.deinit(draft.gpa);
+        for (rows, from..) |row, own| {
+            const first = draft.tree.nodes[draft.tree.node_of[row]].rows.from;
+            for (draft.others[draft.starts[own]..draft.starts[own + 1]], draft.values[draft.starts[own]..draft.starts[own + 1]]) |column, value| {
+                if (column >= first) break;
+                try lists.add(draft.gpa, column, value);
             }
-        };
-        draft.visit(nodes, taken, Lists{ .cursors = draft.cursors, .others = others, .values = values }, Lists.put);
-        return draft.side(rows, starts, others, values, taken, .down);
+            lists.end();
+        }
+        return draft.side(rows, &lists, .down);
+    }
+
+    /// The inverses of `nodes`, given by columns, by rows.
+    fn turned(draft: *const Draft, nodes: []const u32, rows: []const u32) Allocator.Error!Side {
+        const gpa = draft.gpa;
+        var count: usize = 0;
+        for (nodes) |node| count += draft.columns[node].inverse.others.items.len;
+        var lists: Rows = try .init(gpa, rows.len, count);
+        defer lists.deinit(gpa);
+        for (nodes) |node| {
+            const inverse = draft.columns[node].inverse;
+            const span = draft.tree.nodes[node].rows;
+            const m = span.to - span.from;
+            const base = lists.others.items.len;
+            lists.others.items.len += inverse.others.items.len;
+            lists.values.items.len += inverse.others.items.len;
+            const cursors = draft.cursors[0..m];
+            @memset(cursors, 0);
+            for (inverse.others.items) |row| cursors[row] += 1;
+            var at: u32 = @intCast(base);
+            for (cursors) |*cursor| {
+                const own = cursor.*;
+                cursor.* = at;
+                at += own;
+                lists.starts.appendAssumeCapacity(at);
+            }
+            for (0..m) |j| for (inverse.others.items[inverse.starts.items[j]..inverse.starts.items[j + 1]], inverse.values.items[inverse.starts.items[j]..inverse.starts.items[j + 1]]) |row, value| {
+                lists.others.items[cursors[row]] = @intCast(span.from + j);
+                lists.values.items[cursors[row]] = value;
+                cursors[row] += 1;
+            };
+        }
+        return draft.side(rows, &lists, .at_once);
     }
 
     /// The way up for the rows of `nodes`: their own columns as they are.
-    fn read(draft: *Draft, nodes: []const u32, taken: Taken) Allocator.Error!Side {
+    fn read(draft: *const Draft, nodes: []const u32, taken: Taken) Allocator.Error!Side {
         const gpa = draft.gpa;
-        const rows = try draft.rowsOf(nodes);
-        defer gpa.free(rows);
-        defer for (rows) |row| {
-            draft.place[row] = no_row;
-        };
+        const rows = draft.rowsOf(nodes);
         var count: usize = 0;
         for (nodes) |node| count += draft.listOf(node, taken).others.items.len;
         var lists: Rows = try .init(gpa, rows.len, count);
@@ -195,52 +258,26 @@ const Draft = struct {
                 lists.end();
             }
         }
-        return draft.side(rows, lists.starts.items, lists.others.items, lists.values.items, taken, .up);
+        return draft.side(rows, &lists, if (taken == .inverse) .at_once else .up);
     }
 
-    fn side(draft: *Draft, rows: []const u32, starts: []const u32, others: []const u32, values: []const f32, taken: Taken, direction: @import("slices.zig").Direction) Allocator.Error!Side {
-        return .init(draft.memory, draft.gpa, draft.n, rows, starts, others, values, if (taken == .inverse) .at_once else direction);
+    fn side(draft: *const Draft, rows: []const u32, lists: *const Rows, direction: Direction) Allocator.Error!Side {
+        return .init(draft.memory, draft.gpa, draft.n, rows, lists.starts.items, lists.others.items, lists.values.items, direction);
     }
 
-    /// The rows of `nodes`, ascending, each with its place noted. Caller frees them.
-    fn rowsOf(draft: *Draft, nodes: []const u32) Allocator.Error![]u32 {
+    fn rowsOf(draft: *const Draft, nodes: []const u32) []const u32 {
         var count: usize = 0;
-        for (nodes) |node| count += draft.tree.nodes[node].rows.to - draft.tree.nodes[node].rows.from;
-        const rows = try draft.gpa.alloc(u32, count);
-        var at: u32 = 0;
-        for (nodes) |node| for (draft.tree.nodes[node].rows.from..draft.tree.nodes[node].rows.to) |row| {
-            rows[at] = @intCast(row);
-            draft.place[row] = at;
-            at += 1;
-        };
-        return rows;
+        var first: ?u32 = null;
+        for (nodes) |node| {
+            const span = draft.tree.nodes[node].rows;
+            if (first == null and span.from < span.to) first = draft.place[span.from];
+            count += span.to - span.from;
+        }
+        return draft.rows[first orelse 0 ..][0..count];
     }
 
     fn listOf(draft: *const Draft, node: u32, taken: Taken) *const Rows {
         return if (taken == .inverse) draft.columns[node].inverse else draft.columns[node].own;
-    }
-
-    /// Calls `each(context, place, column, value)` for every entry the way
-    /// down takes in the rows that have a place, by ascending columns.
-    fn visit(draft: *const Draft, nodes: []const u32, taken: Taken, context: anytype, comptime each: anytype) void {
-        if (nodes.len == 0) return;
-        const last = nodes[nodes.len - 1];
-        for (0..last + 1) |index| {
-            const node: u32 = @intCast(index);
-            const of = draft.tree.nodes[node];
-            if (of.lo < draft.set.lo or of.hi > draft.set.hi) continue;
-            const own = draft.place[@min(of.rows.from, draft.n - 1)] != no_row and of.rows.from < of.rows.to;
-            // Only a node of these reads its own columns, and only it its inverse.
-            if (taken == .others and own or taken == .inverse and !own) continue;
-            const list = draft.listOf(node, taken);
-            for (of.rows.from..of.rows.to, 0..) |column, j| {
-                for (list.others.items[list.starts.items[j]..list.starts.items[j + 1]], list.values.items[list.starts.items[j]..list.starts.items[j + 1]]) |other, value| {
-                    const row = if (taken == .inverse) of.rows.from + other else other;
-                    const place = draft.place[row];
-                    if (place != no_row) each(context, place, @intCast(column), value);
-                }
-            }
-        }
     }
 };
 
