@@ -1,0 +1,47 @@
+#!/bin/bash
+# The comparisons of this folder on one of GitHub's runners (build/remote.sh starts it from research/testbed, whose
+# setup.sh has made ngspice's serial build): what is missing is built here from public sources, then the command runs.
+#   runner.sh against <VerA commit> <package hash> [against.py's arguments]
+#        the tree as it is against the same tree on another VerA
+#   runner.sh fastest [fastest.py's arguments]
+#        ngspice with OpenMP too, and both with -O3 -march=native where builds= names them. A runner is a shared machine
+#        of unknown load: its times are indicative, and only side by side
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+oracle=/home/claude/work/r4/oracle
+
+# driver <tree> <prefix>: the release driver of a tree.
+driver() {
+  (cd "$1/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$1/.zig-cache" -j4 -Drelease --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+}
+
+# ngspice <folder> <configure flags> <compiler flags>: 45.2 with the flags of setup.sh but for these.
+ngspice() {
+  [ ! -x "$oracle/$1/bin/ngspice" ] || return 0
+  [ -d /tmp/ng/src ] || { git clone -q https://github.com/ngspice/ngspice /tmp/ng/src; git -C /tmp/ng/src checkout -q 724dc77; (cd /tmp/ng/src && ./autogen.sh > /dev/null 2>&1); }
+  mkdir -p "/tmp/ng/$1"
+  (cd "/tmp/ng/$1" && CFLAGS="$3" ../src/configure --prefix="$oracle/$1" --disable-debug --without-x --with-readline=no --enable-klu \
+     --disable-xspice --disable-cider --disable-osdi "$2" && make -j4 && make install) > /tmp/ng.log 2>&1 || { tail -40 /tmp/ng.log; exit 1; }
+}
+
+what=$1; shift
+lscpu | grep -E "Model name|^CPU\(s\)|Thread|L2|L3"
+case $what in
+against)
+  commit=$1 hash=$2; shift 2
+  mkdir /tmp/before; git -C "$root" archive HEAD | tar -x -C /tmp/before
+  sed -i -E "s|(VerA#)[0-9a-f]{40}|\1$commit|; s|\"vera-[0-9][^\"]*\"|\"$hash\"|" /tmp/before/build.zig.zon
+  grep -A3 "\.vera = " /tmp/before/build.zig.zon
+  driver /tmp/before /tmp/before/made; driver "$root" /tmp/after
+  sha256sum /tmp/before/made/bin/vs-driver /tmp/after/bin/vs-driver
+  python3 -I "$here/against.py" /tmp/before/made/bin/vs-driver /tmp/after/bin/vs-driver "$@" ;;
+fastest)
+  sudo apt-get install -y -q autoconf automake libtool bison flex > /dev/null
+  ngspice ng-omp --enable-openmp ""
+  case " $* " in *native*) ngspice ng-native --disable-openmp "-O3 -march=native"; ngspice ng-omp-native --enable-openmp "-O3 -march=native" ;; esac
+  driver "$root" "$here/zig-out/release"
+  python3 -I "$here/fastest.py" run logs=logs/fastest "$@"
+  python3 -I "$here/fastest.py" table logs=logs/fastest ;;
+*) sed -n '2,10p' "$0"; exit 2 ;;
+esac

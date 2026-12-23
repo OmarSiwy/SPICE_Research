@@ -247,17 +247,29 @@ pub fn sessionOf(arena: Allocator, circuit: *const Circuit, parsed: Description,
     return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine };
 }
 
-/// Sets what the transient's row publishes, `published=updated` or
-/// `published=linearised`: a setting of the result, which no planner chooses
-/// (`tran.Params.published`). False when `argument` is something else, or the
-/// session asks no transient. The new row lives in `arena`.
+/// Sets what no planner chooses of the transient's row: the point it publishes
+/// (`published=updated` or `published=linearised`), its method
+/// (`method=trapezoid` or `method=gear2`), or where it starts (`start=rest`:
+/// every unknown given and zero, in place of the operating point). False when
+/// `argument` is something else, or the session asks no transient. The new
+/// row lives in `arena`.
 pub fn setting(arena: Allocator, session: *run.Session, argument: []const u8) Allocator.Error!bool {
-    const key = "published=";
-    if (!std.mem.startsWith(u8, argument, key) or session.parameters.tran.len == 0) return false;
+    if (session.parameters.tran.len == 0) return false;
     const rows = try arena.dupe(@typeInfo(@TypeOf(session.parameters.tran)).pointer.child, session.parameters.tran);
-    const Point = @typeInfo(@TypeOf(rows[0].published)).optional.child;
-    const point = std.meta.stringToEnum(Point, argument[key.len..]) orelse return false;
-    for (rows) |*row| row.published = point;
+    const Row = @TypeOf(rows[0]);
+    const equals = std.mem.findScalar(u8, argument, '=') orelse return false;
+    const key, const value = .{ argument[0..equals], argument[equals + 1 ..] };
+    if (std.mem.eql(u8, key, "published")) {
+        const point = std.meta.stringToEnum(@typeInfo(@FieldType(Row, "published")).optional.child, value) orelse return false;
+        for (rows) |*row| row.published = point;
+    } else if (std.mem.eql(u8, key, "method")) {
+        const method = std.meta.stringToEnum(@FieldType(Row, "method"), value) orelse return false;
+        for (rows) |*row| row.method = method;
+    } else if (std.mem.eql(u8, argument, "start=rest")) {
+        const zeros = try arena.alloc(f64, session.circuit.unknown_count);
+        @memset(zeros, 0);
+        for (rows) |*row| row.start = .{ .initial = zeros };
+    } else return false;
     session.parameters.tran = rows;
     return true;
 }
@@ -395,6 +407,11 @@ test "a dump builds the circuit it describes and the session that asks its analy
     try testing.expect(try setting(arena.allocator(), &session, "published=updated"));
     try testing.expectEqual(.updated, session.parameters.tran[0].published.?);
     try testing.expect(!try setting(arena.allocator(), &session, "published=neither"));
+    try testing.expect(try setting(arena.allocator(), &session, "method=gear2"));
+    try testing.expect(try setting(arena.allocator(), &session, "start=rest"));
+    try testing.expectEqual(.gear2, session.parameters.tran[0].method);
+    try testing.expectEqualSlices(f64, &.{ 0, 0, 0 }, session.parameters.tran[0].start.initial);
+    try testing.expect(!try setting(arena.allocator(), &session, "start=rest2"));
     // A start is every unknown's: the ones not named are zero.
     const begun = try parse(arena.allocator(), text ++ "start out 0.25\n");
     const from = try sessionOf(arena.allocator(), &circuit, begun, &machine);

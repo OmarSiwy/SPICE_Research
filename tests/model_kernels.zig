@@ -114,6 +114,20 @@ fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, plac
     return planes;
 }
 
+test "BSIM4's kernels keep no state: its charges stand under factors the card fixes" {
+    // Oracle: the model's text, read by hand (DECISIONS VK10): every ddt() of
+    // bsim4va.va is multiplied by its type alone, and the one held variable
+    // (VxNVt) is read only under a value of igcmod no card of a kernel has.
+    // A circuit without state takes no acceptance pass (assembly.acceptStep).
+    var buffer: [64]device.Kind = undefined;
+    var found: u32 = 0;
+    for (kernels(&buffer)) |kind| if (device.modelOfKernel(kind) == .bsim4va) {
+        found += 1;
+        try testing.expectEqual(@as(u32, 0), device.layoutOf(kind).state_count);
+    };
+    try testing.expect(found >= 2);
+}
+
 test "every kernel gives an element the width-1 bits at every width and wherever its chunk ends" {
     // Oracle: the width-1 instantiation on the whole batch, which computes
     // each element alone; the wide ones share vectors between unrelated
