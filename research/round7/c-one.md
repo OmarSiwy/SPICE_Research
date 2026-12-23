@@ -47,7 +47,7 @@ The linear part alone gains 1.23, 1.18, 1.19 and 1.13 with the stop. The patches
 
 1. **Work cut into rounds is not saved.** The second form cut the first two rounds to 5.3 and 6.6 directions and got 5.7 and 3.8 in the rounds behind. A step needs its five decades, and each restart gives away what the Krylov space had learned.
 2. **Keeping the space is worth 3 points** on the layouts and moves four times as many vector places as the plain directions of a run without it. The hard directions belong to the residual that is new, not to the one before.
-3. **A round is refused for two reasons, and one never pays.** On `digital_pll_use` round 2 is almost always refused, often by a source current. Stopping it early for that cost a fourth round a step.
+3. **Knowing that a round will be refused is not a reason to leave it early.** On `digital_pll_use` round 2 is accepted once in 1,013 steps, with no update over 3 tests (which test refuses it, a voltage or a source current, I did not count). Stopping it early for that cost a fourth round a step.
 4. **Counts misled me again**, as they did the thinned inverse: 1.28x fewer directions, 1.00x in time. Entries reached through lists cost several times those in slices.
 5. My 13 directions a step came from the first round alone. That was a guess written like a price.
 
