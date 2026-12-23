@@ -236,6 +236,8 @@ pub const Trial = struct {
 
     /// What `region` takes of a mean step of the trial under `way`, in nanoseconds; zero without a sample.
     fn share(trial: *const Trial, way: Way, region: Region) f64 {
+        // A solve whose work is shared out holds its factor, and makes one in few steps: chance would say in whose.
+        if (region == .factor and trial.options.solve) return 0;
         const work = trial.triedAt(region);
         const units: f64 = if (region == .solve) @as(f64, @floatFromInt(work.work)) / 1000 else @floatFromInt(work.samples);
         return trial.samples[@backingInt(way)][@backingInt(region)].middle() * units / @as(f64, @floatFromInt(@max(trial.triedAt(.step_control).samples, 1)));
@@ -442,10 +444,14 @@ test "each region keeps the way that took it less, and then no clock is read" {
         // Within a fifth, so four rounds; within 3%, so one worker.
         .{ .costs = .{ .{ 1000, 990 }, .{ 500, 495 }, factor, .{ 800, 790 }, .{ 200, 199 } }, .chosen = @splat(false), .kept = null, .step = 15 },
         .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, factor, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = .{ true, false, false, false, false }, .kept = true, .step = 10 },
-        // The factor reads the matrix from the other core: the mixture costs more there than it saves.
-        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 300 }, factor, .{ 800, 1200 }, .{ 200, 100 } }, .apart = 900, .chosen = @splat(true), .kept = false, .step = 10 },
+        // Without a solve to try: a mixture that pays, and one whose factor reads the matrix
+        // from the other core and costs more there than the mixture saves.
+        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 300 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 400 } }, .solve = false, .chosen = .{ false, true, true, true, false }, .kept = true, .step = 9 },
+        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 100 } }, .solve = false, .apart = 900, .chosen = @splat(true), .kept = false, .step = 9 },
         // Every region gains on the team and the step does not: its factor pays for them.
-        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 900 }, .{ 800, 640 }, .{ 200, 160 } }, .chosen = @splat(false), .kept = null, .step = 6 },
+        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 900 }, .{ 800, 800 }, .{ 200, 160 } }, .solve = false, .chosen = .{ false, false, true, true, false }, .kept = null, .step = 5 },
+        // Held, the factor made in a step says nothing of its way.
+        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 9000 }, .{ 800, 640 }, .{ 200, 160 } }, .chosen = @splat(true), .kept = null, .step = 6 },
         // A solve that nobody shares out is not tried, however it seems.
         .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, factor, .{ 800, 100 }, .{ 200, 400 } }, .solve = false, .chosen = .{ false, false, true, true, false }, .kept = null, .step = 5 },
     };

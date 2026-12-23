@@ -2382,8 +2382,12 @@ solver keeps the pool untried, as does the start before the first step.
    the entries it swept, since its directions grow with the step's length.
 3. Making a factor is timed but not tried: it reads the matrix where the
    assembly's workers left it, so the whole step has its time, and it gets the
-   solve's view of the pool. A held factor is made in 6 to 8 steps a run,
-   which the middle of the samples leaves out.
+   solve's view of the pool. A held factor is made in 6 to 8 steps a run and
+   not in the others: its time stays out of the whole step. (Until 23 Dec,
+   c03eada4, it was in, and the middle of the samples was to leave it out;
+   but the first steps make several, and they fell on one worker's side:
+   428 us against 0.2 on `digital_pll`. The runs of that form held the line all
+   the same: `research/vs-ngspice/logs/trial-c03eada4`.)
 4. Another round follows, up to four, unless the choice is clear: the two ways
    did work within a quarter of each other, and every region that is a
    twentieth of the step or more has its two times a fifth apart, or they all

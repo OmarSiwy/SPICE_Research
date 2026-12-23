@@ -1,0 +1,172 @@
+run kr5a for trial c03eada4 at 10:55:55 | completed success
+--- job data: success
+--- job 2: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=15 bypass=budget published=updated tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 7763 64-Core Processor, two real cores; load 1.50; pins: bypass=budget published=updated
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 35.4 (35.0 to 36.7) | 28.5 (28.1 to 29.4) | 28.7 (28.3 to 29.1) | 0.805 | **1.004** | equal | holds | 1 by step 7, mixture none: evaluation 10.3/5.9 all, assembly 10.1/7.0 all, factor 4.6/4.6 all, solve 0.0/0.0 all, step_control 39.0/34.7 all |
+| `tran_post_2k` | 15 | 253.1 (251.8 to 259.3) | 218.9 (217.2 to 230.6) | 218.7 (214.5 to 225.5) | 0.865 | **0.999** | equal | holds | 1 by step 5, mixture none: evaluation 24.3/18.0 all, assembly 96.8/59.1 all, factor 97.6/97.5 all, solve 0.0/0.0 all, step_control 360.9/260.5 all |
+| `ring_1k` | 15 | 72.0 (71.8 to 72.8) | 49.7 (49.3 to 50.4) | 49.6 (49.4 to 49.9) | 0.690 | **0.998** | equal | holds | 1 by step 5, mixture none: evaluation 12.4/5.9 all, assembly 12.7/7.3 all, factor 4.2/4.1 all, solve 0.0/0.0 all, step_control 38.9/33.1 all |
+| `logic_1k` | 15 | 250.1 (248.0 to 256.5) | 193.8 (191.9 to 197.2) | 194.2 (193.1 to 200.0) | 0.775 | **1.002** | equal | holds | 1 by step 15, mixture kept: evaluation 13.1/10.6 all, assembly 22.1/17.9 all, factor 57.0/57.5 all, solve 0.0/0.0 all, step_control 43.6/43.0 one |
+| `sram_1k` | 15 | 74.0 (73.6 to 75.5) | 59.8 (59.5 to 60.8) | 60.2 (59.7 to 64.0) | 0.808 | **1.007** | equal | holds | 1 by step 11, mixture none: evaluation 11.9/8.0 all, assembly 15.0/10.5 all, factor 24.8/24.7 all, solve 0.0/0.0 all, step_control 40.9/37.4 all |
+| `sampler_1k` | 15 | 136.9 (136.2 to 138.7) | 99.2 (98.5 to 100.5) | 99.0 (98.6 to 101.0) | 0.724 | **0.998** | equal | holds | 1 by step 5, mixture none: evaluation 9.9/5.8 all, assembly 23.6/15.8 all, factor 5.2/5.2 all, solve 0.0/0.0 all, step_control 39.5/34.6 all |
+| `logic_1k_t50` | 15 | 218.1 (217.5 to 222.8) | 171.2 (169.9 to 186.4) | 170.6 (169.5 to 173.3) | 0.785 | **0.997** | equal | holds | 1 by step 9, mixture dropped: evaluation 12.3/7.7 all, assembly 21.9/16.0 all, factor 58.1/56.6 all, solve 0.0/0.0 all, step_control 44.2/57.4 all |
+| `sampler_1k_t50` | 15 | 90.3 (89.9 to 91.1) | 63.7 (63.5 to 65.0) | 63.8 (63.3 to 65.3) | 0.705 | **1.002** | equal | holds | 1 by step 5, mixture none: evaluation 10.5/6.7 all, assembly 23.5/15.9 all, factor 5.1/5.3 all, solve 0.0/0.0 all, step_control 41.7/33.8 all |
+| `logic_1k_rc` | 15 | 312.0 (308.8 to 324.4) | 258.1 (255.2 to 266.1) | 256.7 (255.1 to 265.2) | 0.827 | **0.995** | equal | holds | 1 by step 15, mixture kept: evaluation 13.0/9.0 all, assembly 28.4/21.0 all, factor 82.5/83.7 all, solve 0.0/0.0 all, step_control 61.4/62.8 one |
+| `mesh_600` | 15 | 138.6 (138.1 to 141.6) | 109.3 (108.6 to 110.0) | 110.8 (110.2 to 115.4) | 0.788 | **1.014** | equal | holds | 1 by step 6, mixture none: evaluation 8.1/6.9 all, assembly 44.0/25.4 all, factor 274.9/0.3 all, solve 0.5/0.4 all, step_control 88.3/78.0 all |
+KR6: every case holds; on average 1.0015, holds
+=== exit 0
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V45 96-Core Processor, two real cores; load 1.76; pins: none
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 46.5 (46.1 to 55.4) | 40.6 (40.2 to 47.0) | 40.7 (40.4 to 53.7) | 0.872 | **1.004** | equal | holds | 1 by step 15, mixture dropped: evaluation 59.1/50.5 all, assembly 5.8/4.7 all, factor 2.2/2.2 all, solve 0.0/0.0 all, step_control 13.7/13.7 all |
+| `tran_post_2k` | 15 | 177.3 (175.9 to 183.7) | 138.8 (136.2 to 163.0) | 138.4 (132.6 to 143.5) | 0.783 | **0.997** | equal | holds | 1 by step 5, mixture none: evaluation 117.9/71.3 all, assembly 50.7/29.1 all, factor 44.7/43.5 all, solve 0.0/0.0 all, step_control 142.2/107.8 all |
+| `ring_1k` | 15 | 40.8 (38.5 to 44.7) | 37.4 (35.6 to 39.9) | 37.2 (35.8 to 55.6) | 0.916 | **0.995** | equal | holds | 1 by step 15, mixture dropped: evaluation 57.8/52.3 all, assembly 6.6/4.9 all, factor 2.0/2.0 all, solve 0.0/0.0 all, step_control 11.9/11.7 all |
+| `logic_1k` | 15 | 136.9 (132.2 to 138.2) | 133.8 (131.5 to 135.8) | 134.0 (131.1 to 136.3) | 0.978 | **1.001** | equal | holds | 1 by step 15, mixture dropped: evaluation 62.2/61.5 all, assembly 11.1/8.3 all, factor 26.4/26.6 all, solve 0.0/0.0 all, step_control 14.3/13.9 all |
+| `sram_1k` | 15 | 34.9 (34.3 to 36.3) | 34.4 (33.9 to 35.6) | 34.8 (34.4 to 35.7) | 0.985 | **1.014** | equal | holds | 1 by step 15, mixture dropped: evaluation 61.4/61.0 one, assembly 8.1/6.2 one, factor 12.6/12.8 all, solve 0.0/0.0 all, step_control 13.7/13.4 one |
+| `sampler_1k` | 15 | 57.8 (56.9 to 58.4) | 55.6 (53.1 to 61.1) | 55.4 (53.7 to 56.8) | 0.962 | **0.996** | equal | holds | 1 by step 15, mixture dropped: evaluation 56.9/55.6 all, assembly 12.0/9.2 all, factor 2.6/2.8 all, solve 0.0/0.0 all, step_control 13.6/12.8 all |
+| `logic_1k_t50` | 15 | 121.2 (119.5 to 139.5) | 118.9 (118.1 to 120.2) | 119.6 (118.1 to 123.8) | 0.982 | **1.005** | equal | holds | 1 by step 15, mixture dropped: evaluation 62.8/62.7 all, assembly 11.3/8.4 all, factor 26.7/27.0 all, solve 0.0/0.0 all, step_control 14.5/13.1 all |
+| `sampler_1k_t50` | 15 | 34.6 (34.3 to 36.8) | 33.1 (32.9 to 34.6) | 33.2 (32.9 to 34.6) | 0.957 | **1.002** | equal | holds | 1 by step 15, mixture dropped: evaluation 57.2/55.9 all, assembly 11.9/9.2 all, factor 2.7/2.9 all, solve 0.0/0.0 all, step_control 13.7/13.9 all |
+| `logic_1k_rc` | 15 | 174.0 (168.5 to 176.0) | 171.2 (166.9 to 185.1) | 172.4 (166.2 to 186.7) | 0.984 | **1.007** | equal | holds | 1 by step 15, mixture dropped: evaluation 63.8/62.9 all, assembly 15.1/11.2 all, factor 40.9/41.9 all, solve 0.0/0.0 all, step_control 22.7/21.9 all |
+| `mesh_600` | 15 | 76.4 (74.3 to 98.8) | 64.5 (62.4 to 65.5) | 65.4 (62.5 to 73.4) | 0.844 | **1.014** | equal | holds | 1 by step 10, mixture dropped: evaluation 38.6/38.0 all, assembly 22.6/11.8 all, factor 167.4/0.1 all, solve 0.3/0.2 all, step_control 34.6/28.9 all |
+KR6: every case holds; on average 1.0036, holds
+=== exit 0
+--- job 7: success
+=== command: bash ../vs-ngspice/runner.sh workers linear=held_factor rounds=7 logic_10k mesh_600 digital_pll caravel_clocking && python3 -I ../vs-ngspice/workers.py bypass=budget published=updated linear=held_factor rounds=7 logic_10k mesh_600 digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V45 96-Core Processor, two real cores; load 1.10; pins: linear=held_factor
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | 7 | 373.7 (371.0 to 384.4) | 246.9 (245.2 to 247.7) | 252.4 (249.8 to 254.7) | 0.661 | **1.022** | equal | holds | 1 by step 6, mixture none: evaluation 619.5/320.9 all, assembly 120.6/65.1 all, factor 178.9/0.1 all, solve 0.2/0.2 all, step_control 131.4/96.3 all |
+| `mesh_600` | 7 | 75.5 (72.5 to 76.9) | 64.3 (63.1 to 71.6) | 64.9 (63.0 to 101.9) | 0.851 | **1.010** | equal | holds | 1 by step 10, mixture dropped: evaluation 40.2/39.1 all, assembly 23.5/12.7 all, factor 185.3/0.1 all, solve 0.3/0.2 all, step_control 36.8/29.2 all |
+| `digital_pll` | 7 | 430.9 (415.3 to 451.0) | 302.5 (295.2 to 310.2) | 306.4 (301.8 to 313.4) | 0.702 | **1.013** | equal | holds | 1 by step 6, mixture none: evaluation 272.3/189.1 all, assembly 147.1/68.7 all, factor 448.0/0.5 all, solve 0.2/0.2 all, step_control 118.1/77.2 all |
+| `caravel_clocking` | 7 | 452.2 (444.4 to 463.5) | 330.0 (323.9 to 333.8) | 335.0 (330.1 to 336.5) | 0.730 | **1.015** | equal | holds | 1 by step 6, mixture none: evaluation 298.1/194.9 all, assembly 151.0/81.5 all, factor 436.7/0.3 all, solve 0.2/0.2 all, step_control 130.4/80.6 all |
+KR6: every case holds; on average 1.0152, MISSED
+AMD EPYC 9V45 96-Core Processor, two real cores; load 1.26; pins: bypass=budget published=updated linear=held_factor
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | 7 | 263.1 (255.9 to 322.0) | 194.7 (190.5 to 198.0) | 197.6 (189.0 to 198.8) | 0.740 | **1.015** | equal | holds | 1 by step 6, mixture none: evaluation 69.2/34.9 all, assembly 123.0/66.3 all, factor 196.4/0.1 all, solve 0.3/0.2 all, step_control 249.7/153.4 all |
+| `mesh_600` | 7 | 76.1 (74.8 to 77.4) | 61.4 (60.9 to 62.2) | 62.4 (62.3 to 62.6) | 0.806 | **1.017** | equal | holds | 1 by step 6, mixture none: evaluation 4.1/2.5 all, assembly 23.5/12.7 all, factor 171.6/0.1 all, solve 0.3/0.2 all, step_control 48.0/41.4 all |
+| `digital_pll` | 7 | 387.6 (384.2 to 399.9) | 267.1 (258.2 to 270.0) | 272.1 (271.5 to 273.9) | 0.689 | **1.019** | equal | holds | 1 by step 6, mixture none: evaluation 178.8/43.4 all, assembly 149.4/74.7 all, factor 453.7/0.4 all, solve 0.3/0.2 all, step_control 182.7/134.1 all |
+| `caravel_clocking` | 7 | 398.5 (381.3 to 415.9) | 287.5 (280.7 to 298.7) | 292.0 (286.4 to 350.6) | 0.721 | **1.016** | equal | holds | 1 by step 9, mixture none: evaluation 176.0/112.6 all, assembly 155.7/91.3 all, factor 217.3/0.5 all, solve 0.2/0.2 all, step_control 206.6/146.6 all |
+KR6: every case holds; on average 1.0166, MISSED
+=== exit 0
+--- job 6: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=7 bypass=budget published=updated logic_10k tran_chain_10k ring_10k sram_10k digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V74 80-Core Processor, two real cores; load 1.35; pins: bypass=budget published=updated
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | 7 | 362.3 (360.5 to 363.4) | 267.6 (267.0 to 268.5) | 271.0 (270.0 to 276.4) | 0.739 | **1.013** | equal | holds | 1 by step 6, mixture none: evaluation 91.9/45.5 all, assembly 181.3/99.7 all, factor 222.0/0.3 all, solve 0.4/0.3 all, step_control 353.2/216.7 all |
+| `tran_chain_10k` | 7 | 236.9 (235.6 to 238.0) | 175.8 (175.0 to 176.6) | 176.2 (175.7 to 179.9) | 0.742 | **1.003** | equal | holds | 1 by step 5, mixture none: evaluation 80.8/46.4 all, assembly 77.3/50.7 all, factor 28.4/28.7 all, solve 0.0/0.0 all, step_control 366.0/239.9 all |
+| `ring_10k` | 7 | 252.8 (252.0 to 254.6) | 166.4 (165.6 to 167.2) | 166.3 (165.5 to 168.5) | 0.658 | **1.000** | equal | holds | 1 by step 5, mixture none: evaluation 81.2/46.1 all, assembly 97.0/55.7 all, factor 27.6/26.7 all, solve 0.0/0.0 all, step_control 320.5/228.2 all |
+| `sram_10k` | 7 | 440.6 (438.8 to 444.9) | 333.5 (331.6 to 358.0) | 333.2 (332.5 to 337.1) | 0.757 | **0.999** | equal | holds | 1 by step 5, mixture none: evaluation 87.9/49.4 all, assembly 118.4/65.6 all, factor 202.5/201.4 all, solve 0.0/0.0 all, step_control 396.2/242.1 all |
+| `digital_pll` | 7 | 563.2 (561.8 to 568.6) | 386.0 (384.3 to 386.6) | 391.0 (389.9 to 407.0) | 0.685 | **1.013** | equal | holds | 1 by step 6, mixture none: evaluation 249.8/64.1 all, assembly 210.0/111.1 all, factor 495.7/0.3 all, solve 0.4/0.2 all, step_control 247.1/167.7 all |
+| `caravel_clocking` | 7 | 556.9 (555.5 to 558.5) | 400.5 (400.1 to 402.0) | 405.5 (403.9 to 408.1) | 0.719 | **1.012** | equal | holds | 1 by step 9, mixture none: evaluation 264.3/175.8 all, assembly 229.8/125.9 all, factor 250.5/0.5 all, solve 0.3/0.2 all, step_control 280.3/214.6 all |
+KR6: every case holds; on average 1.0066, holds
+=== exit 0
+--- job 3: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      131%
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                260 MiB (1 instance)
+INTEL(R) XEON(R) PLATINUM 8573C, two real cores; load 1.47; pins: none
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 91.3 (90.9 to 97.5) | 93.2 (92.0 to 94.1) | 90.7 (85.8 to 94.1) | 1.021 | **0.993** | equal | holds | 1 by step 15, mixture kept: evaluation 121.8/116.4 all, assembly 9.3/10.1 one, factor 3.8/4.1 all, solve 0.0/0.0 all, step_control 27.1/30.0 one |
+| `tran_post_2k` | 15 | 348.4 (345.6 to 350.7) | 265.4 (263.3 to 272.8) | 265.7 (264.0 to 268.3) | 0.762 | **1.001** | equal | holds | 1 by step 5, mixture none: evaluation 246.3/157.3 all, assembly 104.6/59.6 all, factor 90.6/74.3 all, solve 0.0/0.0 all, step_control 367.0/228.9 all |
+| `ring_1k` | 15 | 79.6 (79.3 to 80.6) | 84.0 (82.5 to 85.1) | 80.0 (79.2 to 84.1) | 1.055 | **1.004** | equal | holds | 1 by step 15, mixture dropped: evaluation 120.7/113.6 all, assembly 10.2/10.5 all, factor 3.7/3.8 all, solve 0.0/0.0 all, step_control 24.5/25.2 all |
+| `logic_1k` | 15 | 251.9 (248.1 to 266.5) | 296.4 (289.7 to 311.8) | 251.5 (248.9 to 258.0) | 1.177 | **0.998** | equal | holds | 1 by step 11, mixture none: evaluation 130.5/153.6 one, assembly 18.3/20.3 one, factor 38.5/41.0 all, solve 0.0/0.0 all, step_control 27.4/28.5 one |
+| `sram_1k` | 15 | 65.3 (64.7 to 67.9) | 77.0 (75.1 to 85.7) | 65.5 (64.9 to 70.2) | 1.179 | **1.003** | equal | holds | 1 by step 11, mixture none: evaluation 127.4/152.1 one, assembly 13.1/12.8 one, factor 18.6/19.7 all, solve 0.0/0.0 all, step_control 26.0/28.1 one |
+| `sampler_1k` | 15 | 111.3 (110.6 to 117.2) | 137.3 (132.9 to 140.4) | 112.3 (111.2 to 118.8) | 1.233 | **1.008** | equal | holds | 1 by step 11, mixture none: evaluation 119.5/138.3 one, assembly 19.3/21.0 one, factor 4.6/5.2 all, solve 0.0/0.0 all, step_control 27.2/26.7 one |
+| `logic_1k_t50` | 15 | 220.3 (217.0 to 229.5) | 259.0 (250.5 to 270.1) | 221.4 (216.5 to 230.4) | 1.176 | **1.005** | equal | holds | 1 by step 15, mixture dropped: evaluation 131.8/138.0 one, assembly 18.2/20.9 one, factor 38.7/41.1 all, solve 0.0/0.0 all, step_control 28.3/26.7 one |
+| `sampler_1k_t50` | 15 | 66.0 (65.6 to 67.9) | 81.3 (79.6 to 83.3) | 66.8 (66.3 to 69.7) | 1.232 | **1.012** | equal | holds | 1 by step 9, mixture none: evaluation 121.4/154.7 one, assembly 19.9/21.7 one, factor 4.6/5.2 all, solve 0.0/0.0 all, step_control 28.1/28.5 one |
+| `logic_1k_rc` | 15 | 301.0 (298.5 to 303.7) | 326.9 (320.1 to 331.8) | 301.7 (300.0 to 316.0) | 1.086 | **1.002** | equal | holds | 1 by step 15, mixture dropped: evaluation 131.5/140.6 one, assembly 24.3/23.0 one, factor 62.0/66.1 all, solve 0.0/0.0 all, step_control 43.3/44.2 one |
+| `mesh_600` | 15 | 115.3 (115.0 to 116.7) | 113.0 (112.2 to 117.0) | 116.3 (114.0 to 119.7) | 0.980 | **1.029** | equal | holds | 2 by step 50, mixture dropped: evaluation 85.6/90.8 all, assembly 39.2/29.8 all, factor 0.4/0.4 all, solve 0.3/0.3 all, step_control 64.0/61.4 all |
+KR6: every case holds; on average 1.0057, holds
+=== exit 0
+--- job 4: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=15 bypass=budget published=updated tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V74 80-Core Processor, two real cores; load 1.72; pins: bypass=budget published=updated
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 25.3 (25.1 to 32.5) | 22.5 (22.2 to 23.4) | 22.5 (22.5 to 22.8) | 0.890 | **0.999** | equal | holds | 1 by step 11, mixture none: evaluation 7.6/5.3 all, assembly 8.1/6.8 all, factor 3.2/3.2 all, solve 0.0/0.0 all, step_control 30.4/29.1 all |
+| `tran_post_2k` | 15 | 193.1 (192.1 to 194.7) | 167.4 (166.2 to 168.9) | 167.2 (166.7 to 168.7) | 0.867 | **0.998** | equal | holds | 1 by step 5, mixture none: evaluation 19.4/10.8 all, assembly 70.9/40.0 all, factor 63.2/62.7 all, solve 0.0/0.0 all, step_control 333.3/223.6 all |
+| `ring_1k` | 15 | 44.8 (44.4 to 45.3) | 34.5 (34.1 to 35.6) | 34.6 (34.2 to 35.4) | 0.770 | **1.002** | equal | holds | 1 by step 5, mixture none: evaluation 7.9/5.1 all, assembly 9.4/6.5 all, factor 2.8/2.8 all, solve 0.0/0.0 all, step_control 30.2/25.4 all |
+| `logic_1k` | 15 | 158.1 (157.0 to 161.0) | 131.8 (130.7 to 134.8) | 132.1 (130.8 to 146.5) | 0.834 | **1.002** | equal | holds | 1 by step 15, mixture kept: evaluation 8.7/7.9 all, assembly 15.7/11.7 all, factor 36.6/36.5 all, solve 0.0/0.0 all, step_control 34.1/34.7 one |
+| `sram_1k` | 15 | 45.4 (45.1 to 46.0) | 39.8 (39.5 to 40.2) | 39.8 (39.4 to 40.2) | 0.878 | **0.999** | equal | holds | 1 by step 15, mixture dropped: evaluation 8.7/6.1 all, assembly 11.1/8.0 all, factor 16.9/16.9 all, solve 0.0/0.0 all, step_control 31.8/33.4 all |
+| `sampler_1k` | 15 | 83.3 (82.6 to 89.6) | 66.6 (66.3 to 67.7) | 66.5 (66.2 to 67.9) | 0.799 | **0.999** | equal | holds | 1 by step 5, mixture none: evaluation 7.6/6.2 all, assembly 18.1/12.3 all, factor 3.9/3.9 all, solve 0.0/0.0 all, step_control 35.5/31.0 all |
+| `logic_1k_t50` | 15 | 138.8 (137.3 to 140.1) | 116.3 (114.6 to 118.7) | 116.3 (115.3 to 127.4) | 0.838 | **1.001** | equal | holds | 1 by step 5, mixture none: evaluation 8.9/6.9 all, assembly 15.5/10.7 all, factor 35.1/35.0 all, solve 0.0/0.0 all, step_control 43.8/30.5 all |
+| `sampler_1k_t50` | 15 | 54.3 (53.9 to 54.8) | 42.4 (42.1 to 42.8) | 42.5 (42.1 to 43.1) | 0.782 | **1.001** | equal | holds | 1 by step 5, mixture none: evaluation 7.6/6.3 all, assembly 17.5/12.0 all, factor 3.9/4.1 all, solve 0.0/0.0 all, step_control 35.0/30.3 all |
+| `logic_1k_rc` | 15 | 207.6 (205.3 to 211.0) | 183.0 (180.9 to 188.1) | 182.1 (180.5 to 184.8) | 0.881 | **0.995** | equal | holds | 2 by step 50, mixture none: evaluation 48.1/28.2 all, assembly 21.7/16.0 all, factor 56.1/58.2 all, solve 0.0/0.0 all, step_control 52.1/43.6 all |
+| `mesh_600` | 15 | 103.1 (102.7 to 103.5) | 85.5 (85.0 to 86.1) | 86.8 (86.6 to 87.5) | 0.830 | **1.015** | equal | holds | 1 by step 6, mixture none: evaluation 5.9/4.0 all, assembly 35.8/19.0 all, factor 207.9/0.2 all, solve 0.4/0.3 all, step_control 74.6/63.5 all |
+KR6: every case holds; on average 1.0011, holds
+=== exit 0
+--- job 8: success
+=== command: bash ../vs-ngspice/runner.sh workers slow=3 digital_pll_use caravel_clocking_use && python3 -I ../vs-ngspice/workers.py slow=3 bypass=budget published=updated digital_pll_use caravel_clocking_use
+CPU(s):                                  4
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      2
+CPU(s) scaling MHz:                      131%
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                260 MiB (1 instance)
+INTEL(R) XEON(R) PLATINUM 8573C, two real cores; load 1.04; pins: none
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `digital_pll_use` | 3 | 4,059.4 (4,051.9 to 4,059.6) | 3,032.9 (3,024.0 to 3,347.5) | 3,038.9 (3,020.2 to 3,053.9) | 0.747 | **1.002** | equal | holds | 1 by step 6, mixture none: evaluation 571.2/405.3 all, assembly 254.6/174.9 all, factor 293.4/0.3 all, solve 0.3/0.3 all, step_control 230.7/151.4 all |
+| `caravel_clocking_use` | 3 | 5,805.6 (5,785.5 to 5,808.7) | 4,224.6 (4,211.8 to 4,236.7) | 4,235.0 (4,220.6 to 4,239.6) | 0.728 | **1.002** | equal | holds | 1 by step 6, mixture none: evaluation 598.8/417.1 all, assembly 274.0/177.7 all, factor 618.8/0.3 all, solve 0.3/0.3 all, step_control 269.3/174.4 all |
+KR6: every case holds; on average 1.0022, holds
+INTEL(R) XEON(R) PLATINUM 8573C, two real cores; load 1.63; pins: bypass=budget published=updated
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `digital_pll_use` | 3 | 3,137.7 (3,136.9 to 3,142.1) | 2,277.7 (2,273.3 to 2,298.2) | 2,273.6 (2,267.5 to 2,275.2) | 0.726 | **0.998** | equal | holds | 1 by step 15, mixture none: evaluation 161.1/130.4 all, assembly 253.8/178.1 all, factor 0.7/0.7 all, solve 0.3/0.3 all, step_control 317.4/264.9 all |
+| `caravel_clocking_use` | 3 | 4,380.8 (4,376.2 to 4,398.4) | 3,213.5 (3,211.4 to 3,214.0) | 3,223.6 (3,217.7 to 3,231.4) | 0.734 | **1.003** | equal | holds | 1 by step 9, mixture none: evaluation 331.7/200.0 all, assembly 281.3/194.2 all, factor 311.4/0.8 all, solve 0.3/0.3 all, step_control 382.7/299.4 all |
+KR6: every case holds; on average 1.0007, holds
+=== exit 0
+--- job 5: success
+=== command: bash ../vs-ngspice/runner.sh workers rounds=7 logic_10k tran_chain_10k ring_10k sram_10k digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V45 96-Core Processor, two real cores; load 1.23; pins: none
+| Case | Rounds | threads=1, ms | threads=2 | Tried | Two over one | Tried over the better | Bytes | KR6 | The last trial: one/all, us a sample |
+|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | 7 | 377.4 (373.7 to 383.9) | 251.2 (249.7 to 276.4) | 252.2 (249.5 to 252.9) | 0.666 | **1.004** | equal | holds | 1 by step 6, mixture none: evaluation 622.3/329.2 all, assembly 123.3/65.7 all, factor 181.2/0.2 all, solve 0.3/0.2 all, step_control 131.9/78.9 all |
+| `tran_chain_10k` | 7 | 465.0 (463.3 to 491.5) | 272.2 (271.0 to 275.0) | 273.2 (271.2 to 286.9) | 0.585 | **1.004** | equal | holds | 1 by step 5, mixture none: evaluation 584.6/301.5 all, assembly 57.1/36.2 all, factor 19.7/19.6 all, solve 0.0/0.0 all, step_control 174.5/109.7 all |
+| `ring_10k` | 7 | 229.1 (228.4 to 230.6) | 144.6 (143.6 to 147.8) | 146.0 (144.9 to 147.9) | 0.631 | **1.010** | equal | holds | 1 by step 5, mixture none: evaluation 596.0/329.4 all, assembly 71.0/41.2 all, factor 19.5/18.9 all, solve 0.0/0.0 all, step_control 123.8/77.7 all |
+| `sram_10k` | 7 | 346.1 (344.9 to 348.6) | 233.2 (225.7 to 246.8) | 230.2 (225.5 to 267.2) | 0.674 | **0.987** | equal | holds | 1 by step 9, mixture dropped: evaluation 747.7/334.8 all, assembly 91.9/51.2 all, factor 144.1/145.1 all, solve 0.0/0.0 all, step_control 184.4/358.7 all |
+| `digital_pll` | 7 | 433.4 (432.2 to 453.1) | 303.7 (300.3 to 336.5) | 306.4 (303.6 to 314.9) | 0.701 | **1.009** | equal | holds | 1 by step 6, mixture none: evaluation 274.5/192.8 all, assembly 152.3/81.1 all, factor 428.4/0.2 all, solve 0.3/0.2 all, step_control 112.5/72.3 all |
+| `caravel_clocking` | 7 | 450.1 (443.1 to 454.4) | 331.6 (319.1 to 363.6) | 327.5 (319.0 to 336.0) | 0.737 | **0.988** | equal | holds | 1 by step 6, mixture none: evaluation 289.1/195.8 all, assembly 146.9/75.1 all, factor 403.7/0.1 all, solve 0.3/0.2 all, step_control 114.9/74.0 all |
+KR6: every case holds; on average 1.0002, holds
+=== exit 0
