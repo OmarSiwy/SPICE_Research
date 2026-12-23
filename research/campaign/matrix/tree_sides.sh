@@ -1,5 +1,5 @@
 #!/bin/bash
-# On a runner: a-timed at <hash> first, then the present one once for each line of settings, back to back; the counts of each before.
+# On a runner: a-timed at <hash> first, then the present one once for each line of settings (whole_matrix=1 among them where it is wanted), back to back; the counts of each before.
 #   tree_sides.sh <hash> <pairs> <case>[@f|^f],... "<cores>" "<settings>" ["<settings>" ...]
 set -e
 here=$(cd "$(dirname "$0")" && pwd); export MATRIX_DATA=/home/claude/work/testbed-data TESTBED_DATA=/home/claude/work/testbed-data IDEA=a-timed

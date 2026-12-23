@@ -367,7 +367,7 @@ cA11-ITA	closed by its better forms: relaxation in signal-flow order over a wind
 r4-D3	only inside a large step of a multirate method (r3-S1, `steps` batch): no bound of its own	as on a processor
 lin-alignment	bound under 2.5% of the linear part: solves 1.02 to 1.05x, sweeps 43 to 57% of it	none: host memory
 lin-recycle	closed, measured: 0.93 and 1.07 of the cost at best, line 0.9	closed, counted: 0.82 and 0.96 of the applications at best, line 0.8
-mx-whole	taken, measured: 0.65 of the loop on ten decks of long steps, one thread	open, not counted: each thinned L U must be made on the host and sent, up to 509 a run at long steps against 12
+mx-whole	built, measured: 0.68 of the loop on ten decks of long steps on one core, 0.48 on two, the same bits on 1, 2 and 4 threads; an option in candidate A until its error on `digital_pll@30` is explained	open, not counted: each thinned L U must be made on the host and sent, up to 509 a run at long steps against 12
 mx-models	closed, measured: 1.4 to 8.0% of the wakings answered	closed, counted: the same few percent, for 340 bytes a model and transistor
 cA05-tradj	no cost: another analysis; its sweep is linear, one transposed solve a step	no cost: the backward sweep is linear, so all steps of a window can be solved at once there as the forward loop does
 r3-L3	no cost: one rank-one factor at each event of a backward sweep	no cost: the same factor, computed once an event
