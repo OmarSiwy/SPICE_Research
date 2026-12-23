@@ -218,7 +218,7 @@ Running: analyses-gaps (51, 53), whole-why, thin (exact factor on threads), roun
 ## 23 Dec, 08:12: PAUSED, usage limits close (the owner). All nine agents stopped by the lead; each resumes by SendMessage with its id
 Unfinished files are in the worktrees and on refs park/cc-base (analyses), park/cc-c-machine (branch carry), park/cc-factor (held-prices). Check first for committed conflict markers on `trial` (c6b0c20b had them; 7b9be0be says mended).
 In this order when work goes on:
-1. replay-on-default 29552666 (code gated at 609203e1): merge when run/replay-blocks2 (large cases with blocks: `build/remote.sh show replay-blocks2`) says the added error holds.
+1. DONE 08:28: replay-on-default merged; every large case holds (at most 2.5% of the limit). Check main's gate.
 2. rest-step 10cf3825 (line missed, same bytes, whole runs 0.98 to 1.06x): gate, then merge.
 3. analyses-noise 5af0215f (NO3): needs its timing against main (no run slower than 1.01).
 4. thin f3546a30, setup 23352015, held-prices 865a4a8a: gates green, NOT named by their agents: ask for the verdict before a merge.
