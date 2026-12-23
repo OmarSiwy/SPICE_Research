@@ -123,16 +123,19 @@ pub fn Numeric(comptime width: comptime_int) type {
                 fn eliminate(own: *Own, set: u32) void {
                     const laid = own.run.plan;
                     const from, const to = laid.marks[set..][0..2].*;
+                    // Locals: what a loop that writes doubles reads through a pointer, it reads anew each time.
                     const plane: [*]f64 = own.run.numeric.values.ptr;
+                    const values = own.run.values.ptr;
+                    const buffer = own.buffer;
                     var pass = own.pass;
                     var tape = laid.factor_tape.ptr + from.factor;
                     var stored = plane + from.value;
                     for (laid.groups[from.group..to.group]) |group| {
                         // The group's kind, and nothing of the values, decides the branch.
                         tape = if (group.lanes == 1)
-                            pass.eliminate(alone, group.shape, tape, own.run.values.ptr, plane, stored, own.buffer)
+                            pass.eliminate(alone, group.shape, tape, values, plane, stored, buffer)
                         else
-                            pass.eliminate(alike, group.shape, tape, own.run.values.ptr, plane, stored, own.buffer);
+                            pass.eliminate(alike, group.shape, tape, values, plane, stored, buffer);
                         stored += group.valueCount(width);
                     }
                     assert(tape == laid.factor_tape.ptr + to.factor);
@@ -187,11 +190,12 @@ pub fn Numeric(comptime width: comptime_int) type {
                     const laid = run.plan;
                     const from, const to = laid.marks[set..][0..2].*;
                     const unknowns = run.numeric.unknowns.ptr;
+                    const right_hand = run.right;
                     var reads: [*]const u32 = laid.forward_tape.ptr + from.forward;
                     var stored: [*]const f64 = run.numeric.values.ptr + from.value;
                     var own: [*]f64 = unknowns + from.position;
                     for (laid.groups[from.group..to.group]) |group| {
-                        if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, run.right, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, run.right, unknowns, own);
+                        if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, right_hand, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, right_hand, unknowns, own);
                         reads += (1 + group.shape.lower) * group.lanes;
                         stored += group.valueCount(width);
                         own += width;
@@ -216,9 +220,11 @@ pub fn Numeric(comptime width: comptime_int) type {
                         if (group.lanes == 1) kernel.backward(alone, group.shape, reads, stored, unknowns, own) else kernel.backward(alike, group.shape, reads, stored, unknowns, own);
                         reads += group.shape.upper * group.lanes;
                     }
+                    const x_of = run.x;
+                    const places_of = run.places;
                     const first, const past = laid.column_starts[set..][0..2].*;
                     for (laid.columns[first..past], laid.positions[first..past]) |column, position| {
-                        run.x[if (@TypeOf(places) == void) column else run.places[column]] = unknowns[position];
+                        x_of[if (@TypeOf(places) == void) column else places_of[column]] = unknowns[position];
                     }
                 }
             };
