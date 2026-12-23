@@ -17,7 +17,7 @@ const estimate = @import("estimate");
 const plan = @import("plan");
 
 /// The file of each registered item, in the brief's order. The host-ceiling
-/// gate, the ninth, has none: it is a rule of `plan.place`. Then the later ones.
+/// gate has none: it is a rule of `plan.place`.
 const files = .{
     solver.linear.nested_dissection,
     solver.integrate.step_machine,
@@ -27,6 +27,7 @@ const files = .{
     solver.nonlinear.bypass,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
+    solver.linear.held,
     solver.nonlinear.budget,
 };
 
@@ -41,7 +42,7 @@ test "each registered item's file declares the planner's tag and class, and ever
         try testing.expectEqual(item.class(), @field(plan.Class, @tagName(file.class)));
         try testing.expect(@TypeOf(file.requires) == core.requirements.Set);
         try seen.append(testing.allocator, @tagName(item));
-        if (item == .warped_envelope) try seen.append(testing.allocator, @tagName(plan.Item.host_ceiling_gate));
+        if (item == .held_factor) try seen.append(testing.allocator, @tagName(plan.Item.host_ceiling_gate));
     }
     const names = std.meta.fieldNames(plan.Item);
     try testing.expectEqual(names.len, seen.items.len);

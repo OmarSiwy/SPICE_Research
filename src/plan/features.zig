@@ -163,6 +163,11 @@ pub const Features = struct {
     /// Whether the symbolic step laid the thin factor's rows out in lanes
     /// (a pin, or counts that repay it, `run.admission.lanesPay`).
     rows_in_lanes: bool = false,
+    /// The lane plan's operations of one factor and solve, where there is one.
+    lane_operations: u64 = 0,
+    /// The entries both sweeps of a held factor read, once a trial made one
+    /// (`run.admission.heldEntries`); null where this matrix takes none.
+    held_entries: ?u64 = null,
     /// Whether the symbolic step took the nodes that ideal sources fix out
     /// of the matrix, or why not (`run.admission.fixedNodes`).
     fixed_nodes: FixedNodes = .none,

@@ -41,6 +41,7 @@
 //!     - `pub fn init(gpa: Allocator, system: *const System, lane_count: u32) Allocator.Error!Planes`
 //!     - `pub fn deinit(planes: *Planes, gpa: Allocator) void`
 //! - `pub const Form = enum`: whether an assembly writes the whole matrix or the reduced one.
+//! - `pub const Linearised`: a linearised batch, asked for the matrix without the devices' state (`mna/passive.zig`).
 //! - `pub const Companion = struct`: what a transient step adds to the Newton system.
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
@@ -78,6 +79,7 @@ const Contributions = contributed.Contributions;
 const none = contributed.none;
 const Reduced = @import("mna/reduced.zig").Reduced;
 const reducedOf = @import("mna/reduced.zig").of;
+const linearised = @import("mna/passive.zig").Linearised;
 
 /// The registry's name of this technique.
 pub const name = "charge_flux_mna";
@@ -216,6 +218,10 @@ pub const Planes = struct {
 /// reduced with every column, for a caller that moves the sources' rows
 /// after it (the continuation ladder).
 pub const Form = enum { whole, reduced, reduced_with_columns };
+
+/// A lane batch linearised at its iterates, as a solver asks it for the
+/// matrix that no device's state enters.
+pub const Linearised = linearised(System, Planes);
 
 /// What a transient step adds to the Newton system of its lanes. Views
 /// into the caller's planes, valid for one assembly.

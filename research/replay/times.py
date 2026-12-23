@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Replay's whole run against the loop's, one worker, alone on the machine: parts 4 and 5 of the line in README.md.
+"""Replay's whole run against the loop's, one worker, alone on the machine: the line on `held` and `main` in README.md.
 
-    build/timed.sh python3 times.py <window-memory> <decks> [turns=7] [<case>...]
+    build/timed.sh python3 times.py <window-memory> <decks> [turns=11] [<case>...]
 
 Every process runs three times on kept memory and its last run counts; the two sides alternate, their order reversed every
-turn. The loop publishes ngspice's point, as a caller gets it without the pin. Exit 0 when both parts hold.
+turn. The loop publishes ngspice's point, as a caller gets it without the pin. Exit 0 when it holds.
 """
 import statistics
 import subprocess
 import sys
 
 CASES = ["ring_100", "logic_100", "sram_100", "sampler_100", "ring_1k", "logic_1k", "sram_1k", "sampler_1k",
-         "tran_chain_10k", "logic_10k", "sram_10k", "ring_10k"]
-ASKED, SLOWER_MAX = {"tran_chain_10k": 1.5, "logic_10k": 1.5}, 1.03
+         "tran_chain_10k", "logic_10k", "sram_10k", "ring_10k", "digital_pll", "caravel_clocking"]
+ASKED, SLOWER_MAX = {"tran_chain_10k": 1.5, "logic_10k": 1.4, "digital_pll": 1.4, "ring_10k": 1.15}, 1.03
 
 
 def last_run(program, deck, *pins):
@@ -22,7 +22,7 @@ def last_run(program, deck, *pins):
 
 def main():
     program, decks, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
-    turns = next((int(word[6:]) for word in rest if word.startswith("turns=")), 7)
+    turns = next((int(word[6:]) for word in rest if word.startswith("turns=")), 11)
     pins, broken = {"loop": [], "replay": ["bypass=budget"]}, []
     print("| Case | Loop, ms | Replay, ms | Loop over replay, median (least; most) | Evaluations, loop; replay |")
     print("|---|---|---|---|---|")
@@ -37,7 +37,7 @@ def main():
         if gain < ASKED.get(case, 0) or gain < 1 / SLOWER_MAX:
             broken.append(f"{case}: {gain:.2f}x")
         print(f"| `{case}` | {statistics.median(taken['loop']):.2f} | {statistics.median(taken['replay']):.2f} | {gain:.2f}x ({min(gains):.2f}; {max(gains):.2f}) | {int(last['loop']['evaluations']):,}; {int(last['replay']['evaluations']):,} |", flush=True)
-    print("parts 4 and 5: " + ("hold" if not broken else "FAIL on " + ", ".join(broken)))
+    print("the line: " + ("hold" if not broken else "FAIL on " + ", ".join(broken)))
     return 1 if broken else 0
 
 

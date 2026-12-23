@@ -74,7 +74,7 @@ const Run = struct {
             .circuit = &run.circuit,
             .layout = run.layout,
             .system = &run.system,
-            .linear = .{ .sparse_lu = .{ .symbolic = &run.symbolic } },
+            .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &run.symbolic } } },
             .accuracy = .{},
             .pool = &run.pool,
             .width = .w4,

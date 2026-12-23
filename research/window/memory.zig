@@ -53,14 +53,8 @@ pub fn main(init: std.process.Init) !void {
 
     var circuit = try description.build(gpa, parsed);
     defer circuit.deinit();
-    const asked = parsed.analysis.tran;
-    const session: run.Session = .{
-        .circuit = &circuit,
-        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{.{ .end = asked.end, .print_step = asked.print_step, .step_max = asked.step_max }} },
-        .machine = &bottleneck.machine,
-        .overrides = overrides,
-    };
+    var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
+    session.overrides = overrides;
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
     var ledger: probe.Ledger = try .init(gpa, workers, bottleneck.ledgerRows(session));

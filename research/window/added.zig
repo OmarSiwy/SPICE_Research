@@ -37,8 +37,8 @@ pub fn main(init: std.process.Init) !void {
     if (parsed.analysis != .tran) return error.NotATransient;
     var circuit = try description.build(gpa, parsed);
     defer circuit.deinit();
-    const asked = parsed.analysis.tran;
-    const row: @typeInfo(@FieldType(run.Parameters, "tran")).pointer.child = .{ .end = asked.end, .print_step = asked.print_step, .step_max = asked.step_max };
+    const session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
+    const row = session.parameters.tran[0];
     var buffer: [1 << 12]u8 = undefined;
     var out = std.Io.File.stdout().writer(io, &buffer);
     var folder: ?[]const u8 = null;
