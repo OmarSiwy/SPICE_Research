@@ -217,8 +217,11 @@ const long_from = 256;
 /// Entries with lists that a chunk may hold: a place takes 12 bits of a sort key.
 const places_max = 1 << 12;
 
-/// A table while it is built, in scratch memory: its lists grow.
+/// A table while it is built. The lists that a word a term fills grow
+/// where they stay, from a guess at their length: what they were copied
+/// into cost as much as the sorting. The short ones grow in scratch.
 const Maker = struct {
+    memory: Allocator,
     gpa: Allocator,
     lists: Lists,
     to: std.ArrayList(u32) = .empty,
@@ -230,7 +233,7 @@ const Maker = struct {
     chunks: std.ArrayList(Chunk) = .empty,
 
     fn deinit(maker: *Maker) void {
-        inline for (.{ &maker.to, &maker.from, &maker.words, &maker.rows, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
+        inline for (.{ &maker.rows, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
     }
 
     /// Adds an entry without a list to the chunk's last stretch, or begins one.
@@ -282,7 +285,7 @@ const Maker = struct {
         const word = maker.words.items.len;
         const first_row = maker.rows.items.len;
         const row_count = 2 * @as(usize, shape[0]) + shape[1] + shape[2];
-        try maker.words.ensureUnusedCapacity(maker.gpa, row_count * Row.words(.scattered));
+        try maker.words.ensureUnusedCapacity(maker.memory, row_count * Row.words(.scattered));
         try maker.rows.ensureUnusedCapacity(maker.gpa, row_count);
         var row: [group]Term = undefined;
         for (0..products) |k| for ([2][]const u32{ lists.products.?.slots, lists.products.?.columns }) |names| {
@@ -293,8 +296,8 @@ const Maker = struct {
             for (&row, terms) |*name, own| name.* = if (k < own[list].len) own[list][k] else .{ .cell = @intCast(lists.zero) };
             maker.addRow(row);
         };
-        try maker.to.appendSlice(maker.gpa, &entries);
-        try maker.from.appendSlice(maker.gpa, &slots);
+        try maker.to.appendSlice(maker.memory, &entries);
+        try maker.from.appendSlice(maker.memory, &slots);
         const size: u32 = @intCast(maker.words.items.len - word);
         // Its eight destinations' loads and stores, and what its rows load.
         work.* += 24 + row_count + size;
@@ -336,7 +339,7 @@ const Maker = struct {
         const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == Run.mixed;
         if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = Run.mixed });
         maker.runs.items[maker.runs.items.len - 1].count += 1;
-        const words = try maker.words.addManyAsSlice(maker.gpa, size);
+        const words = try maker.words.addManyAsSlice(maker.memory, size);
         words[0..3].* = .{ products, @intCast(terms[0].len), @intCast(terms[1].len) };
         if (products > 0) for (0..products, lists.products.?.starts[slot]..) |k, at| {
             words[3 + 2 * k ..][0..2].* = .{ lists.products.?.slots[at], lists.products.?.columns[at] };
@@ -344,8 +347,8 @@ const Maker = struct {
         const first = 3 + 2 * @as(usize, products);
         @memcpy(words[first..][0..terms[0].len], @as([]const u32, @ptrCast(terms[0])));
         @memcpy(words[first + terms[0].len ..], @as([]const u32, @ptrCast(terms[1])));
-        try maker.to.append(maker.gpa, entry);
-        try maker.from.append(maker.gpa, slot);
+        try maker.to.append(maker.memory, entry);
+        try maker.from.append(maker.memory, slot);
         const longest = @max(terms[0].len, terms[1].len);
         return if (longest >= long_from) 4 * longest else 8 + 2 * (size - 3);
     }
@@ -358,8 +361,13 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
     assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
     assert(lists.first.slotCount() == lists.second.slotCount());
     const chunk_ends = try memory.alloc(u32, cuts.len);
-    var maker: Maker = .{ .gpa = gpa, .lists = lists };
+    var maker: Maker = .{ .memory = memory, .gpa = gpa, .lists = lists };
     defer maker.deinit();
+    const product_words = if (lists.products) |by_row| 2 * by_row.slots.len else 0;
+    // Every entry may have a list; a scattered row takes nine words for eight, and some are padded.
+    try maker.to.ensureTotalCapacityPrecise(memory, lists.from.len);
+    try maker.from.ensureTotalCapacityPrecise(memory, lists.from.len);
+    try maker.words.ensureTotalCapacityPrecise(memory, (product_words + lists.first.terms.len + lists.second.terms.len) / 4 * 5);
     const scratch = try gpa.alloc(u32, places_max);
     defer gpa.free(scratch);
     const keys = try gpa.alloc(u64, places_max);
@@ -397,9 +405,9 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
         chunk_end.* = @intCast(maker.chunks.items.len);
     }
     return .{
-        .to = try memory.dupe(u32, maker.to.items),
-        .from = try memory.dupe(u32, maker.from.items),
-        .words = try memory.dupe(u32, maker.words.items),
+        .to = maker.to.items,
+        .from = maker.from.items,
+        .words = maker.words.items,
         .rows = try memory.dupe(Row, maker.rows.items),
         .runs = try memory.dupe(Run, maker.runs.items),
         .bare = try memory.dupe(Stretch, maker.bare.items),
