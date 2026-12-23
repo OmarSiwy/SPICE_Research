@@ -547,10 +547,10 @@ missing, which would put build state into a pure function and print a plan
 that names a solver nobody chose. One edit each in `src/plan/plan.zig`
 (the tag) and `src/plan/place.zig` (the pin's class).
 
-**L2. Newton in delta form; the published point is the linearisation point.**
+**L2. Newton in delta form; a transient publishes the linearisation point, an operating point the one after the last update (SC8).**
 `J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
-test reads the step itself. A converged lane keeps the point its last
-accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
+test reads the step itself. In a transient a converged lane keeps the point its
+last accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
 returns before the swap; ESpice `converger.zig`). Alternative: ngspice's
 iterate form `J x_new = rhs`, which needs every device's companion current
 `g x' - f(x')` as a kernel of its own.
@@ -1325,10 +1325,12 @@ cost rule a tuner reads. The known gap `step_machine` is closed.
 
 **T11. B5 against the incumbent, measured.**
 On round 2's pulse trains at matched accuracy (the incumbent at reltol
-1e-7 as reference, log-log interpolation), B5 takes 1.58 to 1.73 times
-fewer steps at 1.11 to 1.36 times the iterations on the settling deck
-(period 2 ms) and 1.53 to 1.91 times fewer at 1.01 to 1.28 times on the
-ringing deck (200 us). The test asserts fewer steps and under twice the
+1e-7 as reference, log-log interpolation, both at reltol 1e-2 to 1e-5), B5
+takes 1.72 to 3.29 times fewer steps at 0.60 to 1.02 times the iterations on
+the settling deck (period 2 ms) and 1.43 to 1.91 times fewer at 1.01 to 1.27
+times on the ringing deck (200 us). Before SC8 it was 1.58 to 1.73 at 1.11 to
+1.36 on the settling deck: B5's error at 1e-2 and at 1e-3 was the operating
+point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewer steps and under twice the
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
@@ -1600,9 +1602,9 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now ee73946 (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, now 161c9cb (VK10), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 19 commits over it with the core's requests (VK6,
+home, `OpenFAT` before), 23 commits over it with the core's requests (VK6,
 VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
@@ -1613,6 +1615,13 @@ downloads of the published commit, GitHub's archive of it and an archive of
 a fresh clone, which agree; the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
 script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
+Since 161c9cb no VerA hash is pinned before the fork's whole `zig build test`
+has run. One step of it fails, on 0bc0092 too: the assembly probe finds no
+256-bit instruction in `meet_plain` and `fill_f64`. VerA asks for Zig 0.18 and
+is built with 0.17.1 here, whose compiler leaves both loops scalar on any
+processor. The first is a loop of VerA itself. The second is what a generated
+device does to set a memory-backed array at each evaluation; the four models
+built here (`bsim4va`, `diode`, `mos1`, `psp103`) and the kernels have none.
 
 **M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
@@ -2217,7 +2226,18 @@ fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
 from a value passes every earlier branch. That call was missing from the list
 of what a card fixes. The netlist says which ports are connected and nothing
 changes it during a run; VerA's own check of constant expressions already
-counted it so. With it both keep none. The MOS levels 1 to 9 keep 24: real,
+counted it so. With it both keep none. Neither has ever run in this core: both declare
+`setupInstance`, the mapping refuses that by name, and nothing measured here
+speaks of them. So the generated devices were compared: over 2,000 accepted
+steps at random voltages of every node, both types, the fifth port connected
+and open, the charges differ by at most 2.4e-12 (IMG, 10 sites) and 1.0e-13
+(CMG, 28) of the point's largest, the old running sum's rounding. What the
+mapping lacks for them: a chunk makes each instance anew from its columns, so
+what `setupInstance` clears is clear; there is no way out for what an
+evaluation writes into the instance (`mutable_eval`), a fatal status of the
+model, after which every row is silently zero. `src/vera` would evaluate once
+when a card is finished, and `src/device/vera_map.zig` refuse the card by
+name; the device interface stays. Not built. The MOS levels 1 to 9 keep 24: real,
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.
@@ -2323,6 +2343,10 @@ family) or when the ordering is pinned; `place` takes it when its counts
 are lower on the objective that binds, pairs on the host and depth where
 the factor is pinned to a card (reason `incumbent_counts_lower` otherwise).
 Alternative: METIS itself, a C dependency the brief does not admit.
+The order counted is the one the factor runs on: the trial makes the pivot
+sequence once, counts it, and builds on it where it pays
+(`admission.dissectionThatPays`, `Symbolic.initOn`). Before, it ordered the
+matched pattern for the count and ordered again for the factor.
 
 **K15. The factor cache: an exact factor keyed by epoch, block and each lane's step weight; the transient refactors a device-free block only when the key moves.**
 A block whose values depend on nothing but `G + alpha C` needs no factor
@@ -3466,6 +3490,37 @@ in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
 
+**SC8. An operating point and a sweep's point keep Newton's last update.** (Line written before the change was run.)
+Found by the accuracy report: the core was further from the truth than
+ngspice on `dc_sweep_1024` (0.93 mV to 0.37) and `ac_amp_100` (5e-6 of the
+magnitude to 1e-11). Both cores solve the same equations (solved fully they
+agree to 1e-9 V and 3e-11) under the same acceptance test, and both publish
+the point before the last update (L2). ngspice reaches it from a cold start,
+or along the slope of the last two points, and often lands far inside the
+test; the core starts near its answer, stops at the first iterate the test
+allows, and drops an update it has computed.
+*The line.* On every comparison case and on noise and sensitivity over the
+same operating points: no further from the truth than ngspice, worst and
+root mean square, but for the reference's own doubt. One case over it and
+this is not the fix.
+*What changes.* `newton.accept` takes the step on the lanes it converges when
+its caller asks; the operating point asks, the transient does not (it
+moves charges with the point, SC7). No iteration, factor or evaluation more.
+*Result: the line holds on all nine static cases* (`research/vs-ngspice/REPORT.md`
+section 11). `dc_sweep_1024`: worst 0.93 mV to 0.0087 (ngspice 0.37), root mean
+square 23 uV to 0.14 (ngspice 6.3), the same 2,144 iterations. `ac_amp_100`: 5.4e-6
+of the magnitude to 1.4e-11 (ngspice 1.5e-11). AC, noise and sensitivities
+linearise again at the point published, so they are right with it: on a BSIM4
+chain within 1e-9 of those on the solved point (`tests/ngspice_static.zig`),
+where the dropped update left 2.5e-9, 7.3e-9 and 2.1e-9, and its sweep 0.75 mV
+off to ngspice's 0.11.
+*What else it moved.* The step machine's comparison (T11). A deck that settles
+carries its start's error, so a transient's figures below 1e-3 V taken before
+this may hold some of it.
+*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
+`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
+converge on. ngspice has no case beside them here, and no error was measured.
+
 **SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
 time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
@@ -3979,3 +4034,61 @@ bench's figures of the campaign did so, hence their better ratio);
 eliminating sources inside the ordering (a pivot of 1 on the branch row does
 the same arithmetic, but the long rows are still scattered into the factor);
 a matrix per analysis (two symbolic steps and two factors to save one pull).
+
+## The held factor (candidate A's linear part)
+
+**HF1. One factor steers many solves; the assembled matrix is what is solved.**
+A transient's exact factor every iteration was half of `logic_10k`'s run. The
+member `held_factor` (`linear/held/`) keeps a sparse factor of another matrix
+for a length of step and solves each Newton system by GCR on the assembled
+Jacobian: the product reads the plane where the assembly left it, reduced or
+whole. Vectors, matrix and factor lie in the factor's elimination order, so a
+sweep permutes nothing. The split of the system (AS1) moved above the union of
+members, so every member but N2 sees the remaining matrix alone.
+`factor` is called every iteration and the member decides what to make: the
+caller's loop stays one loop, the member always has the plane that `solve`
+needs, and a lane of a window owns its own factors as it owns its planes.
+*Alternative:* the matrix given to `solve`, and `factor` called only when the
+member asks. It saves an empty call and makes every caller know when a factor
+is stale.
+
+**HF2. The held matrix has no device's state in it, and is no device's matrix.**
+`technique/mna/passive.zig`: linear elements as they are; the devices'
+capacitances at the iterate it is asked at, a pair's mean; each conductance
+the mean of its output over its batch's instances, of a pair the smaller
+direction, so that a transconductance leaves nothing and a channel its output
+conductance. That is a matrix of branches, which has a thinned `L D L'`
+whatever is left out. Candidate A builds the same from BSIM4's terminals; this
+reads staged outputs, so any model has it. An unknown that is no node (a
+branch current, a device's internal unknown) has no branch, and a circuit
+that keeps one in its matrix has no held factor: refused by name when pinned.
+*O-BA:* it is never part of a system. Every round assembles every device's
+own cells; this is read ten times a run and only factored.
+*O-NV:* both factors are made in a working row of their own.
+
+**HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
+f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
+every host, no fused multiply-add. A solve whose update reaches past three
+tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
+solved by the exact factor, whose pivot test stands.
+
+**HF4. What a lane learns, it learns from its own counts.**
+Leaning within 2.1 of a length until 40 extra directions are spent; a factor
+of a solve's own matrix after 25; that one kept until a solve costs more than
+its mean, and dropped when the held factor has done as well at the length. A
+batch goes on while one lane iterates, so a lane that has ended is neither
+factored nor solved (`Values.running`): otherwise its next step would know how
+long its neighbours took. The campaign's rule that picks a whole factor ahead
+of the first sweep is not here: after one renewal the length has one anyway.
+
+**HF5. Held or exact is decided by counts and by prices that belong to no host.**
+Candidate A times both and may choose differently from run to run. Here the
+symbolic step makes one held factor at zero bias and 1 ps and counts it; six
+directions of it against an exact factor of the matrix, at constant prices
+(`plan/holding.zig`), choose the solver, and in the run a length whose
+directions come out dearer is exact from its third solve on. The same circuit
+gets the same solver and the same bits on every machine. A pin of the member
+holds whatever it costs; a pin of sparse LU never holds. A session with a
+transient that may be held does not keep its matrix whole for N2.
+*Alternative:* this host's prices from its machine file: better choices near
+the border, and answers that differ between hosts by the solver's class.

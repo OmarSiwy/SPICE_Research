@@ -1,0 +1,188 @@
+run own-1 for combined 9562708 at 01:00:46 | completed failure
+--- job data: success
+--- job 2: failure
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/testbed
+digital_pll 3.8 s {'steps': 305, 'rejected': 0, 'iterations': 901, 'at_breakpoint': 120, 'limited': 79}
+{"case": "digital_pll", "fine": false, "end": null, "solver": "KLU", "wall_s": 6.93, "Total elapsed time": 4.293, "Netlist loading time": 0.0369042, "Subckt and Param expansion time": 0.0537491, "Netl
+{"case": "digital_pll", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.66, "Total elapsed time": 19.36, "Netlist loading time": 0.0366321, "Subckt and Param expansion time": 0.0540864, "Netl
+caravel_clocking 3.7 s {'steps': 289, 'rejected': 0, 'iterations': 725, 'at_breakpoint': 112, 'limited': 35}
+{"case": "caravel_clocking", "fine": false, "end": null, "solver": "KLU", "wall_s": 7.88, "Total elapsed time": 3.792, "Netlist loading time": 0.0396511, "Subckt and Param expansion time": 0.0594574, 
+{"case": "caravel_clocking", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.65, "Total elapsed time": 17.83, "Netlist loading time": 0.0398821, "Subckt and Param expansion time": 0.059204, "
+fatal: couldn't find remote ref 82c330f
+fatal: not a valid object name: 82c330f
+tar: This does not look like a tar archive
+tar: Exiting with failure status due to previous errors
+find: ‘/tmp/before/tree/research/testbed/ideas’: No such file or directory
+make: *** /tmp/before/tree/research/testbed: No such file or directory.  Stop.
+=== exit 1
+--- job 3: failure
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k --factor auto --threads 1,2,4 --stock --before /tmp/before/testbed
+digital_pll 3.9 s {'steps': 305, 'rejected': 0, 'iterations': 901, 'at_breakpoint': 120, 'limited': 79}
+{"case": "digital_pll", "fine": false, "end": null, "solver": "KLU", "wall_s": 6.87, "Total elapsed time": 4.212, "Netlist loading time": 0.0367198, "Subckt and Param expansion time": 0.0538844, "Netl
+{"case": "digital_pll", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.36, "Total elapsed time": 19.076, "Netlist loading time": 0.0368987, "Subckt and Param expansion time": 0.0535505, "Net
+caravel_clocking 3.7 s {'steps': 289, 'rejected': 0, 'iterations': 725, 'at_breakpoint': 112, 'limited': 35}
+{"case": "caravel_clocking", "fine": false, "end": null, "solver": "KLU", "wall_s": 7.78, "Total elapsed time": 3.76, "Netlist loading time": 0.0396098, "Subckt and Param expansion time": 0.0597522, "
+{"case": "caravel_clocking", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.44, "Total elapsed time": 17.537, "Netlist loading time": 0.0395065, "Subckt and Param expansion time": 0.0605839,
+fatal: couldn't find remote ref 82c330f
+fatal: not a valid object name: 82c330f
+tar: This does not look like a tar archive
+tar: Exiting with failure status due to previous errors
+find: ‘/tmp/before/tree/research/testbed/ideas’: No such file or directory
+make: *** /tmp/before/tree/research/testbed: No such file or directory.  Stop.
+=== exit 1
+--- job 1: failure
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/testbed
+digital_pll 3.9 s {'steps': 305, 'rejected': 0, 'iterations': 901, 'at_breakpoint': 120, 'limited': 79}
+{"case": "digital_pll", "fine": false, "end": null, "solver": "KLU", "wall_s": 6.84, "Total elapsed time": 4.207, "Netlist loading time": 0.0367271, "Subckt and Param expansion time": 0.0552644, "Netl
+{"case": "digital_pll", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.36, "Total elapsed time": 19.06, "Netlist loading time": 0.037173, "Subckt and Param expansion time": 0.0541278, "Netli
+caravel_clocking 3.7 s {'steps': 289, 'rejected': 0, 'iterations': 725, 'at_breakpoint': 112, 'limited': 35}
+{"case": "caravel_clocking", "fine": false, "end": null, "solver": "KLU", "wall_s": 7.81, "Total elapsed time": 3.808, "Netlist loading time": 0.0393002, "Subckt and Param expansion time": 0.0599889, 
+{"case": "caravel_clocking", "fine": true, "end": null, "solver": "KLU", "wall_s": 22.31, "Total elapsed time": 17.532, "Netlist loading time": 0.0397791, "Subckt and Param expansion time": 0.0609093,
+fatal: couldn't find remote ref 82c330f
+fatal: not a valid object name: 82c330f
+tar: This does not look like a tar archive
+tar: Exiting with failure status due to previous errors
+find: ‘/tmp/before/tree/research/testbed/ideas’: No such file or directory
+make: *** /tmp/before/tree/research/testbed: No such file or directory.  Stop.
+=== exit 1
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts && python3 ../campaign/combined/combined.py --rows A-program,A-program-held,A-program-exact,A-program-4 --cases logic_1k,tran_post_2k,opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,mesh_100,pulse_train,logic_10k,sram_10k,ring_10k,tran_chain_10k,digital_pll,caravel_clocking
+logic_1k: 1046 transistors, 523 unknowns; ngspice with KLU at least 1101, 69, 34 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     416        5     1180     1180  1234280        0     1180     1180 |  1.000 |    305.0     61.7     54.5     76.8 |    3.6    1.1    0.6 | 
+  A-program                   416        5     1170     1170   351349        0      937     2198 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 10
+  A-program-held              416        5     1180     1180   351513        0       12     7463 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             416        5     1155     1155   351342        0     1155     1155 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 25
+  A-program-4                 416        5     1159     1159   351349        0     1022     1798 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 21
+tran_post_2k: 2000 transistors, 10990 unknowns; ngspice with KLU at least 849, 53, 27 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     231        0      476      476   952000        0      476      476 |  1.000 |    489.2    105.1     92.4     60.6 |    1.7    0.5    0.3 | 
+  A-program                   231        0      448      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+  A-program-held              231        0      476      476     4047        0       10     1764 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             231        0      448      448     4047        0      448      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+  A-program-4                 231        0      448      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+opamp_loop: 7 transistors, 5 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      847      847     5929        0      847      847 |  1.000 |      1.5      1.5      1.5     29.3 |    3.4    0.2    0.1 | 
+  A-program                   419        0      604      604     3016        0      603      604 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 243
+  A-program-held              419        0      848      848     3016        0        6     1902 |  0.008 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      602      602     3016        0      602      602 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 245
+  A-program-4                 419        0      604      604     3016        0      603      604 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 243
+opamp_open: 7 transistors, 4 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      853      853     5971        0      853      853 |  1.000 |      1.5      1.5      1.5     29.5 |    3.6    0.2    0.1 | 
+  A-program                   419        0      656      656     2673        0      655      656 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 197
+  A-program-held              419        0      852      852     2673        0        6     2273 |  0.099 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      654      654     2673        0      654      654 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 199
+  A-program-4                 419        0      656      656     2673        0      655      656 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 197
+chain_analog: 16 transistors, 8 unknowns; ngspice with KLU at least 13, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      911      911    14576        0      911      911 |  0.718 |      3.3      2.0      2.0     31.5 |    4.0    0.4    0.2 | 
+  A-program                   419        0      857      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+  A-program-held              419        0      913      913     6357        0        7     5007 |  0.003 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      857      857     6353        0      857      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+  A-program-4                 419        0      857      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+sleeper: 16 transistors, 8 unknowns; ngspice with KLU at least 16, 1, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     543        0     1150     1150    18400        0     1150     1150 |  1.000 |      4.1      2.6      2.6     39.8 |    4.0    0.4    0.2 | 
+  A-program                   543        0      724      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+  A-program-held              543        0     1150     1150    10106        0        6     2515 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             543        0      724      724    10106        0      724      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+  A-program-4                 543        0      724      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+latch: 12 transistors, 4 unknowns; ngspice with KLU at least 9, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     413        0      828      828     9936        0      828      828 |  1.000 |      2.6      1.7      1.7     28.6 |    3.3    0.3    0.2 | 
+  A-program                   413        0      677      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 151
+  A-program-held              413        0      828      828     5128        0        6     1852 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             413        0      677      677     5128        0      677      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 151
+  A-program-4                 413        0      677      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 151
+crossing: 6 transistors, 9 unknowns; ngspice with KLU at least 6, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     511        0     1043     1043     6258        0     1043     1043 |  1.000 |      2.0      2.0      2.0     36.1 |    2.7    0.2    0.1 | 
+  A-program                   511        0      998      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+  A-program-held              511        0     1043     1043     5196        0       10     4349 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             511        0      998      998     5196        0      998      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+  A-program-4                 511        0      998      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+snap: 12 transistors, 6 unknowns; ngspice with KLU at least 4, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     172        0      406      406     4872        0      406      406 |  1.000 |      1.3      0.8      0.8     14.0 |    3.3    0.3    0.2 | 
+  A-program                   172        0      376      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+  A-program-held              172        0      406      406     3500        0        8     1537 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             172        0      376      376     3500        0      376      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+  A-program-4                 172        0      376      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+crowd: 840 transistors, 421 unknowns; ngspice with KLU at least 689, 43, 22 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     343        0      920      920   772800        0      920      920 |  1.000 |    172.1     19.1     14.9     35.4 |    4.0    2.3    1.4 | 
+  A-program                   343        0      874      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-held              343        0      920      920   106647        0       10     3985 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             343        0      874      874   106648        0      874      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-4                 343        0      874      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+logic_100: 98 transistors, 49 unknowns; ngspice with KLU at least 97, 6, 3 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        1     1110     1110   108780        0     1110     1110 |  1.000 |     25.4      5.1      5.1     39.1 |    3.8    1.2    0.6 | 
+  A-program                   419        1     1078     1078    64957        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+  A-program-held              419        1     1109     1109    64977        0       15     6491 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        1     1078     1078    64957        0     1078     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+  A-program-4                 419        1     1078     1078    64957        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+mesh_100: 128 transistors, 414 unknowns; ngspice with KLU at least 30, 2, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     119        0      267      267    34176        0      267      267 |  1.000 |     28.6     17.6     17.6     24.6 |    1.1    0.1    0.1 | 
+  A-program                   119        0      268      268    21875        0        9     1351 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              119        0      268      268    21875        0        9     1351 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             119        0      238      238    21875        0      238      238 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 29
+  A-program-4                 119        0      267      267    21875        0        9     1349 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+pulse_train: 2 transistors, 2 unknowns; ngspice with KLU at least 3, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     463       65     1576     1576     3152        0     1576     1576 |  0.507 |      2.0      2.0      2.0     54.4 |    1.4    0.1    0.0 | 
+  A-program                   463       65     1496     1496     2888        0     1450     1584 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 80
+  A-program-held              463       65     1576     1576     2888        0       11     4242 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             463       65     1491     1491     2888        0     1491     1491 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 85
+  A-program-4                 463       65     1495     1495     2888        0     1472     1541 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 81
+logic_10k: 10444 transistors, 5222 unknowns; ngspice with KLU 7207, 4658, 4573 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     101        0      286      286  2986984        0      286      286 |  0.513 |   2019.4    696.0    676.3    651.5 |    3.6    6.7    6.8 | 
+  A-program                   101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             101        0      275      275   351984        0      275      275 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | certified 11
+  A-program-4                 101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+sram_10k: 10216 transistors, 3444 unknowns; ngspice with KLU at least 3107, 194, 97 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     141        3      341      341  3483656        0      341      341 |  0.256 |    807.0    119.7     96.9     70.7 |    3.9    1.6    1.0 | 
+  A-program                   141        3      341      341  1428009        0       13     1273 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              141        3      341      341  1428009        0       10     1287 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             141        3      295      295  1428035        0      295      295 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-4                 141        3      339      339  1428009        0       13     1273 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 2
+ring_10k: 10044 transistors, 5022 unknowns; ngspice with KLU at least 2401, 150, 75 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     113        0      268      268  2691792        0      268      268 |  1.000 |    607.5     66.5     48.6     28.8 |    4.0    2.3    1.5 | 
+  A-program                   113        0      255      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+  A-program-held              113        0      268      268   799335        0        6     1391 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             113        0      255      255   799335        0      255      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+  A-program-4                 113        0      255      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+tran_chain_10k: 10000 transistors, 5000 unknowns; ngspice with KLU at least 5254, 328, 164 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     231        0      589      589  5890000        0      589      589 |  1.000 |   1311.1    130.6     91.5     48.6 |    4.0    2.5    1.8 | 
+  A-program                   231        0      565      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+  A-program-held              231        0      589      589    12463        0       10     2768 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             231        0      565      565    12463        0      565      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+  A-program-4                 231        0      565      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+digital_pll: 4343 transistors, 4091 unknowns; ngspice with KLU 3259, 1931, 1886 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     164        0      487      487  2115041        0      487      487 |  0.592 |   1125.2    353.9    338.0    317.6 |    2.9    5.5    5.6 | 
+  A-program                   164        0      486      486   733309        0       10     4231 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              164        0      486      486   733309        0       10     4231 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             164        0      483      483   733305        0      483      483 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+  A-program-4                 164        0      483      483   733293        0      202     2577 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 1
+caravel_clocking: 4624 transistors, 5138 unknowns; ngspice with KLU 2897, 1574, 1530 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     164        0      452      452  2090048        0      452      452 |  1.000 |   1060.0    325.1    309.1    285.2 |    2.7    4.8    4.9 | 
+  A-program                   164        0      453      453   574675        0        9     3192 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              164        0      453      453   574675        0        9     3192 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             164        0      449      449   574674        0      449      449 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+  A-program-4                 164        0      449      449   574674        0      446      468 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+class, by the worst case
+  A-program              no worse: 0.100 of the limit on opamp_open
+  A-program-held         no worse: 0.099 of the limit on opamp_open
+  A-program-exact        no worse: 0.100 of the limit on opamp_open
+  A-program-4            no worse: 0.100 of the limit on opamp_open
+=== exit 0

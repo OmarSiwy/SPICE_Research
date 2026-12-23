@@ -191,7 +191,8 @@ test "B5 follows an RC's closed form within 5 reltol, its audit finite, in fewer
 test "B5 against the incumbent at matched accuracy on round 2's pulse trains" {
     // Oracle: a reference run of the incumbent at reltol 1e-7; each integrator's error
     // is its largest difference in v(out) from the reference at the times both landed
-    // on (the pulse's edges). Over reltol 1e-2 to 1e-4, interpolated in log-log at four
+    // on (the pulse's edges). Over reltol 1e-2 to 1e-5 (to 1e-4 the curves of the 2 ms
+    // deck do not meet: B5's worst error is under the trapezoid's least), interpolated in log-log at four
     // errors both reach (round 2's matched-accuracy method): round 2 measured 2.0 to
     // 2.6 times fewer steps for TR-BDF2 where the circuit settles between edges
     // (period 2 ms) and 1.5 to 1.75 where the LC rings through them (200 us), at 0.8
@@ -205,7 +206,7 @@ test "B5 against the incumbent at matched accuracy on round 2's pulse trains" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const out = 4;
-    const tolerances = [_]f64{ 1e-2, 1e-3, 1e-4 };
+    const tolerances = [_]f64{ 1e-2, 1e-3, 1e-4, 1e-5 };
     for ([_]f64{ 2e-3, 200e-6 }) |period| {
         var circuit = try pulseTrain(gpa, period);
         defer circuit.deinit();

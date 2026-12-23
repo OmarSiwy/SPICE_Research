@@ -167,7 +167,7 @@ pub fn run(
         outcome.converged[row.index()] = batch.state.verdicts[lane] == .converged;
         outcome.iterations[row.index()] = @intCast(@min(record.total(), std.math.maxInt(u16)));
         outcome.continuation[row.index()] = record;
-        if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
+        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = batch.numeric.totals();
         assert(outcome.converged[row.index()] == (record.converged_on != null));
     }
     batch.deinit(gpa);

@@ -114,7 +114,7 @@ pub fn Conversion(comptime T: type) type {
             conversion.roots.fill();
             plane_math.mean(conversion.linearized.conductance(), samples, conversion.mean[0]);
             plane_math.mean(conversion.linearized.capacitance(), samples, conversion.mean[1]);
-            conversion.order = try .init(gpa, context.linear.sparse_lu.symbolic, conversion.mean[0], 0, 1, context.accuracy, context.pool);
+            conversion.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, conversion.mean[0], 0, 1, context.accuracy, context.pool);
             errdefer conversion.order.deinit(gpa);
             conversion.factor = try .init(gpa, samples);
             errdefer conversion.factor.deinit(gpa);
