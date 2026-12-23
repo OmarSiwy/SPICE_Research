@@ -108,10 +108,8 @@ fn alone(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, s: 
     var solver: direct.Solver = try .init(gpa, s.n, s.starts, s.rows, null, knobsOf(way));
     defer solver.deinit();
     try solver.factor(s.values(0), .{});
-    const lu = solver.sparse() orelse {
-        std.debug.print("{s} {s}: engine {s}\n", .{ name, way, @tagName(solver.engine) });
-        return;
-    };
+    const tri = solver.engine == .tri;
+    const lu = if (tri) undefined else solver.sparse().?;
     const x = try arena.alloc(f64, s.n);
     const count = s.count();
     var factors: [rounds_max]u64 = undefined;
@@ -126,12 +124,15 @@ fn alone(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, s: 
         for (0..count) |k| {
             const t0 = now();
             // The kernel alone: no compare with the last values, no copy of them.
-            lu.refactor(s.starts, s.values(k), solver.params.refactor_growth_limit) catch {
+            if (tri) solver.engine.tri.factor(s.values(k), direct.pivot_tol) catch return error.TridiagonalPivot else lu.refactor(s.starts, s.values(k), solver.params.refactor_growth_limit) catch {
                 refused += 1;
                 try lu.factor(gpa, s.starts, s.rows, s.values(k), direct.pivot_tol);
             };
             const t1 = now();
-            lu.solve(s.right(k), x);
+            if (tri) {
+                @memcpy(x, s.right(k));
+                solver.engine.tri.solve(x);
+            } else lu.solve(s.right(k), x);
             const t2 = now();
             factoring += t1 - t0;
             solving += t2 - t1;
@@ -139,6 +140,10 @@ fn alone(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, s: 
         }
         factors[done] = factoring / count;
         solves[done] = solving / count;
+    }
+    if (tri) {
+        std.debug.print("{s} {s}-tridiagonal 1 setup {d} first {d} refactor {d} solve {d} residual {e:.1}\n", .{ name, way, median(&setup), median(&first), median(factors[0..done]), median(solves[0..done]), worst });
+        return;
     }
     var pairs: u64 = 0;
     for (lu.ui.items) |i| pairs += lu.lp[i + 1] - lu.lp[i];

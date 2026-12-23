@@ -449,12 +449,12 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     assert(lengthOf(rhs) % lanes == 0);
     const n = lengthOf(rhs) / lanes;
     const lanesOf = struct {
-        fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
+        inline fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
             switch (orientation) {
                 .direct => if (bySupernodes(structure))
-                    replay.solveSupernodes(F, structure, planes, right_hand_sides, count, lane_count, first)
+                    @call(.always_inline, replay.solveSupernodes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first })
                 else
-                    replay.solveLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
+                    @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
                 .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
             }
         }
@@ -476,8 +476,13 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
                 const count = batch.lane_count;
                 if (!holdsPlaneLane(batch.epoch_of_lane[first..][0..F.width])) return;
                 // A rounding-class form only on a real batch's direct solve (`solveApplied`).
+                // A copy's slices stay in registers, and a circuit alone needs no lane arithmetic: 0.7 of the time.
+                const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
                 switch (shared_context.applied) {
-                    .replay => lanesOf(F, shared_context.structure, batch, shared_context.rhs, shared_context.structure.n, count, first),
+                    .replay => if (F.width == 1 and count == 1)
+                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, 1, 0)
+                    else
+                        lanesOf(F, shared_context.structure, planes, shared_context.rhs, shared_context.structure.n, count, first),
                     .inverted_blocks => |inverse| if (comptime Batch == Numeric and orientation == .direct)
                         solve_forms.solveBlocks(F, .per_lane, inverse.schedule, shared_context.structure, batch, inverse, shared_context.rhs, count, first)
                     else
