@@ -327,7 +327,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Its time: only counts so far.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-whole.cpp`.
 
-**2026-12-22, core.** `renew=25` is built; `whole=1`, the choice ahead of the first sweep, is not: after one renewal a length of step has such a factor anyway. No testbed case needed one by default, so its time is still unmeasured.
+**2026-12-22, core.** `renew=25` is built; `whole=1`, the choice ahead of the first sweep, is not: after one renewal a length of step has such a factor anyway. No testbed case needed one by default, so its time in the core is unmeasured; in candidate A choosing ahead takes 0.65 of the time on ten stretched layouts, which is the reason to build it here.
 
 ### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
 
