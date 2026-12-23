@@ -1,7 +1,7 @@
 const std = @import("std");
 const core = @import("core");
 const symbolic = @import("symbolic");
-const U = core.handles.UnknownId;
+const U = core.UnknownId;
 /// Chain of `stages` inverters: vdd 0, in 1, o_k 2+k, branches of the two sources last.
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
