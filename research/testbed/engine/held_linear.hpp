@@ -266,9 +266,6 @@ struct HeldLinear {
     // than the device-free one keeps the latter. All of it is decided from counts, at a meeting.
     bool whole = false;
     int renew = 25;
-    // Such a factor was made at another state: where a device conducted then and is off now, it takes a node for firmly held and
-    // its correction for small. So the stop looks at the residual over the row's own diagonal as well: 0 never, 1 there, 2 always.
-    int by_row = 0;
     struct Whole { double a = 0, spent = 0; int solves = 0; bool tired = true; Sliced sliced; };
     std::vector<Whole> wholes;
     struct Seen { double a, mean = 0; int solves = 0; bool never = false; };      // a length: the mean of its solves on a device-free factor, and whether that is the cheaper
@@ -522,7 +519,6 @@ struct HeldLinear {
             mine(t, [&](int unit) {
                 float most_ = 1, worst_ = 0;
                 int wild = 0;
-                const bool rows_too = by_row > 1 || (by_row && whole_on >= 0);
                 rows_of(unit, [&](int lo, int hi) {
                     float reached = most_, high = worst_;
                     int odd = 0;
@@ -538,11 +534,6 @@ struct HeldLinear {
                     const float* now = z_;
 #pragma omp simd reduction(max : high) reduction(+ : odd)
                     for (int i = lo; i < hi; i++) { const float d = std::fabs(now[i]) * of[i]; high = std::max(high, d); odd += !(d < 1e30f); }
-                    if (rows_too) {
-                        const float* left = rf.data();
-#pragma omp simd reduction(max : high)
-                        for (int i = lo; i < hi; i++) high = std::max(high, std::fabs(left[i]));
-                    }
                     most_ = reached; worst_ = high; wild += odd;
                 });
                 sums[unit].v[1] = most_; sums[unit].v[2] = wild ? 1e300 : worst_;

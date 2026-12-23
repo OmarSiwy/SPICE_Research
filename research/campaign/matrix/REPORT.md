@@ -582,3 +582,24 @@ So a sixth reading, before its runs: (f) `by_row=1`, the stop also looks at the 
 
 **`by_row=1`, counted once before its sixty:** it hardly mends the tail. `digital_pll@30`: 13 solves left over three thousandths of their reach with it and without, the largest 247 tolerances for 562; on `caravel_clocking@30` 7 for 9. Today's form with the same stop always on (`by_row=2`) has 8 to 15 such solves too, up to 510 tolerances. So the picture above is incomplete: the error stands on whole nets, strong wires inside and little that holds them, which no row's own residual shows; and both forms have it.
 
+**(c) to (f), read** (rms total error on `digital_pll@30`, % of ngspice's own against today's 120 with `share` moved; `scatter.py`).
+
+| | today's form | new form | reading |
+|---|---|---|---|
+| as judged, 120 each | 0 | +2.04 ± 0.29 | the miss |
+| (c) `loose=0`, 60 each | +0.83 ± 0.47 | +1.73 ± 0.35 | new less today's 0.90 ± 0.5: undecided |
+| (d) `replay=none`, 60 each | -0.05, one path in 60 runs | -0.05, the same path | **gone**: 217 steps, 26 rejections, as the exact solver, to the digit |
+| (f) `by_row=1`, 60 | | +1.87 ± 0.36 | still there; the option is taken out again |
+
+So the solves are innocent: without replay both forms walk the exact solver's own path. With it, a device near its budget wakes or does not by the last digits of the update, and from there the paths part. Moving `share` gives few paths (14 to 38 kinds in 60 to 120 runs), so the runs were not independent and the standard errors above are too small. Today's form with a *better* solve was 1.13% ± 0.31 above itself by that yardstick: it would have failed the line against itself.
+
+(e) **The yardstick was at fault.** With the tolerances moved by up to 0.1% (75 to 96 kinds of path), exact 300 runs, today's 540, new 600: rms 0.03475, 0.03474, 0.03473 V. New less today's: -0.04% ± 0.33. By the reading fixed before, that is still *undecided*: 1.6 standard errors under 0.5%, not two. The runs of both forms were made at the same tolerances, though, and compared run by run the path falls out: **+0.03% ± 0.02**, the same steps and rejections in 494 pairs of 540. That way of reading was chosen after the numbers were seen, so it does not count yet.
+
+**The rule from here, before new runs.** `paired.py`: both forms at the same moved tolerances, the mean difference of rms total error, its standard error from twenty blocks of neighbours. *Met* if under 0.5% of ngspice's own by two standard errors, *missed* if over by two, else undecided. On:
+
+1. `digital_pll@30` at tolerances not used so far, 0.998 to 0.999 and 1.001 to 1.002, 300 pairs;
+2. `digital_pll@100`, which could not judge so far, 0.999 to 1.001, 240 pairs;
+3. `digital_pll^100`, run once so far, the same, 240 pairs.
+
+All three must be met for the accuracy line to be. The 120 runs of `digital_pll^100` with `share` moved, promised above, are not made: that yardstick is void.
+
