@@ -298,6 +298,8 @@ With evaluations free, the other four are still about 300. Assembly, test and st
 
 Next, committed before its run: smaller values, 0.02, 0.05 and 0.1 V without the freed ground, and 0.05 with it. The twelve circuits are spent and count as seen from now on. A value stands if it keeps the line (steps, rejections, 1% of iterations, 0.2 of the limit) on all 37 circuits; the one with the fewest evaluations is taken and run **once** on twelve new circuits (`unseen2.py`: supplies of 0.6 to 1.2 V, three kinds of rings, wires). Fails there, and the budget stays as it was.
 
+**The choice, 00:50 (`logs/wr-budget3.txt`): `low=0.02`, without the freed ground.** On 37 circuits no step moves; at most 0.161 of the limit (`opamp_open`), 0.152 on `u_ring_0v7`. 0.05 V reaches 0.36 there, 0.1 V 0.81: both fall by the line. Now once on the twelve new circuits.
+
 ## Wire ladders condensed exactly (r5s-S7) in candidate A: the line (22 Dec, 22:20, before its first run)
 
 A chain of nodes with two resistors each and capacitance to ground only is solved once a length of step (its response to its two ends) and once a step (its history); an iteration sees the ends alone. Every inner voltage is still made in every iteration and put to Newton's test, so the grid and the iterations must be the same. Chosen by structure before the run: used where at least a tenth of the unknowns are such nodes (`ladders=auto`).
