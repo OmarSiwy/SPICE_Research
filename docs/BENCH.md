@@ -2541,19 +2541,19 @@ and `caravel_clocking@30` run beside the judged ones, for information: long step
 worker, nine pairs, the program's own choice on both sides (`prices.py judge`; `logs/judge-*.txt`). At home, alone on the
 machine, 13 of 66 circuits move; the other 53 have the same counts and the same bits. Before over now:
 
-| Held anew | whole run, home | factor and solve, home | whole run, @@CPUS@@ |
+| Held anew | whole run, home | factor and solve, home | whole run, EPYC 9V74, 9V45 |
 |---|---|---|---|
 | `mesh_100` | 1.46 | 2.11 | 1.44, 1.44 |
 | `logic_1k` | 1.03 | 1.19 | 1.03, 1.02 |
 | `logic_1k_t50` | 1.03 | 1.24 | 1.04, 1.03 |
-| *unseen:* `u_wired_mesh` | 1.89 | 3.03 | @@u_wired_mesh@@ |
-| `v_wired_mesh` | 1.70 | 2.67 | @@v_wired_mesh@@ |
-| `u_logic_2k` | 1.26 | 2.32 | @@u_logic_2k@@ |
-| `v_logic_1v2` | 1.05 | 1.30 | @@v_logic_1v2@@ |
-| `v_logic_0v8` | 1.03 | 1.30 | @@v_logic_0v8@@ |
-| `u_logic_1v0` | 1.01 | 1.10 | @@u_logic_1v0@@ |
+| *unseen:* `u_wired_mesh` | 1.89 | 3.03 | -, 1.72 |
+| `v_wired_mesh` | 1.70 | 2.67 | -, 1.64 |
+| `u_logic_2k` | 1.26 | 2.32 | -, 1.21 |
+| `v_logic_1v2` | 1.05 | 1.30 | -, 1.05 |
+| `v_logic_0v8` | 1.03 | 1.30 | -, 1.04 |
+| `u_logic_1v0` | 1.01 | 1.10 | -, 0.99 |
 
-Geometric means of the whole runs: seen 1.16, unseen 1.28. No case is slower. The two unseen layouts were held before and are now, to the bit.
+Geometric means of the whole runs: at home seen 1.16, unseen 1.28; on the EPYCs 1.15 and 1.24. The slowest is `u_logic_1v0`, 0.994 (0.989 to 0.996) on the 9V45. The two unseen layouts were held before and are now, to the bit.
 *Long steps, for information:* `digital_pll@10` 1.39 and `@30` 1.30, `caravel_clocking@10` 1.71 and `@30` 1.54 (1.34 to 1.58 on two EPYC 9V74), since
 their lengths no longer turn exact; iterations 650 for 648, equal on `caravel_clocking`. `digital_pll@30` takes other
 steps, as it does for any change (below).
@@ -2575,18 +2575,15 @@ undecided, and said so. The held factor is pinned, so that no length turns exact
 question; the same 120 pairs with the program's own choice say what it does today.
 On a miss renewal goes off for long steps until its cause is known.
 
-**Met: with renewal the error is smaller** (480 runs in all, every one complete, `logs/renewal-*.jsonl`; ngspice's own
-rms error there 0.03444 V, the exact solver's in the research program 0.03493; the reference still moved by 0.53%):
+**Read by a rule that has fallen since.** The matrix batch found that `share` moves only last digits, so that such runs stay among a few
+paths of replay and `scatter.py` calls a form worse than itself (its REPORT.md, "Judged again by pairs"). Its 2.0% was that. So are these
+numbers of mine, which would have passed: held pinned, 120 runs each, -1.46% (standard error 0.09%) with renewal; the program's own
+choice 0.00% (`logs/renewal-*-ae1eeb1e.jsonl`). They say nothing about error. What they count stands: the old prices solved 1,090 of
+1,156 systems exactly there and took 3.0 s, the pinned held factor 2.2 s with renewal and 4.2 without (16,231 directions a run for 37,734).
 
-| `digital_pll@30`, 120 runs each | mean rms error, V | with renewal, of ngspice's own | directions a run | fallbacks | run, ms |
-|---|---|---|---|---|---|
-| held pinned, `renew=0` | 0.03431 (sd 0.00031) | | 37,734 | 700 | 4,202 |
-| held pinned, `renew=25` | 0.03380 (sd 0.00009) | **-1.46%**, standard error 0.09% | 16,231 | 162 | 2,214 |
-| the program's choice, `renew=0` | 0.03382 | | 1,008 | 8 | 3,005 |
-| the program's choice, `renew=25` | 0.03382 | 0.00%, standard error 0.02% | 1,060 | 8 | 3,006 |
+**By pairs, at moved tolerances** (written before the run): every tolerance times 0.998 to 0.999 and 1.001 to 1.002, 160 of them, at each
+the core's exact solver, the held factor with `renew=25` and with `renew=0`; `paired.py`, its rule: *met* where the mean difference in rms error
+is under 0.5% of ngspice's own by two standard errors. Held with renewal against exact is what the new prices change on such a deck; against
+`renew=0`, what renewal does.
 
-The worst error does not move either (-0.07%, standard error 0.07%). So the research program's
-2.0% is not in the core's form, and renewal stays on. Times are of runners of unlike processors, both sides in each job.
-Two things seen beside it. Today's choice solves 1,090 of 1,156 systems exactly there, and a held factor by the same rules
-takes 0.74 of its time. And 162 of 1,154 solves of the pinned held factor still end in the exact one: what they cost
-before that is lost, and `shelf.settle` does not count it.
+@@PAIRS@@
