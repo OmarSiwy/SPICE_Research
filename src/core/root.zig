@@ -18,6 +18,7 @@
 //!   `measure_no_at`, `query`, `sss`
 
 const std = @import("std");
+pub const stage = @import("stage.zig");
 const handles = @import("handles.zig");
 const tables = @import("tables.zig");
 const levers = @import("levers.zig");

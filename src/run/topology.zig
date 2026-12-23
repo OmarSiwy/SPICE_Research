@@ -127,6 +127,8 @@ pub const Topology = struct {
             if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
         }
         if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.counts else null)) return;
+        const tick = core.stage.now();
+        defer _ = core.stage.add(5, tick);
         const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
         topology.held = .{ .structure = structure orelse return };
     }
@@ -136,21 +138,27 @@ pub const Topology = struct {
     }
 
     fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
+        var tick = core.stage.now();
         var layout: assembly.Layout = try .init(gpa, session.circuit);
+        tick = core.stage.add(0, tick);
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
         var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries) });
+        tick = core.stage.add(1, tick);
         errdefer system.deinit();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = factoredOf(&system);
         var sparse: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
+        tick = core.stage.add(2, tick);
         errdefer sparse.deinit(gpa);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
         var dissected = try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
+        tick = core.stage.add(3, tick);
         errdefer if (dissected) |*made| made.deinit(gpa);
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
+        tick = core.stage.add(4, tick);
         errdefer if (lanes) |*made| made.deinit(gpa);
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };

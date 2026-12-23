@@ -18,6 +18,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
+const core = @import("core");
 const crews = @import("crew.zig");
 const Crew = crews.Crew;
 const Worker = crews.Worker;
@@ -155,6 +156,8 @@ const Scratch = struct {
 /// `crew.size` workers of `pool`, each a unit of the tree, and not laid out yet.
 /// Caller owns the result and must `deinit` it with `gpa`. Errors: `OutOfMemory`.
 pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f64, pool: *exec.Pool, crew: *Crew) Allocator.Error!?Sweeps {
+    const first = core.stage.now();
+    defer _ = core.stage.add(12, first);
     const n = structure.n;
     assert(values.len == structure.slot_count);
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -171,7 +174,9 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
     @memset(pieces, .{});
     defer for (pieces) |*piece| piece.deinit(gpa);
     var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .queue = &queue, .shares = &shares, .inverse = inverse, .crew = crew };
+    const tick = core.stage.now();
     if (crew.size == 1) making.work(0, 0) else pool.run(crew.size, &making, Making.work);
+    _ = core.stage.add(11, tick);
     crew.end(&making.last);
     var entries: usize = 0;
     var products: u64 = 0;

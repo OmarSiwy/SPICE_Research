@@ -64,14 +64,19 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             const conductance = memory[0..slots];
             const capacitance = memory[slots..][0..slots];
             const means = memory[2 * slots ..];
+            var tick = core.stage.now();
             const filling: Filling = .{ .of = self, .lane = lane, .means = means, .conductance = conductance, .capacitance = capacitance };
             for (self.circuit.batches, 0..) |batch, index| if (batch.instance_count > 0) {
                 pool.run(@intCast(self.layout.staged[index].outputs.len), &Filling.Batch{ .filling = &filling, .index = index }, Filling.mean);
             };
+            tick = core.stage.add(7, tick);
             for (conductance, 0..) |*value, slot| value.* = self.planes.conductance_step[laneIndex(slot, lane, lanes)];
             @memset(capacitance, 0);
             for (system.capacitance_slots, 0..) |slot, inner| capacitance[slot] = self.planes.capacitance_step[laneIndex(inner, lane, lanes)];
+            tick = core.stage.add(8, tick);
             pool.run(@intCast(@divCeil(system.jacobian.slots.len, segments_a_chunk)), &filling, Filling.pull);
+            tick = core.stage.add(9, tick);
+            defer _ = core.stage.add(10, tick);
             const entry_of: ?[]const u32 = if (system.reduced) |*reduced| reduced.split.entry_of else null;
             try branches(gpa, pattern, system.voltage, conductance, capacitance, weight, entry_of, out);
         }

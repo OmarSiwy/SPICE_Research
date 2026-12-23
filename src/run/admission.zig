@@ -305,6 +305,8 @@ pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?
 /// beside it. The structure is cut into parts by that factor. Null where the matrix has none. Records the
 /// evaluation as query `site.query`'s. Scratch from `gpa`, freed before it returns.
 pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
+    const tick = core.stage.now();
+    defer _ = core.stage.add(6, tick);
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
     var planes: Technique.Planes = try .init(gpa, system, 1);

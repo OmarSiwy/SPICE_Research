@@ -120,6 +120,7 @@ pub const Numeric = struct {
 
     /// Frees everything the batch's solves allocated, with the same `gpa`.
     pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
+        core.stage.report();
         for (numeric.lanes) |*lane| lane.deinit(gpa);
         gpa.free(numeric.lanes);
         gpa.free(numeric.singular);
@@ -218,12 +219,16 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
         numeric.singular[index] = false;
         const made = lane.shelf.count();
         lane.crew.begin(pool, if (lanes == 1) crewSize(symbolic, pool) else 1);
+        const begun = core.stage.now();
+        defer _ = core.stage.add(14, begun);
         products += try lane.shelf.choose(gpa, symbolic.structure, symbolic.options, symbolic.price, values, index, weight, .{ .pool = pool, .crew = &lane.crew });
         lane.totals.held_factors += lane.shelf.count().held - made.held;
         lane.totals.own_factors += lane.shelf.count().own - made.own;
         if (lane.shelf.using != .exact) {
             // Laid out here, so that a solve's time is the solve's.
+            const tick = core.stage.now();
             _ = try lane.shelf.sweeps().layoutFor(gpa, symbolic.structure, pool, lane.crew.size);
+            _ = core.stage.add(13, tick);
             continue;
         }
         products += try refactor(symbolic, numeric, index, gpa, pool, width);
