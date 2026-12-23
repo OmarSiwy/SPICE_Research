@@ -262,7 +262,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. Limit 6 to 10 ns, gather 1.4 to 2.5, carry 2 to 3 (in core, runners). Built as passes over a chunk, not as one loop a block. One loop a block was timed here: 0.4 to 5% slower. Leave it. [report](../../../research/campaign/machine/REPORT.md)
 
-### cm-tied A shape for transistors whose bulk is their source: OPEN
+### cm-tied A shape for transistors whose bulk is their source: TAKEN (small; the kernel builder's)
+
+**2026-12-22, campaign, both paths.** Timed at last: 89.9 ns a transistor becomes 83.8 with bulk tied to source, 70.8 with Vds in the usual sense too; all eleven outputs it keeps have the same bits. 62 to 100% of the transistors of the cases are tied. With blocks chosen as they come, evaluation falls by 11 to 14% on chains and wired chains, 8 to 10% on logic and SRAM: at its line of 10%, not far over it. It also stages 11 outputs in place of 19, which assembly gains by and this does not count. With skipping (ce-budget) the share of evaluation falls, and this with it. [times](../../../research/campaign/last/logs/tied.txt).
 
 - **What it is.** 62 to 100% of the transistors in our decks have vbs = 0. With vb = vs put in, 7% of the kernel's operations go; with Vds of the usual sign as well, 25% and 11 outputs instead of 19.
 - **Reasoning.** Counted only. Awake transistors have Vds in the usual sense 61 to 88% of the time, and a block of eight tied and forward occurs in 24 to 50% of awake blocks. So the bound is about 14% of evaluation with lists sorted by sign, some 5% without.

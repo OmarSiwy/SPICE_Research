@@ -32,7 +32,7 @@ State: 2026-12-22. Reasoning per idea: [precision and toolchain](verdicts/09a-pr
 - Call `b.dependOnDirectoryContents` for each globbed directory, or a new file is silently ignored. The call is not recursive.
 - Each globbed file is its own module and imports the core by name.
 - There is no `b.args`; files go through `b.graph.io`; `std.lang` replaced `std.builtin` types ([r3 toolchain](sources/r3/toolchain/REPORT.md#3-registry-on-the-017-build-system-registry-buildzig-67-lines)).
-- Absolute paths in shared options and environments in run steps defeat the cache ([ES-BUILD](verdicts/09b-host-levers-in-these-notes.md#es-build-build-speed-fixes-open), unchecked here).
+- Absolute paths in shared options and environments in run steps defeat the cache ([ES-BUILD](verdicts/09b-host-levers-in-these-notes.md#es-build-build-speed-fixes-discarded-nothing-to-fix-where-it-was-looked-for), unchecked here).
 
 ### Which numbers may be narrow
 

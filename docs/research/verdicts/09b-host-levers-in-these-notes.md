@@ -234,9 +234,9 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 **Evidence.** [espice 19: The variables](../sources/espice/19-environment.md#the-variables), [espice 19: Read with no doc](../sources/espice/19-environment.md#read-with-no-doc)
 
-### ES-BUILD Build-speed fixes: OPEN
+### ES-BUILD Build-speed fixes: DISCARDED (nothing to fix where it was looked for)
 
-**2026-12-22, campaign, both paths.** Changes no run time on either path. Handed to nobody yet: it is an hour of the machine's owner, `zig build test` twice unchanged and once from a second worktree.
+**2026-12-22, campaign, both paths.** Checked on a runner, as its verdict asked. Unchanged, twice: 2 s. What another folder repeats is the programs with a path in them and their tests, 76 steps of 175; worth an hour only while many worktrees build side by side. [run](../../../research/campaign/last/logs/rebuild.txt).
 
 **What it is.** Keep absolute paths out of shared build options, and environments out of run steps, or nothing caches.
 

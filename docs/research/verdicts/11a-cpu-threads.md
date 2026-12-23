@@ -99,6 +99,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R6 Partitioned region: one fan-in, one fan-out: OPEN
 
+**2026-12-22, campaign, both paths.** Repriced. With cheap devices the serial rest binds sooner: 16 workers leave about 5% of today's time of `tran_post_2k` in the shared parts and 15% on one core. For wires its cut is what r5-S13 does to the sweep of a large layout, brought to thin circuits and joined with the loop's own parts, so candidate A's 16-core run should time both on one thin circuit. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Cut the thin circuit into 16 parts, eliminate interiors in parallel, solve the separators on one worker. Nested dissection with 16 leaves plus R1's loop: evaluation, assembly and interior elimination in one phase, a 16-row root, back substitution in the next.
 - **Reasoning.** Over R1 it showed 1.50x and 1.99x (Intel), 1.47x and 1.92x (EPYC) on `tran_post_200` and `_2k`, past its line of 1.15, but in the emulator whose check failed. PLAN then closed splitting thin factors, on S2's result (4.6x at 16 against a line of 5).
 

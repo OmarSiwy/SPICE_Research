@@ -92,7 +92,9 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same tables. Best number: symbolic 1.15x (core); the research argued 1.25 to 1.4x. [DECISIONS A3](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: `src/core/pattern.zig`.
 
-### D-A3s Sort each column's few contributions in place of the second counting pass: OPEN
+### D-A3s Sort each column's few contributions in place of the second counting pass: TAKEN (in a form that sorts no duplicate)
+
+**2026-12-22, campaign, both paths.** Its aim was right and its form was not. Seven of eight contributions hit an entry that another has hit, and the builder wants each one's slot, not an order; so nothing that is a duplicate needs sorting. `core.pattern.locate` gives the same pattern and slots in a third of the time or less, 1,000 to 100,000 transistors, numbered along the chain or at random. The symbolic step of `tran_chain_10k` falls from 21 to 10 ms. **Beside it:** the 1,230 ms that ordering 100,000 transistors took were a fault and not a price: the independent-sets order rewrote the supply's list of neighbours once a stage. Now 7 ms, the same order. [line](../../../research/campaign/last/KILL.md), [parts before](../../../research/campaign/last/logs/parts.txt), [after](../../../research/campaign/last/logs/parts-after.txt), [old against new](../../../research/campaign/last/logs/against.txt).
 
 - **What it is.** Insertion sort by row, with a fallback for a supply's column of 10,000 entries.
 - **Reasoning.** Most columns hold a handful of contributions, so an insertion sort per column could replace a full counting pass; a supply column with 10,000 entries needs the old way. Noted as the alternative, never tried.
