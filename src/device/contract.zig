@@ -19,7 +19,7 @@
 //! - `pub fn declares(comptime D: type, comptime declaration: Declaration) bool`
 //! - `pub const Sign = enum(i8)`, `pub fn QStamp(comptime Unknown: type) type`
 //! - `pub const SiteClass = enum(u8)`, `pub const Constant = struct`
-//! - `pub fn NoiseGenerator(comptime Unknown: type) type`
+//! - `pub fn NoiseGenerator(comptime Unknown: type) type`, `pub const NoiseKind = enum(u8)`
 //! - `pub fn mask(comptime Unknown: type, comptime tags: anytype) Mask`
 //! - `pub fn unknownCount(comptime D: type) comptime_int`, `pub fn allUnknowns(comptime D: type) Mask`
 //! - `pub fn rowCount(comptime D: type) comptime_int`, `pub fn rowAt(comptime D: type, comptime position: usize) comptime_int`
@@ -32,7 +32,7 @@
 //! - `pub fn Sites(comptime D: type, comptime S: type) type`, `pub inline fn sites(...)`
 //! - `pub fn EvalQ(comptime D: type, comptime S: type) type`, `pub inline fn evalQ(...)`
 //! - `pub fn Residual(comptime D: type, comptime F: type) type`, `pub inline fn residual(...)`
-//! - `pub inline fn noise(...)`: the density of every noise generator.
+//! - `pub inline fn noise(...)`, `pub inline fn noiseExponents(...)`: the density of every noise generator, and its exponent.
 //! - `pub const Plane = enum(u8)`, `pub const Output = struct`, `pub const Mode = enum`
 //! - `pub fn outputCount(comptime D: type, comptime mode: Mode) comptime_int`
 //! - `pub fn outputs(comptime D: type, comptime mode: Mode) [outputCount(D, mode)]Output`
@@ -67,6 +67,7 @@ pub const Declaration = enum {
     class_inputs,
     noise_generators,
     noise,
+    noise_exponents,
     ddx_reads,
     State,
     accept,
@@ -134,6 +135,9 @@ pub const Plane = enum(u8) {
 /// is the unknown differentiated by, and zero for `f` and `q`.
 pub const Output = struct { plane: Plane, row: u8, column: u8 };
 
+/// How a noise generator's density goes with frequency.
+pub const NoiseKind = enum(u8) { white, flicker };
+
 /// Whether device `D` makes the optional `declaration`.
 pub fn declares(comptime D: type, comptime declaration: Declaration) bool {
     return @hasDecl(D, @tagName(declaration));
@@ -149,9 +153,11 @@ pub fn QStamp(comptime Unknown: type) type {
 /// One entry of `noise_generators`: a noise source injected into row
 /// `row` and, when `return_row` is set, drawn from that row. Its one-sided
 /// density is the matching element of `noise`, in the square of the row's
-/// unit per hertz.
+/// unit per hertz: at every frequency for a white generator, at 1 Hz for a
+/// flicker one, whose density at `f` is that over `f` to its exponent
+/// (`noise_exponents`; one without the declaration).
 pub fn NoiseGenerator(comptime Unknown: type) type {
-    return struct { name: []const u8, row: Unknown, return_row: ?Unknown = null };
+    return struct { name: []const u8, row: Unknown, return_row: ?Unknown = null, kind: NoiseKind = .white };
 }
 
 /// The mask with the bit of every tag in `tags` set: `mask(Unknown, .{ .d, .s })`.
@@ -355,6 +361,21 @@ pub inline fn noise(
     instance: Lanes(D.Instance, F.V),
 ) [generatorCount(D)]F.V {
     return D.noise(Family(F, ddxReads(D)), x, model, instance);
+}
+
+/// The exponent of every noise generator of `D`, in `noise_generators` order:
+/// zero for a white one; for a flicker one what `noise_exponents` gives, or one.
+pub inline fn noiseExponents(
+    comptime D: type,
+    comptime F: type,
+    model: D.Model,
+    instance: Lanes(D.Instance, F.V),
+) [generatorCount(D)]F.V {
+    var exponents: [generatorCount(D)]F.V = if (comptime declares(D, .noise_exponents)) D.noise_exponents(F, model, instance) else @splat(F.splat(1));
+    if (comptime declares(D, .noise_generators)) inline for (&exponents, D.noise_generators) |*exponent, generator| {
+        if (generator.kind == .white) exponent.* = F.splat(0);
+    };
+    return exponents;
 }
 
 /// How many outputs one evaluation of `D` in `mode` stages.

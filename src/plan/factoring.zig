@@ -87,10 +87,16 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
 }
 
 /// The problem as the prices of a plan under `ordering` read it: the
-/// dissected factor's counts under nested dissection when they are known.
+/// dissected factor's counts under nested dissection when they are known,
+/// the lane plan's under independent sets.
 pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features {
     return switch (ordering) {
-        .minimum_degree, .independent_sets => features.*,
+        .minimum_degree => features.*,
+        .independent_sets => in_lanes: {
+            var priced = features.*;
+            priced.factor_in_lanes = features.lane_operations > 0;
+            break :in_lanes priced;
+        },
         .nested_dissection => if (features.dissected) |factor| features.withFactor(factor) else features.*,
     };
 }

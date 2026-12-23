@@ -5,10 +5,11 @@
 //! Device sources are the contract's declarations (`noise_generators`, and
 //! `noise` evaluated at the point): the five models declare thermal noise
 //! (RT, LRS's series resistance), shot noise (EM1's two junctions) and the
-//! channel's thermal noise (SQL); a production model the white generators
-//! its library maps (thermal and shot, docs/DECISIONS.md M10), through the
-//! library's `noise` entry; the contract's `noise` takes no
-//! frequency, so no model can declare flicker noise. Linear resistors add
+//! channel's thermal noise (SQL); a production model the generators its
+//! library maps (thermal, shot and flicker, docs/DECISIONS.md M10 and NO2),
+//! through the library's `noise` entry. A flicker source's density is the one
+//! at 1 Hz, with its exponent beside it; the caller says whether it carries
+//! them (`device.Carried`). Linear resistors add
 //! their thermal noise, `4 k T G`, at `temperature_kelvin`. A density is in
 //! the square of its row's unit per hertz: A^2/Hz on a node row, V^2/Hz on a
 //! branch row (LRS's series voltage).
@@ -20,11 +21,11 @@
 //! Contents:
 //! - `pub const temperature_kelvin`: the temperature of the linear resistors' noise.
 //! - `pub const Sources = struct`: every source of a circuit.
-//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32) Allocator.Error!Sources`
+//!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources`
 //!     - `pub fn deinit(sources: *Sources, gpa: Allocator) void`
 //!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64) void`
-//! - `pub fn count(circuit: *const Circuit) u32`: how many sources a circuit has.
-//! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32) Allocator.Error![]const u8`: a source's name.
+//! - `pub fn count(circuit: *const Circuit, carried: device.Carried) u32`: how many sources a circuit has.
+//! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8`: a source's name.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -51,36 +52,50 @@ pub const Sources = struct {
     row: []u32,
     /// The unknown it leaves through, `ground` for ground.
     return_row: []u32,
-    /// `density[source * point_count + point]`, one-sided.
+    /// `density[source * point_count + point]`, one-sided; a flicker source's at 1 Hz.
     density: []f64,
+    /// As `density`: a flicker source's falls as the frequency to this; zero for a white one.
+    exponent: []f64,
+    /// Whether each source is a flicker one.
+    flickers: []bool,
+    carried: device.Carried,
     /// The row index that stands for ground: the unknown count.
     ground: u32,
 
-    /// Lays out the sources of `circuit` for `point_count` operating
+    /// Lays out the sources of `circuit` that are `carried` for `point_count` operating
     /// points; densities come with `evaluate`. Caller owns the result and
     /// must `deinit` it with `gpa`.
     /// Asserts that `point_count >= 1`.
-    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32) Allocator.Error!Sources {
+    pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources {
         assert(point_count >= 1);
-        const total = count(circuit);
+        const total = count(circuit, carried);
         const rows = try gpa.alloc(u32, 2 * @as(usize, total));
         errdefer gpa.free(rows);
-        const density = try gpa.alloc(f64, @as(usize, total) * point_count);
+        const flickers = try gpa.alloc(bool, total);
+        errdefer gpa.free(flickers);
+        const planes = try gpa.alloc(f64, 2 * @as(usize, total) * point_count);
+        @memset(flickers, false);
+        @memset(planes, 0);
         var sources: Sources = .{
             .count = total,
             .point_count = point_count,
             .row = rows[0..total],
             .return_row = rows[total..],
-            .density = density,
+            .density = planes[0 .. planes.len / 2],
+            .exponent = planes[planes.len / 2 ..],
+            .flickers = flickers,
+            .carried = carried,
             .ground = circuit.unknown_count,
         };
         var next: u32 = 0;
         for (circuit.batches, layout.offsets) |batch, offsets| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.generators[0..record.generator_count]) |generator| {
+                if (!carried.holds(generator.kind)) continue;
                 for (0..batch.instance_count) |instance| {
                     const entry = offsets.first_unknown + @as(usize, generator.row) * offsets.instance_count + instance;
                     sources.row[next] = layout.entries[entry];
+                    sources.flickers[next] = generator.kind == .flicker;
                     sources.return_row[next] = if (generator.return_row == device.abi.no_row)
                         sources.ground
                     else
@@ -102,7 +117,8 @@ pub const Sources = struct {
     /// Frees what `init` allocated, with the same `gpa`.
     pub fn deinit(sources: *Sources, gpa: Allocator) void {
         gpa.free(sources.row.ptr[0 .. 2 * @as(usize, sources.count)]);
-        gpa.free(sources.density);
+        gpa.free(sources.density.ptr[0 .. 2 * sources.density.len]);
+        gpa.free(sources.flickers);
         sources.* = undefined;
     }
 
@@ -119,7 +135,7 @@ pub const Sources = struct {
         var next: usize = 0;
         for (circuit.batches, layout.offsets) |batch, offsets| {
             const kind = device.kindOf(batch);
-            const generators = device.layoutOf(kind).generator_count;
+            const generators = carriedOf(device.layoutOf(kind), sources.carried);
             if (generators == 0) continue;
             if (device.handWrittenOf(kind)) |hand| switch (hand) {
                 inline else => |model| sources.handWritten(model, batch, offsets, layout, x, next),
@@ -152,10 +168,21 @@ pub const Sources = struct {
                 @field(fields, field_name) = batch.field(field)[instance];
             }
             const densities = contract.noise(D, Lanes(f64, 1), at, model, fields);
-            for (densities, 0..) |density, generator| {
-                sources.density[laneIndex(first + generator * batch.instance_count + instance, point, points)] = density;
-            }
+            const exponents = contract.noiseExponents(D, Lanes(f64, 1), model, fields);
+            sources.keep(device.layoutOf(@fromBackingInt(@backingInt(kind))), batch, first, instance, point, &densities, &exponents);
         };
+    }
+
+    /// Files one instance's densities and exponents at one point, those carried.
+    fn keep(sources: *Sources, record: *const device.abi.Layout, batch: core.circuit.Batch, first: usize, instance: usize, point: usize, densities: []const f64, exponents: []const f64) void {
+        var held: usize = 0;
+        for (record.generators[0..record.generator_count], densities, exponents) |generator, density, exponent| {
+            if (!sources.carried.holds(generator.kind)) continue;
+            const at = laneIndex(first + held * batch.instance_count + instance, point, sources.point_count);
+            sources.density[at] = density;
+            sources.exponent[at] = exponent;
+            held += 1;
+        }
     }
 
     /// The densities of production model `kind`'s batch through its
@@ -167,13 +194,13 @@ pub const Sources = struct {
         const n: usize = record.unknown_count;
         const inputs = n + record.field_count + record.state_count;
         assert(inputs <= columns_max);
-        assert(record.generator_count <= columns_max);
+        assert(2 * @as(usize, record.generator_count) <= columns_max);
         var values: [columns_max]f64 = undefined;
         var densities: [columns_max]f64 = undefined;
         var in: [columns_max][*]const f64 = undefined;
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
-        for (0..record.generator_count) |generator| out[generator] = densities[generator..].ptr;
+        for (0..2 * @as(usize, record.generator_count)) |column| out[column] = densities[column..].ptr;
         @memcpy(values[n + record.field_count ..][0..record.state_count], record.state_defaults[0..record.state_count]);
         for (0..batch.instance_count) |instance| for (0..points) |point| {
             for (values[0..n], 0..) |*value, unknown| {
@@ -181,22 +208,20 @@ pub const Sources = struct {
             }
             for (values[n..][0..record.field_count], 0..) |*value, field| value.* = batch.field(@intCast(field))[instance];
             device.entriesOf(kind).noise(&.{ .inputs = &in, .outputs = &out, .card = batch.card.ptr, .first = 0, .end = 1 });
-            for (densities[0..record.generator_count], 0..) |density, generator| {
-                sources.density[laneIndex(first + generator * batch.instance_count + instance, point, points)] = density;
-            }
+            sources.keep(record, batch, first, instance, point, densities[0..record.generator_count], densities[record.generator_count..][0..record.generator_count]);
         };
     }
 };
 
-/// The most input columns, and the most generators, of one production
+/// The most input columns, and twice the most generators, of one production
 /// model's library call here.
 const columns_max = 1024;
 
-/// How many noise sources `circuit` has: every generator of every device
-/// instance, then one per linear resistor.
-pub fn count(circuit: *const Circuit) u32 {
+/// How many noise sources `circuit` has: every `carried` generator of every
+/// device instance, then one per linear resistor.
+pub fn count(circuit: *const Circuit, carried: device.Carried) u32 {
     var total: u32 = @intCast(circuit.resistors.siemens.len);
-    for (circuit.batches) |batch| total += device.layoutOf(device.kindOf(batch)).generator_count * batch.instance_count;
+    for (circuit.batches) |batch| total += carriedOf(device.layoutOf(device.kindOf(batch)), carried) * batch.instance_count;
     return total;
 }
 
@@ -204,16 +229,21 @@ pub fn count(circuit: *const Circuit) u32 {
 /// `<model>.<batch>.<instance>.<generator>` for a device's,
 /// `r<index>.thermal` for a linear resistor's. Allocates it from `arena`.
 /// Asserts that the source exists.
-pub fn name(arena: Allocator, circuit: *const Circuit, source: u32) Allocator.Error![]const u8 {
-    assert(source < count(circuit));
+pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8 {
+    assert(source < count(circuit, carried));
     var first: u32 = 0;
     for (circuit.batches, 0..) |batch, batch_index| {
         const kind = device.kindOf(batch);
         const record = device.layoutOf(kind);
-        const here = record.generator_count * batch.instance_count;
+        const here = carriedOf(record, carried) * batch.instance_count;
         if (source < first + here) {
             const offset = source - first;
-            const generator = record.generators[offset / batch.instance_count];
+            var before = offset / batch.instance_count;
+            const generator = for (record.generators[0..record.generator_count]) |one| {
+                if (!carried.holds(one.kind)) continue;
+                if (before == 0) break one;
+                before -= 1;
+            } else unreachable;
             return std.fmt.allocPrint(arena, "{s}.{d}.{d}.{s}", .{ @tagName(kind), batch_index, offset % batch.instance_count, std.mem.span(generator.name) });
         }
         first += here;
@@ -222,6 +252,13 @@ pub fn name(arena: Allocator, circuit: *const Circuit, source: u32) Allocator.Er
 }
 
 // ---- private ----
+
+/// How many of `record`'s generators are `carried`.
+fn carriedOf(record: *const device.abi.Layout, carried: device.Carried) u32 {
+    var held: u32 = 0;
+    for (record.generators[0..record.generator_count]) |generator| held += @intFromBool(carried.holds(generator.kind));
+    return held;
+}
 
 /// The unknown of node `node`, or `ground`.
 fn rowOf(node: core.circuit.NodeId, ground: u32) u32 {

@@ -1022,10 +1022,40 @@ sweep points and parameters are lanes; a lane's bytes equal its run alone.
 | `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8) | poles and zeros, complex | the closed form's pole pair, no finite zero; the size limit an error |
 | `sp` | two port sources, reference impedance, sweep | two solves per frequency, `Y` then `Z`, `S` (SS7) | 12 columns: Y, Z, S | `s04_ac.py`'s `ypar` at 1 and 10 kHz, `S` from it |
 | `noise` | operating point, output node, input source, sweep | one transposed solve per frequency, each source's density times the adjoint's squared magnitude (SS9) | output and input-referred spectra, their integrals, a column per source | `s04_ac.py`'s adjoint noise table source by source, `4kTR`, `kT/C` |
-| `sens` | operating point, output node, optional source and sweep | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10) | one row per parameter, NaN where none is declared | `s04_ac.py`'s adjoint, central differences of op and op plus AC |
+| `sens` | operating point, output node, optional source and sweep, the production models' parameters by name | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10); a device's parameter by the difference of its evaluation (SN1) | one row per parameter; one with no derivative refuses the row | `s04_ac.py`'s adjoint, differences of op and op plus AC |
 
 A6 (registered item 3) is `adjoint_noise.variance` on a trajectory store,
 not an analysis file yet (section 17).
+
+### 18.1 Which model carries which noise
+
+Counted in `models/*.va` (its `white_noise` and `flicker_noise` statements) and
+compared by hand with the `*noi.c` and `*noise.c` files of ngspice 45.2, source by
+source name. All of them reach `noise`; `pnoise` folds the white ones (NO2).
+
+| Sources | Models |
+|---|---|
+| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `asmhemt`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `mvsg_cmc_5.0.0`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `vbic13_4t` |
+| white alone | `juncap200`, `mosvar`, `resistor` |
+| none | `b3soidd`, `b3soifd`, `bsim3`, `bsource`, `capacitor`, `cccs`, `ccvs`, `coupled_ltra`, `coupled_tlines`, `cswitch`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `lossy_tline`, `ltra`, `mesa`, `sparam_1`, `tline`, `txl`, `vccs`, `vccs_delay`, `vcvs`, `vcvs_delay`, `vcvs_laplace`, `vdmos`, `vsource`, `vswitch`, `wline_1` |
+
+**Less than ngspice's own model of the device**, so named in every noise run that
+uses one (`device.lackingIn`, NO1):
+
+| Model | Lacks |
+|---|---|
+| `bsim3` | rd, rs, id, 1overf |
+| `b3soidd` | rd, rs, id, 1overf, fb |
+| `b3soifd` | rd, rs, id, 1overf, fb |
+| `vdmos` | rd, rs, id, 1overf |
+| `resistor` | 1overf |
+| `vswitch` | thermal |
+| `cswitch` | thermal |
+
+The others without noise are sources, lines and storage, which have none in
+ngspice either, or the three MESFET and HFET models ngspice has none for.
+BSIM4's `tnoiMod=2` (ngspice's correlated `corl`) is not in the file, which
+falls back to 0 and warns. A hand-written model has white sources alone.
 
 ## 19. The periodic analyses
 

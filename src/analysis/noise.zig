@@ -28,6 +28,7 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
 //! - `pub const iterations_estimate`: no Newton iteration.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
+//! - `pub const carried_noise: device.Carried`: the kinds of source it reads.
 //! - `pub const Params = struct`: one noise sweep.
 //! - `pub const leading_columns`: the columns before the contributions.
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
@@ -41,6 +42,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
@@ -60,6 +62,9 @@ pub const name = "noise";
 /// A05's box for noise: R1, R2, R5 (the transposed solve), R6 (complex
 /// solves) and R7 (the devices' noise declarations, checked per device).
 pub const requires: core.requirements.Set = .initMany(&.{ .fq_split, .analytic_jacobians, .adjoint_solves, .complex_solves, .noise_definitions });
+
+/// White and flicker sources (NO2).
+pub const carried_noise: device.Carried = .white_and_flicker;
 
 /// The formulation a noise sweep is written in unless the plan says otherwise.
 pub const default_technique = .charge_flux_mna;
@@ -93,7 +98,7 @@ pub const leading_columns = 5;
 
 /// What a noise sweep publishes: the leading columns, then one contribution per source.
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
-    return .{ .kind = .noise, .columns = leading_columns + noise_sources.count(circuit), .portless = false, .plotname = "Noise Spectral Density Curves", .scale = "frequency" };
+    return .{ .kind = .noise, .columns = leading_columns + noise_sources.count(circuit, carried_noise), .portless = false, .plotname = "Noise Spectral Density Curves", .scale = "frequency" };
 }
 
 /// A noise sweep needs its operating point first.
@@ -128,7 +133,8 @@ pub fn Context(comptime T: type) type {
 /// waveform, per frequency: the frequency; the output noise in units per
 /// root hertz; the input-referred noise, the output's over the gain from
 /// the source (NaN without one); the integrals of both squared from the
-/// sweep's first frequency (trapezoids); then each source's contribution
+/// sweep's first frequency (trapezoids, a flicker source's own law between
+/// two points: `small_signal.flicker`); then each source's contribution
 /// to the output, in the output's unit squared per hertz, in
 /// `noise_sources` order. Whether every frequency had a factor. Allocates
 /// its planes from `gpa` and frees them before it returns. Errors:
@@ -151,7 +157,7 @@ pub fn run(
     const gathered = probe.begin(site.io);
     var linearized: small_signal.Linearized(T) = try .init(gpa, context.circuit, context.layout, system, count);
     defer linearized.deinit(gpa);
-    var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count);
+    var sources: noise_sources.Sources = try .init(gpa, context.circuit, context.layout, count, carried_noise);
     defer sources.deinit(gpa);
     for (0..count) |lane| {
         const row = table[lanes.parameterRow(lane)];
@@ -181,13 +187,13 @@ pub fn run(
 /// every point, or none for a row that did not run.
 pub fn publish(arena: Allocator, circuit: *const Circuit, params: Params, points: []const f64, names: []const []const u8) Allocator.Error!core.Result {
     _ = names;
-    const total = noise_sources.count(circuit);
+    const total = noise_sources.count(circuit, carried_noise);
     const stride = leading_columns + @as(usize, total);
     assert(points.len == 0 or points.len == stride * params.sweep.count());
     const varnames = try arena.alloc([]const u8, stride);
     varnames[0..leading_columns].* = .{ "frequency", "onoise_spectrum", "inoise_spectrum", "onoise_integral", "inoise_integral" };
     for (varnames[leading_columns..], 0..) |*varname, source| {
-        varname.* = try std.fmt.allocPrint(arena, "onoise.{s}", .{try noise_sources.name(arena, circuit, @intCast(source))});
+        varname.* = try std.fmt.allocPrint(arena, "onoise.{s}", .{try noise_sources.name(arena, circuit, @intCast(source), carried_noise)});
     }
     return .{ .plotname = "Noise Spectral Density Curves", .varnames = varnames, .is_complex = false, .npoints = points.len / stride, .data = try arena.dupe(f64, points) };
 }
@@ -255,32 +261,54 @@ fn sweep(comptime T: type, gpa: Allocator, context: Context(T), linearized: smal
 
     const published = probe.begin(site.io);
     try waveform.points.ensureUnusedCapacity(gpa, (leading_columns + sources.count) * frequencies);
+    // Per flicker source: its share of the output at the frequency before, had it the density of 1 Hz there.
+    const shares = try gpa.alloc(f64, sources.count);
+    defer gpa.free(shares);
     var factored_all = true;
     var output_integral: f64 = 0;
     var input_integral: f64 = 0;
+    // The white part's density at the frequency before, as published, and the gain there.
+    var white_before: [2]f64 = undefined;
+    var gain_before: f64 = undefined;
     for (0..frequencies) |frequency| {
         const header = waveform.points.items.len;
         waveform.points.appendNTimesAssumeCapacity(0, leading_columns);
-        var total: f64 = 0;
-        for (sources.row, sources.return_row, 0..) |into, from, source| {
-            const re = adjoint.re[laneIndex(into, frequency, frequencies)] - adjoint.re[laneIndex(from, frequency, frequencies)];
-            const im = adjoint.im[laneIndex(into, frequency, frequencies)] - adjoint.im[laneIndex(from, frequency, frequencies)];
-            const contribution = (re * re + im * im) * sources.density[laneIndex(source, lane, count)];
-            waveform.points.appendAssumeCapacity(contribution);
-            total += contribution;
-        }
         const gain_squared = if (row.source == .none) std.math.nan(f64) else gain: {
             const branch = system.source_rows[row.source.index()];
             const re = adjoint.re[laneIndex(branch, frequency, frequencies)];
             const im = adjoint.im[laneIndex(branch, frequency, frequencies)];
             break :gain re * re + im * im;
         };
+        var white: f64 = 0;
+        var flicker: f64 = 0;
+        for (sources.row, sources.return_row, 0..) |into, from, source| {
+            const re = adjoint.re[laneIndex(into, frequency, frequencies)] - adjoint.re[laneIndex(from, frequency, frequencies)];
+            const im = adjoint.im[laneIndex(into, frequency, frequencies)] - adjoint.im[laneIndex(from, frequency, frequencies)];
+            const contribution = (re * re + im * im) * sources.density[laneIndex(source, lane, count)];
+            if (!sources.flickers[source]) {
+                waveform.points.appendAssumeCapacity(contribution);
+                white += contribution;
+                continue;
+            }
+            const exponent = sources.exponent[laneIndex(source, lane, count)];
+            const here = contribution * small_signal.flicker.at(hertz[frequency], exponent);
+            waveform.points.appendAssumeCapacity(here);
+            flicker += here;
+            if (frequency > 0) {
+                output_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source], contribution, exponent);
+                input_integral += small_signal.flicker.integral(hertz[frequency - 1], hertz[frequency], shares[source] / gain_before, contribution / gain_squared, exponent);
+            }
+            shares[source] = contribution;
+        }
+        const total = white + flicker;
+        const white_now = [2]f64{ @sqrt(white), @sqrt(white / gain_squared) };
         if (frequency > 0) {
             const width = hertz[frequency] - hertz[frequency - 1];
-            const before = waveform.points.items[header - leading_columns - sources.count ..];
-            output_integral += width * (total + before[1] * before[1]) / 2;
-            input_integral += width * (total / gain_squared + before[2] * before[2]) / 2;
+            output_integral += width * (white + white_before[0] * white_before[0]) / 2;
+            input_integral += width * (white / gain_squared + white_before[1] * white_before[1]) / 2;
         }
+        white_before = white_now;
+        gain_before = gain_squared;
         waveform.points.items[header..][0..leading_columns].* = .{ hertz[frequency], @sqrt(total), @sqrt(total / gain_squared), output_integral, input_integral };
         factored_all = factored_all and !numeric.singular[frequency];
     }

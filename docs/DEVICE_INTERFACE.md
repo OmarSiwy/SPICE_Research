@@ -90,8 +90,9 @@ test fails if a tag of `Declaration` is missing from it.
 | `constant` | `contract.Constant` (`.g`, `.c`) | Which Jacobians do not depend on the unknowns, so the batch stamps the step-size plane and not the iteration plane. A wrong promise freezes a Jacobian | built |
 | `class_inputs` | `[]const std.meta.FieldEnum(Instance)` | The instance fields that determine an evaluation. Two instances bit-equal on these (and on the card and the unknowns read) share an evaluation. Absent means every field | built |
 | `ddx_reads` | `Mask` | The unknowns whose derivative a body reads as a value through `ddxAt` (Verilog-A `ddx`). Every family the contract instantiates carries these lanes | built |
-| `noise_generators` | `[]const contract.NoiseGenerator(Unknown)` | Each source's name, the row it enters and the row it is drawn from | built |
-| `noise` | `fn (comptime S, x, model, instance) [generator_count]S.V` | One-sided density per generator, in the square of the row's unit per hertz; `S` carries `ddx_reads` | built |
+| `noise_generators` | `[]const contract.NoiseGenerator(Unknown)` | Each source's name, the row it enters, the row it is drawn from and its `kind`: `.white` (the default) or `.flicker`, whose density falls as the frequency to an exponent (added 23 December, the owner's word; DECISIONS NO2) | built |
+| `noise` | `fn (comptime S, x, model, instance) [generator_count]S.V` | One-sided density per generator, in the square of the row's unit per hertz, a flicker one's at 1 Hz; `S` carries `ddx_reads` | built |
+| `noise_exponents` | `fn (comptime F, model, instance) [generator_count]F.V` | The exponent of each flicker generator (a white one's is not read). Absent means one for each. Refines `noise` | built (a mock in `tests/devices.zig`) |
 | `State` | `extern struct`, every field `f64` with a default | Committed state, one column per field (section 6) | built (the kernel reads it; the production models declare it) |
 | `accept` | `fn (comptime S, x, model, instance, state: contract.Lanes(State, S.V)) contract.Lanes(State, S.V)` | The state after an accepted point, computed without writing anything | built (`kernel.accept`, `assembly.accept`) |
 | `breakpoint` | `fn (comptime F, t: F.V, model, instance[, state]) F.V` | Per lane, the next time after `t` the device must be landed on; `+inf` for none | checked |
@@ -329,7 +330,7 @@ is unchanged.
 | V14 | **The region signature returned by the batched call**, not a separate `region` call | A separate call costs 0.82 to 0.94 of a values-only `evalQ` (round 4); sorting a batch by region cuts the lead protocol from 2.7 to 3.7 runs per batch to 1.00 to 1.10 | Redundancy: the direct route. Here `region` is a hook and `batch_lead` is refused |
 | V15 | **Full-word names**: `Unknown` for `U`, `terminal_count` for `num_ports`, `noise_generators` and `noise` for `noise_gens` and `noisePsd` | The house rule (names are full words) | none |
 | V17 | **A device complete without the host's collapse**: a branch flow whose 0 V arm a card drops gets a row of its own (`x = 0`, or a `jac_const` diagonal), and the collapse map is data the host reads (a merge table per card) rather than a function that runs `setup` | Without collapse, VerA leaves such a flow's row and column empty, a singular matrix; the mapping applies `collapse` through the batch's merges (DECISIONS M8), which needs one library call per card | Coupling: the device is complete on its own. Granularity: the host may collapse or not |
-| V18 | **Noise as a function of frequency** (or white and flicker parts with `ef` per generator), and correlation as data | This contract's `noise` has no frequency, so flicker, table and correlated generators are not mapped (DECISIONS M10) | Granularity: the host can price one generator at one frequency |
+| V18 | **Noise as a function of frequency**: flicker generators are carried, a `kind` and an exponent each (DECISIONS NO2). Still open: tables, and correlation as data | A tabled generator is left out and named (NO1), a correlated one reads NaN (M10) | Granularity: the host can price one generator at one frequency |
 | V19 | **`$mfactor` applied by the device**, or declared as the host's in the contract | VerA leaves the scaling of every row, charge and noise density to its host (LRM 6.3.6); the mapping does it (M9) | Coupling: no host-written factor the device ignores |
 | V16 | **No `vera_version`, `setup`, `derive`, `Setup` in a hand-written device** | The five models compute everything from the card by value; a generated device reaches this contract through an adapter that runs VerA's card-time hooks once per card on the host and passes the result as the kernel's parameters (not built) | Coupling: the kernel never sees a setup cache |
 | V21 | **A cold-start `seed` with its mask, on every device** (`seed_writes`, the unknowns `seed` sets; an empty one where nothing is seeded) | Newton's junction start (ngspice's `MODEINITJCT`): plain Newton from all zeros meets a MOS with no conductance and a junction with no current, and gave up after 2 to 3 iterations on the comparison's chains where ngspice converges in 26 to 30 (research/vs-ngspice finding 3). The mask makes the seeded set a declaration, not a run-time null per unknown | Granularity: the host can seed without limiting. Coupling: no optional per unknown the host must test |
@@ -397,12 +398,12 @@ each part names the request of section 7 that removes it:
 | The Jacobian | VerA's lanes plus its `jac_const` partials | V4 |
 | Limiting | VerA's `limit` per point; `converged` false is a limited lane | V1 |
 | State | VerA's remembered `Instance` fields and its `State` as columns; `accept` is `updateState` then `stateCtl(.commit)` (M5) | V10 |
-| Noise | thermal and shot generators, `coeff^2 * white * mfactor` (M10) | V18 |
+| Noise | thermal, shot and flicker generators, `coeff^2 * power * mfactor` and an exponent (M10, NO2) | V18 |
 | `$mfactor` | every row, charge and density times `mfactor` (M9) | V19 |
 
 Not mappable through this contract, and so left out (requests to VerA in
 docs/REQUESTS.md): a model's transient charges that read `iteration` or
-`$abstime` (MOS1's Meyer charges; V1), flicker and table noise (V18),
+`$abstime` (MOS1's Meyer charges; V1), table noise (V18),
 `stateCtl(.query)` and `request_reject_at` (V12), breakpoints (V11),
 `setupInstance` and `mutable_eval` (a compile error names them), a
 remembered field that is an array or an integer wider than 53 bits (a
