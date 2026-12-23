@@ -1,0 +1,124 @@
+--- first/layout.cu
++++ first/layout.cu
+@@ -40,6 +40,11 @@
+ HD void product(const View& s, const float* z, int t) { const int u = t / s.W, k = t % s.W; float g = 0, c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const size_t e = (size_t)p * s.W + k; const float x = z[(size_t)s.column[p] * s.W + k]; g += s.G[e] * x; c += s.C[e] * x; } s.gz[t] = g; s.cz[t] = c; }
+ HD void through_time(const View& s, int u) { float charge = 0, current = 0; for (int k = 0; k < s.W; k++) { const size_t e = (size_t)u * s.W + k; const float q = s.cz[e], before = (float)s.q1[k] * charge + (float)s.i1[k] * current; current = before + (float)s.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; } }
+ 
++HD void correct(const View& s, const float* y, float* z, int stage, int t) {
++    const int half = (s.W + 1 - stage) / 2, u = t / half, k = 2 * (t % half) + stage; const size_t at = (size_t)u * s.W + k; const float a = (float)s.a[k]; float r = s.right[at], d = 0;
++    for (int e = s.start[u]; e < s.start[u + 1]; e++) { const size_t p = (size_t)e * s.W + k; const float m = s.G[p] + a * s.C[p]; r -= m * y[(size_t)s.column[e] * s.W + k]; if (s.column[e] == u) d = m; }
++    z[at] = y[at] + r / d;
++}
+ // Every round inverts its clusters with exchanges, in single, as they are kept. On a card a warp takes a cluster and a thread a row,
+ // since most clusters are one row and one thread alone with a large one keeps all the others waiting.
+ #ifdef CARD
+@@ -56,7 +61,7 @@
+     }
+     for (int j = 0; j < m; j++) to[p.inverse_at[c] + (size_t)mine * m + j] = M[m + j];
+ }
+-static void invert(const View& s, const Patch& p, float* to) { invert_<<<(p.clusters + PER / 32 - 1) / (PER / 32), PER>>>(s, p, to); }
++static void invert(const View& s, const Patch& p, float* to) { invert_<<<(p.clusters + PER / 32 - 1) / (PER / 32), PER, 0, line>>>(s, p, to); }
+ #else
+ static void invert(const View& s, const Patch& p, float* to) {
+   for (int c = 0; c < p.clusters; c++) {
+@@ -139,36 +144,35 @@
+     Plan down[2] = {by_row[0].plan(), by_row[1].plan()}, up[2] = {by_column[0].plan(), by_column[1].plan()}; Patch patch[2];
+     for (int s = 0; s < 2; s++) { Rows& p = patched[s]; patch[s] = {(int)p.row.size(), (int)p.at.size(), put(p.row), put(p.step), put(p.cluster), put(p.start), nullptr, put(p.at)}; }
+     auto single = [](const std::vector<R>& v) { return put(std::vector<float>(v.begin(), v.end())); };
+-    View s{n, W, put(start), put(column), single(G), single(C), single(scale), single(held_C), put(a), put(q1), put(i1), room<R>((MOST + 1) * size), room<R>(size), room<float>(size), room<float>(size), room<float>(MOST * size), room<float>(size), room<float>(size), room<float>(std::max(patched[0].row.size(), patched[1].row.size())), put(inverse_host)};
++    View s{n, W, put(start), put(column), single(G), single(C), single(scale), single(held_C), put(a), put(q1), put(i1), room<R>((MOST + 1) * size), room<R>(size), room<float>(size), room<float>(size), room<float>(MOST * size), room<float>(size), room<float>(size), room<float>(size), put(inverse_host)};
+     std::vector<R> r0(size); R first = 0; for (size_t e = 0; e < size; e++) { r0[e] = b[e] * scale[e]; first += r0[e] * r0[e]; } first = std::sqrt(first); for (R& v : r0) v /= first;
+     std::printf("== layout on %s: %d unknowns, %d steps, %d entries; %zu held matrices of %d entries, %d and %d blocks a product; patches of %zu and %zu rows; the testbed took %d applications to %g\n", name.c_str(), n, W, entries, held.size(), held[0].start[n], down[0].blocks, up[0].blocks, patched[0].row.size(), patched[1].row.size(), head[3], stop[0]);
+ #ifdef CARD
+     R *far = room<R>(PARTS * (MOST + 2)), *near; ok(cudaHostAlloc(&near, 8 * PARTS * (MOST + 2), 0));
+     auto groups = [](size_t c) { return (int)((c + PER - 1) / PER); };
+ #endif
+-    auto precondition = [&](int j, bool with) {
++    auto precondition = [&](int j, int with) {
+         const R* v = s.V + j * size; float* z = s.Z + j * size;
+         for (int stage = 0; stage < 2; stage++) {
+             const int half = (W + 1 - stage) / 2; EACH(n * half, right_side(s, z, v, stage, i));
+-            team(down[stage].blocks, Product{down[stage], s.right, s.middle, W, 1}); team(up[stage].blocks, Product{up[stage], s.middle, z, W, 1});
+-            if (with) { const Patch p = patch[stage]; EACH(p.rows, patch_residual(s, p, z, i)); EACH(p.rows, patch_apply(s, p, z, i)); }
++            team(down[stage].blocks, Product{down[stage], s.right, s.middle, W, 1}); team(up[stage].blocks, Product{up[stage], s.middle, with == 2 ? s.left : z, W, 1}); if (with == 2) { const float* y = s.left; EACH(n * half, correct(s, y, z, stage, i)); }
++            if (with == 1) { const Patch p = patch[stage]; EACH(p.rows, patch_residual(s, p, z, i)); EACH(p.rows, patch_apply(s, p, z, i)); }
+         }
+     };
+-    int used = 0; std::vector<R> y;
+-    auto solve = [&](bool with) {
++    int used = 0; std::vector<R> y; bool graphed = false; cudaGraphExec_t graph[3][24];
++    auto step = [&](int j, int with, bool capturing) {
++            const float* z = s.Z + j * size; precondition(j, with); EACH(n * W, product(s, z, i)); EACH(n, through_time(s, i));
++            dots_<<<(j + 2) * PARTS, PER, 0, line>>>(s, j, far); leave_<<<groups(size), PER, 0, line>>>(s, j, far);
++            ok(cudaMemcpyAsync(near, far, 8 * PARTS * (j + 2), cudaMemcpyDeviceToHost, line)); if (capturing) return; wait();
++    };
++    for (int with = 0; with < 3; with++) for (int j = 0; j < 24; j++) { cudaGraph_t g; ok(cudaStreamBeginCapture(line, cudaStreamCaptureModeGlobal)); step(j, with, true); ok(cudaStreamEndCapture(line, &g)); ok(cudaGraphInstantiate(&graph[with][j], g, nullptr, nullptr, 0)); }
++    auto solve = [&](int with) {
+         std::vector<std::vector<R>> H; std::vector<R> t{first}, cosine, sine; used = 0;
+         while (std::fabs(t.back()) > stop[0] * first && used < MOST) {
+-            const int j = used; const float* z = s.Z + j * size; precondition(j, with); EACH(n * W, product(s, z, i)); EACH(n, through_time(s, i)); std::vector<R> c(j + 2);
+-#ifdef CARD
+-            dots_<<<(j + 2) * PARTS, PER>>>(s, j, far); leave_<<<groups(size), PER>>>(s, j, far);
+-            ok(cudaMemcpyAsync(near, far, 8 * PARTS * (j + 2), cudaMemcpyDeviceToHost)); wait();
++            const int j = used; std::vector<R> c(j + 2); if (graphed) { ok(cudaGraphLaunch(graph[with][j], line)); wait(); } else step(j, with, false);
+             R left = 0; for (int k = 0; k < PARTS; k++) left += near[(j + 1) * PARTS + k];
+             for (int i = 0; i <= j; i++) { for (int k = 0; k < PARTS; k++) c[i] += near[i * PARTS + k]; left -= c[i] * c[i]; }
+             c[j + 1] = std::sqrt(std::max(left, 0.));
+-#else
+-            for (int i = 0; i <= j; i++) { R d = 0; for (size_t e = 0; e < size; e++) d += s.V[i * size + e] * s.w[e]; c[i] += d; for (size_t e = 0; e < size; e++) s.w[e] -= d * s.V[i * size + e]; }
+-            R left = 0; for (size_t e = 0; e < size; e++) left += s.w[e] * s.w[e]; c[j + 1] = std::sqrt(left); for (size_t e = 0; e < size; e++) s.V[(j + 1) * size + e] = s.w[e] / c[j + 1];
+-#endif
+             for (int i = 0; i < j; i++) { const R p = cosine[i] * c[i] + sine[i] * c[i + 1]; c[i + 1] = cosine[i] * c[i + 1] - sine[i] * c[i]; c[i] = p; }
+             const R l = std::hypot(c[j], c[j + 1]); cosine.push_back(c[j] / l); sine.push_back(c[j + 1] / l); c[j] = l; t.push_back(-sine[j] * t[j]); t[j] *= cosine[j]; H.push_back(c); used++;
+         }
+@@ -182,7 +186,7 @@
+ #ifndef CARD
+     repeats = 1;
+ #endif
+-    for (int with = 0; with <= (patches ? 1 : 0); with++) {
++    for (int with = 0; with <= 2; with++) for (int way = 0; way < 2; way++) { graphed = way;
+         Times t; for (int r = 0; r < repeats; r++) {
+ #ifdef CARD
+             ok(cudaMemcpy(s.V, r0.data(), 8 * size, cudaMemcpyHostToDevice));
+@@ -193,7 +197,7 @@
+         }
+         std::vector<float> Z(size * used); get(Z, s.Z); std::vector<R> x(size); for (int j = 0; j < used; j++) for (size_t e = 0; e < size; e++) x[e] += y[j] * Z[j * size + e];
+         R apart = 0, large = 0; for (size_t e = 0; e < size; e++) { apart = std::max(apart, std::fabs(x[e] - x_host[e])); large = std::max(large, std::fabs(x_host[e])); }
+-        std::printf("SOLVE patches %d: %d applications, %.1f us (p10 %.1f, p90 %.1f), %.2f us an application; true residual %.3e of the start (the testbed's %.3e), %.2e V from the testbed's of at most %.2e V\n", with, used, t.at(.5), t.at(.1), t.at(.9), t.at(.5) / used, residual(x), residual(x_host), apart, large);
++        std::printf("SOLVE %s %s: %d applications, %.1f us (p10 %.1f, p90 %.1f), %.2f us an application; true residual %.3e of the start (the testbed's %.3e), %.2e V from the testbed's of at most %.2e V\n", with == 0 ? "held alone" : with == 1 ? "patches" : "own diagonal", way ? "in graphs" : "queued", used, t.at(.5), t.at(.1), t.at(.9), t.at(.5) / used, residual(x), residual(x_host), apart, large);
+         std::fflush(stdout);
+     }
+     if (patches) {
+@@ -207,7 +211,7 @@
+     const float* z = s.Z; const R* v = s.V; float* z1 = s.Z; const int j = 6; const Patch p = patch[1];
+     each("right side, odd", [&] { EACH(n * (W / 2), right_side(s, z, v, 1, i)); }); each("Y", [&] { team(down[0].blocks, Product{down[0], s.right, s.middle, W, 1}); }); each("Y'", [&] { team(up[0].blocks, Product{up[0], s.middle, z1, W, 1}); });
+     if (patches) { each("patch residual", [&] { EACH(p.rows, patch_residual(s, p, z, i)); }); each("patch apply", [&] { EACH(p.rows, patch_apply(s, p, z1, i)); }); }
+-    each("product", [&] { EACH(n * W, product(s, z, i)); }); each("through time", [&] { EACH(n, through_time(s, i)); }); each("dots of 7", [&] { dots_<<<(j + 2) * PARTS, PER>>>(s, j, far); }); each("leave of 7", [&] { leave_<<<groups(size), PER>>>(s, j, far); });
++    each("product", [&] { EACH(n * W, product(s, z, i)); }); each("through time", [&] { EACH(n, through_time(s, i)); }); each("dots of 7", [&] { dots_<<<(j + 2) * PARTS, PER, 0, line>>>(s, j, far); }); each("leave of 7", [&] { leave_<<<groups(size), PER, 0, line>>>(s, j, far); });
+ #endif
+     return 0;
+ }
+--- first/both.hpp
++++ first/both.hpp
+@@ -15,16 +15,17 @@
+ #include <cuda_runtime.h>
+ #define HD __host__ __device__ __forceinline__
+ #define ok(e) do { cudaError_t c_ = (e); if (c_ != cudaSuccess) { std::fprintf(stderr, "%s: %s\n", #e, cudaGetErrorString(c_)); std::exit(1); } } while (0)
++inline cudaStream_t line;
+ template <class F> __global__ void each_(F f, int count) { const int i = blockIdx.x * PER + threadIdx.x; if (i < count) f(i); }
+-#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; each_<<<(c__ + PER - 1) / PER, PER>>>(f__, c__); } } while (0)
++#define EACH(count, body) do { const int c__ = (count); if (c__ > 0) { auto f__ = [=] __device__(int i) { body; }; each_<<<(c__ + PER - 1) / PER, PER, 0, line>>>(f__, c__); } } while (0)
+ // A body in two halves around a meeting of the block: every thread leaves a number in `cell`, then some add them up.
+ template <class F> __global__ void team_(F f) { __shared__ float cell[PER]; f.first(blockIdx.x, threadIdx.x, cell); __syncthreads(); f.second(blockIdx.x, threadIdx.x, cell); }
+-template <class F> void team(int blocks, const F& f) { if (blocks > 0) team_<<<blocks, PER>>>(f); }
++template <class F> void team(int blocks, const F& f) { if (blocks > 0) team_<<<blocks, PER, 0, line>>>(f); }
+ template <class T> T* room(size_t c) { void* p; ok(cudaMalloc(&p, (c + 1) * sizeof(T))); ok(cudaMemset(p, 0, c * sizeof(T))); return (T*)p; }
+ template <class T> T* put(const std::vector<T>& v) { T* p = room<T>(v.size()); if (!v.empty()) ok(cudaMemcpy(p, v.data(), v.size() * sizeof(T), cudaMemcpyHostToDevice)); return p; }
+ template <class T> void get(std::vector<T>& v, const T* p) { ok(cudaMemcpy(v.data(), p, v.size() * sizeof(T), cudaMemcpyDeviceToHost)); }
+-inline void wait() { ok(cudaDeviceSynchronize()); }
+-inline std::string card_name() { ok(cudaSetDeviceFlags(cudaDeviceScheduleSpin)); cudaDeviceProp p; ok(cudaGetDeviceProperties(&p, 0)); return p.name; }
++inline void wait() { ok(cudaStreamSynchronize(line)); }
++inline std::string card_name() { ok(cudaSetDeviceFlags(cudaDeviceScheduleSpin)); ok(cudaStreamCreate(&line)); cudaDeviceProp p; ok(cudaGetDeviceProperties(&p, 0)); return p.name; }
+ #else
+ #define HD inline
+ #define EACH(count, body) do { const int c__ = (count); for (int i = 0; i < c__; i++) { body; } } while (0)
