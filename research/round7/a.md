@@ -60,6 +60,8 @@ A on `digital_pll_use`, one core of our Intel: solve 1,250 ms, evaluation 727, a
 
 **8. The awake together (8, 26).** Every fifty steps transistors and rows are reordered inside their part by when they last woke. *Wall:* an evaluation costs 191 to 270 ns where the kernel takes 90. *Bound:* 1.15x, the same answer. *Must be true:* who wakes, wakes again. *Nearest:* ES-reorder-inst, sorted once and by type. *Kill:* dead under 1.5x fewer cache lines touched.
 
+**Unequal steps with real transistors, afterwards (23 December): the count passed on both layouts (0.33 and 0.26 of the visits at 0.55 of ngspice's error), the program did not (1.2 times A's loop where 0.5 was allowed), and a card has no use for it. Found on the way: a transistor's current integrated to third order from its last three values, at no cost, takes nine tenths of the error on ngspice's own steps. [Design, line, result](a/B.md).**
+
 ## 3. The experiments
 
 | | Line | Result | |
