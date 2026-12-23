@@ -2318,7 +2318,7 @@ saving back. Why it costs more there is not known. The spreads are this machine'
 transistors of logic and rings, 100,000 of a chain, and 19 fast cases at tolerances ten times tighter and looser; added error at most 0.025 of ngspice's own distance on the
 large ones, 0.79 at worst (`opamp_open`, looser). The default against `bypass=none`, one worker, alone: 1.03x (`mesh_600`) to 3.33x (`tran_chain_1k`), no case slower; no size slower from 200 transistors up.
 
-**A step's own work** (DECISIONS RB6, `research/rest/README.md`): publishing, rates, bound, commit and output take 0.74 to 0.80 of what they took on
+**A step's own work** (DECISIONS RB7, `research/rest/README.md`): publishing, rates, bound, commit and output take 0.74 to 0.80 of what they took on
 the layouts, whole runs 1.01 to 1.03x there and 1.00 to 1.06x on 13 other cases, the same bytes. The line asked 0.55 and failed.
 
 ## 36. The assembly by groups of eight slots (DECISIONS GA1)

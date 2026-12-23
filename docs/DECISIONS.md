@@ -4457,7 +4457,7 @@ their own lane; a batch of several used to report all of them on each.
 It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
 because under it the accuracy of the published point was the worry.
 
-**RB6. What a step forms from the kept charges, it forms while they are at hand.**
+**RB7. What a step forms from the kept charges, it forms while they are at hand.**
 With replay a step is mostly passes over charges that do not fit the near
 caches. Publishing pulls every row's charge once, `C x` and the devices'
 together, eight rows side by side (`kernel.pull`, `Dynamics.charges`; `T.replaying`
