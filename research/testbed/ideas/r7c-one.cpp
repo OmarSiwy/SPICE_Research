@@ -19,7 +19,8 @@
 // Outside: training of networks, where nobody solves the inner problem before looking at the data again.
 //
 // options: eta=0.03; keep=1 (0: each round starts from an empty space: what the looser stop does alone); first=1: the first round
-//          of a step, which ngspice never accepts, may stop early however small its update; far, grow, twice, largest: patches (r7c-rate), far=1e9: none; loose, share, incomplete: candidate A's
+//          of a step, which ngspice never accepts, may stop early however small its update; certain=0: 1 stops early wherever ngspice's own test
+//          (voltages, source currents, limiting, two rounds at least) refuses the round as it stands, not only where an update is over 3 tests; far, grow, twice, largest: patches (r7c-rate), far=1e9: none; loose, share, incomplete: candidate A's
 // notes: directions, directions_1 .. _7 and solves_1 .. _7 by round; early (rounds stopped by eta); kept (images brought over); kept_entries (cells of awake
 //        transistors read for them); kept_vectors (places read and written to make them orthogonal and to project); plain_vectors (the same for new directions); awake (evaluated
 //        transistors seen by the solves); patch_* as in r7c-rate
@@ -29,13 +30,29 @@
 namespace {
 struct OneLoop : Patched {
     double eta;
-    bool keep, first;
+    bool keep, first, certain;
     long of = -1;                       // the lane whose directions these are
     std::vector<Vec> Z;                 // combined as their images are
     Vec scale;                          // of the norm; one a step, so that the images change in the awake rows alone
 
-    OneLoop(Run& r) : Patched(r, std::make_shared<Rounds>()), eta(r.option("eta", .03)), keep(r.option("keep", 1)), first(r.option("first", 1)) {}
+    OneLoop(Run& r) : Patched(r, std::make_shared<Rounds>()), eta(r.option("eta", .03)), keep(r.option("keep", 1)), first(r.option("first", 1)), certain(r.option("certain", 0)) {}
     const char* name() const override { return "one loop a step"; }
+
+    // Would ngspice's test refuse this round with the update x + z? Then what a stricter solve added would only be met again.
+    bool refused(const Lane& lane, const Vec& x, const Vec& z) const {
+        if (lane.iterations < 2 || lane.limited) return true;
+        const Circuit& c = run.circuit;
+        const Tolerances& t = run.tolerance;
+        for (int i = 0; i < rows.n; i++) { const double at = lane.x[c.node_of[i]], d = x[i] + z[i]; if (!(std::fabs(d) <= t.rel * std::max(std::fabs(at + d), std::fabs(at)) + t.volt)) return true; }
+        for (size_t s = 0; s < c.sources.size(); s++) {
+            const int n = c.sources[s].node;
+            double current = lane.static_current[n] + lane.I[n] + lane.formula.a * lane.shift[n];
+            for (int p = c.pattern.row_start[n]; p < c.pattern.row_start[n + 1]; p++) { const int m = c.pattern.column[p], u = c.unknown_of[m]; current += (lane.G[p] + lane.formula.a * lane.C[p]) * (u >= 0 ? x[u] + z[u] : lane.dx[m]); }
+            const double before = lane.source_current[s];
+            if (!(std::fabs(-current - before) <= t.rel * std::max(std::fabs(current), std::fabs(before)) + t.current)) return true;
+        }
+        return false;
+    }
 
     void solve(const Vec& values, const Vec&, Vec& y, Counts& count) override {
         const Lane* lane = lane_of(values);
@@ -88,7 +105,7 @@ struct OneLoop : Patched {
             for (int i = 0; i < n; i++) reach = std::max(reach, std::fabs(x[i]) / test[i]);
             const double strict = std::max(share * std::max(reach, 1.), reach > 3 ? loose : 0.);
             const bool free_to_stop = reach > 3 || (first && lane->iterations < 2);
-            const double stop = free_to_stop ? std::max(strict, eta * reach) : strict;
+            double stop = free_to_stop ? std::max(strict, eta * reach) : strict;
             Vec z(r), c;
             k.factor.solve(z.data());
             if (!patch.row.empty()) {
@@ -98,6 +115,8 @@ struct OneLoop : Patched {
                 note["patch_products"] += columns; note["patch_sweep"] += patch.entries;
             }
             for (int i = 0; i < n; i++) worst = std::max(worst, std::fabs(z[i]) / test[i]);
+            if (certain && worst > strict && worst <= eta * reach && refused(*lane, x, z)) stop = eta * reach;
+            else if (certain) stop = strict;
             if (worst <= stop) { note["early"] += stop > strict; for (int i = 0; i < n; i++) x[i] += z[i]; done = true; if (stop > strict && keep) Z.push_back(std::move(z)); continue; }
             image(z, c);
             note["plain_vectors"] += (4. * C.size() + 5) * n;
