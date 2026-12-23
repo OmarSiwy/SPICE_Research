@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub const pins`: the steady solver, harmonic balance.
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const pss.Params`
@@ -18,7 +18,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const pss = @import("analyses").Module(.pss);
 
@@ -41,9 +40,6 @@ pub const expected_binding: probe.Region = .solve;
 pub const evidence = "circuit-sim-by-hand analyses/07 section 7: matrix-free GMRES, each Krylov iteration " ++
     "the device data reused and a preconditioner solve; round-3 timescales 3.1: the block-diagonal " ++
     "preconditioner in harmonics takes 2 to 73 GMRES iterations a Newton step";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// Harmonic balance, which the planner chooses only on the hint `linear`.
 pub const pins = .{ .steady = .harmonic_balance };

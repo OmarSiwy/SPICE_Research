@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const dc.Params`
 
@@ -15,7 +15,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const dc = @import("analyses").Module(.dc);
 
@@ -38,9 +37,6 @@ pub const expected_binding: probe.Region = .evaluate;
 pub const evidence = "brief 2.5 (pre-layout sweeps: incumbent lanes on the host) and 2.2 (evaluation is 77-88% " ++
     "of ngspice's time on pre-layout circuits); a sweep's points are one lane batch of operating " ++
     "points, the stages of prelayout_sweep in one query. Argued, not measured";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The ring, bare.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {
