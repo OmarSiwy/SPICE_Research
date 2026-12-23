@@ -1,7 +1,7 @@
 //! Our sparse solvers on dumped Newton systems (`dump.patch`): one line per file and way with the nanoseconds of the
 //! set-up, the first factor, a pivoted one, a refactor and a solve, the residual, the fill and the multiply-add pairs.
 //! `theirs.zig` measures ESpice's and `klu.c` KLU's the same way on the same files.
-//! Usage: `espice-driver <file.sys>...`
+//! Usage: `espice-driver <workers> <file.sys>...`; past one worker under minimum degree alone
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -63,11 +63,11 @@ pub fn main(init: std.process.Init) !void {
     const gpa = std.heap.c_allocator;
     const arena = init.arena.allocator();
     const arguments = try init.minimal.args.toSlice(arena);
-    var pool: exec.Pool = try .init(gpa, init.io, 1);
+    var pool: exec.Pool = try .init(gpa, init.io, try std.fmt.parseInt(u32, arguments[1], 10));
     defer pool.deinit(gpa);
-    for (arguments[1..]) |path| {
+    for (arguments[2..]) |path| {
         const systems: Systems = try .read(arena, init.io, path);
-        for (std.enums.values(Way)) |way| try measure(gpa, arena, init.io, &pool, std.fs.path.stem(path), systems, way);
+        for (std.enums.values(Way)) |way| if (way == .minimum_degree or pool.workerCount() == 1) try measure(gpa, arena, init.io, &pool, std.fs.path.stem(path), systems, way);
     }
 }
 
@@ -130,6 +130,8 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
     var solves: [rounds_max]u64 = undefined;
     var worst: f64 = 0;
     var refused: u32 = 0;
+    // Of every solution of the first round: the same for any number of workers.
+    var sum: u64 = 0;
     var pairs: u64 = 0;
     var done: usize = 0;
     const begin = now(io);
@@ -145,11 +147,14 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
             solving += now(io) - t1;
             factoring += t1 - t0;
             if (numeric.lanes) |*own| refused += @intFromBool(own.refused[0]);
+            if (done == 0) for (x) |value| {
+                sum = sum *% 31 +% @as(u64, @bitCast(value));
+            };
             if (done == 0) worst = @max(worst, try systems.residual(arena, k, x));
         }
         factors[done] = @intCast(@divTrunc(factoring, count));
         solves[done] = @intCast(@divTrunc(solving, count));
     }
     if (numeric.lanes == null) refused = @intCast(numeric.factor.fallback_count);
-    std.debug.print("{s} {s} 1 setup {d} first {d} pivoted {d} refactor {d} solve {d} residual {e:.1} fill {d} pairs {d} refused {d}\n", .{ name, @tagName(way), median(&setup), median(&first), median(&pivoted), median(factors[0..done]), median(solves[0..done]), worst, if (plan) |made| made.counts.values else symbolic.counts.nonzeros, pairs, refused });
+    std.debug.print("{s} {s} {d} setup {d} first {d} pivoted {d} refactor {d} solve {d} residual {e:.1} fill {d} pairs {d} refused {d} sum {x}\n", .{ name, @tagName(way), pool.workerCount(), median(&setup), median(&first), median(&pivoted), median(factors[0..done]), median(solves[0..done]), worst, if (plan) |made| made.counts.values else symbolic.counts.nonzeros, pairs, refused, sum });
 }
