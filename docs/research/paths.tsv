@@ -270,7 +270,7 @@ r5t-R5	closed, measured: factors are 6 to 9% of the linear part, and each change
 r5t-R6	closed, counted: 34 to 48 iterations in series before the first segment starts, against 7 for a cold start in each	closed, counted: the same 34 to 48 dependent rounds, where cold segments start in one launch
 r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
 r5w-sweep	closed, measured: its verdict	won there in another form, cg-couple: 831 applications without levels for 3,513 solves in a row
-r7-third	open: the judged run on the testbed is next	open: fewer steps are fewer launches, which a card wants most; the weights are one more number a transistor and need no launch
+r7-third	closed: longer steps cost error on 5 of 19 circuits	closed with it: fewer steps were its gain on a card too
 RS-Acc0	closed, measured: its verdict	closed, counted: a step of logic_10k stands in a window of 32 for 6.4 rounds before it reaches the front (649 evaluations a device for 101 steps), so its first iterate is long gone when it could be accepted
 RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does
 SH-bjt	changes no cost	changes no cost
