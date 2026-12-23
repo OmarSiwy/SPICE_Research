@@ -260,8 +260,8 @@ const window = 64;
 /// the row list, `length` entries a row from `at` on.
 const Slice = struct { first: u32, rows: u32, length: u32, at: u32 };
 
-/// Whether the target gathers, and the compiler's back end takes the instruction.
-const gathers = builtin.zig_backend == .stage2_llvm and builtin.cpu.arch == .x86_64 and builtin.cpu.has(.x86, .avx2);
+/// Whether the target gathers faster than it loads, and the compiler's back end takes the instruction.
+const gathers = builtin.zig_backend == .stage2_llvm and builtin.cpu.arch == .x86_64 and builtin.cpu.hasAll(.x86, &.{ .avx2, .fast_gather });
 
 /// The slices of a sweep in order, from the rows by level and length.
 const Cut = struct {
@@ -288,19 +288,21 @@ const Cut = struct {
     }
 };
 
-/// The `width` entries of `values` that `at` names. Where the host has them
-/// the loads are gathers: scalar loads into memory and wide loads back wait
-/// for each other. Asserts nothing of `at`: every index of a slice is one the format wrote.
+/// The `width` entries of `values` that `at` names: gathers where the
+/// processor's are fast, else a load an entry put together in registers.
+/// AMD's gathers are microcode (Zen 2: some 16 cycles for eight `f32`, the
+/// loads 6), and loads into memory with a wide load back wait for each other.
+/// Asserts nothing of `at`: every index of a slice is one the format wrote.
 pub inline fn gather(comptime T: type, comptime width: comptime_int, values: []const T, at: *const [width]u32) @Vector(width, T) {
-    if (comptime !gathers) {
-        var read: [width]T = undefined;
-        for (&read, at) |*value, index| value.* = values[index];
-        return read;
+    const whole = if (gathers) 32 / @sizeOf(T) else 16 / @sizeOf(T);
+    if (width > whole) {
+        const half = width / 2;
+        return std.simd.join(gather(T, half, values, at[0..half]), gather(T, half, values, at[half..]));
     }
-    const whole = @sizeOf([32 / @sizeOf(T)]T) / @sizeOf(T);
-    if (width <= whole) return load(T, width, values.ptr, at.*);
-    const half = width / 2;
-    return std.simd.join(gather(T, half, values, at[0..half]), gather(T, half, values, at[half..]));
+    if (gathers) return load(T, width, values.ptr, at.*);
+    var read: @Vector(width, T) = undefined;
+    inline for (0..width) |k| read[k] = values.ptr[at[k]];
+    return read;
 }
 
 // ---- private ----
