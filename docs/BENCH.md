@@ -2239,6 +2239,9 @@ learning, most of it the 24 numbers of the curvature table written one at a time
 the updated point, a pull of the whole capacitance matrix and a scalar loop over every transistor once a step; the charges are
 read off the kept lines now. 80 were the test and the carry, which stay. It was not cache misses: blocks alone changed nothing.
 
+**Two real cores**, 559dcf3, a runner's EPYC 9V74, indicative: evaluate one worker over two 1.85x on `logic_10k`, 1.74 on `digital_pll`, 1.66 on
+`caravel_clocking`, whole runs 1.26 to 1.48x, equal bits. Before, with a parallel run a card, two workers gained 1.11, 1.11 and 1.00 there.
+
 **The line fails on one part.** Asked: at least 1.4x on `logic_10k` (1.40: met, with nothing to spare), 1.4x on `digital_pll`
 (1.03: **not met**), 1.5x on the chain and 1.15x on `ring_10k` (met), no case slower than 1.03 (met). On `digital_pll` evaluation is
 some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
