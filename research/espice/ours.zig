@@ -84,6 +84,8 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
     const order: sparse_lu.Ordering = if (way == .nested_dissection) .nested_dissection else .minimum_degree;
     var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, order);
     defer symbolic.deinit(gpa);
+    // On a thick matrix the independent sets fill, and take most of a second to order.
+    if (way == .lanes and symbolic.counts.pairs > 100 * @as(u64, symbolic.n)) return;
     var plan: ?LanePlan = if (way == .lanes) try .init(gpa, systems.pattern) else null;
     defer if (plan) |*made| made.deinit(gpa);
     const part: linear.exact.Exact = .{ .symbolic = &symbolic, .lanes = if (plan) |*made| made else null };

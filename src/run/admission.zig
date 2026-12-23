@@ -70,8 +70,10 @@ const grouped_iterations_min = 40;
 const lane_unknowns_min = 32;
 
 /// The most multiply-add pairs a row of the incumbent's factor may average
-/// for the lane factor to be tried: independent sets quadruple a chain's.
-const lane_pairs_max = 8;
+/// for the lane factor to be tried. Whole runs on Zen 2: 0.96 of the time at
+/// 18 pairs a row (`sram_1k`), even at 72 (`sram_10k`); past some hundred the
+/// independent sets fill the factor and take longer to find than they save.
+const lane_pairs_max = 32;
 
 /// What a column of the incumbent's factor and solve costs beside its
 /// entries, in the unit of `lanes.Counts.operations`. With it the
