@@ -547,10 +547,10 @@ missing, which would put build state into a pure function and print a plan
 that names a solver nobody chose. One edit each in `src/plan/plan.zig`
 (the tag) and `src/plan/place.zig` (the pin's class).
 
-**L2. Newton in delta form; the published point is the linearisation point.**
+**L2. Newton in delta form; a transient publishes the linearisation point, an operating point the one after the last update (SC8).**
 `J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
-test reads the step itself. A converged lane keeps the point its last
-accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
+test reads the step itself. In a transient a converged lane keeps the point its
+last accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
 returns before the swap; ESpice `converger.zig`). Alternative: ngspice's
 iterate form `J x_new = rhs`, which needs every device's companion current
 `g x' - f(x')` as a kernel of its own.
@@ -1325,10 +1325,12 @@ cost rule a tuner reads. The known gap `step_machine` is closed.
 
 **T11. B5 against the incumbent, measured.**
 On round 2's pulse trains at matched accuracy (the incumbent at reltol
-1e-7 as reference, log-log interpolation), B5 takes 1.58 to 1.73 times
-fewer steps at 1.11 to 1.36 times the iterations on the settling deck
-(period 2 ms) and 1.53 to 1.91 times fewer at 1.01 to 1.28 times on the
-ringing deck (200 us). The test asserts fewer steps and under twice the
+1e-7 as reference, log-log interpolation, both at reltol 1e-2 to 1e-5), B5
+takes 1.72 to 3.29 times fewer steps at 0.60 to 1.02 times the iterations on
+the settling deck (period 2 ms) and 1.43 to 1.91 times fewer at 1.01 to 1.27
+times on the ringing deck (200 us). Before SC8 it was 1.58 to 1.73 at 1.11 to
+1.36 on the settling deck: B5's error at 1e-2 and at 1e-3 was the operating
+point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewer steps and under twice the
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
@@ -3452,6 +3454,37 @@ Not in `plan.Overrides`: a plan never changes an answer past its class. Not
 in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
+
+**SC8. An operating point and a sweep's point keep Newton's last update.** (Line written before the change was run.)
+Found by the accuracy report: the core was further from the truth than
+ngspice on `dc_sweep_1024` (0.93 mV to 0.37) and `ac_amp_100` (5e-6 of the
+magnitude to 1e-11). Both cores solve the same equations (solved fully they
+agree to 1e-9 V and 3e-11) under the same acceptance test, and both publish
+the point before the last update (L2). ngspice reaches it from a cold start,
+or along the slope of the last two points, and often lands far inside the
+test; the core starts near its answer, stops at the first iterate the test
+allows, and drops an update it has computed.
+*The line.* On every comparison case and on noise and sensitivity over the
+same operating points: no further from the truth than ngspice, worst and
+root mean square, but for the reference's own doubt. One case over it and
+this is not the fix.
+*What changes.* `newton.accept` takes the step on the lanes it converges when
+its caller asks; the operating point asks, the transient does not (it
+moves charges with the point, SC7). No iteration, factor or evaluation more.
+*Result: the line holds on all nine static cases* (`research/vs-ngspice/REPORT.md`
+section 11). `dc_sweep_1024`: worst 0.93 mV to 0.0087 (ngspice 0.37), root mean
+square 23 uV to 0.14 (ngspice 6.3), the same 2,144 iterations. `ac_amp_100`: 5.4e-6
+of the magnitude to 1.4e-11 (ngspice 1.5e-11). AC, noise and sensitivities
+linearise again at the point published, so they are right with it: on a BSIM4
+chain within 1e-9 of those on the solved point (`tests/ngspice_static.zig`),
+where the dropped update left 2.5e-9, 7.3e-9 and 2.1e-9, and its sweep 0.75 mV
+off to ngspice's 0.11.
+*What else it moved.* The step machine's comparison (T11). A deck that settles
+carries its start's error, so a transient's figures below 1e-3 V taken before
+this may hold some of it.
+*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
+`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
+converge on. ngspice has no case beside them here, and no error was measured.
 
 **SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
