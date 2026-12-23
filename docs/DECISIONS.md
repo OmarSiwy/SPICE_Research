@@ -1615,6 +1615,13 @@ downloads of the published commit, GitHub's archive of it and an archive of
 a fresh clone, which agree; the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
 script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
+Since 161c9cb no VerA hash is pinned before the fork's whole `zig build test`
+has run. One step of it fails, on 0bc0092 too: the assembly probe finds no
+256-bit instruction in `meet_plain` and `fill_f64`. VerA asks for Zig 0.18 and
+is built with 0.17.1 here, whose compiler leaves both loops scalar on any
+processor. The first is a loop of VerA itself. The second is what a generated
+device does to set a memory-backed array at each evaluation; the four models
+built here (`bsim4va`, `diode`, `mos1`, `psp103`) and the kernels have none.
 
 **M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
