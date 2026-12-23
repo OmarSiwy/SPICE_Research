@@ -3461,8 +3461,10 @@ now 6.8 against 0.56, the order the same number for number (one core,
 `research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
-At least 32 unknowns (argued, not measured), at most 8 pairs a row under
-minimum degree (independent sets fill a mesh), and fewer vector operations
+At least 32 unknowns (argued, not measured), at most 32 pairs a row under
+minimum degree (8 until 23 December: whole runs on a Zen 2 take 0.94 of the time at 18 pairs,
+`sram_1k`, and tie at 72, `sram_10k`; far past that independent sets fill the
+factor), and fewer vector operations
 than the incumbent has scalar ones, a column counted as 8: fitted on 54 and
 1,094 unknowns (BENCH 27.2). The operations are counted for groups of eight
 on every host, so a host with narrower vectors takes the same order. The plan costs what it saves in 31 factors and
@@ -3569,6 +3571,23 @@ The held rows of `tran_chain_10k` take under a third of their time on one worker
 *Missed, and out.* On the Ryzen they take 0.45 of the time (1.7 us for 3.8). That is some 2 us of a round of 23 on four workers, about 1% of a run
 (estimated), for a hundred lines and other digits in the supply's current. Without it SO9 has main's bits in every row again.
 
+**SO11. One lane's tiles are replayed by up to four workers, in chunks taken in step order.**
+Between the thin factors, which go in lanes, and the thick ones, which are
+held, lie circuits whose exact factor nobody shared: on four workers a
+quarter of `sram_10k`'s run before HF9. The plan's units are cut into chunks of at least
+2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
+a run of steps, waits for the chunk that finishes it. Its work and tile planes
+are its own; L, U and the pivots are written by the step's one worker, so the
+bits are one worker's. Two chunks can meet on one line of a plane at the border
+between them, once a factor.
+*Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
+pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
+four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+*What it is worth:* where the exact factor must stand (a contract without tolerance, an unknown that is no node, an operating point) whole
+runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
+*Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
+*On a card:* no gain; the trunk stays a chain, and a chunk there is a launch.
+
 ## Step control on the devices' charges (plan step 0)
 
 **SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
@@ -3616,7 +3635,7 @@ oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
 last digits cause them: with the continuation start `ring_1k` had none and
 `ring_10k` one, which is unexplained.
 
-**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule. Pending the owner's word.**
+**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule.** (Settled 23 December 2026, SC12.)
 With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
 busy cases, judged against ngspice at 1 ps steps with tolerances a tenth.
 Worst error in mV (iterations against `trtol` 7, the default). The `trtol`
@@ -3827,6 +3846,19 @@ fifth iteration is run, 39 of GMRES to 30, for 0.9 and 1.7 mV down to 1e-6 uV.
 level, an exact symmetry of a circuit with no clock: never an iteration more,
 0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
 *For any error left after a tight last step:* look at its shape first.
+
+**SC12. ngspice's steps stay the default; steps of our own may become a second value of `grid`, if they earn it.** (23 December 2026. The owner left the choice to the lead: "make the best long-term decision".)
+The question came from `third`: on ngspice's steps the third-order current only lowers the error; its speed comes from a longest step
+stretched past ngspice's, which gives up the comparison step by step.
+*Why not the default:* that comparison finds our bugs, and "the same steps, the same error" is the claim a reader can check. A headline
+against ngspice is always on ngspice's steps; a figure on our own stands in a column of its own, with both errors against a fine reference.
+*Why not never:* at the longest step stand 98 and 93% of the steps of the two use decks and 79 to 83% of ring, chain and post, so 0.58 to 0.66
+of the steps could be enough there (at best; `logic_10k` and the short layouts 0.84 to 0.88). Time falls by less, since longer steps wake more transistors.
+*The order.* (1) The judged run of `research/campaign/third/REPORT.md`, whose line stands as committed, on the testbed, no line in `src/`. A miss closes it.
+(2) Then the core, off unless asked for: one more value of `tran.Params.grid`, no second option. Its line is committed before its code and holds at least:
+whole runs of `digital_pll_use` and `caravel_clocking_use` at most 0.80 of `main`'s, on one core and on four; rms and worst error against the fine
+reference no greater than that of ngspice's own steps, on every case; with `grid` left alone the same bytes and no time lost. 300 lines in `src/` is a stop.
+(3) A circuit with an inductor keeps ngspice's steps and the report says so: the rule feeds a lossless oscillation, 1.0010 a period at 40 steps.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

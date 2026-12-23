@@ -53,6 +53,8 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 
 ### ES-subtree Subtree-parallel refactor: DISCARDED
 
+**2026-12-23, measured on a Zen 2, and built after all** ([research/espice](../../../research/espice/README.md), DECISIONS SO11). The premise was thin circuits, whose tree is a path; those go to lanes. The middling ones (`sram_10k`, `logic_1k`, meshes) have 64 to 85% of their work in a trunk of 50 to 120 heavy columns, each of which reads thousands of leaves: subtrees alone save nothing there, ESpice's pipelined tail does. One rule replaces both: chunks of units in step order, each waited for by who reads it.
+
 **2026-12-22, campaign, both paths.** On a card: closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Independent subtrees of the elimination tree go to different cores; the trunk is pipelined.
