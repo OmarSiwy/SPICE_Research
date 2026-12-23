@@ -100,3 +100,16 @@ whole runs 1.26 to 1.48x; the bits equal in every turn. One worker on the refere
 Our generated circuits come in an order that is a partition already, so they cannot show what one would gain. The simple
 halving used here puts 1.36 times an equal share on the busier of two workers on `sram_10k`: transistors must be balanced too.
 
+
+## Chosen by itself (branch `replay-on`; the line, committed before its first run)
+
+The planner chooses replay for a transient of enough transistors that can replay, and steps back, naming why, from what it was not judged
+with (DECISIONS RB5). Whether it may, since it publishes the updated point, is the owner's to say. For the numbers:
+
+1. **Counts and added error on what the core has not been judged on**: `digital_pll_use`, `caravel_clocking_use`, `c_chip`, 30,000
+   transistors of logic and rings, 100,000 of a chain, and the fast cases at tolerances ten times tighter and ten times looser. Steps and
+   rejections equal the loop's; the added error, worst and root mean square, at most ngspice's own distance on its grid, or a microvolt (`unseen.py`).
+2. **Whole runs**, one worker, the machine alone, the default against `bypass=none` in turns: no testbed case slower than 1.03, by the
+   median of the pairs' ratios.
+3. **The floor of 500**: circuits of some 200, 350, 500 and 700 transistors of every kind, under the pins. The floor moves to the least size from which
+   none is slower than 1.03, if that is not 500.

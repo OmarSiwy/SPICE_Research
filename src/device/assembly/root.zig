@@ -43,6 +43,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -276,6 +277,9 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     if (std.debug.runtime_safety) walkedLanes(circuit, layout, stage, stage.moved_lanes);
     if (std.debug.runtime_safety) assert(std.mem.eql(bool, limited, stage.moved_lanes));
 }
+
+/// Whether replay on a budget takes a batch.
+pub const canReplay = replay.canReplay;
 
 /// The device instances that `iterations` calls of `linearize` evaluated in
 /// lane `lane`: all of them each time, but in a batch that replays (`kept`) those its

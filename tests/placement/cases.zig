@@ -189,7 +189,7 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         .{ .bar = .ngspice_point, .transistors = 499, .reason = .features_do_not_admit },
     }) |row| {
         var features = small;
-        features.models = &.{.{ .kernel = "bsim4va", .instances = row.transistors }};
+        features.models = &.{.{ .kernel = "bsim4va", .instances = row.transistors, .replays = true }};
         features.replay_bar = row.bar;
         const placed = try plan.place(&machines.laptop, &features, judged, row.pins);
         try testing.expectEqual(row.bypass, placed.what.bypass);
@@ -198,7 +198,7 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         if (row.pins.integrator == null and row.pins.window == null) try testing.expectEqual(plan.Bypass.none, (try plan.place(&machines.laptop, &features, .reference, row.pins)).what.bypass);
     }
     var features = small;
-    features.models = &.{.{ .kernel = "bsim4va", .instances = 500 }};
+    features.models = &.{.{ .kernel = "bsim4va", .instances = 500, .replays = true }};
     try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .window = 4 });
     try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .integrator = .step_machine });
 }

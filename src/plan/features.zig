@@ -71,6 +71,8 @@ pub const ModelCount = struct {
     model: []const u8 = "",
     /// Whether the batch is evaluated in lanes, `width` elements at a time.
     in_lanes: bool = true,
+    /// Whether replay on a budget takes the batch (`assembly.canReplay`).
+    replays: bool = false,
 };
 
 /// What one ordering gives a block's factor: the planner's three objectives

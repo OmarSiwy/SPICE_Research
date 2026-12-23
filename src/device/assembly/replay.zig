@@ -28,6 +28,7 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
+//! - `pub fn canReplay(batch: Batch) bool`
 //! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
@@ -40,6 +41,7 @@ const device = @import("device");
 const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
+const Shape = @import("replay/shape.zig").Shape;
 const budget = solver.nonlinear.budget;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
@@ -199,56 +201,6 @@ const Block = struct { batch: u32, from: u32, end: u32 };
 /// turn into eight quantities' lanes and back (`turned`), where one number
 /// at a time cost as much as the evaluation.
 const Shown = [directions]@Vector(2 * rows, f32);
-
-/// Where a replaying model's outputs sit among its staged ones: per
-/// direction its unknown; per row its current, its charge and their
-/// partials, `absent` for one the card makes zero.
-const Shape = struct {
-    /// The unknown of each direction, then the reference.
-    unknown: [rows]u8,
-    current: [directions]u8,
-    charge: [directions]u8,
-    conductance: [directions][directions]u8,
-    capacitance: [directions][directions]u8,
-
-    const absent = std.math.maxInt(u8);
-
-    /// The shape of `batch`, or null where the rule was not judged for its model.
-    fn of(batch: Batch) ?Shape {
-        const kind = device.kindOf(batch);
-        if (device.handWrittenOf(kind) != null) return null;
-        const record = device.layoutOf(kind);
-        if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-        if (!record.limits or record.state_count != 0 or record.unknown_count != rows or record.terminal_count != rows or record.floating != (1 << rows) - 1) return null;
-        for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
-        var shape: Shape = .{ .unknown = undefined, .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
-        shape.unknown[directions] = record.reference;
-        var next: usize = 0;
-        for (0..rows) |unknown| if (unknown != record.reference) {
-            shape.unknown[next] = @intCast(unknown);
-            next += 1;
-        };
-        for (record.outputs[0..record.linearize_count], 0..) |output, at| {
-            // A charge's row is the one its site is stamped into; it returns to the reference.
-            const row = if (output.plane == .q or output.plane == .c) for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and !stamp.minus) break stamp.row;
-            } else return null else output.row;
-            const r = shape.directionOf(row) orelse return null;
-            const place: u8 = @intCast(at);
-            switch (output.plane) {
-                .f => shape.current[r] = place,
-                .q => shape.charge[r] = place,
-                .g => shape.conductance[r][shape.directionOf(output.column) orelse return null] = place,
-                .c => shape.capacitance[r][shape.directionOf(output.column) orelse return null] = place,
-            }
-        }
-        return shape;
-    }
-
-    fn directionOf(shape: Shape, unknown: u8) ?usize {
-        return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
-    }
-};
 
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
@@ -589,6 +541,11 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
         count += found;
     }
     return count;
+}
+
+/// Whether replay takes `batch`; one of another model, or with nodes of its own, is evaluated whole.
+pub fn canReplay(batch: Batch) bool {
+    return Shape.of(batch) != null;
 }
 
 /// Moves the staged charges of every batch that replays to the point `step`

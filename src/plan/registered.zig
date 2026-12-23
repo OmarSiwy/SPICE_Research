@@ -88,7 +88,7 @@ pub const Item = enum(u8) {
     host_ceiling_gate,
     /// `ce-budget`: a transistor keeps its linear model while its terminals
     /// stay inside a budget. Tolerance. Admitted by a transient of enough
-    /// BSIM4 transistors that asks for nothing replay was not judged with (`Features.replay_bar`).
+    /// transistors that can replay and that asks for nothing replay was not judged with (`Features.replay_bar`).
     replay_budget,
 
     /// The class this item is registered under.
@@ -201,12 +201,11 @@ fn dearEvaluation(features: *const Features) bool {
     return instances > 0 and outputs >= wave_order_outputs_min * instances;
 }
 
-/// Whether the transistors of the model the replay budget was judged for
-/// are enough of them (`replay_instances_min`).
+/// Whether the transistors that would replay are enough of them (`replay_instances_min`).
 fn judgedForReplay(features: *const Features) bool {
     var instances: u64 = 0;
     for (features.models) |model| {
-        if (std.mem.startsWith(u8, model.kernel, "bsim4va")) instances += model.instances;
+        if (model.replays) instances += model.instances;
     }
     return instances >= replay_instances_min;
 }
@@ -296,7 +295,7 @@ test "Item.admits follows the features each item is registered for" {
     var stepped = dear;
     stepped.family = .transient;
     var large = stepped;
-    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19 }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45 } };
+    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19, .replays = true }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45, .replays = true } };
 
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = held, .item = .held_factor, .expected = true },
