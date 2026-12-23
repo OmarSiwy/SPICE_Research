@@ -31,7 +31,9 @@ thermal parts a tenth of the whole or more and its corner inside the band:
 Three whose channel noise is of the current's own slopes:
 
 8. `bsim4_slopes`: the amplifier with tnoimod 1.
-9. `mos3`, `jfet2`: MOS level 3 and Parker and Skellern's JFET, in saturation.
+9. `mos3`, `jfet2`: MOS level 3 in its linear region, for in saturation
+   ngspice's slope by the gate is 4% off its own current's (`mos3load.c` holds
+   `vdsat` still in it), and Parker and Skellern's JFET in saturation.
 
 Per circuit: the output's density at one point a decade, with the flicker
 part of its (first) device alone, and the noise integrated over the band,
@@ -65,7 +67,7 @@ CIRCUITS = {
                ".model mv vdmos nchan vto=3 kp=0.5 lambda=0.01 rd=2 rs=1 rg=10 cgs=20p cgdmin=2p cgdmax=40p a=1 cjo=30p is=1e-14 rb=0.1 kf=1e-22 af=1.2"], "vg", "onoise_m1_1overf"),
     "resistor": (["vin in 0 dc 2 ac 1", "r1 in out rm r=1k l=10u w=2u", "r2 out 0 1k", ".model rm r kf=1e-19 af=2 ef=0.9"], "vin", "onoise_r1_1overf"),
     "bsim4_slopes": (["vdd vdd 0 1.2", "vg g 0 dc 0.6 ac 1", "rl vdd out 10k", f"m1 out g 0 0 nch w=0.4u {WIDE}"], "vg", "onoise.m1.1overf"),
-    "mos3": (["vdd vdd 0 5", "vg g 0 dc 2 ac 1", "rl vdd out 5k", "m1 out g 0 0 m3 w=10u l=2u",
+    "mos3": (["vdd vdd 0 5", "vg g 0 dc 2 ac 1", "rl vdd out 40k", "m1 out g 0 0 m3 w=10u l=2u",
               ".model m3 nmos level=3 vto=0.7 kp=50u tox=20n gamma=0.5 phi=0.7 theta=0.05 kappa=0.2 nsub=1e16 vmax=1e5 kf=1e-26 af=1"], "vg", "onoise_m1_1overf"),
     "jfet2": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 1k", "j1 out g 0 j2",
                ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1"], "vg", "onoise_j1_1overf"),

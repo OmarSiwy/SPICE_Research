@@ -58,8 +58,10 @@ const Bench = struct {
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
-/// Newton solved as the fixture's was.
-const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000 };
+/// Newton solved as the fixture's was. The floating body of `soi_dd` conducts
+/// some 1e-16 S, under SPICE's `pivtol`: ngspice takes such a pivot where it has
+/// no larger, and the core calls the matrix singular (docs/REQUESTS.md, request 53).
+const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000, .pivtol = 1e-30 };
 
 /// The line of NO2. The core's linear resistors are at 300 K and ngspice's at
 /// 300.15, which moves a density they make alone by 2.5e-4.
@@ -75,7 +77,7 @@ const benches = [_]Bench{
     .{ .name = "vdmos", .model = "vdmos", .sources = &.{ .{ .node = .a, .volts = 10 }, .{ .node = .c, .volts = 3.5 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 50 }}, .terminals = &.{ .b, .c, .none }, .card = &.{ .{ .name = "vto", .value = 3 }, .{ .name = "kp", .value = 0.5 }, .{ .name = "lambda", .value = 0.01 }, .{ .name = "rd", .value = 2 }, .{ .name = "rs", .value = 1 }, .{ .name = "rg", .value = 10 }, .{ .name = "cgs", .value = 20e-12 }, .{ .name = "cgdmin", .value = 2e-12 }, .{ .name = "cgdmax", .value = 40e-12 }, .{ .name = "a", .value = 1 }, .{ .name = "cjo", .value = 30e-12 }, .{ .name = "is", .value = 1e-14 }, .{ .name = "rb", .value = 0.1 }, .{ .name = "kf", .value = 1e-22 }, .{ .name = "af", .value = 1.2 } } },
     // Its noise area: 10 um by 2 um.
     .{ .name = "resistor", .model = "resistor", .sources = &.{.{ .node = .a, .volts = 2 }}, .resistors = &.{.{ .ends = .{ .b, .none }, .ohms = 1e3 }}, .terminals = &.{ .a, .b }, .card = &.{ .{ .name = "r", .value = 1e3 }, .{ .name = "kf", .value = 1e-19 }, .{ .name = "af", .value = 2 }, .{ .name = "ef", .value = 0.9 }, .{ .name = "area", .value = 2e-11 } } },
-    .{ .name = "mos3", .model = "mos3", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = 2 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 5e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "vto", .value = 0.7 }, .{ .name = "kp", .value = 50e-6 }, .{ .name = "tox", .value = 20e-9 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "theta", .value = 0.05 }, .{ .name = "kappa", .value = 0.2 }, .{ .name = "nsub", .value = 1e16 }, .{ .name = "vmax", .value = 1e5 }, .{ .name = "kf", .value = 1e-26 }, .{ .name = "af", .value = 1 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 2e-6 } } },
+    .{ .name = "mos3", .model = "mos3", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = 2 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 40e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "vto", .value = 0.7 }, .{ .name = "kp", .value = 50e-6 }, .{ .name = "tox", .value = 20e-9 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "theta", .value = 0.05 }, .{ .name = "kappa", .value = 0.2 }, .{ .name = "nsub", .value = 1e16 }, .{ .name = "vmax", .value = 1e5 }, .{ .name = "kf", .value = 1e-26 }, .{ .name = "af", .value = 1 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 2e-6 } } },
     .{ .name = "jfet2", .model = "jfet2", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = -0.5 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none }, .card = &.{ .{ .name = "vto", .value = -2 }, .{ .name = "beta", .value = 1e-3 }, .{ .name = "lambda", .value = 0.02 }, .{ .name = "rd", .value = 20 }, .{ .name = "rs", .value = 30 }, .{ .name = "is", .value = 1e-14 }, .{ .name = "kf", .value = 1e-17 }, .{ .name = "af", .value = 1 } } },
 };
 
@@ -154,7 +156,8 @@ fn benchCircuit(gpa: Allocator, deck: Bench, kind: device.Kind) !Circuit {
     defer gpa.free(card);
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = @intCast(deck.sources.len), .resistors = @intCast(deck.resistors.len), .batches = 1 });
     errdefer b.deinit();
-    const nodes = [_]NodeId{ b.node("a"), b.node("b"), b.node("c") };
+    // A deck of one source has no third node.
+    const nodes = [_]NodeId{ b.node("a"), b.node("b"), if (deck.sources.len == 2) b.node("c") else ground };
     for (deck.sources) |source| b.voltageSource(at(nodes, source.node), ground, source.volts);
     for (deck.resistors) |resistor| b.resistor(at(nodes, resistor.ends[0]), at(nodes, resistor.ends[1]), resistor.ohms);
     var terminals: [4]NodeId = undefined;
@@ -201,6 +204,16 @@ fn expectDeck(name: []const u8, result: core.Result, flicker: []const u8, deck: 
     try testing.expectApproxEqRel(deck.integrated, whole, line);
 }
 
+/// Expects the noise of `bench`, on model `kind`, to be its deck's.
+fn compare(gpa: Allocator, bench: Bench, kind: device.Kind, deck: Deck) !void {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try benchCircuit(gpa, bench, kind);
+    defer circuit.deinit();
+    const result = try noiseOf(gpa, arena.allocator(), &circuit, 1, @intCast(bench.sources.len - 1), fixture.per_decade);
+    try expectDeck(bench.name, result, bench.flicker, deck);
+}
+
 // ---- tests ----
 
 test "the noise of a BSIM4 amplifier by both its thermal equations, a diode and a BSIM4 mirror is ngspice's within 0.1%, at every decade and integrated" {
@@ -228,17 +241,17 @@ test "the noise of the models once silent, and of two that read a slope, is ngsp
     // flicker alone by its own column.
     const gpa = testing.allocator;
     var compared: u32 = 0;
+    var failures: u32 = 0;
     inline for (benches) |bench| if (std.meta.stringToEnum(device.Kind, bench.model)) |kind| {
-        const deck = @field(fixture, bench.name);
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        defer arena.deinit();
-        var circuit = try benchCircuit(gpa, bench, kind);
-        defer circuit.deinit();
-        const result = try noiseOf(gpa, arena.allocator(), &circuit, 1, @intCast(bench.sources.len - 1), fixture.per_decade);
-        try expectDeck(bench.name, result, bench.flicker, deck);
         compared += 1;
+        // Every deck speaks, not the first that fails alone.
+        compare(gpa, bench, kind, @field(fixture, bench.name)) catch |failed| {
+            std.debug.print("{s}: {t}\n", .{ bench.name, failed });
+            failures += 1;
+        };
     };
     if (compared == 0) return error.SkipZigTest;
+    try testing.expectEqual(0, failures);
 }
 
 test "a flicker source integrates alike at 1 point a decade and at 50, where its transfer is flat" {

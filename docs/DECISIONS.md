@@ -4445,12 +4445,44 @@ was, so that giving it its own value makes another device (`kp` on a MOS1 given
 (ABI version 5, with `set_gmin` for the ladder's next rung). No evaluation
 entry and no line of the device interface changed.
 
-**NO3. The noise the seven quiet model files lack.** (Line written before it was built.)
+**NO3. The noise the seven quiet model files lack.** (In for five; two do not build.)
 NO1 names them: BSIM3, the two BSIM3SOI models, the power MOS, the resistor's
 flicker and the two switches.
-*The line*, NO2's: every density from 1 Hz to 1 GHz and the integral within
-0.1% of ngspice's own, a deck of its own for each model, BSIM3 by both its
-thermal and both its flicker equations; defaults that change no result without
-noise; and each model's evaluation entries the same instructions as before.
-Where ngspice's noise has a fault the model's own equations are followed, and
-the file says so. One miss and that model's is not in.
+*The line, written before it was built*, NO2's: every density from 1 Hz to 1
+GHz and the integral within 0.1% of ngspice's own, a deck of its own for each
+model, BSIM3 by both its thermal and both its flicker equations; defaults that
+change no result without noise; and each model's evaluation entries the same
+instructions as before. Where ngspice's noise has a fault the model's own
+equations are followed, and the file says so. One miss and that model's is not in.
+*What it found first: the library gave noise no slopes.* A density may read
+`ddx`, and a model may take it in a noise analysis alone (`analysis("noise")`);
+`src/vera/evaluate.zig` evaluated densities with no derivative lane and as a DC
+point, so both were 0 without a word. BSIM4's channel noise under `tnoimod` 1
+was missing whole; MOS2, MOS3, MOS9, JFET2, BSIM-CMG, the HiSIMs and the MVSG
+read slopes too. Now a density has the lanes its `ddx` reads and is asked for in
+a noise analysis. BSIM4 under `tnoimod` 1, MOS3 and JFET2 have decks.
+*Held against ngspice* (`tests/device_noise.zig`): every deck, every decade from
+1 Hz to 1 GHz and the integral.
+*It found the power MOS's file off ngspice's model:* the body diode stood inside
+RD and RS and the Miller capacitance had another formula, which moved an
+amplifier's gain at 100 MHz by 22%. Both are `vdmosset.c`'s and `devsup.c`'s now, and the AC
+response is ngspice's to 12 digits from 1 MHz to 1 GHz at three gate voltages.
+*MOS3 is compared in its linear region:* in saturation ngspice's own slope by
+the gate is 4.4% under the difference of its own currents (`mos3load.c` holds
+`vdsat` still in it), in its AC as in its noise. The file has the slope of the current.
+*A floating body needs `pivtol` lowered:* it conducts some 1e-16 S, which the
+core's factor calls singular and ngspice's takes (request 53).
+*Not held: the instructions.* VerA writes a model's densities into the function
+every evaluation runs, and what the optimiser does not drop stays: about a
+quarter more code in BSIM3's linearisation. The powers, the dear part, stand
+behind `KF != 0`: so they do now in the diode, which paid for one since NO2, and
+in MOS1, which always had. The way out is VerA's: leave out of that function what noise alone reads (request 51).
+*The switches* are written and do not build into the core, before or after:
+they hold a 64-bit integer across evaluations, which the mapping refuses
+(request 52). Loaded by ngspice through OSDI the voltage-controlled one gives
+`4kT / ron` of its closed resistance to six digits. ngspice's own is not the
+oracle: it takes the state before the operating point's into its small signals,
+so a closed switch is open in AC and noise.
+*Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
+round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
+flicker unless `AF` is 2.

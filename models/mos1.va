@@ -487,7 +487,10 @@ module mos1(d, g, s, b);
         end else sid = 0.0;
         I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * sid, "id");
         coxn = (coxp > 0.0) ? coxp : 3.9 * 8.854214871e-12 / 1.0e-7;
-        if (nlev == 0)
+        // KF off: no power, which every evaluation would pay for too.
+        if (kf == 0.0)
+            fln = 0.0;
+        else if (nlev == 0)
             fln = kf * m * pow(abs(id) / m, af) / (leff * leff * coxn);
         else if (nlev == 1)
             fln = kf * m * pow(abs(id) / m, af) / (w * leff * coxn);
