@@ -2385,6 +2385,34 @@ hold, one misses, one is out of the line's reach.*
   nine; the tool makes one. On a host whose clock moves, take the least of
   several; on a steady one the question does not arise. No other host was tried.
 
+**KR6. How many workers a region wakes, tried in the run by the clock: closed.** (Branch `trial`, 7b9be0be; 770 lines; its text with the line and every form is there.)
+A transient timed whole steps of each region on one worker and on all, and kept the quicker way; no bit depends on it. On two cores it
+held its line (1.000 to 1.002 of the better choice on average, worst 1.010; `research/vs-ngspice/logs/trial-*`). On 16 cores it is worth nothing, since the best count is seldom
+one or all: with 16 allowed it takes 1.03 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
+*What it would find that KR7 does not:* a region that is better on one worker while the others are not. By the clock of each region (12 decks, `regions.txt`) a trial that chose without
+error and cost nothing would take 0.986 of KR7's time: 0.93 to 0.96 on the five small decks, whose assembly, solve and step control are quicker alone, and 1.00 to 1.02 on the others.
+And a host where a second worker costs: on a Xeon 6975P-C it cost 7 to 12% in six of ten circuits of 1,000 transistors without replay (with it, the default from 500, it gained in nine of ten).
+That is what 770 lines and two to eight steps a trial would buy, so it is closed.
+
+**KR7. Where nobody says how many, a transient wakes at most eight workers.**
+*What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; `research/multicore/logs-zen2/scan.txt`, part of it disturbed): over 13 decks to 10,000 transistors
+four workers confined to one L3 (`taskset`) take 0.86 of the time of all sixteen, and 0.88 of that of four the system places. Up to 4,600 transistors
+no count beats them by more than a few percent; at 10,000 eight are as good or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20%.
+*The first form, whose line failed* (3ec562ca, 84 lines; `first-form.txt`): wake the cores of the caller's L3, as many again for every 8,000 transistors, and keep the first helpers on that L3.
+16 allowed: 0.944 of main's time over the 15 decks where 0.92 was asked, 0.953 on six circuits that chose nothing, `sram_10k` 1.055 where 1.05 was; four allowed 0.988 where 0.97 was. Only helpers were kept, the caller
+wanders off, and two workers then ran 1.07 times slower than free ones. Keeping the caller too would come near `taskset`, but two simulators started together may choose the same four cores
+and stay there while twelve idle; a library must not do that. Whoever runs one job at a time gets it with `taskset -c 0-3`.
+*This form* is the other half alone: in the same runs main with eight allowed took 0.952 and 0.951 of main with sixteen. A pin and a measured row decide as before; eight or fewer allowed, nothing changes; no bit moves.
+*Its line, before its run* (undisturbed, 16 allowed on processors 0 to 15, against main): the 15 decks at most 0.97 on the geometric mean, the four layouts at most 0.93, the six others
+at most 0.98, `logic_30k`, `ring_30k` and `tran_chain_100k` at most 1.03, none over 1.10; the same bytes; at most eight lines in `src/`.
+*It holds* (87f2ed93 against 183905d0; `research/multicore/logs-zen2/eight.txt`): the 15 decks 0.92, the layouts 0.86 (0.83 to 0.92), the six others 0.96, 30,000 transistors and more 0.98 to 1.02, none
+slower than that; the same bytes in every run; three lines of code. The two layouts in use and the two largest decks were void twice (others took 65 and 86% of one core) and read a third time, alone.
+*Best count by circuit, free placement, undisturbed* (`regions.txt`; it corrects the scan above): two for `mesh_600`; four for `logic_1k`, `tran_post_2k`, `logic_10k` and `digital_pll`; eight for `ring_1k`, `sampler_1k`, `ring_10k`,
+`sram_10k`, `tran_chain_10k` and `caravel_clocking`; sixteen for `sram_1k`. Eight is within 5% of the best on eight of the twelve and loses 10 to 14% on `mesh_600`, `digital_pll` and `logic_10k`, 22% on `tran_post_2k`.
+*A count for each region* (the lead's: the solve, the assembly and step control on one L3, evaluation on more), bounded by the same clock, time over sixteen's: this rule 0.91; four free 0.92; evaluation on eight and the rest on one L3 0.81;
+**four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
+0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
