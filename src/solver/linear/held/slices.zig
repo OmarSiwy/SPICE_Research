@@ -34,9 +34,6 @@ const Span = @import("tree.zig").Span;
 /// The rows of one slice.
 pub const lanes_wide = 16;
 
-/// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
-const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
-
 /// Which end of the elimination a sweep starts from; `at_once` for rows that all read what was there before it.
 pub const Direction = enum { down, up, at_once };
 
@@ -252,6 +249,9 @@ pub const Side = struct {
         }
     }
 };
+
+/// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
+const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
 
 /// The rows a matrix's slices are sorted within.
 const window = 64;

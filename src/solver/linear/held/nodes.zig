@@ -78,15 +78,29 @@ const Making = struct {
 
     fn work(making: *Making, index: u32, _: u32) void {
         var worker: Worker = .of(making.crew, index);
-        worker.walk(making.shares, .up, making, visit);
+        // Without its scratch a worker still walks, since others wait for its sets: every one of them then fails.
+        var scratch: ?Scratch = Scratch.init(making.gpa, making.structure.n) catch null;
+        defer if (scratch) |*own| own.deinit();
+        const working: Working = .{ .making = making, .scratch = if (scratch) |*own| own else null };
+        worker.walk(making.shares, .up, &working, Working.visit);
         if (index == 0) making.last = worker;
     }
+};
 
-    fn visit(making: *Making, index: u32) void {
+/// One worker's walk.
+const Working = struct {
+    making: *Making,
+    scratch: ?*Scratch,
+
+    fn visit(working: *const Working, index: u32) void {
+        const making = working.making;
         const set = &making.shares.sets[index];
-        for (set.nodes) |node| make(making.gpa, making.structure, making.values, making.cut, making.pieces, making.inverse, node) catch {
-            making.pieces[node].state = .out_of_memory;
-        };
+        for (set.nodes) |node| {
+            const made = if (working.scratch) |scratch| make(making.gpa, scratch, making.structure, making.values, making.cut, making.pieces, making.inverse, node) else error.OutOfMemory;
+            made catch {
+                making.pieces[node].state = .out_of_memory;
+            };
+        }
         const last = &making.pieces[set.nodes[set.nodes.len - 1]];
         if (last.state != .made) return;
         making.sides[index] = Sides.init(making.gpa, making.structure.n, &making.structure.tree, set, making.columns) catch {
@@ -97,20 +111,42 @@ const Making = struct {
     }
 };
 
-/// The working column: `dense` where `mark` bears its number.
-const Column = struct {
+/// One worker's working memory for its nodes. The working column is `dense`
+/// where `mark` bears its number, which no other column of the worker's had.
+const Scratch = struct {
     gpa: Allocator,
+    words: []u32,
+    reals: []f64,
+    first: []u32,
+    next: []u32,
+    at: []u32,
     mark: []u32,
     dense: []f64,
+    pivots: []f64,
     touched: std.ArrayList(u32) = .empty,
-    column: u32 = none,
+    column: u32 = 0,
 
-    fn start(working: *Column, column: u32) void {
-        working.column = column;
+    fn init(gpa: Allocator, n: usize) Allocator.Error!Scratch {
+        const words = try gpa.alloc(u32, 4 * n);
+        errdefer gpa.free(words);
+        const reals = try gpa.alloc(f64, 2 * n);
+        @memset(words[3 * n ..], 0);
+        return .{ .gpa = gpa, .words = words, .reals = reals, .first = words[0..n], .next = words[n..][0..n], .at = words[2 * n ..][0..n], .mark = words[3 * n ..], .dense = reals[0..n], .pivots = reals[n..] };
+    }
+
+    fn deinit(working: *Scratch) void {
+        working.touched.deinit(working.gpa);
+        working.gpa.free(working.words);
+        working.gpa.free(working.reals);
+        working.* = undefined;
+    }
+
+    fn start(working: *Scratch) void {
+        working.column += 1;
         working.touched.clearRetainingCapacity();
     }
 
-    fn add(working: *Column, row: u32, value: f64) Allocator.Error!void {
+    fn add(working: *Scratch, row: u32, value: f64) Allocator.Error!void {
         if (working.mark[row] != working.column) {
             working.mark[row] = working.column;
             working.dense[row] = 0;
@@ -120,7 +156,7 @@ const Column = struct {
     }
 
     /// Adds what `branches` owe the column at `place` of theirs. Returns the diagonal's.
-    fn owing(working: *Column, branches: []const *const Piece, place: usize) Allocator.Error!f64 {
+    fn owing(working: *Scratch, branches: []const *const Piece, place: usize) Allocator.Error!f64 {
         var diagonal: f64 = 0;
         for (branches) |branch| {
             diagonal += branch.owed_diagonal.items[place];
@@ -132,7 +168,7 @@ const Column = struct {
     }
 
     /// Adds the updates of the node's own columns that wait for row `j`, and sends them on. Returns the diagonal's.
-    fn pull(working: *Column, columns: *const Rows, pivots: []const f64, first: []u32, next: []u32, at: []u32, j: u32, products: *u64) Allocator.Error!f64 {
+    fn pull(working: *Scratch, columns: *const Rows, pivots: []const f64, first: []u32, next: []u32, at: []u32, j: u32, products: *u64) Allocator.Error!f64 {
         var diagonal: f64 = 0;
         var k = first[j];
         while (k != none) {
@@ -206,7 +242,9 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
     defer gpa.free(inverse);
     var pieces = [1]Piece{.{}};
     errdefer pieces[0].deinit(gpa);
-    try make(gpa, structure, values, cut, &pieces, inverse, 0);
+    var scratch: Scratch = try .init(gpa, structure.n);
+    defer scratch.deinit();
+    try make(gpa, &scratch, structure, values, cut, &pieces, inverse, 0);
     if (pieces[0].state == .made) return pieces[0].columns;
     pieces[0].deinit(gpa);
     return null;
@@ -216,9 +254,8 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
 
 /// The columns of node `node` and what it owes, its branches being done;
 /// not `made` where one of theirs is not, or a pivot is not positive.
-fn make(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
+fn make(gpa: Allocator, scratch: *Scratch, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
     const tree = &structure.tree;
-    const n: usize = structure.n;
     const of = tree.nodes[node];
     const lo = of.rows.from;
     const hi = of.rows.to;
@@ -231,23 +268,17 @@ fn make(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f
     };
     piece.columns = try .init(gpa, hi - lo, 2 * @as(usize, structure.lower_starts[hi] - structure.lower_starts[lo]));
     const columns = &piece.columns;
-    const words = try gpa.alloc(u32, 3 * n + (hi - lo));
-    defer gpa.free(words);
     // Column `k` of L waits in the list of the row it meets next; `at[k]` is its place there.
-    const first = words[0..n];
-    const next = words[n..][0 .. hi - lo];
-    const at = words[n + (hi - lo) ..][0..n];
-    const mark = words[2 * n + (hi - lo) ..];
-    @memset(first, none);
-    @memset(mark, none);
-    const reals = try gpa.alloc(f64, n + (hi - lo));
-    defer gpa.free(reals);
-    const dense = reals[0..n];
-    const pivots = reals[n..];
-    var working: Column = .{ .gpa = gpa, .mark = mark, .dense = dense };
-    defer working.touched.deinit(gpa);
+    const first = scratch.first;
+    const next = scratch.next[0 .. hi - lo];
+    const at = scratch.at[0 .. hi - lo];
+    const pivots = scratch.pivots[0 .. hi - lo];
+    const dense = scratch.dense;
+    const working = scratch;
+    var over = node;
+    while (over != none) : (over = tree.nodes[over].parent) @memset(first[tree.nodes[over].rows.from..tree.nodes[over].rows.to], none);
     for (lo..hi) |j| {
-        working.start(@intCast(j));
+        working.start();
         var pivot = values[structure.diagonal[j]];
         for (structure.lower_rows[structure.lower_starts[j]..structure.lower_starts[j + 1]], structure.lower_slots[structure.lower_starts[j]..structure.lower_starts[j + 1]]) |i, slot| {
             if (i < hi or tree.above(tree.node_of[i], node)) try working.add(i, values[slot]);
@@ -276,7 +307,7 @@ fn make(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f
     if (up != none) try piece.owed_starts.append(gpa, 0);
     while (up != none) : (up = tree.nodes[up].parent) {
         for (tree.nodes[up].rows.from..tree.nodes[up].rows.to) |j| {
-            working.start(@intCast(j));
+            working.start();
             var diagonal = try working.owing(branches[0..branch_count], place);
             diagonal += try working.pull(columns, pivots, first, next, at, @intCast(j), &piece.products);
             try piece.owed_diagonal.append(gpa, diagonal);
