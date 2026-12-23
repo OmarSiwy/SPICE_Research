@@ -319,13 +319,12 @@ pub const Trial = struct {
     }
 
     /// After every `steps_watched` steps of a settled choice: a new trial
-    /// where a region left to one worker has much more to do than when it was tried.
+    /// where a region was left to one worker and there is more to do than when it was tried.
     fn look(trial: *Trial) void {
         defer trial.watched = @splat(.{});
-        if (trial.into < trial.pause) return;
+        if (trial.into < trial.pause or std.mem.allEqual(bool, &trial.now, true)) return;
         for ([_]Region{ .evaluation, .solve }) |region| {
-            if (trial.now[@backingInt(region)]) continue;
-            if (trial.watched[@backingInt(region)].mean() > risen * trial.triedAt(region).mean()) return trial.start();
+            if (trial.watched[@backingInt(region)].mean() > alike * trial.triedAt(region).mean()) return trial.start();
         }
     }
 };
@@ -342,14 +341,14 @@ const steps_of_mixture = 4;
 /// A choice needs its time under this share of the other's.
 const better = 0.97;
 /// Two times this factor apart are clear, for a region of this share of its
-/// step or more; two ways whose work was further apart than `alike` are not.
+/// step or more; two ways whose work was further apart than `alike` are not,
+/// and that much more work than a choice was tried at asks for a new trial.
 const clear = 1.2;
 const weighty = 0.05;
 const alike = 1.25;
-/// How many steps a region's work is watched over, also the fewest from the
-/// first choice to the next trial, and how far it must rise for one.
+/// How many steps the work is watched over, also the fewest from the first
+/// choice to the next trial.
 const steps_watched = 16;
-const risen = 2.0;
 
 /// The time of a sample over its units of work, and those units.
 const Sample = struct {

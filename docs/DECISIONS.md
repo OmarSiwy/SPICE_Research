@@ -2406,12 +2406,18 @@ solver keeps the pool untried, as does the start before the first step.
    against the better of the two uniform ways, by the whole step, and the
    mixture stays only if it is faster by the same 3%. If they agree and the
    whole step does not, the whole step is right.
-6. After that no clock is read. A new trial starts when a region that got one
-   worker has over twice the counted work a sample (devices evaluated, entries
-   swept) that it was tried at. Less work needs none: the steps that could be
-   wrong are then the short ones. The work is looked at every 16 steps, over
+6. After that no clock is read. A new trial starts when some region has one
+   worker and a sample of evaluation or of the held solve has over 1.25 times
+   the work it was tried at, the quarter of point 4. Less work needs none: the
+   steps that could be wrong are then the short ones; nor does a step that has
+   the pool for everything. The work is looked at every 16 steps, over
    those 16; a new trial comes no sooner than 16 steps after the first choice,
    32 after the second, 64 after the third and so on, whatever they chose.
+   (94e017ec asked for twice the work of a region that itself had one worker.
+   With the tenth of point 2 in the work that is late: `logic_1k` with replay
+   tried again at step 266 of 416 and took 1.11 and 1.17 times its best on two
+   EPYCs. And `ring_1k` kept a mixture it had chosen at rest, 1.04 on the
+   6975P-C, since its evaluation had the pool already.)
 *What it says.* The plan's `threads` line reads "no measured row; tried in
 the run"; the report has, for each transient, how many trials there were and
 the last one's step, both times of each region and the choice. `threads=` pins every region, and a measured row decides as before.
