@@ -12,7 +12,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; whole=0 (1: the wires' part of a node's diagonal is shared out too),
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
 //          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -115,10 +115,10 @@ struct Program {
     std::atomic<int> next_chunk{0};
     double spent[8] = {};                       // test, evaluate, assemble, held, exact, publish, bound, factors
     double held_factor_s = 0;
-    // What a device may leave at a node is a part of the node's diagonal: its own, and with `whole` an even share of what the
+    // What a device may leave at a node is a part of the node's diagonal: its own, and with `whole=2` an even share of what the
     // wires there add (conductance, capacitance), so that the parts of all devices add up to the whole diagonal and no more.
     // Ground has no equation: whatever is left there moves nothing. By place and row (d g b s).
-    bool whole = false;
+    int whole = 0;                              // 1: ground is free; 2: and the wires' part of a node's diagonal shared out
     double low = 0;                             // volts that a node's tolerance is read at, at least
     std::vector<std::array<float, 4>> wire_g, wire_c;
     void share_wires() {
@@ -130,10 +130,10 @@ struct Program {
         if (whole) for (int p = 0; p < D; p++) for (int k = 0; k < 4; k++) {
             static const int terminal[4] = {0, 1, 3, 2};
             const int n = c.devices[device_at[p]].node[terminal[k]];
-            wire_g[p][k] = n == 0 ? 1e30f : float(g[n] / met[n]);
+            wire_g[p][k] = n == 0 ? 1e30f : whole < 2 ? 0 : float(g[n] / met[n]);
             // A charge that is off by dq is a current off by a dq: the conductance bears dq = g dV / a. At a = 2 / 1 ps, a tenth of
             // the decks' longest step.
-            wire_c[p][k] = n == 0 ? 1e30f : float((q[n] + g[n] / 2e12) / met[n]);
+            wire_c[p][k] = n == 0 ? 1e30f : whole < 2 ? 0 : float((q[n] + g[n] / 2e12) / met[n]);
         }
     }
     // census=<file>: every waking, one record (one thread only; campaign/matrix/wakings.py reads them).

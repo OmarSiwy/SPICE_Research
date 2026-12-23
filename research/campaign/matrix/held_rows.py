@@ -5,8 +5,8 @@
 
 Rows: `was` (every solve to the same share, a factor for every length), `near` (a new length leans on the nearest factor),
 `loose3`, `loose2`, `loose1` (near, and a solve that cannot be the step's last stops at 1e-3, 1e-2, 1e-1 of Newton's test).
-With --budget: `was` is the program as it stands, `whole` shares the whole diagonal of a node among its devices, `low..` reads
-a node's tolerance at so many volts at least besides (REPORT.md, "Why 733,000 evaluations").
+With --budget: `was` is the program as it stands, `ground` keeps no budget there, `wires` shares
+the whole diagonal of a node among its devices, `low..` is `ground` with a node's tolerance read at so many volts at least (REPORT.md, "Why 733,000 evaluations").
 All with the held factor whatever the clock says, so that counts repeat. At the end: steps, rejections and iterations against `was`.
 """
 import os
@@ -24,9 +24,9 @@ SHOWN = "was,near,loose3,loose2,loose1"
 if "--budget" in sys.argv:
     sys.argv.remove("--budget")
     HELD = {"factor": "held"}
-    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0}), "whole": (("a-timed",), {**HELD, "whole": 1}),
-                      **{f"low{v}": (("a-timed",), {**HELD, "whole": 1, "low": v}) for v in ("0.01", "0.1", "1")}}
-    SHOWN = "was,whole,low0.01,low0.1,low1"
+    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0}), "ground": (("a-timed",), {**HELD, "whole": 1}),
+                      "wires": (("a-timed",), {**HELD, "whole": 2}), **{f"low{v}": (("a-timed",), {**HELD, "whole": 1, "low": v}) for v in ("0.05", "0.1", "0.2", "0.4", "1")}}
+    SHOWN = "was,ground,low0.05,low0.1,low0.2,low0.4"
 if "--unseen" in sys.argv:
     sys.argv.remove("--unseen")
     import own

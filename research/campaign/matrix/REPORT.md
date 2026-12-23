@@ -272,3 +272,7 @@ The last row is nought by construction: a device keeps its conductances and char
 
 **Line, before the first run:** (1) and (2) together (`whole=1`), then with `low` = 0.01, 0.1 and 1 V. A setting stands if on every seen case and the layouts steps and rejections do not move, iterations stay within 1%, and the added error stays inside its limit (the rule of all rows), and in no case over 0.2 of it (twice today's worst). The setting with the fewest evaluations that stands is taken, then run once on the twelve unseen circuits. It is worth having if the whole loop gains 1.1x on `digital_pll` or `logic_10k`, by `pairs.py`.
 
+**First result, 21:10 (`logs/wr-budget.txt`): no setting stands.** No step or rejection moves, iterations within 0.4%, all inside the limit; but `opamp_loop` goes to 0.52 of it with the wires shared (0.2 is this line's), `tran_post_2k` to 0.21, and with `low=1` `opamp_open` to 0.88. We had taken (2) for the safe one, since the bound at a node stays the same. It is not: the 3% was found with the wires' part left unused, and that unused part was doing work. It also saves the least: evaluations on `digital_pll` 0.86, with `low=0.1` besides 0.57.
+
+Second try, committed before its run: (1) alone, and with `low` = 0.05, 0.1, 0.2, 0.4 V; (2) dropped. Same line, same cases.
+
