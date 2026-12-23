@@ -429,6 +429,8 @@ pub const Walk = struct {
             .supernodes = supernode_count,
             .widest_supernode = widest_supernode,
         };
+        var scratch_fronts: [32]u64 = @splat(0);
+        var scratch_updates: [32]u64 = @splat(0);
         for (0..n) |step| {
             const lower_count = lower_starts[step + 1] - lower_starts[step];
             const front = 1 + @max(lower_count, upper_row_count[step]);
@@ -436,7 +438,12 @@ pub const Walk = struct {
             counts.pairs += pairs;
             counts.widest_front = @max(counts.widest_front, front);
             if (front >= wide_front) counts.wide_pairs += pairs;
+            scratch_fronts[std.math.log2_int(u32, @max(1, front))] += pairs;
+            scratch_updates[std.math.log2_int(u32, @max(1, front))] += upper_row_count[step];
         }
+        std.debug.print("FRONTS n {d} pairs {d} widest {d} by log2:", .{ n, counts.pairs, counts.widest_front });
+        for (scratch_fronts[0..12], scratch_updates[0..12]) |p, u| std.debug.print(" {d}/{d}", .{ p, u });
+        std.debug.print("\n", .{});
 
         const lower_steps = try walk.lower_rows.toOwnedSlice(gpa);
         const upper_steps = walk.upper_steps.toOwnedSlice(gpa) catch |err| {

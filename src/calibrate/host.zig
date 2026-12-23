@@ -200,6 +200,22 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         fastest = timed.nanoseconds;
         result.width = .{ .value = width, .evidence = .measured, .sample = timed.sample };
     }
+    for ([_]u32{ 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512 }) |order| {
+        var front = try problems.clique(gpa, order);
+        defer front.deinit(gpa);
+        var shape = try sparse_lu.Symbolic.init(gpa, front.pattern, .minimum_degree);
+        defer shape.deinit(gpa);
+        const timed = try replayTime(gpa, io, &shape, front.pattern, 1, one, .w4, 25);
+        std.debug.print("CLIQUE {d}: pairs {d} us {d:.3} ns a pair {d:.4}\n", .{ order, shape.counts.pairs, timed.nanoseconds * 1e-3, timed.nanoseconds / @as(f64, @floatFromInt(shape.counts.pairs)) });
+    }
+    for ([_]u32{ 16, 32, 64, 128 }) |side| {
+        var mesh = try problems.grid(gpa, side);
+        defer mesh.deinit(gpa);
+        var shape = try sparse_lu.Symbolic.init(gpa, mesh.pattern, .nested_dissection);
+        defer shape.deinit(gpa);
+        const timed = try replayTime(gpa, io, &shape, mesh.pattern, 1, one, .w4, 25);
+        std.debug.print("GRID {d}: pairs {d} us {d:.3} ns a pair {d:.4}\n", .{ side, shape.counts.pairs, timed.nanoseconds * 1e-3, timed.nanoseconds / @as(f64, @floatFromInt(shape.counts.pairs)) });
+    }
     const width = result.width.?.value;
     const single = try replayTime(gpa, io, &symbolic, square.pattern, 1, one, width, sizes.repeats);
     const thin = single.nanoseconds / pairs;
