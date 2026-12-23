@@ -4698,6 +4698,20 @@ and the result says it is not all of them.
 *One path since the merge.* A circuit of up to 200 unknowns goes block by block
 too, its blocks dense and all their roots given: the dense path over the whole
 pencil went, and with it the rings such a chain left there.
+*Real circuits, 23 December 2026* (the audit's decks, the Ryzen 9 3950X, one core).
+`logic_1k` and `sram_1k` were refused for half the outputs tried: equal gates
+have equal poles, rounding sets four in a row 1e-5 apart, and three things were
+too strict or too weak for it. The QR of the small matrix gave up at 30 sweeps on
+one value, now at 30 a value on average (EISPACK's bound). The test took one
+Newton step and allowed 1e-6 of it; now Newton must settle within `reltol`, 1e-3,
+of where it began, which a ring of rounding still fails. And locking the vectors
+of such a cluster locked one direction for four, so a value came twice: where a
+vector has none of its own the next of the chain is locked, `(H - mu) y =` the last.
+`tests/pole_zero.zig` holds all three on a loop of 150 stages with known poles.
+Now 20 of 20 outputs of five decks are answered, 541 to 1,400 unknowns, 0.01 to 1.6 s; the
+long inner products run in vectors of eight (1.17 to 1.60 times the speed).
+*Not covered:* after a root the next is told from infinity for six decades only, so one zero
+at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
 
@@ -4725,6 +4739,9 @@ point, quiet: an instant soon after has less than the circuit at rest.
 are 100 times its RC; a BSIM4 amplifier at rest within 1e-3 of what `noise`
 integrates to; a junction driven shut in 1 ns within 1e-3 of the forward
 covariance recursion.
+*Its price*, `logic_1k` (1,046 BSIM4, 2 ns, one instant): 2.9 s on one core, eight
+times its transient, 1.4 s on four, same bytes. Four fifths is the devices at six points an
+interval, so the densities are shared out over the pool, for `noise` and `pnoise` too.
 *It replaces A6's first form* (SS11), which nothing called: `adjoint_noise.variance`,
 the trajectory store it read and their fixtures are out, and `tnoise` is the
 file of registered item 3.

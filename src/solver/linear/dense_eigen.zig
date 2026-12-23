@@ -352,6 +352,8 @@ fn qr(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
     };
     var nn = n;
     var t: f64 = 0;
+    // EISPACK's bound: thirty sweeps a value on average, not on each.
+    var left = 30 * n;
     while (nn >= 1) {
         var its: u32 = 0;
         var l: usize = undefined;
@@ -393,8 +395,9 @@ fn qr(data: []f64, n: usize, real: []f64, imaginary: []f64) Error!void {
                     }
                     nn -= 2;
                 } else {
-                    if (its == 30) return error.NoConvergence;
-                    if (its == 10 or its == 20) {
+                    if (left == 0) return error.NoConvergence;
+                    left -= 1;
+                    if (its % 10 == 0 and its > 0) {
                         t += x;
                         for (1..nn + 1) |i| a.at(i, i).* -= x;
                         const s = @abs(a.at(nn, nn - 1).*) + @abs(a.at(nn - 1, nn - 2).*);

@@ -1,7 +1,7 @@
 //! Suite: the poles and zeros nearest a point (docs/DECISIONS.md SS13), of
 //! ladders of thousands of unknowns whose every root is a closed form, real
 //! and in conjugate pairs; of many equal cells, whose one pole is as many;
-//! and of circuits small enough for the dense path, against it.
+//! and of circuits small enough to be given every root, against those.
 //! Cites: the tridiagonal Toeplitz matrix with one end fixed and one free,
 //! `2 - 2 cos((2k - 1) pi / (2N + 1))`; `src/solver/linear/dense_eigen.zig`.
 //!
@@ -59,7 +59,7 @@ fn rootsOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, row: pz.Pa
     var ledger: probe.Ledger = try .init(gpa, 1, 2);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("pz"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .pz = &.{row} }, .machine = &machine });
-    try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+    if (report.statuses[0] != .complete) return error.Failed;
     const result = report.results[0];
     const all = try arena.alloc(Complex, result.data.len / 2);
     for (all, 0..) |*root, k| root.* = .init(result.data[2 * k], result.data[2 * k + 1]);
@@ -165,9 +165,9 @@ test "a pole that 250 equal cells share is found as often as it is asked for, af
     try expectSame(&want, got.poles, 1e-9);
 }
 
-test "below the dense path's limit the nearest are the dense path's nearest" {
-    // Oracle: every root by the dense QR (`dense_eigen`), an algorithm of its own, sorted by
-    // distance: an LC line of 60 sections, and five inverting stages with two of them
+test "the nearest are the nearest of every root" {
+    // Oracle: every root, which the dense QR gives of each block (`dense_eigen`), an algorithm
+    // of its own, sorted by distance: an LC line of 60 sections, and five inverting stages with two of them
     // bridged, whose zeros stand on both sides. Around a point of its own too.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -217,5 +217,53 @@ test "below the dense path's limit the nearest are the dense path's nearest" {
             try testing.expect(got.len >= @min(case.nearest, whole.len));
             try expectSame(sorted[0..got.len], got, 1e-7);
         }
+    }
+}
+
+test "in a closed loop of 150 stages four equal poles are given, and a ring of rounding around 149 is not" {
+    // Oracle: by hand: stage k passes a tenth of its gate's voltage to a pole at -1 / (R C_k),
+    // and the last hardly reaches the first, so the poles are the stages' own. Four alike come out of rounding
+    // some 1e-5 apart. Where 149 are alike rounding puts them 0.08 of the pole away from it:
+    // no answer is the right one. Equal all round, the loop's matrix is a circulant, `(1 - 0.1 w) / R C`, `w^150 = 1`.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const Loop = struct { equal: u32, closing: f64, line: ?f64 };
+    for ([_]Loop{ .{ .equal = 4, .closing = 2e-63, .line = 1e-4 }, .{ .equal = 150, .closing = 2e-3, .line = 1e-8 }, .{ .equal = 150, .closing = 2e-63, .line = null } }) |loop| {
+        var want: [7]Complex = undefined;
+        var circuit = built: {
+            const stages = 150;
+            const farads = 1e-12;
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 1, .name_bytes = 8 * stages, .voltage_sources = 1, .resistors = stages, .capacitors = stages, .batches = 1 });
+            errdefer b.deinit();
+            const supply = b.node("vdd");
+            b.voltageSource(supply, ground, 1);
+            var label: [8]u8 = undefined;
+            var nodes: [stages]NodeId = undefined;
+            for (&nodes, 0..) |*node, k| node.* = b.node(try std.fmt.bufPrint(&label, "s{d}", .{k}));
+            const card = try device.card(&b, .sql, .{ .vth = 0.5 }, stages);
+            for (nodes, 0..) |drain, k| {
+                const load = farads * if (k < loop.equal) 1 else 1 / (1 + 0.02 * @as(f64, @floatFromInt(k)));
+                card.instance(&b, .{ drain, nodes[(k + stages - 1) % stages], ground }, .{ .k = if (k == 0) loop.closing else 2e-3 });
+                b.resistor(supply, drain, 100);
+                b.capacitor(drain, ground, load);
+                if (k < want.len) want[k] = .init(-1 / (100 * load), 0);
+            }
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        const row: pz.Params = .{ .source = .from(0), .output = .from(1), .nearest = want.len };
+        const line = loop.line orelse {
+            try testing.expectError(error.Failed, rootsOf(gpa, arena.allocator(), &circuit, row));
+            continue;
+        };
+        const got = try rootsOf(gpa, arena.allocator(), &circuit, row);
+        // All alike: the gates stand at 0.5 + u with u + 0.1 u^2 = 0.5, and a stage passes 0.2 u.
+        const share = @sqrt(1.2) - 1;
+        if (loop.equal == 150) for (&want, 0..) |*root, k| {
+            const angle = std.math.pi / 75.0 * @as(f64, @floatFromInt((k + 1) / 2)) * @as(f64, if (k % 2 == 0) 1 else -1);
+            root.* = .init(-1e10 * (1 - share * @cos(angle)), 1e10 * share * @sin(angle));
+        };
+        try expectSame(&want, got.poles, line);
     }
 }

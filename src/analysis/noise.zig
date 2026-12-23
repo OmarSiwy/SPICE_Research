@@ -169,7 +169,7 @@ pub fn run(
 
     linearized.evaluate(context.circuit, context.layout, system, context.pool, context.width, site);
     const densities = probe.begin(site.io);
-    sources.evaluate(context.circuit, context.layout, linearized.x);
+    sources.evaluate(context.circuit, context.layout, linearized.x, context.pool);
     probe.end(densities, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, sources.count) * count);
 
     for (lanes.rows, 0..) |session_row, lane| {

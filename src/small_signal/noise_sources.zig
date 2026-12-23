@@ -23,7 +23,7 @@
 //! - `pub const Sources = struct`: every source of a circuit.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, point_count: u32, carried: device.Carried) Allocator.Error!Sources`
 //!     - `pub fn deinit(sources: *Sources, gpa: Allocator) void`
-//!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64) void`
+//!     - `pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, pool: *exec.Pool) void`
 //! - `pub fn count(circuit: *const Circuit, carried: device.Carried) u32`: how many sources a circuit has.
 //! - `pub fn name(arena: Allocator, circuit: *const Circuit, source: u32, carried: device.Carried) Allocator.Error![]const u8`: a source's name.
 
@@ -31,6 +31,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const exec = @import("exec");
 const device = @import("device");
 const assembly = @import("assembly");
 const laneIndex = core.lanes.laneIndex;
@@ -127,20 +128,20 @@ pub const Sources = struct {
     /// (`Linearized.x`). Each device generator is the model's `noise` at
     /// its instance's unknowns, evaluated one point at a time (a production
     /// model's through its library, at its default state, as the operating
-    /// point commits none); a linear resistor's is `4 k T G`. Allocates nothing.
+    /// point commits none); a linear resistor's is `4 k T G`. A batch's instances
+    /// are shared out over `pool`; the bytes do not depend on it. Allocates nothing.
     /// Asserts the size of `x`.
-    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64) void {
+    pub fn evaluate(sources: *Sources, circuit: *const Circuit, layout: assembly.Layout, x: []const f64, pool: *exec.Pool) void {
         const points = sources.point_count;
         assert(x.len == @as(usize, layout.entry_count) * points);
         var next: usize = 0;
         for (circuit.batches, layout.offsets) |batch, offsets| {
             const kind = device.kindOf(batch);
-            const generators = carriedOf(device.layoutOf(kind), sources.carried);
-            if (generators == 0) continue;
-            if (device.handWrittenOf(kind)) |hand| switch (hand) {
-                inline else => |model| sources.handWritten(model, batch, offsets, layout, x, next),
-            } else sources.library(kind, batch, offsets, layout, x, next);
-            next += @as(usize, generators) * batch.instance_count;
+            const here = @as(usize, carriedOf(device.layoutOf(kind), sources.carried)) * batch.instance_count;
+            if (here == 0) continue;
+            const pass: Pass = .{ .sources = sources, .kind = kind, .batch = batch, .offsets = offsets, .layout = layout, .x = x, .first = next };
+            pool.run(@divCeil(batch.instance_count, Pass.stretch), &pass, Pass.part);
+            next += here;
         }
         const boltzmann = device.physics.boltzmann;
         for (circuit.resistors.siemens) |siemens| {
@@ -149,67 +150,89 @@ pub const Sources = struct {
         }
         assert(next == sources.count);
     }
+};
 
-    // ---- private ----
+/// One batch's densities, its first source at `first`, a stretch of its instances a part.
+const Pass = struct {
+    sources: *Sources,
+    kind: device.Kind,
+    batch: core.circuit.Batch,
+    offsets: assembly.Offsets,
+    layout: assembly.Layout,
+    x: []const f64,
+    first: usize,
 
-    /// The densities of hand-written model `kind`'s batch, its first source at `first`.
-    fn handWritten(sources: *Sources, comptime kind: device.HandWritten, batch: core.circuit.Batch, offsets: assembly.Offsets, layout: assembly.Layout, x: []const f64, first: usize) void {
-        const D = device.Device(kind);
-        const points = sources.point_count;
-        if (comptime contract.generatorCount(D) == 0) return;
-        const model = device.modelOf(kind, batch);
-        for (0..batch.instance_count) |instance| for (0..points) |point| {
-            var at: [contract.unknownCount(D)]f64 = undefined;
-            for (&at, 0..) |*value, unknown| {
-                value.* = x[laneIndex(layout.entries[offsets.first_unknown + unknown * offsets.instance_count + instance], point, points)];
-            }
-            var fields: contract.Lanes(D.Instance, f64) = undefined;
-            inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field_name, field| {
-                @field(fields, field_name) = batch.field(field)[instance];
-            }
-            const densities = contract.noise(D, Lanes(f64, 1), at, model, fields);
-            const exponents = contract.noiseExponents(D, Lanes(f64, 1), model, fields);
-            sources.keep(device.layoutOf(@fromBackingInt(@backingInt(kind))), batch, first, instance, point, &densities, &exponents);
-        };
-    }
+    /// Instances a part: some 10 us of a compact model at one point.
+    const stretch = 16;
 
-    /// Files one instance's densities and exponents at one point, those carried.
-    fn keep(sources: *Sources, record: *const device.abi.Layout, batch: core.circuit.Batch, first: usize, instance: usize, point: usize, densities: []const f64, exponents: []const f64) void {
-        var held: usize = 0;
-        for (record.generators[0..record.generator_count], densities, exponents) |generator, density, exponent| {
-            if (!sources.carried.holds(generator.kind)) continue;
-            const at = laneIndex(first + held * batch.instance_count + instance, point, sources.point_count);
-            sources.density[at] = density;
-            sources.exponent[at] = exponent;
-            held += 1;
+    fn part(pass: *const Pass, index: u32, worker: u32) void {
+        _ = worker;
+        const end = @min((index + 1) * stretch, pass.batch.instance_count);
+        for (index * stretch..end) |instance| {
+            if (device.handWrittenOf(pass.kind)) |hand| switch (hand) {
+                inline else => |model| pass.handWritten(model, instance),
+            } else pass.library(instance);
         }
     }
 
-    /// The densities of production model `kind`'s batch through its
-    /// library, one call per instance and point (this runs once per
-    /// analysis, not per iteration), its first source at `first`.
-    fn library(sources: *Sources, kind: device.Kind, batch: core.circuit.Batch, offsets: assembly.Offsets, layout: assembly.Layout, x: []const f64, first: usize) void {
-        const record = device.layoutOf(kind);
-        const points = sources.point_count;
+    /// Writes the unknowns of `instance` at `point` into `at`.
+    fn gather(pass: *const Pass, instance: usize, point: usize, at: []f64) void {
+        for (at, 0..) |*value, unknown| {
+            value.* = pass.x[laneIndex(pass.layout.entries[pass.offsets.first_unknown + unknown * pass.offsets.instance_count + instance], point, pass.sources.point_count)];
+        }
+    }
+
+    /// An instance of hand-written model `kind`.
+    fn handWritten(pass: *const Pass, comptime kind: device.HandWritten, instance: usize) void {
+        const D = device.Device(kind);
+        if (comptime contract.generatorCount(D) == 0) return;
+        const model = device.modelOf(kind, pass.batch);
+        for (0..pass.sources.point_count) |point| {
+            var at: [contract.unknownCount(D)]f64 = undefined;
+            pass.gather(instance, point, &at);
+            var fields: contract.Lanes(D.Instance, f64) = undefined;
+            inline for (@typeInfo(D.Instance).@"struct".field_names, 0..) |field_name, field| {
+                @field(fields, field_name) = pass.batch.field(field)[instance];
+            }
+            pass.keep(instance, point, &contract.noise(D, Lanes(f64, 1), at, model, fields), &contract.noiseExponents(D, Lanes(f64, 1), model, fields));
+        }
+    }
+
+    /// An instance of a production model through its library, one call a point.
+    fn library(pass: *const Pass, instance: usize) void {
+        const record = device.layoutOf(pass.kind);
         const n: usize = record.unknown_count;
+        const generators: usize = record.generator_count;
         const inputs = n + record.field_count + record.state_count;
         assert(inputs <= columns_max);
-        assert(2 * @as(usize, record.generator_count) <= columns_max);
+        assert(2 * generators <= columns_max);
         var values: [columns_max]f64 = undefined;
         var densities: [columns_max]f64 = undefined;
         var in: [columns_max][*]const f64 = undefined;
         var out: [columns_max][*]f64 = undefined;
         for (0..inputs) |column| in[column] = values[column..].ptr;
-        for (0..2 * @as(usize, record.generator_count)) |column| out[column] = densities[column..].ptr;
+        for (0..2 * generators) |column| out[column] = densities[column..].ptr;
+        for (values[n..][0..record.field_count], 0..) |*value, field| value.* = pass.batch.field(@intCast(field))[instance];
         @memcpy(values[n + record.field_count ..][0..record.state_count], record.state_defaults[0..record.state_count]);
-        for (0..batch.instance_count) |instance| for (0..points) |point| {
-            for (values[0..n], 0..) |*value, unknown| {
-                value.* = x[laneIndex(layout.entries[offsets.first_unknown + unknown * offsets.instance_count + instance], point, points)];
-            }
-            for (values[n..][0..record.field_count], 0..) |*value, field| value.* = batch.field(@intCast(field))[instance];
-            device.entriesOf(kind).noise(&.{ .inputs = &in, .outputs = &out, .card = batch.card.ptr, .first = 0, .end = 1 });
-            sources.keep(record, batch, first, instance, point, densities[0..record.generator_count], densities[record.generator_count..][0..record.generator_count]);
-        };
+        for (0..pass.sources.point_count) |point| {
+            pass.gather(instance, point, values[0..n]);
+            device.entriesOf(pass.kind).noise(&.{ .inputs = &in, .outputs = &out, .card = pass.batch.card.ptr, .first = 0, .end = 1 });
+            pass.keep(instance, point, densities[0..generators], densities[generators..][0..generators]);
+        }
+    }
+
+    /// Files one instance's densities and exponents at one point, those carried.
+    fn keep(pass: *const Pass, instance: usize, point: usize, densities: []const f64, exponents: []const f64) void {
+        const sources = pass.sources;
+        const record = device.layoutOf(pass.kind);
+        var held: usize = 0;
+        for (record.generators[0..record.generator_count], densities, exponents) |generator, density, exponent| {
+            if (!sources.carried.holds(generator.kind)) continue;
+            const at = laneIndex(pass.first + held * pass.batch.instance_count + instance, point, sources.point_count);
+            sources.density[at] = density;
+            sources.exponent[at] = exponent;
+            held += 1;
+        }
     }
 };
 

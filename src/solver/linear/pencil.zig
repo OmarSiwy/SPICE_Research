@@ -10,8 +10,8 @@
 //! every value is wanted, is solved dense (`dense_eigen.zig`); a larger one by
 //! its nearest (`sparse_eigen.zig`).
 //! A chain inside a large block is still possible, so every value from one is
-//! tested: Newton on the block's own resolvent, a complex factor, must leave it
-//! where it is. One that moves is no eigenvalue, and then no answer is given.
+//! tested: Newton on the block's own resolvent, a complex factor a step, must settle
+//! beside it. One it takes away is no eigenvalue, and then no answer is given.
 //! Cites: Duff and Reid 1978 (the block triangular form); Golub and Van Loan,
 //! 4th ed., 7.2 (a chain's sensitivity); docs/DECISIONS.md SS13.
 //!
@@ -108,9 +108,15 @@ const Cut = struct {
 /// The largest block solved dense where not all of it is wanted: some 25 cubes of it, milliseconds' work.
 const dense_max = 100;
 
-/// How far Newton may move a value a large block gave, over its distance
-/// from the point: rounding on a well-posed one leaves some 1e-12.
-const moved_max = 1e-6;
+/// How far Newton may take a value a large block gave before it settles, over
+/// its distance from the point: SPICE's `reltol`. Four equal stages come out of
+/// rounding a hundred thousandth from their pole; the ring that a chain of a
+/// hundred opens to is a tenth away from it, and Newton leaves it step by step.
+const moved_max = 1e-3;
+/// A step this small has settled, in the same measure.
+const settled_max = 1e-6;
+/// Newton's steps: towards `k` poles that rounding cannot tell apart each takes a `k`th of the way.
+const steps_max = 40;
 
 /// The eigenvalues nearest `settings.around`, nearest first: `settings.wanted`,
 /// one more where a conjugate pair would be cut, or all there are. A value
@@ -243,9 +249,9 @@ fn sparseBlock(gpa: Allocator, cut: Cut, unknowns: []const u32, block: u32, plac
     return error.SingularPencil;
 }
 
-/// Whether each of `values` is an eigenvalue: a Newton step on `1 / (l'
-/// (A + s B)^-1 r)`, `l` and `r` fixed vectors of chance, moves it by
-/// `moved_max` of its distance from `shift` at most. Of a pair one half is tested.
+/// Whether each of `values` is an eigenvalue: Newton on `1 / (l' (A + s B)^-1 r)`,
+/// `l` and `r` fixed vectors of chance, settles within `moved_max` of its
+/// distance from `shift`. Of a pair one half is tested.
 fn stand(gpa: Allocator, symbolic: *const sparse_lu.Symbolic, pattern: Pattern, a: []const f64, b: []const f64, shift: f64, pivoting: sparse_lu.Pivoting, values: []const Complex, pool: *exec.Pool, width: exec.Width) Allocator.Error!bool {
     const n = pattern.unknownCount();
     var numeric: sparse_lu.ComplexNumeric = try .init(gpa, 1);
@@ -256,34 +262,39 @@ fn stand(gpa: Allocator, symbolic: *const sparse_lu.Symbolic, pattern: Pattern, 
     defer sparse_lu.freePlane(gpa, x);
     const product = try sparse_lu.allocatePlane(gpa, .complex, n);
     defer sparse_lu.freePlane(gpa, product);
-    const left = try gpa.alloc(f64, n);
-    defer gpa.free(left);
+    const chance = try gpa.alloc(f64, 2 * @as(usize, n));
+    defer gpa.free(chance);
     var generator: std.Random.DefaultPrng = .init(0x1ef7);
-    const random = generator.random();
-    for (left) |*value| value.* = random.floatNorm(f64);
+    for (chance) |*value| value.* = generator.random().floatNorm(f64);
+    const left = chance[0..n];
+    const right = chance[n..];
     for (values) |s| {
         if (s.im < 0) continue;
-        for (matrix.re, matrix.im, a, b) |*re, *im, p, q| {
-            re.* = p + s.re * q;
-            im.* = s.im * q;
-        }
-        _ = try sparse_lu.factor(symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pivoting, gpa, pool, width);
-        if (numeric.singular[0]) continue; // singular to rounding there: it stands
-        for (x.re, x.im) |*re, *im| {
-            re.* = random.floatNorm(f64);
-            im.* = 0;
-        }
-        sparse_lu.solve(&numeric, x, pool, width);
-        const resolvent = dot(left, x);
-        @memset(product.re, 0);
-        @memset(product.im, 0);
-        for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-            product.re[pattern.row_of[slot].index()] += b[slot] * x.re[column];
-            product.im[pattern.row_of[slot].index()] += b[slot] * x.im[column];
-        };
-        sparse_lu.solve(&numeric, product, pool, width);
-        const step = resolvent.div(dot(left, product)).magnitude();
-        if (!(step <= moved_max * s.sub(.init(shift, 0)).magnitude())) return false;
+        const distance = s.sub(.init(shift, 0)).magnitude();
+        var at = s;
+        for (0..steps_max) |_| {
+            for (matrix.re, matrix.im, a, b) |*re, *im, p, q| {
+                re.* = p + at.re * q;
+                im.* = at.im * q;
+            }
+            _ = try sparse_lu.factor(symbolic, &numeric, .{ .re = matrix.re, .im = matrix.im }, pivoting, gpa, pool, width);
+            if (numeric.singular[0]) break; // singular to rounding there: it stands
+            @memcpy(x.re, right);
+            @memset(x.im, 0);
+            sparse_lu.solve(&numeric, x, pool, width);
+            const resolvent = dot(left, x);
+            @memset(product.re, 0);
+            @memset(product.im, 0);
+            for (0..n) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                product.re[pattern.row_of[slot].index()] += b[slot] * x.re[column];
+                product.im[pattern.row_of[slot].index()] += b[slot] * x.im[column];
+            };
+            sparse_lu.solve(&numeric, product, pool, width);
+            const step = resolvent.div(dot(left, product));
+            at = at.sub(step);
+            if (!(at.sub(s).magnitude() <= moved_max * distance)) return false;
+            if (step.magnitude() <= settled_max * distance) break;
+        } else return false;
     }
     return true;
 }
