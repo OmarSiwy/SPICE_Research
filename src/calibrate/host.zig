@@ -83,7 +83,15 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, sizes: Sizes) !Host
         .sockets = if (cpuinfo) |text| sockets(text) else null,
         .numa_nodes = numaNodes(io),
         .stream_gigabytes_per_second = try stream(gpa, io, &all, sizes),
-        .factor = try factor(gpa, arena, io, &one, &all, sizes),
+        .factor = tried: {
+            for (0..9) |turn| for ([_]u32{ 0, 1 << 13, 1 << 15, 1 << 16, 1 << 17, 1 << 18, 1 << 19 }) |between| {
+                var asked = sizes;
+                asked.between_elements = between;
+                const f = try factor(gpa, arena, io, &one, &all, asked);
+                std.debug.print("BETWEEN {d} turn {d} entry {d:.4} pair {d:.4} solve {d:.4} operation {d:.4} unknown {d:.4} width {t}\n", .{ between, turn, f.nanoseconds_per_entry.?.value, f.nanoseconds_per_pair.?.value, f.nanoseconds_per_solve_entry.?.value, if (f.nanoseconds_per_lane_operation) |p| p.value else 0, if (f.nanoseconds_per_lane_unknown) |p| p.value else 0, f.width.?.value });
+            };
+            break :tried try factor(gpa, arena, io, &one, &all, sizes);
+        },
         .models = try models(gpa, arena, io, &one, &all, sizes),
     };
 }
