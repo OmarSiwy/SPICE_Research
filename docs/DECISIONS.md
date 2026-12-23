@@ -2189,6 +2189,20 @@ root mean square before and after, changed by 5e-12 and 2e-11 of themselves;
 that truth is known to 2.2e-6 V. On the plain runs that have a recorded
 distance (`logs/accuracy`) the largest change is 2e-9 of it (`logic_100`), a
 bound from the change of the waveform, not a second refinement.
+*At 10,000 transistors*, on a runner of GitHub's (another processor):
+`op_chain_10k`, `tran_chain_10k` and `logic_10k` with equal counts, at most
+3.3e-14 V apart; the runner repeated the other sets too, with equal counts
+and the same two misses.
+*Time*, 25 pairs back to back (`pairs.py`), the machine alone, programs from
+GitHub (fea03f7 and bf950d3), new over old with the 95% interval of the median:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.849 (0.841 to 0.855) | 0.836 (0.828 to 0.846) |
+| `logic_1k` | 0.865 (0.854 to 0.871) | 0.863 (0.859 to 0.866) |
+| `tran_chain_10k` | 0.849 (0.847 to 0.860) | 0.850 (0.844 to 0.862) |
+| `logic_10k` | 0.947 (0.931 to 0.956) | 0.971 (0.957 to 0.981) |
+
 *What it moves.* A kernel's instance loads 5 doubles an evaluation where it
 loaded 15 (4 voltages, the multiplier, 10 latches): 80 bytes fewer read, of
 272 read and written. An accepted step loaded 15 and stored 11, 208 bytes, and
