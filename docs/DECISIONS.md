@@ -4354,6 +4354,19 @@ clock at 2, 8 or 16 units); waiters that never yield (2% at best).
 costs about half of that. New prices would hold more circuits; that is a change of
 its own, with its own counts and times.
 
+**HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
+The sweeps were laid out for the workers there were when a factor was made, and a
+solve took no more than that: a factor made on one worker was swept by one
+for good. A run that tries how many workers a solve is worth (KR6) would
+have compared one with one. A factor now keeps L (`sweeps.zig`), and the first
+solve with another number of workers lays it out for them, as many making it.
+*Alternative:* one layout, for the most workers, walked by any number. It needs
+nothing kept, and costs one worker 5 to 9% of its sweeps, since a set's rows
+fill fewer whole slices. The columns take less than a second layout, and a run
+that settles on one number has one.
+*The line* (the lead's, before the code): any change of the number between
+steps keeps the bits, one worker within 1%.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**

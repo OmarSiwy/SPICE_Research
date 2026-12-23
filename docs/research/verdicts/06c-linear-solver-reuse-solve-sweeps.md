@@ -332,3 +332,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What it assumed.** A cheap factor.
 - **What would improve or reopen it.** With `lin-stale-krylov` GMRES is the stronger form on the same data; no separate test.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
+
+### mx-one-meeting One meeting a direction by sums taken late: DISCARDED
+
+- **What it is.** Pipelined GCR (Sanan, Schnepp and May, SIAM J. Sci. Comput. 38(5), 2016): the sums of a direction are taken while the next sweep and product already run on a vector that is not yet orthogonal, and the residual's sweep and product are carried along by recurrences. The workers then meet once a direction, not twice.
+- **Reasoning.** The other meeting cannot go: a product reads the rows of other workers, so it waits for their sweeps whatever becomes of the sums.
+- **Counted** (`research/held/one_meeting.py`: f32, the held matrix's thinned factor, the core's stop, 41 recorded solves a circuit, each against a direct solve). `logic_10k`: 5.54 sweeps a solve either way, products 5.54 for 4.54, the same errors. `digital_pll`: sweeps 6.73 for 6.27, products 6.73 for 5.27, one solve broke down, and the worst error is 3e-2 of the update's reach where the usual form's is 5e-5.
+- **Priced.** A product and four more recurrences a solve: some 7 ms of 72 on one worker of `logic_10k`, so 2.2 us a direction on two workers and 0.3 on 16. A meeting of two costs 0.08 to 0.13 us on three EPYCs (measured: two flags and an answer).
+- **What would improve or reopen it.** 16 real cores where a meeting takes over 0.3 us; and then the true residual looked at, with a restart, since f32 recurrences drift.
+
