@@ -21,7 +21,7 @@ import compare as c  # noqa: E402
 
 LARGER = {
     "logic_30k": lambda: c.with_analysis(c.logic(24, 375), ("tran", 10e-12, 0.36e-9)),
-    "tran_chain_100k": lambda: c.with_analysis(c.chain(50000, True), ("tran", 10e-12, 0.1e-9)),
+    "tran_chain_100k": lambda: c.with_analysis(c.chain(50000, True), ("tran", 10e-12, 0.6e-9)),
     "ring_30k": lambda: c.with_analysis(c.rings(558), ("tran", 10e-12, 0.5e-9)),
 }
 
@@ -53,6 +53,8 @@ def main():
             broken.append(case + " failed")
             continue
         ngspice, loop, replay = (dict(zip(f[::2], f[1::2])) for f in (line.split() for line in done.stdout.splitlines()))
+        if int(replay["evaluations"]) == 0:
+            broken.append(case + " never moved: no evidence")
         moved = any(replay[key] != loop[key] for key in ("accepted", "rejected"))
         share = max(float(replay[key]) / max(float(ngspice[key]), 1e-6) for key in ("worst", "rms"))
         if moved or share > 1:
