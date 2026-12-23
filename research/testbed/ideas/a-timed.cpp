@@ -31,7 +31,7 @@
 //       thread 3 to 18% faster than before. sram_10k 1.90 to 1.95: met. digital_pll 1.76 and 1.77 on EPYC, 1.62 on the Xeon: met on
 //       one maker's only. logic_10k 1.68 to 1.69 and 1.55: NOT met. (b41201d met all three ratios, 1.71 to 1.99, on three machines, but
 //       was 7 to 9% slower than before on one thread of a fourth kind, a Xeon 8370C, so it failed our own addition.)
-// line for the tree of tops (given by the lead), committed before it was written, 22 Dec, 22:40: the top that all parts lead to is itself
+// line for the tree of tops (given by the lead), committed before it was written, 22 Dec, 22:24: the top that all parts lead to is itself
 //       cut into a tree, on the core's nested dissection order where that shortens the path. Against ba0ac25 in the same job: the
 //       trace at 16 parts (the loop's longest path and what one thread does alone, the whole loop, not the solve only) at most 0.65
 //       of today's on digital_pll and caravel_clocking and no worse on logic_10k; one thread within 3% of today's; the same bits for
