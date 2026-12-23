@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """The drivers of this folder in turns on one core of a quiet group: per file and way, the median over the turns of every number a line names.
+Every turn runs a fresh copy of each program: the pages a file happens to get can cost up to 1.39 times (research/audit/ab.py).
 Usage: timed.sh python3 research/espice/turns.py [turns=5] [ways=<way>,...] [threads=1] <name>=<driver> ... <file.sys>..."""
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 
 options, programs, files = {"turns": "5", "ways": "", "threads": "1"}, {}, []
 for word in sys.argv[1:]:
@@ -23,7 +26,9 @@ seen = {}
 for turn in range(int(options["turns"])):
     for file in files:
         for name in list(programs)[:: 1 if turn % 2 == 0 else -1]:
-            out = subprocess.run(["taskset", "-c", cores, *programs[name], file], capture_output=True, text=True, check=True)
+            with tempfile.TemporaryDirectory(dir="/dev/shm") as folder:
+                copy = shutil.copy(programs[name][0], folder)
+                out = subprocess.run(["taskset", "-c", cores, copy, *programs[name][1:], file], capture_output=True, text=True, check=True)
             for line in (out.stdout + out.stderr).splitlines():
                 deck, way, *rest = line.split()
                 if options["ways"] and way not in options["ways"].split(","):

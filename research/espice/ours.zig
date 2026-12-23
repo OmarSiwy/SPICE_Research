@@ -1,7 +1,7 @@
 //! Our sparse solvers on dumped Newton systems (`dump.patch`): one line per file and way with the nanoseconds of the
 //! set-up, the first factor, a pivoted one, a refactor and a solve, the residual, the fill and the multiply-add pairs.
 //! `theirs.zig` measures ESpice's and `klu.c` KLU's the same way on the same files.
-//! Usage: `espice-driver <workers> <file.sys>...`; past one worker under minimum degree alone
+//! Usage: `espice-driver <workers> <file.sys>...`; past one worker under minimum degree alone. `espice-driver dense`: the dense LU
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -63,10 +63,15 @@ pub fn main(init: std.process.Init) !void {
     const gpa = std.heap.c_allocator;
     const arena = init.arena.allocator();
     const arguments = try init.minimal.args.toSlice(arena);
+    if (std.mem.eql(u8, arguments[1], "dense")) return dense(gpa, arena, init.io);
     var pool: exec.Pool = try .init(gpa, init.io, try std.fmt.parseInt(u32, arguments[1], 10));
     defer pool.deinit(gpa);
     for (arguments[2..]) |path| {
         const systems: Systems = try .read(arena, init.io, path);
+        if (pool.workerCount() == 1) {
+            try orders(gpa, init.io, std.fs.path.stem(path), systems);
+            try batch(gpa, arena, init.io, &pool, std.fs.path.stem(path), systems);
+        }
         for (std.enums.values(Way)) |way| if (way == .minimum_degree or pool.workerCount() == 1) try measure(gpa, arena, init.io, &pool, std.fs.path.stem(path), systems, way);
     }
 }
@@ -78,6 +83,87 @@ fn now(io: std.Io) i96 {
 fn median(times: []u64) u64 {
     std.mem.sort(u64, times, {}, std.sort.asc(u64));
     return times[times.len / 2];
+}
+
+/// The two orders alone, with the matching before them and the choice between two numberings: their time, entries and pairs.
+fn orders(gpa: Allocator, io: std.Io, name: []const u8, systems: Systems) !void {
+    for ([_]sparse_lu.Ordering{ .minimum_degree, .nested_dissection }) |ordering| {
+        var times: [5]u64 = undefined;
+        for (&times) |*time| {
+            const start = now(io);
+            var pivots: sparse_lu.Pivots = try .init(gpa, systems.pattern, ordering);
+            time.* = @intCast(now(io) - start);
+            pivots.deinit(gpa);
+        }
+        var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, ordering);
+        defer symbolic.deinit(gpa);
+        std.debug.print("{s} {s} 1 setup {d} fill {d} pairs {d}\n", .{ name, if (ordering == .minimum_degree) "order" else "dissection", median(&times), symbolic.counts.nonzeros, symbolic.counts.pairs });
+    }
+}
+
+/// Eight of the file's matrices as one batch under minimum degree: a refactor and a solve of all.
+fn batch(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name: []const u8, systems: Systems) !void {
+    const lanes = 8;
+    const n = systems.pattern.unknownCount();
+    const slots = systems.pattern.row_of.len;
+    var symbolic: sparse_lu.Symbolic = try .init(gpa, systems.pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    const values = try arena.alloc(f64, slots * lanes);
+    const right = try arena.alloc(f64, n * lanes);
+    const x = try arena.alloc(f64, n * lanes);
+    for (0..lanes) |lane| {
+        for (systems.values(lane % systems.count()), 0..) |value, slot| values[slot * lanes + lane] = value;
+        for (systems.right(lane % systems.count()), 0..) |value, row| right[row * lanes + lane] = value;
+    }
+    var numeric: sparse_lu.Numeric = try .init(gpa, lanes);
+    defer numeric.deinit(gpa);
+    var factors: [rounds_max]u64 = undefined;
+    var solves: [rounds_max]u64 = undefined;
+    var done: usize = 0;
+    const begin = now(io);
+    while (done < rounds_max and (done < 3 or now(io) - begin < budget_ns)) : (done += 1) {
+        @memcpy(x, right);
+        const t0 = now(io);
+        _ = try sparse_lu.factor(&symbolic, &numeric, values, .of(.{}), gpa, pool, .w4);
+        const t1 = now(io);
+        sparse_lu.solve(&numeric, x, pool, .w4);
+        solves[done] = @intCast(now(io) - t1);
+        factors[done] = @intCast(t1 - t0);
+    }
+    std.debug.print("{s} batch8 1 refactor {d} solve {d}\n", .{ name, median(factors[0..done]), median(solves[0..done]) });
+}
+
+/// The dense LU on the matrices `theirs.zig` draws, a factor and a solve of one lane.
+fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
+    var pool: exec.Pool = try .init(gpa, io, 1);
+    defer pool.deinit(gpa);
+    var prng: std.Random.DefaultPrng = .init(7);
+    for ([_]u32{ 8, 16, 32, 64, 128, 256, 512 }) |n| {
+        const values = try arena.alloc(f64, @as(usize, n) * n);
+        for (values) |*value| value.* = prng.random().float(f64) - 0.5;
+        const starts = try arena.alloc(u32, n + 1);
+        const rows = try arena.alloc(core.UnknownId, values.len);
+        for (starts, 0..) |*start, column| start.* = @intCast(column * n);
+        for (rows, 0..) |*row, slot| row.* = .from(slot % n);
+        var symbolic: linear.dense_lu.Symbolic = try .init(gpa, .{ .column_starts = starts, .row_of = rows });
+        defer symbolic.deinit(gpa);
+        var numeric: linear.dense_lu.Numeric = try .init(gpa, symbolic, 1);
+        defer numeric.deinit(gpa);
+        const x = try arena.alloc(f64, n);
+        const rounds: usize = std.math.clamp(200_000_000 / values.len / n, 5, rounds_max);
+        const factors = try arena.alloc(u64, rounds);
+        const solves = try arena.alloc(u64, rounds);
+        for (factors, solves) |*factoring, *solving| {
+            @memset(x, 1);
+            const t0 = now(io);
+            linear.dense_lu.factor(symbolic, &numeric, values, 1e-13, &pool, .w4);
+            const t1 = now(io);
+            linear.dense_lu.solve(&numeric, x, &pool, .w4);
+            solving.* = @intCast(now(io) - t1);
+            factoring.* = @intCast(t1 - t0);
+        }
+        std.debug.print("dense{d} dense 1 refactor {d} solve {d}\n", .{ n, median(factors), median(solves) });
+    }
 }
 
 fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name: []const u8, systems: Systems, way: Way) !void {
