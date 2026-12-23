@@ -62,12 +62,12 @@ write every one down in `docs/research`, better or worse, with the reason.
 | 2 | `rest-step` | A step moves nothing it need not, one pull for the rows' charges (RB7) | Merged: 0.967 on one core, 0.943 on four, 28 lines less |
 | 5 | `analyses-noise` | Noise of BSIM3, SOI, power MOS, resistor (NO3) | Merged: nothing slower than 1.01 |
 | | `fewer-widths` with `audit-2` | Loads where gathers are microcode, two-byte indices (HF10); awake transistors dealt evenly (RB8); release builds 0.72 (ML12) | Merged: layouts 0.81, `logic_10k` 0.89 on one core |
-| 6 | `setup` | Set-up without work done for nobody (HF11) | Next to merge: 0.98 on one core, 0.94 on four, `logic_10k` 0.80 |
+| 6 | `setup` | Set-up without work done for nobody (HF11) | Merged: 0.98 on one core, 0.94 on four, `logic_10k` 0.80 |
 | 7 | `thin` | The exact thin factor on several threads (SO9) | Rewritten at half the lines; 1.7 to 1.9x on two cores; 4 to 16 are being timed |
 | 3 | `held-prices` | Prices of a held or exact factor (HF9) | Being judged on this processor (512 KB of L2 a core) |
 | 4 | `trial` | How many workers a region is worth | A rule from the L3 groups (KR7) in place of 770 lines of trial (KR6): being judged |
 | 8 | `analyses-gaps` | Operating point's last rungs, large pole-zero, transient noise | Being cut down; `tnoise` must bar replay until compared with a refined run |
-| | `card-3070` | The first card run, on the RTX 3070: relative times, absolute bits | Running |
+| | `card-3070` | The first whole loop on a card, an RTX 3070 (`research/campaign/card/3070/`) | Merged: every step as on the CPU, 7.8e-7 V; 212 to 162 ms by five changes. The paid run needs its fixed `barrier.cu`: `run/card-first` still has the old one, which would fail its line for a wrong reason |
 | | `espice-solvers` | ESpice's solvers against ours on our matrices | Running |
 
 **In progress, not ready**
