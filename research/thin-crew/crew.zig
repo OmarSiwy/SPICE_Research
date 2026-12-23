@@ -162,7 +162,7 @@ fn parts(io: std.Io, pool: *exec.Pool, plan: *const Plan, numeric: anytype, spli
     var least: i96 = 1 << 60;
     for (0..rounds) |_| {
         const a: std.Io.Timestamp = .now(io, .awake);
-        split.leaveInPlace(plane, x);
+        split.leaveInPlace(plane, x, &.{}, pool);
         least = @min(least, a.durationTo(.now(io, .awake)).nanoseconds);
     }
     var nothing: u32 = 0;

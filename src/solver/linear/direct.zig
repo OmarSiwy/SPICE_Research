@@ -192,7 +192,7 @@ pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f
             x[source.branch] = -residual[source.branch];
         }
         numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = residual, .places = split.unknowns, .negated = true }, x, pool);
-        return split.leaveInPlace(numeric.entries, x);
+        return split.leaveInPlace(numeric.entries, x, numeric.inner, pool);
     };
     for (x, residual) |*entry, right| entry.* = -right;
     return solve(symbolic, numeric, x, gpa, pool, width);
@@ -208,7 +208,7 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
     if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt()) {
         split.enterInPlace(numeric.entries, rhs);
         numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = rhs, .places = split.unknowns }, rhs, pool);
-        return split.leaveInPlace(numeric.entries, rhs);
+        return split.leaveInPlace(numeric.entries, rhs, numeric.inner, pool);
     };
     const right = if (symbolic.split != null) numeric.inner else rhs;
     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
