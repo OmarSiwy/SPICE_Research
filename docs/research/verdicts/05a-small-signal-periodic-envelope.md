@@ -50,6 +50,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### cA05-tradj Transient sensitivities by a backward sweep: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 after A6. The core must offer: a transient's stored steps (matrices or their factors, events, step weights) and dev-dfdp's `df/dp` and `dq/dp`.
+
 - **What it is.** After a stored transient, one backward sweep gives the derivative of one measure to every parameter.
 - **Reasoning.** Needs the same trajectory store as [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken). Published on a linear bridge circuit, where the backward (linear) sweep even ran in parallel in time at half efficiency on 48 windows.
 - **Assumed; does it still hold?** The sweep is linear, so all of [r5t-C3](04b-parallel-in-time.md#r5t-c3-parareal-open-re-judge), [r5t-C4](04b-parallel-in-time.md#r5t-c4-pfasst-and-paraexp-taken-paraexp-for-circuits-without-a-transistor) and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor) apply to it without their weakness.
@@ -72,6 +74,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 **2026-12-22, campaign (machine).** Take. A feature ngspice lacks. It needs a transient that records its trajectory; not before the time loop is settled. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-L3 Carrying a linearisation across an event: OPEN
+
+**2026-12-22, campaign, both paths.** A feature, plan step 5: part of A6 on circuits with events. The core must offer in each event's record: its time, the guard's gradient, and the slopes `dx/dt` before and after it.
 
 - **What it is.** When a trajectory crosses a state event, multiply the backward vector by the transpose of the event's saltation matrix, which accounts for the event time moving. A state change shifts the event by `dt = -(dg/dx . dx) / (dg/dx . f-)`; the jump is `(f+ - f-) dt`. Round 4 added a third part: every waveform scheduled from the event, such as a ramp, needs its own derivative by the event time.
 - **Reasoning.** Without it [r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken) is wrong on exactly the circuits it is for: clocked comparators with resets and digital blocks. Published for the forward method on a PLL of 350,000 cycles.
@@ -98,6 +102,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** built. [A04 3. Two-port](../sources/collection/analyses/04-ac-polezero-sparameters.md#3-two-port-parameters); [DECISIONS SS7](../../DECISIONS.md#the-small-signal-analyses-plan-phase-3). Code: `src/analysis/sp.zig`.
 
 ### cA06 Loop gain by two injections (Tian): OPEN
+
+**2026-12-22, campaign, both paths.** A feature, not in the plan until today, now in step 5's list; about a day. The core must offer: two injections at a named branch of an AC run (a voltage in series, a current to ground) on one factor, and the closed form that joins them.
 
 - **What it is.** Insert a voltage and a current probe in one wire of a closed loop, run two AC solves on one factor, and combine them into the loop gain.
 - **Reasoning.** Derived and checked by hand at two probe points: 31.3 degrees of phase margin, equal from both, and `1 + T` zero at the closed-loop poles. No round mentions it, and the core has no such analysis.
@@ -209,6 +215,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 **2026-12-22, campaign (machine).** Take. An oracle that shares nothing with what it checks: the gate records `pnoise` failing on two of its circuits (`chain`, `ring`), cause not found. Add it when that is looked into. [report](../../../research/campaign/machine/REPORT.md)
 
 ### cA08-ppv Oscillator phase noise by the projection vector: OPEN
+
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list. The core must offer: the periodic flow's stored steps with transposed solves, which `periodic.Flow` has, and each device's noise density at every step of the cycle.
 
 - **What it is.** The left eigenvector of the period map for the multiplier 1, carried round the cycle, turns each noise source into a drift of phase.
 - **Reasoning.** Worked by hand in the collection: diffusion constant within 0.1% of theory. No round took it up; the core has everything it needs (period map, transposed solves, densities).

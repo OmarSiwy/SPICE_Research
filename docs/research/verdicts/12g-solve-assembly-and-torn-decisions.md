@@ -54,6 +54,8 @@
 
 ### D-K19 Exact-product front kernel (B3): DISCARDED
 
+**2026-12-22, campaign, both paths.** Moot on both paths. The factor is made on the host 12 to 24 times a run, and what a card then applies runs in f32 under an f64 residual, with no count changed (D-K18, cp-apply). Nothing is left that needs f64 products built out of f32 ones.
+
 - **What it is.** Split doubles into f32 pieces whose products are exact, summed in f64.
 - **Reasoning.** Exact products exist to use a consumer card's fast integer units for f64 work. They lose on data-centre cards (0.04 to 0.39x native) and need large square products, while circuit fronts are tall and narrow. The stub stays as a known gap.
 - **What would improve or reopen it.** An RTX-class card, with rank-k updates of k 24 to 741, which nobody has timed. Low priority.

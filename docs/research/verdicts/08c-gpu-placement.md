@@ -46,7 +46,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-JG Job-gain and lane rows in the calibration: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run B: 8,192 lanes of 26 transistors, both sides on the straight-line kernels. The two rows it asks for are that run's output.
+**2026-12-22, campaign, both paths.** On the CPU: the rival of the measurement: 16 cores with the same kernels, in run B. On a card: open, run B: 8,192 lanes of 26 transistors; argued at 1.7x over 16 cores; kill under 1.3x.
 
 **What it is.** Two rows the calibration lacks: the host's throughput on every core at once, and a card's time per Newton tick at 64 to 16,384 lanes.
 
@@ -84,7 +84,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-HK Host LU kernel hash as a key of LU rows: OPEN
 
-**2026-12-22, campaign, both paths.** Changes no cost; it keeps a wrong row from being used. Smaller than it was: since no plan sends a factor to a card, the rows it guards decide nothing between CPU and card today.
+**2026-12-22, campaign, both paths.** Upkeep. It keeps a price measured with an old host factor from being used after the kernel changed. No plan sends a factor to a card, so these rows decide nothing today. An hour, when the next kernel lands that a stored row prices.
 
 **What it is.** Key each host factor row by a hash of the host factor's source, so rows measured with an old kernel do not load.
 
@@ -154,7 +154,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### CORE-CACHE A cache-rate kernel that loops inside L2: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run C. Still no rule reads the row. One question now does need a cache-rate number: 26% of the bytes of a round are scattered reads, priced between 3.9 and 6.3 ms of the loop on an H100, and no row says which. Run C times that read pattern itself, which answers this better than the row would. A CPU has its own cache rows. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+**2026-12-22, campaign, both paths.** On the CPU: no cost: a processor has its own cache rows in the calibration. On a card: open, run C: 26% of the bytes of a round are scattered reads, between 3.9 and 6.3 ms of the loop on an H100, and no row says which (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Measure a card's cache rate with one kernel that loops inside L2.
 
@@ -184,7 +184,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### CORE-DBG Debug oracle on a card: OPEN
 
-**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run F: it needs a card on a machine without a sandbox. Changes no cost on either path.
+**2026-12-22, campaign, both paths.** On the CPU: no cost: a test. On a card: open, run F: a card on a plain machine without a sandbox; changes no cost.
 
 **What it is.** Run the safety-checked oracle on a card.
 
@@ -194,7 +194,9 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 **Evidence.** [core gpu: 7. What remains](../../../research/gpu/REPORT.md#7-what-remains), [decisions: GPU: the bitwise oracle on cards, the calibratio](../../DECISIONS.md#gpu-the-bitwise-oracle-on-cards-the-calibration-tool-measured-machine-files-plan-phase-6)
 
-### R4-SASS Ship machine code, never PTX: OPEN
+### R4-SASS Ship machine code, never PTX: TAKEN (needed, by measurement)
+
+**2026-12-22, campaign, both paths.** Taken by measurement: no run at the goal's speed can pay the driver's compile. It is built with the first production model on a card (CORE-46); `ptxas` comes with the `nvidia-cuda-nvcc` wheel.
 
 **Campaign, 2026-12-22 (batch `card`): needed, by measurement.** From PTX the driver spent 588 ms (H100) and 503 ms (A100) on the straight-line BSIM4 alone, more than a whole 10,000-transistor run is allowed (315 ms). [run 1](../../../research/campaign/card/kernel/run1.txt)
 
@@ -248,7 +250,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-G1 Lane groups: host work on the pool, then a batched dense LU: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run C. Stages 1 and 2 are the core's normal way. For stage 3 the flops are easy and the rate is not known: 100 unknowns at 32 harmonics are a dense matrix of 6,500, 1.8e11 operations, 3.2 ms at an H100's measured rate for products, but no row says what a card's dense factor reaches. Run C times batched factors of order 1,300 and 6,500. Beside it stands a rival that needs no dense matrix: all steps of a period at once (cA08-ms, 4 to 22 rounds, counted).
+**2026-12-22, campaign, both paths.** On the CPU: stages 1 and 2 are the core's normal way; the dense factor on the host is what a card must beat five times over. On a card: open, run C: 6,500 unknowns are 1.8e11 operations, 3.2 ms at an H100's measured rate for products; no row says what a dense factor reaches.
 
 **What it is.** Lane groups whose work is on the host: fan it over the pool, refuse the group if the host binds, and as a last stage factor the dense harmonic-balance matrices as one card batch.
 
@@ -290,7 +292,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R3-H3 Lane ranges across cards: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run B with a second card, and only for ensembles. One run cannot use it: its loop waits 198 times and each wait would cross between cards. A CPU's form is a range of lanes for each core, which is built.
+**2026-12-22, campaign, both paths.** On the CPU: built: a range of lanes for each core. On a card: open, run B with a second card, for ensembles only: 1.2 to 1.3x (model); one run waits 198 times and cannot use it.
 
 **What it is.** Give each card a contiguous range of lanes and copy shared factors to every card.
 
@@ -304,7 +306,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### ES-FAKE Fake cards for multi-card tests: OPEN
 
-**2026-12-22, campaign, both paths.** Changes no cost: a way to test R3-H3's code with one card. Stands or falls with R3-H3.
+**2026-12-22, campaign, both paths.** Upkeep: a way to test R3-H3's code with one card. Stands or falls with R3-H3.
 
 **What it is.** Let one card pose as several, to test multi-card code.
 
@@ -314,7 +316,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R3-HIP AMD Instinct through HIP: OPEN
 
-**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run H: nobody rents us an AMD card.
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a card's back end. On a card: open, run H: nobody rents us an AMD card; the images are built and none has ever run.
 
 **What it is.** Run the same kernels on AMD Instinct cards through HIP.
 
@@ -338,7 +340,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-RTX A consumer card in the machine files: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run E or F: two commands on the owner's laptop, no rent.
+**2026-12-22, campaign, both paths.** On the CPU: no cost: a row of a machine file. On a card: open, run E or F: two commands on the owner's laptop, `zig build oracle` and `zig build calibrate`; no rent.
 
 **What it is.** Measure a consumer card with the core's own oracle and calibration.
 
@@ -392,7 +394,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-K2 Bandwidth cap on threads: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN; the matrix batch's queued run on 1 to 32 cores gives the answer. Its first run already points to the idea: one held solve of mgmt_protect took 1,459 us on one core, 613 on 4, 470 on 16 and 515 on 32, so a cap on threads for one kernel is worth 1.1x at 32 (measured, one container). Nothing for a card, whose memory feeds its threads by its own dealing.
+**2026-12-22, campaign, both paths.** Waits for run 2 of PRIORITY.md, which times the held solve on 1 to 32 real cores. The bound so far is 1.1x at 32 cores and nothing at 16.
 
 **What it is.** Give a streaming kernel only as many threads as the memory can feed: rate / demand.
 
@@ -406,7 +408,7 @@ The verdict was forced by the bench, not by the card: no case has more than some
 
 ### R4-K3 A factor copy per NUMA node: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run G: no host with two sockets, and a rented guest does not show which memory it got. Cannot exist on a card; the copy of a shared factor on each of two cards is part of R3-H3.
+**2026-12-22, campaign, both paths.** On the CPU: open with r4-numa: up to 2x in the memory regime on two sockets (argued); kill under 10%. On a card: cannot exist on a card; the copy of a shared factor on each of two cards is part of R3-H3.
 
 **What it is.** Copy a shared read-only factor to every memory node and let each thread touch its own lanes first.
 

@@ -158,6 +158,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r4-numa First touch and replicas on two sockets: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for a host with two sockets that shows them; a rented guest does not. One idea with R4-K3 for a shared factor.
+
 - **What it is.** Each owner writes its part first; a shared factor is copied to each node. Linux places a page on the node of the first writer. `Stage.init` fills on the calling thread. Round 4's K3 adds a replica of a read-only factor a node.
 - **Reasoning.** Argued up to 2x in memory-bound bodies on two sockets. No two-socket host was measured; the Intel guest spanned two sockets and was not analysed for it. Ownership (1B) makes first touch free.
 - **What it assumed.** One socket.
@@ -168,6 +170,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Not now. NOT TESTABLE HERE without two sockets. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r4-bwcap Cap threads by bandwidth: OPEN
+
+**2026-12-22, campaign, both paths.** One idea with R4-K2. For the evaluation the count says no cap is needed up to 32 cores: 250 bytes in 96 ns are 2.6 GB/s a core, 83 GB/s for 32, and a server's socket streams more. What is left is the solve, in run 2 of PRIORITY.md.
 
 - **What it is.** Threads = min(cores, stream bandwidth over the kernel's bytes a ns). For cheap bodies: a diode, assembly, residual passes.
 - **Reasoning.** Argued ceilings of 17 to 34 cores a socket. BSIM4 at 900 ns was far from it. At 80 ns and about 500 bytes it needs 6 GB/s a core, so 16 cores are near 100 GB/s: the cap now touches the dear model too (argued here), but only for stages beyond the caches.

@@ -12,6 +12,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### cA13-dc Mismatch by sensitivities: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 ("Noise and sensitivity"). The core must offer dev-dfdp: `df/dp` from the production models; the adjoint solve stands.
+
 - **What it is.** Output variance is the sum of each parameter's sensitivity times its spread, squared, from one adjoint solve.
 - **Reasoning.** 51.42 mV against 51.74 from 20,000 samples, for two solves, and it ranks the causes. It misses the mean shift and the skew.
 - **Assumed; does it still hold?** Waits for [cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken): production models have no parameter derivatives yet.
@@ -132,6 +134,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### li-pseudo Mismatch as low-frequency noise through periodic noise: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 after dev-dfdp. The core must offer: a parameter's offset as a noise source, which is `df/dp` times its spread, at an offset frequency near zero in periodic noise.
+
 - **What it is.** Treat each parameter's offset as a very slow noise source and read delay, offset or frequency spread from one periodic noise run.
 - **Reasoning.** Published: 100 to 1,000 times faster than 1,000 samples; its error passes 10% once the 3-sigma current mismatch exceeds 39%.
 - **Assumed; does it still hold?** The core has the periodic noise analysis; what is missing is again the parameter derivative ([cA05-sens](05a-small-signal-periodic-envelope.md#ca05-sens-sensitivity-to-device-parameters-taken)).
@@ -181,6 +185,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Evidence.** measured, toy. [r3 timescales S3. Charge-exact](../sources/r3/timescales/REPORT.md#s3-charge-exact-pwl-sources-with-cluster-first-clipping-new-hook-only); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here).
 
 ### r4-D7 Counters that declare their next edge in clock edges: OPEN
+
+**2026-12-22, campaign, both paths.** A feature of the digital boundary, now in step 5's list with r3-S2. The contract must offer: a block's answer "wake me at the N-th edge" beside "wake me at time t".
 
 - **What it is.** A divider by N tells the solver to wake it at the N-th edge, not at every edge.
 - **Reasoning.** On the PLL 6,234 wake-ups would become about 1,041. No analog work is saved in a transient.

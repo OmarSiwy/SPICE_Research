@@ -111,6 +111,8 @@
 
 ### ES15-Job A machine-file row for throughput of J runs at once: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for 16 real cores: a row of the calibration, taken in run 5 of PRIORITY.md. A forecast that takes J cores for J times the speed is wrong by up to 1.5x (measured in ESpice).
+
 - **What it is.** Price a batch from the measured gain of many runs, by circuit size.
 - **Reasoning.** Outer scaling falls with circuit size (17.0 to 11.1x from 855 to 8,505 unknowns) as runs fight for cache and memory. A planner that assumes J cores give J is wrong by 1.5x.
 - **What would improve or reopen it.** One calibration row a size class. Do it with the thread rows of D-P6.
@@ -156,6 +158,8 @@
 
 ### ES15-Split One batch split between host and card: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for run B, and then needs no run of its own. If a card does a batch c times faster than the cores, both together gain (1 + c) / c over the card: 1.6x at c = 1.7, and under its kill line of 1.25x from c = 4. Host and card may differ in the last digits now (owner), so rows from two sides are allowed.
+
 - **What it is.** The first share of rows on the card, the rest on the cores, at once.
 - **Reasoning.** While the card runs its share, the host's cores are idle. The model predicts 6.4 s where either side alone takes 9.45 or 14.6. Two results of one sweep would then come from two backends.
 - **What it assumed.** That host and card differ in bits. Our hand-written kernels are bitwise equal on four cards, so the objection may not hold here.
@@ -175,6 +179,8 @@
 **2026-12-22, campaign (machine).** Take. The same kind of mistake as today's width: the planner decides from a price that is wrong by 1,194x and says nothing. One number from `dc` and `ac`. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES15-Stream Compute measures while running and keep no waveforms: OPEN
+
+**2026-12-22, campaign, both paths.** A feature of batches, plan step 5 (B4 and lane batches). The core must offer: a list of saved unknowns or measures in the query, and an accepted point handed to a measure in place of the record. Saved unknowns first.
 
 - **What it is.** For a sweep or ensemble that asks only for measures, evaluate each measure as points are accepted and store none of the waveform.
 - **Reasoning.** A 1,000-row sweep in ESpice fell from 6.5 GB to 168 MB. Waveforms, not factors, were the larger term of a batch's memory, so this decides how many lanes fit.

@@ -65,7 +65,9 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** G2 repairs part of it. With replay and small steps gate coupling is stronger, not weaker.
 - **Evidence.** [r3 netlists N3](../sources/r3/netlists/REPORT.md#n3-one-way-stage-preconditioner), [r4 bigdesigns §4.2](../sources/r4/bigdesigns/REPORT.md#42-n3-on-every-design)
 
-### G2 N3 keeping capacitors inside each block (N3i): OPEN
+### G2 N3 keeping capacitors inside each block (N3i): DISCARDED (one step at a time; over a window it is cg-couple)
+
+**2026-12-22, campaign, both paths.** Its next step was run: production-model Jacobians on flattened layouts, blocks that keep their inner capacitors (cg-couple by=block). A step at a time they need 956 applications where the held device-free matrix needs 414 on `digital_pll`. Over a window of steps the same blocks are what the card's loop is built on (cg-couple, taken). So the splitting was right and its use was wrong.
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 

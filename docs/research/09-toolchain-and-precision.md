@@ -24,7 +24,7 @@ State: 2026-12-22. Reasoning per idea: [precision and toolchain](verdicts/09a-pr
 
 ### Card images
 
-- PTX needs no card and no SDK: the example emits it in one command. Assembling it needs only `ptxas` from the PyPI wheel `nvidia-cuda-nvcc-cu12`. That gives register and instruction counts at build time ([R4-K4](verdicts/08c-gpu-placement.md#r4-k4-kernel-census-at-build-time-open)) and machine code to embed ([R4-SASS](verdicts/08c-gpu-placement.md#r4-sass-ship-machine-code-never-ptx-open)). Neither is wired into the build; it sets `.sass = false`.
+- PTX needs no card and no SDK: the example emits it in one command. Assembling it needs only `ptxas` from the PyPI wheel `nvidia-cuda-nvcc-cu12`. That gives register and instruction counts at build time ([R4-K4](verdicts/08c-gpu-placement.md#r4-k4-kernel-census-at-build-time-open)) and machine code to embed ([R4-SASS](verdicts/08c-gpu-placement.md#r4-sass-ship-machine-code-never-ptx-taken-needed-by-measurement)). Neither is wired into the build; it sets `.sass = false`.
 - Derive launch arguments from the entry's signature ([R3-ARG](verdicts/09a-precision-and-toolchain.md#r3-arg-launch-arguments-derived-from-the-kernels-signature-taken), built).
 
 ### Build system traps on 0.17

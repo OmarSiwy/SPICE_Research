@@ -20,6 +20,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### adm-awake Admit threads by awake devices, not by circuit size: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md. Skipping is taken now (ce-budget), so the pending list is what candidate A shares out, and the threshold in awake devices is that run's first question. Kill as written: under 1.5x at 8 workers on 100 awake devices.
+
 - **What it is.** Start workers when the pending list's work exceeds the barriers' cost. Work an iteration = pending count x 80 ns + rows x their cost. Use p workers only while work / p is several times the barrier.
 - **Reasoning.** PLAN keeps circuits under about 1,000 devices on one worker. That number comes from quiet circuits after replay: 29 devices awake need 1.7 ms on one core and 1.4 on 16. A busy 200-device circuit has 200 awake, and there the kernel alone measured 7.3x at 16 threads. So the right quantity is the pending count, which is known before each evaluation. Break-even: two workers save half the work, so 1.8 µs of meetings needs about 45 awake devices (argued here).
 
@@ -119,7 +121,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R13 Work stealing: OPEN
 
-**2026-12-22, campaign, both paths.** On a card: cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT.
+**2026-12-22, campaign, both paths.** Waits for run 5 of PRIORITY.md with adm-awake: the same list, shared out equally or by owner.
 
 - **What it is.** Idle workers take tasks from busy ones. A deque a worker, reduced in a fixed order so that bytes hold.
 - **Reasoning.** Discarded because the graph is known at the symbolic step, tasks are 2 to 60 µs, and stealing moves data off its owner.
@@ -181,6 +183,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-place Placement by L3 groups and pinning: OPEN
 
+**2026-12-22, campaign, both paths.** Waits for a machine without a hypervisor. Its bound is small: 0.3 us a barrier, a few barriers an iteration of 50 us or more, so under 2% of a circuit of 10,000 transistors. It matters only near 1,000.
+
 - **What it is.** Leaders per 8 workers should follow the shared cache. Groups of 8 follow a CCX on Zen.
 - **Reasoning.** In guests it fails: `lscpu` reports L3s of 16 that latency contradicts, vCPUs move between cores within seconds, and pairs cross an L3 at 170 to 260 ns. The two-level barrier still reached 0.90 µs. On bare metal it was never tried.
 - **What it assumed.** Guests.
@@ -192,6 +196,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Not now. Needs bare metal; guests lie about their caches. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-hybrid Barriers for wide levels, flags for narrow ones: OPEN
+
+**2026-12-22, campaign, both paths.** Its factor half is closed by bound, a factor being 0.5 to 2.4% of a held run. Its solve half is a rule for the sweep of r5-S13: a barrier for a wide level, a flag for a narrow one. Subtrees already took the wide levels, so at most 1.3 to 1.4x of the linear part is left, on 8 or more real cores: run 2 of PRIORITY.md, only if the sweep's top still costs over a third there.
 
 - **What it is.** CKTSO's switch between a barrier a level and waiting on each row's flag. Wide levels: a barrier. Narrow tail: each row spins on the rows it needs.
 - **Reasoning.** Published: 4.86x on the factor and 2.3x on the solve at 16 threads of a Xeon Gold 6130, against its own one thread. Read as support for a direction and not tried. Our thin circuits have no wide levels; meshes and post-layout blocks do.
