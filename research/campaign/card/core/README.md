@@ -44,9 +44,9 @@ So 15 launches a round and 11 an application: **29 a step on the layout, 42 on `
 
 ## 3. The line
 
-**To stay, on this machine, in turns with the CPU's default on four cores** (set-up of the path inside, driver start outside and reported beside it):
+**To stay, on this machine, in turns with the CPU's default on four cores** (set-up of the path inside, driver start outside and reported beside it). The CPU's side is pinned: the driver of `main` 4a3d5657. The newest `main` is reported beside it, without a verdict.
 1. `digital_pll_use` and `logic_10k`: every step of the CPU's window of the same width, no node over 1e-5 V from it; the same bytes on a second run; every new entry equal to its host run in every bit.
-2. `digital_pll_use`: at most **0.85** of the CPU's time (now 1.03 s on four cores, 2.41 on one).
+2. `digital_pll_use`: at most **0.85** of that driver's time (`main` 183905d0 took 1.03 s on four cores, 2.41 on one).
 3. `logic_10k`: at most **220 ms**; `loop.cu` takes 153 at width 16. It will not beat four cores (140 ms) here: some 86 ms are the transistor's double precision.
 
 **Expected here** (estimate): layout 2,212 x 0.16 + 326 x 1.12 ms + inverses 40 to 70 = 0.75 to 0.80 s (0.16: the measured 0.143 with the finer inverse that saves applications). Logic 0.15 + 0.05 = 0.20 s.
@@ -57,6 +57,15 @@ Layout: 2,212 x 45 to 83 + 326 x 110 to 165 us + inverses = **0.18 to 0.31 s, 12
 **Only the paid run can settle:** what a graph's launch and a wait cost there; how much of the 140 us is latency, which does not shrink; whether double precision at full rate brings the transistor to 0.8 ns a piece in the loop. `graph.cu` should join it.
 
 **What may still kill it, proved first in stage 2:** the inverse of the held factor. The testbed takes 163 ms for one (from an exact factor, in complex numbers); I need 10 on four cores, by columns from the core's thinned factor. Its counts must hold with that factor too. If either fails, I stop and report before writing a kernel.
+
+### The inverse's line, committed before its prototype was written
+
+`inverse.zig`, linked to the core's modules, takes the core's own device-free matrix (`Linearised.passive`) at the operating point, has the core's held solver make its thinned factor, and inverts the factor's triangle by columns. Both, or it is dead:
+
+1. **Time: at most 10 ms a held inverse on four cores of one L3 group**, the median over the lengths of step of a run, for each of `digital_pll_use`, `caravel_clocking_use` and `logic_10k`. Inside: the thinned factor, the inverse, and both orders of its entries as the card's two products read them. Outside: filling the device-free matrix, reported beside it, and the copy to the card. Medians of at least 7 runs, `timed.sh`.
+2. **Counts: at most 5% more applications** than with the testbed's inverse, read back by the testbed for the same lengths of step (`near=0.5`): 2,212 on `digital_pll_use` and 2,408 on `caravel_clocking_use` at width 12, 334 on `logic_10k` at 16. So at most **2,322, 2,528 and 350**. Same steps, every node within 1e-5 V of the exact window.
+
+One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_post_2k` and `ring_1k` are then run once with it and reported.
 
 ## 4. The size
 
