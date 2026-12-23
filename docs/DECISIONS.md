@@ -2380,15 +2380,17 @@ A transient timed whole steps of each region on one worker and on all, and kept 
 held its line (1.000 to 1.002 of the better choice on average, worst 1.010; `research/vs-ngspice/logs/trial-*`). On 16 cores it is worth nothing, since the best count is seldom
 one or all: with 16 allowed it takes 1.03 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
 
-**KR7. A transient wakes the cores of the caller's last-level cache, and as many again for every 8,000 transistors.** (The line, before the code.)
-*What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; the same scan): four workers on one L3 take 0.86 of the time of all sixteen
-over the 13 decks to 10,000 transistors, and 0.88 of the time of four that the system places. Up to 4,600 transistors no count beats them by more than a few percent. At 10,000 eight are as good
-or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20% to sixteen.
-*The rule.* `exec.Pool` keeps as many helpers as fit on the L3 of the thread that made it. Where neither a pin nor a measured row says how many, a transient of one lane wakes
-`cores of that L3 * ceil(transistors / 8,000)`. Where one L3 serves every core, or the system does not say, that is everyone, as before. No clock, and no bit moves.
-*The line*, 16 workers allowed on processors 0 to 15, against main, whole runs, fresh copies each turn: (1) over the 15 decks at most 0.92 on the geometric mean, none over 1.05;
-(2) the same on circuits that chose nothing here: `v_logic_5k`, `u_logic_2k`, `u_ring_600`, `sampler_1k_t50`, `logic_1k_t50`, `v_logic_1v2`; (3) with four workers allowed at most 0.97, none over 1.05;
-(4) the same bytes on 1, 2, 4, 8 and 16 workers; (5) at most 60 lines in `src/`.
+**KR7. Where nobody says how many, a transient wakes at most eight workers.**
+*What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; `research/multicore/logs-zen2/scan.txt`, part of it disturbed): over 13 decks to 10,000 transistors
+four workers confined to one L3 (`taskset`) take 0.86 of the time of all sixteen, and 0.88 of that of four the system places. Up to 4,600 transistors
+no count beats them by more than a few percent; at 10,000 eight are as good or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20%.
+*The first form, whose line failed* (3ec562ca, 84 lines; `first-form.txt`): wake the cores of the caller's L3, as many again for every 8,000 transistors, and keep the first helpers on that L3.
+16 allowed: 0.944 of main's time over the 15 decks where 0.92 was asked, 0.953 on six circuits that chose nothing, `sram_10k` 1.055 where 1.05 was; four allowed 0.988 where 0.97 was. Only helpers were kept, the caller
+wanders off, and two workers then ran 1.07 times slower than free ones. Keeping the caller too would come near `taskset`, but two simulators started together may choose the same four cores
+and stay there while twelve idle; a library must not do that. Whoever runs one job at a time gets it with `taskset -c 0-3`.
+*This form* is the other half alone: in the same runs main with eight allowed took 0.952 and 0.951 of main with sixteen. A pin and a measured row decide as before; eight or fewer allowed, nothing changes; no bit moves.
+*Its line, before its run* (undisturbed, 16 allowed on processors 0 to 15, against main): the 15 decks at most 0.97 on the geometric mean, the four layouts at most 0.93, the six others
+at most 0.98, `logic_30k`, `ring_30k` and `tran_chain_100k` at most 1.03, none over 1.10; the same bytes; at most eight lines in `src/`.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 

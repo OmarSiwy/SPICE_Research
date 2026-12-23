@@ -14,7 +14,6 @@
 //! Contents:
 //! - `pub const Analysis = struct`: what an analysis says of one batch.
 //! - `pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, dissected: ?sparse_lu.Counts, trial: ?admission.Trial, analysis: Analysis, kernels: []plan.ModelCount) plan.Features`
-//! - `pub fn cachesOf(models: []const plan.ModelCount) u32`: how many last-level caches a transient's step is worth.
 //! - `pub fn replayBarOf(row: anytype) plan.ReplayBar`: what a transient's row asks that replay was not judged with.
 //! - `pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides`: the pins that reach a family's batches.
 
@@ -126,14 +125,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
-}
-
-/// How many last-level caches' cores a step of one transient of `models` is worth waking:
-/// up to 8,000 transistors one cache's run it as fast as more do (DECISIONS KR7).
-pub fn cachesOf(models: []const plan.ModelCount) u32 {
-    var transistors: u32 = 0;
-    for (models) |model| transistors += model.instances;
-    return @max(1, @divCeil(transistors, 8_000));
 }
 
 /// What the row `row` of a transient asks for that replay on a budget was not

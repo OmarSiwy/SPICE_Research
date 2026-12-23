@@ -348,12 +348,7 @@ const Spine = struct {
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
-                // Where no pin and no row says: every worker, but for one transient, whose steps meet too often to leave
-                // the caller's last-level cache for a small circuit (DECISIONS KR7).
-                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount(), if (A.family == .transient and view.population == 1)
-                    whole.near() * features.cachesOf(models)
-                else
-                    whole.workerCount())) else spine.solo[worker];
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
