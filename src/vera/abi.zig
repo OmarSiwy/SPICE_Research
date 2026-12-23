@@ -36,7 +36,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 4;
+pub const version: u32 = 5;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -50,6 +50,8 @@ pub const Status = enum(u8) {
     shape,
     /// A parameter outside its declared range.
     out_of_range,
+    /// A parameter that is no real number, asked for as one.
+    not_real,
 };
 
 /// The plane one output belongs to: `f` the current leaving a row, `g`
@@ -167,7 +169,16 @@ pub const Cards = struct {
     /// Sets the parameter named `name` (any case) of a card.
     set: *const fn (card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Derives, checks and sets up a card whose parameters are all set.
+    /// Finishing a finished card again leaves every word as it is.
     finish: *const fn (card: [*]f64) callconv(.c) Status,
+    /// Reads the parameter named `name` (any case) of a finished card, as set
+    /// or as derived: `not_real` for an integer one.
+    value: *const fn (card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) Status,
+    /// Whether two finished cards of the model hold the same values, whichever
+    /// of them were set and whichever derived.
+    same: *const fn (a: [*]const f64, b: [*]const f64) callconv(.c) bool,
+    /// Gives a card the simulator's `gmin`, in siemens; `finish` then derives from it.
+    set_gmin: *const fn (card: [*]f64, siemens: f64) callconv(.c) void,
     /// Sets the instance field named `name` (any case) of `field_count` values.
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none.

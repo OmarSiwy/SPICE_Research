@@ -45,6 +45,7 @@ const registry = @import("registry");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const sched = @import("sched");
+const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
@@ -304,6 +305,11 @@ const Spine = struct {
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
                     spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
+                };
+                // A derivative by a parameter that cannot move is refused by name.
+                if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
+                    const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
+                    if (fault) |found| return .{ .parameter = found };
                 };
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is

@@ -36,6 +36,9 @@
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
 //! - `pub fn check(index: u16, record: *const abi.Layout) error{LibraryMismatch}!void`: a layout against this core.
 //! - `pub fn prepare(index: u16, card: []f64, parameters: []const Parameter, geometry: []const Parameter) CardError!void`
+//! - `pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64`: a prepared card's parameter.
+//! - `pub fn same(index: u16, a: []const f64, b: []const f64) bool`: whether two prepared cards hold the same values.
+//! - `pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void`: a prepared card with one parameter moved.
 //! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
@@ -62,6 +65,11 @@ pub const CardError = error{
     /// A parameter outside its declared range (`checkRange`, LRM 3.4.2), or
     /// a system parameter outside LRM Table 9-29 (`checkCard`).
     OutOfRange,
+    /// A parameter that is an integer, where a real one is needed.
+    NotReal,
+    /// A changed parameter the card's own set-up writes over: an alias of it
+    /// was given, which wins.
+    Overridden,
     /// The linked library's layout is not the one this core was built
     /// against (`check`): a mislinked library, refused before any card.
     LibraryMismatch,
@@ -221,6 +229,45 @@ pub fn example(index: u16, card: []f64) CardError!void {
     if (!try admits(index, card)) return error.LibraryMismatch;
 }
 
+/// The value of parameter `name` (any case) on the prepared `card` of model or kernel `index`.
+/// Errors: `UnknownParameter`, `NotReal`.
+/// Asserts that it exists.
+pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64 {
+    var read: f64 = undefined;
+    try refused(cards[baseOf(index)].value(card.ptr, name.ptr, name.len, &read));
+    return read;
+}
+
+/// Whether two prepared cards of model or kernel `index` hold the same
+/// values, whichever of them were given and whichever derived.
+pub fn same(index: u16, a: []const f64, b: []const f64) bool {
+    const model = baseOf(index);
+    assert(a.len == cardWords(model) and b.len == a.len);
+    return cards[model].same(a.ptr, b.ptr);
+}
+
+/// Makes the prepared `card`, which model or kernel `index` evaluates, the
+/// card with `name` at `to` and every other parameter as given: set, finished
+/// and offered to the same kernel again. The unknowns it merges must stay the
+/// ones they were, for a circuit is built on them. Errors, after which the
+/// card is not to be used: `prepare`'s; `ShapeParameter` for a card of other
+/// merges or another kernel's; `Overridden`.
+/// Asserts that the card is one of that model's or kernel's.
+pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void {
+    const model = baseOf(index);
+    assert(card.len == cardWords(model));
+    assert(served(model, card) == index);
+    var before: [64]u8 = undefined;
+    var after: [64]u8 = undefined;
+    const unknowns = layout(model).unknown_count;
+    _ = merges(model, card, before[0..unknowns]);
+    try refused(cards[model].set(card.ptr, name.ptr, name.len, to));
+    try refused(cards[model].finish(card.ptr));
+    if (try value(index, card, name) != to) return error.Overridden;
+    if (!std.mem.eql(u8, before[0..unknowns], merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+}
+
 /// Makes the model itself evaluate the prepared `card`, whatever kernel
 /// admitted it: the path every kernel is held against.
 /// Asserts that `card` is a card `prepare` made for model `index`.
@@ -278,5 +325,6 @@ fn refused(status: abi.Status) CardError!void {
         .not_an_integer => error.NotAnInteger,
         .shape => error.ShapeParameter,
         .out_of_range => error.OutOfRange,
+        .not_real => error.NotReal,
     };
 }

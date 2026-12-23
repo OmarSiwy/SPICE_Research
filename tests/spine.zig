@@ -447,11 +447,11 @@ test "every analysis that was refused publishes its columns and no point, and th
     }
 }
 
-test "an AC sensitivity evaluates the circuit at two moved points per parameter that has a derivative, and at none for the rest" {
+test "an AC sensitivity evaluates the circuit at two moved points per exact parameter and at four per device field" {
     // Oracle: the count by hand. Beyond a DC sensitivity's work, the AC one evaluates every
-    // instance at the operating point and at x +- h dx/dp for each declared parameter,
-    // the reference circuit's two sources: five points. Its other parameters are device
-    // fields, which the contract gives no derivative; they publish NaN.
+    // instance at the operating point, at x +- h dx/dp for each exact parameter, the
+    // reference circuit's two sources: five points; and at the four points of
+    // `changed.offsets` for each device field, the columns after those two.
     if (!probe.enabled) return;
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
@@ -466,6 +466,7 @@ test "an AC sensitivity evaluates the circuit at two moved points per parameter 
         .{ .output = output_unknown, .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } },
     };
     var evaluated: [rows.len]u64 = undefined;
+    var fields: u64 = undefined;
     for (&evaluated, 0..) |*items, row| {
         var ledger: probe.Ledger = try .init(gpa, 1, 2);
         defer ledger.deinit(gpa);
@@ -477,8 +478,9 @@ test "an AC sensitivity evaluates the circuit at two moved points per parameter 
         });
         try testing.expectEqual(sched.Status.complete, report.statuses[0]);
         items.* = evaluations(ledger, 2);
+        if (row == 0) fields = report.results[0].varnames.len - 2;
     }
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += batch.instance_count;
-    try testing.expectEqual(5 * instances, evaluated[1] - evaluated[0]);
+    try testing.expectEqual((5 + 4 * fields) * instances, evaluated[1] - evaluated[0]);
 }
