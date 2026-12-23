@@ -6,6 +6,8 @@
 #   runner.sh fastest [fastest.py's arguments]
 #        ngspice with OpenMP too, and both with -O3 -march=native where builds= names them. A runner is a shared machine
 #        of unknown load: its times are indicative, and only side by side
+#   runner.sh workers [workers.py's arguments]
+#        one worker, two, and the run's own trial of them, on two real cores
 #   runner.sh tenth [part=10] <layout>...
 #        the accuracy of a layout in use over the first tenth of its run
 set -euo pipefail
@@ -59,9 +61,12 @@ fastest)
   done
   python3 -I "$here/fastest.py" run logs=logs/fastest "$@"
   python3 -I "$here/fastest.py" table logs=logs/fastest ;;
+workers)
+  driver "$root" "$here/zig-out/release"; layouts "$@"
+  python3 -I "$here/workers.py" "$@" ;;
 tenth)
   driver "$root" "$here/zig-out/release"
   layouts "$@"
   python3 -I "$here/tenth.py" "$@" ;;
-*) sed -n '2,12p' "$0"; exit 2 ;;
+*) sed -n '2,14p' "$0"; exit 2 ;;
 esac
