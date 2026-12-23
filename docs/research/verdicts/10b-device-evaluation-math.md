@@ -6,6 +6,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-W11 Batches sorted by region signature (lead protocol): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: sorting by region serves code with branches, and the kernel without them is about 30 times faster on both cards than ESpice's with them. No order of the instances is left to find.
+
 - **What it is.** Run VerA's branching code at width 4 or 8 on points grouped by the arms they take. The first unfinished point steers a batch; points that disagree run again. `contract.region` hashes the arms into 16 bits; sorting by it brings runs a batch from 2.7-3.7 to 1.00-1.10 at width 4.
 - **Reasoning.** Round 4 measured 1.9 to 2.7x a point for perfectly sorted synthetic points, and FIDELITY planned x0.45. Built on `cc-vera`, three runs gave 0.75-0.84x on spread points, 0.87-1.01x on logic at width 4 and 0.91-1.24x at width 8. Chunks of 57 leave 22 to 69% of points without a partner, and sorting by the exact signature of the same point is not available in a simulator.
 - **What it assumed.** The ceiling of any such scheme is 267 ns (width 8, one region). K1 takes 78 without sorting, so the discard gets stronger with today's numbers.
@@ -28,6 +30,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### V14 Region signature returned by the batched call: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: it returns the sort key of r5-W11, and nothing is sorted on a card (r5-W11, measured there).
+
 - **What it is.** Sort key as a by-product of the evaluation instead of a separate call. A separate `region` call costs 0.82 to 0.94 of a values-only `evalQ`; returned by the call itself it is nearly free.
 - **Reasoning.** It served sorted batches (r5-W11). With straight-line kernels nothing sorts.
 - **What it assumed.** Sorted batches are the way to SIMD.
@@ -39,6 +43,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es-lane-eval ESpice's four instances a call, vector `exp` only: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it packs four instances into one processor vector for the calls alone; a card gives every instance a thread.
+
 - **What it is.** Run four scalar evaluations side by side and vectorise only the transcendental calls. `points.zig` on `perf/lane-eval`: W scalar duals, `exp`, `log` and `pow` in one vector call, arithmetic still scalar.
 - **Reasoning.** 6.3% fewer cycles on a MESFET oscillator, 14% more on a diode bridge whose diodes sit in opposite regions. It breaks even at 1.14 runs a batch where netlist order gives 1.8 to 2.6, so it loses on MOSFETs. A four-point body is about 290 KB of code.
 - **What it assumed.** VerA's scalar arithmetic stays. K1 replaces it entirely, so the discard holds.
@@ -49,6 +55,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es-SoA Struct-of-arrays point family over VerA's branching code: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75.
+
 - **What it is.** Every value and lane holds W points; branches through the lead protocol. VerA's own batch family. ESpice bounded it at 11 to 15% of a BSIM4 chain and 31 to 36% of a PSP103 ring, if VerA's ratios held.
 - **Reasoning.** It is r5-W11 seen from ESpice. The roofline said at most 1.6x on adds and 2.2x on multiplies on AVX2, because the derivative lanes already fill the vector. That ceiling is real for forward duals with branches; K1 escapes it by removing both.
 - **What it assumed.** Forward lanes, AVX2, code with branches.
@@ -58,6 +66,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 1.26 to 1.71x bound (VerA-measured, own baseline). **Where:** not ported.
 
 ### r5-eval-rcp Approximate reciprocal plus Newton: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a card has no divide unit, so its divide is already an estimate and Newton steps, 8 slots of the pipe; halving that for all 66 divides and 15 roots is 2.4 to 2.7% of the loop at most. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** `rcp14` and `rsqrt14` refined to full precision instead of the divider. Two Newton steps after the 14-bit estimate, for the 66 divides and 15 roots.
 - **Reasoning.** 80 against 75 ns for divides and 92 against 73 for roots on Sapphire Rapids. Sixteen lanes of independent work keep the pipelined divider busy without waiting on it. llvm-mca puts Zen 4 at 12% fewer cycles for the whole kernel with real divides.
@@ -92,6 +102,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es12-M4 Fused multiply-add bodies for the scalar `exp`, `log`, `pow`: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: no scalar library function is called in the kernel a card runs; its functions are the kernel's own, the same source and the same bits as the host's.
+
 - **What it is.** Rewrite Gompute's functions with explicit FMA. ARM's reference forms: `exp` 21 to 14 operations, `log` 24 to 18, `pow` 69 to 48.
 - **Reasoning.** Measured 1.38x, 1.24x and 1.64x with FMA and 40 times slower without. ESpice's owner decided on two bodies chosen at compile time. In this core K5 replaces them inside kernels, so the remaining users are VerA's path, set-up code and hand-written models.
 - **What it assumed.** Calls into a library from scalar code.
@@ -100,6 +112,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 1.24 to 1.64x a call (ESpice-measured). **Where:** superseded by K5 in kernels.
 
 ### es12-M5 Cheaper calls: two-lane `exp`, register-preserving entry: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it makes calls cheaper, and the kernel a card runs has none.
 
 - **What it is.** Pack independent calls of one instance, or keep vector registers across a call. 86 calls an evaluation spill every vector register: 1,988 stack moves, 15% of its samples.
 - **Reasoning.** Two lanes cost 0.66 (`exp`) and 0.76 (`log`) of scalar, at most 0.9% of a run; Zig 0.18 has no convention that keeps the registers. ESpice closed both. K1 removes calls altogether by inlining vector bodies.
@@ -111,6 +125,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es12-G1 One range test in `exp` instead of two: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the card runs the host's straight-line kernel bit for bit (0 of 76,000 values differ, measured), and its exp has no range test to merge.
+
 - **What it is.** Merge the inf/NaN test into the tiny/huge test. One compare a call and 630 instructions a kernel instance fewer.
 - **Reasoning.** 3.01 ns before and after.
 - **What it assumed.** Scalar `exp`. K5 has no branch.
@@ -119,6 +135,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** 0% (ESpice-measured). **Where:** none.
 
 ### es12-inline Inline `exp`'s main path at every site: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: taken there as on the CPU: the straight-line kernel holds every exp and log inline and makes no call; it was measured that way, 0.555 ns a transistor on an H100.
 
 - **What it is.** Copy 45 instructions to 63 sites. To save the call.
 - **Reasoning.** ESpice argued that calls take 0.1% of samples and 13 instances would each grow by 2,800 instructions. The kernel does inline `exp` and `log`, once a shape, and its code is 23 KB: that is where the stack traffic went.
@@ -131,6 +149,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Discard. Processor: closed: the kernel holds no call. Card: closed: the kernel holds no call. [report](../../../research/campaign/machine/REPORT.md)
 
 ### es12-softplus A kernel for `ln(1 + exp(x))`: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the saving was put at 5% of an evaluation, and 5% fewer operations are 0.8 to 0.9% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** One function in place of an `exp` and a `log`. 28 of BSIM4's 47 written `log` sites have this form.
 - **Reasoning.** ESpice argued it saves 20% on those pairs and needs new numerics. In the kernel `exp` and `log` are 16 of 76.5 ns; if a direct kernel replaced half of the pairs at half their cost the gain would be about 4 ns (argued here), 5%.
@@ -166,6 +186,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### es12-small Small algebraic rewrites: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: at most 14 divides fewer of 66, which is under 1% of the loop, since halving all 81 divides and roots is worth 2.4 to 2.7% at most. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** `(a/b)/c`, `a/(b/c)`, `x/exp(y)`, `exp(a)exp(b)`, `ln(ab)`. Counted in the source: 7, 5, 2, 0 and 0 sites in BSIM4; 9, 4, 18, 0 and 0 in PSP103.
 - **Reasoning.** Too few to matter. PSP103's 18 `x/exp(y)` would each save a divide; the kernel's shared reciprocals already take most.
 - **What it assumed.** Counts; hold.
@@ -176,6 +198,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Discard. Processor: closed, counted: no pow, no divisor twice in the kernel's 1,714 operations. Card: closed, counted: the same operations. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-X10 Equality saturation of device equations: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 1.01x with exact rules is 0.2% of the loop there; the 1.57x came from one rule that the straight-line kernel already has. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Search all rewrites of the model's equations for the cheapest form. An e-graph over values and derivatives, cost 6 a divide and 25 an `exp`.
 - **Reasoning.** On a toy MOS body it gave 1.01x with exact rules and 1.57x with rounding rules, all from one rule: division by a constant as a multiplication. Pruning lanes and sharing subexpressions gave 2.64x before it. Those two are what K1 does.
@@ -208,6 +232,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r1-tables Tables or splines for device models: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the 1,536 bytes a transistor of the smallest table take 0.52 ns at an H100's copy rate and 0.93 at an A100's, if every read were in order, against 0.44 and 0.75 ns for computing it (measured); and the table misses ngspice's tolerance. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Interpolate currents, charges and partials from a grid over bias. A grid over vgs, vds, vbs with 8 corners a point. ESpice's A2-era surrogates and round 3's three-dimensional tables are the same idea.
 - **Reasoning.** Round 3: 17 MB and 512 gathered bytes an output at reltol 1e-3 (measured). Round 5: 24 outputs from 8 corners are 192 loads against K1's 368 instructions a transistor, at an accuracy ngspice's tolerance would not accept (argued). Memory-bound against compute-bound.
 - **What it assumed.** Gathers cost a load a lane. The gap has widened: K1 cut the compute side by 10x and the table side did not move.
@@ -231,6 +257,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 **2026-12-22, campaign (machine).** Discard. 3 to 5 single operations for each double one, at half the price: 1.5 to 2.5 times the cost. Processor: closed, priced: single precision at 16 lanes costs 38 ns against 78 (r5), so at best 1.5 times slower. Card: closed, priced: f64 runs at 1 to 1.8 and 1 to 2 of f32 on an H100 and an A100, the same loss; on a card with slow f64 it stays open. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-f32 Single precision for early iterates: OPEN
+
+**2026-12-22, campaign, both paths.** Judged again as its page asks, on busy circuits: f32 currents and charges in the iterates before the last. At 24 bits a window of 8 takes 4 to 21% more rounds on `logic_1k`, `ring_1k`, `sampler_1k` and `sram_1k` and 31% on `tran_chain_10k`; at the 18 bits a real f32 kernel may leave, 34 to 56%. Narrow only while an update is over 1,000 tolerances, it still costs 5 to 23% at a window of 8 and covers a third of the evaluations. The line was one extra iteration in twenty. Closed; the slopes alone may be narrow (ES-H1). Without a window it was not counted.
 
 - **What it is.** Evaluate the first iterates of a step at 16 f32 lanes and the last in f64. The same kernel at f32. The accepted iterate is always f64, so only the path changes.
 - **Reasoning.** 38 ns against 76 at 16 lanes (measured). Closed because on the 13 quiet cases evaluation is already the smaller part, at most a third of it is early iterates, and the iteration count was not checked.

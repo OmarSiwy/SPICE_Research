@@ -58,6 +58,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### core-SO4 No threshold test on a reused pivot (ngspice's rule): OPEN
 
+**2026-12-22, campaign, both paths.** On a card: taken there by its form: a block of at most two unknowns is inverted without any threshold test, and the added error stays at most 0.07 of the limit on all nine groups (counted).
+
 - **What it is.** ngspice calls `klu_refactor`, which reuses pivots without a test, and pivots afresh only when a factor is singular. The core tests every reused pivot against `pivrel`.
 - **Reasoning.** The core keeps the test because the backward-error bound of its oracles uses it. The measured price is real only on a mesh that starts cold: 16 fallbacks at 24 ms each. On twelve of thirteen cases there were none. The torn-rail start now gives that mesh 2 iterations, so the plan rests nothing on it. The answers were the same at every setting tried.
 - **What it assumed.** One circuit, cold start. In a batch each fallback also takes a lane out of SIMD, which raises the price of a refused pivot.
@@ -85,6 +87,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### ES-N1 Dense tail factored right-looking on every core: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a layout's matrix is held, so a run factors it 3 to 13 times (with R1-Drung and without) at 0.17 s on one core for mgmt_protect (measured): 1 to 4% of the 55 s allowed is all that a factor on a card could save. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** The last supernodes of a thick factor equal a dense LU of order 490 to 780. Factor that tail in tiles, a panel then a trailing update shared by all cores, each entry still taking its subtractions in step order, so it stays bitwise.
 - **Reasoning.** ESpice built it, saw 12% on one deck and never ran the deciding timing (its CPU-5). In our core the parallel factor was dropped with r5-S5 because our mesh has fronts of 125 at most and gained 2.5 to 4.1x where the line was 5x.
 - **What it assumed.** Meshes of 4,000 unknowns. Real extracted designs have fronts of 615 to 3,521 and need 0.9 to 61 billion pairs a refactor, 0.1 to 10 s at our rates, against about 12 ms of evaluation for 163k transistors at 76 ns. There the factor is nearly all the time.
@@ -103,6 +107,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 
 ### r5-S4 Multifrontal factor with 8-column panels and FMA: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: panels of 8 columns for a processor's registers. Wide fronts on a card: ES-N1.
+
 - **What it is.** Fronts in column-major order, 8-column panels, a 16 by 8 update block in registers, children added into parents.
 - **Reasoning.** It was proposed to replace an 11.5 ms factor. By the time it was checked, the `factor` branch's tiles did the same mesh in 1.3 to 1.4 ms, bitwise the column walk, which fronts are not. Its solve is also slower (0.27 against 0.23 ms), and factoring into a separate buffer costs 6 to 14%.
 - **What it assumed.** The baseline was the stage-1 core, already superseded in a branch the author said they had not measured.
@@ -111,6 +117,8 @@ Reasoning behind [the topic file](../06-linear-solver.md) . Ids are the sources'
 - **Evidence.** [r5 solver S4](../sources/r5/solver/REPORT.md#s4-and-s5-the-mesh-mfc-dagc-modalfront_parc), [r5 check §5](../sources/r5/check/REPORT.md#5-solver-s4-and-s5-on-the-mesh), [PLAN](../sources/lead/PLAN.md#not-built-and-why)
 
 ### r5-S5 Fronts pipelined over cores by point-to-point flags: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: flags between a processor's cores. The card's relative, tickets and done stamps, takes 7.2 ms a factor (lin-glu3, measured).
 
 - **What it is.** Small subtrees are one task each; above them columns are dealt to workers, each panel publishes a flag, and its owner works one panel ahead. No barriers.
 - **Reasoning.** Simulation promised 10.7x at 16 cores with 8-column panels; real cores gave 2.5 to 4.1x, under the 5x line. The simulation left out traffic between cores and said so.

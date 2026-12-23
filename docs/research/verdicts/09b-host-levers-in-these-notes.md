@@ -108,6 +108,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-C8b Rung budget and cycle watch in the ladder: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: its counts are a processor's: no budget serves both chains of 10,000, one circuit of 958 cycles, 11 of 30 nudged runs fail plain Newton.
+
 **What it is.** Shorter iteration budgets on stepping rungs of the operating-point ladder, and a watch that stops cycles.
 
 **Reasoning.** No budget serves both 10k chains; one circuit of 958 cycles. The cause is the unbounded update (ES-DVOPT).
@@ -166,6 +168,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N4 FMA bodies of exp, log and pow per CPU class: DISCARDED (replaced)
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: fused bodies are 1.24 to 1.64x a call faster, but the calls are gone: the straight-line kernel's own table-free functions made a transistor 76 ns where it was 900, with one set of bits. On a card: cannot exist there: a card has one class, and the kernel's functions are the host's source and the host's bits (0 of 76,000 values differ, measured).
+
 **Settled 2026-12-22 (check): `closed: argued`.** Lanes disagreed (linear: planned). The idea is one body per class of processor; the core takes table-free functions instead (r5-eval-K5), which give one set of bits.
 
 **What it is.** Separate bodies of `exp`, `log` and `pow` for processors with fused operations.
@@ -200,6 +204,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N8 Lane-affine claims for stamp chunks: TAKEN (inside PLAN 1B)
 
+**2026-12-22, campaign, both paths.** Nothing for a card: its hardware deals out the threads. On the CPU it is the plan's fixed ownership; 1.00 to 1.04x, inside the noise (ESpice-measured).
+
 **What it is.** The worker that stamped a chunk also reduces it. Owner: `device`.
 
 **Reasoning.** Inside the noise in ESpice at 8 lanes. The core's plan gives each worker its devices and its rows for the whole analysis.
@@ -229,6 +235,8 @@ These ideas belong to other topics; the owner of each file is named. They are he
 **Evidence.** [espice 19: The variables](../sources/espice/19-environment.md#the-variables), [espice 19: Read with no doc](../sources/espice/19-environment.md#read-with-no-doc)
 
 ### ES-BUILD Build-speed fixes: OPEN
+
+**2026-12-22, campaign, both paths.** Changes no run time on either path. Handed to nobody yet: it is an hour of the machine's owner, `zig build test` twice unchanged and once from a second worktree.
 
 **What it is.** Keep absolute paths out of shared build options, and environments out of run steps, or nothing caches.
 

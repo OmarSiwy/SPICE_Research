@@ -19,6 +19,8 @@
 
 ### D-K23c Deviation test inside the replay kernel: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it tests the pivots of complex lanes, and small-signal analyses stay on the host (ES-FREQ).
+
 - **What it is.** An exact trial for complex lanes as well.
 - **Reasoning.** K23 proves "this lane would have chosen the same pivot" from the multipliers. For complex numbers measured as |re| + |im| that proof fails, because the measure is not multiplicative, so complex lanes that deviate take slow factors. An exact test inside the kernel was refused because no bench case needed it. `ac_amp_100` later ran at 0.74x ngspice with fallbacks suspected and never counted.
 - **What would improve or reopen it.** Count fallbacks on `ac_amp_100` first. A margin of 2 in place of 1 would cover the measure's error (within sqrt 2 of the modulus) and needs no second table; that variant is not in any source and is untested.
@@ -72,6 +74,8 @@
 
 ### D-P2f Shooting on `tran`'s own adaptive grid: TAKEN (where a period has few edges)
 
+**2026-12-22, campaign, both paths.** On a card: counted: 2.1 to 2.5x fewer steps on an amplifier are as many fewer lanes there, since all steps of a period are solved at once (cA08-ms, 4 to 22 rounds whatever the number of steps); on clocked logic 1.0x.
+
 **2026-12-22, campaign (no worse).** The grid of one ordinary transient period, frozen, every second or third point kept, needs 2.1 to 2.5x fewer steps than even ones on the amplifier, and shooting converges on it in the same 2 periods: the objection (an adaptive grid moves with the start) is gone. On clocked logic, with an edge every 25 ps, frozen and even grids cost the same. The sampling block did not finish in its ten minutes; no oscillator was run. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Reuse the transient loop.
@@ -100,6 +104,8 @@
 ### D-P6c Complex GMRES for periodic small signal: TAKEN
 
 **2026-12-22, campaign.** The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits. [report](../../../research/campaign/iterations/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: periodic small-signal analysis runs on the host, and a second body for complex numbers would be host code.
 
 - **What it is.** A complex body in place of the real equivalent.
 - **Reasoning.** Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.
@@ -225,6 +231,8 @@
 **2026-12-22, campaign.** Tested: strongest parameter in the first dimension, by the gradient the linear control needs anyway. Better than plain order on 120 parameters (115x against 55x, sigma 2.8x against 1.7x) and for sigma on every circuit (1.4 to 5x); on the ring's mean slightly worse (0.8 to 0.9x). Its line asked 1.2x at 20 parameters or more: met but for the ring's mean. The toy's result against it (13.2 against 24.8) does not repeat. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### R4-DMD Extrapolated starts for driven shooting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: it needs as many periods as plain warm-up, on any machine.
 
 - **What it is.** Fit a few decaying modes to the settling periods and jump to the limit (dynamic mode decomposition).
 - **Reasoning.** The brief lists it among the dead of round 4: starts from fitted modes needed as many periods as plain warm-up. The numbers are in round 4's `dynamics` or `crossfield2` report, which topic 05's writer holds.

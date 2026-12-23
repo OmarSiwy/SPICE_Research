@@ -13,6 +13,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF01 Nodal analysis: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On the CPU: taken as a reduction, not as the formulation: known source voltages leave the matrix (r5s-S3), and 17% less factor work with inductance eliminated (counted); floating sources and noise keep MNA around it. On a card: taken there the same way: the card's loop holds node voltages only, 5,222 unknowns for the 5,232 nodes of logic_10k, and no branch current. Decks with floating sources need MNA rows, which its blocks do not have yet.
+
 - **What it is.** Node voltages only; a known source voltage moves to the right-hand side; an inductor becomes a conductance once time is discretised.
 - **Reasoning.** As a global formulation it cannot take floating ideal sources or current-controlled elements, and noise and periodic analyses need more. As a **reduction inside** MNA it is what source elimination does (taken, [r5s-S3](02b-assembly-and-reductions.md#r5s-s3-source-elimination-taken)), and for inductive meshes what the companion form does ([r3-F4](07-large-and-post-layout.md#f4-nodal-companion-form-inside-an-inductive-mesh-open)).
 - **Assumed; does it still hold?** The scope argument holds. The counts favour it: 37% fewer unknowns and 17% less work than MNA on an extraction with inductance, and no zero pivots.
@@ -54,6 +56,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 **2026-12-22, campaign (machine).** Discard. The question it left, how many unknowns are true states, is counted now: in 24 cases of vs-ngspice, post-layout and the mesh among them, not one node is without a capacitor or a transistor's charge, against its own line of a third. A step must carry them all. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r3-causality Junctions written current-controlled: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: the same as on a CPU: 10 against 18 iterations cold, 11 against 7 on a collapse; a count that no machine changes. It adds an unknown a junction and no round.
 
 - **What it is.** Give a junction its current as an unknown and write `v = VT ln(1 + i/IS)`, so Newton works on the logarithm.
 - **Reasoning.** From zero it takes 10 iterations against 18 for plain Newton, which is what junction limiting gives (11). When the junction collapses it is worse, 11 against 7. Verdict at the time: a limiter in another form.
@@ -103,6 +107,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### cF08 State space, the K-method and nodal DK: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** The card's half stays open and is the card batch's question, the held device-free matrix. What this idea would add is a smaller one: only nodes that touch a transistor are kept, 71% of the unknowns on `digital_pll`, 63% on `caravel_clocking`, 58% on `housekeeping`, 81% on `RAM128`, 20% on `mgmt_protect` (counted, [ports](../../../research/campaign/paths/ports.txt)). Against a dense inverse of everything that is 24 times fewer bytes on `mgmt_protect`, 0.88 GB for 21, and 1.5 to 3 times on the others. Against a thinned inverse (mx-inverse, matrix batch: 51,988 entries on `digital_pll`) a dense one of either size is about a hundred times larger. So it deserves a run only if the card's plan ends up needing an exact dense inverse, and then on `mgmt_protect`.
+
 - **What it is.** Do the linear algebra once: eliminate every linear node, keep the states, and solve each step a small system whose size is the number of nonlinear ports, `v = p + K f(v)`. `K` is the impedance the devices see, constant while the step size is. The states advance by a product with constant matrices.
 - **Reasoning.** Rejected on two grounds: "the port Schur complement measured 1.15x" the work of the full factor, and most small-signal analyses are lost because `G` and `C` are gone. The 1.15 was measured on a synthetic deck of two supply meshes in which 6,401 of 11,201 unknowns touch a device, where eliminating the rest makes a dense border.
 - **Assumed; does it still hold?** **The number does not transfer.** On `tran_post_200` about four fifths of the 1,094 unknowns are wire interiors between 200 transistors; condensing them, eight ladders to a vector, left 1.2 us of solve and test an iteration where the lane factor and solve take 6.0, in the round-5 prototype ([r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open)). Two things changed since the discard: the solve is now a visible share, and **in a window the solve sweep is the sequential part**, so a shorter solve is a shorter floor. The small-signal objection vanishes when it is used as a reduction inside MNA and not as the formulation.
@@ -111,6 +117,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Evidence.** measured on two different structures, opposite results. [F08 1. The math](../sources/collection/formulations/08-state-space-k-method-dk.md#1-the-math); [r3 formulations 2.4 Tearing](../sources/r3/formulations/REPORT.md#24-tearing-as-a-formulation-f3_direct_depthpy-tear-40x40); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class); [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates). Code: [r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open), not built.
 
 ### cF08-table Tabulating the nonlinear map: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, priced: a spline that meets the tolerance gathers 512 bytes an output, 4.2 ns a transistor on an H100 and 7.4 on an A100 at the copy rate, ten times what computing it takes (0.44 and 0.75 ns, measured). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Store `f(v)` of a small port group on a grid and interpolate.
 - **Reasoning.** For a transistor, a cubic spline over three voltages meets reltol 1e-3 only at 129 points an axis: 17 MB and 512 bytes gathered an output. The kernel is 368 instructions a transistor.
@@ -129,6 +137,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 **2026-12-22, campaign (machine).** Discard. The junction of a real netlist is the whole linear network, and its sweeps are dependent rounds. [report](../../../research/campaign/machine/REPORT.md)
 
 ### cF09-SIM Wave-domain iteration with adapted port resistances: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: each device solved against the load line of the rest is r3-A7MOS, which fails to converge on 7 of 9 MOS circuits on any machine.
 
 - **What it is.** Solve every device alone against a port resistance, scatter all waves through one constant matrix, repeat; setting each resistance to the device's own slope gives quadratic convergence.
 - **Reasoning.** With constant resistances the matrix is factored once, so a sweep is a solve and no factor. Never proposed for the core, since only the collection describes it.
@@ -156,9 +166,11 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Improve or reopen.** A buck converter at 2 MHz with ideal switches: steps against the event path at equal error. Relevant only if converters become a target.
 - **Evidence.** argued; toy measured. [F11 3. Walk-through](../sources/collection/formulations/11-complementarity-lcp-nonsmooth.md#3-walk-through-an-ideal-diode-peak-detector); [F11 5. Strengths](../sources/collection/formulations/11-complementarity-lcp-nonsmooth.md#5-strengths-and-weaknesses); [r3 formulations 2.5 Verdict](../sources/r3/formulations/REPORT.md#25-verdict-per-formulation-and-hardware-class).
 
-### cF12-LIM Latency insertion: OPEN
+### cF12-LIM Latency insertion: DISCARDED
 
 **2026-12-22, campaign.** **The old reason was wrong for circuits without wires.** The fastest node's `2 C / G`, taken at every accepted point, is as long as ngspice's own step on most of them: 231 explicit steps for 231 on a chain, 441 for 419 on `logic_100`, 464 for 416 on `logic_1k`, 267 for 213 on a ring, 618 for 258 on a sampler. My line (dead at ten times ngspice's iterations on every busy case) did not kill it. **With wires it is dead as argued:** 40,000 steps for 419 on `logic_100_rc`, 175,229 on a mesh of 100, so no extracted layout. These are least numbers: stability on the diagonal alone, first order, no accuracy asked. **What is at stake.** `logic_10k` is 101 steps of ngspice's: an evaluation of its 10,444 devices at each would be 1.1 million on a CPU, what the relaxation needs, without a Jacobian; on a card about 100 waits against the 198 of a window of steps. Accuracy will ask for more of them. The prototype with an error estimate is `cp-explicit`; this row follows its verdict. [report](../../../research/campaign/iterations/REPORT.md).
+
+**2026-12-22, campaign, both paths.** The argument in this page was ten times off for circuits without wires, so it was measured. The fastest time constant of the real matrices is 2.5 to 7.5 ps on logic, SRAM, rings and chains and 0.7 on the sampler, not 1: explicit steps are possible there. Then the best explicit method, an adaptive one of third order that solves with C exactly and needs neither Newton nor a factor of G, was held against ngspice at equal error. It takes as many evaluations in a row as ngspice takes iterations, or more, on four of five circuits, and replacing the solve with C by four sweeps ruins it: 14 to 80 times the error. With wires the time constant is 16 to 26 fs, on a supply mesh 1.4: 39,000 to 370,000 steps. Latency insertion, of lower order and with parts added to the circuit, cannot do better. [counts](../../../research/campaign/paths/logs/explicit-1.txt).
 
 - **What it is.** Give every node a capacitor and every branch an inductor, then update voltages and currents in turn, explicitly; no matrix, no Newton, and every node independent inside a step.
 - **Reasoning.** The step is bounded by the smallest `sqrt(LC)`. On the synthetic mesh (70 S, 20 fF) that is about 17,000 explicit steps for one implicit 10 ps step. Inserted reactances change the circuit.
@@ -198,6 +210,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 
 ### r3-tear Flat tearing: bordered block diagonal: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: the border of 678 to 2,743 nodes is factored each iteration in a chain of 1.1 to 4.4 ms on an H100 (1.6 us a step, measured), against 0.51 ms for the whole solve of a round. The blocks beside each other were the good half, and cg-couple keeps them without the border. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Cut the graph into blocks and a border; factor blocks alone, then a dense border.
 - **Reasoning.** With 16, 64 and 256 blocks the border holds 678 to 2,743 nodes and the work is 17, 167 and 1,128 times nested dissection's, which is the same idea applied recursively.
 - **Assumed; does it still hold?** The arithmetic is overwhelming at any cost an evaluation has. It was measured on two shared meshes; a circuit of loosely tied blocks (separate paths) has a small border, but nested dissection finds that too.
@@ -213,6 +227,8 @@ Topic file: [02-formulations.md](../02-formulations.md). Two questions are asked
 - **Evidence.** prototype, regular ladders only. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 small 6. Same-shape](../sources/r5/small/REPORT.md#6-same-shape-batching-question-3). Code: not in the plan.
 
 ### r5t-C9 Static condensation of the linear network: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** The card's half stays open with cF08, which has the counts: 20 to 81% of a layout's unknowns touch a transistor.
 
 - **What it is.** The same elimination seen as an ordering: linear-only unknowns first, so their part of the factor is redone only when the step size changes.
 - **Reasoning.** Closed as a separate item because a linear-first ordering with partial refactoring already leaves 1.4% of columns a normal iterate on `tran_post_200`; what remains is the solve.

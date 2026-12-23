@@ -2,7 +2,9 @@
 
 Topic: [09-toolchain-and-precision](../09-toolchain-and-precision.md). Most narrow-precision discards were priced on ESpice's BSIM4 lane kernel, about 26,500 instructions an evaluation, where a longer instruction chain cancelled any gain. The straight-line kernel has about 1,600 operations. That removes the chain argument; the accuracy arguments stand.
 
-### ES-H1 The bit census: OPEN
+### ES-H1 The bit census: TAKEN (run; it decides four ideas)
+
+**2026-12-22, campaign, both paths.** Run at last, on 21 cases and 10,000 transistors, with ce-publish. **Slopes:** at 24 bits and at 18, on every iteration, nothing changes: at most 2 rounds of 235, added error under 0.01 of its limit. What lost ESpice its decks was the published point, and ce-publish publishes another one. **Currents and charges:** at 24 bits, only in iterates that are not the last, rounds rise by 5% on `logic_1k`, 4 and 8% on `sampler_1k` and `ring_1k`, 9 to 11% on `logic_10k` and `sram_1k`, 41% on `tran_chain_10k` at a window of 32: a charge is differenced over a step of picoseconds, and 24 bits of it are more than a tolerance. At 18 bits it is worse. The setting of 45 to 47 bits for values was not run. A real f32 kernel makes errors of its own, taken here as 6 lost bits. [counts](../../../research/campaign/paths/logs/bits-1.txt).
 
 **What it is.** A host build that rounds every value or derivative to k bits (Veltkamp's split, three operations) and runs the whole test corpus. Three settings: values to 45 to 47 bits, derivatives through f32 on every iteration, and derivatives through f32 on the confirming iteration only.
 
@@ -12,7 +14,9 @@ Topic: [09-toolchain-and-precision](../09-toolchain-and-precision.md). Most narr
 
 **Evidence.** [espice 14: H1 The bit census](../sources/espice/14-precision.md#h1-the-bit-census), [espice 14: Not determined](../sources/espice/14-precision.md#not-determined)
 
-### ES-H2 f32 lanes on the confirming iteration only: OPEN
+### ES-H2 f32 lanes on the confirming iteration only: DISCARDED (ES-G4 needs no such guard)
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted and priced: f32 slopes are safe on every iteration (ES-H1), so nothing has to be repeated; what they save is half of 17 of the 78 ns of an evaluation, 11%, and that belongs to ES-G4. On a card: closed, counted: as on the CPU, no iteration needs the test this idea adds. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Use f32 derivatives only on the iteration that is expected to say "converged". If it does, the published point is the one an f64 step produced. If it does not, repeat that iteration in f64.
 
@@ -28,7 +32,9 @@ The better form today may be on the host: a confirming pass that evaluates value
 
 **Evidence.** [espice 14: H2 f32 lanes on the confirming iteration only](../sources/espice/14-precision.md#h2-f32-lanes-on-the-confirming-iteration-only), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); [precision_f32_confirm.py](../examples/precision_f32_confirm.py)
 
-### ES-G4 f32 derivative lanes on FP64-poor cards: DISCARDED
+### ES-G4 f32 derivative lanes on FP64-poor cards: OPEN: safe with ce-publish; small on a datacenter card
+
+**2026-12-22, campaign, both paths.** The reason for closing it is gone. It lost circuits because the point that was published was the one linearised at, and an error there is divided by the step in the next solve. With ce-publish the slopes only steer: at 24 and even 18 bits no count moves and the added error stays under 0.01 of its limit on 21 cases, gain and attack included (ES-H1). What is left is what it is worth: values alone take 61 of an evaluation's 78 ns, so half of the rest is 11% of an evaluation on a CPU, and 2% of the loop on an H100. On a card with f64 at 1/49 of f32 it is worth at most about 1.3x (ES-H2's page); that is run E. As storage for the window's solve f32 slopes are taken (ES-f32jac).
 
 **What it is.** f32 derivatives on every iteration, f64 residual.
 
@@ -42,7 +48,9 @@ The better form today may be on the host: a confirming pass that evaluates value
 
 **Evidence.** [espice 14: What this repository already measured](../sources/espice/14-precision.md#what-this-repository-already-measured), [espice 14: 6. Verdict and ranking](../sources/espice/14-precision.md#6-verdict-and-ranking)
 
-### ES-H3 A condition census in the solver: OPEN
+### ES-H3 A condition census in the solver: TAKEN (run once, outside the core)
+
+**2026-12-22, campaign, both paths.** Run on the step matrices of nine cases with `../../../research/campaign/paths/explicit.py`, 8 to 10 matrices each, 1-norm by Hager's estimate, unscaled: `tran_chain_100` 4, `ring_100` 5, `sram_100` 12, `sampler_100` 17, `logic_1k` 32, `logic_10k` 42, `logic_100_rc` 100, `tran_post_200` 190, `mesh_100` 45,000. f32 resolves 1.7e7, so a factor or an inverse in f32 keeps at least two digits on the worst of them, which is why f32 changes no count (ES-LUF32, ES-f32jac). The capacitance over the step keeps these numbers small; an operating point has none and was not measured, nor was an extracted layout.
 
 **What it is.** Estimate each fresh factor's condition number (Hager's method: four or five solves) and print the worst a circuit.
 
@@ -102,6 +110,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 
 ### ES-CR Correctly rounded exp and log with an f32-word card body: DISCARDED (replaced)
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: the kernel's own table-free functions already give one set of bits. On a card: closed, measured: the card runs the same functions, and 0 of 76,000 values differ in any bit from the host's, so nothing needs a correctly rounded pair.
+
 **What it is.** Correctly rounded `exp` and `log` so that host and card agree through different code, the card's using f32 words.
 
 **Reasoning.** 1.3x at best on an FP64-poor card by hand count, and it needs a proof for each function.
@@ -111,6 +121,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 **Evidence.** [espice 14: 6. Verdict and ranking](../sources/espice/14-precision.md#6-verdict-and-ranking), [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
 ### ES-LUF32 f32 factor with an f64 residual, whole Jacobian: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 2 to 32% slower as a factor with refinement (lin-f32-host); as a preconditioner in f32 it is D-K18. On a card: won there as a preconditioner: the blocks' inverses in f32 under an f64 residual of Newton leave every count as it was (counted, cp-apply narrow=7), 21.5 to 20.0 ms for the loop with the other parts in f32 (priced, H100). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Factor the whole Jacobian in f32 and refine with f64 residuals.
 
@@ -135,6 +147,8 @@ The accuracy argument stands: a high-impedance node held by gmin alone errs by 4
 **Evidence.** [espice 14: On a full-rate FP64 card, and on the CPU](../sources/espice/14-precision.md#on-a-full-rate-fp64-card-and-on-the-cpu)
 
 ### ES-ARMS Speculation policy of costly arms as a build fact: OPEN
+
+**2026-12-22, campaign, both paths.** OPEN, run E. On a datacenter card the arithmetic fills under half of the time a transistor takes, so computing both arms is right there, and that form is measured (0.555 ns). On a CPU lanes compute both arms by construction. What is left is only a card poor in f64.
 
 **Renamed 2026-12-22**: this was `ES-SPEC`, which differed only by case from another idea, `ES-spec` (speculative retries).
 
@@ -194,6 +208,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R5-F32 f32 for early Newton iterates: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: currents and charges of 24 bits in the iterates that are not the last cost 4 to 21% more rounds of a window of 8 on four circuits of 1,000 transistors and 31% on tran_chain_10k; the line was 5%. On a card: closed, counted: at a window of 32 rounds rise 9% on logic_10k and 41% on tran_chain_10k, and each costs as much as 6 applications: 21.5 to 24.7 ms before any saving in the evaluation, which is 3.4 ms in all.
+
 **What it is.** f32 for the early Newton iterates of a time step.
 
 **Reasoning.** 38 against 76 ns at 16 lanes, at most a third of a bill that is already the smaller part, and a transient step has two iterates, one of which must be f64.
@@ -205,6 +221,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r5 evaluation: 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates)
 
 ### B3 Exact-product fronts on tensor cores: OPEN
+
+**2026-12-22, campaign, both paths.** The CPU is closed by price: 15 to 36 INT8 products for one of f64 at 8 times the lanes is 1.9 to 4.5 times slower. A100 and H100 are closed by measurement, 0.04 to 0.39 of native. Open only on a card poor in f64, where nobody has timed the narrow updates that real fronts make (run E); and since a layout's matrix is factored 3 to 13 times a run, that update is a small part of any run there too.
 
 **Settled 2026-12-22 (check): `hook`.** Lanes disagreed (linear: closed: argued). Measured dead on A100 and H100 (0.04 to 0.39x) and alive on an L4 (4.9x at order 4,000). The core holds the slot, `front.exactProduct`, as a known gap. "Closed" was true of one class of card.
 
@@ -222,6 +240,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R2-FP8 FP8 or FP4 tensor carriers: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: no processor we target multiplies FP8 or FP4.
+
 **What it is.** FP8 or FP4 numbers as carriers for exact products.
 
 **Reasoning.** FP8 needs 121 to 196 products where INT8 needs 36; FP4 cannot hold a slice.
@@ -232,6 +252,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R2-CPLX Complex products by residues: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, priced: 15 to 36 INT8 products for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 **What it is.** Exact products for complex matrices.
 
 **Reasoning.** 22 to 30x at large order on a consumer card, but our complex blocks are far below the size where it pays.
@@ -241,6 +263,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [round 2: C.2 Fit to each simulator kernel](../sources/lead/RESEARCH-challengers-v2.md#c2-fit-to-each-simulator-kernel)
 
 ### R2-CBG Compressed Krylov basis (FRSZ2): DISCARDED
+
+**2026-12-22, campaign, both paths.** The assumption was N2, a few percent of the work in the basis. In a card's window the basis is half of the bytes of an application, so it matters there. Plain f32 is enough: no count changes on four circuits and the accuracy class passes on 21 cases. By itself it is 2% of the loop on an H100; one pass of Gram-Schmidt instead of two, which changes no count either, takes 10%; with a kept polynomial (r3-product) most rounds have no basis at all.
 
 **What it is.** Store a Krylov basis compressed, compute in f64.
 
@@ -254,6 +278,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R2-ABJ Adaptive-precision block Jacobi: DISCARDED
 
+**2026-12-22, campaign, both paths.** On the CPU: closed: what it adapts is storage, and all blocks can be f32 (D-K18). On a card: closed, counted: every block in f32 changes no count on four circuits, so there is nothing to choose block by block.
+
 **What it is.** Block-Jacobi preconditioner with each block stored in the least precision that serves.
 
 **Reasoning.** Storage only; and Jacobi-type preconditioners diverge or need 10 to 98 iterations on our matrices.
@@ -261,6 +287,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [round 2: C.1 Techniques](../sources/lead/RESEARCH-challengers-v2.md#c1-techniques), [r3 audit: 5.4 Dead (measured, and reproduced here unless m](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
 ### R2-DSCHUR Dense Schur complement of a rail mesh: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: closed, counted: 2.2e10 multiply-adds against 1.2e7 for the sparse factor, 1,800 times the work. On a card: closed, priced: 0.38 ms a factor on an H100 at the rate of a dense product, 28 of them a round 11 ms, against 0.51 for the round's whole solve; it fits only as a matrix held for the run, which is another idea (cF08). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Form the dense Schur complement of a supply mesh and factor it on a card.
 
@@ -318,6 +346,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 
 ### R3-W8 Width 8 as the default: DISCARDED (as a default)
 
+**2026-12-22, campaign, both paths.** On the CPU: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default. On a card: cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea.
+
 **What it is.** Eight f64 lanes everywhere on AVX-512.
 
 **Reasoning.** 1.24x over four on plain arithmetic, 1.04x with `exp`, 0.81 to 0.91x where `log1p` runs one lane at a time.
@@ -345,6 +375,8 @@ Replay (PLAN 1C) is the first-order version of the same idea at f64, already cho
 **Evidence.** [r3 toolchain: 7. Candidates](../sources/r3/toolchain/REPORT.md#7-candidates)
 
 ### R3-Z18 Move to Zig 0.18: OPEN
+
+**2026-12-22, campaign, both paths.** NOT TESTABLE HERE until Zig 0.18 is released.
 
 **What it is.** Move to Zig 0.18 and the Gompute that needs it.
 

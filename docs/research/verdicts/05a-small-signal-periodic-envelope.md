@@ -30,6 +30,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### r1-pars Integrated noise from one adjoint transient: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 350 solves in a row against 91 that are one launch.
+
 - **What it is.** Integrate the squared impulse response of the transposed circuit instead of sweeping frequency (Parseval).
 - **Reasoning.** Correct to 1.5e-5 a source, but 350 sequential solves for the accuracy 91 independent frequency points give.
 - **Assumed; does it still hold?** Holds, and for the reason the owner now asks about: frequencies are independent and time steps are not.
@@ -160,6 +162,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### r3-P2pc Time-domain sweep alone as the preconditioner: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 48 to 65 iterations, and each is a sweep through the period's steps in a row, the worst shape for a card; the mean's block solves are independent.
+
 - **What it is.** One backward-Euler sweep around the period in place of the mean's block solves.
 - **Reasoning.** 48 to 65 iterations at any drive: a first-order sweep against a spectral derivative.
 - **Assumed; does it still hold?** Holds; it is also sequential in time.
@@ -168,6 +172,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 
 ### r3-phase An integral phase condition: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: the same iterations as pinning one point, on eight guesses; a count does not change with the machine.
+
 - **What it is.** Pin an oscillator's phase by an orthogonality integral instead of one point.
 - **Reasoning.** Identical iteration counts on eight guesses.
 - **Assumed; does it still hold?** Holds.
@@ -175,6 +181,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Evidence.** measured, toy. [r3 timescales 3.3 Oscillators](../sources/r3/timescales/REPORT.md#33-oscillators-s3_periodicpy-c-measured-here).
 
 ### r4-Y3 Data-driven starts and predictors: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: no better than the periods it is fitted to, on any machine.
 
 - **What it is.** Fit a linear model to a few warm-up periods (dynamic mode decomposition) and jump to its steady state.
 - **Reasoning.** For driven shooting no better than the warm-up periods it uses. Two relatives stay hooks: starts for oscillators and a predictor on an envelope's slow axis.
@@ -251,6 +259,8 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 **2026-12-22, campaign.** The failing case it was waiting for (`phase.py`): an oscillator whose amplitude follows the control in about 30 cycles and whose frequency follows its amplitude. All three methods agree on a still control to 2e-8. Against the full run over 400 cycles the static table is off by 0.013 to 0.018 cycles whatever the control's speed; the warped envelope by 0.0005 to 0.004. The ratio is 2.0 and 7.5 for a control period of 2,000 and 400 cycles, **24, 29 and 16** at 100, 40 and 15: over the line of 10. It holds only for a control some ten times slower than the amplitude, and nothing in it tells. [report](../../../research/campaign/evaluations/REPORT.md).
 
 ### r3-cyc Envelope by skipping cycles: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 42 mV of error at 1.61x is the method's; each envelope step takes 3 to 5 cycles that wait for the one before, so the chain is no shorter than the work.
 
 - **What it is.** Integrate one cycle, extrapolate its change over m cycles, repeat.
 - **Reasoning.** On a converter whose filter rings over 187 cycles it gains 0.33x to 1.61x over brute force (corrected 2026-12-22: this said "needs", which turned the ratio over). Against 4,000 cycles it integrates 2,483 at 42 mV of error and 12,299 at 0.78 mV, since each envelope step costs 3 to 5 cycles: at any useful accuracy it is three times dearer.

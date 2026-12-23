@@ -63,6 +63,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### Y2a Reduced basis across mismatch: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: 101 of 120 modes are above 1e-2 at 400 parameters, so no small basis exists; a property of the mismatch, not of the machine.
+
 - **What it is.** Solve in the span of a few earlier solutions.
 - **Reasoning.** Every device moves its own part of the state. Works for five corner parameters (3.25 to 1.00 iterations), where X11 does as well.
 - **What would improve or reopen it.** None for mismatch.
@@ -78,6 +80,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [r4 crossfield2 §2](../sources/r4/crossfield2/REPORT.md#2-tensor-trains-and-reduced-bases-across-parameters)
 
 ### Y3a Dynamic mode decomposition as a start for driven shooting: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 10 to 17 period sweeps against 4 of warm-up, on any machine.
 
 - **What it is.** Extrapolate the sequence of period-end states.
 - **Reasoning.** It equals reduced-rank extrapolation to 1e-4 to 1e-10 V and saves nothing over simply waiting four periods.
@@ -198,6 +202,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-rung Stop a continuation rung that cannot converge: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: which rung to give up is the same question on any machine, and neither a repeated iterate nor a budget answered it.
+
 - **What it is.** End a rung on a repeated iterate or a smaller budget.
 - **Reasoning.** 500 of 616 iterations of one operating point were thrown away, but the update swings by 955 V without repeating, and the budget had both signs across two decks. ESpice noted that a bound on the *update* is what those rungs need, and left it open.
 - **Lesson.** The cause was named and only the symptom was tried.
@@ -205,6 +211,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [ESpice 04 C8](../sources/espice/04-levers-cpu.md#c8-the-operating-point)
 
 ### ES-qpred Quadratic predictor in time: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: as r5t-C5: 1.1 to 1.5 times the waits of the line in a window of 32 on five of six circuits.
 
 - **What it is.** Extrapolate three points instead of two.
 - **Reasoning.** It moved the time grid and broke at source edges. Halving iterations is large.
@@ -215,12 +223,16 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-f32jac Single-precision Jacobian planes: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card, as the matrices of the window's solve (cp-apply, narrow=4): not one round or application more on `logic_1k`, `logic_10k`, `tran_chain_10k` and `sram_10k`, and at most 0.07 of the accuracy limit on 21 cases, the same as in f64 (counted, together with the basis and the inverses in f32). Bytes of an application halve; with the other two parts that is 21.5 to 20.0 ms for the loop of `logic_10k` on an H100, 31.8 to 29.0 on an A100 (priced). The linearisation a user asks for, AC and distortion, stays f64 as this page says. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Derivatives in f32, currents in f64.
 - **Reasoning.** A linearisation that is published (AC, distortion) must stay f64, and one deck stopped converging.
 - **What would improve or reopen it.** An f64 retry on failure; only of use on consumer cards.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
 
 ### ES-elim Nonlinear elimination of internal nodes: OPEN
+
+**2026-12-22, campaign, both paths.** For a card, from the iterations batch's count: 33 outer iterations fall to 24 for 48 inner evaluations a device. Inner evaluations inside one kernel need no launch, but each is a chain of 14 us for one transistor (measured, 24.5 us less launch and wait on an H100), so 9 rounds of 432 us and their solves stand against 48 x 14 = 0.7 ms a round if all inner solves run in every round: not a gain as counted, and close enough that the devices with internal nodes decide. The testbed's transistor in its cases has none. Open.
 
 **2026-12-22, campaign.** Before every iteration each device's internal nodes are solved with its terminals held. PSP103 has nothing to gain (its internal node carries no current here: 952 and 952, with the clamp 167 and 167). BSIM4 with gate, body, source and drain networks, six internal nodes: 77 to 68 iterations without the clamp, 33 to 24 with it, for 10 to 13 inner evaluations a device in each solve. **CPU: dead,** 24 iterations plus 48 inner evaluations against 33. **Card: priced, not run.** An evaluation costs 24 us on an H100, 7.4 of them the launch, so a further one inside the same launch about 17. Over the four circuits that is 1,373 us of evaluation against 792, repaid by nine fewer solves once a solve takes 65 us (about 31 queued launches); 1.2x needs about 200 us, a matrix of some 100 launches. It helps cold starts only. [report](../../../research/campaign/iterations/REPORT.md).
 
@@ -231,6 +243,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase)
 
 ### ES-matex Exponential integrators for linear and nonlinear decks: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: wrong on pulse edges by 50 to 89,000 tolerances, which is the method's error on any machine. Where the circuit is linear, r3-X6 does the whole run in one round.
 
 - **What it is.** Advance the linear part by a matrix exponential.
 - **Reasoning.** The reopen condition is a correct fast edge, which windows cut at breakpoints would give (X6).
@@ -250,6 +264,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### ES-op-lanes Operating points as lanes on a card: DISCARDED
 
+**2026-12-22, campaign, both paths.** Open on a card, run B. What closed it was 0.23 ms of set-up a lane on one host thread; with the pattern shared and the start made once, a lane needs its card values and nothing else. The core's own set-up of 8,192 lanes has not been timed (R4-LANESET), and that needs no card.
+
 - **What it is.** Sweep operating points on a card.
 - **Reasoning.** Host work per lane was the cost.
 - **What it assumed.** Set-up on one host thread.
@@ -267,6 +283,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 **2026-12-22, campaign (machine).** Discard. 18 colours on `logic_10k`, 68 on `sram_10k` (count). Processor: closed, counted: over its line of 16 at 10,000 with the sources out, for word lines and wide fan-out. Card: closed, priced: each colour is a dependent launch, 18 to 68 of them at 2.1 us against one pull. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES-reorder-inst Reorder instances for cache and warps: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Sort instances by neighbourhood or region.
 - **Reasoning.** Not the bound in ESpice, whose factor dominated. In our plan each worker owns contiguous devices, which is the useful half.

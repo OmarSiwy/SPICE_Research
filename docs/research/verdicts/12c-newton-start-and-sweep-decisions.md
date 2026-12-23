@@ -58,6 +58,8 @@
 
 **2026-12-22, campaign.** The core refuses an iterate in which any device was limited; ngspice refuses only a limited junction. Run the core's way on ngspice's loop, six transients of 1,000 transistors, six of 100, twelve operating points and two sweeps take the same iterations and give the same bits. So the stricter rule is free and following ngspice saves nothing. The core's 3 in 355 and 5 in 1,185 must come from another difference. [report](../../../research/campaign/iterations/REPORT.md).
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 3 iterations in 355 and 5 in 1,185 are the same share of the rounds there, under 1%.
+
 - **What it is.** Ngspice's rule; the core refuses it.
 - **Reasoning.** ngspice accepts an iteration in which a MOS gate or drain voltage was limited and only refuses when a junction was. The core refuses both, since the device was not evaluated at the point that would be accepted. It costs at most 3 iterations in 355 and 5 in 1,185.
 - **What it assumed.** An iteration's cost is all that is at stake. Fine.
@@ -65,6 +67,8 @@
 - **Evidence.** The device was not evaluated at the point accepted. Best number: costs at most 3 in 355 and 5 in 1,185 (core). [DECISIONS SC4](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/nonlinear/newton.zig`.
 
 ### D-SS5 Cold lanes for a sweep: DISCARDED
+
+**2026-12-22, campaign, both paths.** Open on a card, run B. Points from zero are one launch of independent lanes and their rounds are those of the slowest point, where warm points wait for each other. The rival is every point started by its own wave order, also independent and 2 to 4 evaluations in place of 9.0. Count first, without a card: the most iterations any cold point of `dc_sweep_1024` takes against the levels of its wave order.
 
 - **What it is.** Every point from zero, so points batch.
 - **Reasoning.** Every point from zero as a lane of one batch gives independence and full vectors, at 2.6 to 4.3 times the evaluations. BSIM4 did not run in vectors at all, so the lanes bought nothing and sweeps ran at 0.10 to 0.21x ngspice.
@@ -128,6 +132,8 @@
 - **Evidence.** A session that also has a transient gains nothing. Best number: mesh 695 to 216 ms (prototype). [DECISIONS ST7](../../DECISIONS.md#operating-point-starts-and-sweeps-round-5-plan-step-3). Code: branch `start`; PLAN 3.
 
 ### D-ST7b Both patterns in every session: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the operating point before a transient is the host's.
 
 - **What it is.** The operating point before a transient also solves without capacitors.
 - **Reasoning.** Refused because a second symbolic step costs 10 to 12 ms on the mesh and the operating point before a transient now takes 2 iterations.
@@ -204,6 +210,8 @@
 - **Evidence.** In code every unknown past the circuit's own nodes is taken for a current: its floor is `abstol`, 1e-12, on a voltage, and gmin stepping skips its row. Best number: floor 1e6 times too strict near 0 V (read from the code, main and `vera`). [DECISIONS L7](../../DECISIONS.md#the-slice), [request 13](../../REQUESTS.md). Code: `src/technique/charge_flux_mna.zig` line 248.
 
 ### ES06-12 Stop a rung that repeats itself: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, measured: as ES-rung, a rule of the ladder, rejected on its counts.
 
 - **What it is.** End a homotopy rung when an iterate returns bit for bit.
 - **Reasoning.** Four gmin rungs burned 100 iterations each on one deck. ESpice tried ending a rung on a repeated iterate and a smaller budget and rejected both by measurement; the reason is one line in its ranking table ("rejected"), with the detail in its page 13.

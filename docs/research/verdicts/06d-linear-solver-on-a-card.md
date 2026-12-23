@@ -47,7 +47,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### X1 Solve by levels of inverted pivot blocks (F1, G1): pointer to F1
 
-**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Round 1 rejected it untested, on the argument that inverses of chains are dense; best number 25 to 126 levels at blocks of 64 columns and +20 to 46% entries (counted, six real designs); stand-in solves 2.2 to 8.8x faster (measured on cards).
+**Settled 2026-12-22.** One idea, one verdict: [F1](08b-gpu-factor-and-solve.md#f1-inverted-supernode-blocks-as-a-solve-form-discarded-for-whole-inverses). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; Round 1 rejected it untested, on the argument that inverses of chains are dense; best number 25 to 126 levels at blocks of 64 columns and +20 to 46% entries (counted, six real designs); stand-in solves 2.2 to 8.8x faster (measured on cards).
 
 - **What it is.** Invert each supernode's diagonal block once a factor. A sweep is then one dense product per block and level. Amalgamate chains of supernodes up to a width cap B to trade entries for levels.
 - **Reasoning.** Round 1 rejected it untested, on the argument that inverses of chains are dense. Counted, fundamental blocks need no fill and cut 1,103 to 6,852 column levels to 120 to 1,209; B = 64 leaves 25 to 126 and B = 256 leaves 15 to 36. Real fundamental supernodes are narrow (59 to 196) although fronts are wide, so amalgamation matters more than on the synthetic family. It does nothing for the refactor chain.
@@ -58,7 +58,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### X2 Refresh front inverses by products (Newton-Schulz, F2): pointer to F2
 
-**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products; best number 2 to 6 iterations when warm, 38 cold, at 6 dense LUs of arithmetic each (measured on one 150-wide front).
+**Settled 2026-12-22.** One idea, one verdict: [F2](08b-gpu-factor-and-solve.md#f2-front-refresh-across-newton-passes-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products; best number 2 to 6 iterations when warm, 38 cold, at 6 dense LUs of arithmetic each (measured on one 150-wide front).
 
 - **What it is.** Keep the inverse X of a pivot block from the last iterate and repeat X := X + X(I - S X) until the residual, which squares each time, passes a test.
 - **Reasoning.** The only idea found that attacks the refactor's *chain*: w dependent columns become 2k products. It costs 12 to 48 times the arithmetic, which a card has to spare in the chain-bound regime (0.4 to 2.8% of its pipe in use).
@@ -78,6 +78,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-tri-sync Synchronisation-free and per-row triangular solves: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: ESpice's persistent kernel works this way, and its solves take 4.5 ms on an A100 for a 10,000-transistor SRAM, six times a round's whole solve in the card's loop (0.71 ms, priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** One thread a row, busy-waiting on the rows it needs, no level analysis.
 - **Reasoning.** ESpice's persistent kernel already works this way; pushing updates by atomics breaks the byte rule. The chain length is untouched.
 - **What would improve or reopen it.** None beyond X1.
@@ -90,14 +92,18 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 - **What would improve or reopen it.** Only if X1 fails on memory.
 - **Evidence.** [ESpice 10 §3.3](../sources/espice/10-device-lu-chain.md#33-triangular-solve)
 
-### lin-tri-jacobi Jacobi or Neumann sweeps as triangular solves: DISCARDED
+### lin-tri-jacobi Jacobi or Neumann sweeps as triangular solves: TAKEN (on a card, over blocks; counted, not timed)
+
+**2026-12-22, campaign, both paths.** As it was judged, sweeps over single unknowns of a factor, the closing stands: factors are far from normal. Over whole blocks of the matrix itself, each walked through time, the sweeps converge on three circuits of 10,000 transistors: 8 sweeps leave at worst 3.3e-2 to 5.9e-2 of the residual, and GMRES finishes. 82, 111 and 86 waits against 198, 252 and 202. As good as the learned polynomial (r3-product) and it needs nothing learned; but it is further from its stop, 18 of 23 rounds need GMRES at the end on `logic_10k`, and with 4 sweeps it left more than it began with on `sram_10k`. Its accuracy class was not run. Take the polynomial first, this as its fallback. [counts](../../../research/campaign/paths/logs/apply-1.txt).
 
 - **What it is.** Replace the exact solve by a few matrix products.
 - **Reasoning.** Circuit factors are far from normal, so the sweeps diverge or need many steps.
 - **What would improve or reopen it.** None on circuit factors.
 - **Evidence.** [r3 crossfield §3](../sources/r3/crossfield/REPORT.md#3-leads-examined-one-line-each), [audit 3 §5.4](../sources/lead/round3-AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked)
 
-### lin-cudss Vendor sparse solvers (cuDSS, cuSolverRF): OPEN
+### lin-cudss Vendor sparse solvers (cuDSS, cuSolverRF): OPEN (a yardstick, not timed)
+
+**2026-12-22, campaign, both paths.** On a card: open, run D: its verdict's own next step, one hour of a card; as a yardstick it has to factor and solve 28 steps in 2.1 ms a round to matter for a layout of 4,000 unknowns.
 
 - **What it is.** Call NVIDIA's direct solver, with its nested dissection and uniform batches.
 - **Reasoning.** ESpice refused it because its bits can never equal the host loop and its deterministic mode is slower and excludes batching across modes. Neither is a rule of our rounding class. It has never been timed on one of our patterns, and it is the natural yardstick for a card kernel.
@@ -108,6 +114,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-strumpack Batched fronts by size class (STRUMPACK, Rennich): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: one launch a level of the tree and class of fronts; at the 31 levels of the best form counted, exact solves through a window's steps cost 5.8 ms a round on an H100, 2.8 times what a layout of 4,000 unknowns may spend. For large layouts, as ES-N1. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Walk the tree level by level; all small fronts of one size in one launch; big fronts to vendor BLAS.
 - **Reasoning.** Extend-add changes the order of sums and every level is a launch; ESpice's kernel does the whole refactor in one. For extracted designs, whose fronts reach 3,521, the balance is different and nobody looked.
 - **What it assumed.** Fronts of 16 to 60 columns.
@@ -116,12 +124,16 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 
 ### lin-glu3 Level modes, stream modes, task counters (GLU3.0, SFLU, SSIDS, PanguLU, CKTSO-GPU): DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, measured: ESpice's kernel, a better schedule than these (0.85 us a step modelled against 132 us a level), takes 7.2 to 7.4 ms a factor of a 10,000-transistor SRAM on an A100, ten times a round's whole solve in the card's loop (0.71 ms, priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Ways to schedule columns or blocks of a sparse factor on a card.
 - **Reasoning.** They remove launches and barriers; ESpice's one-launch kernel with done stamps already pays 0.85 us a step against GLU3.0's 132 us a level. PanguLU's sparse 2D blocks and kernel choice were never tried on circuits by us.
 - **What would improve or reopen it.** None for scheduling.
 - **Evidence.** [ESpice 10 §3.1](../sources/espice/10-device-lu-chain.md#31-circuit-matrix-lu-column-level), [ESpice 10 §3.2](../sources/espice/10-device-lu-chain.md#32-supernodal-and-multifrontal-on-gpus), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
 ### lin-two-gpus One factor over two cards, graph capture, persistent kernels: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: one factor over two cards: closed with ES-2C. Its other two parts, a recorded chain of launches and one kernel kept alive, are open again under ES-GR: launches are 29% of the loop's price on an H100, not 0.5%.
 
 - **What it is.** Split the factor across cards; record launches once; keep one kernel alive.
 - **Reasoning.** The chain would cross a bus; launches are not the cost; persistence is already the design.
@@ -139,6 +151,8 @@ Conventions as in [06a](06a-linear-solver-factor.md). Source: ESpice's study of 
 **2026-12-22, campaign (machine).** Not now. Belongs to the card batch: its `block` idea is this loop, for blocks instead of one factor. [report](../../../research/campaign/machine/REPORT.md)
 
 ### ES-warps Full FP64 warps on a consumer card: DISCARDED
+
+**2026-12-22, campaign, both paths.** On the CPU: cannot exist: a processor has no warps to fill. On a card: closed, modelled on a 4060 at 2.9 of 10.3 ms at most; on a full-rate card the arithmetic of a transistor fills under half of the pipe's time (0.16 of 0.44 ns on an H100), so half-empty warps are not what binds.
 
 - **What it is.** Pad each lane's trip count so no FP64 warp runs half empty.
 - **Reasoning.** Irrelevant on a full-rate card and the host still wins on the consumer one.

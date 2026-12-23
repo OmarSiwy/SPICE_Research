@@ -22,6 +22,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r5t-R3 Bit-exact copy of solved components: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the wave order is the host's work, 0.02 ms on logic_10k after its memo, and this is its stricter form.
+
 - **What it is.** In the wave order, a component whose inputs equal a solved one's bit for bit copies its result and its device outputs.
 - **Reasoning.** It works on chains (3 distinct stages of 50) but on the mesh 1,152 devices take 1,018 states at 1e-12 V and 18 only at 1e-9 V. The looser [r5s-S4](03-operating-point-and-newton.md#r5s-s4-memo-of-solved-stages-taken) needs no exactness because Newton judges the result.
 - **Assumed; does it still hold?** Superseded.
@@ -94,6 +96,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### cA01-ptran Pseudo-transient: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: it did not converge on 7 of 9 circuits, on any machine; where it did, 379 evaluations in a row stand against the wave order's one pass.
+
 - **What it is.** Integrate `C x' = -f(x)` with artificial or real capacitances and growing steps until rest.
 - **Reasoning.** On nine toy circuits, with the devices' own capacitances and a cap of 400, it failed on seven.
 - **Assumed; does it still hold?** Weak evidence: one step rule, a cap of 400, a simplified model. It is a rung of last resort in ngspice, not a rival to the wave order.
@@ -111,6 +115,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured, toy. [r3 prelayout 3. Hard operating points](../sources/r3/prelayout/REPORT.md#3-hard-operating-points-measured-here); [A02 1. DC sweep](../sources/collection/analyses/02-dc-sweep-and-transfer-function.md#1-dc-sweep).
 
 ### r3-clamp A bare clamp on node updates: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: failed at 2,000 stages and took 92 evaluations on logic, on any machine; as the damping inside a component's own solve it is part of the wave order, which runs on the host.
 
 - **What it is.** Limit every node's Newton update to 0.3 V.
 - **Reasoning.** 10 evaluations an instance on chains to 200 stages and 8 on an amplifier cascade, the best simple rung; it failed at 2,000 stages and took 92 on logic.
@@ -152,6 +158,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r3-A7MOS The load-line limiter extended to MOS devices: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed: it does not converge on 7 of 9 circuits, whatever runs it.
+
 - **What it is.** The same scalar solve on a transistor's drain curve.
 - **Reasoning.** Failed on 7 of 9 circuits and was 13 and 2.3 times slower on the other two; each iteration adds three evaluations.
 - **Assumed; does it still hold?** Holds: a failure to converge does not depend on cost. It is also the evidence against wave-domain iteration ([cF09-SIM](02a-formulations.md#cf09-sim-wave-domain-iteration-with-adapted-port-resistances-discarded)).
@@ -179,6 +187,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r5s-D12 Linear predictor along a sweep: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 0.012 evaluations a point fewer, and it runs the points in a row where a card runs them side by side.
+
 - **What it is.** Extrapolate the next sweep point from the last two.
 - **Reasoning.** Saves 0.012 evaluations a point and moves answers by 0.95 of the acceptance bound; in the core it saved nothing.
 - **Assumed; does it still hold?** Holds.
@@ -196,6 +206,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r5t-C5 Quadratic prediction: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: worse in a window: 374 waits against 252 on tran_chain_10k, 359 against 253 on ring_1k, 224 against 198 on logic_10k, level on sram_10k; a parabola carried up to 32 steps ahead leaves the waveform sooner than a line does.
+
 - **What it is.** Extrapolate from three points instead of two.
 - **Reasoning.** 589 to 519-526 iterations on the chain, 476 to 479-483 post-layout. Closed because it moves the waveform 1.4 mV from ngspice's, over the comparison's 1.2 mV bound.
 - **Assumed; does it still hold?** The iterations do not depend on cost. But the reason for closing is **distance from ngspice's own default run, not error**: on the busy set ngspice's default run is itself 10 to 67 mV from a fine-step reference. Changing any predictor moves where Newton stops inside its tolerance.
@@ -205,6 +217,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### r5s-D4 Prediction from one stimulus period ago: OPEN: re-judge
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: rounds do not change with the machine, and the last period as a guess saves 1.09x of a window's (r5w-pred); the exact answer itself as the guess, on the steps the window forecasts, saves 1.0 to 1.2x of the waits on five of six circuits and 1.9x on sampler_1k at a window of 32.
+
 - **What it is.** Start a step from the waveform one clock period earlier, as video codecs predict a block.
 - **Reasoning.** As the start of the next step it is worse than the line: 589 to 626 and 476 to 491 iterations.
 - **Assumed; does it still hold?** For the next step, yes. A window needs guesses 8 to 32 steps ahead, where a line fails at every edge and a stored period does not. That use was not tested.
@@ -212,6 +226,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured for one step ahead. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates).
 
 ### r3-C1b Accept the first iterate: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: as RS-Acc0, a step has been solved 6.4 times when it reaches the front of the window, so no first iterate is ever up for acceptance.
 
 - **What it is.** Skip the confirming iterate when the predicted point already passes the test.
 - **Reasoning.** It fires on 17 of 231 steps, at most 10% on toys. The reason is structural: a step limited by truncation error is one whose predictor missed by more than Newton's tolerance. On a source with 801 corners it published the previous point again and again, 2.5e-2 V of error.
@@ -291,6 +307,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Evidence.** measured. [r5 small S2 and S3](../sources/r5/small/REPORT.md#s2-and-s3-root-staging-and-source-elimination); [r5 timeloop 2.3 R4](../sources/r5/timeloop/REPORT.md#23-r4-forward-pipelining-bitwise-or-discard). Code: `src/solver/nonlinear/newton.zig`.
 
 ### es-retry Speculative retry lanes: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted and priced: r5t-C1 with two tries: 7 to 17% of the rounds at best for 26 to 52% more of the loop's time. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (linear: closed: argued). Counted: 0 to 5 rejections a run. `ES-spec` was also written `ES-SPEC` for another idea, now ES-ARMS.
 

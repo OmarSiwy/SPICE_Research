@@ -107,6 +107,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-run-R12 Tree-parallel factor on the present order: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, proved: an elimination without fill of a path of n nodes is at least n/2 deep, on any machine.
+
 - **What it is.** Level-schedule the elimination tree of a chain. Independent subtrees on different workers.
 - **Reasoning.** Minimum degree gives a chain no fill (1 pair a column). An elimination without fill must always remove an end of a path, so its tree is at least n/2 deep: two workers at most. A proof with counts, not a timing; no price changes it. ESpice's 1.7 to 2.6x a refactor came from circuits with branches.
 - **What it assumed.** Path-like matrices. Trees with many branches are not covered.
@@ -116,6 +118,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** at most 2x (proved). **Where:** none.
 
 ### r5-run-R13 Work stealing: OPEN
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the hardware deals blocks of threads to whichever part of the card is free, which is the dealing out this asks for; which devices to launch at all is CORE-COMPACT.
 
 - **What it is.** Idle workers take tasks from busy ones. A deque a worker, reduced in a fixed order so that bytes hold.
 - **Reasoning.** Discarded because the graph is known at the symbolic step, tasks are 2 to 60 µs, and stealing moves data off its owner.

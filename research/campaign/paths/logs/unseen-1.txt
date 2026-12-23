@@ -1,0 +1,66 @@
+run paths-unseen-1 for c-paths 2e3973a at 20:50:06 | completed success
+--- job data: success
+--- job 2: success
+=== command: python3 ../campaign/evaluations/own.py make u_logic_10k u_sram_10k u_ring_10k > /tmp/m.txt 2>&1; tail -3 /tmp/m.txt; python3 ../campaign/evaluations/own.py --full --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=7 --set passes=1 --set stop=1e-2 --only u_logic_10k u_sram_10k u_ring_10k
+u_sram_10k .fine {'cap_ps': 0.25, 'vntol': 1e-10, 'abstol': 1e-12, 'points': 1965, 'open_uV': [11.7471, 0.1297], 'ngspice_mV': {'at its points': [17.49462, 0.38136], 'along lines': [72.4848, 0.67587]}, 'share_open': 0.000671, 'sure': True}
+u_ring_10k .ngspice {'tran': {'steps': 111, 'rejected': 0, 'iterations': 308}}
+u_ring_10k .fine {'cap_ps': 0.25, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 1574, 'open_uV': [9.2821, 0.1668], 'ngspice_mV': {'at its points': [10.83586, 0.91905], 'along lines': [16.62817, 1.00758]}, 'share_open': 0.000857, 'sure': True}
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 16, 32 cores, card
+  u_logic_10k             102        2      294      294  3065244        0      294 |
+                          102        2       53     1567 16337542        0     1567 |  1.00x |  3.59   0.72  3.59  7.73 12.79
+  u_sram_10k              149        6      353      353  3559652        0      353 |
+                          149        6       35     1038 10467192        0     1038 |  1.00x |  0.76   0.36  0.76  1.32  1.78
+  u_ring_10k              111        0      308      308  3210592        0      308 |
+                          111        0       15      429  4471896        0      429 |  1.00x |  1.16   0.72  1.16  1.77  2.29
+  unseen, mean                                                                      |        |  1.47   0.57  1.47  2.62  3.73
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  u_logic_10k            grid kept   1.2e-04 1.8e-07, 1.4e-06 1.5e-09 |   0.00 
+  u_sram_10k             grid kept   9.0e-05 1.2e-07, 1.9e-06 3.5e-09 |   0.00 
+  u_ring_10k             grid kept   9.2e-05 5.6e-09, 5.0e-06 2.4e-10 |   0.00 
+  class: no worse on these cases; nearest its limit on u_logic_10k, 0.00 of it; not a class yet: the compulsory groups gain and attack were not run
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.full.json
+=== exit 0
+--- job 1: success
+=== command: python3 ../campaign/evaluations/own.py make unseen > /tmp/m.txt 2>&1; tail -3 /tmp/m.txt; python3 ../campaign/evaluations/own.py --together r5w-W cp-apply ce-publish --set width=32 --set strict=1 --set poly=1 --set renew=1 --set learn=8 --set narrow=7 --set passes=1 --set stop=1e-2 --only u_logic_2k u_sram_500 u_ring_600 u_logic_1v0 u_ring_0v7 u_mixed_chain u_feedback_chain u_wired_mesh u_logic_wires
+u_wired_mesh .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-14, 'points': 2046, 'open_uV': [10.4793, 0.0364], 'ngspice_mV': {'at its points': [5.2931, 0.67375], 'along lines': [10.65029, 0.76822]}, 'share_open': 0.00198, 'sure': True}
+u_logic_wires .ngspice {'tran': {'steps': 219, 'rejected': 2, 'iterations': 633}}
+u_logic_wires .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-14, 'points': 2325, 'open_uV': [78.5954, 0.2384], 'ngspice_mV': {'at its points': [42.76855, 1.00358], 'along lines': [61.38658, 1.07622]}, 'share_open': 0.00184, 'sure': True}
+r5w-W + cp-apply + ce-publish: Newton over a window of time steps with What one application of the window's solve may leave out with Publish the point after the last update (combined)
+  case                  steps      rej   rounds    iters    evals   values  factors |  error | at equal error: time_16, time on 1, 16, 32 cores, card
+  u_logic_2k              315        3      925      925  1720500        0      925 |
+                          315        3       83     2572  4783920        0     2572 |  1.00x |  2.31   0.49  2.31  4.75  7.85
+  u_sram_500              141        3      348      348   187920        0      348 |
+                          141        3       36     1033   557820        0     1033 |  1.00x |  0.74   0.34  0.74  1.38  4.38
+  u_ring_600              331        0      964      964   566832        0      964 |
+                          331        0       43     1310   770280        0     1310 |  1.00x |  1.33   0.74  1.33  2.39  9.37
+  u_logic_1v0             425        3     1171     1171   791596        0     1171 |
+                          425        3      105     3263  2205788        0     3263 |  1.00x |  1.06   0.39  1.06  2.02  4.87
+  u_ring_0v7              631        0     1285     1285   416340        0     1285 |
+                          631        0       62     1943   629532        0     1943 |  1.03x |  1.35   0.66  1.35  2.54 10.81
+  u_mixed_chain           231        0      481      481   384800        0      481 |
+                          231        0       24      730   584000        0      730 |  0.85x |  1.07   0.66  1.07  1.76  6.93
+  u_feedback_chain        325        0      650      650    39000        0      650 |
+                          325        0       24      726    43560        0      726 |  0.97x |  2.72   0.89  2.72  4.96 18.48
+  u_wired_mesh            119        0      269      269    82852        0      269 |
+                          119        0       14      381   117348        0      381 |  1.00x | 20.28   3.16 20.28 40.98 28.17
+  u_logic_wires           219        2      633      633   446898        0      633 |
+                          219        2       67     2088  1474128        0     2088 |  1.00x |  1.00   0.34  1.00  2.27  2.64
+  unseen, mean                                                                      |        |  1.79   0.65  1.79  3.43  8.17
+  accuracy: added error of ngspice and of the idea, worst node and time, rms (V); its share of the limit
+  u_logic_2k             grid kept   2.8e-04 3.6e-06, 3.4e-06 2.3e-08 |   0.01 
+  u_sram_500             grid kept   1.5e-04 2.6e-08, 2.6e-05 1.7e-09 |   0.00 
+  u_ring_600             grid kept   9.2e-05 2.0e-07, 4.6e-06 4.9e-09 |   0.00 
+  u_logic_1v0            grid kept   2.6e-04 1.2e-06, 5.5e-06 7.0e-09 |   0.00 
+  u_ring_0v7             grid kept   4.9e-05 3.0e-08, 1.4e-06 7.8e-10 |   0.00 
+  u_mixed_chain          grid kept   1.6e-03 1.5e-06, 3.1e-05 3.4e-08 |   0.00 
+  u_feedback_chain       grid kept   8.7e-06 1.7e-10, 2.4e-07 3.6e-12 |   0.00 
+  u_wired_mesh           grid kept   1.7e-04 1.4e-08, 2.5e-05 8.5e-10 |   0.00 
+  u_logic_wires          grid kept   6.0e-04 4.6e-07, 5.8e-06 6.6e-09 |   0.00 
+  class: no worse on these cases; nearest its limit on u_logic_2k, 0.01 of it; not a class yet: the compulsory groups gain and attack were not run
+  kill line: none of its own
+  no kill-if line: read the kill line yourself
+  runs/r5w-W+cp-apply+ce-publish.fast.json
+=== exit 0

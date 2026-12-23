@@ -66,6 +66,8 @@
 
 ### NG-ParNg ngspice's tolerance-keyed bypass: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+
 - **What it is.** Skip a device whose voltages and currents moved under reltol and vntol.
 - **Reasoning.** ngspice reuses a device's old currents and slopes when its voltages and currents moved little, never on the predicted first iterate (half of all evaluations). It bought 8 to 15% before layout and nothing certain after, and cost up to 43% more iterations on a large SRAM, because old currents at a new voltage are a first-order error that Newton must repair.
 - **Lesson.** The predicted first iterate is where the skipping should happen: on a quiet device it is already right.
@@ -75,6 +77,8 @@
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
 **2026-12-22, campaign (worse).** Reopened under the trapezoid, which may cross a corner at second order. The restart is worth its steps: it is what keeps ngspice accurate behind an edge. See [c-corner](04a-steps-and-skipping.md#c-corner-through-a-corner-without-a-restart-discarded). [report](../../../research/campaign/steps/REPORT.md).
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: 0.96 to 1.36x fewer steps and up to 8% more iterations are the same counts on any machine; no round is saved beside them.
 
 - **What it is.** Ngspice drops to order 1 and a tenth of the step at each of the 104 corners of a 52-edge pulse.
 - **Reasoning.** On a pulse train ngspice spends about 5.6 steps at every corner because it falls to order 1 and a tenth of the step. A self-starting method (one TR-BDF2 step after a corner, trapezoid elsewhere) was tried in round 2 and gave 0.96 to 1.36x fewer steps and up to 8% more iterations, so the starter alone is not the gain.

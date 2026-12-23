@@ -1,0 +1,71 @@
+run paths-corner-2 for c-paths 948b9bf at 21:01:50 | in_progress 
+--- job data: success
+--- job 1: success
+=== command: python3 ../campaign/paths/tally.py logic_clocked 32 gmres gmres+cp-known  gmres:corner=1:sure=1 gmres:corner=1:sure=30 gmres:corner=2:sure=1 gmres:corner=2:sure=30 gmres:corner=3:sure=1 gmres:corner=3:sure=30 gmres:corner=4:sure=1 gmres:corner=4:sure=30
+logic_clocked .ngspice {'tran': {'steps': 1004, 'rejected': 0, 'iterations': 2810}}
+logic_clocked .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_clocked    32 gmres                             1004   0    171    5412   1134      0   1305  4.66e-06 1.20e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres+cp-known                    1004   0    153    4837   1006      0   1159  7.42e-06 3.61e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=1:sure=1             1004   0    165    5170   1101      0   1266  7.34e-06 1.12e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=1:sure=30            1004   0    165    5170   1101      0   1266  7.34e-06 1.12e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=2:sure=1             1004   0    165    5170   1101      0   1266  7.34e-06 1.12e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=2:sure=30            1004   0    165    5170   1101      0   1266  7.34e-06 1.12e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=3:sure=1             1004   0    161    5095   1077      0   1238  5.14e-06 2.08e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=3:sure=30            1004   0    161    5095   1077      0   1238  5.14e-06 2.08e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=4:sure=1             1004   0    208    6577   1352      0   1560  2.05e-06 1.51e-07  8.3e-13    0  0.0e+00
+logic_clocked    32 gmres:corner=4:sure=30            1004   0    187    5906   1231      0   1418  2.02e-06 1.19e-07  8.3e-13    0  0.0e+00
+=== exit 0
+--- job 3: success
+=== command: python3 ../campaign/paths/tally.py logic_clocked 8,16 sweep sweep+cp-known  sweep:corner=1:sure=1 sweep:corner=1:sure=30 sweep:corner=2:sure=1 sweep:corner=2:sure=30 sweep:corner=3:sure=1 sweep:corner=3:sure=30 sweep:corner=4:sure=1 sweep:corner=4:sure=30
+logic_clocked .ngspice {'tran': {'steps': 1004, 'rejected': 0, 'iterations': 2810}}
+logic_clocked .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+logic_clocked     8 sweep                             1004   0    455    3631      0      0    455  2.04e-08 3.94e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep+cp-known                    1004   0    441    3522      0      0    441  8.26e-09 2.56e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=1:sure=1             1004   0    446    3557      0      0    446  2.04e-08 2.92e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=1:sure=30            1004   0    446    3557      0      0    446  2.04e-08 2.92e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=2:sure=1             1004   0    442    3525      0      0    442  2.04e-08 2.96e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=2:sure=30            1004   0    442    3525      0      0    442  2.04e-08 2.96e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=3:sure=1             1004   0    448    3572      0      0    448  8.26e-09 2.48e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=3:sure=30            1004   0    448    3572      0      0    448  8.26e-09 2.48e-10  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=4:sure=1             1004   0    470    3751      0      0    470  1.73e-07 2.17e-09  8.3e-13    0  0.0e+00
+logic_clocked     8 sweep:corner=4:sure=30            1004   0    458    3655      0      0    458  2.04e-08 4.56e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep                             1004   0    282    4477      0      0    282  2.79e-08 3.77e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep+cp-known                    1004   0    234    3713      0      0    234  4.34e-08 8.20e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=1:sure=1             1004   0    289    4590      0      0    289  1.96e-08 2.97e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=1:sure=30            1004   0    289    4590      0      0    289  1.96e-08 2.97e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=2:sure=1             1004   0    282    4478      0      0    282  7.25e-08 6.80e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=2:sure=30            1004   0    282    4478      0      0    282  7.25e-08 6.80e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=3:sure=1             1004   0    275    4396      0      0    275  2.79e-08 3.88e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=3:sure=30            1004   0    275    4396      0      0    275  2.79e-08 3.88e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=4:sure=1             1004   0    298    4752      0      0    298  3.16e-08 4.77e-10  8.3e-13    0  0.0e+00
+logic_clocked    16 sweep:corner=4:sure=30            1004   0    296    4701      0      0    296  3.79e-08 4.53e-10  8.3e-13    0  0.0e+00
+=== exit 0
+--- job 2: in_progress
+--- job 4: success
+=== command: python3 ../campaign/paths/tally.py sram_1k_4c 8,16 sweep sweep+cp-known  sweep:corner=1:sure=1 sweep:corner=1:sure=30 sweep:corner=2:sure=1 sweep:corner=2:sure=30 sweep:corner=3:sure=1 sweep:corner=3:sure=30 sweep:corner=4:sure=1 sweep:corner=4:sure=30
+sram_1k_4c .ngspice {'tran': {'steps': 585, 'rejected': 19, 'iterations': 1536}}
+sram_1k_4c .fine {'points': 0}
+case              W variant                          steps rej rounds   evals krylov  prods  waits  added: worst, rms     moved fail     left  H100, A100 ms
+sram_1k_4c        8 sweep                              585  19    310    2463      0      0    310  6.38e-09 3.48e-11  0.00075    0  0.0e+00
+sram_1k_4c        8 sweep+cp-known                     585   0    226    1797      0      0    226  5.84e-09 1.13e-10  1.6e-09    0  0.0e+00
+sram_1k_4c        8 sweep:corner=1:sure=1              585  19    300    2391      0      0    300  6.17e-09 2.84e-11   0.0039    0  0.0e+00
+sram_1k_4c        8 sweep:corner=1:sure=30             585  19    300    2391      0      0    300  6.38e-09 3.68e-11   0.0039    0  0.0e+00
+sram_1k_4c        8 sweep:corner=2:sure=1              585  19    298    2375      0      0    298  6.17e-09 2.72e-11  0.00096    0  0.0e+00
+sram_1k_4c        8 sweep:corner=2:sure=30             585  19    298    2375      0      0    298  6.38e-09 3.58e-11  0.00097    0  0.0e+00
+sram_1k_4c        8 sweep:corner=3:sure=1              585  19    298    2370      0      0    298  6.38e-09 3.58e-11   0.0036    0  0.0e+00
+sram_1k_4c        8 sweep:corner=3:sure=30             585  19    298    2370      0      0    298  6.38e-09 3.58e-11   0.0036    0  0.0e+00
+sram_1k_4c        8 sweep:corner=4:sure=1              585  19    305    2424      0      0    305  6.17e-09 3.56e-11  0.00075    0  0.0e+00
+sram_1k_4c        8 sweep:corner=4:sure=30             585  19    305    2424      0      0    305  6.38e-09 3.47e-11  0.00075    0  0.0e+00
+sram_1k_4c       16 sweep                              585  19    222    3491      0      0    222  3.28e-09 2.21e-11  0.00075    0  0.0e+00
+sram_1k_4c       16 sweep+cp-known                     585   0    131    2059      0      0    131  1.93e-09 3.82e-11  1.6e-09    0  0.0e+00
+sram_1k_4c       16 sweep:corner=1:sure=1              585  19    208    3287      0      0    208  3.31e-09 2.25e-11    0.004    0  0.0e+00
+sram_1k_4c       16 sweep:corner=1:sure=30             585  19    212    3351      0      0    212  3.28e-09 2.16e-11   0.0039    0  0.0e+00
+sram_1k_4c       16 sweep:corner=2:sure=1              585  19    212    3349      0      0    212  3.31e-09 2.08e-11   0.0039    0  0.0e+00
+sram_1k_4c       16 sweep:corner=2:sure=30             585  19    218    3445      0      0    218  3.28e-09 3.12e-11    0.004    0  0.0e+00
+sram_1k_4c       16 sweep:corner=3:sure=1              585  19    199    3143      0      0    199  3.28e-09 2.71e-11   0.0039    0  0.0e+00
+sram_1k_4c       16 sweep:corner=3:sure=30             585  19    201    3175      0      0    201  3.28e-09 2.67e-11   0.0039    0  0.0e+00
+sram_1k_4c       16 sweep:corner=4:sure=1              585  19    217    3411      0      0    217  3.31e-09 2.24e-11  0.00093    0  0.0e+00
+sram_1k_4c       16 sweep:corner=4:sure=30             585  19    218    3425      0      0    218  3.28e-09 2.22e-11  0.00066    0  0.0e+00
+=== exit 0

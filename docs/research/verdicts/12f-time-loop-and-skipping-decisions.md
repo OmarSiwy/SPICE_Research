@@ -166,6 +166,8 @@
 
 ### RS-Acc0 Accept at the first iteration: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: a step of logic_10k stands in a window of 32 for 6.4 rounds before it reaches the front (649 evaluations a device for 101 steps), so its first iterate is long gone when it could be accepted.
+
 - **What it is.** RSpice evaluates at the new point, proves the residual and may stop at once.
 - **Reasoning.** Accepting after one iteration needs a residual proof at the new point, so it saves only when the prediction was already right, at most 10% of steps in round 3's count, and it publishes another point than ngspice.
 - **What it assumed.** ngspice's grid and iterates as the oracle.

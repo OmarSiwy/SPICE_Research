@@ -43,6 +43,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 
 ### r5s-D1 Straight-line code generated for one circuit: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted and measured: an index is 0.6% of a product's bytes with 28 steps side by side, and a driver needs 503 to 588 ms to compile one kernel from PTX.
+
 - **What it is.** Compile the factor and solve of this circuit's pattern into branch-free machine code.
 - **Reasoning.** At 50 unknowns it takes 0.15 us against a flat tape's 0.52, saving 0.2 ms of the run for 0.4 s of compiling. At 1,092 unknowns the code is 286 kB, outgrows the instruction cache and is no faster than the lane tape (5.90 against 5.96 us).
 - **Assumed; does it still hold?** Holds for one short run. It fails only by its fixed cost, so it is a question of run length: 0.37 us an iteration repays 0.4 s after about 1.1 million iterations, and a copy-and-patch compiler, reported about 100 times faster than LLVM, after about 10,000. A long oscillator run or a large ensemble of a small circuit passes that.
@@ -50,6 +52,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** prototype. [r5 small 5. Compiling](../sources/r5/small/REPORT.md#5-compiling-the-circuit-question-2).
 
 ### r5s-D2 SIMD across transistors in small transients: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** The CPU's side was closed on VerA's branching code and reopened by the straight-line kernel, which does what this asks for (95 to 112 ns against 740, plan item 1A). On a card the same kernel gives every transistor a thread: 0.555 ns each at 163,840 on an H100, 0.912 on an A100, measured. Taken on both, under R5-K1's name; nothing is left to test here.
 
 - **What it is.** Evaluate 4 or 8 transistors of one circuit per vector call.
 - **Reasoning.** Closed because the transistors left awake after replay sit in different regions, and VerA's batches rerun when points disagree: widths 4 and 8 were no faster than 1.
@@ -59,6 +63,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 - **Evidence.** prototype, superseded by a later prototype. [r5 small 3. Candidates](../sources/r5/small/REPORT.md#3-candidates); [r5 check 7. Interactions](../sources/r5/check/REPORT.md#7-interactions). Code: PLAN 1A.
 
 ### r5s-D3 Eight-wide groups that mix regions of VerA's code: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch.
 
 - **What it is.** Fill a vector with transistors of any region and rerun the ones that disagree with the first.
 - **Reasoning.** 16.5 ms against 13.2 with the odd ones run alone.
@@ -89,6 +95,8 @@ Topic file: [01-cost-model.md](../01-cost-model.md). "New costs" below means 76 
 **2026-12-22, campaign (machine).** Discard. The answer would depend on timing. Its deterministic relative is what `ci-relax` does. [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5s-D10 Topology cache on disk: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: cannot exist there: the pattern is made on the host before the card is used, and reading it back saves the same host time on either path.
 
 - **What it is.** Keep the ordering and pattern of a netlist between runs.
 - **Reasoning.** It would save about 0.1 ms after S5, less the cost of reading the file.

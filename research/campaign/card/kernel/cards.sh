@@ -8,7 +8,8 @@ link)     # needs only NV: the two programs. libcuda.so.1 comes with a card's dr
   printf 'int cuModuleLoad(){return 1;} int cuModuleGetFunction(){return 1;} int cuLaunchKernel(){return 1;}\n' > "$out/stub.c"
   gcc -shared -fPIC -Wl,-soname,libcuda.so.1 -o "$out/libcuda.so" "$out/stub.c"
   flags="-O3 -std=c++17 --extended-lambda -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90"
-  "$NV/bin/nvcc" $flags -o "$out/loop" "$here/loop.cu" -L"$out" -L"$NV/lib" -lcuda; "$NV/bin/nvcc" $flags -o "$out/solve" "$here/solve.cu" -L"$NV/lib" ;;
+  "$NV/bin/nvcc" $flags -o "$out/loop" "$here/loop.cu" -L"$out" -L"$NV/lib" -lcuda; "$NV/bin/nvcc" $flags -o "$out/solve" "$here/solve.cu" -L"$NV/lib"
+  "$NV/bin/nvcc" $flags -o "$out/sweep" "$here/../../paths/kernel/sweep.cu" -L"$NV/lib" ;;
 build)
   bash "$0" link "$out"
   [ -f "$out/bsim4.ptx" ] || { bash "$here/build.sh" "$out/model"; cp "$out/model/bsim4.ptx" "$out/"; }
@@ -19,9 +20,10 @@ build)
 run)
   nvidia-smi --query-gpu=name,driver_version,clocks.max.sm,memory.total --format=csv,noheader
   case $(nvidia-smi --query-gpu=name --format=csv,noheader) in *H100*) m=90;; *A100*) m=80;; *) echo "no machine code for this card"; exit 1;; esac
-  chmod +x "$out/solve" "$out/loop"
+  chmod +x "$out/solve" "$out/loop" "$out/sweep"
   export LOOP_TABLES=$here/logic_10k_cards.f64
   for w in 16 32 64; do echo "== one window solved, width $w"; "$out/solve" "$out/w$w.window" || echo "FAIL: solve exit $?"; done
+  for w in 16 32 64; do echo "== the kept polynomial's sweep, width $w"; "$out/sweep" "$out/w$w.window" 1e-3 || echo "FAIL: sweep exit $?"; done
   for w in 16 32 64; do for again in 1 2 3; do echo "== loop, width $w, process $again"; "$out/loop" "$out/w$w.problem" $w "$out/bsim4.sm_$m.cubin" "$out/w$w.wave" || echo "FAIL: loop exit $?"; done; done
   echo "== the same threshold as the loop, width 32: under 1e-9 V expected"; "$out/loop" "$out/w32.problem" 32 "$out/bsim4.sm_$m.cubin" "$out/same.wave" || true ;;
 esac

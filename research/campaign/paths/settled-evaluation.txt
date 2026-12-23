@@ -1,0 +1,64 @@
+# Evaluating devices: the card runs the same straight-line BSIM4, measured in run 1 (../card/kernel/run1.txt).
+== es12-G1
+card: cannot exist there: the card runs the host's straight-line kernel bit for bit (0 of 76,000 values differ, measured), and its exp has no range test to merge
+== es12-inline
+card: taken there as on the CPU: the straight-line kernel holds every exp and log inline and makes no call; it was measured that way, 0.555 ns a transistor on an H100
+== es12-M4
+card: cannot exist there: no scalar library function is called in the kernel a card runs; its functions are the kernel's own, the same source and the same bits as the host's
+== es12-M5
+card: cannot exist there: it makes calls cheaper, and the kernel a card runs has none
+== es12-small
+card: closed, priced: at most 14 divides fewer of 66, which is under 1% of the loop, since halving all 81 divides and roots is worth 2.4 to 2.7% at most
+== es12-softplus
+card: closed, priced: the saving was put at 5% of an evaluation, and 5% fewer operations are 0.8 to 0.9% of the loop
+== r5-eval-const
+card: cannot exist there: it hands VerA's branching source to the compiler with the card known; what may be folded is decided by the same IEEE rules, and the card runs the straight-line kernel, folded before the compiler sees it
+== r5-eval-every
+card: closed, counted and priced: the same 5% of operations, 0.8 to 0.9% of the loop, for one compiled kernel a model card
+== r5-eval-rcp
+card: closed, priced: a card has no divide unit, so its divide is already an estimate and Newton steps, 8 slots of the pipe; halving that for all 66 divides and 15 roots is 2.4 to 2.7% of the loop at most
+== r5-eval-reverse
+card: closed, counted: 2,136 operations against 1,515 on any machine, and it removes no dependent round
+== r3-X10
+card: closed, priced: 1.01x with exact rules is 0.2% of the loop there; the 1.57x came from one rule that the straight-line kernel already has
+== r1-tables
+card: closed, priced: the 1,536 bytes a transistor of the smallest table take 0.52 ns at an H100's copy rate and 0.93 at an A100's, if every read were in order, against 0.44 and 0.75 ns for computing it (measured); and the table misses ngspice's tolerance
+== cF08-table
+card: closed, priced: a spline that meets the tolerance gathers 512 bytes an output, 4.2 ns a transistor on an H100 and 7.4 on an A100 at the copy rate, ten times what computing it takes (0.44 and 0.75 ns, measured)
+== es-lane-eval
+card: cannot exist there: it packs four instances into one processor vector for the calls alone; a card gives every instance a thread
+== es-SoA
+card: closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75
+== r5-W11
+card: closed, measured: sorting by region serves code with branches, and the kernel without them is about 30 times faster on both cards than ESpice's with them. No order of the instances is left to find
+== V14
+card: closed: it returns the sort key of r5-W11, and nothing is sorted on a card (r5-W11, measured there)
+== r5s-D3
+card: cannot exist there: it reruns lanes that disagree on a branch, and the kernel has no branch
+== r5s-D2
+card: taken there in its own form, measured: one thread a transistor and step, whatever its region, 0.555 ns each at 163,840 on an H100 and 0.912 on an A100
+note: The CPU's side was closed on VerA's branching code and reopened by the straight-line kernel, which does what this asks for (95 to 112 ns against 740, plan item 1A). On a card the same kernel gives every transistor a thread: 0.555 ns each at 163,840 on an H100, 0.912 on an A100, measured. Taken on both, under R5-K1's name; nothing is left to test here.
+== D-D8
+card: closed, measured: the protocol steers lanes through branches; a card's kernel without branches is about 30 times faster than ESpice's with them
+== ES-reorder-inst
+card: closed, measured: mixing regions in a warp cost under 0.5% of a card run in ESpice, whose kernel has branches; the straight-line kernel has none, so the order cannot matter to it at all. Sorting for memory: the scattered reads of a round are priced at 1.2x the loop between best and worst, which is a question of layout (bytes.txt), not of the devices' order
+== ES-N4
+cpu: closed, measured: fused bodies are 1.24 to 1.64x a call faster, but the calls are gone: the straight-line kernel's own table-free functions made a transistor 76 ns where it was 900, with one set of bits
+card: cannot exist there: a card has one class, and the kernel's functions are the host's source and the host's bits (0 of 76,000 values differ, measured)
+== R3-W8
+cpu: closed, measured: 8 lanes gain 1.24x over 4 on plain arithmetic and lose where a library function runs lane by lane; the straight-line kernel takes 86 ns at 8 and 100 at 4, so the width is a row per kernel and no default
+card: cannot exist there: the width of a warp is fixed at 32; what a card can choose is the threads a block, and that is not this idea
+== ng-bypass
+card: closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
+== r5t-C12
+card: closed: the same option as ng-bypass, judged there: 1.6 to 3.3 mV of error on any machine, for 4 to 6% of the loop at most (priced)
+== NG-ParNg
+card: closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
+== es-C4
+card: closed, priced: 3% of the evaluations skipped are 0.5% of the loop
+== es-N6
+card: cannot exist there: there is no separate charge pass to skip; one launch returns currents, charges and slopes together, and the last update moves the charges without an evaluation (ce-publish)
+== r4-D4
+card: closed: 2.4 to 7.1 times the error is the method's, the same on any machine, and what it saves is evaluations, 16 to 18% of a card's loop in all (priced)
+== D-SO6
+card: cannot exist there: it chooses which lanes of a processor's vector to fill

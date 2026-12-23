@@ -6,6 +6,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 **2026-12-22, campaign (no worse).** **Width.** Dependent rounds at W = 8, 16, 32, 64 are 218, 156, 125, 93 on `logic_1k` (ngspice 1,180), 61, 43, 35, 26 on `sram_1k` (346), 104, 69, 44, 30 on `sampler_1k` (662), 74, 41, 25, 24 on `ring_1k` (507); iterations grow to 4.7, 4.0, 2.6 and 2.6x at W = 64. 16 cores want W = 8 to 16, a card 64. In this version W = 8 takes 421 steps on `logic_1k` for ngspice's 416 and errs 1.4x as much along lines; the card batch's commit 7d50052 keeps the grid. **Step rules in a window.** Crossing corners saves a fifth of the rounds and is worse than ngspice; [RS-Volt](12f-time-loop-and-skipping-decisions.md#rs-volt-bound-the-voltage-a-device-may-move-in-a-step-taken-an-option-for-accuracy) costs up to 18% more rounds and errs less. A Rosenbrock method ([c-ros3p](04a-steps-and-skipping.md#c-ros3p-one-factor-three-solves-and-two-evaluations-a-step-taken-a-processors-accuracy-choice-not-the-default)) has no iterates to overlap, so the two exclude each other. [report](../../../research/campaign/steps/REPORT.md).
 
+**2026-12-22, campaign, both paths.** What a window loses to steps it guesses wrong. If it knew the accepted steps, rounds at a window of 32 would fall from 30 to 16 on `sram_10k`, 112 to 72 on `logic_1k`, 23 to 20 on `logic_10k`, and not at all on chains and rings; at a window of 16 from 222 to 131 on an SRAM of four cycles. Most often the first wrong step is the one behind a corner, a tenth of the step wanted before it was cut to land there. Five guesses of it were counted and all are dead by their line of 20%: the bound of the round before; the last time at the same corner of the same source; the last corner of any; the last cycle; the window's own last estimate. They make `logic_1k` 6 to 46% worse, and on two decks of several cycles the best of them, the last cycle, saves 6 and 10%. What the unsolved iterates say is the better guess already. The gain is there for whoever finds the exact step sooner. [counts](../../../research/campaign/paths/logs/corner-2.txt).
+
 **Decided 2026-12-22 by the owner, as the lead relayed it: build it now**, without waiting on the patent question. Status `building`, branch `window`. In this order, each landing on its own: a pure step clock; a team of threads that stays awake (plan item 1B) with point-to-point flags; the window, one step a lane, dealt round-robin, W at most the team's size; its limits; admission by the planner. W = 1 must stay today's loop byte for byte.
 
 **2026-12-22, built in the core as a pin (`window=<W>`), the kill line not run.** With the published point (`ce-publish`) in every window wider than one, and no way to have one without the other. The loop's accepted and rejected steps in all 12 cases at W = 4, 8 and 16; at W = 16 7.1 to 9.3 times fewer rounds than its iterations for 1.69 to 2.21 times the evaluations. Indicative only, shared machine, 4 threads of 2 cores, W = 4: 1.50 to 1.77 over the loop at 100 and 1,000 transistors, 1.17 to 1.35 at 10,000 (BENCH 29). Next: `research/window/real_cores.sh` on 16 real cores.
@@ -76,6 +78,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-R4 Forward pipelining, bitwise or discard: DISCARDED
 
+**2026-12-22, campaign, both paths.** On a card: closed, counted: a pipeline of two steps saves 1.64 to 1.93x of the rounds; the window that generalises it saves 12.7x on logic_10k at 32.
+
 **Settled 2026-12-22 (check): `closed: measured`.** Lanes disagreed (solve: closed: argued; gpu: closed: argued). Timed on rented cores: 0.67 to 0.69x across L3 caches, 1.06 to 1.24x on one. The second is undecided on bare metal, but a window of steps is its general form.
 
 - **What it is.** While an iterate verifies a step, compute the next step's first iterate from it; if the step converges the work is bitwise what the serial loop would have done, otherwise throw it away.
@@ -97,6 +101,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-C1 Trying several step sizes at once: DISCARDED
 
+**2026-12-22, campaign, both paths.** Judged for a window on a card, where a second try is more lanes in the same launch. Rejections are 0, 0 and 3 on three circuits of 10,000 transistors. Counting every step that the error test makes shorter than the window assumed, not only the rejected ones, gives the bound in the ledger: 7 to 17% of the rounds. Its price is a second copy of every step behind the try, half a window to a whole one: evaluation and bytes are 11.1 of the 21.5 ms of `logic_10k`, so 26 to 52% more. What does cost a window many rounds is another guess, the step behind a corner: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish), option `corner`. [counts](../../../research/campaign/paths/logs/known-2.txt).
+
 - **What it is.** Run the truncation test for a few candidate steps in parallel and take the largest that passes.
 - **Reasoning.** No quiet case has a rejection to save.
 - **Assumed; does it still hold?** On the busy set, with the correct bound, at most 5 rejections in 422 attempts. Holds.
@@ -104,6 +110,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** measured. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates); [vs-ngspice 8.](../../../research/vs-ngspice/REPORT.md#8-the-step-bounded-on-the-devices-own-charges-docsdecisionsmd-sc1-to-sc3).
 
 ### r5t-C3 Parareal: OPEN: re-judge
+
+**2026-12-22, campaign, both paths.** On a card: closed, counted: it is r3-MGRIT with two levels. On transistors the finest level alone takes about the 60 rounds the whole window takes on logic_100 at W = 64, and the coarse pass adds 110 to 390 in a row. A cheaper coarse model does not help: at one step at a time a round there is launches and waits, not evaluation.
 
 - **What it is.** A cheap coarse solver runs through all windows in series, a fine solver refines each window in parallel, and corrections are swept until the ends agree.
 - **Reasoning.** On a 30-stage chain with 16 windows every end is within 1.2 mV after 1 or 2 sweeps. It loses because the coarse solver, the same circuit with large steps, takes 174 to 274 Newton iterations against the fine one's 550: at most 1.29 times on 16 cores.
@@ -114,6 +122,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 
 ### r5t-C4 PFASST and ParaExp: TAKEN (ParaExp, for circuits without a transistor)
 
+**2026-12-22, campaign, both paths.** On a card: taken there: ParaExp with r3-X6 makes a linear run one round of independent complex solves (counted, 24 for 462 in a row); PFASST is closed with r3-MGRIT.
+
 **2026-12-22, campaign (no worse).** ParaExp's split by source and [r3-X6](04b-parallel-in-time.md#r3-x6-rational-one-shot-window-taken-circuits-without-a-transistor)'s one-shot solves are one method: measured there. PFASST is multigrid in time with other smoothers: it has [r3-MGRIT](04b-parallel-in-time.md#r3-mgrit-multigrid-in-time-discarded)'s cycle, whose fine sweeps alone lose to the window. [report](../../../research/campaign/steps/REPORT.md).
 
 - **What it is.** Parareal with spectral sweeps on several levels; and splitting a linear problem into independent source responses.
@@ -123,6 +133,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** argued. [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
 
 ### r3-MGRIT Multigrid in time: DISCARDED
+
+**2026-12-22, campaign, both paths.** Beside the counts above, for a card: a cheaper device model does not shorten a coarse round there, because 14 us of the 387 us an iteration takes one step at a time are the evaluation's own chain and the rest are launches and waits (priced). Only fewer coarse steps would. The closing stands. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **2026-12-22, campaign (no worse).** First run on transistors (two levels, full approximation, ngspice's grid). It converges: 2 to 4 cycles reach ngspice's error with intervals of 4 steps, more with 8 and 16, and the ring needs the most. But a cycle integrates every step once or twice, and the coarse solve is another 110 to 390 rounds in a row, which these numbers leave out. [report](../../../research/campaign/steps/REPORT.md).
 
@@ -242,6 +254,8 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). The owner's
 - **Evidence.** measured, toy. [r4 dynamics 2.4 D3](../sources/r4/dynamics/REPORT.md#24-d3-do-not-solve-known-fast-rows-in-the-macro-step).
 
 ### r4-D4 Linear followers: DISCARDED
+
+**2026-12-22, campaign, both paths.** On a card: closed: 2.4 to 7.1 times the error is the method's, the same on any machine, and what it saves is evaluations, 16 to 18% of a card's loop in all (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 - **What it is.** Let quiet outputs that follow a noisy rail stay linear up to 5 or 25 mV.
 - **Reasoning.** 0.02 to 0.63 times single-rate work, that is, slower, at 2.4 to 7.1 times the error.
