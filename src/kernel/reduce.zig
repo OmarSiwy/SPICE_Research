@@ -50,6 +50,7 @@ pub fn run(pool: *exec.Pool, width: exec.Width, map: PullMap, stage: []const f64
     }
 }
 
+
 /// The GPU entry: one thread per lane of a slot. `count` is slots times
 /// `lane_count`; `terms` holds each `Term` as its backing `u32`.
 pub fn entry(
