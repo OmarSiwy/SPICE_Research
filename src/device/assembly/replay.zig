@@ -345,7 +345,7 @@ const Task = struct {
     inline fn carryLanes(comptime W: usize, at: usize, out: []f64, zero: []const f64, partials: [directions][]const f64, volts: *const [directions][chunk_len]f64) void {
         const F = core.lanes.Lanes(f64, W);
         var sum = F.load(zero, at);
-        for (partials, volts) |partial, volt| sum += F.load(partial, at) * F.load(volt, at);
+        for (partials, volts) |partial, *volt| sum += F.load(partial, at) * F.load(volt, at);
         F.store(out, at, sum);
     }
 };
