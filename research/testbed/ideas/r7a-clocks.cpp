@@ -24,7 +24,7 @@
 //          transistors);
 //          rounds_of_wakes=2 (after so many solves of a tick a net joins only when it is 4 times further off)
 // kill: research/round7/a/B.md, Line
-// record: research/round7/a/B.md
+// record: research/round7/a/B.md, Result: visits 0.33 and 0.26 on the layouts at 0.55 of ngspice's error; at the edge on amplifiers
 #include "../engine/budget.hpp"
 #include "../engine/sparse_factor.hpp"
 #include <algorithm>

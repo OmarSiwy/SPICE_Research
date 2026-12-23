@@ -10,7 +10,7 @@
 // options: as r7a-clocks: tau=5e-4, wake=0.5, foresee=1.5, longest=8, edge=0.02, least=8, reject=3, settle=1e-3, third=3,
 //          cut=0.001, linear=1e-4 and slack=1e-6 V (where a solve stops); clock=1: cycles by part; points=1 (written to each of ngspice's longest steps; 4 as r7a-clocks)
 // kill: research/round7/a/B.md, Line of the program
-// record: research/round7/a/B.md
+// record: research/round7/a/B.md, Result: FAILED, 1.2 times A's loop on digital_pll_use
 #include "../engine/budget.hpp"
 #include "../engine/sparse_factor.hpp"
 #include <algorithm>
