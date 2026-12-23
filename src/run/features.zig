@@ -121,13 +121,14 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
 }
 
 /// The pins of `overrides` that reach a batch of `family`: an integrator,
-/// a window of steps and a held factor the transients, a steady-state solver the periodic
+/// a window of steps, a replay on a budget and a held factor the transients, a steady-state solver the periodic
 /// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
 /// holds the operating points of the first two and the dependents of the last.
 pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
     var pins = overrides;
     if (family != .transient) pins.integrator = null;
     if (family != .transient) pins.window = null;
+    if (family != .transient and pins.bypass == .budget) pins.bypass = null;
     if (family != .periodic) pins.steady = null;
     if (!chooses_start) pins.initialiser = null;
     if (family != .transient and pins.linear == .held_factor) pins.linear = null;

@@ -25,6 +25,7 @@
 //! - `pub const Refusal = struct`: the pin that was refused.
 //! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
 //! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn windowWidth(cores: u32) u32`: the time steps a window would iterate together.
 //! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
 const std = @import("std");
@@ -123,6 +124,13 @@ pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const M
     for (models, widths) |*model, *width| {
         width.* = if (plan.reasonOf(.model_width) == .pinned) plan.where.model_width else cost.modelWidth(&machine.host, model) orelse exec.width_suggested;
     }
+}
+
+/// The steps a window would iterate together on `cores` cores where the
+/// planner's rule admits one: the width it plans once `window_proven`, and
+/// what an option waiting for that proof (`Reason.oracle_pending`) is shown at.
+pub fn windowWidth(cores: u32) u32 {
+    return @max(1, @min(cores, window_planned_max));
 }
 
 // ---- private ----
@@ -225,7 +233,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try registeredOr(planning.Bypass, overrides.bypass, .none, .bit_equal, .bit_equal_bypass, features, contract));
+    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides.bypass));
 
     at.* = .estimator;
     set(&combined, .estimator, if (features.samples == 1)
@@ -392,6 +400,18 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     return located;
 }
 
+/// Which transistors an iteration evaluates: the pin where it applies and the
+/// contract allows its class; else replay on a budget, else bit-equal
+/// bypass, each where it is admitted and proven. The step machine publishes
+/// the point of its own stages, which a replay's budget was not judged with.
+fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?planning.Bypass) Error!Choice(planning.Bypass) {
+    const applies = features.family == .transient and integrator == .trapezoid_gear2;
+    if (pin == .budget and !applies) return error.PinNotApplicable;
+    const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
+    if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
+    return registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
+}
+
 /// How many time steps are iterated together: the pin where the contract
 /// allows its class, else one until the window has passed its kill line on
 /// real cores inside this core (`window_proven`), and from then on one a
@@ -412,7 +432,7 @@ fn window(host: *const Host, features: *const Features, integrator: planning.Int
     if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
     if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
     if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
-    return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
+    return .{ .value = windowWidth(cores), .class = .tolerance, .reason = .registered };
 }
 
 /// Writes one choice into the half of the plan it belongs to: its value,
