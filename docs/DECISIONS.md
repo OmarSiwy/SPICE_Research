@@ -3478,6 +3478,57 @@ Not covered: the kinds of analysis in a session still choose the topology
 (the static pattern, the most refactors), so an operating point beside a
 transient may differ in rounding from one asked for alone.
 
+**SO9. The thin factor on several workers: the same rows and the same arithmetic, laid out for the crew.** (Line written before the code, 23 December, 03:19.)
+The research factor on threads (`research/testbed/engine/thin.hpp`) takes
+the dissection's order and pays up to 8% for it on one thread. Here the order
+of SO5 stays. A row's bits do not depend on its group or on its neighbours
+(SO7), so only the layout may follow the number of workers: its elimination
+tree cut in parts (HF6), each part's rows in groups of their own.
+*The line.* One factor and one solve of the case's own matrix, in turn, on two
+real cores against one worker of the same program: at least 1.6 times faster
+on `tran_chain_10k` and `tran_post_2k`, 1.5 on `ring_10k`. On one worker every
+case that takes the lane plan stays within 2% of main's program. The answers
+have the same bits for any number of workers, and main's. The pivot tests of a
+reused order stay, with the same verdicts. Admission is by counts; a pin
+overrides it. What misses the line on a case is not admitted there.
+*What is built.* One plan and one factor for any number of workers (`Order.setsOf`, `lane_crew.zig`): the rows lie in the sets of a binary tree over
+stretches of the matrix of even work, a row in the lowest set over all it reads and all that reads it, found in one pass over L and U; one worker has
+one set and waits for nobody. No pin and no field of the plan: the bits are the same, so there is nothing to choose for a caller. A first version held a
+plan for one worker beside a ladder of plans for 2, 4, 8 and 16, chose among them by operations, and cut the elimination tree as well as the matrix:
+twice the code, a round 2% to 13% shorter on four cores, and on sixteen longer than one worker's for two circuits of three.
+*Read* (Ryzen 9 3950X, `research/thin-crew/`, cores of one L3; a round is one factor and one step), one worker over two, then over four: `tran_chain_10k` **1.68** and 2.47,
+`tran_post_2k` **1.97** and 3.27, `ring_10k` **1.74** and 2.61. The line holds. A build a few commits earlier gave 1.74, 1.88, 1.82 in one run and 1.52, 1.66, 1.55
+in another, on other cores, where the first version gave 1.51, 1.67, 1.55 beside it: on that run chain missed.
+Whole runs against main, same bytes in every one:
+
+| Workers | `tran_chain_10k` | `ring_10k` | `tran_post_2k` | `tran_chain_1k` | `ring_1k` |
+|---|---|---|---|---|---|
+| 1 | 0.995 | 0.997 | 0.987 | 1.003 | 0.998 |
+| 2 | 0.940 | 0.960 | 0.767 | 0.989 | 1.000 |
+| 4 | 0.896 | 0.909 | 0.660 | 1.050 | 0.995 |
+| 8 | 0.924 | 0.978 | 0.774 | 1.055 | |
+| 16 | 0.912 | 0.961 | 0.857 | 0.975 | |
+
+(The 1, 8 and 16 worker rows, and the first three circuits on two, are of the commit before the crew's state got lines of its own.)
+Two circuits that take no thin factor, as controls: `sram_10k` 1.002 to 1.009, `logic_10k` 1.002, 1.029 (0.982 to 1.215) and 1.000 on one, two and four.
+*Four workers at most:* with the first version one worker over eight was 1.16 to 1.70 and over sixteen 0.76, 1.09 and 0.76, against 2.3 to 3.3 over four: past one L3
+the lines cost more than the rows.
+*`tran_chain_1k` on four* shares nothing, and is slower only when one process runs it again and again on glibc's allocator, which gives the
+top of the heap back after each run: 545 page faults a run where main happens to take 84. With glibc told to keep it: 0.995. `run.Memory` is there for such callers.
+
+**SO10. A held node's current is summed in blocks of eight lanes.** (Line written before the code, 23 December, 06:39.)
+Behind SO9's factor the longest thing left that no second worker takes is one
+sum: the current of the supply, a product for every unknown it touches (5,000
+on `tran_chain_10k`), each waiting for the one before, 5.3 us of a round of 46.
+The sum goes by blocks of 64 entries, eight lanes in each, folded in one order;
+any worker may make a block, and one circuit and a lane of a batch make it alike.
+*The line.* Same bits for any number of workers, lanes and width. Against main
+only the last digits of a source's current may move, so SO9's clause "and
+main's" is given up here for that one row, and for nothing else before this commit.
+The held rows of `tran_chain_10k` take under a third of their time on one worker.
+*Missed, and out.* On the Ryzen they take 0.45 of the time (1.7 us for 3.8). That is some 2 us of a round of 23 on four workers, about 1% of a run
+(estimated), for a hundred lines and other digits in the supply's current. Without it SO9 has main's bits in every row again.
+
 **SO11. One lane's tiles are replayed by up to four workers, in chunks taken in step order.**
 Between the thin factors, which go in lanes, and the thick ones, which are
 held, lie circuits whose exact factor nobody shared: on four workers a

@@ -87,7 +87,7 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
     // On a thick matrix the independent sets fill, and take most of a second to order.
     if (way == .lanes and symbolic.counts.pairs > 100 * @as(u64, symbolic.n)) return;
     var plan: ?LanePlan = if (way == .lanes) try .init(gpa, systems.pattern) else null;
-    defer if (plan) |*made| made.deinit(gpa);
+    defer if (plan) |*made| made.deinit();
     const part: linear.exact.Exact = .{ .symbolic = &symbolic, .lanes = if (plan) |*made| made else null };
 
     // A matrix whose first pivot no replay takes: the pivoted factor runs from the first step on.
@@ -106,7 +106,7 @@ fn measure(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, name:
         const t0 = now(io);
         if (way == .lanes) {
             var made: LanePlan = try .init(gpa, systems.pattern);
-            made.deinit(gpa);
+            made.deinit();
         } else {
             var made: sparse_lu.Symbolic = try .init(gpa, systems.pattern, order);
             made.deinit(gpa);

@@ -12,11 +12,13 @@
 //! Contents:
 //! - `pub const block_lanes`: the batch lanes stored side by side.
 //! - `pub const Shape = struct`: the counts one row's loops run to.
+//! - `pub const Residual = struct`: a right-hand side that is less the residual of a longer vector.
 //! - `pub fn AlikeRows(comptime F: type) type`: rows of one circuit, one an SIMD lane.
 //! - `pub fn Points(comptime F: type, comptime rows: comptime_int) type`: one row at the lanes of a batch.
 //! - `pub fn Elimination(comptime Wide: type) type`: the pass that factors.
+//!     - `pub fn join(pass: *Self, other: Self) void`
 //!     - `pub inline fn eliminate(pass: *Self, at: anytype, shape: Shape, tape: [*]const u32, values: [*]const f64, plane: [*]const f64, stored: [*]f64, buffer: [*]f64) [*]const u32`
-//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
+//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void`
 //! - `pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
 
 const std = @import("std");
@@ -36,6 +38,10 @@ pub const Shape = struct {
     lower: u32,
     upper: u32,
 };
+
+/// The right-hand side of Newton's step where the matrix is part of a larger
+/// system: row `r`'s is less `values[places[r]]`.
+pub const Residual = struct { values: [*]const f64, places: [*]const u32 };
 
 /// The least share of a diagonal entry its pivot may be, or of a pivot its
 /// diagonal entry: under it the subtraction left fewer than four of a
@@ -113,6 +119,14 @@ pub fn Elimination(comptime Wide: type) type {
 
         const Self = @This();
 
+        /// Takes in what a pass over other rows of the same matrix gathered.
+        pub fn join(pass: *Self, other: Self) void {
+            assert(pass.floor == other.floor);
+            pass.largest_input = @max(pass.largest_input, other.largest_input);
+            pass.largest_factor = @max(pass.largest_factor, other.largest_factor);
+            pass.bad = Wide.either(pass.bad, other.bad);
+        }
+
         /// One row a lane: gathered from `values` into `buffer`, its L
         /// entries' rows of `plane` subtracted in order, its pivot inverted,
         /// U scaled, and L, the inverse and U stored at `stored`. Returns
@@ -183,11 +197,15 @@ pub fn Elimination(comptime Wide: type) type {
 }
 
 /// One row a lane of the forward sweep: its right-hand side less what its L
-/// entries read, times the pivot's inverse.
-pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void {
+/// entries read, times the pivot's inverse. `right` holds it by row, or is a `Residual`.
+pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void {
     const At = @TypeOf(at);
     const F = At.Family;
-    var sum = at.input(rhs, reads);
+    var sum = if (@TypeOf(right) == Residual) placed: {
+        var indices: [F.width]u32 = undefined;
+        inline for (&indices, 0..) |*index, lane| index.* = right.places[reads[lane]];
+        break :placed -gather(F, right.values, &indices);
+    } else at.input(right, reads);
     for (0..shape.lower) |term| sum -= F.load(stored, term * At.stride) * at.read(unknowns, reads + (1 + term) * At.indices);
     F.store(own, 0, sum * F.load(stored, shape.lower * At.stride));
 }

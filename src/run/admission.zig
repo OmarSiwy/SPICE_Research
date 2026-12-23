@@ -15,8 +15,8 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
-//! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
+//! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
@@ -81,6 +81,13 @@ const lane_pairs_max = 32;
 /// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 27.2),
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
+
+/// The most workers a thin factor is shared by: cores with one L3.
+const crew_max = 4;
+
+/// What sharing costs an iteration beside the longest way, in
+/// `Counts.operations`: two runs of the pool and the waits at the sets above.
+const crew_operations = 4_000;
 
 /// The weight of `C` in a trapezoidal step of 1 ps.
 const trial_weight = 2e12;
@@ -199,9 +206,10 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
 /// contract without rounding class, on a factor too thick for the order
 /// (`incumbent`, minimum degree's counts), where no query refactors often, or
 /// where too few rows are alike. A pin of the order builds it on any pattern.
-/// Allocates the plan from `gpa`. Errors: `OutOfMemory`,
-/// `StructurallySingular`.
-pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan {
+/// One transient alone has its rows shared out to as many of `workers` as repay their meetings by the counts;
+/// the workers at hand may decide that, for the bits are the same for any number (docs/DECISIONS.md SO9).
+/// Allocates the plan from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned) {
         if (overrides.ordering != null or !contract.allows(.rounding)) return null;
@@ -210,10 +218,22 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
             if (refactorsOften(query)) break;
         } else return null;
     }
-    var made: LanePlan = try .init(gpa, pattern);
-    if (pinned or lanesPay(pattern.unknownCount(), incumbent, made.counts)) return made;
-    made.deinit(gpa);
-    return null;
+    var order: sparse_lu.row_lanes.Order = try .init(gpa, pattern);
+    defer order.deinit();
+    const operations = order.operations;
+    if (!pinned and !lanesPay(pattern.unknownCount(), incumbent, operations)) return null;
+    var transients: usize = 0;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
+    };
+    var units = if (transients == 1) std.math.floorPowerOfTwo(u32, @min(workers, crew_max)) else 1;
+    while (units > 1) : (units /= 2) {
+        if (operations / units + crew_operations >= operations) continue;
+        var shared: LanePlan = try .of(gpa, &order, units);
+        if (shared.counts.longest + crew_operations < operations) return shared;
+        shared.deinit();
+    }
+    return try .of(gpa, &order, 1);
 }
 
 /// Whether laying the rows out in lanes could repay itself, before it is
@@ -226,9 +246,9 @@ pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool {
 
 /// Whether the plan made is the cheaper: its vector operations against the
 /// incumbent's scalar ones, a pair, an entry and a column each at its cost.
-pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool {
+pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool {
     const columns = lane_column_operations * @as(u64, unknowns);
-    return lanes.operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
+    return operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
 }
 
 /// Whether N2 could pay on this topology at the fewest Krylov steps: a
@@ -403,8 +423,8 @@ test "the lane order is chosen alike at every vector width" {
         var chosen: ?bool = null;
         inline for (.{ 1, 2, 4, 8 }) |width| {
             var laid: sparse_lu.row_lanes.Plan(width) = try .init(gpa, pattern);
-            defer laid.deinit(gpa);
-            const pays = lanesPay(n, incumbent.counts, laid.counts);
+            defer laid.deinit();
+            const pays = lanesPay(n, incumbent.counts, laid.counts.operations);
             try testing.expectEqual(chosen orelse pays, pays);
             chosen = pays;
         }
