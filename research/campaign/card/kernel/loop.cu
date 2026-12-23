@@ -6,6 +6,7 @@
 //   g++ -O2 -std=c++17 -x c++ loop.cu -x none libmodel.so                loop <problem> <width> - [testbed's waveform]
 // Input: cg-couple's `problem=` file. What differs from the testbed: the threshold of DEVfetlim is the card's at zero bias
 // (it bends the path of an iteration, not where it ends).
+// A chain through time is a warp's, a step a thread, so a card takes widths up to 32. First run on one, and what it changed: ../3070/README.md.
 // Kill line, before the first run on a card: logic_10k's loop over 80 ms on an H100, or other steps than the testbed's, or
 // a node over 1e-5 V from the testbed's waveform.
 #include <algorithm>
