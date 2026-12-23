@@ -17,6 +17,7 @@
 
 // The thinned L D L' by parts: a part's columns take updates from its own alone, and what they owe the top is added up part by part.
 // Left-looking, as SparseFactor. `values` holds the entries of `rows`.
+namespace one {                         // the linker would take one of two structs of the same name for both
 struct PartFactor {
     struct Piece { Ints start, row; std::vector<float> value; Ints owed_start, owed_row; Vec owed, owed_diagonal; };   // columns from[p] ..; to the top, column by column
     std::vector<Piece> piece;               // the top's columns last
@@ -442,3 +443,4 @@ struct HeldLinear {
         }
     }
 };
+}
