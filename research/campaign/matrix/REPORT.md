@@ -293,3 +293,9 @@ With evaluations free, the other four are still about 300. Assembly, test and st
 
 - *Assembly and test touch every transistor in every iteration: 2.1 million visits for 0.42 million evaluations.* Four in five add up a model that has not changed. Blocks that rest whole would save up to four fifths of both, about 80 ms. The owner's rule O-BA (nothing is summed ahead over the devices that keep their model) forbids that for the assembly; it is his to lift, so nothing was built. For the test alone the bound is 40 ms.
 - *The activity is ours.* All 35 inputs toggle all the time, with 50 ps edges and periods of 0.6 to 1.2 ns, in a run of one nanosecond: 810 of 2,893 signal nets swing. How active the block is in its real use is not known here, and it decides what resting is worth.
+
+## Wire ladders condensed exactly (r5s-S7) in candidate A: the line (22 Dec, 22:20, before its first run)
+
+A chain of nodes with two resistors each and capacitance to ground only is solved once a length of step (its response to its two ends) and once a step (its history); an iteration sees the ends alone. Every inner voltage is still made in every iteration and put to Newton's test, so the grid and the iterations must be the same. Chosen by structure before the run: used where at least a tenth of the unknowns are such nodes (`ladders=auto`).
+
+Line: the whole loop of `tran_post_2k` at most 0.70 of today's on one core (`pairs.py`), no case slower than 1.03; steps, rejections, iterations equal on every case where it is used, added error inside its limit and at most 1.1 times today's or under 0.01 of the limit. No real layout here would use it: 3 to 7% of their nodes are ladders.
