@@ -18,9 +18,9 @@ Every idea of the ledger now has a class: `python3 docs/research/find.py` prints
 |---|---|---|
 | `pattern-marks` (D-A3s in a better form): no duplicate is sorted | chain of 10,000 transistors 21 to 10 ms, 100,000: 255 to 135 | operating points of a chain 1.30, 1.23, 1.37x at 1,000, 10,000, 100,000; transients 1.01 to 1.06x |
 | `rail-order`: a supply's neighbours amended, not rewritten | that order 1,206 to 7 ms at 100,000, 12 times the time of 10,000 | with the one above 1.34x on a chain of 100,000 behind a supply resistor |
-| `dissect-once`: the trial's order is the factor's | `logic_10k` 76 to 56 ms | 1.03x on `logic_10k`, 0.997 to 1.003x on six others |
+| `dissect-once`: the trial's order is the factor's | `logic_10k` 76 to 56 ms | 1.03x on `logic_10k` (1.01x, inside the spread, once replay was merged), 0.997 to 1.003x on six others |
 
-What is left, ms: chain 1.0 / 10.6 / 143 at 1,000 / 10,000 / 100,000; SRAM 1.1 / 13.5; logic 1.4 / 56, and 2,615 at 100,000 before the three changes. On logic nested dissection is still 26 of the 56. Measured before replay (RB1 to RB4) was merged: shares of a run are larger since.
+What is left, ms: chain 1.0 / 10.6 / 143 at 1,000 / 10,000 / 100,000; SRAM 1.1 / 13.5; logic 1.4 / 56, and 2,615 at 100,000 before the three changes. On logic nested dissection is still 26 of the 56. With replay merged (RB1 to RB4) set-up is 11% of a run of `logic_10k` and `mesh_600`, 1.8 to 4.1% on the chain, SRAM and rings (`logs/against-once.txt`).
 
 ## 2. What the tests said
 
