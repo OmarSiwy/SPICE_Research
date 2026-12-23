@@ -27,6 +27,7 @@
 //! - `pub const item`, `pub const class`, `pub const requires`: the registration.
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Structure`: what is kept of one topology (`structure.zig`).
+//! - `pub const branches`: the matrix that the factor is made of (`branches.zig`).
 //! - `pub const Options = struct`: the campaign's settings.
 //! - `pub const Price = struct`: what an exact solve and a direction cost.
 //!     - `pub fn direction(price: Price, sweep_entries: u64, matrix_entries: u64, unknowns: u64) f64`
@@ -55,6 +56,8 @@ const Totals = system.Totals;
 
 /// What the solver keeps of one topology.
 pub const Structure = @import("structure.zig").Structure;
+/// The matrix of branches behind a linearised lane.
+pub const branches = @import("branches.zig").branches;
 /// The settings.
 pub const Options = shelf.Options;
 /// The prices a length of step is chosen by.
