@@ -67,7 +67,7 @@ pub fn AlikeRows(comptime F: type) type {
 
         inline fn inputAt(_: At, values: [*]const f64, places: [*]const u32, reads: [*]const u32) F.V {
             var found: [F.width]u32 = undefined;
-            inline for (&found, 0..) |*place, lane| place.* = places[reads[lane]];
+            inline for (&found, 0..) |*index, lane| index.* = places[reads[lane]];
             return gather(F, values, &found);
         }
 
