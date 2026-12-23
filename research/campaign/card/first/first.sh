@@ -13,7 +13,7 @@ image)
   for p in "$here/barrier" "$here/layout" "$kernel/solve" "$paths/sweep"; do "$NV/bin/nvcc" $flags -o "$out/$(basename "$p")" "$p.cu" -L"$NV/lib"; done
   "$NV/bin/nvcc" $flags -o "$out/loop" "$kernel/loop.cu" -L"$out" -L"$NV/lib" -lcuda
   python3 "$here/pack.py" open "$out"
-  for m in 80 90; do "$NV/bin/ptxas" --arch=sm_$m -O3 -o "$out/bsim4.sm_$m.cubin" "$out/bsim4.ptx"; done
+  for m in 80 90; do "$NV/bin/ptxas" -arch=sm_$m -O3 -o "$out/bsim4.sm_$m.cubin" "$out/bsim4.ptx"; done
   rm -f "$out/libcuda.so" "$out/stub.c"; (cd "$out" && sha256sum *) | cut -c1-16,65-; echo "IMAGE ready" ;;
 host)
   for p in "$here/barrier" "$here/layout" "$kernel/solve" "$paths/sweep"; do g++ -O2 -std=c++17 -pthread -x c++ -o "$out/$(basename "$p").host" "$p.cu"; done
