@@ -111,7 +111,7 @@ pub const Numeric = struct {
     /// cannot and does nothing. Allocates nothing.
     pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool {
         const own = if (numeric.lanes) |*made| made else return false;
-        if (!own.solvesStep()) return false;
+        if (!own.solvesStep(part.lanes.?)) return false;
         own.solveStep(part.lanes.?, residual, places, x, pool);
         return true;
     }

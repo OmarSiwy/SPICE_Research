@@ -182,8 +182,8 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 }
 
 /// Newton's step: solves `A x = -residual` for every lane into `x`, as `solve` does of the negated
-/// residual and with its bits. One lane's thin factor reads the residual where it lies while no source
-/// moves, each worker its own rows: nothing is copied (SO9).
+/// residual and with its bits. The workers who share one lane's thin factor read the residual where it lies
+/// while no source moves, each its own rows: nothing is copied (SO9).
 pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(residual.len == x.len);
     if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
