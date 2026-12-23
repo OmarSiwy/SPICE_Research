@@ -169,6 +169,10 @@ pub const State = struct {
     }
 };
 
+/// Unknowns of a lone lane in a chunk of its test: at a cycle or two each,
+/// fewer are tested in the time that waking a second worker takes.
+const alone_chunk = 4 * exec.chunk_len;
+
 /// The converge stage of one Newton iteration: decides every active lane
 /// from its iterate `x`, its Newton step `step` and `state.limited`, and
 /// moves each lane that is still active to `x + options.scale * step`. A
@@ -252,7 +256,7 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
     if (state.verdicts[0] != .active) return;
     const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: std.atomic.Value(bool) };
     var context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = .init(state.limited[0] or state.iterations[0] == 0) };
-    if (!context.moved.load(.monotonic)) elements.run(pool, width, 1, x.len, &context, struct {
+    if (!context.moved.load(.monotonic)) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
         fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
             const F = G.F;
             var beyond = F.none;
@@ -270,7 +274,7 @@ fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool
     }.pass);
     const converged = !context.moved.load(.monotonic);
     // Where the caller keeps the last step a converged lane takes it too, as in `update`.
-    if (!converged or options.keeps_last_step) elements.run(pool, width, 1, x.len, &context, struct {
+    if (!converged or options.keeps_last_step) elements.runIn(alone_chunk, pool, width, 1, x.len, &context, struct {
         fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
             var unknown = first;
             while (unknown < end) : (unknown += G.step) {
@@ -342,7 +346,7 @@ test "a lane alone gets ngspice's verdict and moves as one unknown after another
     const gpa = std.testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xacc);
     const random = prng.random();
-    for ([_]bool{ false, true }) |keeps| for ([_]usize{ 1, 9, 2 * exec.chunk_len + 3 }) |count| for (0..7) |case| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+    for ([_]bool{ false, true }) |keeps| for ([_]usize{ 1, 9, 2 * alone_chunk + 3 }) |count| for (0..7) |case| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
         const options: Options = .{ .reltol = 1e-3, .abstol = 1e-12, .vntol = 1e-6, .keeps_last_step = keeps };
         const memory = try gpa.alloc(f64, 4 * count);
         defer gpa.free(memory);

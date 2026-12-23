@@ -20,11 +20,14 @@ count=$(tr , '\n' <<< "$cores" | wc -l)
 echo "cores $cores"
 decks=(); for name in "$@"; do decks+=("/tmp/decks/$name.txt"); done
 taskset -c "$cores" python3 "$here/regions.py" "$pairs" "$(seq -s, 1 "$count")" /tmp/old/made/bin/vs-driver /tmp/new/bin/vs-driver "$regions" "${decks[@]}"
-# The assembly by itself, on a stage no worker writes between two of them: what the split alone gains.
+# The assembly by itself, on a stage no worker writes between two of them: what the split alone gains; and the passes
+# over the step's charges. The old tree is timed by the new one's driver.
+cp "$here"/*.zig "$here"/build.zig.zon /tmp/old/research/assembly/
 for tree in /tmp/old "$root"; do
   (cd "$tree/research/assembly" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Doptimize=ReleaseFast --prefix /tmp/alone) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; continue; }
   echo "$tree"
   for round in 1 2 3; do for workers in $(seq 1 "$count"); do
     taskset -c "$cores" /tmp/alone/bin/assembly-driver "${decks[@]}" rounds=41 "workers=$workers" 2>&1 | grep " reduced:"
+    taskset -c "$cores" /tmp/alone/bin/assembly-driver "${decks[@]}" passes=41 "workers=$workers" 2>&1
   done; done
 done
