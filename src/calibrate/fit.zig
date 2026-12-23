@@ -13,6 +13,9 @@ const assert = std.debug.assert;
 /// One timed problem: how much of each priced thing it has, and its nanoseconds.
 pub const Point = struct { counts: [2]f64, nanoseconds: f64 };
 
+/// One ratio of the prices at its best scale.
+const Tried = struct { prices: [2]f64, spread: f64 };
+
 /// Ratios of the two prices tried a decade, over the decades around equal parts.
 const steps_a_decade = 500;
 const decades = 4;
@@ -24,7 +27,7 @@ const decades = 4;
 /// Asserts at least two points, each with a time and both counts positive.
 pub fn two(points: []const Point) [2]f64 {
     assert(points.len >= 2);
-    for (points) |point| assert(point.nanoseconds > 0 and point.counts[0] > 0 and point.counts[1] > 0);
+    if (std.debug.runtime_safety) for (points) |point| assert(point.nanoseconds > 0 and point.counts[0] > 0 and point.counts[1] > 0);
     var best = centred(points, .{ 1, 0 });
     keep(&best, centred(points, .{ 0, 1 }));
     for (0..2 * decades * steps_a_decade + 1) |step| {
@@ -35,8 +38,6 @@ pub fn two(points: []const Point) [2]f64 {
 }
 
 // ---- private ----
-
-const Tried = struct { prices: [2]f64, spread: f64 };
 
 fn keep(best: *Tried, tried: Tried) void {
     if (tried.spread < best.spread) best.* = tried;
@@ -76,7 +77,7 @@ test two {
     const near = two(&points);
     for (points) |point| {
         const ratio = (near[0] * point.counts[0] + near[1] * point.counts[1]) / point.nanoseconds;
-        try testing.expect(ratio < 1.102 and ratio > 1 / 1.102);
+        try testing.expect(ratio < 1.102 and ratio > 1.0 / 1.102);
     }
     const alone = two(&.{ .{ .counts = .{ 10, 1 }, .nanoseconds = 20 }, .{ .counts = .{ 100, 900 }, .nanoseconds = 200 } });
     try testing.expectApproxEqRel(@as(f64, 2), alone[0], 1e-12);
