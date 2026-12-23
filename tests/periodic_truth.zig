@@ -1,5 +1,9 @@
 //! Suite: how far harmonic balance and shooting are from the truth at the
-//! default tolerances, on five circuits (docs/DECISIONS.md SC9).
+//! default tolerances, on five circuits, against how far they were while
+//! they dropped the last updates they had computed (docs/DECISIONS.md SC10).
+//! The truth is harmonic balance with more harmonics, solved fully; fewer
+//! harmonics and the long transient settled at a tight tolerance and
+//! extrapolated to a step of zero say how sure it is.
 //! Cites: `tests/fixtures/periodic.zig` (the circuits); build brief 4.10.
 //!
 //! Contents: tests only.
@@ -23,8 +27,27 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// Newton far below every method's own error.
 const solved: core.Accuracy = .{ .reltol = 1e-11, .vntol = 1e-14, .abstol = 1e-17, .itl4 = 50 };
 
+/// What one solver did at the default tolerances before SC10, at commit c28e0dd.
+const Before = struct {
+    /// The worst distance of a node voltage from the truth, in volts, and
+    /// from the same grid or harmonics solved fully.
+    from_truth: f64,
+    from_solved: f64,
+    iterations: u32,
+    /// Newton iterations of the time steps, or GMRES iterations.
+    inner: u32,
+    /// The share of `from_solved` that may be left: an update later the error is of second order.
+    left: f64 = 0.1,
+};
+
+/// How much further from the truth than before a run may be, as a share: where
+/// Newton's part and the steps' part of the error cancelled, as on the
+/// rectifier's shooting (0.64% further, and 0.02% of Newton's part left).
+const cancelling = 0.01;
+
 /// One circuit: its period (an oscillator's guess), how many of its unknowns are node
-/// voltages, the steps and harmonics a user asks for, and the harmonics of its truth.
+/// voltages, the steps and harmonics a user asks for, the harmonics of its truth, how
+/// sure that is in volts, and the periods a transient settles in.
 const Case = struct {
     name: []const u8,
     build: *const fn (Allocator) anyerror!Circuit,
@@ -33,17 +56,46 @@ const Case = struct {
     steps: u32,
     harmonics: u16,
     exact: u16,
+    doubt: f64,
     settle: u32,
     start: pss.Start = .{ .operating_point = 0 },
     oscillator: ?pss.Oscillator = null,
+    balance: Before,
+    shooting: Before,
 };
 
 const cases = [_]Case{
-    .{ .name = "driven", .build = bench.driven, .period = 1.0 / bench.fixture.driven.hertz, .nodes = 5, .steps = 100, .harmonics = 8, .exact = 24, .settle = 20 },
-    .{ .name = "diode", .build = bench.diodeBench, .period = 1.0 / bench.fixture.diode.hertz, .nodes = 2, .steps = 100, .harmonics = 10, .exact = 40, .settle = 40 },
-    .{ .name = "rectifier", .build = bench.rectifier, .period = 1e-9, .nodes = 2, .steps = 200, .harmonics = 30, .exact = 150, .settle = 150 },
-    .{ .name = "clipper", .build = bench.clipper, .period = 1e-8, .nodes = 3, .steps = 200, .harmonics = 30, .exact = 150, .settle = 4 },
-    .{ .name = "oscillator", .build = bench.oscillator, .period = bench.fixture.oscillator.guess_period, .nodes = 1, .steps = 500, .harmonics = 8, .exact = 24, .settle = 0, .start = .{ .initial = &.{ bench.fixture.oscillator.guess_volts, 0 } }, .oscillator = .{ .entry = .from(1), .level = 0 } },
+    .{
+        .name = "driven", .build = bench.driven, .period = 1.0 / bench.fixture.driven.hertz, .nodes = 5,
+        .steps = 100, .harmonics = 8, .exact = 24, .doubt = 3e-9, .settle = 20,
+        .balance = .{ .from_truth = 1.1792e-5, .from_solved = 3.9598e-6, .iterations = 5, .inner = 39 },
+        .shooting = .{ .from_truth = 1.25063e-3, .from_solved = 1.21906e-3, .iterations = 2, .inner = 406 },
+    },
+    .{
+        .name = "diode", .build = bench.diodeBench, .period = 1.0 / bench.fixture.diode.hertz, .nodes = 2,
+        .steps = 100, .harmonics = 10, .exact = 40, .doubt = 3e-10, .settle = 40,
+        .balance = .{ .from_truth = 7.8694e-5, .from_solved = 7.8865e-5, .iterations = 5, .inner = 27 },
+        .shooting = .{ .from_truth = 1.02515e-4, .from_solved = 1.16240e-4, .iterations = 2, .inner = 406 },
+    },
+    .{
+        .name = "rectifier", .build = bench.rectifier, .period = 1e-9, .nodes = 2,
+        .steps = 200, .harmonics = 30, .exact = 150, .doubt = 2.8e-7, .settle = 150,
+        .balance = .{ .from_truth = 1.30819e-3, .from_solved = 1.549e-12, .iterations = 17, .inner = 215 },
+        .shooting = .{ .from_truth = 4.62591e-4, .from_solved = 6.3278e-6, .iterations = 2, .inner = 914 },
+    },
+    .{
+        .name = "clipper", .build = bench.clipper, .period = 1e-8, .nodes = 3,
+        .steps = 200, .harmonics = 30, .exact = 150, .doubt = 3.3e-4, .settle = 4,
+        .balance = .{ .from_truth = 5.62297e-3, .from_solved = 1.7131e-7, .iterations = 6, .inner = 87 },
+        .shooting = .{ .from_truth = 1.06655e-3, .from_solved = 9.3474e-4, .iterations = 2, .inner = 828 },
+    },
+    .{
+        .name = "oscillator", .build = bench.oscillator, .period = bench.fixture.oscillator.guess_period, .nodes = 1,
+        .steps = 500, .harmonics = 8, .exact = 24, .doubt = 3e-12, .settle = 0, .start = .{ .initial = &.{ bench.fixture.oscillator.guess_volts, 0 } }, .oscillator = .{ .entry = .from(1), .level = 0 },
+        // GMRES stops at reltol of the residual, and the tank answers a small one with a large move.
+        .balance = .{ .from_truth = 5.86461e-4, .from_solved = 5.86637e-4, .iterations = 4, .inner = 30, .left = 1 },
+        .shooting = .{ .from_truth = 8.4926e-5, .from_solved = 8.5695e-5, .iterations = 4, .inner = 4008 },
+    },
 };
 
 // ---- private ----
@@ -121,7 +173,12 @@ fn settled(gpa: Allocator, arena: Allocator, circuit: *const Circuit, case: Case
 
 // ---- tests ----
 
-test "MEASURE" {
+test "the truth of every periodic case: fewer harmonics and the settled transient agree with it within its doubt" {
+    // Oracle: two other routes to the same orbit. Harmonic balance on three quarters of
+    // the harmonics; and the core's transient at 400 and 800 fixed steps a period, run
+    // until the start is forgotten, whose second-order error extrapolates away. An
+    // oscillator's transient has no fixed phase: `tests/steady.zig` holds it to the
+    // collection's own run.
     const gpa = testing.allocator;
     for (cases) |case| {
         var arena_state: std.heap.ArenaAllocator = .init(gpa);
@@ -130,34 +187,51 @@ test "MEASURE" {
         var circuit = try case.build(gpa);
         defer circuit.deinit();
         const exact = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, case.exact, solved)).results[0];
-        const less = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, case.exact * 3 / 4, solved)).results[0];
-        std.debug.print("ROW {s}: truth, fewer harmonics {e}, period {e}\n", .{ case.name, distance(less, exact, case.nodes), periodOf(less) / periodOf(exact) - 1 });
+        const fewer = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, case.exact * 3 / 4, solved)).results[0];
+        var worst = distance(fewer, exact, case.nodes);
         if (case.settle > 0) {
-            var runs: [2]core.Result = undefined;
-            for (&runs, [_]u32{ 400, 800 }) |*result, steps| result.* = try settled(gpa, arena, &circuit, case, steps);
-            var worst: f64 = 0;
+            const coarse = try settled(gpa, arena, &circuit, case, 400);
+            const fine = try settled(gpa, arena, &circuit, case, 800);
+            const stride = coarse.varnames.len;
             for (0..401) |point| for (0..case.nodes) |node| {
-                const coarse = runs[0].data[point * runs[0].varnames.len + 1 + node];
-                const fine = runs[1].data[2 * point * runs[1].varnames.len + 1 + node];
-                worst = @max(worst, @abs(fine + (fine - coarse) / 3 - at(exact, node, @as(f64, @floatFromInt(point)) / 400)));
+                const half = fine.data[2 * point * stride + 1 + node];
+                const limit = half + (half - coarse.data[point * stride + 1 + node]) / 3;
+                worst = @max(worst, @abs(limit - at(exact, node, @as(f64, @floatFromInt(point)) / 400)));
             };
-            std.debug.print("ROW {s}: transient at 400 steps {e}, 800 {e}, extrapolated {e}\n", .{ case.name, distance(runs[0], exact, case.nodes), distance(runs[1], exact, case.nodes), worst });
         }
-        for ([_]plan.Steady{ .harmonic_balance, .shooting }) |steady| {
-            const same = (try steadyState(gpa, arena, &circuit, case, steady, case.steps, case.harmonics, solved)).results[0];
-            var near = case;
-            near.start = .{ .initial = same.data[1..same.varnames.len] };
-            near.period = periodOf(same);
-            for ([_]Case{ case, near, case }, [_]core.Accuracy{ .{}, .{}, solved }, [_][]const u8{ "default", "default from the solved start", "solved" }) |from, accuracy, label| {
-                const report = try steadyState(gpa, arena, &circuit, from, steady, case.steps, case.harmonics, accuracy);
-                var apart: f64 = 0;
-                for (0..same.npoints) |point| for (0..case.nodes) |node| {
-                    const index = point * same.varnames.len + 1 + node;
-                    apart = @max(apart, @abs(same.data[index] - report.results[0].data[index]));
-                };
-                std.debug.print("ROW {s} {t} {s}: from the solved grid {e}, period {e}\n", .{ case.name, steady, label, apart, periodOf(report.results[0]) / periodOf(same) - 1 });
-                std.debug.print("ROW {s} {t} {s}: from truth {e}, period {e}, iterations {d}, inner {d}\n", .{ case.name, steady, label, distance(report.results[0], exact, case.nodes), periodOf(report.results[0]) / periodOf(exact) - 1, report.iterations[0], report.steps[0].iterations });
-            }
+        errdefer std.debug.print("{s}: {e} V (doubt {e})\n", .{ case.name, worst, case.doubt });
+        try testing.expect(worst <= case.doubt);
+    }
+}
+
+test "harmonic balance and shooting at the default tolerances are no further from the truth than before they kept their last updates" {
+    // Oracle: the truth; the same grid or harmonics solved fully; and `Before`, the
+    // figures of the code that dropped the updates, which this one must keep the
+    // iterations of. An update later Newton's part is of second order: under a tenth.
+    const gpa = testing.allocator;
+    for (cases) |case| {
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var circuit = try case.build(gpa);
+        defer circuit.deinit();
+        const exact = (try steadyState(gpa, arena, &circuit, case, .harmonic_balance, case.steps, case.exact, solved)).results[0];
+        for ([_]plan.Steady{ .harmonic_balance, .shooting }, [_]Before{ case.balance, case.shooting }) |steady, before| {
+            const full = (try steadyState(gpa, arena, &circuit, case, steady, case.steps, case.harmonics, solved)).results[0];
+            const report = try steadyState(gpa, arena, &circuit, case, steady, case.steps, case.harmonics, .{});
+            const result = report.results[0];
+            var from_solved: f64 = 0;
+            for (0..full.npoints) |point| for (0..case.nodes) |node| {
+                const index = point * full.varnames.len + 1 + node;
+                from_solved = @max(from_solved, @abs(full.data[index] - result.data[index]));
+            };
+            const from_truth = distance(result, exact, case.nodes);
+            errdefer std.debug.print("{s}, {t}: {e} V from the truth (before {e}), {e} V from the solved grid (before {e}), {d} and {d} iterations\n", .{ case.name, steady, from_truth, before.from_truth, from_solved, before.from_solved, report.iterations[0], report.steps[0].iterations });
+            try testing.expect(from_truth <= (1 + cancelling) * before.from_truth + case.doubt);
+            try testing.expect(from_solved <= before.left * before.from_solved);
+            try testing.expect(report.iterations[0] <= before.iterations);
+            try testing.expect(report.steps[0].iterations <= before.inner);
+            std.debug.print("ROW {s} {t}: truth {e} solved {e} iterations {d} {d}\n", .{ case.name, steady, from_truth, from_solved, report.iterations[0], report.steps[0].iterations });
         }
     }
     return error.Shown;

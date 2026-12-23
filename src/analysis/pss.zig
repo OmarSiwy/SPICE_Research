@@ -218,9 +218,11 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
 
     const gathered = probe.begin(site.io);
-    const starts = try gpa.alloc(f64, n * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
+    const starts = try gpa.alloc(f64, n * count + (n + 1) * count + 2 * @as(usize, count) + n * n + 3 * (n + 1) + (n + 1) * (n + 1));
     defer gpa.free(starts);
     var rest = starts[n * count ..];
+    // Each lane's last step, of its start and then of its period: zero until it settles.
+    const last = take(&rest, (n + 1) * count);
     const periods = take(&rest, count);
     const totals = take(&rest, count);
     const monodromy = take(&rest, n * n);
@@ -237,6 +239,7 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
     }
     @memset(settled, 0);
     @memset(totals, 0);
+    @memset(last, 0);
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
     // The flow's step-size planes open their own regions.
     var flow: periodic.Flow(T) = try .init(gpa, context, count, steps, @intCast(n + @intFromBool(autonomous)));
@@ -283,6 +286,9 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
             if (within(context, starts, delta[0..n], lane, count) and @abs(period_step) <= context.accuracy.reltol * periods[lane]) {
                 settled[lane] = @intCast(iteration + 1);
                 active -= 1;
+                // Kept apart from the start, which the periods the other lanes still need run from.
+                for (0..n) |i| last[laneIndex(i, lane, count)] = delta[i];
+                last[laneIndex(n, lane, count)] = period_step;
                 continue;
             }
             for (0..n) |i| starts[laneIndex(i, lane, count)] += delta[i];
@@ -291,7 +297,11 @@ fn shoot(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.
         probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, count);
     }
 
+    // The orbit after the last step of its start and period (DECISIONS SC10).
     const published = probe.begin(site.io);
+    flow.moveBy(last[0 .. @as(usize, flow.columns) * count]);
+    for (starts[0 .. n * count], last[0 .. n * count]) |*value, change| value.* += change;
+    for (periods, last[n * count ..]) |*length, change| length.* += change;
     for (lanes.rows, 0..) |session_row, lane| {
         const row_index = session_row.index();
         const runs: u32 = if (settled[lane] == 0 or settled[lane] == std.math.maxInt(u16)) context.accuracy.itl1 else settled[lane];

@@ -13,7 +13,7 @@
 //! frequency as an unknown, `dR/dw = (D q) / w`, and the phase row
 //! `x_0[p] = level`. Newton's acceptance is SPICE's on every sample (a
 //! limited sample or the first iteration is not accepted, and an accepted
-//! solve takes its last step too, DECISIONS SC9); GMRES stops at `reltol`
+//! solve takes its last step too, DECISIONS SC10); GMRES stops at `reltol`
 //! times the Newton residual (decision 6.1: derived from the user's
 //! tolerance, DECISIONS P3).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
