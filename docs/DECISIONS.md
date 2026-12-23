@@ -4058,7 +4058,7 @@ member asks. It saves an empty call and makes every caller know when a factor
 is stale.
 
 **HF2. The held matrix has no device's state in it, and is no device's matrix.**
-`technique/mna/passive.zig`: linear elements as they are; the devices'
+`technique/mna/passive.zig` with `linear/held/branches.zig`: linear elements as they are; the devices'
 capacitances at the iterate it is asked at, a pair's mean; each conductance
 the mean of its output over its batch's instances, of a pair the smaller
 direction, so that a transconductance leaves nothing and a channel its output
@@ -4095,6 +4095,9 @@ directions come out dearer is exact from its third solve on. The same circuit
 gets the same solver and the same bits on every machine. A pin of the member
 holds whatever it costs; a pin of sparse LU never holds. A session with a
 transient that may be held does not keep its matrix whole for N2.
+*The pin is no advice.* Forced on circuits the prices reject it stays inside the
+accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
+`logic_100_rc` and saves nothing there (BENCH 33).
 *Alternative:* this host's prices from its machine file: better choices near
 the border, and answers that differ between hosts by the solver's class.
 

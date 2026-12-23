@@ -21,7 +21,7 @@
 //!   does so again is solved by the exact factor, which keeps its pivot test.
 //! Cites: `research/campaign/matrix/REPORT.md` (Y5c, mx-incomplete,
 //! mx-whole, leaning, the stop); `research/testbed/engine/held_linear.hpp`
-//! and `stale.cpp`; docs/DECISIONS.md HF1 to HF5.
+//! and `stale.cpp`; docs/DECISIONS.md HF1 to HF6.
 //!
 //! Contents:
 //! - `pub const item`, `pub const class`, `pub const requires`: the registration.
@@ -37,7 +37,7 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn totals(numeric: *const Numeric) Totals`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
-//! - `pub fn entriesOf(gpa: Allocator, structure: *const Structure, passive: []const f64) Allocator.Error!?u64`
+//! - `pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
 const std = @import("std");
@@ -49,7 +49,9 @@ const exact = @import("../exact.zig");
 const system = @import("../system.zig");
 const gcr = @import("gcr.zig");
 const shelf = @import("shelf.zig");
-const thinned = @import("thinned.zig");
+const nodes = @import("nodes.zig");
+const tree = @import("tree.zig");
+const Crew = @import("crew.zig").Crew;
 const laneIndex = core.lanes.laneIndex;
 const Values = system.Values;
 const Totals = system.Totals;
@@ -141,9 +143,10 @@ const Lane = struct {
     space: gcr.Space(f32),
     /// The vectors of the second try, made when it is first needed.
     precise: ?gcr.Space(f64) = null,
-    /// The right-hand side and Newton's tolerances in elimination order.
-    rhs: []f64,
-    tolerance: []f64,
+    /// The workers of its solves, one unless it is the batch's only lane.
+    crew: Crew,
+    /// Per step: where its unknown stands in the iterate; empty until the first solve.
+    iterate_at: []u32 = &.{},
     /// The exact factor of one lane, its matrix where the batch has more than one, and its right-hand side.
     exact: ?exact.Numeric = null,
     exact_values: []f64 = &.{},
@@ -154,10 +157,20 @@ const Lane = struct {
     out_of_memory: bool = false,
 
     fn init(gpa: Allocator, structure: *const Structure) Allocator.Error!Lane {
-        const n: usize = structure.n;
-        const vectors = try gpa.alloc(f64, 3 * n);
-        errdefer gpa.free(vectors);
-        return .{ .space = try .init(gpa, structure), .rhs = vectors[0..n], .tolerance = vectors[n..][0..n], .exact_rhs = vectors[2 * n ..] };
+        const exact_rhs = try gpa.alloc(f64, structure.n);
+        errdefer gpa.free(exact_rhs);
+        var crew: Crew = try .init(gpa, structure.tree.parts);
+        errdefer crew.deinit(gpa);
+        return .{ .space = try .init(gpa, structure), .crew = crew, .exact_rhs = exact_rhs };
+    }
+
+    /// A run of directions behind the factor in use, by a worker for each
+    /// unit its sweeps were cut into, or by fewer where the pool has fewer.
+    fn run(lane: *Lane, comptime T: type, space: *gcr.Space(T), solving: *const Solving, asked: gcr.Asked) Allocator.Error!gcr.Ending {
+        const sweeps = lane.shelf.sweeps();
+        const alone = asked.system.lanes > 1 or !(solving.pool.awake() or solving.symbolic.options.crew != null);
+        lane.crew.begin(solving.pool, if (alone) 1 else @min(sweeps.shares.units, solving.pool.workerCount()));
+        return space.solve(solving.gpa, solving.pool, &lane.crew, solving.symbolic.structure, sweeps, asked);
     }
 
     /// Adds the last run of directions to what the lane counts and learns.
@@ -168,25 +181,24 @@ const Lane = struct {
         lane.shelf.learn(used);
     }
 
-    /// Writes a solution into the lane's place in the right-hand sides.
-    fn put(_: *const Lane, solving: *const Solving, structure: *const Structure, index: usize, solution: []const f64) void {
-        const lanes = solving.numeric.lanes.len;
-        for (structure.unknown_of, solution) |unknown, value| solving.rhs[laneIndex(unknown, index, lanes)] = value;
-    }
-
     fn deinit(lane: *Lane, gpa: Allocator) void {
         lane.shelf.deinit(gpa);
         lane.space.deinit(gpa);
         if (lane.precise) |*space| space.deinit(gpa);
         if (lane.exact) |*made| made.deinit(gpa);
         gpa.free(lane.exact_values);
-        gpa.free(lane.rhs.ptr[0 .. 3 * lane.rhs.len]);
+        gpa.free(lane.exact_rhs);
+        gpa.free(lane.iterate_at);
+        lane.crew.deinit(gpa);
         lane.* = undefined;
     }
 };
 
+/// Nanoseconds of a direction that repay a worker's two meetings and its waits in the sweeps.
+const direction_least = 4000;
+
 /// What `solve` hands every lane.
-const Solving = struct { symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator };
+const Solving = struct { symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool };
 
 /// Takes the batch's matrices in and gives every running lane the factor its
 /// length of step calls for, making one where there is none: of the matrix
@@ -205,7 +217,8 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
         if (!runs(values, index)) continue;
         numeric.singular[index] = false;
         const made = lane.shelf.count();
-        products += try lane.shelf.choose(gpa, symbolic.structure, symbolic.options, symbolic.price, values, index, weight);
+        lane.crew.begin(pool, if (lanes == 1) crewSize(symbolic, pool) else 1);
+        products += try lane.shelf.choose(gpa, symbolic.structure, symbolic.options, symbolic.price, values, index, weight, .{ .pool = pool, .crew = &lane.crew });
         lane.totals.held_factors += lane.shelf.count().held - made.held;
         lane.totals.own_factors += lane.shelf.count().own - made.own;
         if (lane.shelf.using != .exact) continue;
@@ -215,14 +228,17 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     return products;
 }
 
-/// The entries the sweeps of a held factor of `passive` read, a matrix on
-/// the pattern as `Values.passive` gives it; null where it has none.
-/// Scratch from `gpa`, freed before it returns.
-pub fn entriesOf(gpa: Allocator, structure: *const Structure, passive: []const f64) Allocator.Error!?u64 {
+/// Makes the first held factor of a topology, of `passive`, a matrix on
+/// `pattern` as `Values.passive` gives it, to learn two things: the entries
+/// its sweeps read, returned, null where it has none; and how the unknowns
+/// fall into parts, by which `structure` is cut anew. Scratch from `gpa`, freed before it returns.
+pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64 {
     const defaults: Options = .{};
-    var sweeps = try thinned.symmetric(gpa, structure, passive, defaults.cut) orelse return null;
-    defer sweeps.deinit();
-    return sweeps.entries;
+    var columns = try nodes.columnsOf(gpa, structure, passive, defaults.cut) orelse return null;
+    defer columns.deinit(gpa);
+    const parts = tree.partsOf(structure.n);
+    if (parts > 1) try structure.cut(gpa, pattern, columns.starts.items, columns.others.items, parts);
+    return 2 * @as(u64, columns.others.items.len);
 }
 
 /// Solves `A x = rhs` in place for every running lane, `A` the matrix of the
@@ -234,7 +250,7 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
     const lanes = numeric.lanes.len;
     const structure = symbolic.structure;
     assert(rhs.len == @as(usize, structure.n) * lanes);
-    const solving: Solving = .{ .symbolic = symbolic, .numeric = numeric, .rhs = rhs, .gpa = gpa };
+    const solving: Solving = .{ .symbolic = symbolic, .numeric = numeric, .rhs = rhs, .gpa = gpa, .pool = pool };
     if (lanes == 1) oneLane(&solving, 0, 0) else pool.run(@intCast(lanes), &solving, oneLane);
     for (numeric.lanes, 0..) |*lane, index| {
         if (!runs(numeric.values, index)) continue;
@@ -252,6 +268,17 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
 }
 
 // ---- private ----
+
+/// The workers one lane's solves are worth: none that would get less than
+/// `direction_least` of a direction, by the planner's kind of prices. How
+/// many there are moves no bit.
+fn crewSize(symbolic: Symbolic, pool: *const exec.Pool) u32 {
+    const structure = symbolic.structure;
+    if (symbolic.options.crew) |asked| return @min(asked, pool.workerCount(), structure.tree.parts);
+    if (!pool.awake()) return 1;
+    const direction = 1.4 * @as(f64, @floatFromInt(structure.slot_count)) + 0.35 * shelf.vectors_a_direction * @as(f64, @floatFromInt(structure.n));
+    return @intFromFloat(std.math.clamp(direction / direction_least, 1, @as(f64, @floatFromInt(@min(pool.workerCount(), structure.tree.parts)))));
+}
 
 fn runs(values: Values, lane: usize) bool {
     return if (values.running) |running| running[lane] else true;
@@ -275,38 +302,43 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     const numeric = solving.numeric;
     const structure = solving.symbolic.structure;
     const options = solving.symbolic.options;
-    const lanes = numeric.lanes.len;
     const values = numeric.values;
-    for (structure.unknown_of, lane.rhs, lane.tolerance) |unknown, *right, *tolerance| {
-        right.* = solving.rhs[laneIndex(unknown, index, lanes)];
-        const at = if (values.unknowns) |own| own[unknown] else unknown;
-        tolerance.* = numeric.accuracy.reltol * @abs(values.iterate[laneIndex(at, index, lanes)]) + numeric.accuracy.vntol;
-    }
-    const asked: gcr.System = .{ .plane = values.jacobian, .lane = index, .lanes = lanes, .rhs = lane.rhs, .tolerance = lane.tolerance };
-    if (!lane.space.begin(structure, asked)) return false;
     const gpa = solving.gpa;
+    if (lane.iterate_at.len == 0) {
+        lane.iterate_at = try gpa.alloc(u32, structure.n);
+        for (lane.iterate_at, structure.unknown_of) |*at, unknown| at.* = if (values.unknowns) |own| own[unknown] else unknown;
+    }
+    const given: gcr.System = .{
+        .plane = values.jacobian,
+        .lane = index,
+        .lanes = numeric.lanes.len,
+        .rhs = solving.rhs,
+        .iterate = values.iterate,
+        .iterate_at = lane.iterate_at,
+        .relative = numeric.accuracy.reltol,
+        .absolute = numeric.accuracy.vntol,
+    };
     const renews = lane.shelf.using == .held and options.renew > 0;
-    var ending = try lane.space.advance(gpa, structure, lane.shelf.sweeps(), options.stop, if (renews) options.renew else gcr.directions_max);
+    var asked: gcr.Asked = .{ .system = given, .stop = options.stop, .limit = if (renews) options.renew else gcr.directions_max };
+    var ending = try lane.run(f32, &lane.space, solving, asked);
+    if (ending == .unsound) return false;
     lane.count(structure);
     if (renews and ending == .spent) {
         // It has cost what a factor does: one of this very matrix, and on from here.
         if (try lane.shelf.own(gpa, structure, options, values, index)) lane.totals.own_factors += 1;
-        ending = try lane.space.advance(gpa, structure, lane.shelf.sweeps(), options.stop, gcr.directions_max);
+        asked.limit = gcr.directions_max;
+        asked.resumed = true;
+        ending = try lane.run(f32, &lane.space, solving, asked);
         lane.count(structure);
     }
     lane.shelf.settle();
-    if (ending == .solved) {
-        lane.put(solving, structure, index, lane.space.solution);
-        return true;
-    }
+    if (ending == .solved) return true;
     if (lane.precise == null) lane.precise = try .init(gpa, structure);
-    const space = &lane.precise.?;
-    if (!space.begin(structure, asked)) return false;
-    ending = try space.advance(gpa, structure, lane.shelf.sweeps(), .{ .share = options.stop.share, .loose = 0 }, gcr.directions_max);
-    lane.totals.iterations += space.used;
-    if (ending != .solved) return false;
-    lane.put(solving, structure, index, space.solution);
-    return true;
+    asked = .{ .system = given, .stop = .{ .share = options.stop.share, .loose = 0 }, .limit = gcr.directions_max };
+    ending = try lane.run(f64, &lane.precise.?, solving, asked);
+    if (ending == .unsound) return false;
+    lane.totals.iterations += lane.precise.?.used;
+    return ending == .solved;
 }
 
 /// Lane `index`'s exact factor of its own matrix. Returns its pairs.
@@ -327,9 +359,13 @@ fn refactor(symbolic: Symbolic, numeric: *Numeric, index: usize, gpa: Allocator,
 // ---- tests ----
 
 test {
+    _ = @import("branches.zig");
     _ = @import("slices.zig");
     _ = @import("structure.zig");
-    _ = thinned;
+    _ = nodes;
+    _ = @import("thinned.zig");
+    _ = tree;
+    _ = @import("crew.zig");
     _ = gcr;
     _ = shelf;
     _ = @import("tests.zig");
