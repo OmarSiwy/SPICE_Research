@@ -38,6 +38,11 @@ if "--wires" in sys.argv:
     combined.ROWS |= {"was": (("a-wires",), {"ladders": 0, "whole_matrix": 0}), "ladders": (("a-wires",), {"ladders": "auto", "whole_matrix": 0}),
                       "both": (("a-wires",), {"ladders": "auto", "whole_matrix": 1}), "both4": (("a-wires",), {"ladders": "auto", "whole_matrix": 1, "threads": 4})}
     SHOWN = "was,ladders,both,both4"
+if "--tree" in sys.argv:
+    sys.argv.remove("--tree")
+    combined.ROWS |= {"was": (("a-timed",), {"factor": "held", "whole_matrix": 0}), "whole": (("a-timed",), {"factor": "held", "whole_matrix": 1}),
+                      "was-auto": (("a-timed",), {"whole_matrix": 0}), "whole-auto": (("a-timed",), {"whole_matrix": 1})}
+    SHOWN = "was,whole,was-auto,whole-auto"
 if "--unseen2" in sys.argv:
     sys.argv.remove("--unseen2")
     import unseen2
