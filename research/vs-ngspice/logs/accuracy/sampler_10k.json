@@ -1,0 +1,95 @@
+{
+ "case": "sampler_10k",
+ "truth": {
+  "ngspice": 5.114793208305102e-06,
+  "core": 5.114795801786087e-06,
+  "apart": 2.6082469517518803e-12,
+  "uncertainty": 5.114795801786087e-06
+ },
+ "source": "both simulators refined",
+ "ngspice": {
+  "worst": 0.018873623253953586,
+  "node": "t185",
+  "time": 2.6499999999999996e-10,
+  "rms": 0.0011324714101072163,
+  "delay": 7.88474887800083e-13,
+  "points": 129,
+  "solved_times_tighter": 100.0,
+  "steps_part": 0.018884964986146224,
+  "newton_part": 5.475372000840473e-05
+ },
+ "core": {
+  "worst": 0.01887362347412591,
+  "node": "t185",
+  "time": 2.65e-10,
+  "rms": 0.0011324717554811812,
+  "delay": 7.884749017846534e-13,
+  "points": 129,
+  "solved_times_tighter": 10000.0,
+  "steps_part": 0.018884965161959588,
+  "newton_part": 5.482462793665599e-05
+ },
+ "ngspice_mode": {
+  "own_start": {
+   "volts": 6.719808542943184e-09,
+   "start": 4.4719783431901305e-13,
+   "first": {
+    "node": "q0",
+    "time": 2.5299999999999995e-10,
+    "volts": 1.6009140783868059e-09
+   }
+  },
+  "ngspice_start": {
+   "volts": 2.5788260415993136e-12,
+   "start": 4.4719783431901305e-13,
+   "first": null
+  },
+  "both_solved": {
+   "volts": 2.1946888750790094e-12,
+   "start": 4.4719783431901305e-13,
+   "first": null
+  },
+  "agree": true
+ },
+ "careful": {
+  "default": {
+   "worst": 0.01887362347412591,
+   "node": "t185",
+   "time": 2.65e-10,
+   "rms": 0.0011324717554811812,
+   "delay": 7.884749017846534e-13,
+   "points": 129,
+   "iterations": 311
+  },
+  "reltol_1e-4": {
+   "worst": 0.0034854546833970046,
+   "node": "t185",
+   "time": 2.652685772225322e-10,
+   "rms": 0.0002672612050195154,
+   "delay": 1.2046932252408538e-13,
+   "points": 146,
+   "iterations": 383
+  },
+  "quarter_step": {
+   "worst": 0.0013036452787459352,
+   "node": "t185",
+   "time": 2.6625e-10,
+   "rms": 7.527594405805925e-05,
+   "delay": 3.449241143308839e-14,
+   "points": 427,
+   "iterations": 886
+  }
+ },
+ "core_updated": {
+  "worst": 0.018884965158927014,
+  "node": "t185",
+  "time": 2.65e-10,
+  "rms": 0.0011348815706823598,
+  "delay": 7.888418616320805e-13,
+  "points": 129,
+  "newton_part": 6.823329332106276e-09
+ },
+ "resolved": true,
+ "ratio": 1.0000000116656098,
+ "closer": "neither"
+}

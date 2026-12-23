@@ -547,10 +547,10 @@ missing, which would put build state into a pure function and print a plan
 that names a solver nobody chose. One edit each in `src/plan/plan.zig`
 (the tag) and `src/plan/place.zig` (the pin's class).
 
-**L2. Newton in delta form; the published point is the linearisation point.**
+**L2. Newton in delta form; a transient publishes the linearisation point, an operating point the one after the last update (SC8).**
 `J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
-test reads the step itself. A converged lane keeps the point its last
-accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
+test reads the step itself. In a transient a converged lane keeps the point its
+last accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
 returns before the swap; ESpice `converger.zig`). Alternative: ngspice's
 iterate form `J x_new = rhs`, which needs every device's companion current
 `g x' - f(x')` as a kernel of its own.
@@ -1325,10 +1325,12 @@ cost rule a tuner reads. The known gap `step_machine` is closed.
 
 **T11. B5 against the incumbent, measured.**
 On round 2's pulse trains at matched accuracy (the incumbent at reltol
-1e-7 as reference, log-log interpolation), B5 takes 1.58 to 1.73 times
-fewer steps at 1.11 to 1.36 times the iterations on the settling deck
-(period 2 ms) and 1.53 to 1.91 times fewer at 1.01 to 1.28 times on the
-ringing deck (200 us). The test asserts fewer steps and under twice the
+1e-7 as reference, log-log interpolation, both at reltol 1e-2 to 1e-5), B5
+takes 1.72 to 3.29 times fewer steps at 0.60 to 1.02 times the iterations on
+the settling deck (period 2 ms) and 1.43 to 1.91 times fewer at 1.01 to 1.27
+times on the ringing deck (200 us). Before SC8 it was 1.58 to 1.73 at 1.11 to
+1.36 on the settling deck: B5's error at 1e-2 and at 1e-3 was the operating
+point's alone, 2.25e-3 V at both, and its own is 2.7e-4 V. The test asserts fewer steps and under twice the
 iterations: B5 solves twice a step. Both integrators locate the 7
 crossings of a tight reference within 2.5e-7 s (incumbent) and 4.1e-7 s
 (B5) at reltol 1e-3, each event an accepted time.
@@ -1600,10 +1602,10 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, the head of
+`main`'s pin, 0bc0092; since then 591672b, now ee73946 (VK10), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 17 commits over it with the core's requests (VK6,
-VK9). Zig's own fetch fails through this workspace's proxy ("unable to
+home, `OpenFAT` before), 19 commits over it with the core's requests (VK6,
+VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
 tarball whose files sit in a top folder (GitHub's own is one) this Zig
@@ -2138,6 +2140,89 @@ them, and `compare.py` prints `SLOW PATH` with the count beside any time
 that had a transistor on VerA's evaluation. Alternative: a build option
 naming a local checkout, with a fallback for a VerA without kernels; not
 needed once the branch was published.
+
+**VK10. A charge under a factor the card fixes needs no memory. (The line below was committed before the first run.)**
+`BSIM4type * ddt(q)` is written five times in `bsim4va.va`. VerA took the
+factor for one that may move, kept the last accepted `q` and a running sum,
+and gave `sum + type (q - q_last)`; the core ran a second pass over every
+transistor at each accepted step to refill them (`accept`: 6 to 11% of a
+one-thread run on chains, the `machine` batch's bound). With a factor that
+never changes that sum is `type q`. VerA now decides it by following the
+factor back through its operands and the branches that choose it to literals
+and parameters alone (`isCardValue`, `src/analog/static.zig`); a voltage,
+the time, an event, the step before, `analysis()`, the temperature or
+`$simparam` anywhere on the way keeps the memory.
+*The line.* Against the build before it, on the same machine:
+- equal accepted steps, rejected steps and iterations on every case of
+  `compare.py` up to 1k transistors and on the testbed's transients;
+- the largest difference of any watched node at any point at most 1e-9 V
+  (the running sum's rounding: 1,000 steps of 1e-16 relative on charges
+  whose slope is a capacitance), and no larger on the operating point, AC
+  and noise than 1e-12 relative;
+- no further from ngspice at its most accurate (`truth.py`) than now, to
+  1% of the distance;
+- the same under trapezoid and Gear 2, across breakpoints and order
+  changes, from an operating point and from given initial conditions, and
+  with the window at 4, 8 and 16;
+- a circuit without state takes no acceptance pass, and the interface files
+  (`src/vera/abi.zig`, `src/device/contract.zig`) do not change.
+A miss of any of these is a stop, not a wider line.
+
+*The result: missed on 2 of 164 pairs of runs, and landed by the lead's
+decision with the line left as written.* `research/vs-ngspice/against.py`,
+VerA 591672b against ee73946 in the same tree (bf950d3): every case of
+`compare.py` up to 1k transistors, the transients also under Gear 2, from
+given initial conditions (every unknown zero, both methods) and with the
+window at 4, 8 and 16, the two AC cases also as noise. Accepted steps,
+rejected steps and iterations are equal on all 164. Operating points, sweeps,
+AC, noise and every window differ by nothing. The transients under the
+trapezoid from an operating point: at most 4.9e-10 V. Over the 1e-9 V: `sram_1k`
+under Gear 2, 2.78e-9 V, and the same from given conditions, 1.34e-9 V.
+*Why.* The line compares point k with point k, and the points' times moved by
+up to 6e-20 s: the step control divides differences of charges whose last
+digit changed. The worst node of the first run is a source on its ramp of
+6e10 V/s, and 4.6e-20 s of that slope is the whole 2.78e-9 V. Moved along the
+waveform by the shift of its point, at most 9e-11 V is left on the four runs
+taken apart. A later line of this kind compares along the waveform, and says
+so before its run.
+*Against the truth* (`nearer.py`: both simulators refined to a step of zero),
+on the case that missed, `sram_1k` under Gear 2: 41.0 mV worst and 2.87 mV
+root mean square before and after, changed by 5e-12 and 2e-11 of themselves;
+that truth is known to 2.2e-6 V. On the plain runs that have a recorded
+distance (`logs/accuracy`) the largest change is 2e-9 of it (`logic_100`), a
+bound from the change of the waveform, not a second refinement.
+*At 10,000 transistors*, on a runner of GitHub's (another processor):
+`op_chain_10k`, `tran_chain_10k` and `logic_10k` with equal counts, at most
+3.3e-14 V apart; the runner repeated the other sets too, with equal counts
+and the same two misses.
+*Time*, 25 pairs back to back (`pairs.py`), the machine alone, programs from
+GitHub (fea03f7 and bf950d3), new over old with the 95% interval of the median:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.849 (0.841 to 0.855) | 0.836 (0.828 to 0.846) |
+| `logic_1k` | 0.865 (0.854 to 0.871) | 0.863 (0.859 to 0.866) |
+| `tran_chain_10k` | 0.849 (0.847 to 0.860) | 0.850 (0.844 to 0.862) |
+| `logic_10k` | 0.947 (0.931 to 0.956) | 0.971 (0.957 to 0.981) |
+
+*What it moves.* A kernel's instance loads 5 doubles an evaluation where it
+loaded 15 (4 voltages, the multiplier, 10 latches): 80 bytes fewer read, of
+272 read and written. An accepted step loaded 15 and stored 11, 208 bytes, and
+copied its 88 twice when it committed; that pass is gone. So are the two
+planes of 11: 176 bytes an instance and lane that no longer have to live on a
+card, or be saved with a step. Counted in the kernels generated for the
+testbed's two cards; the card's device stage is not built (request 45).
+*Who keeps memory, and whether it is real.* BSIM-IMG (8) and BSIM-CMG (20)
+kept theirs because the rule was too narrow, not because it is real. Their
+sign is `if (type == ntype) devsign = 1; else devsign = -1;`, which the card
+fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
+from a value passes every earlier branch. That call was missing from the list
+of what a card fixes. The netlist says which ports are connected and nothing
+changes it during a run; VerA's own check of constant expressions already
+counted it so. With it both keep none. The MOS levels 1 to 9 keep 24: real,
+their capacitances follow the voltage. VerA's `bsim4va` keeps one held
+variable (`VxNVt`), which is read only for a value of `igcmod` the model does
+not define; no kernel has it.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
@@ -3365,6 +3450,76 @@ Not in `plan.Overrides`: a plan never changes an answer past its class. Not
 in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
+
+**SC8. An operating point and a sweep's point keep Newton's last update.** (Line written before the change was run.)
+Found by the accuracy report: the core was further from the truth than
+ngspice on `dc_sweep_1024` (0.93 mV to 0.37) and `ac_amp_100` (5e-6 of the
+magnitude to 1e-11). Both cores solve the same equations (solved fully they
+agree to 1e-9 V and 3e-11) under the same acceptance test, and both publish
+the point before the last update (L2). ngspice reaches it from a cold start,
+or along the slope of the last two points, and often lands far inside the
+test; the core starts near its answer, stops at the first iterate the test
+allows, and drops an update it has computed.
+*The line.* On every comparison case and on noise and sensitivity over the
+same operating points: no further from the truth than ngspice, worst and
+root mean square, but for the reference's own doubt. One case over it and
+this is not the fix.
+*What changes.* `newton.accept` takes the step on the lanes it converges when
+its caller asks; the operating point asks, the transient does not (it
+moves charges with the point, SC7). No iteration, factor or evaluation more.
+*Result: the line holds on all nine static cases* (`research/vs-ngspice/REPORT.md`
+section 11). `dc_sweep_1024`: worst 0.93 mV to 0.0087 (ngspice 0.37), root mean
+square 23 uV to 0.14 (ngspice 6.3), the same 2,144 iterations. `ac_amp_100`: 5.4e-6
+of the magnitude to 1.4e-11 (ngspice 1.5e-11). AC, noise and sensitivities
+linearise again at the point published, so they are right with it: on a BSIM4
+chain within 1e-9 of those on the solved point (`tests/ngspice_static.zig`),
+where the dropped update left 2.5e-9, 7.3e-9 and 2.1e-9, and its sweep 0.75 mV
+off to ngspice's 0.11.
+*What else it moved.* The step machine's comparison (T11). A deck that settles
+carries its start's error, so a transient's figures below 1e-3 V taken before
+this may hold some of it.
+*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
+`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
+converge on. ngspice has no case beside them here, and no error was measured.
+
+**SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
+`limitedLanes` walked every unknown of every limiting transistor, one at a
+time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
+an iteration at 10,000 (the `machine` batch). Each chunk now compares its
+points with their iterates right after `limit`, eight elements at a time
+while both lie in cache (`src/kernel/moved.zig`), and sets its lanes' flags;
+`limitedLanes` copies them. The meaning is SC6's to the bit: the same
+expression, on the few elements a comparison stops at. Three cases keep the
+walk: a stage that bypasses (an element not evaluated again keeps its last
+answer), one evaluated in part (`linearizeInstances`), and a safety build,
+which walks as well and asserts that both agree in every test. A cold start
+beside lanes under way reports from its second pass alone, the one that
+leaves every lane's final point.
+*The line, committed before the timing.* Old (main) against new (this branch)
+on this host, one machine to itself, runs back to back in 25 pairs a case and
+thread count with the order turning: `tran_chain_1k`, `logic_1k`,
+`tran_chain_10k` and `logic_10k`, one thread and two (two threads of one core
+here, so no parallel result). The same bytes, steps and iterations everywhere.
+It lands if no case is slower (no median of a case's 25 ratios over 1.00 by
+more than that median's own uncertainty, the half-width of its 95% interval)
+and both 10k cases are faster on two threads (the whole interval under 1.00).
+Else it is closed and taken out: the walk is the simpler code. This replaces
+the first line (0.99 on `tran_chain_10k` alone), whose runs were disturbed.
+*The result: it lands.* Programs from GitHub (`program.sh`: old 0414095, new
+5189038), the machine alone, new over old, median and its 95% interval; bytes,
+steps and iterations the same in all eight rows:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.980 (0.975 to 0.985) | 0.967 (0.966 to 0.976) |
+| `logic_1k` | 1.001 (0.998 to 1.005) | 0.996 (0.990 to 1.002) |
+| `tran_chain_10k` | 0.976 (0.970 to 0.979) | 0.939 (0.930 to 0.952) |
+| `logic_10k` | 0.972 (0.963 to 0.981) | 0.989 (0.976 to 0.998) |
+
+Alternative: the limit hook saying it itself. It knows, but the generated
+one returns points and no mask, and the hand-written one's mask is dropped
+by `Limit`; that is a change to VerA and to the library's ABI for what is
+left, one comparison an unknown.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
