@@ -1011,7 +1011,7 @@ each.
 ## 18. The small-signal analyses
 
 Each is a globbed analysis that depends on a row of the `op` table and runs
-on what `src/small_signal/` shares (DECISIONS SS1 to SS12). Frequencies,
+on what `src/small_signal/` shares (DECISIONS SS1 to SS13). Frequencies,
 sweep points and parameters are lanes; a lane's bytes equal its run alone.
 
 | Analysis | Params | Runs | Publishes | Oracle |
@@ -1019,7 +1019,7 @@ sweep points and parameters are lanes; a lane's bytes equal its run alone.
 | `dc` | swept source or instance field, start, stop, step | every point a lane of one operating-point batch (SS5) | "DC transfer characteristic", scale `sweep` | `models.dcop` stepped from u = 1, each point's op alone bitwise; a load sweep against the collection's sensitivity |
 | `tf` | operating point, output node, source | one factor of `G`, one transposed solve (gain, output resistance), one solve (input resistance) | gain, input and output resistance | `s01_dc.py`'s gain and output resistance; an open gate's infinite input resistance |
 | `ac` | operating point, source, magnitude, sweep (linear, decade, octave) | complex factor of `G + jwC`, frequencies as lanes, on the order of SS3 | "AC Analysis", complex | `s04_ac.py` at 7 frequencies, the closed form over a decade sweep, the gain peak |
-| `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8) | poles and zeros, complex | the closed form's pole pair, no finite zero; the size limit an error |
+| `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8); past 200 unknowns, or where a row asks, the nearest to a point by one sparse factor (SS13) | poles and zeros, complex | the closed form's pole pair, no finite zero; ladders of thousands of unknowns in closed form, small circuits against the dense path |
 | `sp` | two port sources, reference impedance, sweep | two solves per frequency, `Y` then `Z`, `S` (SS7) | 12 columns: Y, Z, S | `s04_ac.py`'s `ypar` at 1 and 10 kHz, `S` from it |
 | `noise` | operating point, output node, input source, sweep | one transposed solve per frequency, each source's density times the adjoint's squared magnitude (SS9) | output and input-referred spectra, their integrals, a column per source | `s04_ac.py`'s adjoint noise table source by source, `4kTR`, `kT/C` |
 | `sens` | operating point, output node, optional source and sweep, the production models' parameters by name | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10); a device's parameter by the difference of its evaluation (SN1) | one row per parameter; one with no derivative refuses the row | `s04_ac.py`'s adjoint, differences of op and op plus AC |

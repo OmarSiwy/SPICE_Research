@@ -4624,3 +4624,27 @@ so a closed switch is open in AC and noise.
 *Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
 round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
 flicker unless `AF` is 2.
+
+**SS13. Past 200 unknowns a pole-zero gives the roots nearest a point.** (In; the line was written before its first run.)
+The dense path gives every root and stops at 200 unknowns (SS8). A larger
+circuit has as many poles as nodes with charge: nobody wants them all, and a
+sparse factor finds the slowest first. `solver.linear.sparse_eigen`: shift and
+invert at the point asked for, Arnoldi with every vector orthogonal to all
+before it and no restart, the found deflated and a new start taken until one
+finds nothing nearer, since one start sees one copy of a repeated pole.
+*What the first run found.* The zeros first came by the poles' factor and one
+more solve for their border, and a line of 1,000 sections before its output
+gave 14 true zeros and 26 that are none: a transfer function that falls as
+`s^-k` has a chain of `k` at infinity, which rounding opens to a ring of
+radius `eps^(1/k)`. `solver.linear.pencil` cuts the pencil into the blocks of
+its pattern first, so such a chain falls into blocks of one; equal stages in a
+row, one pole `k` times, do too. A chain inside a block is not cut, so each value a
+large block gives is tested by a Newton step on its own complex factor, and
+the row fails if one moves.
+*The line.* The 40 slowest poles and zeros of an RC line of 3,000 sections and
+the pairs of an LC line of 1,500 within 1e-8 of their closed forms; a pole 250
+equal cells share, as often as asked for; below 200 unknowns the dense path's
+nearest, within 1e-7, real and complex, about zero and about a point of its own;
+and the result says it is not all of them.
+*Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
+size now run.
