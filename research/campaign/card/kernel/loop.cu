@@ -66,7 +66,7 @@ extern "C" void evaluate(const double*, int, size_t, const double (*)[4], double
 HD void most(R* cell, R v) {        // of values not below zero; their bits are in the same order
     if (v != v) v = 1e300;
 #ifdef __CUDA_ARCH__
-    unsigned long long b; memcpy(&b, &v, 8); atomicMax((unsigned long long*)cell, b);
+    unsigned long long b; memcpy(&b, &v, 8); if (v > *(volatile R*)cell) atomicMax((unsigned long long*)cell, b);
 #else
     if (v > *cell) *cell = v;
 #endif
@@ -74,7 +74,7 @@ HD void most(R* cell, R v) {        // of values not below zero; their bits are 
 HD void least(R* cell, R v) {
     if (v != v) v = 0;
 #ifdef __CUDA_ARCH__
-    unsigned long long b; memcpy(&b, &v, 8); atomicMin((unsigned long long*)cell, b);
+    unsigned long long b; memcpy(&b, &v, 8); if (v < *(volatile R*)cell) atomicMin((unsigned long long*)cell, b);
 #else
     if (v < *cell) *cell = v;
 #endif
