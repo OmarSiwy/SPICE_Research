@@ -18,11 +18,21 @@ struct Trace {
     struct Phase { unsigned long long parts = 0, path = 0, alone = 0; long meetings = 0; };
     std::vector<Phase> phases = std::vector<Phase>(9);
     int phase = 0;
-    std::vector<unsigned long long> since;          // by part, since the last meeting
-    template <class F> void part(int p, F&& f) { const unsigned long long from = __rdtsc(); f(); if (since.size() <= (size_t)p) since.resize(p + 1); since[p] += __rdtsc() - from; }
+    std::vector<unsigned long long> since;          // by part, since the last meeting: its own work and its waits
+    template <class F> void part(int p, F&& f) { parts(p, p + 1, f); }
+    // Work of the parts from lo to hi together: it begins when the last of them is there, and all go on when it is done.
+    template <class F> void parts(int lo, int hi, F&& f) {
+        const unsigned long long from = __rdtsc();
+        f();
+        const unsigned long long took = __rdtsc() - from;
+        if ((int)since.size() < hi) since.resize(hi);
+        const unsigned long long done = *std::max_element(since.begin() + lo, since.begin() + hi) + took;
+        std::fill(since.begin() + lo, since.begin() + hi, done);
+        phases[phase].parts += took;
+    }
     void meet() {
         unsigned long long most = 0;
-        for (auto& v : since) { phases[phase].parts += v; most = std::max(most, v); v = 0; }
+        for (auto& v : since) { most = std::max(most, v); v = 0; }
         phases[phase].path += most; phases[phase].meetings++;
     }
     // Work in pieces that go to whoever is free: at most an even share and the longest piece.

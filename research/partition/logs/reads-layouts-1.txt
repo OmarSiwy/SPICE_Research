@@ -1,0 +1,122 @@
+run partition-reads2 for partition 0f505ce3 at 06:54:34 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../partition/reads.sh
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+Intel(R) Xeon(R) 6975P-C cpus=0,1 load 1.51
+`digital_pll`: cells=82518 matrix=30147 rows=4163 chunks=26 work=505198 width=4
+| Cells, results | one worker, us | team, us | one over team | longest share | shares' mean | spread of the turns |
+|---|---|---|---|---|---|---|
+| still | 172.3 | 83.9 | 2.05 | 83.7 | 81.0 | 1% |
+| same | 172.4 | 87.5 | 1.97 | 87.2 | 84.4 | 3% |
+| other |  | 116.8 | 1.48 | 116.5 | 113.3 | 2% |
+| all_same | 171.9 | 87.8 | 1.97 | 87.5 | 84.8 | 2% |
+| all_other |  | 119.7 | 1.44 | 119.4 | 117.1 | 8% |
+| copies |  | 185.5 | 0.93 | 184.7 | 180.7 | 7% |
+largest over smallest of still, same, other: 1.392; other over same, turn by turn: 1.335; all_other over all_same: 1.364; rounds lost: 17
+| Chunks, one worker | how many | work | us | ns a unit | dearest chunk: ns a unit |
+|---|---|---|---|---|---|
+| matrix | 20 | 390836 | 124.7 | 0.319 | 0.417 |
+| rows | 6 | 114362 | 42.3 | 0.370 | 0.453 |
+the line: FAILS, more than 5% apart
+`caravel_clocking`: cells=87857 matrix=35000 rows=5166 chunks=28 work=554974 width=4
+| Cells, results | one worker, us | team, us | one over team | longest share | shares' mean | spread of the turns |
+|---|---|---|---|---|---|---|
+| still | 197.7 | 99.8 | 1.98 | 99.5 | 90.5 | 2% |
+| same | 197.1 | 104.2 | 1.89 | 103.7 | 95.3 | 2% |
+| other |  | 131.7 | 1.50 | 131.2 | 122.8 | 2% |
+| all_same | 196.5 | 104.5 | 1.89 | 104.0 | 96.2 | 2% |
+| all_other |  | 134.7 | 1.46 | 134.2 | 125.6 | 7% |
+| copies |  | 206.7 | 0.95 | 205.5 | 202.3 | 5% |
+largest over smallest of still, same, other: 1.319; other over same, turn by turn: 1.265; all_other over all_same: 1.290; rounds lost: 8
+| Chunks, one worker | how many | work | us | ns a unit | dearest chunk: ns a unit |
+|---|---|---|---|---|---|
+| matrix | 21 | 432567 | 139.8 | 0.323 | 0.402 |
+| rows | 7 | 122407 | 48.1 | 0.393 | 0.599 |
+the line: FAILS, more than 5% apart
+exit of the line: 1
+Intel(R) Xeon(R) 6975P-C; 2 real cores; load 1.55
+| `digital_pll` | loop on 1, ms | on 2 | 1 over 2 | replay on 1, ms | on 2 | 1 over 2 |
+|---|---|---|---|---|---|---|
+| evaluate | 226 | 166 | 1.37 | 136 | 82 | 1.66 |
+| assemble | 102 | 75 | 1.36 | 101 | 72 | 1.40 |
+| linear | 204 | 185 | 1.11 | 203 | 184 | 1.11 |
+| step | 76 | 58 | 1.31 | 33 | 28 | 1.20 |
+| set-up | 42 | 42 | 0.99 | 42 | 42 | 1.01 |
+| rest | 18 | 20 | 0.92 | 18 | 19 | 0.93 |
+| whole | 669 | 546 | 1.23 | 534 | 428 | 1.25 |
+| `caravel_clocking` | loop on 1, ms | on 2 | 1 over 2 | replay on 1, ms | on 2 | 1 over 2 |
+|---|---|---|---|---|---|---|
+| evaluate | 228 | 166 | 1.37 | 118 | 77 | 1.53 |
+| assemble | 105 | 79 | 1.32 | 104 | 75 | 1.39 |
+| linear | 204 | 182 | 1.11 | 201 | 181 | 1.11 |
+| step | 82 | 64 | 1.29 | 36 | 29 | 1.25 |
+| set-up | 53 | 53 | 0.99 | 53 | 53 | 1.00 |
+| rest | 20 | 22 | 0.92 | 20 | 22 | 0.93 |
+| whole | 691 | 567 | 1.22 | 532 | 438 | 1.22 |
+bits: equal on one worker and on two, in every turn
+=== exit 0
+--- job 2: success
+=== command: bash ../partition/reads.sh
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+AMD EPYC 9V74 80-Core Processor cpus=0,2 load 1.10
+`digital_pll`: cells=82518 matrix=30147 rows=4163 chunks=26 work=505198 width=4
+| Cells, results | one worker, us | team, us | one over team | longest share | shares' mean | spread of the turns |
+|---|---|---|---|---|---|---|
+| still | 240.0 | 124.3 | 1.93 | 124.1 | 120.1 | 1% |
+| same | 239.7 | 124.2 | 1.93 | 123.9 | 119.9 | 0% |
+| other |  | 131.0 | 1.83 | 130.8 | 125.5 | 1% |
+| all_same | 240.1 | 124.6 | 1.92 | 124.4 | 120.2 | 0% |
+| all_other |  | 137.8 | 1.74 | 137.6 | 129.5 | 0% |
+| copies |  | 242.6 | 0.99 | 241.2 | 240.0 | 1% |
+largest over smallest of still, same, other: 1.055; other over same, turn by turn: 1.056; all_other over all_same: 1.105; rounds lost: 0
+| Chunks, one worker | how many | work | us | ns a unit | dearest chunk: ns a unit |
+|---|---|---|---|---|---|
+| matrix | 20 | 390836 | 178.3 | 0.456 | 0.585 |
+| rows | 6 | 114362 | 60.7 | 0.531 | 0.577 |
+the line: FAILS, more than 5% apart
+`caravel_clocking`: cells=87857 matrix=35000 rows=5166 chunks=28 work=554974 width=4
+| Cells, results | one worker, us | team, us | one over team | longest share | shares' mean | spread of the turns |
+|---|---|---|---|---|---|---|
+| still | 267.4 | 145.5 | 1.83 | 145.4 | 132.8 | 39% |
+| same | 266.9 | 145.4 | 1.83 | 145.2 | 132.5 | 57% |
+| other |  | 151.6 | 1.76 | 151.4 | 137.7 | 57% |
+| all_same | 267.6 | 200.9 | 1.33 | 199.6 | 172.5 | 61% |
+| all_other |  | 157.3 | 1.70 | 157.2 | 141.1 | 52% |
+| copies |  | 267.0 | 1.00 | 266.7 | 265.4 | 66% |
+largest over smallest of still, same, other: 1.043; other over same, turn by turn: 1.042; all_other over all_same: 1.076; rounds lost: 84
+| Chunks, one worker | how many | work | us | ns a unit | dearest chunk: ns a unit |
+|---|---|---|---|---|---|
+| matrix | 21 | 432567 | 200.1 | 0.462 | 0.594 |
+| rows | 7 | 122407 | 66.1 | 0.540 | 0.747 |
+VOID: same spreads by more than 20%
+exit of the line: 2
+AMD EPYC 9V74 80-Core Processor; 2 real cores; load 1.09
+| `digital_pll` | loop on 1, ms | on 2 | 1 over 2 | replay on 1, ms | on 2 | 1 over 2 |
+|---|---|---|---|---|---|---|
+| evaluate | 380 | 276 | 1.38 | 227 | 130 | 1.75 |
+| assemble | 133 | 72 | 1.83 | 130 | 70 | 1.86 |
+| linear | 318 | 216 | 1.48 | 318 | 216 | 1.48 |
+| step | 98 | 69 | 1.43 | 39 | 29 | 1.33 |
+| set-up | 56 | 56 | 0.99 | 57 | 57 | 0.99 |
+| rest | 27 | 27 | 0.98 | 26 | 27 | 0.99 |
+| whole | 1012 | 715 | 1.41 | 797 | 528 | 1.51 |
+| `caravel_clocking` | loop on 1, ms | on 2 | 1 over 2 | replay on 1, ms | on 2 | 1 over 2 |
+|---|---|---|---|---|---|---|
+| evaluate | 381 | 270 | 1.41 | 191 | 116 | 1.65 |
+| assemble | 135 | 77 | 1.76 | 132 | 75 | 1.78 |
+| linear | 315 | 228 | 1.39 | 313 | 228 | 1.38 |
+| step | 105 | 76 | 1.39 | 42 | 30 | 1.39 |
+| set-up | 71 | 72 | 0.99 | 71 | 72 | 0.99 |
+| rest | 31 | 31 | 1.00 | 30 | 31 | 0.99 |
+| whole | 1036 | 752 | 1.38 | 779 | 551 | 1.41 |
+bits: equal on one worker and on two, in every turn
+=== exit 0

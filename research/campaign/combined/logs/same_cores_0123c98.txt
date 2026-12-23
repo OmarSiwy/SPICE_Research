@@ -1,0 +1,315 @@
+run same-1 for combined 0123c98 at 03:20:19 | in_progress 
+--- job data: success
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking --factor auto --same 1,2 --parts= --before /tmp/before/build/testbed
+AMD EPYC 9V45 96-Core Processor; 4 processors on 2 cores; load 3.42; factor=auto
+logic_1k; parts=2; bits at 1,2 threads: 4 different answers
+  ngspice KLU            842.7 ms (832.5 to 859.0)  1 thread over it 0.15  ngspice over it 1.0
+  ngspice OpenMP 1       925.4 ms (917.2 to 935.2)  1 thread over it 0.14  ngspice over it 0.9
+  ngspice OpenMP 2       547.4 ms (536.7 to 571.4)  1 thread over it 0.23  ngspice over it 1.5
+  before, 1 thread       139.5 ms (136.7 to 145.8)  1 thread over it 0.90  ngspice over it 6.0
+  1 thread               125.5 ms (123.6 to 131.1)  1 thread over it 1.00  ngspice over it 6.7
+  2 threads               79.6 ms (77.1 to 82.5)  1 thread over it 1.58  ngspice over it 10.6
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           7639.6 ms (7470.0 to 7961.4)  1 thread over it 0.03  ngspice over it 1.0
+  ngspice OpenMP 1      8332.1 ms (8172.1 to 8378.1)  1 thread over it 0.02  ngspice over it 0.9
+  ngspice OpenMP 2      6556.2 ms (6491.6 to 6673.8)  1 thread over it 0.03  ngspice over it 1.2
+  before, 1 thread       236.8 ms (225.1 to 242.1)  1 thread over it 0.81  ngspice over it 32.3
+  1 thread               191.2 ms (182.0 to 196.5)  1 thread over it 1.00  ngspice over it 40.0
+  2 threads              113.4 ms (111.3 to 115.5)  1 thread over it 1.69  ngspice over it 67.3
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3936.0 ms (3902.4 to 4235.0)  1 thread over it 0.09  ngspice over it 1.0
+  ngspice OpenMP 1      4404.4 ms (4041.4 to 4580.6)  1 thread over it 0.08  ngspice over it 0.9
+  ngspice OpenMP 2      2808.5 ms (2580.1 to 2861.1)  1 thread over it 0.12  ngspice over it 1.4
+  before, 1 thread       409.3 ms (397.6 to 425.6)  1 thread over it 0.85  ngspice over it 9.6
+  1 thread               346.3 ms (346.0 to 374.4)  1 thread over it 1.00  ngspice over it 11.4
+  2 threads              190.3 ms (179.6 to 191.4)  1 thread over it 1.82  ngspice over it 20.7
+ring_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           2493.0 ms (2324.4 to 2556.3)  1 thread over it 0.08  ngspice over it 1.0
+  ngspice OpenMP 1      2859.9 ms (2793.0 to 2912.8)  1 thread over it 0.07  ngspice over it 0.9
+  ngspice OpenMP 2      1641.5 ms (1619.2 to 1824.6)  1 thread over it 0.12  ngspice over it 1.5
+  before, 1 thread       238.9 ms (236.1 to 242.2)  1 thread over it 0.81  ngspice over it 10.4
+  1 thread               192.7 ms (191.8 to 201.1)  1 thread over it 1.00  ngspice over it 12.9
+  2 threads              104.0 ms (101.9 to 107.2)  1 thread over it 1.85  ngspice over it 24.0
+tran_chain_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4880.6 ms (4858.8 to 5212.0)  1 thread over it 0.02  ngspice over it 1.0
+  ngspice OpenMP 1      5549.9 ms (5484.9 to 5974.3)  1 thread over it 0.02  ngspice over it 0.9
+  ngspice OpenMP 2      3320.3 ms (3285.6 to 3375.3)  1 thread over it 0.03  ngspice over it 1.5
+  before, 1 thread       206.8 ms (205.9 to 210.4)  1 thread over it 0.50  ngspice over it 23.6
+  1 thread               102.5 ms (101.2 to 110.9)  1 thread over it 1.00  ngspice over it 47.6
+  2 threads               64.5 ms (64.5 to 68.4)  1 thread over it 1.59  ngspice over it 75.7
+tran_post_2k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU            864.6 ms (857.7 to 888.8)  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 1       955.2 ms (930.5 to 978.0)  1 thread over it 0.09  ngspice over it 0.9
+  ngspice OpenMP 2       667.4 ms (661.2 to 735.4)  1 thread over it 0.13  ngspice over it 1.3
+  before, 1 thread       127.1 ms (125.7 to 134.1)  1 thread over it 0.69  ngspice over it 6.8
+  1 thread                87.8 ms (87.1 to 90.8)  1 thread over it 1.00  ngspice over it 9.9
+  2 threads               73.9 ms (73.5 to 76.1)  1 thread over it 1.19  ngspice over it 11.7
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3674.6 ms (3599.4 to 3936.7)  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 1      3905.8 ms (3775.8 to 3955.3)  1 thread over it 0.10  ngspice over it 0.9
+  ngspice OpenMP 2      2987.7 ms (2926.4 to 3036.6)  1 thread over it 0.13  ngspice over it 1.2
+  before, 1 thread       419.8 ms (413.3 to 473.2)  1 thread over it 0.91  ngspice over it 8.8
+  1 thread               381.5 ms (376.0 to 394.8)  1 thread over it 1.00  ngspice over it 9.6
+  2 threads              215.6 ms (207.5 to 219.4)  1 thread over it 1.77  ngspice over it 17.0
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3331.2 ms (2935.0 to 3941.7) SPREAD  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 1      3680.4 ms (3135.6 to 3768.1) SPREAD  1 thread over it 0.09  ngspice over it 0.9
+  ngspice OpenMP 2      2907.9 ms (2439.1 to 3008.7) SPREAD  1 thread over it 0.12  ngspice over it 1.1
+  before, 1 thread       392.1 ms (384.4 to 400.1)  1 thread over it 0.88  ngspice over it 8.5
+  1 thread               345.5 ms (338.1 to 351.2)  1 thread over it 1.00  ngspice over it 9.6
+  2 threads              196.5 ms (194.1 to 205.0)  1 thread over it 1.76  ngspice over it 17.0
+the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give
+  case               cores   plain KLU   OpenMP KLU    a-timed    ratio
+  logic_1k               1         843          925      125.5      6.7 (6.4 to 7.0)
+  logic_1k               2         843          547       79.6      6.9 (6.5 to 7.4)
+  logic_10k              1        7640         8332      191.2     40.0 (38.0 to 43.7)
+  logic_10k              2        7640         6556      113.4     57.8 (56.2 to 59.9)
+  sram_10k               1        3936         4404      346.3     11.4 (10.4 to 12.2)
+  sram_10k               2        3936         2808      190.3     14.8 (13.5 to 15.9)
+  ring_10k               1        2493         2860      192.7     12.9 (11.6 to 13.3)
+  ring_10k               2        2493         1642      104.0     15.8 (15.1 to 17.9)
+  tran_chain_10k         1        4881         5550      102.5     47.6 (43.8 to 51.5)
+  tran_chain_10k         2        4881         3320       64.5     51.5 (48.0 to 52.4)
+  tran_post_2k           1         865          955       87.8      9.9 (9.5 to 10.2)
+  tran_post_2k           2         865          667       73.9      9.0 (8.7 to 10.0)
+  digital_pll            1        3675         3906      381.5      9.6 (9.1 to 10.5)
+  digital_pll            2        3675         2988      215.6     13.9 (13.3 to 14.6)
+  caravel_clocking       1        3331         3680      345.5      9.6 (8.4 to 11.7)
+  caravel_clocking       2        3331         2908      196.5     14.8 (11.9 to 15.5)
+=== exit 0
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking --factor auto --same 1,2 --parts= --before /tmp/before/build/testbed
+AMD EPYC 9V74 80-Core Processor; 4 processors on 2 cores; load 2.70; factor=auto
+logic_1k; parts=2; bits at 1,2 threads: 9 different answers
+  ngspice KLU           1143.1 ms (1141.6 to 1145.1)  1 thread over it 0.15  ngspice over it 1.0
+  ngspice OpenMP 1      1214.1 ms (1210.3 to 1230.1)  1 thread over it 0.14  ngspice over it 0.9
+  ngspice OpenMP 2       727.8 ms (725.1 to 743.6)  1 thread over it 0.24  ngspice over it 1.6
+  before, 1 thread       194.5 ms (193.8 to 195.0)  1 thread over it 0.89  ngspice over it 5.9
+  1 thread               173.5 ms (172.9 to 174.3)  1 thread over it 1.00  ngspice over it 6.6
+  2 threads              116.9 ms (116.5 to 118.1)  1 thread over it 1.48  ngspice over it 9.8
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU          10605.6 ms (10462.7 to 10639.7)  1 thread over it 0.03  ngspice over it 1.0
+  ngspice OpenMP 1     11097.3 ms (11010.6 to 11191.4)  1 thread over it 0.02  ngspice over it 1.0
+  ngspice OpenMP 2      9165.0 ms (9151.7 to 9220.8)  1 thread over it 0.03  ngspice over it 1.2
+  before, 1 thread       329.3 ms (327.1 to 329.5)  1 thread over it 0.82  ngspice over it 32.2
+  1 thread               268.5 ms (268.4 to 269.4)  1 thread over it 1.00  ngspice over it 39.5
+  2 threads              159.1 ms (158.9 to 160.2)  1 thread over it 1.69  ngspice over it 66.6
+sram_10k; parts=2; bits at 1,2 threads: 3 different answers
+  ngspice KLU           4876.7 ms (4849.9 to 4938.4)  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 1      5441.4 ms (5393.8 to 5489.5)  1 thread over it 0.09  ngspice over it 0.9
+  ngspice OpenMP 2      3294.7 ms (3243.6 to 3342.0)  1 thread over it 0.15  ngspice over it 1.5
+  before, 1 thread       560.4 ms (559.3 to 561.2)  1 thread over it 0.87  ngspice over it 8.7
+  1 thread               484.8 ms (483.5 to 486.5)  1 thread over it 1.00  ngspice over it 10.1
+  2 threads              253.6 ms (253.5 to 254.0)  1 thread over it 1.91  ngspice over it 19.2
+ring_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3024.1 ms (2984.9 to 3078.1)  1 thread over it 0.09  ngspice over it 1.0
+  ngspice OpenMP 1      3395.9 ms (3378.1 to 3416.6)  1 thread over it 0.08  ngspice over it 0.9
+  ngspice OpenMP 2      2057.6 ms (2028.2 to 2078.6)  1 thread over it 0.13  ngspice over it 1.5
+  before, 1 thread       332.5 ms (332.1 to 334.7)  1 thread over it 0.81  ngspice over it 9.1
+  1 thread               270.3 ms (270.0 to 271.6)  1 thread over it 1.00  ngspice over it 11.2
+  2 threads              143.8 ms (142.9 to 144.7)  1 thread over it 1.88  ngspice over it 21.0
+tran_chain_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           6335.7 ms (6132.4 to 6396.3)  1 thread over it 0.02  ngspice over it 1.0
+  ngspice OpenMP 1      6968.3 ms (6927.9 to 6995.1)  1 thread over it 0.02  ngspice over it 0.9
+  ngspice OpenMP 2      4144.4 ms (4067.0 to 4178.4)  1 thread over it 0.04  ngspice over it 1.5
+  before, 1 thread       295.1 ms (294.7 to 295.6)  1 thread over it 0.52  ngspice over it 21.5
+  1 thread               153.8 ms (153.4 to 154.2)  1 thread over it 1.00  ngspice over it 41.2
+  2 threads              102.4 ms (101.5 to 103.5)  1 thread over it 1.50  ngspice over it 61.9
+tran_post_2k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           1218.0 ms (1202.7 to 1246.2)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 1      1270.5 ms (1255.1 to 1311.5)  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 2       882.8 ms (875.3 to 908.9)  1 thread over it 0.15  ngspice over it 1.4
+  before, 1 thread       182.1 ms (181.6 to 187.3)  1 thread over it 0.71  ngspice over it 6.7
+  1 thread               128.5 ms (127.8 to 128.8)  1 thread over it 1.00  ngspice over it 9.5
+  2 threads              113.6 ms (112.7 to 114.5)  1 thread over it 1.13  ngspice over it 10.7
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           5130.6 ms (5038.9 to 5223.7)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 1      5316.3 ms (5259.7 to 5454.0)  1 thread over it 0.10  ngspice over it 1.0
+  ngspice OpenMP 2      4160.6 ms (4131.4 to 4192.0)  1 thread over it 0.13  ngspice over it 1.2
+  before, 1 thread       590.7 ms (588.9 to 592.5)  1 thread over it 0.94  ngspice over it 8.7
+  1 thread               556.6 ms (553.1 to 558.0)  1 thread over it 1.00  ngspice over it 9.2
+  2 threads              311.1 ms (310.1 to 311.4)  1 thread over it 1.79  ngspice over it 16.5
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4517.0 ms (4463.6 to 4608.2)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 1      4708.5 ms (4682.8 to 4752.2)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 2      3655.9 ms (3613.5 to 3836.0)  1 thread over it 0.14  ngspice over it 1.2
+  before, 1 thread       553.0 ms (550.1 to 555.0)  1 thread over it 0.89  ngspice over it 8.2
+  1 thread               494.5 ms (492.1 to 495.1)  1 thread over it 1.00  ngspice over it 9.1
+  2 threads              282.9 ms (282.1 to 303.8)  1 thread over it 1.75  ngspice over it 16.0
+the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give
+  case               cores   plain KLU   OpenMP KLU    a-timed    ratio
+  logic_1k               1        1143         1214      173.5      6.6 (6.5 to 6.6)
+  logic_1k               2        1143          728      116.9      6.2 (6.1 to 6.4)
+  logic_10k              1       10606        11097      268.5     39.5 (38.8 to 39.6)
+  logic_10k              2       10606         9165      159.1     57.6 (57.1 to 58.0)
+  sram_10k               1        4877         5441      484.8     10.1 (10.0 to 10.2)
+  sram_10k               2        4877         3295      253.6     13.0 (12.8 to 13.2)
+  ring_10k               1        3024         3396      270.3     11.2 (11.0 to 11.4)
+  ring_10k               2        3024         2058      143.8     14.3 (14.0 to 14.5)
+  tran_chain_10k         1        6336         6968      153.8     41.2 (39.8 to 41.7)
+  tran_chain_10k         2        6336         4144      102.4     40.5 (39.3 to 41.2)
+  tran_post_2k           1        1218         1270      128.5      9.5 (9.3 to 9.7)
+  tran_post_2k           2        1218          883      113.6      7.8 (7.6 to 8.1)
+  digital_pll            1        5131         5316      556.6      9.2 (9.0 to 9.4)
+  digital_pll            2        5131         4161      311.1     13.4 (13.3 to 13.5)
+  caravel_clocking       1        4517         4708      494.5      9.1 (9.0 to 9.4)
+  caravel_clocking       2        4517         3656      282.9     12.9 (11.9 to 13.6)
+=== exit 0
+--- job 3: in_progress
+--- job 5: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking --factor auto --same 1,2 --parts= --before /tmp/before/build/testbed
+AMD EPYC 9V45 96-Core Processor; 4 processors on 2 cores; load 3.44; factor=auto
+logic_1k; parts=2; bits at 1,2 threads: 6 different answers
+  ngspice KLU            866.7 ms (840.8 to 891.4)  1 thread over it 0.15  ngspice over it 1.0
+  ngspice OpenMP 1       952.7 ms (939.7 to 973.5)  1 thread over it 0.13  ngspice over it 0.9
+  ngspice OpenMP 2       574.9 ms (555.3 to 605.3)  1 thread over it 0.22  ngspice over it 1.5
+  before, 1 thread       143.8 ms (139.4 to 176.7) SPREAD  1 thread over it 0.89  ngspice over it 6.0
+  1 thread               128.0 ms (122.9 to 129.3)  1 thread over it 1.00  ngspice over it 6.8
+  2 threads               81.0 ms (80.4 to 83.9)  1 thread over it 1.58  ngspice over it 10.7
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           7778.2 ms (7458.1 to 8065.8)  1 thread over it 0.03  ngspice over it 1.0
+  ngspice OpenMP 1      8420.6 ms (8130.3 to 8453.2)  1 thread over it 0.02  ngspice over it 0.9
+  ngspice OpenMP 2      6761.2 ms (6489.7 to 7047.5)  1 thread over it 0.03  ngspice over it 1.2
+  before, 1 thread       231.6 ms (227.5 to 272.9)  1 thread over it 0.84  ngspice over it 33.6
+  1 thread               195.0 ms (181.6 to 201.9)  1 thread over it 1.00  ngspice over it 39.9
+  2 threads              114.4 ms (107.0 to 115.3)  1 thread over it 1.70  ngspice over it 68.0
+sram_10k; parts=2; bits at 1,2 threads: 4 different answers
+  ngspice KLU           4542.2 ms (4383.8 to 4615.1)  1 thread over it 0.08  ngspice over it 1.0
+  ngspice OpenMP 1      4893.4 ms (4754.4 to 5274.4)  1 thread over it 0.08  ngspice over it 0.9
+  ngspice OpenMP 2      3142.7 ms (3080.4 to 3177.8)  1 thread over it 0.12  ngspice over it 1.4
+  before, 1 thread       417.2 ms (415.0 to 436.2)  1 thread over it 0.90  ngspice over it 10.9
+  1 thread               374.7 ms (349.9 to 379.0)  1 thread over it 1.00  ngspice over it 12.1
+  2 threads              194.8 ms (190.6 to 209.3)  1 thread over it 1.92  ngspice over it 23.3
+ring_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3018.6 ms (2951.4 to 3183.8)  1 thread over it 0.07  ngspice over it 1.0
+  ngspice OpenMP 1      3270.3 ms (3179.9 to 3273.8)  1 thread over it 0.06  ngspice over it 0.9
+  ngspice OpenMP 2      1975.8 ms (1939.7 to 2008.7)  1 thread over it 0.11  ngspice over it 1.5
+  before, 1 thread       250.5 ms (240.7 to 256.4)  1 thread over it 0.84  ngspice over it 12.1
+  1 thread               210.5 ms (198.5 to 214.3)  1 thread over it 1.00  ngspice over it 14.3
+  2 threads              109.4 ms (109.0 to 109.7)  1 thread over it 1.93  ngspice over it 27.6
+tran_chain_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           5995.4 ms (4954.3 to 6144.6) SPREAD  1 thread over it 0.02  ngspice over it 1.0
+  ngspice OpenMP 1      6568.7 ms (5854.9 to 6606.7)  1 thread over it 0.02  ngspice over it 0.9
+  ngspice OpenMP 2      3858.5 ms (3778.8 to 3918.0)  1 thread over it 0.03  ngspice over it 1.6
+  before, 1 thread       209.7 ms (206.7 to 221.4)  1 thread over it 0.50  ngspice over it 28.6
+  1 thread               105.7 ms (101.4 to 110.4)  1 thread over it 1.00  ngspice over it 56.7
+  2 threads               69.7 ms (69.3 to 72.5)  1 thread over it 1.52  ngspice over it 86.0
+tran_post_2k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           1237.8 ms (1123.3 to 1264.1)  1 thread over it 0.07  ngspice over it 1.0
+  ngspice OpenMP 1      1268.8 ms (1190.4 to 1457.0) SPREAD  1 thread over it 0.07  ngspice over it 1.0
+  ngspice OpenMP 2       877.6 ms (800.7 to 931.4)  1 thread over it 0.10  ngspice over it 1.4
+  before, 1 thread       133.2 ms (131.8 to 140.2)  1 thread over it 0.68  ngspice over it 9.3
+  1 thread                90.0 ms (88.3 to 94.4)  1 thread over it 1.00  ngspice over it 13.8
+  2 threads               78.0 ms (76.2 to 78.7)  1 thread over it 1.15  ngspice over it 15.9
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3604.9 ms (3408.9 to 4025.3)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 1      3873.2 ms (3596.6 to 3975.9)  1 thread over it 0.10  ngspice over it 0.9
+  ngspice OpenMP 2      2954.2 ms (2761.1 to 3301.9)  1 thread over it 0.14  ngspice over it 1.2
+  before, 1 thread       416.0 ms (411.8 to 435.1)  1 thread over it 0.96  ngspice over it 8.7
+  1 thread               399.1 ms (387.6 to 408.9)  1 thread over it 1.00  ngspice over it 9.0
+  2 threads              214.7 ms (208.5 to 236.2)  1 thread over it 1.86  ngspice over it 16.8
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3016.1 ms (2989.3 to 3551.8)  1 thread over it 0.12  ngspice over it 1.0
+  ngspice OpenMP 1      3264.5 ms (3166.6 to 3502.9)  1 thread over it 0.11  ngspice over it 0.9
+  ngspice OpenMP 2      2494.6 ms (2419.8 to 2631.0)  1 thread over it 0.14  ngspice over it 1.2
+  before, 1 thread       403.3 ms (382.0 to 418.9)  1 thread over it 0.88  ngspice over it 7.5
+  1 thread               355.6 ms (341.5 to 360.0)  1 thread over it 1.00  ngspice over it 8.5
+  2 threads              197.1 ms (188.1 to 204.2)  1 thread over it 1.80  ngspice over it 15.3
+the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give
+  case               cores   plain KLU   OpenMP KLU    a-timed    ratio
+  logic_1k               1         867          953      128.0      6.8 (6.5 to 7.3)
+  logic_1k               2         867          575       81.0      7.1 (6.6 to 7.5)
+  logic_10k              1        7778         8421      195.0     39.9 (36.9 to 44.4)
+  logic_10k              2        7778         6761      114.4     59.1 (56.3 to 65.9)
+  sram_10k               1        4542         4893      374.7     12.1 (11.6 to 13.2)
+  sram_10k               2        4542         3143      194.8     16.1 (14.7 to 16.7)
+  ring_10k               1        3019         3270      210.5     14.3 (13.8 to 16.0)
+  ring_10k               2        3019         1976      109.4     18.1 (17.7 to 18.4)
+  tran_chain_10k         1        5995         6569      105.7     56.7 (44.9 to 60.6)
+  tran_chain_10k         2        5995         3858       69.7     55.3 (52.1 to 56.5)
+  tran_post_2k           1        1238         1269       90.0     13.8 (11.9 to 14.3)
+  tran_post_2k           2        1238          878       78.0     11.2 (10.2 to 12.2)
+  digital_pll            1        3605         3873      399.1      9.0 (8.3 to 10.4)
+  digital_pll            2        3605         2954      214.7     13.8 (11.7 to 15.8)
+  caravel_clocking       1        3016         3265      355.6      8.5 (8.3 to 10.4)
+  caravel_clocking       2        3016         2495      197.1     12.7 (11.9 to 14.0)
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking --factor auto --same 1,2 --parts= --before /tmp/before/build/testbed
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 2.67; factor=auto
+logic_1k; parts=2; bits at 1,2 threads: 7 different answers
+  ngspice KLU            987.7 ms (984.6 to 988.4)  1 thread over it 0.15  ngspice over it 1.0
+  ngspice OpenMP 1      1068.7 ms (1066.2 to 1070.0)  1 thread over it 0.14  ngspice over it 0.9
+  ngspice OpenMP 2       696.7 ms (695.6 to 699.5)  1 thread over it 0.22  ngspice over it 1.4
+  before, 1 thread       160.8 ms (160.4 to 162.7)  1 thread over it 0.93  ngspice over it 6.1
+  1 thread               149.9 ms (149.1 to 151.2)  1 thread over it 1.00  ngspice over it 6.6
+  2 threads              119.4 ms (117.6 to 124.3)  1 thread over it 1.26  ngspice over it 8.3
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           8963.8 ms (8535.3 to 9387.3)  1 thread over it 0.03  ngspice over it 1.0
+  ngspice OpenMP 1      9711.0 ms (8694.8 to 9962.1)  1 thread over it 0.03  ngspice over it 0.9
+  ngspice OpenMP 2      8001.3 ms (7811.7 to 8394.7)  1 thread over it 0.03  ngspice over it 1.1
+  before, 1 thread       277.3 ms (276.7 to 278.9)  1 thread over it 0.93  ngspice over it 32.3
+  1 thread               256.9 ms (255.4 to 259.8)  1 thread over it 1.00  ngspice over it 34.9
+  2 threads              174.1 ms (173.0 to 175.4)  1 thread over it 1.48  ngspice over it 51.5
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           2746.9 ms (2737.2 to 2828.0)  1 thread over it 0.17  ngspice over it 1.0
+  ngspice OpenMP 1      3137.7 ms (3088.1 to 3178.5)  1 thread over it 0.14  ngspice over it 0.9
+  ngspice OpenMP 2      1995.9 ms (1976.5 to 2066.3)  1 thread over it 0.23  ngspice over it 1.4
+  before, 1 thread       486.4 ms (483.6 to 490.6)  1 thread over it 0.93  ngspice over it 5.6
+  1 thread               454.5 ms (452.7 to 455.5)  1 thread over it 1.00  ngspice over it 6.0
+  2 threads              247.4 ms (246.0 to 247.9)  1 thread over it 1.84  ngspice over it 11.1
+ring_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           1981.8 ms (1978.9 to 2015.8)  1 thread over it 0.14  ngspice over it 1.0
+  ngspice OpenMP 1      2167.3 ms (2154.9 to 2209.6)  1 thread over it 0.12  ngspice over it 0.9
+  ngspice OpenMP 2      1359.0 ms (1332.9 to 1384.5)  1 thread over it 0.20  ngspice over it 1.5
+  before, 1 thread       292.7 ms (292.0 to 294.8)  1 thread over it 0.92  ngspice over it 6.8
+  1 thread               268.5 ms (267.7 to 270.3)  1 thread over it 1.00  ngspice over it 7.4
+  2 threads              141.3 ms (140.6 to 143.8)  1 thread over it 1.90  ngspice over it 14.0
+tran_chain_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4101.8 ms (4100.7 to 4138.7)  1 thread over it 0.05  ngspice over it 1.0
+  ngspice OpenMP 1      4502.8 ms (4448.4 to 4525.1)  1 thread over it 0.04  ngspice over it 0.9
+  ngspice OpenMP 2      2766.7 ms (2752.0 to 2772.2)  1 thread over it 0.07  ngspice over it 1.5
+  before, 1 thread       254.4 ms (254.0 to 255.1)  1 thread over it 0.73  ngspice over it 16.1
+  1 thread               186.7 ms (185.7 to 187.7)  1 thread over it 1.00  ngspice over it 22.0
+  2 threads              123.6 ms (122.6 to 126.1)  1 thread over it 1.51  ngspice over it 33.2
+tran_post_2k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           1086.0 ms (1085.6 to 1089.2)  1 thread over it 0.14  ngspice over it 1.0
+  ngspice OpenMP 1      1133.7 ms (1132.8 to 1136.4)  1 thread over it 0.13  ngspice over it 1.0
+  ngspice OpenMP 2       879.5 ms (866.3 to 887.6)  1 thread over it 0.17  ngspice over it 1.2
+  before, 1 thread       170.1 ms (169.8 to 170.8)  1 thread over it 0.87  ngspice over it 6.4
+  1 thread               148.2 ms (147.7 to 148.5)  1 thread over it 1.00  ngspice over it 7.3
+  2 threads              124.2 ms (123.9 to 124.9)  1 thread over it 1.19  ngspice over it 8.7
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4052.7 ms (4035.3 to 4084.7)  1 thread over it 0.12  ngspice over it 1.0
+  ngspice OpenMP 1      4253.5 ms (4191.2 to 4282.3)  1 thread over it 0.11  ngspice over it 1.0
+  ngspice OpenMP 2      3601.1 ms (3598.0 to 3666.3)  1 thread over it 0.13  ngspice over it 1.1
+  before, 1 thread       490.8 ms (490.0 to 495.8)  1 thread over it 0.97  ngspice over it 8.3
+  1 thread               475.1 ms (471.5 to 477.0)  1 thread over it 1.00  ngspice over it 8.5
+  2 threads              300.3 ms (299.4 to 301.8)  1 thread over it 1.58  ngspice over it 13.5
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3629.6 ms (3589.0 to 3664.0)  1 thread over it 0.12  ngspice over it 1.0
+  ngspice OpenMP 1      3853.1 ms (3832.1 to 3859.1)  1 thread over it 0.11  ngspice over it 0.9
+  ngspice OpenMP 2      3177.4 ms (3137.6 to 3224.5)  1 thread over it 0.14  ngspice over it 1.1
+  before, 1 thread       463.7 ms (462.0 to 464.0)  1 thread over it 0.94  ngspice over it 7.8
+  1 thread               437.2 ms (433.8 to 438.6)  1 thread over it 1.00  ngspice over it 8.3
+  2 threads              273.8 ms (273.2 to 276.6)  1 thread over it 1.60  ngspice over it 13.3
+the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give
+  case               cores   plain KLU   OpenMP KLU    a-timed    ratio
+  logic_1k               1         988         1069      149.9      6.6 (6.5 to 6.6)
+  logic_1k               2         988          697      119.4      5.8 (5.6 to 5.9)
+  logic_10k              1        8964         9711      256.9     34.9 (32.9 to 36.7)
+  logic_10k              2        8964         8001      174.1     46.0 (44.5 to 48.5)
+  sram_10k               1        2747         3138      454.5      6.0 (6.0 to 6.2)
+  sram_10k               2        2747         1996      247.4      8.1 (8.0 to 8.4)
+  ring_10k               1        1982         2167      268.5      7.4 (7.3 to 7.5)
+  ring_10k               2        1982         1359      141.3      9.6 (9.3 to 9.8)
+  tran_chain_10k         1        4102         4503      186.7     22.0 (21.8 to 22.3)
+  tran_chain_10k         2        4102         2767      123.6     22.4 (21.8 to 22.6)
+  tran_post_2k           1        1086         1134      148.2      7.3 (7.3 to 7.4)
+  tran_post_2k           2        1086          880      124.2      7.1 (6.9 to 7.2)
+  digital_pll            1        4053         4253      475.1      8.5 (8.5 to 8.7)
+  digital_pll            2        4053         3601      300.3     12.0 (11.9 to 12.2)
+  caravel_clocking       1        3630         3853      437.2      8.3 (8.2 to 8.4)
+  caravel_clocking       2        3630         3177      273.8     11.6 (11.3 to 11.8)
+=== exit 0

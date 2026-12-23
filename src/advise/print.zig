@@ -188,6 +188,7 @@ fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) std.
         .pin => |pin| try writer.print("{t} cannot be pinned that way ({t})", .{ pin.field, pin.cause }),
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
         .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
+        .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }

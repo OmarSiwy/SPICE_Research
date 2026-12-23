@@ -182,10 +182,9 @@ pub const Contract = struct {
 /// times (docs/BENCH.md section 20).
 pub const wave_order_outputs_min = 64;
 
-/// Transistors from which replay is considered. At 100, 35 to 60% of them
-/// wake at an iteration, and a woken one costs what 1.25 plain evaluations
-/// do and a tested one a fifth of one, so nothing is left; at 1,000, 28 to 51%
-/// and 1.14 to 1.40 times faster (research/replay).
+/// Transistors from which replay is considered. Not a bound of speed: whole
+/// runs gain from 200 on, the fewest timed (1.07 to 2.3 times, research/replay).
+/// Under it ngspice's own point stays the default: accuracy was the worry there, not speed (DECISIONS RB5).
 pub const replay_instances_min = 500;
 
 // ---- private ----

@@ -59,7 +59,7 @@ stretches" is a cut by number in batch order, close to today's blocks of 256:
 Parts keep neighbours together, and neighbours wake together: on `logic_10k` one worker gets 1.76 of an equal share of the woken. One
 re-deal repairs that, but puts the foreign reads over 10% on three of the six; on `caravel_clocking_use` it does not help.
 
-**The premise is weaker than the proposal said.** Replay's one section deals its blocks in batch order, so one of two workers has the
+**The premise is weaker than the proposal said.** (Wrong on Intel: the test at the end. This was read off one EPYC.) Replay's one section deals its blocks in batch order, so one of two workers has the
 n-channel transistors and the other the p-channel ones. The loop deals every batch by itself. So the 50% above is replay's;
 the loop's shares are those of `../replay/README.md`: 2% on `logic_10k`, 0% on `ring_10k`, 8% on `sram_10k`. Both ran in one binary
 on two real cores (`../replay/logs/cores-559dcf3.txt`). Assembly, one worker over two:
@@ -76,3 +76,59 @@ More foreign reads did not slow the assembly. That is not proof that they are fr
 so fewer of the lines it reads are fresh from the other core, and the two effects are not told apart here. But on the layouts, too, rewriting
 a third as many partials bought 0.02 to 0.03. These are ratios from a shared runner, two cores under one L3; cores that share no L3 were not measured.
 What holds the layouts at 1.45 is not known.
+
+## The test that settles it: who wrote the cells
+
+**The line, committed before the first run** (the lead's, 23 December). The same assembly, main 5d17be3 with `groups`, on `digital_pll`
+and `caravel_clocking`, on two real cores, its cells rewritten before every assembly by the core that reads them (*same*), by the other
+one (*other*), or by nobody (*still*). Medians of the assembly's time:
+
+- the largest of the three over the smallest is at most 1.05 on both layouts: any partition for the data's sake is closed, for many
+  cores too, "unless cores share no L3", and that case goes into the 16-core run's list with this program;
+- else: *other* over *same* is the most that a partition could give the assembly, and that is said.
+
+`reads.zig` gives every worker a copy of its own of the cells and of what it writes, so that no line has two readers and *same* is what a
+perfect partition would have. Every cell is rewritten, which is the loop's case; replay rewrites fewer. Threads are pinned, one a core, and a
+round in which another thread took a share is thrown away. A job whose *same* spreads by more than 20% between turns is void.
+
+Beside it, without a line: *all same* and *all other*, where a core also reads what the assembly wrote, as the solver does; and, to name
+what holds the assembly if data does not: each worker's own time in its share (an uneven cut, or waiting), the time of every chunk
+on one worker (long rows), and each worker doing the whole assembly for itself at once (what the cores share: L3, memory, clock).
+Line A's number is measured in the same job, in whole runs (`../replay/cores.py`): one worker over two, at least 1.6 was asked.
+
+### Result: the line fails; whose core wrote the cells matters, and how much depends on the machine
+
+`reads.sh`, 1d4ecbe and 0f505ce, GitHub's runners (`logs/reads-*.txt`), two real cores. The assembly alone, microseconds:
+
+| Machine, case | one worker | still | same | other | largest over smallest | other over same | *all other* over *all same* |
+|---|---|---|---|---|---|---|---|
+| Xeon 6975P-C, `digital_pll` | 172 | 84 | 88 | 117 | **1.39** | 1.34 | 1.36 |
+| the same, second job | 167 | 83 | 84 | 108 | **1.31** | 1.29 | 1.29 |
+| Xeon 6975P-C, `caravel_clocking` | 197 | 100 | 104 | 132 | **1.32** | 1.27 | 1.29 |
+| the same, second job | 190 | 99 | 100 | 124 | **1.25** | 1.24 | 1.25 |
+| EPYC 9V74, `digital_pll` | 240 | 124 | 124 | 131 | **1.055** | 1.06 | 1.11 |
+| EPYC 9V74, `caravel_clocking` | 267 | | | | void: *same* spread by 57% | | |
+| EPYC 7763, `logic_10k` | 223 | 125 | 124 | 125 | 1.003 | 1.00 | 1.00 |
+| EPYC 7763, `sram_10k` | 150 | 85 | 85 | 85 | 1.006 | 1.00 | 1.01 |
+
+So a partition for the data's sake is **not closed**. The two Xeon cores share an L3 as the EPYC's do, so "unless cores share no L3" is
+the wrong border: it is the machine that decides. No layout ran on the 7763 and no generated circuit on the Xeon, so circuit
+and machine are not told apart there.
+
+**The most a partition could give.** With *same*, two workers do the layouts' assembly 1.89 to 1.99 times as fast as one on the Xeon.
+In whole runs there it takes 72 to 79 ms on two workers, 1.32 to 1.39x. At *same*'s ratio it would take some 21 to 23 ms less, of runs of
+531 to 567 ms: **4% of a run at most**, 5% with replay. On the EPYC under 1% on `digital_pll`. That is the assembly alone; what the held
+solve would gain was not tested. It has the same symptom, more of the run, and the same split by machine: 1.11 to 1.13x on the Xeon, 1.38 to 1.48x on the EPYC.
+
+**Line A** (one worker over two in whole runs, 1.6 asked), with `groups`, loop; replay:
+
+| Machine | `digital_pll` | `caravel_clocking` | |
+|---|---|---|---|
+| EPYC 9V74 | 1.83; 1.86 | 1.76; 1.78 | holds |
+| Xeon 8573C | 1.47; 1.52 | 1.46; 1.51 | fails |
+| Xeon 6975P-C, two jobs | 1.36, 1.39; 1.40, 1.42 | 1.32, 1.36; 1.39, 1.41 | fails |
+
+**What else holds the assembly.** Not long rows: the dearest chunk costs 1.1 to 1.8 times the mean a unit of work, and there are 25 to 28 of
+them. The split leaves the longer share 2 to 12% over the mean. Two whole assemblies at once cost each worker 7 to 10% on the
+Xeon and nothing on the EPYC: clock, L3 or memory, not told apart. The runs lie below even *other* on the Xeon (1.39 against 1.54), and the assembly takes
+a fifth longer there than here, on one worker too: other parts of an iteration push its data out of the near caches.

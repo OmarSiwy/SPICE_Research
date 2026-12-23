@@ -19,7 +19,7 @@
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `ProductionCard`,
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `sameCard`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
@@ -78,6 +78,12 @@ pub const card = batch.card;
 pub const prepare = batch.prepare;
 /// A prepared card that a given production model or kernel evaluates.
 pub const example = batch.example;
+/// A parameter of a production batch's card.
+pub const parameterOf = batch.parameterOf;
+/// A copy of a production batch's card with one parameter moved.
+pub const changeCard = batch.changeCard;
+/// Whether such a copy still holds the batch's values.
+pub const sameCard = batch.sameCard;
 /// Hands a prepared card back to its model's own evaluation.
 pub const withoutKernel = batch.withoutKernel;
 /// A batch of a production model being filled.
