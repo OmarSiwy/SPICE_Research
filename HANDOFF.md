@@ -29,7 +29,7 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Skipping (replay) by default from 500 transistors | He left it to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
 | Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask him first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
 | VerA | Changes go only to branch `claude/straight-line-kernels` of Scouren/VerA. `main` there is untouched, no pull request. Never publish a commit before VerA's whole `zig build test` ran (one step, the assembly probe `fill_f64`/`meet_plain`, failed before us) |
-| Modal (cloud) | **Closed until he adds credit.** Then ask for the amount, stay under it, start with run 1 of `PRIORITY.md` |
+| Modal (cloud) | **Only with the owner there** (23 Dec): few credits. Build and prune everything on the RTX 3070 here first; a paid run only verifies. Ask when it is ready, with cost, cap and what it decides (`PRIORITY.md`) |
 | Repository | Public by his choice; runner minutes are free. No credentials, none of his attachments |
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
@@ -48,7 +48,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 **Open with him**
 
 - Author names and venue for the paper.
-- Modal credit (about $0.50, at most $1.70, for the first card run; about $15 for the first three runs).
+- Nothing on Modal now: the one paid run left waits for the card path in the core (`PRIORITY.md`).
 - Defaults that stand until he says otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
 ## 3. The merge queue
@@ -66,7 +66,7 @@ write every one down in `docs/research`, better or worse, with the reason.
 | 7 | `thin` | The exact thin factor on several threads (SO9) | Rewritten at half the lines; 1.7 to 1.9x on two cores; 4 to 16 are being timed |
 | 3 | `held-prices` | Prices of a held or exact factor (HF9) | Being judged on this processor (512 KB of L2 a core) |
 | 4 | `trial` | How many workers a region is worth | A rule from the L3 groups (KR7) in place of 770 lines of trial (KR6): being judged |
-| 8 | `analyses-gaps` | Operating point's last rungs, large pole-zero, transient noise | Being cut down; `tnoise` must bar replay until compared with a refined run |
+| 8 | `analyses-gaps` | Operating point's last rungs, pole-zero past 200 unknowns, transient noise (SS13, TN1) | Merged: 475 lines shorter than it came; `tnoise` bars replay until compared with a refined run |
 | | `card-3070` | The first whole loop on a card, an RTX 3070 (`research/campaign/card/3070/`) | Merged: every step as on the CPU, 7.8e-7 V; 212 to 162 ms by five changes. The paid run needs its fixed `barrier.cu`: `run/card-first` still has the old one, which would fail its line for a wrong reason |
 | | `espice-solvers` | ESpice's solvers against ours on our matrices | Running |
 
@@ -85,14 +85,21 @@ Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, 
 
 ## 4. Where we stand in numbers
 
-**On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0,
+**On the Ryzen 9 3950X, both on the same cores, ngspice the fastest of its builds and solvers** (23 December, `main` 183905d0, before `setup`,
 `research/vs-ngspice/logs/zen2`, medians of 3; `digital_pll_use` ran once):
 
 | Circuit | Transient, 1 core | 4 cores | Whole run, 1 core | 4 cores |
 |---|---|---|---|---|
-| `logic_10k` | 38x | **71x** | 33x | **50x** |
+| `logic_10k` | 38x | **71x** | 33x | 50x |
+| `tran_chain_10k` (mostly idle) | 43x | 42x | 57x | 51x |
 | `digital_pll_use` (a layout as the chip uses it) | 15.7x | **33x** | 15.3x | 31x |
-| `digital_pll` | 11.7x | 19.7x | 10.9x | 16.2x |
+| `caravel_clocking` | 12.6x | 22x | 11.2x | 17x |
+| `digital_pll` | 11.7x | 20x | 10.9x | 16x |
+| `sram_10k` | 9.1x | 10.7x | 9.5x | 11.6x |
+| `logic_1k` | 6.5x | **4.3x** | 6.5x | 4.3x |
+
+Same bits at 1 and 4 workers in every case. The two weak rows say where to look: `sram_10k` keeps 41% of its transistors awake, so BSIM4's
+kernel is over half its time; `logic_1k` is a quarter exact factor and a quarter kernel, and gains less from four cores than ngspice does.
 
 **What the first machine with real cores showed.** Four cores of one L3 group are the best team for the solve, the assembly and step control: two workers in two
 groups solve slower than one alone. Evaluation gains beyond a group. Past 4 cores whole runs gain little or lose, so what is left for layouts is, in this order: the
@@ -149,7 +156,7 @@ Candidate A, piece by piece in the core, with its decision code in `docs/DECISIO
 
 1. The audit goes on (`research/audit/`: `ab.py` for pairs, `hw.py` for what each function does to the processor): the held solve on four cores, an awake transistor's bookkeeping (some 90 ns beside the 145 of its kernel), huge pages (0.96 to 0.98 in a first look). Then `third` (section 3), perhaps 1.6 times fewer steps.
 2. mx-whole's factor on the pool's team in the core.
-3. The GPU path in the core: today only research programs and the PTX and HSACO images. Run 1 of `PRIORITY.md` first, once there is credit.
+3. The GPU path in the core, built and pruned on the RTX 3070 (branch `card-core`); then the one paid run, with the owner there.
 4. 16 and 32 real cores, with credit.
 5. Known gaps: switch models do not build into the core (64-bit integer state, request 52); flicker in `pnoise`; VerA's OSDI noise slopes (request 54); `docs/REQUESTS.md` has the rest.
 6. The paper.

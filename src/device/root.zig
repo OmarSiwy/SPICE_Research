@@ -19,8 +19,8 @@
 //! - models (`models.zig`): `Kind`, `HandWritten`, `Device`, `handWrittenOf`,
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
-//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
+//! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
+//!   `productionCard`, `kindOf`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
@@ -82,6 +82,8 @@ pub const example = batch.example;
 pub const parameterOf = batch.parameterOf;
 /// A copy of a production batch's card with one parameter moved.
 pub const changeCard = batch.changeCard;
+/// A copy of a production batch's card under another `gmin`.
+pub const setGmin = batch.setGmin;
 /// Whether such a copy still holds the batch's values.
 pub const sameCard = batch.sameCard;
 /// Hands a prepared card back to its model's own evaluation.
@@ -92,6 +94,8 @@ pub const ProductionCard = batch.ProductionCard;
 pub const productionCard = batch.productionCard;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
+/// Whether a circuit has digital primitives.
+pub const holdsDigitalState = batch.holdsDigitalState;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;
 /// The unknowns a prepared card merges.

@@ -7,7 +7,7 @@
 //! device's limiting and ngspice's acceptance, nodesets held until it first
 //! passes and then released; a lane plain Newton does not settle within
 //! `itl1` climbs the ladder (gmin stepping, then source stepping) on its
-//! own. Each lane is solved on its own, so its bytes equal its run alone.
+//! own, and the last rungs alone (`late.zig`). Each lane is solved on its own, so its bytes equal its run alone.
 //! With the wave-order start (P4, registered item 7) Newton starts from
 //! the point its pass gives (`waves.zig`), under the same acceptance; a
 //! lane that start does not bring home within `itl4` climbs from zero.
@@ -57,6 +57,7 @@ const newton = solver.nonlinear.newton;
 const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
+const late = @import("late.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -199,7 +200,9 @@ pub fn Batch(comptime T: type) type {
             errdefer numeric.deinit(gpa);
             var state: newton.State = try .init(gpa, lane_count, context.accuracy.itl1);
             errdefer state.deinit(gpa);
-            var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, .of(context.accuracy));
+            var climbs: continuation.Options = .of(context.accuracy);
+            for (context.circuit.batches) |given| climbs.device_gmin = climbs.device_gmin or device.productionOf(device.kindOf(given)) != null;
+            var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, climbs);
             errdefer ladder.deinit(gpa);
             const system = context.system;
             var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, if (context.linear.split) |split| split.entry_of else null, system.voltage, system.source_rows);
@@ -336,7 +339,7 @@ pub fn Batch(comptime T: type) type {
         }
 
         /// Iterates until no lane runs: each lane converges, or fails on
-        /// every rung of the ladder; with the wave-order start, from the
+        /// every rung of the ladder, the last of them climbed alone; with the wave-order start, from the
         /// point P4's pass gives. Allocates only where a lane's sparse
         /// factor chooses its pivots afresh, and P4's tables. Errors:
         /// `OutOfMemory`, after which the batch is not to be iterated.
@@ -352,6 +355,7 @@ pub fn Batch(comptime T: type) type {
                 assert(iteration < iterations_max);
                 try batch.iterate(gpa, context);
             }
+            try late.climb(T, gpa, context, batch);
             assert(!batch.state.running());
         }
 
@@ -402,6 +406,7 @@ pub fn Batch(comptime T: type) type {
                 waves_left = false;
                 try batch.startWaves(gpa, context);
             }
+            try late.climb(T, gpa, context, batch);
         }
 
         /// Iterates every lane from the converged point of the single-lane
@@ -580,4 +585,5 @@ pub fn Batch(comptime T: type) type {
 
 test {
     _ = waves;
+    _ = late;
 }

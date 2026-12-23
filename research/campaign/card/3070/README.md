@@ -83,7 +83,7 @@ Nine of ten clusters are one row, but one thread alone with a 13 by 13 kept all 
 ## Run it
 
 ```sh
-export LD_LIBRARY_PATH=/run/opengl-driver/lib     # NixOS. Without it the oracle passes with no card, and CUDA says "driver version is insufficient"
+export LD_LIBRARY_PATH=/run/opengl-driver/lib     # NixOS, for the programs of nvcc: without it CUDA says "driver version is insufficient". The oracle finds the driver itself
 nix develop .#gpu -c bash -c 'NV=$(dirname $(dirname $(which nvcc))) bash research/campaign/card/first/first.sh image OUT'
 nix develop .#gpu -c python3 research/campaign/card/first/first_run.py --dry OUT report.txt
 OUT/barrier 40 4                                  # 4 groups a processor

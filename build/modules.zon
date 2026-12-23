@@ -132,6 +132,12 @@
         .{ .path = "ngspice_transient.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .path = "device_noise.zig" },
+        // The operating point's last rungs: the devices' own gmin, and Newton from where the circuit rests.
+        .{ .path = "late_rungs.zig" },
+        // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.
+        .{ .path = "pole_zero.zig" },
+        // The noise of a transient at an instant: kT/C from a quiet start, the spectrum's integral at rest, the covariance recursion where it moves.
+        .{ .path = "tran_noise.zig" },
         // Derivatives by the devices' parameters against the circuit solved with each moved, and the parameters that have none, refused.
         .{ .path = "device_sensitivity.zig" },
         // What an operating point and a sweep are off by, against ngspice's own distance from the solved answer.
@@ -152,8 +158,6 @@
         .{ .path = "periodic_truth.zig" },
         // The digital primitives in the transient: a ripple counter against an event-driven model, a gate.
         .{ .path = "digital.zig" },
-        // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.
-        .{ .path = "adjoint_noise.zig" },
         // The symbolic step's counts under both orderings on the bench's generators and a real block, against a dense elimination.
         .{ .path = "orderings.zig" },
         // The sparse factor under 100 random numberings of a mesh and an RC chain: the same cost, the same answer.
@@ -181,7 +185,6 @@
         // The quick calibration of this host for forecasts, whole reference runs and its text form.
         .{ .path = "slow/calibration.zig", .probe = .both },
         .{ .path = "slow/transient_counts.zig", .probe = .in },
-        .{ .path = "slow/adjoint_monte_carlo.zig" },
     },
 
     // The aborting runs of tests/asserts.zig.
