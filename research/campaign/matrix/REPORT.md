@@ -508,7 +508,7 @@ It has the renewal after 25 directions, one such factor for a doubling of the st
 3. **Patience before exact for good.** `settle` judges a length after 3 solves (`tried_enough`). A length that has just made its own factor has paid 25 directions and more in its first solve and earns them back over some six. Twelve solves there, three elsewhere. Worth nothing on eleven decks and 1.28 on one, where the wrong choice was kept for the run. The member's prices differ from my clock, so count it there first: which lengths turn exact with 3 and with 12.
 4. **The mean of the device-free factor, by length.** The member compares a tired factor with `Held.mean` of a factor within `same`; a length that leaned has none, so it cannot go back. I keep the mean by length, leaning included. Not priced alone.
 
-**And a warning.** On `digital_pll@30` this kind of factor leaves 2% of ngspice's own rms error more than today's form (below), cause unknown. The member renews by default, so it may do the same: 120 runs with `renew=25` and 120 with 0, `scatter.py` over them, before HF4 is relied on at long steps.
+**No warning after all.** An earlier state of this section said that such a factor leaves 2% more error on `digital_pll@30`. It does not; the way of judging did ("Why does `mx-whole` have 2% more error", at the end). The member may renew by default as it does. Its own long-step decks should be judged by pairs at moved tolerances, not by single runs.
 
 Making costs 4.3 million ticks on `digital_pll@10`, some 25 to 40 directions; two sorts of lists whose order the tree fixes were a fifth of it. A higher price than 25 was slower.
 
@@ -528,7 +528,7 @@ A guess to be tested, which explains the miss and does not undo it: today's form
 
 **The guess is wrong.** Today's form at a tenth of `share`: 0.03534 V. The exact factor: 0.03485, standard error 0.00027, so level with today's 0.03495 and not near 0.0360. By the reading fixed before, the 2% are the new form's own, on this deck, and their cause is not known. What was seen beside it, and acquits nothing: tolerances moved by 0.1% scatter the exact solver by 6.0% of ngspice's error there (sd 0.0021 V), three times the difference and more.
 
-### Final result, without the comparison of rows (`whole_matrix=1`, at 3bfabbef): three points of the line met, accuracy missed
+### Final result, without the comparison of rows (`whole_matrix=1`, at 3bfabbef): three points of the line met, accuracy missed (overturned at the end of this report)
 
 | ten long decks, sum of the loops | before, ms | now, ms | ratio | worst deck |
 |---|---|---|---|---|
@@ -602,4 +602,25 @@ So the solves are innocent: without replay both forms walk the exact solver's ow
 3. `digital_pll^100`, run once so far, the same, 240 pairs.
 
 All three must be met for the accuracy line to be. The 120 runs of `digital_pll^100` with `share` moved, promised above, are not made: that yardstick is void.
+
+### Judged again by pairs: met on all three
+
+New less today's, rms total error in % of ngspice's own, at the same moved tolerances; 0.5 allowed.
+
+| deck | pairs | difference | with two standard errors | the same steps and rejections |
+|---|---|---|---|---|
+| `digital_pll@30`, tolerances not used before | 300 | -0.03 ± 0.06 | 0.09 | 266 |
+| `digital_pll@100` | 240 | -0.10 ± 0.14 | 0.19 | 13 |
+| `digital_pll^100` | 240 | -0.04 ± 0.05 | 0.06 | 75 |
+| `digital_pll@30`, the tolerances that suggested the rule (does not count) | 600 | +0.03 ± 0.02 | 0.07 | 550 |
+
+Worst error: -0.11 to -0.01%. Against the exact solver on `digital_pll@30`, 300 tolerances: today's form -0.08 ± 0.12, the new one -0.05 ± 0.12.
+
+**So where did the 2% come from?** From replay and from how I sampled. Replay asks at each iterate which devices to wake; one that stands at its budget wakes or not by the last digits of the update, and the paths part. Which way they part is not better or worse for either solver, but moving `share` by 20% changes only last digits, so all runs stayed at one point of the tolerances, among few paths, and each form got its own handful. Moving the tolerances by 0.1% takes the runs over a hundred paths, the same ones for both forms.
+
+**What stands and what falls.** The miss was called by the rule fixed for it, and the rule was bad: by it today's form failed against itself with a better solve. The deck `digital_pll@100` "cannot judge" by single runs; by pairs it can.
+
+**Left as it is:** the stop is blind in some ten solves a run, of both forms, up to 560 tolerances, never on one that closes a step (at most 1.3e-3 there). Newton's next iteration mends it. The remedy tried did little; one that sums the residual over a net was not tried.
+
+**A caution for every idea judged on a deck whose grid moves:** one run says nothing under about 6% of ngspice's error on `digital_pll@30`, and many runs at one tolerance say little more. `long_steps.py` with `scale=`, then `paired.py`.
 
