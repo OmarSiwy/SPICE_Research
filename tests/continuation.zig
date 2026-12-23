@@ -96,7 +96,7 @@ const Topology = struct {
             .circuit = circuit,
             .layout = topology.layout,
             .system = &topology.system,
-            .linear = .{ .sparse_lu = .{ .symbolic = &topology.symbolic } },
+            .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &topology.symbolic } } },
             .accuracy = .{},
             .pool = pool,
             .width = .w1,

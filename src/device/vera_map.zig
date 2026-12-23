@@ -17,6 +17,11 @@
 //! card is prepared for its model; `prepare` then asks the model's kernels
 //! in order, and the first that admits the card fills its table behind the
 //! card's words, so the words alone say what evaluates them (`served`).
+//! BSIM-IMG and BSIM-CMG have never run here: they declare `setupInstance`,
+//! which the library's half refuses by name. Missing is a way out for the
+//! fatal status their evaluation writes into its instance, after which every
+//! row is zero: one evaluation when a card is finished, and a `CardError`
+//! that names it (docs/DECISIONS.md VK10).
 //! Cites: docs/DECISIONS.md M4, M8 and ML1 to ML4; docs/DEVICE_INTERFACE.md section 9.
 //!
 //! Contents:
