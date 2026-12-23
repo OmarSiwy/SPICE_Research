@@ -1,0 +1,75 @@
+run kr5a for few-workers 597b288b at 07:54:35 | in_progress 
+--- job data: success
+--- job 2: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+1b486eccde379d0c847a5da3d5f0e8fdf4b746640e9fc20e0dd37c69988b597e  /tmp/before/made/bin/vs-driver
+08f3d56557af22df84828726f26ba82810f0ecedc31eff27f77135ad8adce01b  /tmp/after/bin/vs-driver
+AMD EPYC 9V45 96-Core Processor, 2 real cores; load 1.41; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 49.4 | 42.9 | 48.8 | 49.0 | 1 | 1.007 (0.761 to 1.065) | 1.146 (1.112 to 1.229) | 0.871 | equal | holds |
+| `tran_post_2k` | 15 | 185.0 | 146.5 | 184.9 | 145.2 | 2 | 0.786 (0.774 to 0.806) | 0.999 (0.927 to 1.029) | 0.791 | equal | holds |
+| `ring_1k` | 15 | 42.7 | 39.5 | 42.8 | 42.8 | 1 | 1.003 (0.978 to 1.081) | 1.091 (1.071 to 1.131) | 0.924 | equal | holds |
+| `logic_1k` | 15 | 143.9 | 142.0 | 142.6 | 145.8 | 1 | 1.007 (0.993 to 1.044) | 1.025 (0.995 to 1.060) | 0.980 | equal | holds |
+| `sram_1k` | 15 | 36.7 | 36.2 | 36.6 | 36.7 | 1 | 1.002 (0.989 to 1.077) | 1.013 (0.701 to 1.107) | 0.988 | equal | holds |
+| `sampler_1k` | 15 | 61.2 | 59.0 | 61.6 | 61.5 | 1 | 0.994 (0.978 to 1.038) | 1.043 (0.920 to 1.080) | 0.963 | equal | holds |
+| `logic_1k_t50` | 15 | 129.3 | 127.0 | 129.7 | 129.5 | 1 | 0.999 (0.976 to 1.012) | 1.019 (0.790 to 1.039) | 0.987 | equal | holds |
+| `sampler_1k_t50` | 15 | 37.6 | 35.6 | 37.4 | 37.3 | 1 | 1.001 (0.974 to 1.021) | 1.044 (1.029 to 1.110) | 0.955 | equal | holds |
+| `logic_1k_rc` | 15 | 184.7 | 182.0 | 183.9 | 184.7 | 1 | 0.998 (0.895 to 1.147) | 1.013 (0.789 to 1.179) | 0.988 | equal | holds |
+| `mesh_600` | 15 | 81.6 | 67.6 | 81.2 | 80.9 | 1 | 0.998 (0.985 to 1.073) | 1.198 (1.170 to 1.278) | 0.822 | equal | holds |
+KR5: holds in every case
+=== exit 0
+--- job 3: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+3194f4c86a36ba25409d7030dedfc9b8918a00a18a19b459c1280ae44c6db23c  /tmp/before/made/bin/vs-driver
+0d2ae9cdb52729ee5b6365193ae59d6d4dd6a4f66000d83bf4fce7ec350aeace  /tmp/after/bin/vs-driver
+AMD EPYC 9V45 96-Core Processor, 2 real cores; load 1.46; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 45.8 | 40.5 | 46.0 | 45.9 | 1 | 1.002 (0.952 to 1.065) | 1.132 (0.611 to 1.721) | 0.879 | equal | holds |
+| `tran_post_2k` | 15 | 178.2 | 141.8 | 177.6 | 141.7 | 2 | 0.795 (0.762 to 1.011) | 1.001 (0.943 to 1.249) | 0.795 | equal | holds |
+| `ring_1k` | 15 | 40.1 | 37.5 | 40.4 | 40.0 | 1 | 0.993 (0.854 to 1.025) | 1.078 (1.048 to 1.118) | 0.919 | equal | holds |
+| `logic_1k` | 15 | 136.4 | 135.8 | 136.5 | 136.1 | 1 | 1.007 (0.910 to 1.086) | 1.012 (0.964 to 1.058) | 0.993 | equal | holds |
+| `sram_1k` | 15 | 35.4 | 35.3 | 35.3 | 35.1 | 1 | 0.995 (0.979 to 1.046) | 0.997 (0.547 to 1.055) | 0.999 | equal | holds |
+| `sampler_1k` | 15 | 57.5 | 55.7 | 57.0 | 58.4 | 1 | 1.001 (0.914 to 1.219) | 1.040 (0.640 to 1.235) | 0.961 | equal | holds |
+| `logic_1k_t50` | 15 | 117.7 | 118.1 | 116.7 | 117.8 | 1 | 0.999 (0.968 to 1.039) | 0.994 (0.972 to 1.047) | 0.991 | equal | holds |
+| `sampler_1k_t50` | 15 | 33.9 | 33.3 | 34.1 | 33.8 | 1 | 0.992 (0.813 to 1.019) | 1.018 (0.982 to 1.066) | 0.973 | equal | holds |
+| `logic_1k_rc` | 15 | 174.4 | 173.5 | 175.4 | 174.8 | 1 | 0.996 (0.957 to 1.075) | 1.007 (0.829 to 1.090) | 0.995 | equal | holds |
+| `mesh_600` | 15 | 77.6 | 64.5 | 77.0 | 76.7 | 1 | 0.999 (0.958 to 1.386) | 1.193 (0.838 to 1.708) | 0.834 | equal | holds |
+KR5: holds in every case
+=== exit 0
+--- job 4: in_progress
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+L2 cache:                                4 MiB (2 instances)
+L3 cache:                                480 MiB (1 instance)
+3fc565bdcfd7331f8e5dc31bffaf207a35e540d94a8d7e7fa4d16e56b91235fe  /tmp/before/made/bin/vs-driver
+e169350b944c591265322ceef0ad7113cbcc955641a75d637c470faaedde4d73  /tmp/after/bin/vs-driver
+Intel(R) Xeon(R) 6975P-C, 2 real cores; load 1.37; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 71.6 | 68.7 | 71.2 | 71.9 | 1 | 1.003 (0.959 to 1.045) | 1.046 (1.016 to 1.085) | 0.957 | equal | holds |
+| `tran_post_2k` | 15 | 266.0 | 202.4 | 266.6 | 202.0 | 2 | 0.758 (0.755 to 0.767) | 0.998 (0.990 to 1.010) | 0.761 | equal | holds |
+| `ring_1k` | 15 | 62.5 | 62.5 | 62.8 | 62.6 | 1 | 0.996 (0.972 to 1.046) | 1.003 (0.972 to 1.038) | 1.000 | equal | holds |
+| `logic_1k` | 15 | 195.5 | 209.8 | 195.5 | 195.1 | 1 | 0.998 (0.838 to 1.015) | 0.928 (0.914 to 0.958) | 1.074 | equal | holds |
+| `sram_1k` | 15 | 51.2 | 57.4 | 51.0 | 50.9 | 1 | 0.990 (0.979 to 1.021) | 0.889 (0.854 to 0.928) | 1.124 | equal | holds |
+| `sampler_1k` | 15 | 88.0 | 95.5 | 87.9 | 88.0 | 1 | 1.003 (0.993 to 1.014) | 0.925 (0.909 to 0.931) | 1.083 | equal | holds |
+| `logic_1k_t50` | 15 | 172.7 | 185.1 | 172.6 | 172.5 | 1 | 1.002 (0.982 to 1.141) | 0.937 (0.820 to 1.017) | 1.073 | equal | holds |
+| `sampler_1k_t50` | 15 | 51.6 | 56.1 | 51.7 | 52.0 | 1 | 1.003 (0.974 to 1.024) | 0.923 (0.894 to 0.942) | 1.080 | equal | holds |
+| `logic_1k_rc` | 15 | 237.2 | 253.0 | 236.7 | 237.1 | 1 | 1.001 (0.989 to 1.009) | 0.940 (0.918 to 0.950) | 1.066 | equal | holds |
+| `mesh_600` | 15 | 96.1 | 91.9 | 94.0 | 93.6 | 1 | 0.996 (0.985 to 1.007) | 1.018 (1.008 to 1.028) | 0.956 | equal | holds |
+KR5: holds in every case
+=== exit 0
