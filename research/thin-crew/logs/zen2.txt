@@ -1,0 +1,615 @@
+# One factor and one step, both versions in turns: [old] = 8cf1e542, [3] = ladder gone, [6] = before SO10 went, [7] = ea33268e
+# try 1: spice-env crew.sh 2 4 tran_chain_10k tran_post_2k ring_10k tran_chain_1k ring_1k
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.8 us, step 19.1, both 53.9; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 18.2 us, step 12.2, both 30.4; one over it 1.775; the longest way 8551; same bits
+   4 worker(s): factor 11.7 us, step 8.4, both 20.1; one over it 2.684; the longest way 5235; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.2 us, step 23.9, both 56.0; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.7 us, step 14.4, both 32.1; one over it 1.744; the longest way 8551; same bits
+   4 worker(s): factor 11.5 us, step 9.9, both 21.4; one over it 2.623; the longest way 5235; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 46.5 us, step 19.1, both 65.5; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 18.1 us, step 12.2, both 30.3; one over it 2.160; the longest way 8551; same bits
+   4 worker(s): factor 11.4 us, step 8.4, both 19.8; one over it 3.310; the longest way 5235; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.2 us, step 24.0, both 56.2; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.8 us, step 14.4, both 32.3; one over it 1.740; the longest way 8551; same bits
+   4 worker(s): factor 11.5 us, step 10.0, both 21.4; one over it 2.624; the longest way 5235; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.8 us, step 19.0, both 53.8; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 18.1 us, step 12.2, both 30.2; one over it 1.782; the longest way 8551; same bits
+   4 worker(s): factor 11.7 us, step 8.3, both 20.1; one over it 2.684; the longest way 5235; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.0 us, step 23.7, both 55.6; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.9 us, step 14.5, both 32.4; one over it 1.719; the longest way 8551; same bits
+   4 worker(s): factor 11.8 us, step 10.2, both 22.0; one over it 2.531; the longest way 5235; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 82.3 us, step 50.3, both 132.6; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 39.2 us, step 24.6, both 63.9; one over it 2.076; the longest way 18027; same bits
+   4 worker(s): factor 23.2 us, step 16.0, both 39.2; one over it 3.386; the longest way 10451; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 74.5 us, step 51.3, both 125.8; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 39.0 us, step 28.1, both 67.1; one over it 1.876; the longest way 18027; same bits
+   4 worker(s): factor 22.5 us, step 17.3, both 39.8; one over it 3.164; the longest way 10451; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 80.8 us, step 40.3, both 121.1; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.8 us, step 24.3, both 63.1; one over it 1.920; the longest way 18027; same bits
+   4 worker(s): factor 22.9 us, step 14.6, both 37.5; one over it 3.231; the longest way 10451; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 73.6 us, step 50.5, both 124.1; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.7 us, step 27.9, both 66.5; one over it 1.865; the longest way 18027; same bits
+   4 worker(s): factor 22.0 us, step 16.8, both 38.9; one over it 3.195; the longest way 10451; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 80.9 us, step 40.0, both 120.8; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.4 us, step 24.0, both 62.4; one over it 1.936; the longest way 18027; same bits
+   4 worker(s): factor 23.9 us, step 15.0, both 38.9; one over it 3.105; the longest way 10451; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 75.0 us, step 50.8, both 125.8; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.8 us, step 27.7, both 66.5; one over it 1.890; the longest way 18027; same bits
+   4 worker(s): factor 22.7 us, step 17.1, both 39.8; one over it 3.157; the longest way 10451; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.8 us, step 20.0, both 54.8; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 17.1 us, step 12.3, both 29.4; one over it 1.866; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 8.3, both 18.3; one over it 3.000; the longest way 4010; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.4 us, step 29.7, both 61.1; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 17.0 us, step 14.4, both 31.4; one over it 1.945; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 9.6, both 19.6; one over it 3.117; the longest way 4010; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.2 us, step 20.1, both 54.2; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 17.2 us, step 12.4, both 29.6; one over it 1.831; the longest way 7403; same bits
+   4 worker(s): factor 10.1 us, step 8.6, both 18.7; one over it 2.901; the longest way 4010; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.3 us, step 24.6, both 55.9; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.7 us, step 14.3, both 31.0; one over it 1.807; the longest way 7403; same bits
+   4 worker(s): factor 10.1 us, step 9.5, both 19.6; one over it 2.849; the longest way 4010; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.1 us, step 19.6, both 53.8; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.8 us, step 12.1, both 28.9; one over it 1.862; the longest way 7403; same bits
+   4 worker(s): factor 10.1 us, step 8.4, both 18.4; one over it 2.919; the longest way 4010; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.6 us, step 24.3, both 55.9; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.5 us, step 14.2, both 30.8; one over it 1.817; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 9.5, both 19.5; one over it 2.866; the longest way 4010; same bits
+[old]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.8 us, step 1.9, both 5.7; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.5 us, step 1.9, both 4.3; one over it 1.309; the longest way 1286; same bits
+   4 worker(s): factor 2.6 us, step 1.8, both 4.4; one over it 1.296; the longest way 1286; same bits
+[3]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.5 us, step 2.4, both 5.9; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.4 us, step 2.0, both 4.5; one over it 1.321; the longest way 1286; same bits
+   4 worker(s): factor 2.3 us, step 2.4, both 4.7; one over it 1.255; the longest way 1107; same bits
+[old]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.8 us, step 1.9, both 5.8; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.5 us, step 1.9, both 4.4; one over it 1.304; the longest way 1286; same bits
+   4 worker(s): factor 2.6 us, step 1.8, both 4.4; one over it 1.294; the longest way 1286; same bits
+[3]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.5 us, step 2.4, both 5.9; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.5 us, step 2.0, both 4.5; one over it 1.311; the longest way 1286; same bits
+   4 worker(s): factor 2.3 us, step 2.4, both 4.7; one over it 1.244; the longest way 1107; same bits
+[old]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.8 us, step 1.9, both 5.7; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.5 us, step 1.9, both 4.4; one over it 1.307; the longest way 1286; same bits
+   4 worker(s): factor 2.6 us, step 1.8, both 4.4; one over it 1.305; the longest way 1286; same bits
+[3]
+tran_chain_1k: 500 unknowns, 2244 operations
+   1 worker(s): factor 3.5 us, step 2.4, both 5.9; one over it 1.000; the longest way 2244; same bits
+   2 worker(s): factor 2.5 us, step 2.1, both 4.5; one over it 1.315; the longest way 1286; same bits
+   4 worker(s): factor 2.6 us, step 2.7, both 5.3; one over it 1.120; the longest way 1107; same bits
+[old]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.3 us, step 1.8, both 5.2; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.4 us, step 1.8, both 4.2; one over it 1.237; the longest way 1131; same bits
+   4 worker(s): factor 2.5 us, step 1.8, both 4.4; one over it 1.188; the longest way 1131; same bits
+[3]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.1 us, step 2.3, both 5.4; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.5 us, step 2.1, both 4.6; one over it 1.170; the longest way 1331; same bits
+   4 worker(s): factor 2.2 us, step 2.7, both 5.0; one over it 1.080; the longest way 1179; same bits
+[old]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.4 us, step 1.8, both 5.2; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.4 us, step 1.8, both 4.2; one over it 1.235; the longest way 1131; same bits
+   4 worker(s): factor 2.5 us, step 1.8, both 4.4; one over it 1.188; the longest way 1131; same bits
+[3]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.1 us, step 2.3, both 5.4; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.5 us, step 2.1, both 4.6; one over it 1.172; the longest way 1331; same bits
+   4 worker(s): factor 2.2 us, step 2.7, both 5.0; one over it 1.080; the longest way 1179; same bits
+[old]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.3 us, step 1.8, both 5.2; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.4 us, step 1.8, both 4.2; one over it 1.232; the longest way 1131; same bits
+   4 worker(s): factor 2.5 us, step 1.8, both 4.3; one over it 1.187; the longest way 1131; same bits
+[3]
+ring_1k: 486 unknowns, 1752 operations
+   1 worker(s): factor 3.0 us, step 2.3, both 5.3; one over it 1.000; the longest way 1752; same bits
+   2 worker(s): factor 2.4 us, step 2.1, both 4.5; one over it 1.175; the longest way 1331; same bits
+   4 worker(s): factor 2.2 us, step 2.6, both 4.8; one over it 1.092; the longest way 1179; same bits
+ALONE on 4-7 (others: 29% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/setup4/bin/vs-driver /home/claude/work/bin/thin3/bin/vs-driver cpus=${CPUS%-*} runs=9 repeats=3 tran_chain_1k ri
+tran_chain_1k          A     26.56 ms  B     26.74 ms  B/A 1.007 (0.971 to 1.045)  same bytes
+ring_1k                A     60.32 ms  B     59.83 ms  B/A 0.990 (0.980 to 1.009)  same bytes
+tran_chain_10k         A    232.82 ms  B    233.06 ms  B/A 0.999 (0.989 to 1.018)  same bytes
+ring_10k               A    335.46 ms  B    331.05 ms  B/A 0.987 (0.970 to 1.012)  same bytes
+tran_post_2k           A    155.34 ms  B    157.70 ms  B/A 1.017 (0.943 to 1.042)  same bytes
+geometric mean         B/A 1.000, 1 worker(s) on 4
+ALONE on 4-7 (others: 37% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/setup4/bin/vs-driver /home/claude/work/bin/thin3/bin/vs-driver cpus=$CPUS workers=4 runs=9 repeats=3 tran_chain_
+tran_chain_1k          A     17.62 ms  B     18.34 ms  B/A 1.042 (1.022 to 1.069)  same bytes
+ring_1k                A     36.42 ms  B     36.21 ms  B/A 0.990 (0.839 to 1.006)  same bytes
+tran_chain_10k         A    110.75 ms  B     93.30 ms  B/A 0.839 (0.793 to 0.925)  same bytes
+ring_10k               A    123.34 ms  B    112.26 ms  B/A 0.915 (0.866 to 0.949)  same bytes
+tran_post_2k           A    107.52 ms  B     68.56 ms  B/A 0.627 (0.612 to 0.672)  same bytes
+geometric mean         B/A 0.869, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 25% of a core)
+# try 1: spice-env bash -c f=${CPUS%-*}; python3 research/audit/ab.py /home/claude/work/bin/setup4/bin/vs-driver /home/claude/work/bin/thin3/bin/vs-driver cpus=$f-$((f+1)) workers=2 runs=9 r
+tran_chain_1k          A     18.89 ms  B     19.71 ms  B/A 1.040 (0.957 to 1.172)  same bytes
+ring_1k                A     38.78 ms  B     38.58 ms  B/A 0.995 (0.953 to 1.047)  same bytes
+tran_chain_10k         A    150.14 ms  B    140.77 ms  B/A 0.933 (0.896 to 0.952)  same bytes
+ring_10k               A    195.03 ms  B    186.03 ms  B/A 0.963 (0.925 to 0.990)  same bytes
+tran_post_2k           A    125.47 ms  B     98.66 ms  B/A 0.774 (0.728 to 0.826)  same bytes
+geometric mean         B/A 0.936, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 36% of a core)
+# try 1: all spice-env crew.sh 2 4 8 16 tran_chain_10k tran_post_2k ring_10k
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.0 us, step 18.7, both 52.7; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.9 us, step 11.9, both 29.7; one over it 1.771; the longest way 8551; same bits
+   4 worker(s): factor 12.5 us, step 8.9, both 21.4; one over it 2.461; the longest way 5235; same bits
+   8 worker(s): factor 21.1 us, step 23.0, both 44.1; one over it 1.194; the longest way 3639; same bits
+  16 worker(s): factor 28.8 us, step 37.2, both 66.0; one over it 0.798; the longest way 2243; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 29.4 us, step 21.8, both 51.2; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 16.2 us, step 13.0, both 29.2; one over it 1.756; the longest way 8551; same bits
+   4 worker(s): factor 12.3 us, step 10.3, both 22.6; one over it 2.262; the longest way 5235; same bits
+   8 worker(s): factor 22.7 us, step 23.1, both 45.8; one over it 1.117; the longest way 3639; same bits
+  16 worker(s): factor 33.2 us, step 41.8, both 75.0; one over it 0.682; the longest way 2986; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.4 us, step 17.5, both 49.9; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 19.7 us, step 13.0, both 32.7; one over it 1.525; the longest way 8551; same bits
+   4 worker(s): factor 12.5 us, step 9.0, both 21.5; one over it 2.319; the longest way 5235; same bits
+   8 worker(s): factor 20.8 us, step 22.3, both 43.1; one over it 1.158; the longest way 3639; same bits
+  16 worker(s): factor 25.2 us, step 40.3, both 65.5; one over it 0.762; the longest way 2243; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 29.3 us, step 21.9, both 51.2; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 16.5 us, step 13.3, both 29.8; one over it 1.718; the longest way 8551; same bits
+   4 worker(s): factor 12.3 us, step 10.4, both 22.7; one over it 2.257; the longest way 5235; same bits
+   8 worker(s): factor 18.6 us, step 21.4, both 39.9; one over it 1.282; the longest way 3639; same bits
+  16 worker(s): factor 31.4 us, step 35.8, both 67.1; one over it 0.762; the longest way 2986; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.1 us, step 17.6, both 49.7; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.1 us, step 11.4, both 28.5; one over it 1.743; the longest way 8551; same bits
+   4 worker(s): factor 13.0 us, step 8.8, both 21.9; one over it 2.272; the longest way 5235; same bits
+   8 worker(s): factor 20.4 us, step 21.2, both 41.6; one over it 1.194; the longest way 3639; same bits
+  16 worker(s): factor 27.6 us, step 37.9, both 65.5; one over it 0.758; the longest way 2243; same bits
+[3]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 30.2 us, step 21.9, both 52.2; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 16.6 us, step 13.2, both 29.8; one over it 1.753; the longest way 8551; same bits
+   4 worker(s): factor 12.5 us, step 10.3, both 22.8; one over it 2.287; the longest way 5235; same bits
+   8 worker(s): factor 19.3 us, step 22.6, both 41.9; one over it 1.245; the longest way 3639; same bits
+  16 worker(s): factor 31.2 us, step 38.7, both 69.8; one over it 0.747; the longest way 2986; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 73.6 us, step 36.4, both 110.0; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.9 us, step 23.7, both 62.5; one over it 1.759; the longest way 18027; same bits
+   4 worker(s): factor 25.3 us, step 15.6, both 40.9; one over it 2.690; the longest way 10451; same bits
+   8 worker(s): factor 34.3 us, step 36.1, both 70.5; one over it 1.561; the longest way 5464; same bits
+  16 worker(s): factor 41.7 us, step 48.0, both 89.7; one over it 1.227; the longest way 3382; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 67.8 us, step 46.6, both 114.4; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 43.2 us, step 30.7, both 73.9; one over it 1.549; the longest way 18027; same bits
+   4 worker(s): factor 24.5 us, step 18.5, both 43.0; one over it 2.663; the longest way 10451; same bits
+   8 worker(s): factor 30.7 us, step 23.9, both 54.7; one over it 2.093; the longest way 6641; same bits
+  16 worker(s): factor 46.5 us, step 49.5, both 96.0; one over it 1.191; the longest way 4949; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 72.6 us, step 36.9, both 109.4; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 43.2 us, step 25.9, both 69.1; one over it 1.583; the longest way 18027; same bits
+   4 worker(s): factor 25.2 us, step 15.7, both 40.9; one over it 2.674; the longest way 10451; same bits
+   8 worker(s): factor 31.4 us, step 30.2, both 61.6; one over it 1.776; the longest way 5464; same bits
+  16 worker(s): factor 46.7 us, step 57.3, both 104.0; one over it 1.052; the longest way 3382; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 68.2 us, step 47.3, both 115.5; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 36.6 us, step 26.7, both 63.2; one over it 1.826; the longest way 18027; same bits
+   4 worker(s): factor 24.2 us, step 18.4, both 42.6; one over it 2.710; the longest way 10451; same bits
+   8 worker(s): factor 39.6 us, step 32.9, both 72.4; one over it 1.594; the longest way 6641; same bits
+  16 worker(s): factor 43.4 us, step 43.7, both 87.1; one over it 1.325; the longest way 4949; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 74.0 us, step 36.7, both 110.7; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 42.6 us, step 25.7, both 68.3; one over it 1.620; the longest way 18027; same bits
+   4 worker(s): factor 35.1 us, step 24.4, both 59.5; one over it 1.860; the longest way 10451; same bits
+   8 worker(s): factor 31.0 us, step 34.0, both 65.0; one over it 1.702; the longest way 5464; same bits
+  16 worker(s): factor 44.5 us, step 57.5, both 102.0; one over it 1.085; the longest way 3382; same bits
+[3]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 66.8 us, step 46.5, both 113.3; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 41.9 us, step 30.5, both 72.4; one over it 1.564; the longest way 18027; same bits
+   4 worker(s): factor 24.4 us, step 18.8, both 43.3; one over it 2.618; the longest way 10451; same bits
+   8 worker(s): factor 38.0 us, step 32.9, both 70.9; one over it 1.597; the longest way 6641; same bits
+  16 worker(s): factor 52.3 us, step 52.1, both 104.5; one over it 1.084; the longest way 4949; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 32.7 us, step 18.4, both 51.1; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.2 us, step 13.9, both 33.1; one over it 1.541; the longest way 7403; same bits
+   4 worker(s): factor 10.7 us, step 8.5, both 19.2; one over it 2.658; the longest way 4010; same bits
+   8 worker(s): factor 17.8 us, step 26.4, both 44.2; one over it 1.155; the longest way 2065; same bits
+  16 worker(s): factor 27.5 us, step 46.1, both 73.6; one over it 0.694; the longest way 1306; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 28.6 us, step 22.9, both 51.5; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 18.3 us, step 15.1, both 33.4; one over it 1.541; the longest way 7403; same bits
+   4 worker(s): factor 10.4 us, step 10.0, both 20.4; one over it 2.526; the longest way 4010; same bits
+   8 worker(s): factor 15.4 us, step 21.2, both 36.6; one over it 1.409; the longest way 2641; same bits
+  16 worker(s): factor 26.5 us, step 35.8, both 62.4; one over it 0.826; the longest way 2117; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.2 us, step 18.5, both 49.7; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 15.9 us, step 11.7, both 27.7; one over it 1.797; the longest way 7403; same bits
+   4 worker(s): factor 10.6 us, step 8.8, both 19.4; one over it 2.565; the longest way 4010; same bits
+   8 worker(s): factor 17.9 us, step 26.2, both 44.0; one over it 1.129; the longest way 2065; same bits
+  16 worker(s): factor 24.7 us, step 38.1, both 62.9; one over it 0.791; the longest way 1306; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 28.4 us, step 22.7, both 51.1; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 15.5 us, step 13.2, both 28.7; one over it 1.781; the longest way 7403; same bits
+   4 worker(s): factor 10.3 us, step 10.1, both 20.4; one over it 2.504; the longest way 4010; same bits
+   8 worker(s): factor 15.8 us, step 20.1, both 36.0; one over it 1.420; the longest way 2641; same bits
+  16 worker(s): factor 29.3 us, step 37.9, both 67.2; one over it 0.760; the longest way 2117; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.7 us, step 18.4, both 50.1; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 18.9 us, step 13.8, both 32.7; one over it 1.530; the longest way 7403; same bits
+   4 worker(s): factor 10.7 us, step 8.8, both 19.5; one over it 2.568; the longest way 4010; same bits
+   8 worker(s): factor 16.5 us, step 22.8, both 39.3; one over it 1.274; the longest way 2065; same bits
+  16 worker(s): factor 27.0 us, step 39.3, both 66.3; one over it 0.755; the longest way 1306; same bits
+[3]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 28.9 us, step 22.8, both 51.7; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 15.7 us, step 13.2, both 28.9; one over it 1.786; the longest way 7403; same bits
+   4 worker(s): factor 10.5 us, step 10.0, both 20.5; one over it 2.523; the longest way 4010; same bits
+   8 worker(s): factor 15.9 us, step 20.9, both 36.8; one over it 1.404; the longest way 2641; same bits
+  16 worker(s): factor 27.0 us, step 33.6, both 60.7; one over it 0.852; the longest way 2117; same bits
+ALONE on 0-15 (others: 10% of a core)
+# try 1: spice-env crew.sh 2 4 tran_chain_10k tran_post_2k ring_10k
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.8 us, step 17.6, both 50.4; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 20.4 us, step 13.1, both 33.5; one over it 1.506; the longest way 8551; same bits
+   4 worker(s): factor 12.9 us, step 9.2, both 22.2; one over it 2.275; the longest way 5235; same bits
+[6]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 30.2 us, step 20.4, both 50.6; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 20.4 us, step 13.3, both 33.8; one over it 1.499; the longest way 8551; same bits
+   4 worker(s): factor 12.8 us, step 9.6, both 22.4; one over it 2.264; the longest way 5235; same bits
+  the held rows 1.49 us, summed one after another 3.43
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 33.8 us, step 18.3, both 52.1; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 21.2 us, step 13.9, both 35.0; one over it 1.487; the longest way 8551; same bits
+   4 worker(s): factor 13.5 us, step 9.7, both 23.2; one over it 2.245; the longest way 5235; same bits
+[6]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 31.5 us, step 21.6, both 53.1; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 21.2 us, step 13.8, both 35.0; one over it 1.516; the longest way 8551; same bits
+   4 worker(s): factor 13.3 us, step 10.0, both 23.3; one over it 2.278; the longest way 5235; same bits
+  the held rows 1.54 us, summed one after another 3.55
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 33.9 us, step 18.2, both 52.1; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 20.6 us, step 13.7, both 34.4; one over it 1.516; the longest way 8551; same bits
+   4 worker(s): factor 13.3 us, step 9.6, both 22.9; one over it 2.271; the longest way 5235; same bits
+[6]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 36.3 us, step 24.7, both 61.0; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 21.0 us, step 14.1, both 35.0; one over it 1.741; the longest way 8551; same bits
+   4 worker(s): factor 13.5 us, step 10.6, both 24.1; one over it 2.533; the longest way 5235; same bits
+  the held rows 1.55 us, summed one after another 3.57
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 78.6 us, step 39.1, both 117.7; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 45.2 us, step 27.1, both 72.3; one over it 1.628; the longest way 18027; same bits
+   4 worker(s): factor 26.6 us, step 16.7, both 43.3; one over it 2.719; the longest way 10451; same bits
+[6]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 73.6 us, step 45.6, both 119.2; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 44.4 us, step 27.4, both 71.9; one over it 1.659; the longest way 18027; same bits
+   4 worker(s): factor 25.9 us, step 17.0, both 43.0; one over it 2.775; the longest way 10451; same bits
+  the held rows 0.76 us, summed one after another 1.44
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 85.3 us, step 42.0, both 127.4; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 44.6 us, step 27.0, both 71.6; one over it 1.780; the longest way 18027; same bits
+   4 worker(s): factor 26.4 us, step 16.6, both 43.0; one over it 2.963; the longest way 10451; same bits
+[6]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 72.7 us, step 46.1, both 118.8; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 44.5 us, step 27.4, both 71.9; one over it 1.651; the longest way 18027; same bits
+   4 worker(s): factor 25.7 us, step 17.2, both 42.9; one over it 2.768; the longest way 10451; same bits
+  the held rows 0.78 us, summed one after another 1.47
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 80.5 us, step 40.8, both 121.3; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 45.0 us, step 27.5, both 72.5; one over it 1.673; the longest way 18027; same bits
+   4 worker(s): factor 26.9 us, step 16.8, both 43.7; one over it 2.775; the longest way 10451; same bits
+[6]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 75.2 us, step 48.1, both 123.3; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 45.3 us, step 27.7, both 73.0; one over it 1.689; the longest way 18027; same bits
+   4 worker(s): factor 26.1 us, step 17.5, both 43.5; one over it 2.831; the longest way 10451; same bits
+  the held rows 0.76 us, summed one after another 1.44
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 32.7 us, step 19.3, both 52.0; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.9 us, step 14.4, both 34.3; one over it 1.517; the longest way 7403; same bits
+   4 worker(s): factor 11.8 us, step 9.3, both 21.1; one over it 2.465; the longest way 4010; same bits
+[6]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 30.5 us, step 21.8, both 52.3; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.7 us, step 15.3, both 35.0; one over it 1.494; the longest way 7403; same bits
+   4 worker(s): factor 11.5 us, step 10.4, both 21.9; one over it 2.386; the longest way 4010; same bits
+  the held rows 1.66 us, summed one after another 3.70
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 33.0 us, step 19.4, both 52.4; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.7 us, step 14.2, both 33.8; one over it 1.548; the longest way 7403; same bits
+   4 worker(s): factor 11.6 us, step 9.3, both 20.9; one over it 2.509; the longest way 4010; same bits
+[6]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 33.8 us, step 24.4, both 58.2; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 20.1 us, step 14.8, both 34.9; one over it 1.670; the longest way 7403; same bits
+   4 worker(s): factor 11.5 us, step 10.0, both 21.4; one over it 2.721; the longest way 4010; same bits
+  the held rows 1.70 us, summed one after another 3.78
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 33.4 us, step 19.2, both 52.6; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.4 us, step 14.1, both 33.5; one over it 1.570; the longest way 7403; same bits
+   4 worker(s): factor 11.2 us, step 8.9, both 20.2; one over it 2.606; the longest way 4010; same bits
+[6]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 30.0 us, step 21.9, both 51.9; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 19.5 us, step 14.1, both 33.6; one over it 1.546; the longest way 7403; same bits
+   4 worker(s): factor 11.2 us, step 9.6, both 20.8; one over it 2.491; the longest way 4010; same bits
+  the held rows 1.70 us, summed one after another 3.78
+ALONE on 0-3 (others: 23% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/solver-main2/bin/vs-driver /home/claude/work/bin/thin6/bin/vs-driver cpus=$CPUS workers=4 runs=9 repeats=3 tran_
+tran_chain_1k          A     18.25 ms  B     18.62 ms  B/A 1.023 (0.874 to 1.128)  same bytes
+ring_1k                A     34.27 ms  B     34.38 ms  B/A 1.000 (0.971 to 1.049)  same bytes
+tran_chain_10k         A    106.81 ms  B     90.22 ms  B/A 0.843 (0.790 to 0.913)  same bytes
+ring_10k               A    116.76 ms  B    105.97 ms  B/A 0.912 (0.885 to 0.947)  same bytes
+tran_post_2k           A    105.69 ms  B     70.07 ms  B/A 0.662 (0.618 to 0.742)  same bytes
+sram_10k               A    241.99 ms  B    243.57 ms  B/A 1.001 (0.973 to 1.038)  same bytes
+logic_10k              A    158.22 ms  B    160.21 ms  B/A 1.000 (0.977 to 1.053)  same bytes
+geometric mean         B/A 0.911, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 8% of a core)
+# try 1: spice-env crew.sh 2 4 tran_chain_10k tran_post_2k ring_10k
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.5 us, step 18.5, both 53.0; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.6 us, step 12.0, both 29.5; one over it 1.797; the longest way 8551; same bits
+   4 worker(s): factor 11.3 us, step 8.1, both 19.5; one over it 2.720; the longest way 5235; same bits
+[7]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 32.4 us, step 22.4, both 54.8; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.7 us, step 14.4, both 32.1; one over it 1.708; the longest way 8551; same bits
+   4 worker(s): factor 11.4 us, step 10.6, both 22.0; one over it 2.487; the longest way 5235; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.6 us, step 18.6, both 53.2; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.6 us, step 12.0, both 29.6; one over it 1.796; the longest way 8551; same bits
+   4 worker(s): factor 11.3 us, step 8.2, both 19.4; one over it 2.739; the longest way 5235; same bits
+[7]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 31.7 us, step 22.3, both 54.1; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.8 us, step 14.5, both 32.3; one over it 1.673; the longest way 8551; same bits
+   4 worker(s): factor 11.3 us, step 10.7, both 22.0; one over it 2.454; the longest way 5235; same bits
+[old]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 34.2 us, step 18.6, both 52.8; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.9 us, step 12.0, both 29.9; one over it 1.764; the longest way 8551; same bits
+   4 worker(s): factor 11.4 us, step 8.2, both 19.6; one over it 2.693; the longest way 5235; same bits
+[7]
+tran_chain_10k: 5000 unknowns, 16022 operations
+   1 worker(s): factor 31.9 us, step 22.4, both 54.4; one over it 1.000; the longest way 16022; same bits
+   2 worker(s): factor 17.8 us, step 14.5, both 32.3; one over it 1.682; the longest way 8551; same bits
+   4 worker(s): factor 11.3 us, step 10.8, both 22.1; one over it 2.465; the longest way 5235; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 78.9 us, step 39.5, both 118.5; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 37.9 us, step 23.0, both 60.9; one over it 1.946; the longest way 18027; same bits
+   4 worker(s): factor 22.5 us, step 14.0, both 36.6; one over it 3.239; the longest way 10451; same bits
+[7]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 74.6 us, step 47.8, both 122.4; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.2 us, step 23.9, both 62.1; one over it 1.971; the longest way 18027; same bits
+   4 worker(s): factor 22.4 us, step 15.1, both 37.5; one over it 3.267; the longest way 10451; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 80.7 us, step 39.5, both 120.1; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 37.9 us, step 23.6, both 61.5; one over it 1.954; the longest way 18027; same bits
+   4 worker(s): factor 22.5 us, step 14.2, both 36.7; one over it 3.273; the longest way 10451; same bits
+[7]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 75.6 us, step 49.1, both 124.7; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.3 us, step 24.2, both 62.4; one over it 1.998; the longest way 18027; same bits
+   4 worker(s): factor 22.3 us, step 15.2, both 37.5; one over it 3.326; the longest way 10451; same bits
+[old]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 80.8 us, step 39.6, both 120.5; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.2 us, step 23.6, both 61.8; one over it 1.951; the longest way 18027; same bits
+   4 worker(s): factor 22.7 us, step 14.3, both 37.0; one over it 3.257; the longest way 10451; same bits
+[7]
+tran_post_2k: 10990 unknowns, 33663 operations
+   1 worker(s): factor 73.9 us, step 44.0, both 117.9; one over it 1.000; the longest way 33663; same bits
+   2 worker(s): factor 38.2 us, step 24.1, both 62.4; one over it 1.891; the longest way 18027; same bits
+   4 worker(s): factor 21.9 us, step 15.2, both 37.2; one over it 3.173; the longest way 10451; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.9 us, step 20.1, both 55.0; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.8 us, step 12.2, both 29.0; one over it 1.899; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 8.4, both 18.3; one over it 3.000; the longest way 4010; same bits
+[7]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.7 us, step 23.3, both 54.9; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.8 us, step 14.5, both 31.4; one over it 1.752; the longest way 7403; same bits
+   4 worker(s): factor 9.9 us, step 10.9, both 20.8; one over it 2.646; the longest way 4010; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.2 us, step 19.7, both 54.0; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.7 us, step 12.3, both 28.9; one over it 1.864; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 8.3, both 18.4; one over it 2.940; the longest way 4010; same bits
+[7]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.3 us, step 23.2, both 54.5; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 17.0 us, step 14.6, both 31.5; one over it 1.727; the longest way 7403; same bits
+   4 worker(s): factor 9.9 us, step 10.9, both 20.8; one over it 2.614; the longest way 4010; same bits
+[old]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 34.5 us, step 20.1, both 54.6; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 17.1 us, step 12.3, both 29.4; one over it 1.859; the longest way 7403; same bits
+   4 worker(s): factor 10.1 us, step 8.3, both 18.4; one over it 2.967; the longest way 4010; same bits
+[7]
+ring_10k: 5022 unknowns, 14310 operations
+   1 worker(s): factor 31.5 us, step 23.2, both 54.6; one over it 1.000; the longest way 14310; same bits
+   2 worker(s): factor 16.8 us, step 14.6, both 31.4; one over it 1.742; the longest way 7403; same bits
+   4 worker(s): factor 10.0 us, step 10.9, both 21.0; one over it 2.606; the longest way 4010; same bits
+ALONE on 4-7 (others: 1% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin7/bin/vs-driver cpus=$CPUS workers=4 runs=9 repeats=3 tran_
+tran_chain_1k          A     18.15 ms  B     19.03 ms  B/A 1.050 (1.016 to 1.077)  same bytes
+ring_1k                A     32.82 ms  B     32.98 ms  B/A 1.007 (1.000 to 1.035)  same bytes
+tran_chain_10k         A    112.04 ms  B     95.22 ms  B/A 0.850 (0.777 to 0.859)  same bytes
+ring_10k               A    127.54 ms  B    115.71 ms  B/A 0.899 (0.788 to 0.944)  same bytes
+tran_post_2k           A    113.42 ms  B     70.40 ms  B/A 0.632 (0.593 to 0.647)  same bytes
+sram_10k               A    257.32 ms  B    258.63 ms  B/A 1.009 (0.943 to 1.017)  same bytes
+logic_10k              A    159.78 ms  B    160.24 ms  B/A 1.000 (0.986 to 1.052)  same bytes
+geometric mean         B/A 0.909, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 17% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin7/bin/vs-driver cpus=${CPUS%-*} runs=9 repeats=3 tran_chain
+tran_chain_1k          A     26.10 ms  B     26.24 ms  B/A 1.003 (0.985 to 1.014)  same bytes
+ring_1k                A     58.83 ms  B     58.79 ms  B/A 0.998 (0.903 to 1.002)  same bytes
+tran_chain_10k         A    227.53 ms  B    226.26 ms  B/A 0.995 (0.982 to 1.022)  same bytes
+ring_10k               A    332.24 ms  B    334.29 ms  B/A 0.997 (0.908 to 1.074)  same bytes
+tran_post_2k           A    158.07 ms  B    156.23 ms  B/A 0.987 (0.980 to 1.008)  same bytes
+sram_10k               A    579.68 ms  B    582.51 ms  B/A 1.002 (0.916 to 1.083)  same bytes
+logic_10k              A    342.12 ms  B    342.99 ms  B/A 1.002 (0.970 to 1.049)  same bytes
+geometric mean         B/A 0.998, 1 worker(s) on 4
+ALONE on 4-7 (others: 28% of a core)
+# try 1: spice-env bash -c f=${CPUS%-*}; python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin7/bin/vs-driver cpus=$f-$((f+1)) workers=2 ru
+tran_chain_1k          A     20.40 ms  B     21.33 ms  B/A 1.047 (1.013 to 1.092)  same bytes
+ring_1k                A     43.08 ms  B     43.21 ms  B/A 1.003 (0.987 to 1.010)  same bytes
+tran_chain_10k         A    147.84 ms  B    139.57 ms  B/A 0.940 (0.829 to 0.951)  same bytes
+ring_10k               A    186.75 ms  B    181.09 ms  B/A 0.960 (0.879 to 1.052)  same bytes
+tran_post_2k           A    124.54 ms  B     97.50 ms  B/A 0.767 (0.754 to 0.862)  same bytes
+sram_10k               A    363.29 ms  B    367.69 ms  B/A 1.002 (0.980 to 1.053)  same bytes
+logic_10k              A    226.02 ms  B    234.38 ms  B/A 1.029 (0.982 to 1.215)  same bytes
+geometric mean         B/A 0.960, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 29% of a core)
+# try 1: all spice-env bash -c T='tran_chain_1k tran_chain_10k ring_10k tran_post_2k'; python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thi
+tran_chain_1k          A     25.09 ms  B     24.81 ms  B/A 1.008 (0.855 to 1.186)  same bytes
+tran_chain_10k         A    130.78 ms  B    119.39 ms  B/A 0.900 (0.860 to 1.095)  same bytes
+ring_10k               A    125.45 ms  B    120.15 ms  B/A 0.958 (0.852 to 1.066)  same bytes
+tran_post_2k           A    148.99 ms  B    120.26 ms  B/A 0.766 (0.732 to 1.008)  same bytes
+geometric mean         B/A 0.903, 8 worker(s) on 0-7
+tran_chain_1k          A     25.52 ms  B     27.50 ms  B/A 1.082 (0.822 to 1.168)  same bytes
+tran_chain_10k         A    146.21 ms  B    140.47 ms  B/A 0.937 (0.911 to 1.027)  same bytes
+ring_10k               A    132.00 ms  B    127.35 ms  B/A 0.967 (0.791 to 1.064)  same bytes
+tran_post_2k           A    144.67 ms  B    124.29 ms  B/A 0.845 (0.800 to 0.896)  same bytes
+geometric mean         B/A 0.954, 16 worker(s) on 0-15
+DISTURBED on 0-15 (others: 88% of a core): void
+# try 2: all spice-env bash -c T='tran_chain_1k tran_chain_10k ring_10k tran_post_2k'; python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thi
+tran_chain_1k          A     19.85 ms  B     20.31 ms  B/A 1.055 (0.774 to 1.151)  same bytes
+tran_chain_10k         A    130.17 ms  B    120.51 ms  B/A 0.924 (0.891 to 0.990)  same bytes
+ring_10k               A    126.63 ms  B    118.51 ms  B/A 0.978 (0.716 to 1.054)  same bytes
+tran_post_2k           A    143.24 ms  B    105.68 ms  B/A 0.774 (0.646 to 0.892)  same bytes
+geometric mean         B/A 0.927, 8 worker(s) on 0-7
+tran_chain_1k          A     23.62 ms  B     23.03 ms  B/A 0.975 (0.738 to 1.258)  same bytes
+tran_chain_10k         A    146.11 ms  B    137.00 ms  B/A 0.912 (0.898 to 0.987)  same bytes
+ring_10k               A    134.92 ms  B    132.25 ms  B/A 0.961 (0.877 to 1.078)  same bytes
+tran_post_2k           A    144.47 ms  B    126.91 ms  B/A 0.857 (0.804 to 0.915)  same bytes
+geometric mean         B/A 0.925, 16 worker(s) on 0-15
+ALONE on 0-15 (others: 23% of a core)
+# thin8 = lines of its own
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin8/bin/vs-driver cpus=$CPUS workers=4 runs=21 repeats=5 tran
+tran_chain_1k          A     17.51 ms  B     18.39 ms  B/A 1.050 (0.809 to 1.087)  same bytes
+ring_1k                A     33.49 ms  B     32.72 ms  B/A 0.995 (0.936 to 1.084)  same bytes
+geometric mean         B/A 1.022, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 26% of a core)
+# try 1: spice-env bash -c f=${CPUS%-*}; python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin8/bin/vs-driver cpus=$f-$((f+1)) workers=2 ru
+tran_chain_1k          A     19.27 ms  B     20.66 ms  B/A 0.989 (0.921 to 1.146)  same bytes
+ring_1k                A     37.79 ms  B     37.75 ms  B/A 1.000 (0.915 to 1.062)  same bytes
+geometric mean         B/A 0.994, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 15% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/thin8/bin/vs-driver cpus=$CPUS workers=4 runs=9 repeats=3 tran_
+tran_chain_10k         A    105.99 ms  B     95.76 ms  B/A 0.896 (0.864 to 0.941)  same bytes
+ring_10k               A    116.33 ms  B    105.78 ms  B/A 0.909 (0.880 to 0.927)  same bytes
+tran_post_2k           A    105.32 ms  B     69.65 ms  B/A 0.660 (0.630 to 0.682)  same bytes
+geometric mean         B/A 0.813, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 5% of a core)
+# regions, then the control and the repeats, then glibc told to keep its memory
+# try 1: spice-env python3 regions.py 4 tran_chain_1k 25 solver-main3-probe thin8-probe
+tran_chain_1k 4 workers, us, median of 25
+  schedule       calls      3        196        198   diff +3
+  symbolic       calls      3       1385       1393   diff +8
+  stamp_linear   calls    233        276        245   diff -31
+  evaluate       calls    618       5991       6047   diff +57
+  assemble       calls    824       4242       4239   diff -3
+  factor         calls    591       2771       2655   diff -116
+  solve          calls   1103       1858       1847   diff -11
+  converge       calls    591        231        235   diff +4
+  step_control   calls    693       5292       5271   diff -21
+  output         calls    235       1367       1407   diff +40
+  RUN            calls      1      24380      24153   diff -227
+ALONE on 0-3 (others: 1% of a core)
+# try 1: spice-env bash -c for r in 1 5; do echo repeats $r; python3 research/audit/ab.py /home/claude/work/bin/solver-main3/bin/vs-driver /home/claude/work/bin/solver-main3/bin/vs-driver wo
+repeats 1
+tran_chain_1k          A     21.41 ms  B     21.31 ms  B/A 1.001 (0.918 to 1.088)  same bytes
+geometric mean         B/A 1.001, 4 worker(s) on 0-3
+tran_chain_1k          A     21.71 ms  B     21.70 ms  B/A 0.992 (0.905 to 1.096)  same bytes
+geometric mean         B/A 0.992, 4 worker(s) on 0-3
+repeats 5
+tran_chain_1k          A     18.03 ms  B     18.06 ms  B/A 1.001 (0.980 to 1.013)  same bytes
+geometric mean         B/A 1.001, 4 worker(s) on 0-3
+tran_chain_1k          A     18.07 ms  B     18.80 ms  B/A 1.042 (0.943 to 1.095)  same bytes
+geometric mean         B/A 1.042, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 2% of a core)
+# try 1: spice-env bash -c export GLIBC_TUNABLES=glibc.malloc.trim_threshold=4000000000:glibc.malloc.mmap_threshold=4000000000; python3 research/audit/ab.py /home/claude/work/bin/solver-main
+tran_chain_1k          A     17.63 ms  B     17.54 ms  B/A 0.995 (0.984 to 1.022)  same bytes
+geometric mean         B/A 0.995, 4 worker(s) on 0-3
+ring_1k                A     31.31 ms  B     31.18 ms  B/A 0.998 (0.961 to 1.068)  same bytes
+tran_chain_10k         A    109.75 ms  B     89.29 ms  B/A 0.808 (0.789 to 0.855)  same bytes
+ring_10k               A    114.39 ms  B    105.38 ms  B/A 0.916 (0.895 to 0.957)  same bytes
+tran_post_2k           A    110.47 ms  B     70.05 ms  B/A 0.641 (0.610 to 0.668)  same bytes
+geometric mean         B/A 0.830, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 14% of a core)

@@ -23,6 +23,7 @@
 //! - `pub const Tree = struct`: the parts, the nodes above them, and who owns which rows.
 //!     - `pub fn single(arena: Allocator, n: u32) Allocator.Error!Tree`
 //!     - `pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, read: Read, parts: u32, order: []u32) Allocator.Error!Tree`
+//!     - `pub fn bare(arena: Allocator, parts: u32) Allocator.Error!Tree`
 //!     - `pub fn above(tree: *const Tree, a: u32, b: u32) bool`
 //!     - `pub fn spansOf(tree: *const Tree, part: u32) []const Span`
 //! - `pub fn partsOf(n: u32) u32`: how many parts a matrix of `n` unknowns gets.
@@ -85,23 +86,9 @@ pub const Tree = struct {
     /// in `arena`, scratch in `gpa`. Asserts a power of two of parts.
     pub fn cut(arena: Allocator, gpa: Allocator, starts: []const u32, rows: []const u32, extra: []const f64, read: Read, parts: u32, order: []u32) Allocator.Error!Tree {
         const n = starts.len - 1;
-        assert(std.math.isPowerOfTwo(parts));
         assert(extra.len == n and order.len == n and read.starts.len == n + 1);
         assert(n < 1 << row_bits);
-        const nodes = try arena.alloc(Node, 2 * parts - 1);
-        for (nodes[0..parts], 0..) |*node, part| node.* = .{ .lo = @intCast(part), .hi = @intCast(part + 1) };
-        var below: u32 = 0;
-        var width = parts;
-        var at = parts;
-        while (width > 1) : (width /= 2) {
-            for (0..width / 2) |pair| {
-                const children: [2]u32 = .{ @intCast(below + 2 * pair), @intCast(below + 2 * pair + 1) };
-                nodes[at] = .{ .lo = nodes[children[0]].lo, .hi = nodes[children[1]].hi, .children = children };
-                for (children) |child| nodes[child].parent = at;
-                at += 1;
-            }
-            below += width;
-        }
+        const nodes = try nodesOver(arena, parts);
         var forest: Forest = try .init(gpa, starts, rows, extra);
         defer forest.deinit(gpa);
         const node_of_old = try gpa.alloc(u32, n);
@@ -140,6 +127,12 @@ pub const Tree = struct {
         return finish(arena, parts, nodes, node_of);
     }
 
+    /// The tree over `parts` parts without a row in it: who waits for whom.
+    /// Lives in `arena`. Asserts a power of two.
+    pub fn bare(arena: Allocator, parts: u32) Allocator.Error!Tree {
+        return finish(arena, parts, try nodesOver(arena, parts), &.{});
+    }
+
     /// Whether node `a` is `b` or lies over it.
     pub fn above(tree: *const Tree, a: u32, b: u32) bool {
         return tree.nodes[a].lo <= tree.nodes[b].lo and tree.nodes[a].hi >= tree.nodes[b].hi;
@@ -151,6 +144,25 @@ pub const Tree = struct {
     }
 
     // ---- private ----
+
+    fn nodesOver(arena: Allocator, parts: u32) Allocator.Error![]Node {
+        assert(std.math.isPowerOfTwo(parts));
+        const nodes = try arena.alloc(Node, 2 * parts - 1);
+        for (nodes[0..parts], 0..) |*node, part| node.* = .{ .lo = @intCast(part), .hi = @intCast(part + 1) };
+        var below: u32 = 0;
+        var width = parts;
+        var at = parts;
+        while (width > 1) : (width /= 2) {
+            for (0..width / 2) |pair| {
+                const children: [2]u32 = .{ @intCast(below + 2 * pair), @intCast(below + 2 * pair + 1) };
+                nodes[at] = .{ .lo = nodes[children[0]].lo, .hi = nodes[children[1]].hi, .children = children };
+                for (children) |child| nodes[child].parent = at;
+                at += 1;
+            }
+            below += width;
+        }
+        return nodes;
+    }
 
     fn finish(arena: Allocator, parts: u32, nodes: []const Node, node_of: []const u32) Allocator.Error!Tree {
         const starts = try arena.alloc(u32, parts + 1);
