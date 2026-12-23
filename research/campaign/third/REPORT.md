@@ -62,3 +62,11 @@ If none stands that stretches, the line's third part cannot be met and the idea 
 
 Machine: Ryzen 9 3950X. Candidate A chooses held or exact by its own clock, so near the break-even (`logic_1k`) its bits differ from run to run, on `main` too;
 on `ring_1k`, `sram_1k`, `mesh_600` and `digital_pll` this branch with the option off has main's bits.
+
+## A baseline that may move (23 December, before the judged run)
+
+The `rivals` helper found that ngspice from version 46 on takes two equal steps before a source's corner, and measured, one run a circuit, 0.45 to 0.93 of 45.2's rms error on seven small circuits at
+the same number of steps (branch `rivals`, c5031da9). Neither candidate A nor our core has the rule. **The judged run does not change:** its line names A as it is, and A stays as it is.
+
+If the lead takes the rule into ngspice's grid, this must be read before the core's own line is written (SC12 asks for an error no greater than that of ngspice's own steps, which would then be the smaller one):
+both sides with the rule, by pairs, on the cases of this line. I expect the two gains to overlap, since the tuning found most of our error too where a ramp turns the first gate on; not measured.

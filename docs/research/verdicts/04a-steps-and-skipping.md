@@ -357,6 +357,7 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
   2. *Corners.* 38 to 45% of the steps of the short logic and layout decks double. At a doubled step the rule is stable to half the stiffness only, and many transistors fall back to the trapezoid.
   3. *Blocks.* A kept block of a transistor is formed for one weight a step (GA4). Here each transistor has its own weight on its conductances, and it moves with the step.
   4. *Oscillators.* The rule feeds a lossless oscillation, 1.0010 a period at 40 steps. The testbed has no inductor; the core must keep ngspice's steps where a circuit has one, and say so.
+- **Its baseline may move.** ngspice 46 takes two equal steps before a corner and has 0.45 to 0.93 of 45.2's rms error on seven small circuits (branch `rivals`, one run each). If our grid takes that too, this is read again with the rule on both sides before the core's line is written.
 - **What would close it.** Any part of the campaign's line, committed before its run: error by 60 pairs no greater than candidate A's on every case, period and swing of the oscillators, the loop at most 0.75 of A's on both use decks and 0.9 on the mean. Then the core's own, SC12.
 - **Best number.** 0.119 to 0.014 mV rms on `digital_pll_use` (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
 
