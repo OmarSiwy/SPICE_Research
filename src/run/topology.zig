@@ -141,7 +141,7 @@ pub const Topology = struct {
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries) });
+        var system = try technique.systemOf(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .replay = session.overrides.bypass == .budget });
         errdefer system.deinit();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = factoredOf(&system);

@@ -235,7 +235,9 @@ const Pass = struct {
         pass.gather(&task, at, .set);
         pass.kept.found[index] = task.linearize(at.from, at.end, worker);
         // Its partials were read a moment ago.
-        if (pass.reforms) blocks.formRange(pass.stage, task.blocked, at.from, at.end, pass.stage.expected_weights, task.width);
+        const weights = if (pass.reforms) pass.stage.expected_weights else pass.stage.block_weights;
+        if (pass.reforms) blocks.formRange(pass.stage, task.blocked, at.from, at.end, weights, task.width);
+        blocks.formRows(pass.stage, task.blocked, at.from, at.end, weights, task.width);
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {

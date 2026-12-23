@@ -9,6 +9,7 @@
 //! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
 //! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
+//! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
@@ -25,6 +26,7 @@ const Subset = core.pattern.Subset;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
 const Table = grouping.Table;
+const Circuit = core.circuit.Circuit;
 const Laying = grouping.Laying;
 const assembly = @import("assembly");
 const Contributions = @import("contributions.zig").Contributions;
@@ -143,6 +145,38 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slo
     const own = try counted(gpa, slot_count);
     defer gpa.free(own);
     return jacobianOf(memory, gpa, maps[0], maps[1], own);
+}
+
+/// The rows' terms where the transistors' row entries stand (`Blocked.rowCell`):
+/// those and the other devices' currents, then the other devices' charges,
+/// over the unknowns. The maps live in `memory`, scratch in `gpa`.
+pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap {
+    var made: [2]Entries = @splat(.empty);
+    defer for (&made) |*entries| entries.deinit(gpa);
+    // The lists were written batch by batch.
+    for ([2]Contributions{ f_list, q_list }, [2]device.abi.Plane{ .f, .q }, &made) |list, plane, *entries| {
+        var next: usize = 0;
+        for (layout.staged, layout.offsets, layout.blocked_of) |staged, offsets, place| {
+            const first = next;
+            for (staged.outputs, staged.place_counts) |output, places| {
+                if (output.plane == plane) next += @as(usize, offsets.instance_count) * places;
+            }
+            if (place != assembly.Layout.unblocked) continue;
+            for (list.rows[first..next], list.kinds[first..next], list.terms[first..next]) |row, kind, term| {
+                if (kind == .iteration and row != .none) try entries.append(gpa, .{ .slot = row.index(), .term = term });
+            }
+        }
+        assert(next == list.rows.len);
+    }
+    for (layout.blocked) |*blocked| for (blocked.shape.unknown, 0..) |unknown, row| {
+        if (!blocked.hasRow(row)) continue;
+        for (0..blocked.instance_count) |at| {
+            const instance: u32 = @intCast(at);
+            const into = circuit.batches[blocked.batch].unknownOf(unknown, instance);
+            if (into != .none) try made[0].append(gpa, .{ .slot = into.index(), .term = .{ .cell = @intCast(blocked.rowCell(row, instance)) } });
+        }
+    };
+    return .{ try mapOf(memory, gpa, circuit.unknown_count, made[0].items), try mapOf(memory, gpa, circuit.unknown_count, made[1].items) };
 }
 
 /// The table of a plane whose entry `e` stands for slot `from[e]` of a
