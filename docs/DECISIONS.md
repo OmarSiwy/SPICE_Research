@@ -2354,6 +2354,29 @@ hold, one misses, one is out of the line's reach.*
   nine; the tool makes one. On a host whose clock moves, take the least of
   several; on a steady one the question does not arise. No other host was tried.
 
+**KR5. Without a measured row a second worker is woken for work, not because it is there.** (The line below was committed before the code and its runs.)
+KR3 left a host nobody calibrated with the whole pool. On a runner with two
+real cores (Xeon 6975P-C, ff762ae, two jobs) that made six of nine circuits
+near 1,000 transistors 6 to 11% slower on two workers than on one, and all 18
+plans said "no measured row". The gain of the second worker, by the price of
+one evaluation pass on one core: 0.89 to 1.05 at 66 to 107 us (nine
+circuits), 1.32 at 204 (`tran_post_2k`), 1.26 at 450 (the layouts), 1.52 to
+1.73 at 1,080 to 1,110 (10,000 transistors).
+*The rule.* An operating point or a transient whose host has no row for
+threads wakes one worker for every 75 us of an iteration's evaluation, all its
+lanes together, at least one and at most the pool: a second from 150 us, half
+way between the last circuit that lost and the first that gained. A measured
+row and a pin decide as before, and so does the whole pool for the other
+analyses, which this says nothing of. The price is the machine file's, by
+counts; only how many wake depends on it, and no bit does.
+*The line.* On a runner with two real cores, back to back in turns, the cases
+of `fastest.py`'s table, at least 7 rounds (3 for the use decks):
+- no case slower on two workers than on one by more than 2% (median of the pairs);
+- no case of 10,000 transistors, and no layout, slower on two workers than
+  main is on two by more than 2%;
+- the same bytes on one worker and two, and as main's.
+A miss is written down, and the rule does not land on it.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
