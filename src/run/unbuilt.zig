@@ -17,7 +17,7 @@ const plan = @import("plan");
 /// context carries them and are refused in `runLanes` elsewhere; the
 /// `wave_order` start is planned only for those that carry it.
 pub fn unbuilt(placed: plan.Plan) ?plan.Field {
-    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov => {} }
+    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov, .held_factor => {} }
     switch (placed.what.integrator) { .none, .trapezoid_gear2, .step_machine => {} }
     switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
     switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }

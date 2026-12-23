@@ -332,7 +332,8 @@ pub fn Lane(comptime T: type) type {
 
             const factored = probe.begin(site.io);
             lane.singular = true;
-            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &weight }, context.accuracy, gpa, context.pool, context.width);
+            const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
+            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &weight, .iterate = point.x[0..n], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
             lane.singular = lane.numeric.singular()[0];
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             lane.iterates += 1;

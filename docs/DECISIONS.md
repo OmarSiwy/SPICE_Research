@@ -1602,9 +1602,9 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now ee73946 (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, now 161c9cb (VK10), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 19 commits over it with the core's requests (VK6,
+home, `OpenFAT` before), 23 commits over it with the core's requests (VK6,
 VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
@@ -1615,6 +1615,13 @@ downloads of the published commit, GitHub's archive of it and an archive of
 a fresh clone, which agree; the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
 script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
+Since 161c9cb no VerA hash is pinned before the fork's whole `zig build test`
+has run. One step of it fails, on 0bc0092 too: the assembly probe finds no
+256-bit instruction in `meet_plain` and `fill_f64`. VerA asks for Zig 0.18 and
+is built with 0.17.1 here, whose compiler leaves both loops scalar on any
+processor. The first is a loop of VerA itself. The second is what a generated
+device does to set a memory-backed array at each evaluation; the four models
+built here (`bsim4va`, `diode`, `mos1`, `psp103`) and the kernels have none.
 
 **M2. `-Dmodels` chooses the models; the default is `bsim4va`, `diode`, `mos1`, `psp103`.**
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
@@ -2219,7 +2226,18 @@ fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
 from a value passes every earlier branch. That call was missing from the list
 of what a card fixes. The netlist says which ports are connected and nothing
 changes it during a run; VerA's own check of constant expressions already
-counted it so. With it both keep none. The MOS levels 1 to 9 keep 24: real,
+counted it so. With it both keep none. Neither has ever run in this core: both declare
+`setupInstance`, the mapping refuses that by name, and nothing measured here
+speaks of them. So the generated devices were compared: over 2,000 accepted
+steps at random voltages of every node, both types, the fifth port connected
+and open, the charges differ by at most 2.4e-12 (IMG, 10 sites) and 1.0e-13
+(CMG, 28) of the point's largest, the old running sum's rounding. What the
+mapping lacks for them: a chunk makes each instance anew from its columns, so
+what `setupInstance` clears is clear; there is no way out for what an
+evaluation writes into the instance (`mutable_eval`), a fatal status of the
+model, after which every row is silently zero. `src/vera` would evaluate once
+when a card is finished, and `src/device/vera_map.zig` refuse the card by
+name; the device interface stays. Not built. The MOS levels 1 to 9 keep 24: real,
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.
@@ -2813,6 +2831,17 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+That build sorted every contribution twice over (by row, then by column),
+though seven of eight hit an entry another has hit and nobody reads the
+order. `core.pattern.locate` deals them to their columns once, marks which
+rows a column already holds and sorts only the new ones: the same pattern
+and the same slots in a third of the time, 1,000 to 100,000 transistors, in
+the circuit's own numbering and in a random one. The pattern was half of the
+symbolic step, which is over half of an operating point's run
+(`research/campaign/last/logs/parts.txt`). `build` stays for callers that
+want the staging order. Tried and refused: one counting pass by column and
+a small sort of each column's contributions, 0.75x, and 1.5x where 100,000
+transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
@@ -3273,6 +3302,12 @@ diagonal entry both ways; there is none on U's entries, because a chain's
 gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
+A rail that stays in the matrix (a supply behind a resistor, or one that
+AS1 may not take out) is every stage's neighbour. Its list of neighbours is
+amended when a stage goes, never written again: written again, ordering
+100,000 transistors on one supply took 1,206 ms against 14.8 for 10,000,
+now 6.8 against 0.56, the order the same number for number (one core,
+`research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under
@@ -4040,3 +4075,61 @@ bench's figures of the campaign did so, hence their better ratio);
 eliminating sources inside the ordering (a pivot of 1 on the branch row does
 the same arithmetic, but the long rows are still scattered into the factor);
 a matrix per analysis (two symbolic steps and two factors to save one pull).
+
+## The held factor (candidate A's linear part)
+
+**HF1. One factor steers many solves; the assembled matrix is what is solved.**
+A transient's exact factor every iteration was half of `logic_10k`'s run. The
+member `held_factor` (`linear/held/`) keeps a sparse factor of another matrix
+for a length of step and solves each Newton system by GCR on the assembled
+Jacobian: the product reads the plane where the assembly left it, reduced or
+whole. Vectors, matrix and factor lie in the factor's elimination order, so a
+sweep permutes nothing. The split of the system (AS1) moved above the union of
+members, so every member but N2 sees the remaining matrix alone.
+`factor` is called every iteration and the member decides what to make: the
+caller's loop stays one loop, the member always has the plane that `solve`
+needs, and a lane of a window owns its own factors as it owns its planes.
+*Alternative:* the matrix given to `solve`, and `factor` called only when the
+member asks. It saves an empty call and makes every caller know when a factor
+is stale.
+
+**HF2. The held matrix has no device's state in it, and is no device's matrix.**
+`technique/mna/passive.zig`: linear elements as they are; the devices'
+capacitances at the iterate it is asked at, a pair's mean; each conductance
+the mean of its output over its batch's instances, of a pair the smaller
+direction, so that a transconductance leaves nothing and a channel its output
+conductance. That is a matrix of branches, which has a thinned `L D L'`
+whatever is left out. Candidate A builds the same from BSIM4's terminals; this
+reads staged outputs, so any model has it. An unknown that is no node (a
+branch current, a device's internal unknown) has no branch, and a circuit
+that keeps one in its matrix has no held factor: refused by name when pinned.
+*O-BA:* it is never part of a system. Every round assembles every device's
+own cells; this is read ten times a run and only factored.
+*O-NV:* both factors are made in a working row of their own.
+
+**HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
+f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
+every host, no fused multiply-add. A solve whose update reaches past three
+tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
+solved by the exact factor, whose pivot test stands.
+
+**HF4. What a lane learns, it learns from its own counts.**
+Leaning within 2.1 of a length until 40 extra directions are spent; a factor
+of a solve's own matrix after 25; that one kept until a solve costs more than
+its mean, and dropped when the held factor has done as well at the length. A
+batch goes on while one lane iterates, so a lane that has ended is neither
+factored nor solved (`Values.running`): otherwise its next step would know how
+long its neighbours took. The campaign's rule that picks a whole factor ahead
+of the first sweep is not here: after one renewal the length has one anyway.
+
+**HF5. Held or exact is decided by counts and by prices that belong to no host.**
+Candidate A times both and may choose differently from run to run. Here the
+symbolic step makes one held factor at zero bias and 1 ps and counts it; six
+directions of it against an exact factor of the matrix, at constant prices
+(`plan/holding.zig`), choose the solver, and in the run a length whose
+directions come out dearer is exact from its third solve on. The same circuit
+gets the same solver and the same bits on every machine. A pin of the member
+holds whatever it costs; a pin of sparse LU never holds. A session with a
+transient that may be held does not keep its matrix whole for N2.
+*Alternative:* this host's prices from its machine file: better choices near
+the border, and answers that differ between hosts by the solver's class.
