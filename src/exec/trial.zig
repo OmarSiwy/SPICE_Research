@@ -303,7 +303,7 @@ pub const Trial = struct {
 
     /// After the round of the mixture against the better uniform way.
     fn compared(trial: *Trial) void {
-        const kept = trial.whole(.mixture) < better * trial.whole(trial.uniform);
+        const kept = trial.whole(.mixture) < better_mixed * trial.whole(trial.uniform);
         trial.settle(if (kept) .mixture else trial.uniform, kept);
     }
 
@@ -338,8 +338,10 @@ const way_count = std.enums.values(Way).len;
 const steps_untimed = 2;
 const rounds_most = 4;
 const steps_of_mixture = 4;
-/// A choice needs its time under this share of the other's.
-const better = 0.97;
+/// The team needs its time under this share of one worker's; a mixture, under
+/// that share of the better uniform way's.
+const better = 0.98;
+const better_mixed = 0.97;
 /// Two times this factor apart are clear, for a region of this share of its
 /// step or more; two ways whose work was further apart than `alike` are not,
 /// and that much more work than a choice was tried at asks for a new trial.
@@ -348,7 +350,7 @@ const weighty = 0.05;
 const alike = 1.25;
 /// How many steps the work is watched over, also the fewest from the first
 /// choice to the next trial.
-const steps_watched = 16;
+const steps_watched = 8;
 
 /// The time of a sample over its units of work, and those units.
 const Sample = struct {
@@ -461,7 +463,7 @@ test "each region keeps the way that took it less, and then no clock is read" {
         .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, factor, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = @splat(false), .kept = null, .step = 6 },
         // One region is close, but all point one way and the whole step is clear.
         .{ .costs = .{ .{ 1000, 600 }, .{ 500, 450 }, factor, .{ 800, 500 }, .{ 200, 100 } }, .chosen = @splat(true), .kept = null, .step = 6 },
-        // Within a fifth, so four rounds; within 3%, so one worker.
+        // Within a fifth, so four rounds; within 2%, so one worker.
         .{ .costs = .{ .{ 1000, 990 }, .{ 500, 495 }, factor, .{ 800, 790 }, .{ 200, 199 } }, .chosen = @splat(false), .kept = null, .step = 15 },
         .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, factor, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = .{ true, false, false, false, false }, .kept = true, .step = 10 },
         // Without a solve to try: a mixture that pays, and one whose factor reads the matrix
@@ -511,7 +513,7 @@ test "one worker, and a run that does not try, never read a clock" {
 
 test "more work brings a new trial to a region on one worker, each no sooner than twice the wait before" {
     // Oracle: KR6 point 6 by hand. Trials of two steps; the first choice falls at step 5, so the
-    // 16th step of it, 20, may start the next, chosen at 22; 32 steps of that end at 53, chosen at 55.
+    // 8th step of it, 12, may start the next, chosen at 14; the 16th of that is 29, chosen at 31.
     var told: Told = .{};
     var vtable = testing.io.vtable.*;
     vtable.now = Told.now;
@@ -524,15 +526,15 @@ test "more work brings a new trial to a region on one worker, each no sooner tha
     const Stretch = struct { steps: u32, costs: *const [region_count]Cost, work: u64, trials: u32, step: u32 };
     for ([_]Stretch{
         .{ .steps = 5, .costs = &dear, .work = 100, .trials = 1, .step = 5 },
-        .{ .steps = 16, .costs = &dear, .work = 300, .trials = 1, .step = 5 },
-        .{ .steps = 1, .costs = &dear, .work = 300, .trials = 2, .step = 22 },
-        .{ .steps = 32, .costs = &dear, .work = 900, .trials = 2, .step = 22 },
-        .{ .steps = 1, .costs = &dear, .work = 900, .trials = 3, .step = 55 },
+        .{ .steps = 8, .costs = &dear, .work = 300, .trials = 1, .step = 5 },
+        .{ .steps = 1, .costs = &dear, .work = 300, .trials = 2, .step = 14 },
+        .{ .steps = 16, .costs = &dear, .work = 900, .trials = 2, .step = 14 },
+        .{ .steps = 1, .costs = &dear, .work = 900, .trials = 3, .step = 31 },
         // Less work asks for nothing.
-        .{ .steps = 200, .costs = &dear, .work = 10, .trials = 3, .step = 55 },
-        // The next look, at a multiple of 16 steps from 55, finds more work and the team; then none is needed.
-        .{ .steps = 20, .costs = &cheap, .work = 9000, .trials = 4, .step = 264 },
-        .{ .steps = 300, .costs = &cheap, .work = 90000, .trials = 4, .step = 264 },
+        .{ .steps = 200, .costs = &dear, .work = 10, .trials = 3, .step = 31 },
+        // The next look, at the 208th step since, finds more work and the team; then none is needed.
+        .{ .steps = 10, .costs = &cheap, .work = 9000, .trials = 4, .step = 240 },
+        .{ .steps = 300, .costs = &cheap, .work = 90000, .trials = 4, .step = 240 },
     }) |stretch| {
         play(&trial, &told, stretch.steps, stretch.costs.*, stretch.work, 0);
         try testing.expectEqual(stretch.trials, trial.record.trials);

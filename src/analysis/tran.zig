@@ -454,6 +454,7 @@ fn Batch(comptime T: type) type {
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
             }
+            if (context.system.replayed != null) self.stage.expect(self.weights[0]);
             self.stampSources(context, self.clock.column(.at));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
@@ -489,8 +490,7 @@ fn Batch(comptime T: type) type {
 
         /// Newton on every running lane of the attempt, each limited to `itl4`.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
-            const count = self.lane_count;
-            const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * count];
+            const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
             for (self.state.verdicts, self.clock.column(.status), 0..) |*verdict, status, lane| {
                 verdict.* = .converged;
@@ -519,10 +519,15 @@ fn Batch(comptime T: type) type {
 
                 const solved = probe.begin(site.io);
                 for (self.dx, self.planes.residual) |*entry, residual| entry.* = -residual;
+<<<<<<< HEAD
                 const swept = self.numeric.totals().pairs;
                 try direct.solve(context.linear, &self.numeric, self.dx, gpa, self.trial.begin(.solve), context.width);
                 self.trial.end(.solve, self.numeric.totals().pairs - swept);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, count);
+=======
+                try direct.solve(context.linear, &self.numeric, self.dx, gpa, context.pool, context.width);
+                probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, self.lane_count);
+>>>>>>> main
 
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);

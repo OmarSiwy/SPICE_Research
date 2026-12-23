@@ -3,7 +3,7 @@
 
     regions.py <pairs> <workers>[,<workers>...] <old vs-driver> <new vs-driver> <region>[,<region>...] <description>... [<plan field>=<value>...]
 
-The descriptions are those `runs.py decks` writes; a pin such as bypass=budget goes to both builds. After each region stand the medians, the median of the pairs' ratios with
+A region may be a sum, assemble+evaluate. The descriptions are those `runs.py decks` writes; a pin such as bypass=budget goes to both builds. After each region stand the medians, the median of the pairs' ratios with
 its quartiles, and the ratio of the least; with several worker counts, what each build gains on them over the first.
 The order turns from pair to pair. A build whose answers, steps or iterations are not the other's to the last digit, at
 any worker count, is named. Under timed.sh at home; on a runner cores.sh, whose times are indicative.
@@ -52,7 +52,7 @@ def main():
                     row, digest = run(builds[which], description, workers, pins)
                     digests.add(digest)
                     for region in regions:
-                        took.setdefault((region, workers, which), []).append(row.get(region, 0.0))
+                        took.setdefault((region, workers, which), []).append(sum(row.get(part, 0.0) for part in region.split("+")))
         print(f"{os.path.basename(description)}: {'the same bytes' if len(digests) == 1 else 'OTHER ANSWERS'}", flush=True)
         for region in regions:
             for workers in counts:

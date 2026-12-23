@@ -2401,18 +2401,22 @@ solver keeps the pool untried, as does the start before the first step.
    twentieth of the step or more has its two times a fifth apart, or they all
    point one way and the whole step's are a fifth apart. So a circuit of
    10,000 transistors pays for one step on one worker.
-5. A region wakes the pool if that took less than 0.97 of one worker's time.
+5. A region wakes the pool if that took less than 0.98 of one worker's time.
    If the regions disagree, one more round of four steps puts their mixture
    against the better of the two uniform ways, by the whole step, and the
-   mixture stays only if it is faster by the same 3%. If they agree and the
-   whole step does not, the whole step is right.
+   mixture stays only if it is faster by 3%. If they agree and the
+   whole step does not, the whole step is right. (40ab7872 asked for 3% in
+   both: a pool that is 3.2% better and stays asleep, `mesh_600` on a Xeon
+   8573C, is beyond the line before the trial has cost anything, 1.040.)
 6. After that no clock is read. A new trial starts when some region has one
    worker and a sample of evaluation or of the held solve has over 1.25 times
    the work it was tried at, the quarter of point 4. Less work needs none: the
    steps that could be wrong are then the short ones; nor does a step that has
-   the pool for everything. The work is looked at every 16 steps, over
-   those 16; a new trial comes no sooner than 16 steps after the first choice,
-   32 after the second, 64 after the third and so on, whatever they chose.
+   the pool for everything. The work is looked at every 8 steps, over
+   those 8; a new trial comes no sooner than 8 steps after the first choice,
+   16 after the second, 32 after the third and so on, whatever they chose.
+   (Until 40ab7872 it was 16 and 32: `sampler_1k_t50` with replay has 125 steps,
+   and what it chose at rest cost it 1.038 on the 8573C.)
    (94e017ec asked for twice the work of a region that itself had one worker.
    With the tenth of point 2 in the work that is late: `logic_1k` with replay
    tried again at step 266 of 416 and took 1.11 and 1.17 times its best on two
@@ -4337,6 +4341,34 @@ they lie, neither copied nor sorted. The rest repays its sorting after 6 to 15
 iterations. So a session whose rows expect fewer than 40 (an operating point,
 a DC sweep) gets tables that only list the slots, which costs next to nothing
 and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
+
+**GA4. Under replay a transistor's own block is formed before the slots read it.**
+A partial of a transistor enters four slots, so a layout's matrix summed 56
+terms a transistor and its rows 10. Its 4 by 4 of `G + w C` has 16 entries and
+its currents and weighted charges 4: `assembly.Blocked` keeps those 20 numbers behind the
+staged cells, and a second pair of tables names them
+(`System.replayed`). Nothing is summed over transistors ahead of time: a block is one transistor's own, and every
+assembly reads each (O-BA).
+*Where a block is formed.* Not in the kernel: its partials would have to be
+stored all the same, for the line that carries the currents and for the charges. With
+replay most transistors are not evaluated, and their block stands while the
+weight `w` does. So a woken one's is written in the pass that keeps its
+partials, while they are in registers; when `w` has moved, which happens in
+one iteration of three, that same pass forms every one's, just after it read all partials to carry the
+currents (`Stage.expect` tells it the weight ahead); and `f + w q` is formed there every iteration.
+An assembly forms only what does not stand. All ways run one function, so the bytes do
+not depend on which it was. Forming all of them in each assembly cost `logic_10k` 1.4 times the
+assembly, `digital_pll` 1.16.
+*Where not.* Without replay every block would be formed every iteration, from
+partials that have left the near caches: `tran_chain_10k` ran 1.06 times as long, so the loop
+keeps the partials and its bytes. Nor where circuits repeat: eight
+neighbours' partials are one load there, and there is little to win (`ring_10k`
+1.05). `Tables.scattered` reads that off the table already built: more words than half the terms. The nine
+circuits counted lie at 0.07 to 0.24 or at 0.61 and more. A window's steps, which want charges apart, read partials.
+*Bits.* The sums run in another order, so last digits move, under replay alone, whose class
+is tolerance already. Any width, worker and lane count give the same bytes (`tests/replay.zig`).
+*Tried and dropped* (BENCH 37): a transistor's 20 numbers side by side instead of
+in columns, and forming a whole range where a quarter of it woke.
 
 ## The held factor (candidate A's linear part)
 
