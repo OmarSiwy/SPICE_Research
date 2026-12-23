@@ -47,7 +47,9 @@
 - **What would improve or reopen it.** The kill was on fronts of 320 by 128. In the same batch a front of 1,500 by 500 reached 14.0x (Intel) and 8.5x (EPYC) on 16 cores, and its report asks for a new line for large fronts; PLAN's closing sentence leaves that out. Extracted designs above 70k unknowns have fronts of 615 to 3,521, and nested dissection gives independent halves. So: OPEN for those, discarded for today's cases. Never run in our core.
 - **Evidence.** PLAN: 4.6 to 4.9x thin and 2.5x mesh on 16 real cores, under their kill lines. Best number: 4.9x thin; 14.0x (Intel) and 8.5x (EPYC) on one 1,500 by 500 front (prototype, 16 cores). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [r5 modal batch, What it means for the plan](../sources/r5/modal-batch/REPORT.md#what-it-means-for-the-plan). Code: PLAN "Not built".
 
-### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: OPEN
+### D-K6c Row-scaled second-chance pivots, fabricated pivots, re-pivot fill cap: DISCARDED
+
+**2026-12-22, campaign.** Six decks on ngspice 45.2, Sparse and KLU alike: a gate touched by nothing, a gate behind a capacitor, a node between two capacitors, two nodes joined only to each other, a node with one resistor, a channel to nowhere. The last two are ordinary (3 and 8 iterations). The first four are singular at an operating point; diagonal gmin, device gmin and source stepping all fail on `check node g`, and the **transient operating point** solves them, in 275 to 403 iterations. With it switched off (`optran 0 0 0 0 0 0`, tried on the node between capacitors) the run aborts. So ngspice neither scales rows nor invents a pivot. Follow its rule: [D-C3o](12c-newton-start-and-sweep-decisions.md#d-c3o-optran-taken). [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** ESpice's rescue rules for bad or void pivots.
 - **Reasoning.** ESpice scales rows for a second try when a pivot fails, and invents a pivot for an unknown nothing determines (a floating node). Both use numbers of its own, so they were left out. The core reports such a circuit as singular.

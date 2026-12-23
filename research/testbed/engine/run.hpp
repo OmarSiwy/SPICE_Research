@@ -202,6 +202,7 @@ struct Run {
 
 void ngspice_hooks(Run& run);                               // baseline.cpp
 void run_transient(Run& run, const Vec& start);             // transient.cpp
+void whole_circuit_loop(Run& run);                          // Newton on the whole circuit from run.history and run.clock on
 // ngspice's equations on the grid `run` has taken, every device evaluated, Newton to rounding: what `run` would have
 // published had it lost nothing on the way. False if that grid is not made of ngspice's own formulas, or Newton fails.
 bool converged_on_grid(const Run& run, const Vec& start, std::vector<Point>& points);  // converged.cpp

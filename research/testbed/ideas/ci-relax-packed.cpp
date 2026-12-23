@@ -9,11 +9,13 @@
 // hooks: transient
 // term: time_1
 // options: width=8, merge=8, rail=64, settle=0.01, still=0.001, enough=1: as in ci-relax. batch=8: blocks in flight.
-//          mixed=1: two cards may share a vector. threads=1. profile=0
+//          mixed=1: two cards may share a vector. linear=0; 1: a block whose devices all keep their models at the voltages
+//          just solved for is done: a second solve of the same linear equations moves nothing. Its line, before its first
+//          run: dead under 10% fewer block solves on logic_1k, or if a case leaves its class. Dead: 5.8% (1.3 to 5.0% on small ones) threads=1. profile=0
 // kill: the line of ci-relax-timed, 15x stock ngspice 45.2 with KLU on logic_10k, one core, same machine, same turn; this is
 //       the one tuned version that is timed beside it. Or over the accuracy limit on any case of quiet, busy, gain, attack
 // kill-if: max(accuracy("quiet"), accuracy("busy"), accuracy("gain"), accuracy("attack")) > 1
-// record: not timed yet. ci-relax-timed: 1.12 s against 11.99 (10.7x)
+// record: first turn 1.07 s in the best repeat, ci-relax-timed 1.08, ngspice 11.09; repeats 26% apart. Short of 15x
 //
 // Models whose gate carries a direct current are refused: the packing leaves its row out.
 #include "../engine/budget.hpp"
@@ -102,7 +104,7 @@ struct Packed {
     const Circuit& c;
     const int N, D, width, batch, team;
     const double settle, still, enough, rel, volt;
-    const bool profile, mixed;
+    const bool profile, mixed, linear;
     const ReplayBudget rule;
     int B = 0, levels = 0;
 
@@ -145,7 +147,7 @@ struct Packed {
         double moved[most_slots] = {};
         double least[most_slots][2];
         Counts ignored;
-        long solves = 0, tests = 0, whole = 0, evaluations = 0, eights = 0, mesh_factors = 0, mesh_solves = 0;
+        long solves = 0, tests = 0, whole = 0, idle = 0, evaluations = 0, eights = 0, mesh_factors = 0, mesh_solves = 0;
         double t_gather = 0, t_evaluate = 0, t_solve = 0, t_bound = 0;
     };
     std::vector<Worker> workers;
@@ -161,7 +163,7 @@ struct Packed {
 
     explicit Packed(Run& r) : run(r), c(r.circuit), N(r.circuit.nodes), D(r.circuit.devices.size()), width(r.option("width", 8)), batch(r.option("batch", 8)),
         team(r.option("threads", 1)), settle(r.option("settle", .01)), still(r.option("still", .001)), enough(r.option("enough", 1)),
-        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)), mixed(r.option("mixed", 1)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()) {
+        rel(r.tolerance.rel), volt(r.tolerance.volt), profile(r.option("profile", 0)), mixed(r.option("mixed", 1)), linear(r.option("linear", 0)), rule([&] { ReplayBudget b = ReplayBudget::of(r); b.length = r.end; return b; }()) {
         if (width > places - 3) refuse("ci-relax-packed: width is at most 9");
         const Flow flow = signal_flow(c, r.option("merge", 8), r.option("rail", 64));
         B = flow.blocks.size();
@@ -282,10 +284,17 @@ struct Packed {
         const double r = std::min(std::max(s.before_moved > 0 ? s.moved / s.before_moved : 1, .5), 1.);
         return s.moved == 0 ? 0 : r >= 1 ? 1e300 : s.moved * r / (1 - r);
     }
+    // The engine moves ngspice's corner table on only at accepted points, and knows them by an empty run.window. The lanes
+    // here are not kept there, so one stands in for them: without it a look ahead hides the corner a step really starts from.
+    Step ask(Clock& clock) {
+        if (lanes == 0) run.window.clear();
+        else if (run.window.empty()) run.window.emplace_back();
+        return run.hooks.propose(run, clock);
+    }
     void set_time(int k, const Clock& at) {
         Step_& s = steps[slot(k)];
         s.before = at;
-        s.step = run.hooks.propose(run, s.before);
+        s.step = ask(s.before);
         s.h = s.step.h;
         s.time = s.before.time + s.h;
         const bool second = s.step.order == 2;
@@ -355,7 +364,7 @@ struct Packed {
     bool stands(int k, Clock clock) {
         if (over(clock.time)) return false;
         const Step_& next = steps[slot(k)];
-        const Step step = run.hooks.propose(run, clock);
+        const Step step = ask(clock);
         return std::fabs(step.h - next.h) <= 1e-6 * step.h && step.order == next.step.order && std::fabs(clock.time - next.before.time) <= 1e-6 * step.h;
     }
     void retire(int count) {
@@ -391,7 +400,7 @@ struct Packed {
             done++;
             if (done < lanes) {
                 if (!stands(done, clock)) { retire(done); move(0, run.clock); return; }
-                run.hooks.propose(run, clock);
+                ask(clock);
                 steps[slot(done)].before = clock;
             }
         }
@@ -434,6 +443,15 @@ struct Packed {
             if (!parts[e].gate_only) { __builtin_prefetch(m + 64); __builtin_prefetch(m + 128); }
             __builtin_prefetch((const char*)&curve[parts[e].device] + 192);
         }
+    }
+
+    bool all_replay(int b, int s) {
+        for (int e = part_start[b]; e < part_start[b + 1]; e++) {
+            const Part& part = parts[e];
+            const double p[4] = {V[part.node[0]].x[s], V[part.node[1]].x[s], V[part.node[2]].x[s], V[part.node[3]].x[s]};
+            if (!rule.replays(curve[part.device].c, p, model(part.device, s).at)) return false;
+        }
+        return true;
     }
 
     void gather(Worker& w, const Item& item) {
@@ -609,16 +627,20 @@ struct Packed {
             y = big->y.data();
         } else solve_small(n, G, C, alpha, y);
         double worst = 0;
+        bool clamped = false;
         for (int j = 0; j < n; j++) {
             double& x = V[first + j].x[s];
             if (!(std::fabs(y[j]) < 1e3)) refuse("a block left the numbers");
             worst = std::max(worst, std::fabs(y[j]) / tolerance(x + y[j], x));
+            clamped = clamped || std::fabs(y[j]) > .3;
             y[j] = std::min(std::max(y[j], -.3), .3);
             x += y[j];
         }
         w.solves++;
         item.iteration++;
-        const bool good = worst <= enough && (item.exact || worst <= .05 * enough || (item.iteration > 1 && worst <= .5 * item.last));
+        bool good = worst <= enough && (item.exact || worst <= .05 * enough || (item.iteration > 1 && worst <= .5 * item.last));
+        // Every device keeps its model at the new voltages: the equations just solved exactly are the next ones too.
+        if (!good && linear && item.exact && !clamped && (!big || !big->mesh) && all_replay(b, s)) { good = true; w.idle++; }
         item.renew = !item.exact && item.iteration > 1 && worst > .5 * item.last;
         item.last = worst;
         if (!good && item.iteration < 60) return false;
@@ -838,6 +860,7 @@ struct Packed {
         if (steps[slot(0)].sweeps > 600) refuse("a step does not settle in 600 sweeps, at " + std::to_string(steps[slot(0)].time * 1e12) + " ps");
         advance();
         fill();
+        if (lanes == 0) run.window.clear();
         if (lanes == 0) stop.store(true, std::memory_order_relaxed);
         if (profile) t_step += now_us() - began;
     }
@@ -857,7 +880,7 @@ struct Packed {
             notes["gather_ms"] += w.t_gather / 1e3; notes["evaluate_ms"] += w.t_evaluate / 1e3; notes["solve_ms"] += w.t_solve / 1e3; notes["bound_ms"] += w.t_bound / 1e3;
         }
         notes["step_ms"] = t_step / 1e3;
-        for (const Worker& w : workers) { notes["replay_tests"] += w.tests; notes["whole_replays"] += w.whole; }
+        for (const Worker& w : workers) { notes["replay_tests"] += w.tests; notes["whole_replays"] += w.whole; notes["idle_solves_skipped"] += w.idle; }
         notes["block_iterations"] = solves;
         notes["fill"] = run.count.evaluations / std::max(1., 8. * eights);
         notes["sweeps"] = sweeps;

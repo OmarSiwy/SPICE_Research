@@ -25,7 +25,6 @@ cF09	changes no cost	changes no cost
 cF09-SIM	closed, argued: its verdict	not judged
 cF10	changes no cost	changes no cost
 cF11	measured, toy: first order at a switch, 33 to 130 steps a cycle at 1 mV against 2 to 3	counted: every step depends on the last, and there are 10 to 60 times more of them
-cF12-LIM	closed, argued: its verdict	not judged
 cF12-sym	changes no cost	changes no cost
 cF12-TLM	changes no cost	changes no cost
 core-K6	closed, argued: its verdict	not judged
@@ -48,17 +47,16 @@ D-K23c	closed, argued: its verdict	not judged
 D-K2t	closed, argued: its verdict	not judged
 D-K6a	closed, measured: its verdict	not judged
 D-K6b	closed, measured: its verdict	not judged
-D-K6c	closed, argued: its verdict	not judged
+D-K6c	closed, measured: ngspice's rule for a void node is its transient operating point, not an invented pivot	closed, by the same rule: such a lane fails its factor and goes to the host's ladder; a pivot invented on the card would give another answer than ngspice
 D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same dependent rounds either way
 D-M5	changes no cost	changes no cost
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
 D-P2f	closed, argued: its verdict	not judged
-D-P6c	closed, argued: its verdict	not judged
 D-RM2	closed, timed: 0.50 to 0.64 ns a value moved, against 0.7 to 0.9 where in place would win on logic and rings	closed, priced: whole blocks in place are a masked launch, see ES-FBYP
 D-RM4	closed, measured: 0.06 to 4.7% skipped (P1); 12% off a chain, 8 to 11% more on sweeps (P2)	closed, priced: a sort is at least four dependent launches (8 us) to save at most 1.5 us of a launch of 10,000 devices
 D-S2	changes no cost	changes no cost
-D-SC4	closed, argued: its verdict	not judged
+D-SC4	closed, measured: following ngspice would save 0 iterations on 26 runs	closed, counted: the same rounds
 D-SO6	closed, measured: its verdict	not judged
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
@@ -246,7 +244,7 @@ r5s-D12	closed, measured: its verdict	not judged
 r5s-D2	closed, measured: its verdict	not judged
 r5s-D3	closed, measured: its verdict	not judged
 r5s-D4	closed, measured: its verdict	not judged
-r5s-D7	closed, argued: its verdict	not judged
+r5s-D7	closed, measured: worse than ngspice on 17 of 20 cases at its own tolerance, and on 15 and 13 at a half and a quarter of it	closed: one round a step instead of 2.3, but the error is the same on a card
 r5s-D8	closed, counted: as ES-colour	closed, priced: as ES-colour
 r5s-D9	changes no cost	changes no cost
 r5s-S6	changes no cost	changes no cost
@@ -292,3 +290,8 @@ mx-inverse	taken: 0.75 to 3.9 times the entries of the sweeps and no chain, coun
 mx-window	closed, counted and priced: 45 ms on `digital_pll` against a line of 40, with 29% more rounds	closed, counted: 1,486 rounds and applications on `digital_pll` against 1,000 for cg-couple by blocks at width 32
 cm-lanes-steps	closed, counted: 3.4 times the vectors in the relaxation; 2% to save in the core's window	closed: the resident loop evaluates every step of the window in one launch already
 cm-divide	closed, timed: x0.99 to 1.21, and shared divides fail the accuracy line	closed, priced: 47 divides fewer are about a tenth of 0.555 ns an instance, 1.5% of the loop on logic_10k; the accuracy line fails there too
+Y3b	closed, measured: 11 to 32% off after 10 cycles, 7 to 23% after 14	closed: a start read from the waveform costs nothing on either; its error is what kills it
+D-ST8	closed, measured: 1.04 to 1.14x more iterations than starting on the line	closed, counted: the same iterations are dependent rounds of a segment
+r5-run-R7	closed, counted: 3 to 16% of the blocks can be solved ahead on random logic of 1,000 and 10,000 transistors	closed, counted: the same cuts; a segment waits for its slowest block, so 90% of a level would still wait
+Y3c	closed, measured: 0.94 to 1.10x on a converter's envelope	closed, counted: the same iterations are the rounds; a guess costs nothing on either
+RQ-39	closed, measured: 3 of 6 wrong	closed, counted: in rounds too the drive decides, 3 to 426 for balance against 282 to 6,523 for shooting under a sine, and no balance at all under pulses

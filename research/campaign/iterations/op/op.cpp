@@ -14,6 +14,7 @@
 //   sweep=60                cA01-arc: the source `in` up and down over so many points, each started from the last
 //   arc=1 reach=0.02        cA01-arc itself: past a fold along the solution curve; ladder= only where that fails
 //   torn=1.2 giveup=0|10|3  D-ST4: start with a regulated rail at a guess; when to go back to zero
+//   hot-<n> rth=<K/W> supply= gate= stack=1 thermal=100     SH-limit: transistors that heat themselves, and ngspice's limiter
 //   deck=<file>             write the same circuit as an ngspice deck and stop
 //   print=1                 the node voltages too
 #include "osdi.h"
@@ -99,8 +100,9 @@ struct Circuit {
     }
 };
 
-static Library psp, bsim, diode_library;
-static Card nch, pch, junction, nres, pres;
+static Library psp, bsim, diode_library, heated;
+static Card nch, pch, junction, nres, pres, hot;
+static std::vector<char> thermal;                           // by node: a temperature rise, in kelvin
 
 static void mos(Circuit& c, bool n, double micrometres, const std::string& d, const std::string& g, const std::string& s, const std::string& b) {
     c.device(n ? nch : pch, {d, g, s, b}, {{"w", micrometres * 1e-6}, {"l", .1e-6}});
@@ -149,6 +151,15 @@ static Circuit build(const std::string& name) {
         mos(c, true, 100, "vin", "ref", "vdd", "0");
         c.r("vdd", "0", 50e3);
         for (int k = 0; k < n; k++) inverter(c, k ? at("o", k - 1) : "a", at("o", k));
+    } else if (kind == "hot") {                                 // transistors that heat themselves: each alone on its rails, or
+        c.v("vdd", number("supply", 1.2)); c.v("g", number("gate", 1.2));       // (stack=1) in series
+        for (int k = 0; k < n; k++) {
+            const bool stack = number("stack", 0);
+            const std::string t = at("t", k), d = k == 0 || !stack ? "vdd" : at("s", k - 1), low = k + 1 < n && stack ? at("s", k) : "0";
+            c.device(hot, {d, "g", low, "0", t}, {{"w", number("w", 10) * 1e-6}, {"l", .1e-6}});
+            thermal.resize(c.node(t) + 1, 0);
+            thermal[c.node(t)] = 1;
+        }
     } else if (kind == "feedback") {                            // inverters each biased by its own resistor, coupled by resistors
         c.v("vdd", supply); c.v("in", .5);
         for (int k = 0; k < n; k++) { c.r(k ? at("o", k - 1) : "in", at("a", k), 10e3); c.r(at("a", k), at("o", k), 100e3); inverter(c, at("a", k), at("o", k)); }
@@ -489,10 +500,15 @@ struct Simulation {
             if (k > most) return false;
             double move = 0;
             bool settled = true;
+            const auto is_hot = [&](int i) { return i < (int)thermal.size() && thermal[i]; };
+            if (const double most_kelvin = number("thermal", 0); most_kelvin > 0) for (int i = 1; i < n; i++) if (is_hot(i)) {     // SH-limit
+                const double d = next[i] - x[i];
+                if (std::fabs(d) > most_kelvin) { next[i] = x[i] + std::copysign(most_kelvin + std::log10(std::fabs(d) / most_kelvin), d); stopped = true; limited++; }
+            }
             for (int i = 1; i < n; i++) {
                 const bool flow = c.is_flow[i] || (c.internal[i] && floor == "flow");
                 const double d = std::fabs(next[i] - x[i]);
-                if (!flow && !c.is_flow[i]) move = std::max(move, d);
+                if (!flow && !c.is_flow[i] && !is_hot(i)) move = std::max(move, d);
                 if (d > 1e-3 * std::max(std::fabs(next[i]), std::fabs(x[i])) + (flow ? 1e-12 : 1e-6)) settled = false;
             }
             largest_move = std::max(largest_move, move);
@@ -502,7 +518,7 @@ struct Simulation {
                 const double share = bound / move;
                 for (int i = 1; i < n; i++) {
                     if (rule == "scale") next[i] = x[i] + share * (next[i] - x[i]);
-                    else if (!c.is_flow[i]) next[i] = x[i] + std::min(std::max(next[i] - x[i], -bound), bound);
+                    else if (!c.is_flow[i] && !is_hot(i)) next[i] = x[i] + std::min(std::max(next[i] - x[i], -bound), bound);
                 }
                 for (auto& [node, volts] : c.held) next[node] = volts * factor;     // a source is where it is
             }
@@ -605,6 +621,7 @@ int main(int argc, char** argv) {
     pch = {&psp, "pch", {{"type", -1}}};
     bsim.open(folder + "/bsim4va.osdi");
     for (Card* card : {&nres, &pres}) *card = {&bsim, card == &nres ? "nres" : "pres", {{"type", card == &nres ? 1. : -1.}, {"rgatemod", 1}, {"rbodymod", 1}, {"rdsmod", 1}, {"rgeomod", 1}, {"rshg", 5}, {"rsh", 5}}};
+    if (std::string(argv[1]).rfind("hot", 0) == 0) { heated.open(word("heated", "/home/claude/work/cc-c-iterations-data/thermal/psp103t.osdi")); hot = {&heated, "hot", {{"type", 1}, {"rtho", number("rth", 1e3)}}}; }
     junction = {&diode_library, "junction", {}};
     Simulation s;
     s.c = build(argv[1]);

@@ -95,6 +95,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### V21 Junction start values (`seed`, V21): TAKEN
 
+**2026-12-22, campaign.** The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six. [report](../../../research/campaign/iterations/REPORT.md).
+
 - **What it is.** The first iterate puts every junction where it conducts. SPICE's `MODEINITJCT`: a mask of seeded unknowns and a function giving their values.
 - **Reasoning.** Newton from all zeros meets devices with no conductance and gave up after 2 to 3 iterations where ngspice converges in 26 to 30.
 - **What it assumed.** Holds.
@@ -202,7 +204,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [ESpice 17, Gummel-Poon](../sources/espice/17-self-heating.md#gummel-poon-bjt).
 - **Best number.** none. **Where:** none.
 
-### SH-limit Limiter on the thermal node: OPEN
+### SH-limit Limiter on the thermal node: TAKEN
+
+**2026-12-22, campaign.** PSP103 with its thermal node, one transistor and stacks of three and ten, 1.2 and 2.5 V, thermal resistances from 100 to 50,000 K/W. With the clamp of 1 V on the voltages the limiter (a thermal step over 100 K shortened to 100 + log10(step / 100)) saves 37% of the iterations up to 300 K: most circuits take the same, and four stacks stay with plain Newton at 7 or 8 iterations where they went to gmin stepping and took 31 to 33. Without the clamp it is worse, 913 against 699, since the voltages are what goes wrong there. Past 300 K, which no real part survives, it saves more. Every answer is the same and none is lost either way, so it is a saving, not a rescue. A single transistor heated by 210 K needs no limiter: 5 iterations; a fold was not met. On a card the counts are a lane's rounds and the rule is one node's own update, like the clamp. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Compress temperature steps over 100 K an iteration, as ngspice does. `old ± (100 + log10(step/100))`. VerA has no such limiter and does not clamp ports. Fallback: compress the rise inside the model, as Mextram does.
 - **Reasoning.** The design leaves it out: the start is milliwatts and the thermal row is linear. Argued, not run.

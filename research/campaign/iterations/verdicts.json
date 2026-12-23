@@ -127,9 +127,9 @@
  "D-C3o": {
   "verdict": "TAKEN",
   "status": "planned",
-  "best": "none of 31 circuits needs it; 1,107 iterations against the ladder's 952 where plain Newton fails (counted)",
+  "best": "solves four decks with a node that nothing determines, on which every other rung fails (measured on ngspice)",
   "reopen": "The last rung, only when gmin and source stepping have both failed; its answer carries the rung's name, since past a fold it may be another branch's",
-  "text": "Built as a capacitor at every node and implicit steps that grow while they converge. As a default it lost its kill line: no circuit of the 31 needs it, it takes 1,107 iterations against 952 on PSP103 without a clamp, and past a fold, started from the last point, it is dearer than the ladder (517 against 343) and lands on another branch in 34 of 48 sweeps of a Schmitt trigger. **A result that this rung found past a fold must be reported as such, by the rung's name:** only 14 of the 48 sweeps ended on the right branch at both folds, where every other rung did 48. It fails one of ten diode circuits that the ladder solves, and beats the ladder on three (201, 235 and 306 against 307, 342 and 435). It stays for completeness, as ngspice has it: last, off the common path, from zero. On a card it is the same rung for a lane that failed the others; no lane here did."
+  "text": "**It is needed, and ngspice 45.2 runs it by default** (`init.c` sets step 100 ns, end 10 us); the note that ngspice runs it only on request is wrong. A gate touched by nothing, or a node between capacitors, is singular to both gmin ladders and to source stepping, and only this rung solves it ([D-K6c](12d-ordering-and-factor-decisions.md)). Built as a capacitor at every node and implicit steps that grow while they converge. As a default it lost its kill line: none of the harness's own 31 circuits needs it, it takes 1,107 iterations against 952 on PSP103 without a clamp, and past a fold, started from the last point, it is dearer than the ladder (517 against 343) and lands on another branch in 34 of 48 sweeps of a Schmitt trigger. **A result that this rung found past a fold must be reported as such, by the rung's name:** only 14 of the 48 sweeps ended on the right branch at both folds, where every other rung did 48. It fails one of ten diode circuits that the ladder solves, and beats the ladder on three (201, 235 and 306 against 307, 342 and 435). It stays for completeness, as ngspice has it: last, off the common path, from zero. On a card it is the same rung for a lane that failed the others; no lane here did."
  },
  "ES-elim": {
   "verdict": "OPEN",
@@ -173,23 +173,23 @@
  "cA11-MLN": {
   "verdict": "TAKEN",
   "status": "hook",
-  "best": "1.76x fewer global systems with ce-early and ce-publish over 20 small cases, 1.42x on logic_10k; no worse on the 22 cases run, 0.585 of the added-error limit at worst (counted)",
-  "reopen": "Not yet run on ring_10k, sram_10k, sampler_1k, mesh_600 and a layout: before it goes into the core. The relaxation ([r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken)) uses the same block solves without the global system; this stays where a global solve does",
-  "text": "Alone it lost its kill line: 1.196x fewer systems on the busy set where 1.2 was asked, and at operating points 2 to 22 outer iterations against the wave start's 2 everywhere. The repair keeps the block solves to the first iteration of a step (`first=1`) and adds early acceptance and the published last iterate: **1.76x fewer systems on the small cases and 2.83 to 2.00 iterations a step on logic_1k and logic_10k (1.43x)**, against 1.40x and 1.20x without the block solves; device evaluations 0.61 to 0.64x of ngspice's; no worse on each of the 22 cases run. **What that rests on:** the added error, the distance from the converged solution on the same grid, may be ngspice's own or 1% of ngspice's total error, whichever is more. The 20 small cases (quiet, busy, gain, truncation and attack sets) and logic_1k and logic_10k stay inside it: `opamp_open` comes nearest at 0.585 of the limit, then `chain_analog` 0.19 and `mesh_stiff` 0.035; the two logic circuits are at 0.001 or less. **Taken, not yet run on ring_10k, sram_10k, sampler_1k, mesh_600 and an extracted layout:** those runs come before anyone builds it into the core. On a card the block solves are one batch of small systems and one evaluation more a step, so it must save over one global solve a step there: at 2.00 against 2.83 it does where a factor and solve take longer than an evaluation (24 us)."
+  "best": "1.76x fewer global systems with ce-early and ce-publish over 20 small cases, 1.42x on logic_10k, 1.71x on sram_10k, 1.25x on ring_10k, 1.50x on digital_pll; no worse on the 27 cases run (counted)",
+  "reopen": "A time: it asks for 1.5 to 2.0 times ngspice's device evaluations, and only counts are known. The relaxation ([r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken)) uses the same block solves without the global system; this stays where a global solve does",
+  "text": "Alone it lost its kill line: 1.196x fewer systems on the busy set where 1.2 was asked, and at operating points 2 to 22 outer iterations against the wave start's 2 everywhere. The repair keeps the block solves to the first iteration of a step (`first=1`) and adds early acceptance and the published last iterate: **1.76x fewer systems on the small cases and 2.83 to 2.00 iterations a step on logic_1k and logic_10k (1.43x)**, against 1.40x and 1.20x without the block solves; device evaluations 0.61 to 0.64x of ngspice's; no worse on each of the 27 cases run. **What that rests on:** the added error, the distance from the converged solution on the same grid, may be ngspice's own or 1% of ngspice's total error, whichever is more. The 20 small cases (quiet, busy, gain, truncation and attack sets) and logic_1k and logic_10k stay inside it: `opamp_open` comes nearest at 0.585 of the limit, then `chain_analog` 0.19 and `mesh_stiff` 0.035; the two logic circuits are at 0.001 or less. Added since, all no worse: ring_10k 1.25x, sram_10k 1.71x (0.010 of the limit), sampler_1k 1.38x, mesh_600 2.01x (0.037) and the extracted digital_pll 1.50x (0.000). Not timed. On a card the block solves are one batch of small systems and one evaluation more a step, so it must save over one global solve a step there: at 2.00 against 2.83 it does where a factor and solve take longer than an evaluation (24 us)."
  },
  "r5w-order": {
   "verdict": "TAKEN",
   "status": "hook",
-  "best": "10.7x ngspice with KLU on 10,000 transistors, one core (1.12 against 11.99 s, medians of five); 2.52x fewer evaluations; 0.03 of the accuracy limit",
-  "reopen": "The packed program, timed the same way, and 16 cores. The first program missed its line of 15x on one core",
-  "text": "Survived its line: 3.90 sweeps to 1 mV on `logic_100`, no worse than ngspice on every small case at windows of 20 to 200 ps. That run took ngspice's grid as known; `ci-relax` chooses its own steps, with a window of eight that slides, blocks from the channel-connected parts in signal-flow order, and the acceptance test's own rule on every block. Added error, as a share of the limit: 0.03 on logic_10k, 0.02 to 0.04 on the samplers, 0.00 on ring_10k, 0.02 to 0.20 on the extracted `digital_pll`, 0.01 to 0.02 on `caravel_clocking`; logic_100 1.00, as every converged run there. logic_10k is 3,000 blocks of one or two unknowns in 24 levels. An extracted supply mesh must be cut from the blocks (`rail=64`), or one block holds 95% of the circuit; `digital_pll` then needs 59 to 84 sweeps a step and is the open problem. On a card a sweep is 24 dependent launches of small blocks, or one launch when unordered with a Krylov correction (the card batch's form). **Timed twice, one core, same program and bits, alternating with ngspice 45.2 and KLU:** 12.69 against 2.07 s (6.1x, median of three) while a compiler ran beside it, then 11.99 (11.02 to 12.84) against 1.12 s (0.98 to 1.67), 10.7x, median of five, with nothing beside it but two calls to GitHub. The second stands. Its line was 15x, so that program is dead by its line; the method is not. Its loop: solving blocks 35%, evaluating 25%, the truncation bound 18%, gathering and the replay test 18%."
+  "best": "accuracy disputed on five cases; 10.7 to 12.0x ngspice with KLU on logic_10k, one core; 2.4x on ring_10k, 1.2 to 2.5x at 1,000 transistors, and slower on extracted layouts: 0.77x and 0.27x (measured)",
+  "reopen": "Layouts: put the jump (`mode=1`) into the packed program and time digital_pll, then the mesh that couples many channels. 16 cores. Both programs miss their line of 15x",
+  "text": "**Accuracy disputed on five cases** (batch `combined`, 22 circuits: sleeper, crossing, snap, pulse_train, logic_1k_t50); until that is settled the speeds below are not to be used for a choice. Found so far, not yet confirmed by that batch: its figures are right for what it ran and are reproduced. `ci-relax` ran on its old defaults, which had no class (38.3 on opamp_open, 3.6 on chain_analog, 1.45 on logic_10k); `ci-relax-timed` ran without the fix of the step after a corner (caa4318), which gives the five cases their other step counts. With the settings meant (now the defaults) and the fix, by the same rule on its 23 circuits, `ci-relax` and `ci-relax-packed` are inside the limit on 22, at most 0.998; `ci-relax-timed` refuses six of them for large blocks and is inside on 16 of the other 17. logic_100 stays over in all three, 1.002 to 1.003 on the total: it takes ngspice's 419 steps, within 0.1% of a step of converged ngspice's, but counts no rejection where ngspice counts one, and the rule reads that as another grid. Survived its line: 3.90 sweeps to 1 mV on `logic_100`, no worse than ngspice on every small case at windows of 20 to 200 ps. That run took ngspice's grid as known; `ci-relax` chooses its own steps, with a window of eight that slides, blocks from the channel-connected parts in signal-flow order, and the acceptance test's own rule on every block. Added error, as a share of the limit: 0.03 on logic_10k, 0.02 to 0.04 on the samplers, 0.00 on ring_10k, 0.02 to 0.20 on the extracted `digital_pll`, 0.01 to 0.02 on `caravel_clocking`; logic_100 1.00, as every converged run there. logic_10k is 3,000 blocks of one or two unknowns in 24 levels. An extracted supply mesh must be cut from the blocks (`rail=64`), or one block holds 95% of the circuit; `digital_pll` then needs 59 to 84 sweeps a step and is the open problem. On a card a sweep is 24 dependent launches of small blocks, or one launch when unordered with a Krylov correction (the card batch's form). **Timed twice, one core, same program and bits, alternating with ngspice 45.2 and KLU:** 12.69 against 2.07 s (6.1x, median of three) while a compiler ran beside it, then 11.99 (11.02 to 12.84) against 1.12 s (0.98 to 1.67), 10.7x, median of five, with nothing beside it but two calls to GitHub. The second stands. Its line was 15x, so that program is dead by its line; the method is not. Its loop: solving blocks 35%, evaluating 25%, the truncation bound 18%, gathering and the replay test 18%. **Where it wins and where it loses,** packed program, one core, three interleaved repeats, a turn in which others used 14% of a core: logic_10k 10.5x, tran_chain_1k 9.4x, tran_post_200 4.0x, ring_1k 2.5x, ring_10k 2.4x, sram_1k 1.8x, mesh_600 1.8x, sampler_1k 1.7x, logic_1k 1.3x, logic_1k_rc 1.2x; **caravel_clocking 0.77x, digital_pll 0.27x**; circuits of 100 transistors 0.7 to 1.6x. logic_10k is not typical: ngspice spends 4.3 us a transistor and iteration there, for KLU's factor of large random logic, and 0.7 to 1.8 us everywhere else, while the relaxation takes 0.2 to 2.5 us a transistor and step. It wins what the global factor costs. On digital_pll one slow direction holds a step for 60 sweeps, 0.94 left each time. A jump along it (`mode=1`: one kept vector, the end of the geometric series) over the whole run: 84 to 31 sweeps a step at a window of eight (59 to 29 at the loose setting), 41 to 17 at one step; caravel_clocking 21 to 14. It keeps every small case inside the added-error limit (0.25 at most) and the five larger ones too, 0.015 on digital_pll. Not timed; the packed program does not have it yet, and 2.7x fewer sweeps would leave digital_pll near 0.7x of ngspice. **The packed program** (cells by block, two cards a vector, eight blocks in flight) gives the first one's counts. Two turns: 1.14 against 1.25 s (12.0x and 10.9x, medians of five), 1.20 against 1.27 s (12.0x and 11.3x, medians of nine), repeats up to 60% apart on this host. So packing is worth about 5 to 10%, and both miss 15x. **A bug found by the class run:** both programs took the first step after a source corner ten times too long on five small cases, because the engine took their look-ahead for accepted points. Fixed; every timed case has the same counts with and without the fix."
  },
  "cA11-WR": {
   "verdict": "TAKEN",
   "status": "hook",
-  "best": "as [r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): 10.7x on 10,000 transistors, one core",
+  "best": "accuracy disputed on five cases; as [r5w-order](verdicts/04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): 10.7x on 10,000 transistors, one core",
   "reopen": "Rows with r5w-order: the ordered form is the one that converges",
-  "text": "Re-judged on transistors: it converges fast exactly where blocks are channel-connected parts taken in signal-flow order and the window is short (eight steps). Unordered sweeps on the same blocks are the card's form. See r5w-order in this file."
+  "text": "**Accuracy disputed on five cases** (batch `combined`, 22 circuits: sleeper, crossing, snap, pulse_train, logic_1k_t50); until that is settled the speeds below are not to be used for a choice. Re-judged on transistors: it converges fast exactly where blocks are channel-connected parts taken in signal-flow order and the window is short (eight steps). Unordered sweeps on the same blocks are the card's form. See r5w-order in this file."
  },
  "cF07": {
   "verdict": "TAKEN",
@@ -197,5 +197,140 @@
   "best": "logic_10k sorts into 3,000 blocks of one or two unknowns in 24 levels (counted)",
   "reopen": "Tearing inside a block: only for blocks over about 50 unknowns, and there the supply mesh is the better cut",
   "text": "Sorting unknowns into a block triangle is the block order of [r5w-order](04b-parallel-in-time.md#r5w-order-wave-order-in-time-taken): on logic it leaves 3,000 blocks of one or two unknowns in 24 levels, and each block's few unknowns are solved directly. Exact block triangularity does not exist in a transistor circuit (gate capacitances couple back), so the order serves a relaxation, not an elimination. A card takes a level as one launch."
+ },
+ "D-K6c": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "ngspice solves all six decks with a loose node, four of them only by its transient operating point (measured)",
+  "reopen": "Nothing here: the rung is D-C3o",
+  "cpu": "closed, measured: ngspice's rule for a void node is its transient operating point, not an invented pivot",
+  "card": "closed, by the same rule: such a lane fails its factor and goes to the host's ladder; a pivot invented on the card would give another answer than ngspice",
+  "text": "Six decks on ngspice 45.2, Sparse and KLU alike: a gate touched by nothing, a gate behind a capacitor, a node between two capacitors, two nodes joined only to each other, a node with one resistor, a channel to nowhere. The last two are ordinary (3 and 8 iterations). The first four are singular at an operating point; diagonal gmin, device gmin and source stepping all fail on `check node g`, and the **transient operating point** solves them, in 275 to 403 iterations. With it switched off (`optran 0 0 0 0 0 0`, tried on the node between capacitors) the run aborts. So ngspice neither scales rows nor invents a pivot. Follow its rule: [D-C3o](12c-newton-start-and-sweep-decisions.md#d-c3o-optran-taken)."
+ },
+ "Y3b": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "11 to 32% off after 10 cycles on a cross-coupled LC with BSIM4, where 10% was allowed (measured)",
+  "reopen": "An oscillator whose amplitude follows the cubic law of the toy; a saturating pair does not",
+  "cpu": "closed, measured: 11 to 32% off after 10 cycles, 7 to 23% after 14",
+  "card": "closed: a start read from the waveform costs nothing on either; its error is what kills it",
+  "text": "ngspice, BSIM4 pair, 1 nH and 1 pF a side, 400 to 600 ohm tanks, five pumps from strong to near threshold. The limit read from `a^-2` over 10 cycles is 23, 32, 28, 11 and 25% too low; from the last four of them (the one repair) 10, 24, 26, 5 and 24%. That `a^-2` is linear in time belongs to a cubic nonlinearity, which a fully switching pair is not. Aitken on the amplitude itself after 14 cycles is within 2% for the strong and middle pumps, 20% off for the weak one and useless near threshold."
+ },
+ "D-ST8": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "257 iterations against 226 on 64 points, 2,219 against 2,141 on 1,024 (counted)",
+  "reopen": "Nothing: ngspice's line through the last two points is as cheap and better",
+  "cpu": "closed, measured: 1.04 to 1.14x more iterations than starting on the line",
+  "card": "closed, counted: the same iterations are dependent rounds of a segment",
+  "text": "The start at the last point itself against ngspice's line through the last two, same Newton: 0.48 more iterations a point at 64 points and 0.08 at 1,024. Answers stay within 0.76 and 0.99 of the tolerance. Keep the slope; the core's own figure of 0.02 iterations a point was for its dense case."
+ },
+ "fid-seed": {
+  "verdict": "TAKEN",
+  "status": "building",
+  "best": "1.23x fewer iterations in the mean of six cold starts, 39 against 140 on a 1,000-node mesh (counted)",
+  "reopen": "Where the wave order starts the circuit in 2 iterations it is not needed: it is for the starts that order refuses",
+  "text": "Newton from zero volts against ngspice's MODEINITJCT on the same Newton and ladder: chain 26 against 30, mesh 140 against 39, ring 77 against 55, logic 28 against 26, SRAM 5 against 7, sampler 23 against 22. No case fails from zero. The start is worth much on a supply mesh and a ring, next to nothing on logic. D-L8, V21 and RQ-29 are the same idea under other names. On a card it is one evaluation at seeded voltages, so the same counts are a lane's rounds."
+ },
+ "cF12-LIM": {
+  "verdict": "OPEN",
+  "status": "hook",
+  "best": "1.0 to 2.4 explicit steps for each of ngspice's on circuits without wires; about 40,000 against 419 with them (counted, stability only)",
+  "reopen": "`cp-explicit` (batch `paths`) decides it, on evaluations in a row at ngspice's own error: at most ngspice's iterations on a CPU, at most 350 on logic_10k for a card",
+  "text": "**The old reason was wrong for circuits without wires.** The fastest node's `2 C / G`, taken at every accepted point, is as long as ngspice's own step on most of them: 231 explicit steps for 231 on a chain, 441 for 419 on `logic_100`, 464 for 416 on `logic_1k`, 267 for 213 on a ring, 618 for 258 on a sampler. My line (dead at ten times ngspice's iterations on every busy case) did not kill it. **With wires it is dead as argued:** 40,000 steps for 419 on `logic_100_rc`, 175,229 on a mesh of 100, so no extracted layout. These are least numbers: stability on the diagonal alone, first order, no accuracy asked. **What is at stake.** `logic_10k` is 101 steps of ngspice's: an evaluation of its 10,444 devices at each would be 1.1 million on a CPU, what the relaxation needs, without a Jacobian; on a card about 100 waits against the 198 of a window of steps. Accuracy will ask for more of them. The prototype with an error estimate is `cp-explicit`; this row follows its verdict."
+ },
+ "r5-run-R7": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "10% of the blocks behind a cut hang on one net on logic_10k, 16% on logic_1k, where 80% was needed (counted)",
+  "reopen": "Chains only. For logic see the last sentences of the verdict",
+  "cpu": "closed, counted: 3 to 16% of the blocks can be solved ahead on random logic of 1,000 and 10,000 transistors",
+  "card": "closed, counted: the same cuts; a segment waits for its slowest block, so 90% of a level would still wait",
+  "text": "Counted at the settled start of the logic circuits, the levels cut into eight, four and two segments. On `logic_10k` (3,000 blocks, 24 levels) 10, 6 and 3% of the blocks behind a cut hang on at most one net from before it; `logic_1k` 16, 10 and 5%; a chain 100%. The other two conditions hold: every net at a cut lies within 1% of a rail, and 1,149 different stages are left on `logic_10k`. That suggests a cheaper form: compute the logic values first (24 levels of switches, no transistor evaluated) and start every block from them at once. Not run; it saves only the operating point."
+ },
+ "D-ST4": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "13 iterations at any size with the follower solved first, against 11 to 99 from zero (counted)",
+  "reopen": "For a source follower or another open-loop feed. Not for a regulator with an amplifier: there it loses 10 iterations as before",
+  "text": "Two halves. **The early sign loses:** giving up at a third move of over half the second takes 2,088 iterations over 24 guesses where the present rule, after ten, takes 1,674 (574 against 520 with the clamp); it throws away starts that were about to converge. **The solved rail wins where the feed is open loop:** the follower alone takes 11 iterations and gives 1.2502 V; the loaded chain of 2, 10 or 36 gates then needs 2, so 13 against 13, 99 and 57 from zero (11, 19 and 48 with the clamp). Behind an amplifier and pass transistor it does not: with the clamp 22 to 46 iterations, and 11 for the regulator itself, against 12 to 36. On a card the counts are a lane's rounds; the feed is one more small block in front."
+ },
+ "D-L8": {
+  "verdict": "TAKEN",
+  "status": "building",
+  "best": "1.23x fewer iterations in the mean of six cold starts, 39 against 140 on a 1,000-node mesh (counted)",
+  "reopen": "Where the wave order starts the circuit in 2 iterations it is not needed: it is for the starts that order refuses",
+  "text": "The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six."
+ },
+ "V21": {
+  "verdict": "TAKEN",
+  "status": "building",
+  "best": "1.23x fewer iterations in the mean of six cold starts, 39 against 140 on a 1,000-node mesh (counted)",
+  "reopen": "Where the wave order starts the circuit in 2 iterations it is not needed: it is for the starts that order refuses",
+  "text": "The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six."
+ },
+ "RQ-29": {
+  "verdict": "TAKEN",
+  "status": "building",
+  "best": "1.23x fewer iterations in the mean of six cold starts, 39 against 140 on a 1,000-node mesh (counted)",
+  "reopen": "Where the wave order starts the circuit in 2 iterations it is not needed: it is for the starts that order refuses",
+  "text": "The same idea as [fid-seed](03-operating-point-and-newton.md#fid-seed-junction-start-taken), counted there: Newton from zero volts against ngspice's junction start takes 26 and 30 iterations on a chain, 140 and 39 on a mesh, 77 and 55 on a ring; 1.23x fewer with the start in the mean of six."
+ },
+ "D-SC4": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "no difference: 0 iterations on 26 transients, operating points and sweeps, every bit equal (counted)",
+  "reopen": "A circuit whose accepted iterate was limited by `fetlim` or `limvds` alone: none here",
+  "cpu": "closed, measured: following ngspice would save 0 iterations on 26 runs",
+  "card": "closed, counted: the same rounds",
+  "text": "The core refuses an iterate in which any device was limited; ngspice refuses only a limited junction. Run the core's way on ngspice's loop, six transients of 1,000 transistors, six of 100, twelve operating points and two sweeps take the same iterations and give the same bits. So the stricter rule is free and following ngspice saves nothing. The core's 3 in 355 and 5 in 1,185 must come from another difference."
+ },
+ "Y3c": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "1.10x fewer Newton iterations a slow step at best, 0.94x at worst, where 1.15x was asked (counted)",
+  "reopen": "A smooth tuned envelope, where the toy had 1.5x; not a converter's",
+  "cpu": "closed, measured: 0.94 to 1.10x on a converter's envelope",
+  "card": "closed, counted: the same iterations are the rounds; a guess costs nothing on either",
+  "text": "A switching converter's start-up (switch, inductor, two capacitors, 65 samples a period) in 100 and in 40 slow steps, at two tolerances. Newton iterations a slow step without a predictor 2.35, 3.17, 2.72 and 3.52; with a straight line 2.59, 3.58, 2.92 and 4.00; with one decaying mode 2.23, 3.38, 2.47 and 3.62. The straight line is worse everywhere: the switching edges do not move along the envelope."
+ },
+ "D-P6c": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "1.58x fewer GMRES iterations over four circuits at ten offsets, 1.5 to 1.8x on rings, 1.0x where one iteration is enough (counted)",
+  "reopen": "Build it when periodic noise over many frequencies is wanted; the element-generic factor shows how one body serves both",
+  "text": "The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits."
+ },
+ "RQ-39": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "the share of unknowns behind devices names the wrong solver on 3 of 6 circuits (counted)",
+  "reopen": "In another form: shooting where a source has corners, harmonic balance where every source is smooth. Right on the same six; it needs others",
+  "cpu": "closed, measured: 3 of 6 wrong",
+  "card": "closed, counted: in rounds too the drive decides, 3 to 426 for balance against 282 to 6,523 for shooting under a sine, and no balance at all under pulses",
+  "text": "A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read."
+ },
+ "SH-limit": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "264 to 165 iterations over 29 self-heating operating points up to 300 K, with the clamp on the voltages (counted)",
+  "reopen": "Only together with the clamp of [ES-DVOPT](verdicts/09b-host-levers-in-these-notes.md#es-dvopt-bound-on-the-newton-update-dv-taken): alone it costs 1.3x",
+  "text": "PSP103 with its thermal node, one transistor and stacks of three and ten, 1.2 and 2.5 V, thermal resistances from 100 to 50,000 K/W. With the clamp of 1 V on the voltages the limiter (a thermal step over 100 K shortened to 100 + log10(step / 100)) saves 37% of the iterations up to 300 K: most circuits take the same, and four stacks stay with plain Newton at 7 or 8 iterations where they went to gmin stepping and took 31 to 33. Without the clamp it is worse, 913 against 699, since the voltages are what goes wrong there. Past 300 K, which no real part survives, it saves more. Every answer is the same and none is lost either way, so it is a saving, not a rescue. A single transistor heated by 210 K needs no limiter: 5 iterations; a fold was not met. On a card the counts are a lane's rounds and the rule is one node's own update, like the clamp."
+ },
+ "r5s-D7": {
+  "verdict": "DISCARDED",
+  "status": "closed: measured",
+  "best": "2.0 to 2.7x fewer iterations at equal steps, over the accuracy limit on 17 of 20 cases, 316 times on one; no better at tighter tolerances (counted)",
+  "reopen": "A one-iteration method with an error estimate of its own: that is c-ros3p, of the steps batch",
+  "cpu": "closed, measured: worse than ngspice on 17 of 20 cases at its own tolerance, and on 15 and 13 at a half and a quarter of it",
+  "card": "closed: one round a step instead of 2.3, but the error is the same on a card",
+  "text": "Every step is accepted after its first solve, whose update is taken; tighter tolerances give the smaller steps the idea asks for. It passed its line, which asked only for iterations at equal error in the mean of a group (2.29x on quiet, 2.19x on busy, 1.80x on truncation, 1.73x on gain). Case by case it is **worse:** over the added-error limit on 17 of 20, by up to 316 times (`chain_analog`), 83 times on `sampler_100`. Against ngspice at the same tolerance its total error is still larger on 15 of 20 at a half and on 13 of 20 at a quarter, so finer steps do not buy it back: the error of one iteration falls with the step no faster than ngspice's own truncation."
+ },
+ "D-P4b": {
+  "verdict": "TAKEN",
+  "status": "hook",
+  "best": "1.31x fewer GMRES iterations a Newton step over three oscillators at three sizes, against a line of 1.3x (counted)",
+  "reopen": "Count it on the core's own oscillators before building it: it passed by 0.01",
+  "text": "The core preconditions harmonic balance with the period's mean and leaves the frequency's column and the phase row to GMRES. Taking them in costs one more preconditioner solve a Newton step, kept, and one update an iteration. On an LC oscillator 26 GMRES iterations become 17 (1.53x) at 8, 16 and 32 harmonics; on a ring of three 44, 43 and 42 become 29, 26 and 26; on a ring of nine, a Newton step, 34 becomes 28, 42 becomes 34 and 42 becomes 35 (1.2x). Summed 179.8 against 136.8. It saves some iterations out of every solve and does not touch what makes the ring of nine hard, which is the hard switching the mean does not see. The same periods come out. On a card an iteration is a dependent round, so the gain is the same. Smooth transistors in a toy harness."
  }
 }

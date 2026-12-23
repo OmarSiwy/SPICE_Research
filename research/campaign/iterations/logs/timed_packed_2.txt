@@ -1,0 +1,18 @@
+Tue Dec 22 16:19:01 EST 2026
+ 16:19:01 up 11:55,  0 user,  load average: 1.83, 1.86, 1.82
+logic_10k : seconds of the transient, median of 9 (least, most); against the faster ngspice on one thread
+  ngspice KLU, 1                       14.4114  (12.3351, 15.7722)      1.0x
+  ci-relax-timed, 1                     1.2713  (1.1400, 1.6676)     11.3x
+  ci-relax-packed batch=8, 1            1.2046  (1.0302, 1.6836)     12.0x
+  ci-relax-timed, profile on one thread: block_iterations 1.622e+06, bound_ms 301.8, evaluate_ms 390.9, fill 0.7536, gather_ms 272.9, levels 527, loop_ms 1587, moved 20, solve_ms 557.3, step_ms 11.06, sweeps 147 | evaluations 1137068 | added error {'worst': 2.04008382942e-06, 'rms': 5.04022669421e-08} | total {'worst': 0.0152254900708, 'rms': 0.000225281623541}
+  bits: b4dd42c38c405372
+  ci-relax-packed batch=8, profile on one thread: block_iterations 1.622e+06, bound_ms 186, evaluate_ms 336.1, fill 0.5925, gather_ms 234.7, levels 527, loop_ms 1153, mesh_factors 0, mesh_solves 0, moved 20, replay_tests 1.172e+07, solve_ms 363.2, step_ms 27.94, sweeps 147, whole_replays 1.255e+06 | evaluations 1137069 | added error {'worst': 2.04008383209e-06, 'rms': 5.04022669377e-08} | total {'worst': 0.0152254900708, 'rms': 0.000225281623541}
+  bits: efb8779d9831ec70
+Tue Dec 22 16:23:09 EST 2026
+ 16:23:09 up 11:59,  0 user,  load average: 1.04, 1.40, 1.63
+beside it, over 20% of a processor:       1 80.0 gh api repos/OmarSiwy/SPICE_Research/actions/runs?head_sha=c3e4d59810a6040625914d6036c9a5f87197
+      1 57.1 gh api repos/OmarSiwy/SPICE_Research/actions/runs/51161453829 --jq "\(.head_commit.message) | \
+      1 53.8 gh api repos/OmarSiwy/SPICE_Research/actions/runs/51169399438/jobs?per_page=100 --jq .jobs[] | 
+      1 50.0 gh api repos/OmarSiwy/SPICE_Research/actions/runs?head_sha=c3e4d59810a6040625914d6036c9a5f87197
+      1 46.1 gh api repos/OmarSiwy/SPICE_Research/actions/runs/51149601743 --jq "\(.head_commit.message) | \
+ALONE: others used 8% of a core over 248 s

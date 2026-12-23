@@ -88,14 +88,18 @@
 - **What would improve or reopen it.** PLAN step 5; `linear/gmres.zig` exists. All columns of M use the same step factor, so the shared-factor solve (D-K16s, 7 to 15x) also speeds up the dense form; nobody has connected the two.
 - **Evidence.** Dense update up to 2,000 unknowns, one sensitivity column an unknown. Best number: no number in core. [DECISIONS P3](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/solver/steady/shooting.zig`.
 
-### D-P4b Precondition the oscillator border in harmonic balance: OPEN
+### D-P4b Precondition the oscillator border in harmonic balance: TAKEN
+
+**2026-12-22, campaign.** The core preconditions harmonic balance with the period's mean and leaves the frequency's column and the phase row to GMRES. Taking them in costs one more preconditioner solve a Newton step, kept, and one update an iteration. On an LC oscillator 26 GMRES iterations become 17 (1.53x) at 8, 16 and 32 harmonics; on a ring of three 44, 43 and 42 become 29, 26 and 26; on a ring of nine, a Newton step, 34 becomes 28, 42 becomes 34 and 42 becomes 35 (1.2x). Summed 179.8 against 136.8. It saves some iterations out of every solve and does not touch what makes the ring of nine hard, which is the hard switching the mean does not see. The same periods come out. On a card an iteration is a dependent round, so the gain is the same. Smooth transistors in a toy harness. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Include the frequency column and phase row.
 - **Reasoning.** For an oscillator the frequency is one more unknown. Its row and column are left out of the preconditioner. No reason recorded.
 - **What would improve or reopen it.** Count GMRES steps with and without a bordered preconditioner (one more solve, stored). Kill under 1.3x.
 - **Evidence.** "the border is not preconditioned". Best number: no number. [DECISIONS P4](../../DECISIONS.md#steady-periodic-steady-state-pac-and-pnoise-digital-primitives-plan-phase-5). Code: `src/periodic/balance.zig`.
 
-### D-P6c Complex GMRES for periodic small signal: OPEN
+### D-P6c Complex GMRES for periodic small signal: TAKEN
+
+**2026-12-22, campaign.** The periodic small-signal systems of a mixer, an LC oscillator and rings of three and nine, at 8 and 32 harmonics and ten offsets, same preconditioner and tolerance: 1,877 iterations on the real system of twice the size, 1,186 on the complex one. The mixer and the LC oscillator need one to four iterations each way and gain nothing; the rings, which switch hard, gain 1.54 to 1.77x. A product and a preconditioner cost the same either way; an orthogonalisation step costs twice as much, over fewer vectors. On a card an iteration is a dependent round, so the gain is the same 1.58x. Smooth transistors in a toy harness, not the core's own circuits. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** A complex body in place of the real equivalent.
 - **Reasoning.** Complex systems are solved as real ones of twice the size with the same GMRES. A complex body would take up to half the iterations (argued). Refused to avoid a second body.
@@ -193,7 +197,9 @@
 - **What would improve or reopen it.** Fill it from `sens` (one per parameter) and solve in lanes. Bits must equal the one-at-a-time solve. Part of PLAN step 4's shared driver.
 - **Evidence.** `sharedRightHandSides` is filled by no analysis, so the measured 7 to 15x is never used. Best number: 7 to 15x (core, kernel). [request 36](../../REQUESTS.md), [DECISIONS K16](../../DECISIONS.md#depth-ordering-supernodes-solve-forms-the-factor-cache-plan-phase-4a). Code: missing; `src/analysis/sens.zig`.
 
-### RQ-39 Choose the periodic solver from the circuit: OPEN
+### RQ-39 Choose the periodic solver from the circuit: DISCARDED
+
+**2026-12-22, campaign.** A filter, a chain of amplifiers and a switch into an LC filter, each driven by a sine and by pulses with 1% edges; fewest device evaluations for 0.1% of the output's swing. Under a sine harmonic balance wins all three (162 against 1,602 evaluations, 1,560 against 2,830, 1,096 against 13,052); under pulses it does not reach 0.1% with 128 harmonics and shooting wins all three. The share of unknowns behind devices is 3, 91 and 7% and says nothing about it. **What does is the drive:** a source with corners asks for shooting. That is known before the run, and right on these six, from which it was read. [report](../../../research/campaign/iterations/REPORT.md).
 
 - **What it is.** Harmonic balance where few unknowns are nonlinear.
 - **Reasoning.** Harmonic balance wins on nearly linear circuits and shooting on switching ones, and the planner cannot tell them apart, so it always shoots.
