@@ -13,6 +13,7 @@
 //! Contents:
 //! - `pub const Asked = struct`: the transient and what is known of its system.
 //! - `pub const Totals = struct`: what the loop did, and where its time went.
+//! - `pub const names`: the kernels' names, in the order of the times.
 //! - `pub fn Loop(comptime backend: exec.Backend) type`
 //!     - `pub fn run(gpa: Allocator, io: std.Io, pool: *exec.Pool, asked: Asked, out: *std.ArrayList(f64)) !?Totals`
 
@@ -59,6 +60,8 @@ pub const Asked = struct {
     /// The start point, a value an unknown.
     start: []const f64,
     track: card.guess.Track,
+    /// Every launch waited for and timed alone, no graph: a time by kernel, not of a run.
+    by_kernel: bool = false,
 };
 
 /// What the loop did; nanoseconds of the tables, the held inverses, the waits and all.
@@ -76,7 +79,13 @@ pub const Totals = struct {
     inverses_ns: u64 = 0,
     waits_ns: u64 = 0,
     all_ns: u64 = 0,
+    /// By kernel, `every`'s order, where asked.
+    kernels_ns: [every.len]u64 = @splat(0),
+    launches: [every.len]u32 = @splat(0),
 };
+
+/// The kernels of a queue.
+const every = kernels.all ++ tables.production_kernels;
 
 /// One step in the window.
 const Step = struct {
@@ -93,9 +102,15 @@ const Step = struct {
 /// A published step still read.
 const Kept = struct { time: f64, slot: u32 };
 
+/// The kernels' names, in the order of `Totals.kernels_ns`.
+pub const names = list: {
+    var list: [every.len][]const u8 = undefined;
+    for (&list, every) |*name, K| name.* = K.name;
+    break :list list;
+};
+
 /// The loop on `backend`.
 pub fn Loop(comptime backend: exec.Backend) type {
-    const every = kernels.all ++ tables.production_kernels;
     const Queue = exec.Queue(backend, &every);
     return struct {
         gpa: Allocator,
@@ -220,7 +235,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const far = try tables.put(&loop.queue, f64, values);
             // The start's `x` is a plane of its own until here: the kernels read `view.x`.
             view.x = far;
-            for (loop.made.batches) |*batch| batch.args.x = far;
+            for (loop.made.kinds) |*batch| batch.args.x = far;
             for (loop.asked.tables.split.sources, 0..) |source, s| {
                 for (loop.branch[s * slots_max ..][0..slots_max]) |*current| current.* = start[source.branch];
             }
@@ -228,8 +243,8 @@ pub fn Loop(comptime backend: exec.Backend) type {
             loop.clear();
             try loop.queue.upload(Round, view.round, loop.round[0..1]);
             try loop.assemble();
-            try loop.queue.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
-            try loop.queue.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try loop.wait();
             try out.append(loop.gpa, 0);
             try out.appendSlice(loop.gpa, start);
@@ -285,14 +300,14 @@ pub fn Loop(comptime backend: exec.Backend) type {
             try loop.queue.upload(Round, view.round, loop.round[0..1]);
             try loop.queue.upload(f64, view.source_x, loop.source_x);
             if (loop.published > 0) try loop.fetch();
-            try loop.queue.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Place, groupsOf(view.rows, lanes_max), .{ .view = view.* });
         }
 
         /// Asks for the unknowns of the published steps.
         fn fetch(loop: *Self) !void {
             const view = &loop.view;
             const size = view.unknowns * loop.published;
-            try loop.queue.launch(kernels.Publish, groupsOf(size, 1), .{ .view = view.*, .index = @intCast(loop.published) });
+            try loop.launch(kernels.Publish, groupsOf(size, 1), .{ .view = view.*, .index = @intCast(loop.published) });
             try loop.queue.download(f64, loop.out[0..size], view.out);
         }
 
@@ -317,23 +332,23 @@ pub fn Loop(comptime backend: exec.Backend) type {
         /// Every step's system at its iterate.
         fn assemble(loop: *Self) !void {
             const view = &loop.view;
-            for (loop.made.batches) |*batch| {
+            for (loop.made.kinds) |*batch| {
                 batch.args.live = loop.round.live;
                 inline for (tables.production_kernels, 0..) |K, index| {
-                    if (index == batch.kernel) try loop.queue.launch(K, groupsOf(batch.args.instances, view.lanes), batch.args);
+                    if (index == batch.kernel) try loop.launch(K, groupsOf(batch.args.instances, view.lanes), batch.args);
                 }
             }
-            try loop.queue.launch(kernels.Rows, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
-            try loop.queue.launch(kernels.Entries, groupsOf(view.entries, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Rows, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Entries, groupsOf(view.entries, lanes_max), .{ .view = view.* });
         }
 
         /// GMRES over all steps; leaves the solution in the round and returns its directions.
         fn solve(loop: *Self, out: *std.ArrayList(f64)) !u32 {
             const view = &loop.view;
             const size = view.unknowns * view.lanes;
-            try loop.queue.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
-            try loop.queue.launch(kernels.Dots, parts, .{ .view = view.* });
-            try loop.queue.launch(kernels.Update, groupsOf(size, 1), .{ .view = view.* });
+            try loop.launch(kernels.System, groupsOf(view.unknowns, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Dots, parts, .{ .view = view.* });
+            try loop.launch(kernels.Update, groupsOf(size, 1), .{ .view = view.* });
             try loop.queue.download(f64, loop.sums[0..parts], view.sums);
             try loop.wait();
             if (loop.published > 0) try loop.record(out);
@@ -346,7 +361,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) {
                 const j = used;
                 const Applied = struct { loop: *Self, j: u32 };
-                try loop.queue.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, struct {
+                if (loop.asked.by_kernel) try loop.apply(j) else try loop.queue.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, struct {
                     fn body(of: Applied) exec.Error!void {
                         try of.loop.apply(of.j);
                     }
@@ -390,14 +405,14 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const stage_groups = groupsOf(view.unknowns, view_file.piece_lanes);
             for (0..2) |stage| {
                 const at: u32 = @intCast(stage);
-                try queue.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-                try queue.launch(kernels.Held, loop.groups[0], .{ .view = view.*, .index = 0, .stage = at });
-                try queue.launch(kernels.Held, loop.groups[1], .{ .view = view.*, .index = 1, .stage = at });
-                try queue.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
+                try loop.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
+                try loop.launch(kernels.Held, loop.groups[0], .{ .view = view.*, .index = 0, .stage = at });
+                try loop.launch(kernels.Held, loop.groups[1], .{ .view = view.*, .index = 1, .stage = at });
+                try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
             }
-            try queue.launch(kernels.Apply, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = j });
-            try queue.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
-            try queue.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
+            try loop.launch(kernels.Apply, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = j });
+            try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
+            try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
             try queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
         }
 
@@ -407,9 +422,9 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const queue = &loop.queue;
             const far = &view.round[0];
             try queue.upload(f64, &far.solution, loop.round.solution[0..directions]);
-            try queue.launch(kernels.Solution, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = directions });
-            try queue.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
-            try queue.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Solution, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = directions });
+            try loop.launch(kernels.Close, groupsOf(view.matrix_rows, lanes_max), .{ .view = view.* });
+            try loop.launch(kernels.Sites, groupsOf(view.sites, lanes_max), .{ .view = view.* });
             try queue.download(f64, &loop.round.worst, &far.worst);
             for (&loop.round.bound, 0..) |*bound, order| try queue.download(f64, bound, &far.bound[order]);
             try queue.download(u32, &loop.round.limited, &far.limited);
@@ -669,6 +684,18 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const own = try loop.queue.staging(T, values.len);
             @memcpy(own, values);
             try loop.queue.upload(T, to, own);
+        }
+
+        /// Queues a launch; where the loop is asked for its time by kernel, waits for it alone.
+        fn launch(loop: *Self, comptime K: type, groups: u32, args: K.Args) exec.Error!void {
+            if (!loop.asked.by_kernel) return loop.queue.launch(K, groups, args);
+            try loop.queue.wait();
+            const started = inverses.now(loop.io);
+            try loop.queue.launch(K, groups, args);
+            try loop.queue.wait();
+            const index = comptime std.mem.findScalar(type, &every, K).?;
+            loop.totals.kernels_ns[index] += inverses.now(loop.io) - started;
+            loop.totals.launches[index] += 1;
         }
 
         fn wait(loop: *Self) !void {

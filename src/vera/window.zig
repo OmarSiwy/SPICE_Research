@@ -46,7 +46,7 @@ pub fn Element(comptime K: type) type {
             }
             var multiplier = [1]f64{args.multiplier[instance]};
             var point = x;
-            const table: *const [K.constant_count]f64 = @ptrCast(@addrSpaceCast(args.table));
+            const table: *const [K.constant_count]f64 = @ptrCast(@addrSpaceCast(args.tables + @as(usize, args.card[instance]) * K.constant_count));
             if (comptime K.limits) call("limit", table, pointersTo(n, &x) ++ pointersTo(n, &last) ++ pointersTo(1, &multiplier), pointersTo(n, &point));
             var out: [count]f64 = undefined;
             call("transient", table, pointersTo(n, &point) ++ pointersTo(1, &multiplier), pointersTo(count, &out));

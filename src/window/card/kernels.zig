@@ -139,7 +139,8 @@ pub const Right = group.Elements("window_right", Call, struct {
 pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, .{ struct {
     fn add(args: *const Call, at: At, own: *Pieced, sums: Pointer([group.size]f32)) void {
         const view = &args.view;
-        const product = &view.products[args.index];
+        // Never indexed by a number of the run: that puts the whole view on every thread's stack, in the card's DRAM.
+        const product = if (args.index == 0) view.products[0] else view.products[1];
         const index = product.groups[at.group] + at.thread / piece_lanes;
         own.lane = at.thread % piece_lanes * 2 + args.stage;
         own.count = 0;

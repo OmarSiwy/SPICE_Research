@@ -164,9 +164,9 @@ pub const Chunk = extern struct {
     places: ?[*]const u16 = null,
 };
 
-/// One batch's transistors at the steps of a window, `lanes` of them side by
-/// side: what the one entry limits, evaluates and carries to the iterate in a
-/// launch. Instance `i`'s value `v` lies at row `v * instances + i` of the batch's rows of a plane.
+/// Every transistor of one kernel at the steps of a window, `lanes` of them
+/// side by side: what the one entry limits, evaluates and carries to the
+/// iterate in a launch, whatever their cards. Instance `i`'s value `v` lies at row `v * instances + i` of the kernel's rows of a plane.
 pub const Window = extern struct {
     /// Unknowns by row, `slots` planes of a row side by side; step `lane` stands in plane `slot[lane]`.
     x: Global(f64),
@@ -179,10 +179,11 @@ pub const Window = extern struct {
     limited: Global(u32),
     /// The staged outputs by `first_cell`'s rows, `lanes` side by side, all at the iterate.
     cells: Global(f64),
-    /// The row of `x` of each terminal, by `first_point`'s rows; the multiplier of each instance; the kernel's table.
+    /// The row of `x` of each terminal, by `first_point`'s rows; the multiplier of each instance; the kernel's table of its card.
     rows: Global(u32),
     multiplier: Global(f64),
-    table: Global(f64),
+    card: Global(u32),
+    tables: Global(f64),
     first_point: u32,
     first_cell: u32,
     instances: u32,

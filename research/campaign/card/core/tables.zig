@@ -12,7 +12,7 @@
 //!
 //! Contents:
 //! - `pub const none`: no row.
-//! - `pub const Transistors = struct`: one batch's launch.
+//! - `pub const Transistors = struct`: a kernel's launch.
 //! - `pub const Tables = struct`: what stands on the host.
 //!     - `pub fn init(arena: Allocator, gpa: Allocator, queue: anytype, view: *View, asked: Asked) !?Tables`
 //! - `pub const Asked = struct`: what they are made of.
@@ -40,7 +40,7 @@ pub const none = std.math.maxInt(u32);
 /// Terminals and linear elements in one part of a source's row.
 const part_terminals = 16;
 
-/// One batch's launch: its kernel among `production_kernels`, its arguments but for the live steps.
+/// The launch of every transistor of a kernel: which of `production_kernels`, its arguments but for the live steps.
 pub const Transistors = struct { kernel: usize, args: abi.Window };
 
 /// What the tables are made of.
@@ -58,7 +58,7 @@ pub const Tables = struct {
     row_of: []const u32,
     /// Per part of a source's row, the source, as the reduction's.
     source_of_part: []const u32,
-    batches: []Transistors,
+    kinds: []Transistors,
 
     /// Writes every table and size of `view`, and gives every plane its
     /// column. Null where the circuit holds what the kernels do not know.
@@ -76,33 +76,38 @@ pub const Tables = struct {
         for (asked.structure.unknown_of, 0..) |reduced, step| row_of[asked.split.unknowns[reduced]] = @intCast(step);
         for (asked.split.sources, n..) |source, row| row_of[source.node] = @intCast(row);
 
-        // The transistors: which cell enters where, and the sites that bound a step.
-        const batches = try arena.alloc(Transistors, circuit.batches.len);
+        // The transistors, every batch of a kernel together: which cell enters where, and the sites that bound a step.
         var cells: u32 = 0;
         var points: u32 = 0;
         var point_rows: std.ArrayList(u32) = .empty;
-        defer point_rows.deinit(gpa);
         var site_cells: std.ArrayList([4]u32) = .empty;
         var site_rows: std.ArrayList([4]u32) = .empty;
         var site_scale: std.ArrayList(f64) = .empty;
-        defer inline for (.{ &site_cells, &site_rows, &site_scale }) |list| list.deinit(gpa);
-        for (circuit.batches, batches) |batch, *into| {
-            const kind = device.kindOf(batch);
-            const record = device.layoutOf(kind);
-            const index = for (production.on_card, 0..) |name, index| {
-                if (std.mem.eql(u8, name, @tagName(kind))) break index;
+        defer inline for (.{ &point_rows, &site_cells, &site_rows, &site_scale }) |list| list.deinit(gpa);
+        for (circuit.batches) |batch| {
+            for (production.on_card) |name| {
+                if (std.mem.eql(u8, name, @tagName(device.kindOf(batch)))) break;
             } else return null;
-            if (record.state_count > 0 or batch.internal_count > 0) return null;
-            const instances: usize = batch.instance_count;
-            const count = @as(usize, record.terminal_count) * instances;
-            const terminal_rows = try gpa.alloc(u32, 2 * count);
-            defer gpa.free(terminal_rows);
-            const rows = terminal_rows[0..count];
-            const into_rows = terminal_rows[count..];
-            for (batch.terminals, rows, into_rows) |node, *row, *to| {
-                row.* = making.rowOf(node);
-                to.* = try making.matrixRow(row.*);
-            }
+        }
+        const kinds = try arena.alloc(Transistors, production.on_card.len);
+        for (kinds, production.on_card, 0..) |*into, name, kernel| {
+            const kind = std.meta.stringToEnum(device.Kind, name).?;
+            const record = device.layoutOf(kind);
+            var all: Gathered = .{};
+            defer all.deinit(gpa);
+            for (circuit.batches) |batch| if (device.kindOf(batch) == kind) {
+                if (record.state_count > 0 or batch.internal_count > 0) return null;
+                try all.add(gpa, batch, record) orelse return null;
+            };
+            const instances = all.multipliers.items.len;
+            const rows = try gpa.alloc(u32, record.terminal_count * instances);
+            defer gpa.free(rows);
+            const into_rows = try gpa.alloc(u32, rows.len);
+            defer gpa.free(into_rows);
+            for (0..record.terminal_count) |terminal| for (all.terminals.items, 0..) |own, i| {
+                rows[terminal * instances + i] = making.rowOf(own[terminal]);
+                into_rows[terminal * instances + i] = try making.matrixRow(rows[terminal * instances + i]);
+            };
             for (record.outputs[0..record.linearize_count], 0..) |output, at| {
                 var buffer: [assembly.places_max]assembly.Place = undefined;
                 const first = cells + @as(u32, @intCast(at * instances));
@@ -113,12 +118,9 @@ pub const Tables = struct {
                     try making.stamps[@backingInt(output.plane)].append(gpa, .{ .row = row, .column = column, .term = first + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(place.minus)) << 31 });
                 };
             }
-            const multipliers = batch.field(for (record.field_names[0..record.field_count], 0..) |named, at| {
-                if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
-            } else return null);
-            try listSites(gpa, record, instances, cells, rows, multipliers, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
-            const words = device.layoutOf(device.modelOfKernel(kind)).word_count;
-            into.* = .{ .kernel = index, .args = .{
+            try listSites(gpa, record, instances, cells, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
+            try point_rows.appendSlice(gpa, rows);
+            into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
                 .last = undefined,
                 .slot = undefined,
@@ -126,8 +128,9 @@ pub const Tables = struct {
                 .limited = undefined,
                 .cells = undefined,
                 .rows = undefined,
-                .multiplier = try put(queue, f64, multipliers),
-                .table = try put(queue, f64, batch.card[words + 1 ..][0..record.word_count]),
+                .multiplier = try put(queue, f64, all.multipliers.items),
+                .card = try put(queue, u32, all.cards.items),
+                .tables = try put(queue, f64, all.tables.items),
                 .first_point = points,
                 .first_cell = cells,
                 .instances = @intCast(instances),
@@ -135,8 +138,7 @@ pub const Tables = struct {
                 .live = 0,
                 .slots = asked.lanes + 3,
             } };
-            try point_rows.appendSlice(gpa, rows);
-            points += @intCast(count);
+            points += @intCast(rows.len);
             cells += @intCast(record.linearize_count * instances);
         }
         const transistor_sites: u32 = @intCast(site_cells.items.len);
@@ -191,7 +193,7 @@ pub const Tables = struct {
         view.sums = try queue.column(f64, card.view.parts * (card.view.basis_max + 2));
         const last = try queue.column(f64, points * slots);
         const terminals = try put(queue, u32, point_rows.items);
-        for (batches) |*batch| {
+        for (kinds) |*batch| {
             batch.args.x = view.x;
             batch.args.last = last;
             batch.args.rows = terminals;
@@ -200,7 +202,7 @@ pub const Tables = struct {
             batch.args.limited = &view.round[0].limited;
             batch.args.cells = view.cells;
         }
-        return .{ .row_of = row_of, .source_of_part = try arena.dupe(u32, making.parts.items), .batches = batches };
+        return .{ .row_of = row_of, .source_of_part = try arena.dupe(u32, making.parts.items), .kinds = kinds };
     }
 };
 
@@ -225,6 +227,36 @@ pub fn put(queue: anytype, comptime T: type, values: []const T) ![*]T {
 }
 
 // ---- private ----
+
+/// The batches of one kernel as one: an instance's terminals, its multiplier, its card's table.
+const Gathered = struct {
+    terminals: std.ArrayList([4]core.circuit.NodeId) = .empty,
+    multipliers: std.ArrayList(f64) = .empty,
+    cards: std.ArrayList(u32) = .empty,
+    tables: std.ArrayList(f64) = .empty,
+
+    fn deinit(all: *Gathered, gpa: Allocator) void {
+        inline for (.{ &all.terminals, &all.multipliers, &all.cards, &all.tables }) |list| list.deinit(gpa);
+    }
+
+    /// Null for a batch of other terminals or without a multiplier.
+    fn add(all: *Gathered, gpa: Allocator, batch: core.circuit.Batch, record: *const abi.Layout) !?void {
+        if (record.terminal_count != 4) return null;
+        const field: u8 = for (record.field_names[0..record.field_count], 0..) |named, at| {
+            if (std.mem.eql(u8, std.mem.span(named), "mfactor")) break @intCast(at);
+        } else return null;
+        const words = device.layoutOf(device.modelOfKernel(device.kindOf(batch))).word_count;
+        const card_index: u32 = @intCast(all.tables.items.len / record.word_count);
+        try all.tables.appendSlice(gpa, batch.card[words + 1 ..][0..record.word_count]);
+        try all.multipliers.appendSlice(gpa, batch.field(field));
+        try all.cards.appendNTimes(gpa, card_index, batch.instance_count);
+        for (0..batch.instance_count) |i| {
+            var own: [4]core.circuit.NodeId = undefined;
+            for (&own, 0..) |*node, terminal| node.* = batch.terminal(@intCast(terminal))[i];
+            try all.terminals.append(gpa, own);
+        }
+    }
+};
 
 /// A cell that enters a row, or an entry of one.
 const Stamp = struct { row: u32, column: u32, term: u32 };
