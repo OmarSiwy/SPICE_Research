@@ -250,7 +250,7 @@ pub fn writeTable(writer: *std.Io.Writer, case: Case, measurement: Measurement, 
     });
     try measurement.evaluations.print(writer, "  ");
     const krylov = outcome.krylov;
-    if (krylov.solves > 0) try writer.print("  N2: {d} solves, {d} Krylov steps ({d:.1} per solve), {d} solved directly ({d} refused), {d} solve multiply-adds; mesh factor {t}\n", .{
+    if (krylov.solves > 0) try writer.print("  by iteration: {d} solves, {d} Krylov steps ({d:.1} per solve), {d} solved directly ({d} refused), {d} solve multiply-adds; mesh factor {t}\n", .{
         krylov.solves, krylov.iterations, @as(f64, @floatFromInt(krylov.iterations)) / @as(f64, @floatFromInt(krylov.solves)), krylov.fallbacks, krylov.refused, krylov.pairs, placed.where.preconditioner,
     });
     try writer.print("  wall {d:.3} ms, median of {d}, spread {d:.1}% ({d:.3} to {d:.3} ms)\n", .{

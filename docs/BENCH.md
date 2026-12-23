@@ -2121,3 +2121,18 @@ kernel is bound by its slots; the supply's row of the residual, at most
 32,662 terms, still takes up to 77 us and wants a segmented sum of its own,
 another launch or the eight parts above. The elimination is worth more there
 than here: about 230 us of 280 an assembly.
+
+## 33. The held factor (DECISIONS HF1 to HF5)
+
+**The line, written before the first run of the new solver.** In the core, one
+core, one worker, back-to-back pairs of the default against `main`:
+the factor and solve regions together at least 5 times less on `logic_10k`
+and 1.8 times on `digital_pll`; no case of the testbed slower than 1.05 in its
+whole run; accepted and rejected steps equal; iterations within 1%; the added
+error within the campaign's rule on every case, gain and attack included.
+`main` at the time (494a02d), for the line's sense: `logic_10k` 1,140 to 1,300 ms
+in the two regions (section 32), `digital_pll` 1,247, `caravel_clocking` 1,404
+(one counted run each). The campaign's program takes 94 and 211 ms in its
+linear part at home, so the second line is a loose one; it is left as it was given.
+The two layouts start from the campaign's settled state (`start` lines), since
+neither has an operating point from a cold start.

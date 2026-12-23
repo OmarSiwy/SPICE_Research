@@ -658,6 +658,8 @@ def parse_core(text):
             out["iterations"] = [int(v) for v in fields[1:]]
         elif head == "steps":
             out["steps"] = {fields[k]: int(fields[k + 1]) for k in range(1, len(fields), 2)}
+        elif head == "krylov":
+            out["krylov"] = " ".join(fields[1:])
         elif head == "continuation":
             out.setdefault("continuation", []).append(" ".join(fields[1:]))
         elif head == "evaluation":
