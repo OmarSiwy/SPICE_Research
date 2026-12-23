@@ -67,7 +67,7 @@ struct Census : LinearSolver {
         const double again = order ? pairs(start2, row2, values2, order, common.tol) : -1;
         if (order) klu_free_symbolic(&order, &c);
         fresh++;
-        moved = std::max(moved, (double)numeric->noffdiag);
+        moved = std::max(moved, (double)common.noffdiag);
         if (straight > 0) { most = std::max(most, here / straight); over += here > 2 * straight; }
         if (again > 0) most_again = std::max(most_again, here / again);
         all += here; all_diagonal += straight; all_again += again;
