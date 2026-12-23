@@ -9,6 +9,9 @@ shortest among itself and the nodes it hangs on, a transistor's the shortest amo
 are left out. `alone`: every node by itself, no neighbour asked. `tried`: nobody knows the lengths beforehand; the longest is
 tried first, and where it fails its points are paid for and its halves are tried. `followed`: in each block of 32 steps a row
 or a transistor starts one level above the one it ended the block before with; failed tries are paid for as well.
+`told`: the big step over 32 is made for all and paid for; what it shows of a node, its bend b = |start - 2 middle + end|,
+names the length: 32 where b is under 4 tau, half as long for every factor of 8 more; a row and a transistor take the worst
+bend among what they hang on. A length named too long is tried, paid for and halved; `missed` is the share of those.
 """
 import os
 import sys
@@ -87,7 +90,23 @@ def main():
                 below = np.concatenate([[0], np.cumsum(cost)])
                 used = np.minimum(l, start)
                 return (below[start + 1] - below[used]).mean()
-            print(f"  tau {1e3 * tau:5.2f} mV: points a node alone {share(alone[:, free]):.3f}; rows {share(row[:, free]):.3f}, transistors {share(device):.3f} of today's; tried from the top {tried(row[:, free]):.3f}, {tried(device):.3f}; followed {followed(row[:, free]):.3f}, {followed(device):.3f}; "
+            span, n = 1 << LEVELS, len(level) >> LEVELS
+            ends = x[np.arange(0, 2 * n + 1) * (span // 2)]
+            bend = np.abs(ends[0:-2:2] - 2 * ends[1::2] + ends[2::2])
+            bend[:, ~free] = 0
+            named = np.clip(LEVELS - np.ceil(np.log(np.maximum(bend / (4 * tau), 1e-9)) / np.log(8)), 0, LEVELS).astype(int)
+            of_device = named[:, devices].min(2)
+            of_row = named.copy()
+            for a, b in ((p, q) for p in range(4) for q in range(4) if p != q): np.minimum.at(of_row.T, devices[:, a], named.T[devices[:, b]])
+            for a, b in ((0, 1), (1, 0)):
+                if len(joined): np.minimum.at(of_row.T, joined[:, a], named.T[joined[:, b]])
+            def told(l, start):
+                start = np.repeat(start, span, axis=0)
+                below = np.concatenate([[0], np.cumsum(cost)])
+                used = np.minimum(l, start)
+                return (np.where(start < LEVELS, cost[LEVELS], 0) + below[start + 1] - below[used]).mean(), (l < start).mean()
+            (rows_told, rows_missed), (told_devices, missed) = told(row[:, free], of_row[:, free]), told(device, of_device)
+            print(f"  tau {1e3 * tau:5.2f} mV: points a node alone {share(alone[:, free]):.3f}; rows {share(row[:, free]):.3f}, transistors {share(device):.3f} of today's; tried from the top {tried(row[:, free]):.3f}, {tried(device):.3f}; followed {followed(row[:, free]):.3f}, {followed(device):.3f}; told {rows_told:.3f}, {told_devices:.3f}, missed {rows_missed:.0%}, {missed:.0%}; "
                   f"in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: " + " ".join(f"{(device == j).mean():.0%}" for j in range(LEVELS + 1)), flush=True)
 
 

@@ -2,7 +2,8 @@
 // name: How soon a circuit forgets the state it was started from
 // changes: nothing of ngspice's run; beside it, from three cuts, second runs on the same grid from a poor state: `bits`, every
 //          node at its nearer rail; `late`, the state of `back` steps before. Charge currents start at zero, the first steps are
-//          backward Euler. Printed: the distance to the first run, step by step
+//          backward Euler. Printed, step by step: the distance to the first run, worst node, rms over
+//          nodes, nodes off by over 1 mV (of them those that no gate hangs on)
 // class: a measurement
 // bench: tran
 // hooks: transient
@@ -26,6 +27,8 @@ IDEA(forget, "r7a-forget") {
         const std::vector<Point>& grid = first.published;
         const int steps = grid.size(), nodes = run.circuit.nodes;
         double high = 0;
+        std::vector<char> gated(nodes, 0);                      // a gate hangs on it; the others are inside a stack, or wire
+        for (const Device& d : run.circuit.devices) gated[d.node[1]] = 1;
         for (size_t s = 0; s < run.circuit.sources.size(); s++) if (run.circuit.sources[s].is_dc) high = std::max(high, run.source_at(s, 0));
         for (int quarter = 1; quarter < 4; quarter++) for (int kind = 0; kind < 2; kind++) {
             const int cut = steps * quarter / 4;
@@ -50,9 +53,9 @@ IDEA(forget, "r7a-forget") {
             for (size_t k = 0; k < second.published.size() && cut + 1 + (int)k < steps; k++) {
                 const Point &a = second.published[k], &b = grid[cut + 1 + k];
                 double worst = 0, sum = 0;
-                int over = 0;
-                for (int n = 1; n < nodes; n++) { const double e = std::fabs(a.x[n] - b.x[n]); worst = std::max(worst, e); sum += e * e; over += e > 1e-3; }
-                if (k < 4 || (k + 1) % 5 == 0) std::printf(" %zu:%.1e/%.1e/%d", k + 1, worst, std::sqrt(sum / (nodes - 1)), over);
+                int over = 0, inside = 0;
+                for (int n = 1; n < nodes; n++) { const double e = std::fabs(a.x[n] - b.x[n]); worst = std::max(worst, e); sum += e * e; over += e > 1e-3; inside += e > 1e-3 && !gated[n]; }
+                if (k == 0 || (k + 1) % 20 == 0) std::printf(" %zu:%.1e/%.1e/%d(%d)", k + 1, worst, std::sqrt(sum / (nodes - 1)), over, inside);
             }
             std::printf("\n");
             std::fflush(stdout);

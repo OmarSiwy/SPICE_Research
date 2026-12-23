@@ -1,0 +1,16 @@
+logic_10k: 5222 nodes, 10444 transistors, 100 steps
+  tau  1.00 mV: points a node alone 0.104; rows 0.137, transistors 0.121 of today's; tried from the top 0.242, 0.200; followed 0.203, 0.177; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 2% 2% 3% 6% 6% 81%
+  tau  0.10 mV: points a node alone 0.160; rows 0.207, transistors 0.189 of today's; tried from the top 0.424, 0.377; followed 0.322, 0.292; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 9% 4% 4% 6% 5% 74%
+  tau  0.01 mV: points a node alone 0.230; rows 0.280, transistors 0.263 of today's; tried from the top 0.608, 0.566; followed 0.452, 0.424; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 16% 4% 3% 6% 4% 66%
+sram_10k: 3444 nodes, 10216 transistors, 140 steps
+  tau  1.00 mV: points a node alone 0.209; rows 0.385, transistors 0.272 of today's; tried from the top 0.823, 0.534; followed 0.675, 0.474; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 7% 3% 13% 27% 33% 16%
+  tau  0.10 mV: points a node alone 0.369; rows 0.631, transistors 0.461 of today's; tried from the top 1.478, 1.039; followed 0.947, 0.770; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 26% 9% 10% 26% 29% 0%
+  tau  0.01 mV: points a node alone 0.551; rows 0.786, transistors 0.657 of today's; tried from the top 1.886, 1.527; followed 1.198, 1.000; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 48% 7% 18% 14% 12% 0%
+islands: 1658 nodes, 3304 transistors, 1002 steps
+  tau  1.00 mV: points a node alone 0.109; rows 0.152, transistors 0.125 of today's; tried from the top 0.264, 0.201; followed 0.232, 0.182; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 1% 1% 6% 7% 4% 80%
+  tau  0.10 mV: points a node alone 0.199; rows 0.276, transistors 0.217 of today's; tried from the top 0.603, 0.453; followed 0.444, 0.345; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 13% 4% 2% 4% 8% 70%
+  tau  0.01 mV: points a node alone 0.313; rows 0.427, transistors 0.350 of today's; tried from the top 0.963, 0.765; followed 0.681, 0.557; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 21% 4% 11% 10% 5% 48%
+digital_pll_use: 4091 nodes, 4343 transistors, 1012 steps
+  tau  1.00 mV: points a node alone 0.080; rows 0.118, transistors 0.111 of today's; tried from the top 0.192, 0.173; followed 0.175, 0.161; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 2% 1% 2% 7% 8% 81%
+  tau  0.10 mV: points a node alone 0.140; rows 0.232, transistors 0.220 of today's; tried from the top 0.456, 0.427; followed 0.374, 0.358; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 9% 1% 3% 16% 41% 30%
+  tau  0.01 mV: points a node alone 0.327; rows 0.480, transistors 0.461 of today's; tried from the top 1.036, 0.989; followed 0.795, 0.767; in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: 22% 3% 17% 52% 5% 0%
