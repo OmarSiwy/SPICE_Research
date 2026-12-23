@@ -6,7 +6,8 @@
 //! open, and the two machines produce different ones (docs/DECISIONS.md
 //! G2). One test per entry, so a card's record is per entry; a card model
 //! passes only when every test here passes on it. Without a CUDA device a
-//! test proves only that its launch compiles.
+//! test proves only that its launch compiles: enough for `zig build test`,
+//! a failure of the installed `gpu-oracle`.
 //! Cites: build brief 5 (step 8, the first run on a rented card) and 4.10;
 //! docs/REQUESTS.md request 11; docs/ARCHITECTURE.md section 6.1.
 //!
@@ -352,6 +353,13 @@ fn Inputs(comptime K: type) type {
     };
 }
 
+/// Whether a CUDA device is there to judge. None is an error under any
+/// runner but `tests/runner.zig`, which says that it runs on any host.
+fn cardOpens() error{NoCudaDevice}!bool {
+    if (exec.capability(.cuda).available()) return true;
+    return if (@hasDecl(@import("root"), "runs_on_any_host")) false else error.NoCudaDevice;
+}
+
 /// Expects the card's run of `K` over `inputs` to carry the bits of the
 /// host's width-1 run. Returns without a CUDA device.
 fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
@@ -365,7 +373,7 @@ fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     exec.map(K, &pool, .w1, args);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
 
     var launch: Launch = try .init(0);
     defer launch.deinit();
@@ -588,7 +596,7 @@ test "gpu oracle: gather" {
     kernel.gather.run(&pool, plane, lanes, entries, expected);
 
     const Entry = exec.EntryLaunch(kernel.gather.name, kernel.gather.entry, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
@@ -621,7 +629,7 @@ test "gpu oracle: reduce" {
     kernel.reduce.run(&pool, .w1, .{ .segment_starts = segment_starts, .terms = terms }, stage, expected, lanes);
 
     const Entry = exec.EntryLaunch(kernel.reduce.name, kernel.reduce.entry, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
@@ -649,7 +657,7 @@ test "gpu oracle: apply_matrix" {
     solver.linear.apply(pattern, system.values, x, expected, lane_count, &pool, .w1);
 
     const Entry = exec.EntryLaunch("apply_matrix", solver.linear.apply_matrix, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
@@ -671,7 +679,7 @@ test "gpu oracle: lu_factor" {
     defer dense.deinit(gpa);
     try testing.expect(dense.numeric.singular[5]);
     const Entry = exec.EntryLaunch("lu_factor", dense_lu.lu_factor, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
@@ -691,7 +699,7 @@ test "gpu oracle: lu_solve" {
     defer dense.deinit(gpa);
     const Factor = exec.EntryLaunch("lu_factor", dense_lu.lu_factor, .cuda);
     const Entry = exec.EntryLaunch("lu_solve", dense_lu.lu_solve, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var factor: Factor = try .init(0);
     defer factor.deinit();
     var launch: Entry = try .init(0);
@@ -713,7 +721,7 @@ test "gpu oracle: lu_replay" {
     defer sparse.deinit(gpa);
     try testing.expect(sparse.failed[5]);
     const Entry = exec.EntryLaunch("lu_replay", sparse_lu.lu_replay, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
@@ -734,7 +742,7 @@ test "gpu oracle: lu_replay_solve" {
     defer sparse.deinit(gpa);
     const Factor = exec.EntryLaunch("lu_replay", sparse_lu.lu_replay, .cuda);
     const Entry = exec.EntryLaunch("lu_replay_solve", sparse_lu.lu_replay_solve, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var factor: Factor = try .init(0);
     defer factor.deinit();
     var launch: Entry = try .init(0);
@@ -795,7 +803,7 @@ test "gpu oracle: newton_update" {
     newton.accept(&state, moved, step, &voltage, options, &pool, .w1);
 
     const Entry = exec.EntryLaunch("newton_update", newton.newton_update, .cuda);
-    if (!exec.capability(.cuda).available()) return;
+    if (!try cardOpens()) return;
     var launch: Entry = try .init(0);
     defer launch.deinit();
     var on_card: Card = .init(gpa);
