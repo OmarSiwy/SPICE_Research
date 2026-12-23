@@ -179,5 +179,5 @@ const Pair = struct {
 const none = std.math.maxInt(u32);
 
 /// What a row costs a direction outside the sweeps, in entries of a sweep: its vectors, and an entry of its own.
-const vector_work = 6;
-const matrix_work = 0.7;
+const vector_work = 3;
+const matrix_work = 0.5;

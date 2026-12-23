@@ -19,24 +19,28 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
 const crews = @import("crew.zig");
-const thinned = @import("thinned.zig");
 const Crew = crews.Crew;
 const Worker = crews.Worker;
 const Shares = crews.Shares;
-const Rows = thinned.Rows;
-const Sides = thinned.Sides;
-const Sweeps = thinned.Sweeps;
-const Side = @import("slices.zig").Side;
+const Sweeps = @import("thinned.zig").Sweeps;
+const Rows = @import("rows.zig").Rows;
+const Columns = @import("sides.zig").Columns;
+const Sides = @import("sides.zig").Sides;
 const Structure = @import("structure.zig").Structure;
 const Tree = @import("tree.zig").Tree;
 
 /// The end of a list, or no step.
 const none = std.math.maxInt(u32);
 
+/// The least entry of a node's inverse that is kept.
+const cut_inverse = 3e-3;
+
 /// One node's columns, and what it owes the nodes above it: a column for
 /// every row of theirs, the nearest node's first.
 const Piece = struct {
     columns: Rows = .{},
+    /// The thinned inverse of a node's own triangle, by columns of places in it, its sign turned; of a part none.
+    inverse: Rows = .{},
     owed_starts: std.ArrayList(u32) = .empty,
     owed_rows: std.ArrayList(u32) = .empty,
     owed: std.ArrayList(f64) = .empty,
@@ -46,6 +50,7 @@ const Piece = struct {
 
     fn deinit(piece: *Piece, gpa: Allocator) void {
         piece.columns.deinit(gpa);
+        piece.inverse.deinit(gpa);
         piece.owed_starts.deinit(gpa);
         piece.owed_rows.deinit(gpa);
         piece.owed.deinit(gpa);
@@ -62,7 +67,11 @@ const Making = struct {
     cut: f64,
     pieces: []Piece,
     shares: *const Shares,
+    /// Per node: where its columns lie, once it is made.
+    columns: []const Columns,
     sides: []Sides,
+    /// Per set: whether its sides are there.
+    laid: []bool,
     inverse: []f32,
     crew: *Crew,
     last: Worker = undefined,
@@ -80,9 +89,11 @@ const Making = struct {
         };
         const last = &making.pieces[set.nodes[set.nodes.len - 1]];
         if (last.state != .made) return;
-        sidesOf(making, set, &making.sides[index]) catch {
+        making.sides[index] = Sides.init(making.gpa, making.structure.n, &making.structure.tree, set, making.columns) catch {
             last.state = .out_of_memory;
+            return;
         };
+        making.laid[index] = true;
     }
 };
 
@@ -139,24 +150,6 @@ const Column = struct {
     }
 };
 
-/// The nodes of a set and under it, ascending.
-const Under = struct {
-    tree: *const Tree,
-    set: *const crews.Set,
-    last: u32,
-    at: u32 = 0,
-
-    fn next(under: *Under) ?u32 {
-        while (under.at <= under.last) {
-            const node = under.at;
-            under.at += 1;
-            const of = under.tree.nodes[node];
-            if (of.lo >= under.set.lo and of.hi <= under.set.hi) return node;
-        }
-        return null;
-    }
-};
-
 /// The thinned factor of the symmetric matrix whose lower triangle and
 /// diagonal `values`, one a slot of the pattern, holds at `structure`'s
 /// slots; null where a pivot is not positive. Left-looking, by columns: an
@@ -172,13 +165,18 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
     const shares: Shares = try .init(memory, &structure.tree, crew.size);
     const inverse = try memory.alloc(f32, n);
     const sides = try memory.alloc(Sides, shares.sets.len);
-    for (sides) |*own| own.* = .{ .arena = .init(gpa), .down = undefined, .up = undefined };
-    errdefer for (sides) |*own| own.arena.deinit();
+    const laid = try gpa.alloc(bool, sides.len);
+    defer gpa.free(laid);
+    @memset(laid, false);
+    errdefer for (sides, laid) |*own, there| if (there) own.deinit();
     const pieces = try gpa.alloc(Piece, structure.tree.nodes.len);
     defer gpa.free(pieces);
     @memset(pieces, .{});
     defer for (pieces) |*piece| piece.deinit(gpa);
-    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .shares = &shares, .sides = sides, .inverse = inverse, .crew = crew };
+    const columns = try gpa.alloc(Columns, pieces.len);
+    defer gpa.free(columns);
+    for (columns, pieces) |*own, *piece| own.* = .{ .own = &piece.columns, .inverse = &piece.inverse };
+    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .shares = &shares, .columns = columns, .sides = sides, .laid = laid, .inverse = inverse, .crew = crew };
     if (crew.size == 1) making.work(0, 0) else pool.run(crew.size, &making, Making.work);
     crew.end(&making.last);
     var entries: usize = 0;
@@ -187,14 +185,14 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
     for (pieces) |*piece| {
         if (piece.state == .out_of_memory) return error.OutOfMemory;
         good = good and piece.state == .made;
-        entries += 2 * piece.columns.others.items.len;
         products += piece.products;
     }
     if (!good) {
-        for (sides) |*own| own.arena.deinit();
+        for (sides, laid) |*own, there| if (there) own.deinit();
         arena.deinit();
         return null;
     }
+    for (sides) |*own| entries += own.entries;
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = @intCast(entries), .products = products };
 }
@@ -271,6 +269,7 @@ fn make(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f
         columns.end();
         wait(first, next, at, columns.others.items, @intCast(j - lo), start, @intCast(columns.others.items.len));
     }
+    if (node >= tree.parts) try invert(gpa, piece, lo, hi);
     // What is owed: the same sums for every row above, kept whole.
     var place: usize = hi - lo;
     var up = of.parent;
@@ -292,66 +291,31 @@ fn make(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f
     piece.state = .made;
 }
 
-/// The two sweeps of `set`, every node of it and under it being made.
-fn sidesOf(making: *const Making, set: *const crews.Set, sides: *Sides) Allocator.Error!void {
-    const gpa = making.gpa;
-    const tree = &making.structure.tree;
-    const n: usize = making.structure.n;
-    const m: usize = set.row_count;
-    const words = try gpa.alloc(u32, n + 3 * m + 2);
-    defer gpa.free(words);
-    // A row's place in the set, `none` for a row that is not in it.
-    const place = words[0..n];
-    const rows = words[n..][0..m];
-    const by_row = words[n + m ..][0 .. m + 1];
-    const cursors = words[n + 2 * m + 1 ..];
-    @memset(place, none);
-    var upper: Rows = .{};
-    defer upper.deinit(gpa);
-    var count: usize = 0;
-    for (set.nodes) |node| count += making.pieces[node].columns.others.items.len;
-    upper = try .init(gpa, m, count);
-    var at: u32 = 0;
-    for (set.nodes) |node| {
-        const columns = &making.pieces[node].columns;
-        const base: u32 = @intCast(upper.others.items.len);
-        upper.others.appendSliceAssumeCapacity(columns.others.items);
-        upper.values.appendSliceAssumeCapacity(columns.values.items);
-        for (tree.nodes[node].rows.from..tree.nodes[node].rows.to, columns.starts.items[1..]) |row, end| {
-            place[row] = at;
-            rows[at] = @intCast(row);
-            at += 1;
-            upper.starts.appendAssumeCapacity(base + end);
+/// The inverse of the node's own unit triangle, a column at a time by the
+/// columns of the triangle; an entry under `cut_inverse` is left out, the sums are made with it.
+fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void {
+    const m = hi - lo;
+    const columns = &piece.columns;
+    piece.inverse = try .init(gpa, m, columns.others.items.len);
+    const x = try gpa.alloc(f64, m);
+    defer gpa.free(x);
+    for (0..m) |j| {
+        @memset(x[j..], 0);
+        x[j] = 1;
+        for (j..m) |k| {
+            if (x[k] == 0) continue;
+            const from = columns.starts.items[k];
+            const end = columns.starts.items[k + 1];
+            for (columns.others.items[from..end], columns.values.items[from..end]) |row, value| {
+                // The node's own rows come first.
+                if (row >= hi) break;
+                x[row - lo] -= x[k] * value;
+            }
+            piece.products += end - from;
         }
+        for (x[j + 1 ..], j + 1..) |value, k| if (@abs(value) >= cut_inverse) try piece.inverse.add(gpa, @intCast(k), -value);
+        piece.inverse.end();
     }
-    assert(at == m);
-    // By rows: every column of a node of the set or under it, in ascending order.
-    @memset(by_row, 0);
-    const last = set.nodes[set.nodes.len - 1];
-    var under: Under = .{ .tree = tree, .set = set, .last = last };
-    while (under.next()) |node| for (making.pieces[node].columns.others.items) |row| {
-        if (place[row] != none) by_row[place[row] + 1] += 1;
-    };
-    for (0..m) |k| by_row[k + 1] += by_row[k];
-    @memcpy(cursors[0..m], by_row[0..m]);
-    const others = try gpa.alloc(u32, by_row[m]);
-    defer gpa.free(others);
-    const values = try gpa.alloc(f32, by_row[m]);
-    defer gpa.free(values);
-    under = .{ .tree = tree, .set = set, .last = last };
-    while (under.next()) |node| {
-        const columns = &making.pieces[node].columns;
-        for (0..tree.nodes[node].rows.to - tree.nodes[node].rows.from) |j| for (columns.starts.items[j]..columns.starts.items[j + 1]) |k| {
-            const own = place[columns.others.items[k]];
-            if (own == none) continue;
-            others[cursors[own]] = @intCast(tree.nodes[node].rows.from + j);
-            values[cursors[own]] = columns.values.items[k];
-            cursors[own] += 1;
-        };
-    }
-    const memory = sides.arena.allocator();
-    sides.down = try .init(memory, gpa, @intCast(n), rows, by_row, others, values, .down);
-    sides.up = try .init(memory, gpa, @intCast(n), rows, upper.starts.items, upper.others.items, upper.values.items, .up);
 }
 
 /// Puts column `k`, whose entries from `from` to `end` are still to be met, into the list of the next row it meets.

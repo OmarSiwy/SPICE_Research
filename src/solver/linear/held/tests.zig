@@ -294,6 +294,8 @@ test "a factor with nothing left out solves its matrix, one with small entries l
     defer gpa.free(x);
     const w = try gpa.alloc(f32, n + 1);
     defer gpa.free(w);
+    const aside = try gpa.alloc(f32, n + 1);
+    defer gpa.free(aside);
     var entries: [2]u32 = undefined;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -308,7 +310,7 @@ test "a factor with nothing left out solves its matrix, one with small entries l
         for (b) |*value| value.* = prng.random().float(f64) - 0.5;
         for (structure.unknown_of, w[0..n]) |unknown, *value| value.* = @floatCast(b[unknown]);
         w[n] = 0;
-        sweeps.apply(w);
+        sweeps.apply(w, aside);
         for (structure.unknown_of, w[0..n]) |unknown, value| x[unknown] = value;
         try testing.expect(try residual(gpa, pattern, plane, x, b) < bound);
     }

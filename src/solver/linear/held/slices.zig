@@ -22,7 +22,7 @@
 //!     - `pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, span: Span, y: []T) void`
 //! - `pub const Side = struct`: one triangular sweep.
 //!     - `pub fn init(arena: Allocator, gpa: Allocator, n: u32, rows: []const u32, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side`
-//!     - `pub fn sweep(side: *const Side, w: []f32) void`
+//!     - `pub fn sweep(side: *const Side, w: []f32) void`, `pub fn replace(side: *const Side, w: []f32, aside: []f32) void`
 //! - `pub const Direction = enum`: which end of the elimination a sweep starts from.
 
 const std = @import("std");
@@ -37,8 +37,8 @@ pub const lanes_wide = 16;
 /// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
 const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
 
-/// Which end of the elimination a sweep starts from.
-pub const Direction = enum { down, up };
+/// Which end of the elimination a sweep starts from; `at_once` for rows that all read what was there before it.
+pub const Direction = enum { down, up, at_once };
 
 /// The places of a matrix by slices of rows, and the slot of the assembled
 /// plane each reads. Padding reads the vector's zero past the last unknown.
@@ -155,9 +155,10 @@ pub const Side = struct {
         var levels: u32 = 0;
         var longest: u32 = 0;
         for (0..m) |k| {
-            const i = if (direction == .down) k else m - 1 - k;
+            const i = if (direction == .up) m - 1 - k else k;
             var above: u32 = 0;
             for (indices[starts[i]..starts[i + 1]]) |other| {
+                if (direction == .at_once) break;
                 assert(if (direction == .down) other < rows[i] else other > rows[i]);
                 above = @max(above, level[other]);
             }
@@ -216,15 +217,27 @@ pub const Side = struct {
 
     /// The sweep on `w` in place, which has an entry past the unknowns.
     pub fn sweep(side: *const Side, w: []f32) void {
+        side.run(w, w);
+    }
+
+    /// The same sums, every one of `w` as it was before; the rows' entries of `aside` are scratch.
+    pub fn replace(side: *const Side, w: []f32, aside: []f32) void {
+        side.run(w, aside);
+        for (side.rows) |row| w[row] = aside[row];
+    }
+
+    // ---- private ----
+
+    fn run(side: *const Side, w: []f32, out: []f32) void {
         assert(w.len > side.rows.len);
         for (side.slices) |slice| {
-            if (slice.length == 0) continue;
+            if (slice.length == 0 and w.ptr == out.ptr) continue;
             const end = slice.at + @as(usize, slice.rows) * slice.length;
             var place: usize = slice.at;
             if (slice.rows == 1) {
                 var sum = w[side.rows[slice.first]];
                 while (place < end) : (place += 1) sum -= side.values[place] * w[side.others[place]];
-                w[side.rows[slice.first]] = sum;
+                out[side.rows[slice.first]] = sum;
                 continue;
             }
             inline for (sweep_widths) |width| if (width > 1 and slice.rows == width) {
@@ -234,7 +247,7 @@ pub const Side = struct {
                     sums -= @as(@Vector(width, f32), side.values[place..][0..width].*) * gather(f32, width, w, side.others[place..][0..width]);
                 }
                 const sum: [width]f32 = sums;
-                for (rows, sum) |row, value| w[row] = value;
+                for (rows, sum) |row, value| out[row] = value;
             };
         }
     }
