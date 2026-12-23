@@ -65,7 +65,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 | Idea | Bound |
 |---|---|
 | Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
-| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc`, `mesh_600`, `mgmt_protect` (counts; not built) |
+| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc` (counts; not built). Only our own generated wiring looks like this: ladder interiors are 3 to 7% of the nodes of the three layouts. The 1.4x once given for `mesh_600` and `mgmt_protect` is withdrawn (it moved coupling capacitors approximately) |
 
 ## 6. What we distrust
 
