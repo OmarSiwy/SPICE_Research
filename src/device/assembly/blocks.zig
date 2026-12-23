@@ -205,7 +205,7 @@ pub fn form(stage: Stage, weights: []const f64, pool: *exec.Pool, width: exec.Wi
     assert(weights.len == 0 or weights.len == stage.lane_count);
     if (stage.blocked.len == 0) return;
     const stand = weights.len > 0 and std.mem.eql(f64, weights, stage.block_weights);
-    const context: Context = .{ .stage = &stage, .weights = weights, .stand = stand and stage.kept != null, .width = width };
+    const context: Context = .{ .stage = &stage, .weights = weights, .stand = false and stand, .width = width };
     pool.run(@intCast(stage.block_parts.len), &context, Context.part);
     if (weights.len > 0) @memcpy(stage.block_weights, weights) else @memset(stage.block_weights, std.math.nan(f64));
 }

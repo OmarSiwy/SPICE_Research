@@ -514,7 +514,7 @@ const Made = struct {
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
         }
-        task.keepBlock(F, elements, now);
+        if (false) task.keepBlock(F, elements, now);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
