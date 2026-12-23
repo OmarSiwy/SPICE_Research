@@ -144,6 +144,9 @@ pub const Kept = struct {
 const none = std.math.maxInt(u32);
 /// Elements of one block: their columns, some 340 bytes an element, take a third of a second cache of 1 MB.
 const block_len = 1024;
+/// Elements of a batch whose columns, block after block, still lie in a second cache of 1 to 2 MB from one iteration
+/// to the next; past it, what an evaluation needs is asked for ahead.
+const near_elements = 3 * block_len;
 /// Elements of a stretch of the carry: its terminal voltages stay in the first cache.
 const stretch_len = 256;
 /// Elements evaluated together: whole vectors of the widest width, their columns in the first two caches.
@@ -272,7 +275,11 @@ const Task = struct {
         };
         task.kept.found[index] = found;
         var first: usize = 0;
+        const far = task.elements > near_elements;
+        if (far) task.fetch(awake[0..@min(found, pack)]);
         while (first < found) : (first += pack) {
+            // The next pack's lines come while this one's kernel runs.
+            if (far and first + pack < found) task.fetch(awake[first + pack ..][0..@min(pack, found - first - pack)]);
             // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
             var elements: [pack]u32 = undefined;
             const count = @min(pack, found - first);
@@ -362,6 +369,21 @@ const Task = struct {
         var sum = F.load(zero, at);
         for (partials, volts) |partial, *volt| sum += F.load(partial, at) * F.load(volt, at);
         F.store(out, at, sum);
+    }
+
+    /// Asks for what an evaluation of `elements` will read and write and the
+    /// test did not touch: their staged cells and what they have shown.
+    fn fetch(task: *const Task, elements: []const u32) void {
+        const outputs: u8 = @intCast(task.stage.staged[task.offsets.batch].outputs.len);
+        for (0..outputs) |output| {
+            const column = task.cells(@intCast(output)).?;
+            for (elements) |element| @prefetch(&column[element], .{ .rw = .write, .locality = 2 });
+        }
+        const shown = task.kept.shown[task.first..];
+        for (elements) |element| {
+            @prefetch(&shown[element], .{ .rw = .write, .locality = 2 });
+            @prefetch(&shown[element][directions - 1], .{ .rw = .write, .locality = 2 });
+        }
     }
 
     /// Limits and evaluates `elements`, whole vectors of them, in the columns
