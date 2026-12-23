@@ -52,3 +52,13 @@ Read beside it, no line: the same steps as today with third order on (`stretch =
 - **The first iterate** is on the parabola through three points in place of the line, except behind a corner (`ahead`). It changes no answer beyond Newton's stop, and saves 5 to 10% of the evaluations.
 - **`digital_pll_use` was looked at while tuning**, error and time: at a stretch of 1.75 it was over, so what `stretch` may be rests on it too. `caravel_clocking_use` and the other judged ones were not run.
 - **Error is judged by pairs.** Our grid differs from A's on every deck, and there one run says little: the matrix batch found the exact solver's error on `digital_pll@30` to move by 6% when all tolerances move by 0.1% ([its rule](../matrix/REPORT.md)). So: 60 pairs at scales from 0.999 to 1.001, of each of the four errors the mean of ours over the mean of A's, its standard error from twenty blocks (`judge.py`). Met: under 1.005 by two standard errors in all four. Over: over it by two in any. Open: 240 pairs; still open counts as not met. The single run at scale 1 is printed beside it.
+
+## How the setting is chosen (23 December, before the tuning was read again)
+
+The branch keeps the six settings it tuned but neither their numbers nor a choice, so they are run once more, here, on the tuning circuits of `tune.sh` and nothing else: `third=3` with
+`stretch=1.5 per_ramp=3`, `stretch=1.6 per_ramp=3`, `stretch=1.6 per_ramp=4`, `stretch=1.75 per_ramp=4`, `per_ramp=3`, and alone. The rule: `judge.py`, 60 pairs; a setting stands if it is *met* on every
+tuning circuit (open counts as not met); of those that stand, the one with the fewest steps on the geometric mean is judged, once. `stretch=1.75` is out whatever it reads, since it was over on `digital_pll_use` in the first tuning.
+If none stands that stretches, the line's third part cannot be met and the idea closes here. The setting is committed before the judged run.
+
+Machine: Ryzen 9 3950X. Candidate A chooses held or exact by its own clock, so near the break-even (`logic_1k`) its bits differ from run to run, on `main` too;
+on `ring_1k`, `sram_1k`, `mesh_600` and `digital_pll` this branch with the option off has main's bits.
