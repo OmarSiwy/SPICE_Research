@@ -8,7 +8,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub const end`, `pub const print_step`: the window and ngspice's print step.
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const tran.Params`
@@ -17,7 +17,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const tran = @import("analyses").Module(.tran);
 
@@ -40,9 +39,6 @@ pub const expected_binding: probe.Region = .stamp_linear;
 pub const evidence = "brief 2.2 (round-4 oracle: ngspice 45.2 with KLU): on thin decks (chain, ring) factor " ++
     "plus solve is 20-23% and 21-29% goes to restamping extracted R and C every iteration; " ++
     "brief 4.11: post-layout thin, stamp-linear and assemble";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The window, in seconds: a few stage delays.
 pub const end: f64 = 1e-9;

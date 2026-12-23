@@ -156,6 +156,8 @@ pub fn session(comptime Case: type, arena: Allocator, circuit: *const Circuit, m
     // A query that starts from an operating point (a small-signal analysis)
     // names row 0 of the op table: the circuit as built.
     if (comptime !std.mem.eql(u8, @tagName(Case.analysis), "op")) parameters.op = &.{.{}};
+    // One that reads a transient's run names row 0 of the tran table: the case's own.
+    if (@hasDecl(Case, "transient")) parameters.tran = try arena.dupe(@typeInfo(@TypeOf(parameters.tran)).pointer.child, &.{try Case.transient(arena, Case.size)});
     @field(parameters, @tagName(Case.analysis)) = points;
     assert(queries.len == points.len);
     return .{ .circuit = circuit, .queries = queries, .parameters = parameters, .machine = machine, .overrides = pinned(Case, pins) };

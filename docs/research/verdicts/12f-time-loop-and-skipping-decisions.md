@@ -39,6 +39,8 @@
 
 **2026-12-22, campaign (machine).** Not now. Nothing fills the store yet. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-23.** The store is out of the code: `tnoise` keeps no matrices, only the points the run publishes, and linearises again ([r1-A6](05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken)). Checkpoints would now save published points, not `G` and `C`.
+
 ### D-T2 One pattern for operating point and transient: pointer to dec-T2
 
 **Settled 2026-12-22.** One idea, one verdict: [dec-T2](02b-assembly-and-reductions.md#dec-t2-one-pattern-for-operating-point-and-transient-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status built; a session of `op` and `dc` alone drops the capacitors on branch `start` (ST7); best number second pattern costs 10 to 12 ms on the mesh (core).

@@ -48,7 +48,7 @@ test "calls and items are identical for 1 and N workers; with the probe out, all
     // (19 of the suite's 20 s in Debug) are
     // (tests/slow/transient_counts.zig), and `zig build bench` checks every case's.
     const gpa = testing.allocator;
-    const counted = if (probe.enabled) .{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op } else .{cases.Tag.prelayout_sweep};
+    const counted = if (probe.enabled) .{ cases.Tag.prelayout_sweep, cases.Tag.mixed_signal_counter, cases.Tag.ensemble_op, cases.Tag.noise_one_instant } else .{cases.Tag.prelayout_sweep};
     inline for (counted) |tag| {
         const Case = cases.Module(tag);
         var single: exec.Pool = try .init(gpa, testing.io, 1);

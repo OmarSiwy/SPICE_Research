@@ -4992,3 +4992,10 @@ runs beside each other; no factor of it is refused, and its instructions are the
 80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
 the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
 which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
+*It is where the code lies* (0077b012, one worker, fresh copies, 21 pairs, alone). In K26 every hot
+function had moved by 32 bytes within its line of 64. That `main` with 32 bytes of nothing before its code
+reads 1.021 against itself on `tran_chain_10k`, 1.015 on `tran_chain_1k`, 1.013 on `mesh_600`;
+K26 against the moved `main` reads 0.998, 1.000, 0.992. `logic_1k` and `sram_1k` kept
+1.013 there in `ab.py` (`main` against itself 1.000) with the instructions and user cycles of `main`,
+and read 1.005 and 0.996 over 16 sizes of the environment, which move the stack. What
+in `ab.py`'s own setting makes the difference is not known.

@@ -1,9 +1,9 @@
-//! Fixture: a bench case that does not conform. It declares no `status`, so
+//! Fixture: a bench case that does not conform. It declares no `evidence`, so
 //! the build must fail naming this file and that declaration.
 //! Cites: docs/ARCHITECTURE.md section 6.4.
 //!
 //! Contents: `name`, `row`, `Size`, `size`, `build`, `analysis`, `Point`,
-//! `points`, `expected_binding`, `evidence`.
+//! `points`, `expected_binding`.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -16,7 +16,6 @@ pub const Size = struct { stages: u32 };
 pub const size: Size = .{ .stages = 3 };
 pub const analysis = .op;
 pub const expected_binding: probe.Region = .evaluate;
-pub const evidence = "a fixture";
 pub const Point = struct { volts: f64 };
 
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {
