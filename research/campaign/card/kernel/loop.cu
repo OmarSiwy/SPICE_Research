@@ -81,11 +81,6 @@ HD void least(R* cell, R top, R under, int root) {      // of top / under or its
     if (v < *cell) *cell = v;
 #endif
 }
-#ifdef __CUDACC__
-const int TOGETHER = 32;                 // threads that share a chain through time: a warp, a step each
-#else
-const int TOGETHER = 1;
-#endif
 HD R larger(R a, R b) { return a > b ? a : b; }
 HD R smaller(R a, R b) { return a < b ? a : b; }
 
@@ -99,6 +94,25 @@ struct Round {
     int ops; Op op[512];
     int retired, from_step;
 };
+// A chain through time: one body, two schedules. On a card a warp shares it, a step a thread; a processor walks it.
+#ifdef __CUDACC__
+const int TOGETHER = 32;
+#define STEPS(w) const int k = i % 32; if (k < (w))
+#else
+const int TOGETHER = 1;
+#define STEPS(w) for (int k = 0; k < (w); k++)
+#endif
+template <class T> struct Current { T now, past; };
+// The current of a charge at step k: a c + q1 (charge before) + i1 (current before); c0 and i0 are those before the first step.
+template <class T> HD Current<T> through(const Round& r, int w, int k, T c, T& c0, T& i0) {
+#ifdef __CUDA_ARCH__                    // all steps at once: after d = 1, 2, 4, ... a thread holds the sum over its last 2 d steps
+    const unsigned all = ~0u >> (32 - w); const T last = __shfl_up_sync(all, c, 1); T t = k ? (T)r.i1[k] : 0, now = (T)r.a[k] * c + (T)r.q1[k] * (k ? last : c0) + (k ? 0 : (T)r.i1[0] * i0);
+    for (int d = 1; d < w; d *= 2) { const T t1 = __shfl_up_sync(all, t, d), before = __shfl_up_sync(all, now, d); if (k >= d) { now += t * before; t *= t1; } }
+    const T past = __shfl_up_sync(all, now, 1); return {now, k ? past : i0};
+#else
+    const T past = i0; i0 = (T)r.a[k] * c + (T)r.q1[k] * c0 + (T)r.i1[k] * past; c0 = c; return {i0, past};
+#endif
+}
 struct View {
     int N, n, D, S, P, blocks, entries;                                         // nodes, unknowns, devices, sources, slots
     const int *node, *sign, *threshold_of, *node_of, *start, *column, *diagonal, *block, *source_of;   // node[4 * d + t]
@@ -180,27 +194,23 @@ HD void invert(const View& s, int i) {                                          
     const R y[4] = {m[3] * d, -m[1] * d, -m[2] * d, m[0] * d};
     for (int t = 0; t < 4; t++) { v[t] = y[t]; h[t] = c[t & 2] * y[t & 1] + c[(t & 2) + 1] * y[2 + (t & 1)]; }
 }
-HD void right_side(const View& s, int u, R rel, R volt) {                       // one unknown, step after step
-    const Round& r = *s.r; const int w = s.w_; R charge = 0, current = 0;
-    for (int k = 0; k < w; k++) {
-        const size_t e = (size_t)u * w + k, row = (size_t)u * s.P;
-        s.I[row + r.slot[k]] = r.a[k] * s.Q[row + r.slot[k]] + r.q1[k] * s.Q[row + r.one[k]] + r.i1[k] * s.I[row + r.one[k]];
-        const R before = r.q1[k] * charge + r.i1[k] * current; charge = s.shift[e]; current = before + r.a[k] * charge;
-        const size_t p = (size_t)s.diagonal[u] * w + k;
-        s.scale[e] = 1 / (fabs(s.G[p] + r.a[k] * s.C[p]) * (rel * fabs(s.x[(size_t)s.node_of[u] * s.P + r.slot[k]]) + volt));
-        s.w[e] = -(s.stat[e] + s.I[row + r.slot[k]] + current) * s.scale[e];
+HD void right_side(const View& s, int i, R rel, R volt) {                       // one unknown
+    const Round& r = *s.r; const int w = s.w_, u = i / TOGETHER; const size_t row = (size_t)u * s.P; R q0 = s.Q[row + r.one[0]], i0 = s.I[row + r.one[0]], c0 = 0, j0 = 0;
+    STEPS(w) {
+        const size_t e = (size_t)u * w + k, p = (size_t)s.diagonal[u] * w + k; const R now = through(r, w, k, s.Q[row + r.slot[k]], q0, i0).now, moved = through(r, w, k, s.shift[e], c0, j0).now;
+        s.I[row + r.slot[k]] = now; s.scale[e] = 1 / (fabs(s.G[p] + r.a[k] * s.C[p]) * (rel * fabs(s.x[(size_t)s.node_of[u] * s.P + r.slot[k]]) + volt)); s.w[e] = -(s.stat[e] + now + moved) * s.scale[e];
     }
 }
-HD void sites(const View& s, int c, R rel, R amps, R least_q, R factor, int from_lane, int to_lane, int with_bound) {   // one charge, step after step
-    const Round& r = *s.r; const R *q = s.site_q + (size_t)c * s.P; R* i = s.site_i + (size_t)c * s.P;
-    for (int k = from_lane; k < to_lane; k++) {
-        const R q0 = q[r.slot[k]], qa = q[r.one[k]], qb = q[r.two[k]], qc = q[r.three[k]];
-        const R i0 = r.a[k] * q0 + r.q1[k] * qa + r.i1[k] * i[r.one[k]]; i[r.slot[k]] = i0;
-        if (!with_bound) continue;
-        const R tolerance = factor * larger(amps + rel * larger(fabs(i0), fabs(i[r.one[k]])), rel * larger(larger(fabs(q0), fabs(qa)), least_q) * r.per[0][k]);
+HD void sites(const View& s, int i, R rel, R amps, R least_q, R factor, int w, int with_bound) {   // one charge
+    const Round& r = *s.r; const size_t row = (size_t)(i / TOGETHER) * s.P; const R* q = s.site_q + row; R *held = s.site_i + row, c0 = q[r.one[0]], j0 = held[r.one[0]];
+    STEPS(w) {
+        const R q0 = q[r.slot[k]], qa = q[r.one[k]], qb = q[r.two[k]], qc = q[r.three[k]]; const Current<R> c = through(r, w, k, q0, c0, j0); held[r.slot[k]] = c.now;
+        if (with_bound) {
+        const R tolerance = factor * larger(amps + rel * larger(fabs(c.now), fabs(c.past)), rel * larger(larger(fabs(q0), fabs(qa)), least_q) * r.per[0][k]);
         const R d0 = (q0 - qa) * r.per[0][k], d1 = (qa - qb) * r.per[1][k], d2 = (qb - qc) * r.per[2][k], e0 = (d0 - d1) * r.per[3][k], e1 = (d1 - d2) * r.per[4][k];
         least(s.bound + 2 * k, tolerance, larger(amps, .5 * fabs(e0)), 0);
         least(s.bound + 2 * k + 1, tolerance, larger(amps, .08333333333 * fabs((e0 - e1) * r.per[5][k])), 1);
+        }
     }
 }
 // Z_j = P^-1 (V_j / scale), one block of unknowns. Step k gets b from the one before, leaves m (x - b), and hands on A b + g.
@@ -225,15 +235,11 @@ HD void precondition(const View& s, int j, int i) {
 #endif
 }
 HD void product(const View& s, const Half* z, int i) {                          // w = scale (G z + d/dt C z), one row
-    const Round& r = *s.r; const int w = s.w_, u = i / TOGETHER; Half g, c;
-    auto sum = [&](int k) { g = c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const Half x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; } };
-#ifdef __CUDA_ARCH__
-    const int k = i % 32; if (k >= w) return; const unsigned all = ~0u >> (32 - w); sum(k); const Half last = __shfl_up_sync(all, c, 1); Half t = r.i1[k], now = (Half)r.a[k] * c + (k ? (Half)r.q1[k] * last : 0);
-    for (int d = 1; d < w; d *= 2) { const Half t1 = __shfl_up_sync(all, t, d), before = __shfl_up_sync(all, now, d); if (k >= d) { now += t * before; t *= t1; } }
-    s.w[(size_t)u * w + k] = (g + now) * s.scale[(size_t)u * w + k];
-#else
-    Half charge = 0, now = 0; for (int k = 0; k < w; k++) { sum(k); now = (Half)r.a[k] * c + (Half)r.q1[k] * charge + (Half)r.i1[k] * now; charge = c; s.w[(size_t)u * w + k] = (g + now) * s.scale[(size_t)u * w + k]; }
-#endif
+    const int w = s.w_, u = i / TOGETHER; Half c0 = 0, i0 = 0;
+    STEPS(w) {
+        const size_t at = (size_t)u * w + k; Half g = 0, c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const Half x = z[(size_t)s.column[p] * w + k]; const size_t e = (size_t)p * w + k; g += s.G[e] * x; c += s.C[e] * x; }
+        s.w[at] = (g + through(*s.r, w, k, c, c0, i0).now) * s.scale[at];
+    }
 }
 HD void solution(const View& s, int used, R rel, R volt, int i) {
     R t = 0; for (int j = 0; j < used; j++) t += s.r->solution[j] * s.Z[(size_t)j * s.n * s.w_ + i];
@@ -258,11 +264,11 @@ HD void publish_devices(const View& s, int retired, int i) {                    
     for (int c = 0; c < 3; c++) s.site_q[(size_t)(3 * d + c) * s.P + slot] = s.T[gate[c] * S + e];
     for (int t = 0; t < 4; t++) s.point[(size_t)(4 * d + t) * s.P + slot] = s.x[(size_t)s.node[4 * d + t] * s.P + slot];
 }
-HD void publish_unknowns(const View& s, int retired, int u) {
-    const Round& r = *s.r; const size_t S = s.stride, row = (size_t)u * s.P;
-    for (int k = 0; k < retired; k++) {
+HD void publish_unknowns(const View& s, int retired, int i) {
+    const Round& r = *s.r; const int u = i / TOGETHER; const size_t S = s.stride, row = (size_t)u * s.P; R q0 = s.Q[row + r.one[0]], i0 = s.I[row + r.one[0]];
+    STEPS(retired) {
         R q = 0; for (int p = s.at_start[u]; p < s.at_start[u + 1]; p++) q += s.T[(size_t)(s.at_item[p] % 4) * S + (size_t)(s.at_item[p] / 4) * s.w_ + k];
-        s.Q[row + r.slot[k]] = q; s.I[row + r.slot[k]] = r.a[k] * q + r.q1[k] * s.Q[row + r.one[k]] + r.i1[k] * s.I[row + r.one[k]];
+        s.I[row + r.slot[k]] = through(r, retired, k, q, q0, i0).now; s.Q[row + r.slot[k]] = q;
     }
 }
 HD void keep(const View& s, int n) { for (int k = 0; k < s.r->retired; k++) s.kept[(size_t)n * s.kept_steps + s.r->from_step + k] = s.x[(size_t)n * s.P + s.r->slot[k]]; }
@@ -464,7 +470,7 @@ int main(int argc, char** argv) {
         up(far, r, 1); if (r->ops) { up(s.source_x, source_x, (size_t)512 * S); const int newest = history.front().slot; EACH(N, move(s, newest, low, high, i)); EACH(4 * D, join_devices(s, i)); }
         { R* z = s.worst; EACH(256, z[i] = 0); R* b = s.bound; EACH(512, b[i] = 1e300); int* l = s.limited; EACH(512, l[i] = 0); }
         EACH(D * w, take_point(s, i)); evaluate_all(w); EACH(D * w, carry_to_iterate(s, i)); EACH(n * w, sum_nodes(s, i)); EACH(entries * w, sum_entries(s, i)); EACH(s.blocks * w, invert(s, i));
-        EACH(3 * D, sites(s, i, rel, amps, least_q, factor, 0, w, 1)); EACH(n, right_side(s, i, rel, volt));
+        EACH(3 * D * TOGETHER, sites(s, i, rel, amps, least_q, factor, w, 1)); EACH(n * TOGETHER, right_side(s, i, rel, volt));
 
         // GMRES over all steps.
         std::vector<std::vector<R>> H; std::vector<R> g, cosine, sine; int used = 0; R start = 0;
@@ -502,7 +508,7 @@ int main(int argc, char** argv) {
         // x takes the update; what was accepted is published.
         { const int* no = s.node_of; R* x = s.x; const Half* d = s.dx; const Round* q = s.r; const int pool = P; EACH(n * w, x[(size_t)no[i / w] * pool + q->slot[i % w]] += d[i]); }
         r->retired = retired; r->from_step = (int)times.size() - retired; r->ops = 0; if ((int)times.size() > s.kept_steps) { std::fprintf(stderr, "more steps than room\n"); return 3; }
-        if (retired) { up(far, r, 1); EACH(D * retired, publish_devices(s, retired, i)); EACH(n, publish_unknowns(s, retired, i)); EACH(3 * D, sites(s, i, rel, amps, least_q, factor, 0, retired, 0)); EACH(N, keep(s, i)); wait(); }
+        if (retired) { up(far, r, 1); EACH(D * retired, publish_devices(s, retired, i)); EACH(n * TOGETHER, publish_unknowns(s, retired, i)); EACH(3 * D * TOGETHER, sites(s, i, rel, amps, least_q, factor, retired, 0)); EACH(N, keep(s, i)); wait(); }
         for (int k = 0; k < retired; k++) history.push_front({window[k].time, window[k].step.h, window[k].bound, window[k].slot});
         window.erase(window.begin(), window.begin() + retired);
         while (history.size() > (size_t)KEEP) { const int gone = history.back().slot; history.pop_back(); bool still = false; for (auto& q : history) still = still || q.slot == gone; if (!still) free_slots.push_back(gone); }
