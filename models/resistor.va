@@ -20,8 +20,9 @@
 // `noisy=0` (ngspice; `noise=0` there and in HSPICE, through the host's
 // alias table in device/bind.zig) turns the generator off.
 //
-// ponytail: no flicker noise (resnoise.c, gated on KF, default 0). Add it
-// when a deck names it.
+// Flicker KF |i|^AF / (A f^EF), off by default (KF = 0). A is the effective
+// noise area (L - 2 SHORT)^LF (W - 2 NARROW)^WF of ressetup.c, which the host
+// resolves with the rest of the geometry; 1 without one.
 
 `include "constants.vams"
 `include "disciplines.vams"
@@ -40,6 +41,10 @@ module resistor(p, n);
     parameter real tc2   = 0.0;                  // 1/degC^2  quadratic tempco
     parameter real tce   = 0.0;                  // %/degC    exponential tempco
     parameter integer noisy = 1 from [0:1];      // -         0: noiseless
+    parameter real kf    = 0.0;                  // -         flicker coefficient
+    parameter real af    = 1.0;                  // -         its current exponent
+    parameter real ef    = 1.0;                  // -         its frequency exponent
+    parameter real area  = 1.0 from (0:inf);     // -         effective noise area
 
     real tdev, dt, rt;
 
@@ -55,5 +60,7 @@ module resistor(p, n);
         // the resistance to zero is a NaN here as it is there.
         I(p, n) <+ V(p, n) / rt;
         I(p, n) <+ white_noise(noisy * 4.0 * 1.38064852e-23 * (tdev + 273.15) / rt, "thermal");
+        // KF off: no power, which every evaluation would pay for too.
+        I(p, n) <+ flicker_noise((kf != 0.0) ? noisy * kf * pow(abs(V(p, n) / rt), af) / area : 0.0, ef, "1overf");
     end
 endmodule

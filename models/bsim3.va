@@ -14,7 +14,7 @@
 // Not implemented:
 //   * Gm/Gds/Gmb, junction conductances and the hand-chained d*/dV of the C:
 //     AD differentiates the value chain below.
-//   * Intrinsic/overlap/junction charges (capMod 0-3), NQS, noise. The
+//   * Intrinsic/overlap/junction charges (capMod 0-3), NQS. The
 //     b3ld.c capMod=3 charge section is the next block to add for .tran.
 //   * L/W/P binning families (l*/w*/p* card params) and binunit:
 //     pParam->X equals model->X.
@@ -127,6 +127,31 @@ module bsim3(d, g, s, b);
     parameter real xti  = 3.0;
     parameter real ijth = 0.1;           // A (0 disables linearization)
     parameter real rsh  = 0.0;           // ohm/square
+    // noise (b3noi.c)
+    parameter integer noimod = 1 from [1:6];
+    parameter real kf   = 0.0;
+    parameter real af   = 1.0;
+    parameter real ef   = 1.0;
+    parameter real noia = 1.0e20;        // (default: type-dependent)
+    parameter real noib = 5.0e4;         // (default: type-dependent)
+    parameter real noic = -1.4e-12;      // (default: type-dependent)
+    parameter real em   = 4.1e7;         // V/m
+    parameter real lintnoi = 0.0;        // m
+    // the channel charge the noise of noimod 2 and 4 is of
+    parameter integer capmod = 3 from [1:3];
+    parameter real dlc  = 0.0;           // m (default: lint)
+    parameter real dwc  = 0.0;           // m (default: wint)
+    parameter real llc  = 0.0;           // (default: ll, and so the others)
+    parameter real lwc  = 0.0;
+    parameter real lwlc = 0.0;
+    parameter real wlc  = 0.0;
+    parameter real wwc  = 0.0;
+    parameter real wwlc = 0.0;
+    parameter real clc  = 0.1e-6;        // m
+    parameter real cle  = 0.6;
+    parameter real noff = 1.0;
+    parameter real voffcv = 0.0;         // V
+    parameter real moin = 15.0;
 
     // ---- instance parameters ---------------------------------------------
     parameter real l  = 5.0e-6 from (0:inf);
@@ -160,6 +185,10 @@ module bsim3(d, g, s, b);
     real ibs, ibd;
     real t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11;
     real tmp1, tmp2, tmp3, tmp4;
+    // noise
+    real gsum, sid, fln, qinv, noian, noibn, noicn;
+    real lnoi, delclm, n0, nl, ssi, swi;
+    real leffcv, weffcv, abulkcv, vgstcv, vgdp, vfbzb, tcen, coxcv, vdsatcv, vdscv;
 
     // Junction diode current, b3ld.c lines 427-481: raw exponential with
     // gmin, linearized above vjm when ijth > 0 (v3.3 behavior). With ijth = 0
@@ -624,5 +653,102 @@ module bsim3(d, g, s, b);
         else V(d, di) <+ 0.0;
         if (gsource > 0.0) I(s, si) <+ gsource * V(s, si);
         else V(s, si) <+ 0.0;
+
+        // ============ noise (b3noi.c) =====================================
+        // RD/RS thermal; the channel's thermal by noimod: 1 and 3 SPICE2's
+        // 8/3 kT (gm+gds+gmbs), 5 and 6 the same with its factor carried from
+        // saturation to vds = 0, 2 and 4 by the inversion charge; flicker: 1, 4
+        // and 5 SPICE2's, 2, 3 and 6 BSIM3's number and mobility fluctuation.
+        // gm+gds+gmbs is the current's slope by the source it leaves by.
+        // Under 5 and 6 b3noi.c takes vds with its sign, so that a device
+        // turned round is up to twice as loud: here the two ends are alike.
+        if (gdrain > 0.0) I(d, di) <+ white_noise(4.0 * 1.38064852e-23 * tk * gdrain, "rd");
+        if (gsource > 0.0) I(s, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * gsource, "rs");
+        if ((noimod == 2) || (noimod == 4)) begin
+            // The channel charge of b3ld.c's charge model at this bias.
+            t0 = pow(l, lln);
+            t1 = pow(w, lwn);
+            leffcv = l + xl - 2.0 * (($param_given(dlc) ? dlc : lint)
+                   + ($param_given(llc) ? llc : ll) / t0
+                   + ($param_given(lwc) ? lwc : lw) / t1
+                   + ($param_given(lwlc) ? lwlc : lwl) / (t0 * t1));
+            t2 = pow(l, wln);
+            t3 = pow(w, wwn);
+            weffcv = w + xw - 2.0 * (($param_given(dwc) ? dwc : wint)
+                   + ($param_given(wlc) ? wlc : wl) / t2
+                   + ($param_given(wwc) ? wwc : ww) / t3
+                   + ($param_given(wwlc) ? wwlc : wwl) / (t2 * t3));
+            abulkcv = abulk0 * (1.0 + pow(clc / leffcv, cle));
+            t0 = vt * n * noff;
+            t1 = (vgst - voffcv) / t0;
+            if (t1 > 34.0) vgstcv = vgst - voffcv;
+            else if (t1 < -34.0) vgstcv = t0 * ln(1.0 + 1.713908431e-15);
+            else vgstcv = t0 * ln(1.0 + exp(t1));
+            coxcv = cox;
+            vgdp = vgstcv;
+            if (capmod == 3) begin
+                // The charge's own thickness, and the surface potential's rise.
+                t0 = -0.5 * dvt1w * weff * leff / lt0;
+                t1 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
+                t0 = -0.5 * dvt1 * leff / lt0;
+                t2 = (t0 > -34.0) ? exp(t0) : 1.713908431e-15;
+                vfbzb = type * vth0i - (vbi - phi) * (dvt0w * t1 * (1.0 + 2.0 * t1)
+                      + dvt0 * t2 * (1.0 + 2.0 * t2))
+                      + k3 * tox * phi / (weff + w0)
+                      + k1ox * (sqrt(1.0 + nlx / leff) - 1.0) * sqrtphi
+                      + (kt1 + kt1l / leff) * tempratio - phi - k1x * sqrtphi;
+                t0 = k1ox * sqrtphi;
+                t1 = moin * vt * k1ox * k1ox;
+                if (k1ox <= 0.0) begin
+                    t0 = 0.5 * sqrtphi;
+                    t1 = 0.25 * moin * vt;
+                end
+                t2 = vgstcv - vt * ln(1.0 + (2.0 * t0 + vgstcv) * vgstcv / t1) - 0.001;
+                vgdp = 0.5 * (t2 + sqrt(t2 * t2 + 0.004 * vgstcv));
+                t3 = 4.0 * (vth - vfbzb - phi);
+                t0 = (vgstcv + ((t3 >= 0.0) ? t3 : 1.0e-20)) / (2.0e8 * tox);
+                tcen = 1.9e-9 / (1.0 + pow(t0, 0.7));
+                coxcv = cox * (1.03594e-10 / tcen) / (cox + 1.03594e-10 / tcen);
+            end
+            vdsatcv = vgdp / abulkcv;
+            if (capmod == 1) vdscv = min(vdsatcv, vdsx);
+            else begin
+                t0 = vdsatcv - vdsx - 0.02;
+                vdscv = vdsatcv - 0.5 * (t0 + sqrt(t0 * t0 + 0.08 * vdsatcv));
+                if (vdsx == 0.0) vdscv = 0.0;
+            end
+            t0 = abulkcv * vdscv;
+            qinv = coxcv * weffcv * leffcv
+                 * (vgdp - 0.5 * t0 + t0 * t0 / (12.0 * (vgdp - 0.5 * t0 + 1.0e-20)));
+            sid = m * ueff * qinv / (leff * leff + ueff * qinv * rds);
+        end else begin
+            gsum = abs((mode > 0.0) ? ddx(id, V(si)) : ddx(id, V(di)));
+            if (noimod >= 5) sid = (3.0 - min(vdsx, vdsat) / vdsat) * gsum / 3.0 * m;
+            else sid = 2.0 * gsum / 3.0 * m;
+        end
+        I(di, si) <+ white_noise(4.0 * 1.38064852e-23 * tk * sid, "id");
+        if ((noimod == 1) || (noimod == 4) || (noimod == 5))
+            // KF off: no power, which every evaluation would pay for too.
+            fln = (kf != 0.0) ? m * kf * pow(max(id, 1.0e-38), af) / (leff * leff * cox) : 0.0;
+        else begin
+            noian = $param_given(noia) ? noia : ((type > 0.0) ? 1.0e20 : 9.9e18);
+            noibn = $param_given(noib) ? noib : ((type > 0.0) ? 5.0e4 : 2.4e3);
+            noicn = $param_given(noic) ? noic : ((type > 0.0) ? -1.4e-12 : 1.4e-12);
+            lnoi = leff - 2.0 * lintnoi;
+            delclm = 0.0;
+            if (em > 0.0)
+                delclm = max(litl * ln(max(((vdsx - vdseff) / litl + em) / esat, 1.0e-38)), 0.0);
+            n0 = cox * vgsteff / 1.6021766208e-19;
+            nl = n0 * (1.0 - abulk / vgst2vtm * vdseff);
+            ssi = 1.6021766208e-19 * 1.6021766208e-19 * 8.62e-5 * id * tk * ueff
+                / (1.0e8 * abulk * cox * lnoi * lnoi)
+                * (noian * ln(max((n0 + 2.0e14) / (nl + 2.0e14), 1.0e-38))
+                 + noibn * (n0 - nl) + noicn * 0.5 * (n0 * n0 - nl * nl))
+                + 8.62e-5 * tk * id * id / (1.0e8 * lnoi * lnoi * weff) * delclm
+                * (noian + noibn * nl + noicn * nl * nl) / ((nl + 2.0e14) * (nl + 2.0e14));
+            swi = noian * 8.62e-5 * tk / (weff * leff * 4.0e36) * id * id;
+            fln = (ssi + swi > 0.0) ? m * ssi * swi / (ssi + swi) : 0.0;
+        end
+        I(di, si) <+ flicker_noise(fln, ef, "1overf");
     end
 endmodule
