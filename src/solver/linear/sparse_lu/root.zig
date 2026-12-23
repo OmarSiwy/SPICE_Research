@@ -322,7 +322,6 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
             if (epoch.* == unfactored) epoch.* = trial;
         }
     }
-    if (numeric.tiles) |*tiles| try tiles.gather(gpa, numeric.structure().?, pool);
     var pairs = replayPlanes(numeric, values, pivoting, pool, width) + replayOwn(numeric, values, pivoting);
     for (numeric.epoch_of_lane, numeric.singular) |epoch, singular| {
         numeric.fallback_count += @intFromBool(singular and epoch != unfactored and epoch != trial);
