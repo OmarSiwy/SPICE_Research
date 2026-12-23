@@ -9,6 +9,7 @@ sudo ln -sf "$(python3 -c 'import os, ziglang; print(os.path.join(os.path.dirnam
 zig version
 git clone -q https://github.com/Scouren/VerA /mnt/vera/src || exit 1
 cd /mnt/vera/src && git checkout -q "$1" || exit 1
+git submodule update -q --init --depth 1 || exit 1
 [ -z "${2:-}" ] || git apply --index "$here/fork.patch" || exit 1
 echo "commit $(git rev-parse HEAD), tree $(git write-tree)"
 zig build test > /tmp/test.log 2>&1; code=$?
