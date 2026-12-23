@@ -48,7 +48,7 @@ D-K2t	closed, argued: its verdict; bound 0% of a single run: it needs many value
 D-K6a	closed, measured: its verdict	closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core
 D-K6b	taken for one lane's tiles, up to four workers (SO11)	closed, priced: the factor of one circuit over a card's threads is a chain of 490 levels on logic_10k, 1.6 ms of launches on an H100, against 0.51 ms for the round's whole solve without a factor. For large layouts, as ES-N1
 D-K6c	closed, measured: ngspice's rule for a void node is its transient operating point, not an invented pivot	closed, by the same rule: such a lane fails its factor and goes to the host's ladder; a pivot invented on the card would give another answer than ngspice
-D-L7	closed, measured: 0 and 1% of the iterations	closed, counted: the same dependent rounds either way
+D-L7	built: 2 to 6% of a transient's iterations, none of an operating point's	closed, counted: the same dependent rounds either way
 D-M5	changes no cost	changes no cost
 D-M6	changes no cost	changes no cost
 D-ML7a	closed, measured: no evaluation at an accepted step, ngspice's counts on every case	closed, priced: the same; a shared launch would cost 36 us a step where none is needed
@@ -453,7 +453,7 @@ mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines an
 mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share
 mx-slices-cheapest	closed, measured: 0.998 of a run on four cores for 24 lines	not judged: a card's product is cut by its own prices, and the count of padding there is another
 held-flows	planned: some 180 lines in the held solver, none in a sweep	the same mathematics: the row leaves before the solve, so a card's loop has no case for it; the step in and out is a scatter an element
-held-internal	planned: one field of the layout record	the same matrix; two rows more a transistor, which a card minds less than a host
+held-internal	built: one field of the layout record, nothing in the solver	the same matrix; two rows more a transistor, which a card minds less than a host
 ES-ticket	closed, measured: 2.3x on four cores at best, slower than one core on thin and middling factors; the same rule in chunks is built (SO11)	closed: it is the card kernel's own form there, a chain of launches or barriers; see CORE-LEVEL and D-K6b
 ES-tridiag	closed, measured: 1.13 to 1.16 times our lanes	closed, priced: a chain of n steps in a row, against some 13 rounds of independent sets
 ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2% of a run	closed: a batch goes on while one lane moves, and a factor there is a small part of a round

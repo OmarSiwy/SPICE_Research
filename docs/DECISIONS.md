@@ -4667,6 +4667,12 @@ Newton tests such a node on `vntol`, as ngspice does, and the ladder's gmin and 
 exact factor, Ryzen 9 3950X): `factor` and `solve` together take at most 0.5 of the time, at one worker and at four; at most two directions a
 solve more than the same circuit without those nodes; iterations within 1%; the error against ngspice at tight tolerances no larger than
 `main`'s by over 1%, or than ngspice's own at the default ones; every circuit without internal nodes keeps its bytes.
+*What came out* (`research/flows/logs/internal.txt`, `main` at 2068d8df). `factor` and `solve` take 0.25 at one worker and 0.20 at four; whole runs
+0.67 and 0.53, for the devices are the rest. 7.3 directions a solve for 5.6. The error is `main`'s and ngspice's own to three digits. *Missed:* the
+iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on 1,000 transistors, which are ngspice's own counts on both decks;
+the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
+On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
+*What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 

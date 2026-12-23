@@ -27,7 +27,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | P8 | f32 preconditioner only under a scaled condition of 1/eps | TAKEN | A real grid was 1.2e9 raw and 1.8e6 scaled, so the scaling is what admits it |
 | L1, L11, K7 | Dense LU first, then only as a pin | TAKEN | It is the sparse solver's judge. ESpice measured dense 2 to 4x slower at small sizes |
 | L6, L12 | Requirement codes checked at compile time | TAKEN | Two device codes are still unchecked (request 13) |
-| L7 | An internal unknown is tested as a current | OPEN | See D-L7: wrong for BSIM4 with resistance networks |
+| L7 | An internal unknown is tested as what its layout record says | TAKEN | See D-L7 and HF12; until then as a current, which was wrong for BSIM4 with resistance networks |
 | L13, B9, T15, SS12, K20, TK9, ML6, P14, W1, W6 | File lists, style exemptions, shared helpers | TAKEN | No performance content |
 | B1 | Rings in place of chains, and a failing case kept | TAKEN | The failing case found the ordering bug (D-K5). Keep one case that hurts |
 | B2, B3, B7, B12, W4 | Shape of a case, a gap case and the report | TAKEN | Holds |
