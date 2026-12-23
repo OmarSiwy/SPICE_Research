@@ -99,6 +99,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 **2026-12-22, campaign.** Real BSIM4 on real layouts, for the first time. One f32 factor of wires, capacitances and a mean conductance a card, for each length of step, serves every state: 12 to 24 factors a transient. GCR solves the exact matrix to 1e-5 of the update (`share=1e-5 relative=1`) with ce-publish: 4.4 sweeps an iteration over the full cases, 5.8 on `logic_10k`, 6.8 on `digital_pll`; iterations within 0.1% of exact solves over all cases, equal on twelve circuits it had not seen. A stop with a floor at a tenth of the tolerance was 850 times over the accuracy limit on an open amplifier. Its old kill line (over 30 iterations at 2 ps) was not met. Two exact solvers agree to 1e-13 V, so what is left apart is the stop. The committed rule chose no stop at first; the report says so. [report](../../../research/campaign/matrix/REPORT.md).
 
+**2026-12-22, core.** Built as the member `held_factor` (DECISIONS HF1 to HF5) with the devices read by outputs in place of BSIM4's terminals, chosen by counts at fixed prices in place of a clock, so that a run repeats bit for bit. One core: factor and solve 11.4 times less on `logic_10k`, 3.2 on `digital_pll`, 3.6 on `caravel_clocking`; whole runs 2.9, 1.6 and 1.9 times; no case slower ([BENCH 33](../../BENCH.md#33-the-held-factor-decisions-hf1-to-hf5)). Pinned on small circuits it stays within the limit but near it (0.86, 0.73).
+
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix.
@@ -330,6 +332,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Accuracy.** Steps, rejections, iterations and error as the exact solver's on eleven decks of twelve, then once on five unseen ones: `mgmt_protect` twice, `mesh_600` and `tran_post_2k` pass. `digital_pll@100` and `logic_1k_rc@100` cannot judge: 1e-12 V of noise, or another machine, moves the exact solver there past the same limits.
 - **What would improve or reopen it.** Its time: only counts so far.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-whole.cpp`.
+
+**2026-12-22, core.** `renew=25` is built; `whole=1`, the choice ahead of the first sweep, is not: after one renewal a length of step has such a factor anyway. No testbed case needed one by default, so its time is still unmeasured.
 
 ### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
 

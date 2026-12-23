@@ -4,7 +4,7 @@
 //! transistors, on supply meshes with coupled wires, on models without a
 //! charge, in a window of steps and over many lanes, each of which is its
 //! run alone; and where it does not apply, by name.
-//! Cites: docs/DECISIONS.md HF1 to HF6.
+//! Cites: docs/DECISIONS.md HF1 to HF5.
 //!
 //! Contents: tests only.
 
