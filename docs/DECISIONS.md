@@ -3389,6 +3389,17 @@ more than that median's own uncertainty, the half-width of its 95% interval)
 and both 10k cases are faster on two threads (the whole interval under 1.00).
 Else it is closed and taken out: the walk is the simpler code. This replaces
 the first line (0.99 on `tran_chain_10k` alone), whose runs were disturbed.
+*The result: it lands.* Programs from GitHub (`program.sh`: old 0414095, new
+5189038), the machine alone, new over old, median and its 95% interval; bytes,
+steps and iterations the same in all eight rows:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.980 (0.975 to 0.985) | 0.967 (0.966 to 0.976) |
+| `logic_1k` | 1.001 (0.998 to 1.005) | 0.996 (0.990 to 1.002) |
+| `tran_chain_10k` | 0.976 (0.970 to 0.979) | 0.939 (0.930 to 0.952) |
+| `logic_10k` | 0.972 (0.963 to 0.981) | 0.989 (0.976 to 0.998) |
+
 Alternative: the limit hook saying it itself. It knows, but the generated
 one returns points and no mask, and the hand-written one's mask is dropped
 by `Limit`; that is a change to VerA and to the library's ABI for what is
