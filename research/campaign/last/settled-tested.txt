@@ -77,12 +77,12 @@ head: TAKEN (fast enough; waits for request 48 to VerA)
 note: The reason that commit 0c32a9e did not give is in DECISIONS VK7: a root of a negative number in an arm that a product switches off. Its time passes the line. Nothing is left to test here until VerA follows liveness through products (request 48); then the 5,000 points decide.
 == cA12-mor2
 status: closed: argued
-cpu: closed by its sisters' counts: with the wires out, 4.6x of the linear part is left to win on the ladders of `tran_post_2k`, and an exact pass takes 3x of it (r5s-S7's form); on layouts 1.05 to 1.4x at most, where TICER, which is also inexact, saved under 5% of the linear work
-card: closed by bound: 1 to 4% fewer applications, 14% on `mgmt_protect` (counted)
-best: none; what an inexact reduction adds over an exact one is at most 1.5x of the linear part of ladders (bound)
+cpu: closed by its exact sister, built and measured: r5s-S7 takes 5.4x of the linear part on `tran_post_2k` with the same steps, iterations and error, where 4.6x was the bound counted for any reduction; ladder interiors are 3 to 7% of a real layout's nodes, and TICER, also inexact, saved under 5% of the linear work there
+card: closed by bound: 1 to 4% fewer applications (counted)
+best: none; exact elimination leaves it nothing on ladders
 head: DISCARDED for speed (its vector fitting is a feature)
 reopen: an S-parameter element, which is a feature: the core would need a block with poles and its own states
-note: Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination takes most of it: at most 1.5x of the linear part is left on ladders and nothing on layouts. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
+note: Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination now takes all of it (r5s-S7, measured) or where there are no ladders to reduce. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
 == lin-sketch
 status: closed: argued
 cpu: closed: it computes a port reduction more cheaply, and the reduced network is what loses: 1.15x more work than the sparse one (r3-port, counted)

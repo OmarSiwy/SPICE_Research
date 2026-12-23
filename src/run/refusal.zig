@@ -18,7 +18,7 @@ pub const Refusal = union(enum) {
     /// A pin is never run without the body it names.
     not_built: plan.Field,
     /// A row asks for this point of its converged steps, which its plan's
-    /// window of steps, or its integrator, does not publish.
+    /// window of steps, its replay, or its integrator, does not publish.
     published: Published,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.

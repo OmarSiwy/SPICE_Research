@@ -303,7 +303,7 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### cA12-mor2 Balanced truncation, trajectory models, vector fitting: DISCARDED for speed (its vector fitting is a feature)
 
-**2026-12-22, campaign, both paths.** Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination takes most of it: at most 1.5x of the linear part is left on ladders and nothing on layouts. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
+**2026-12-22, campaign, both paths.** Three things in one row. Balanced truncation and a trained nonlinear model buy speed with error, on networks where exact elimination now takes all of it (r5s-S7, measured) or where there are no ladders to reduce. Vector fitting is how sampled S-parameters could enter a transient at all: a feature, with no plan step.
 
 - **What it is.** Three reductions beside moment matching: drop states that are hard to reach and to observe; weight linearisations along a training run (TPWL, for nonlinear blocks); fit a rational function to sampled S-parameters and enforce passivity.
 - **Reasoning.** The collection gives each one line. Balanced truncation has an error bound and costs the cube of the size, so it suits blocks under a few thousand states. TPWL is only as good as its training run. Vector fitting is not a speed idea: it is how measured S-parameter data (packages, inductors) would enter a transient at all.

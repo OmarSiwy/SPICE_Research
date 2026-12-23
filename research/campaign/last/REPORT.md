@@ -20,7 +20,7 @@ Every idea of the ledger now has a class: `python3 docs/research/find.py` prints
 | `rail-order`: a supply's neighbours amended, not rewritten | that order 1,206 to 7 ms at 100,000, 12 times the time of 10,000 | with the one above 1.34x on a chain of 100,000 behind a supply resistor |
 | `dissect-once`: the trial's order is the factor's | `logic_10k` 76 to 56 ms | 1.03x on `logic_10k`, 0.997 to 1.003x on six others |
 
-What is left, ms: chain 1.0 / 10.6 / 143 at 1,000 / 10,000 / 100,000; SRAM 1.1 / 13.5; logic 1.4 / 56, and 2,615 at 100,000 before the three changes. On logic nested dissection is still 26 of the 56.
+What is left, ms: chain 1.0 / 10.6 / 143 at 1,000 / 10,000 / 100,000; SRAM 1.1 / 13.5; logic 1.4 / 56, and 2,615 at 100,000 before the three changes. On logic nested dissection is still 26 of the 56. Measured before replay (RB1 to RB4) was merged: shares of a run are larger since.
 
 ## 2. What the tests said
 
@@ -35,7 +35,7 @@ What is left, ms: chain 1.0 / 10.6 / 143 at 1,000 / 10,000 / 100,000; SRAM 1.1 /
 | R4-LANESET | 0.63 us a lane, 8.7% of 8,192 operating points | 2% | taken, small |
 | r5s-D10 | keeping two orders saves about 30 of 56 ms on `logic_10k` run again, nothing on chains | 5% of a run | taken for thick circuits, last in line |
 | ES-BUILD | unchanged 2 s; from another folder 175 of 457 s | nothing repeated | closed |
-| lin-hylu, lin-compressed, lin-sketch, cA12-mor2 | bounds: 0.5 to 2.4% of a held run; 0.4 to 0.7% of a card's loop; 1.15x more work; 1.5x of the linear part of ladders | | closed |
+| lin-hylu, lin-compressed, lin-sketch, cA12-mor2 | bounds: 0.5 to 2.4% of a held run; 0.4 to 0.7% of a card's loop; 1.15x more work; nothing beside exact ladders (r5s-S7, built) | | closed |
 
 ## 3. The ten largest open ideas on each path
 
@@ -52,12 +52,12 @@ Bounds are at most, and most are not of the whole run; "priced" and "modelled" s
 | 7 | cA11-MLN with ce-early | 1.25 to 1.76x fewer systems (counted) | a joint count with skipping |
 | 8 | r1-A10: only what an event reaches | 1.05 to 1.84x of what replay leaves (counted) | a prototype |
 | 9 | r5-hybrid, lin-tri-block: the top of the sweep | 1.3 to 1.4x of the linear part | run 2 |
-| 10 | r5s-S7: ladders condensed exactly | 3x of the linear part, 15% of `tran_post_2k`: 1.1x | an hour of counting |
+| 10 | cm-tied: bulk and source as one voltage | 8 to 14% of evaluation, equal bits (timed) | the kernel builder |
 
 | | Card (loop of `logic_10k` 21.5 ms on an H100, priced) | Bound | Waits for |
 |---|---|---|---|
 | 1 | ES-PRE, r5s-D11: hide or keep the driver's start | 260 ms beside a loop of 16 to 21 | run 1 with row A+ |
-| 2 | cg-couple: the window's loop itself | about 30x of today's 640 ms on one core (priced) | run 1 |
+| 2 | cg-couple: the window's loop itself | about 30x of the 640 ms `logic_10k` took on one core before replay was merged (priced) | run 1 |
 | 3 | ES15-Ksec: search for pass or fail by lanes | 10 rounds become 2 (counted) | run B |
 | 4 | ES-JG, ES15-Split: batches of small circuits | 1.7x over 16 cores, 1.6x with both (argued) | run B |
 | 5 | r3-product, lin-tri-jacobi: the kept polynomial | 1.3 to 1.4x of the loop (counted, priced) | run 1 |

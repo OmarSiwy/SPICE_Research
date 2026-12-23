@@ -1,0 +1,25 @@
+digital_pll          factor=auto                 164 0 485 dir 4230 fac 10 | loop 534 lin 207 held 1.00 exact 0 us {}
+digital_pll          factor=auto whole_matrix=1  164 0 485 dir 4230 fac 10 | loop 539 lin 210 held 1.00 exact 0 us {}
+digital_pll          factor=held whole_matrix=1  164 0 485 dir 4230 fac 10 | loop 524 lin 206 held 1.00 exact 0 us {}
+digital_pll@10       factor=auto                 164 1 647 dir 7414 fac 247 | loop 1354 lin 840 held 0.63 exact 1824 us {'f64_again': 37}
+digital_pll@10       factor=auto whole_matrix=1  164 1 649 dir 6281 fac 5 | loop 986 lin 489 held 1.00 exact 0 us {'whole_factors': 121, 'whole_solves': 639, 'renewed': 15, 'whole_gticks': 0.49, 'f64_again': 13}
+digital_pll@10       factor=held whole_matrix=1  164 1 649 dir 6281 fac 5 | loop 988 lin 494 held 1.00 exact 0 us {'whole_factors': 121, 'whole_solves': 639, 'renewed': 15, 'whole_gticks': 0.49, 'f64_again': 13}
+digital_pll@30       factor=auto                 221 28 1164 dir 3794 fac 1007 | loop 2868 lin 1967 held 0.14 exact 1755 us {'f64_again': 24}
+digital_pll@30       factor=auto whole_matrix=1  221 29 1178 dir 6463 fac 696 | loop 2980 lin 1989 held 0.42 exact 1785 us {'whole_factors': 89, 'whole_solves': 499, 'renewed': 9, 'whole_gticks': 0.39, 'f64_again': 42}
+digital_pll@30       factor=held whole_matrix=1  221 28 1170 dir 13949 fac 12 | loop 2152 lin 1256 held 1.00 exact 0 us {'whole_factors': 200, 'whole_solves': 1229, 'renewed': 23, 'whole_gticks': 0.72, 'f64_again': 102}
+digital_pll@100      factor=auto                 436 110 2831 dir 6209 fac 2658 | loop 7267 lin 5045 held 0.06 exact 1877 us {'f64_again': 12}
+digital_pll@100      factor=auto whole_matrix=1  430 105 2761 dir 4021 fac 2673 | loop 7684 lin 5393 held 0.03 exact 2077 us {'whole_factors': 20, 'whole_solves': 99, 'renewed': 5, 'whole_gticks': 0.09, 'f64_again': 20}
+digital_pll@100      factor=held whole_matrix=1  431 110 2845 dir 39959 fac 11 | loop 6365 lin 4040 held 1.00 exact 0 us {'whole_factors': 499, 'whole_solves': 3127, 'renewed': 47, 'whole_gticks': 1.66, 'f64_again': 309}
+digital_pll^10       factor=auto                 283 2 1025 dir 10496 fac 234 | loop 1688 lin 895 held 0.79 exact 1849 us {'f64_again': 22}
+digital_pll^10       factor=auto whole_matrix=1  283 2 1024 dir 9857 fac 12 | loop 1526 lin 722 held 1.00 exact 0 us {'whole_factors': 131, 'whole_solves': 768, 'renewed': 20, 'whole_gticks': 0.58, 'f64_again': 12}
+digital_pll^10       factor=held whole_matrix=1  283 2 1024 dir 9857 fac 12 | loop 1626 lin 763 held 1.00 exact 0 us {'whole_factors': 131, 'whole_solves': 768, 'renewed': 20, 'whole_gticks': 0.6, 'f64_again': 12}
+digital_pll^100      factor=auto                 623 97 3329 dir 11623 fac 2609 | loop 8522 lin 5644 held 0.22 exact 1961 us {'f64_again': 21}
+digital_pll^100      factor=auto whole_matrix=1  624 98 3342 dir 13037 fac 2331 | loop 9286 lin 6195 held 0.31 exact 2335 us {'whole_factors': 137, 'whole_solves': 816, 'renewed': 24, 'whole_gticks': 0.68, 'f64_again': 49}
+digital_pll^100      factor=held whole_matrix=1  622 96 3330 dir 42258 fac 19 | loop 6643 lin 3982 held 1.00 exact 0 us {'whole_factors': 527, 'whole_solves': 3327, 'renewed': 57, 'whole_gticks': 1.9, 'f64_again': 273, 'fell_back': 2}
+caravel_clocking@30  factor=auto                 212 28 1072 dir 3661 fac 928 | loop 3109 lin 2194 held 0.14 exact 2033 us {'f64_again': 21}
+caravel_clocking@30  factor=auto whole_matrix=1  212 28 1072 dir 3944 fac 790 | loop 2952 lin 2039 held 0.27 exact 2035 us {'whole_factors': 47, 'whole_solves': 279, 'renewed': 12, 'whole_gticks': 0.28, 'f64_again': 13}
+caravel_clocking@30  factor=held whole_matrix=1  212 28 1074 dir 11834 fac 11 | loop 2656 lin 1716 held 1.00 exact 0 us {'whole_factors': 182, 'whole_solves': 1112, 'renewed': 21, 'whole_gticks': 1.02, 'f64_again': 70, 'fell_back': 1}
+caravel_clocking^100 factor=auto                 467 49 2103 dir 7675 fac 1609 | loop 5935 lin 4163 held 0.24 exact 2057 us {'f64_again': 27}
+caravel_clocking^100 factor=auto whole_matrix=1  467 49 2103 dir 5616 fac 1688 | loop 5489 lin 3811 held 0.20 exact 1832 us {'whole_factors': 32, 'whole_solves': 192, 'renewed': 4, 'whole_gticks': 0.22, 'f64_again': 10}
+caravel_clocking^100 factor=held whole_matrix=1  467 49 2104 dir 21960 fac 15 | loop 4329 lin 2831 held 1.00 exact 0 us {'whole_factors': 288, 'whole_solves': 1957, 'renewed': 25, 'whole_gticks': 1.52, 'f64_again': 119, 'fell_back': 1}
+exit 0
