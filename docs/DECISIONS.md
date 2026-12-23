@@ -2166,6 +2166,48 @@ the time, an event, the step before, `analysis()`, the temperature or
   (`src/vera/abi.zig`, `src/device/contract.zig`) do not change.
 A miss of any of these is a stop, not a wider line.
 
+*The result: missed on 2 of 164 pairs of runs, and landed by the lead's
+decision with the line left as written.* `research/vs-ngspice/against.py`,
+VerA 591672b against ee73946 in the same tree (bf950d3): every case of
+`compare.py` up to 1k transistors, the transients also under Gear 2, from
+given initial conditions (every unknown zero, both methods) and with the
+window at 4, 8 and 16, the two AC cases also as noise. Accepted steps,
+rejected steps and iterations are equal on all 164. Operating points, sweeps,
+AC, noise and every window differ by nothing. The transients under the
+trapezoid from an operating point: at most 4.9e-10 V. Over the 1e-9 V: `sram_1k`
+under Gear 2, 2.78e-9 V, and the same from given conditions, 1.34e-9 V.
+*Why.* The line compares point k with point k, and the points' times moved by
+up to 6e-20 s: the step control divides differences of charges whose last
+digit changed. The worst node of the first run is a source on its ramp of
+6e10 V/s, and 4.6e-20 s of that slope is the whole 2.78e-9 V. Moved along the
+waveform by the shift of its point, at most 9e-11 V is left on the four runs
+taken apart. A later line of this kind compares along the waveform, and says
+so before its run.
+*Against the truth* (`nearer.py`: both simulators refined to a step of zero),
+on the case that missed, `sram_1k` under Gear 2: 41.0 mV worst and 2.87 mV
+root mean square before and after, changed by 5e-12 and 2e-11 of themselves;
+that truth is known to 2.2e-6 V. On the plain runs that have a recorded
+distance (`logs/accuracy`) the largest change is 2e-9 of it (`logic_100`), a
+bound from the change of the waveform, not a second refinement.
+*What it moves.* A kernel's instance loads 5 doubles an evaluation where it
+loaded 15 (4 voltages, the multiplier, 10 latches): 80 bytes fewer read, of
+272 read and written. An accepted step loaded 15 and stored 11, 208 bytes, and
+copied its 88 twice when it committed; that pass is gone. So are the two
+planes of 11: 176 bytes an instance and lane that no longer have to live on a
+card, or be saved with a step. Counted in the kernels generated for the
+testbed's two cards; the card's device stage is not built (request 45).
+*Who keeps memory, and whether it is real.* BSIM-IMG (8) and BSIM-CMG (20)
+kept theirs because the rule was too narrow, not because it is real. Their
+sign is `if (type == ntype) devsign = 1; else devsign = -1;`, which the card
+fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
+from a value passes every earlier branch. That call was missing from the list
+of what a card fixes. The netlist says which ports are connected and nothing
+changes it during a run; VerA's own check of constant expressions already
+counted it so. With it both keep none. The MOS levels 1 to 9 keep 24: real,
+their capacitances follow the voltage. VerA's `bsim4va` keeps one held
+variable (`VxNVt`), which is read only for a value of `igcmod` the model does
+not define; no kernel has it.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
