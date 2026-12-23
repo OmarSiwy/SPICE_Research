@@ -54,7 +54,7 @@ pub const Round = extern struct {
     weights: [lanes_max][slots_max]f64,
     settled: u32,
     band: [2]f64,
-    /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, lowered; whether a transistor was limited.
+    /// The card's: Newton's worst ratio to its tolerance, raised; the step bounds at order 1 and 2, the second squared, lowered; whether a transistor was limited.
     worst: [lanes_max]f64,
     bound: [2][lanes_max]f64,
     limited: [lanes_max]u32,
@@ -76,11 +76,13 @@ pub const View = extern struct {
     rate: Global(f64),
     site_charge: Global(f64),
     site_rate: Global(f64),
-    /// The transistors' staged outputs, the rows' static currents, the matrices.
+    /// The transistors' currents and charges, their partials; the rows' static currents; the matrices `G`, `C` and `G + w C`.
     cells: Global(f64),
+    partials: Global(f32),
     static: Global(f64),
     g: Global(f32),
     c: Global(f32),
+    a: Global(f32),
     /// The matrix by rows, a source's row cut into parts behind the unknowns'; each entry's column, a row of `x`;
     /// what linear elements put there; each unknown's diagonal.
     entry_starts: Global(u32),
@@ -88,10 +90,10 @@ pub const View = extern struct {
     entry_g: Global(f64),
     entry_c: Global(f64),
     diagonal: Global(u32),
-    /// The staged cells a row's current and charge sum, an entry's of `g` and of `c`; the top bit is a sign.
+    /// The cells a row's current and charge sum, the partials an entry of `g` and of `c` sums; the top bit is a sign.
     starts: [4]Global(u32),
     terms: [4]Global(u32),
-    /// A transistor's site: its charge's cell and its partials', the rows they are taken by and against, one over the multiplier.
+    /// A transistor's site: its charge's cell and its partials, the rows they are taken by and against, one over the multiplier.
     /// A capacitor's: its two rows and its farads.
     site_cells: Global([4]u32),
     site_rows: Global([4]u32),

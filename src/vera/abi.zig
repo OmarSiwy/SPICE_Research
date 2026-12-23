@@ -177,8 +177,10 @@ pub const Window = extern struct {
     seed: Global(u32),
     /// Raised to 1 for a step with a transistor evaluated elsewhere than at its iterate.
     limited: Global(u32),
-    /// The staged outputs by `first_cell`'s rows, `lanes` side by side, all at the iterate.
+    /// At the iterate, `lanes` side by side: by `first_cell`'s rows the currents, then the charges; by `first_partial`'s the
+    /// conductances, then the capacitances, in the kernel's order each.
     cells: Global(f64),
+    partials: Global(f32),
     /// The row of `x` of each terminal, by `first_point`'s rows; the multiplier of each instance; the kernel's table of its card.
     rows: Global(u32),
     multiplier: Global(f64),
@@ -186,6 +188,7 @@ pub const Window = extern struct {
     tables: Global(f64),
     first_point: u32,
     first_cell: u32,
+    first_partial: u32,
     instances: u32,
     lanes: u32,
     /// The steps in the window now.

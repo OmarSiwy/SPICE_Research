@@ -51,21 +51,23 @@ pub const Entries = group.Elements("window_entries", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.of(view, element, view.entries) orelse return;
-        view.g[at.into] = @floatCast(view.entry_g[at.row] + pull(view, 2, at));
-        view.c[at.into] = @floatCast(view.entry_c[at.row] + pull(view, 3, at));
+        const g = @as(f32, @floatCast(view.entry_g[at.row])) + pull(view, 2, at);
+        const c = @as(f32, @floatCast(view.entry_c[at.row])) + pull(view, 3, at);
+        view.g[at.into] = g;
+        view.c[at.into] = c;
+        view.a[at.into] = @mulAdd(f32, @floatCast(view.round[0].current[at.lane]), c, g);
     }
 }.body);
 
 /// The rows' currents through time, and Newton's right side, each row over
 /// its diagonal and its tolerance: a residual of one is one tolerance of Newton's test.
 pub const System = Chain("window_system", f64, struct {
-    fn begin(args: *const Call, at: Cell) f64 {
-        return args.view.charge[at.row * args.view.slots + args.view.round[0].slot[at.lane]];
+    fn begin(args: *const Call, at: Cell) [2]f64 {
+        return .{ args.view.charge[at.row * args.view.slots + args.view.round[0].slot[at.lane]], 0 };
     }
-    fn end(args: *const Call, at: Cell, _: f64, rate: f64, _: anytype) f64 {
+    fn end(args: *const Call, at: Cell, _: [2]f64, rate: f64, _: anytype) f64 {
         const view = &args.view;
-        const entry = @as(usize, view.diagonal[at.row]) * view.lanes + at.lane;
-        const own = @mulAdd(f64, view.round[0].current[at.lane], view.c[entry], view.g[entry]);
+        const own: f64 = view.a[@as(usize, view.diagonal[at.row]) * view.lanes + at.lane];
         const x = view.x[at.row * view.slots + view.round[0].slot[at.lane]];
         const scale: f32 = @floatCast(1 / (@abs(own) * (view.reltol * @abs(x) + view.vntol)));
         view.scale[at.into] = scale;
@@ -170,24 +172,18 @@ pub const Correct = group.Elements("window_correct", Call, group.size, struct {
     fn body(args: *const Call, element: usize) void {
         const view = &args.view;
         const at = Cell.ofStage(args, element) orelse return;
-        const weight: f32 = @floatCast(view.round[0].current[at.lane]);
-        var left = view.right[at.into];
-        for (view.entry_starts[at.row]..view.entry_starts[at.row + 1]) |p| {
-            const entry = p * view.lanes + at.lane;
-            left = @mulAdd(f32, -@mulAdd(f32, weight, view.c[entry], view.g[entry]), view.guess[@as(usize, view.entry_columns[p]) * view.lanes + at.lane], left);
-        }
+        const left = view.right[at.into] - productOf(view, view.a, view.guess, at);
         directionOf(view, view.z, args.index)[at.into] = @mulAdd(f32, left, view.pivot[at.into], view.guess[at.into]);
     }
 }.body);
 
 /// The whole window's matrix times direction `index`, scaled.
 pub const Apply = Chain("window_apply", f32, struct {
-    fn begin(args: *const Call, at: Cell) f32 {
-        return productOf(&args.view, args.view.c, directionOf(&args.view, args.view.z, args.index), at);
+    fn begin(args: *const Call, at: Cell) [2]f32 {
+        return productsOf(&args.view, directionOf(&args.view, args.view.z, args.index), at);
     }
-    fn end(args: *const Call, at: Cell, _: f32, rate: f32, _: anytype) f32 {
-        const view = &args.view;
-        return (productOf(view, view.g, directionOf(view, view.z, args.index), at) + rate) * view.scale[at.into];
+    fn end(args: *const Call, at: Cell, products: [2]f32, rate: f32, _: anytype) f32 {
+        return (products[1] + rate) * args.view.scale[at.into];
     }
 });
 
@@ -208,19 +204,20 @@ pub const Solution = group.Elements("window_solution", Call, group.size, struct 
 /// The iterates after the update, with the rows' charges and currents there, and what flows into the sources' nodes.
 pub const Close = Chain("window_close", f64, struct {
     pub const count = "matrix_rows";
-    fn begin(args: *const Call, at: Cell) f64 {
+    fn begin(args: *const Call, at: Cell) [2]f64 {
         const view = &args.view;
-        return view.charge[at.row * view.slots + view.round[0].slot[at.lane]] + productOf(view, view.c, view.dx, at);
+        const products = productsOf(view, view.dx, at);
+        return .{ view.charge[at.row * view.slots + view.round[0].slot[at.lane]] + products[0], products[1] };
     }
-    fn end(args: *const Call, at: Cell, charge: f64, rate: f64, _: anytype) void {
+    fn end(args: *const Call, at: Cell, own: [2]f64, rate: f64, _: anytype) void {
         const view = &args.view;
         const pool = at.row * view.slots + view.round[0].slot[at.lane];
-        view.charge[pool] = charge;
+        view.charge[pool] = own[0];
         view.rate[pool] = rate;
         if (at.row < view.unknowns) {
             view.x[pool] += view.dx[at.into];
         } else {
-            view.fed[at.into - @as(usize, view.unknowns) * view.lanes] = view.static[at.into] + productOf(view, view.g, view.dx, at) + rate;
+            view.fed[at.into - @as(usize, view.unknowns) * view.lanes] = view.static[at.into] + own[1] + rate;
         }
     }
 });
@@ -228,18 +225,19 @@ pub const Close = Chain("window_close", f64, struct {
 /// The charges that bound the steps, after the update, their currents, and ngspice's bound at either order (`cktterr.c`).
 pub const Sites = Chain("window_sites", f64, struct {
     pub const count = "sites";
-    fn begin(args: *const Call, at: Cell) f64 {
+    fn begin(args: *const Call, at: Cell) [2]f64 {
         const view = &args.view;
         const rows = view.site_rows[at.row];
         const slot = view.round[0].slot[at.lane];
-        if (at.row >= view.transistor_sites) return view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]);
+        if (at.row >= view.transistor_sites) return .{ view.site_scale[at.row] * (view.x[@as(usize, rows[0]) * view.slots + slot] - view.x[@as(usize, rows[1]) * view.slots + slot]), 0 };
         const cells = view.site_cells[at.row];
         const against = view.dx[@as(usize, rows[3]) * view.lanes + at.lane];
         var charge = view.cells[@as(usize, cells[0]) * view.lanes + at.lane];
-        inline for (0..3) |k| charge += view.cells[@as(usize, cells[k + 1]) * view.lanes + at.lane] * (view.dx[@as(usize, rows[k]) * view.lanes + at.lane] - against);
-        return charge * view.site_scale[at.row];
+        inline for (0..3) |k| charge += view.partials[@as(usize, cells[k + 1]) * view.lanes + at.lane] * (view.dx[@as(usize, rows[k]) * view.lanes + at.lane] - against);
+        return .{ charge * view.site_scale[at.row], 0 };
     }
-    fn end(args: *const Call, at: Cell, charge: f64, rate: f64, beside: anytype) void {
+    fn end(args: *const Call, at: Cell, own: [2]f64, rate: f64, beside: anytype) void {
+        const charge = own[0];
         const view = &args.view;
         const round = &view.round[0];
         const pool = at.row * view.slots;
@@ -256,8 +254,8 @@ pub const Sites = Chain("window_sites", f64, struct {
         inline for (0..3) |k| first[k] = (q[k] - q[k + 1]) * round.per[k][at.lane];
         const second = [2]f64{ (first[0] - first[1]) * round.per[3][at.lane], (first[1] - first[2]) * round.per[4][at.lane] };
         const third = (second[0] - second[1]) * round.per[5][at.lane];
-        group.lower(&round.bound[0][at.lane], tolerance / @max(view.abstol, 0.5 * @abs(second[0])));
-        group.lower(&round.bound[1][at.lane], @sqrt(tolerance / @max(view.abstol, 0.08333333333 * @abs(third))));
+        lowerRatio(&round.bound[0][at.lane], tolerance, @max(view.abstol, 0.5 * @abs(second[0])));
+        lowerRatio(&round.bound[1][at.lane], tolerance, @max(view.abstol, 0.08333333333 * @abs(third)));
     }
 });
 
@@ -336,19 +334,19 @@ comptime {
 // ---- private ----
 
 /// The kernel `given` over chains through time, a row's or a site's
-/// (`body.count`): `body.begin` gives a step its charge; its current,
+/// (`body.count`): `body.begin` gives a step its charge and what `body.end` wants beside it; its current,
 /// `current q + previous q' + slope i'` with `q'` and `i'` the step's before,
 /// is added up by doubling, each thread holding the sum over 1, 2, 4, ...
-/// steps back; `body.end` takes both. Without `count` the rows are the unknowns' and `end` gives `w`, zero past the
+/// steps back; `body.end` takes all three. Without `count` the rows are the unknowns' and `end` gives `w`, zero past the
 /// window's end. In f64 the first step starts from the published one; the f32 chain, a direction's, from nothing.
 fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) type {
-    const Own = struct { cell: ?Cell, charge: T, sum: T, turn: T };
+    const Own = struct { cell: ?Cell, begun: [2]T, sum: T, turn: T };
     const Shared = struct { charge: [group.size]T, sums: [2][group.size]T, turns: [2][group.size]T };
     const steps = struct {
         fn load(args: *const Call, at: At, own: *Own, shared: Pointer(Shared)) void {
             own.cell = Cell.of(&args.view, at.element(), if (@hasDecl(body, "count")) @field(args.view, body.count) else args.view.unknowns);
-            own.charge = if (own.cell) |cell| body.begin(args, cell) else 0;
-            shared.charge[at.thread] = own.charge;
+            own.begun = if (own.cell) |cell| body.begin(args, cell) else .{ 0, 0 };
+            shared.charge[at.thread] = own.begun[0];
         }
 
         fn join(args: *const Call, at: At, own: *Own, shared: Pointer(Shared)) void {
@@ -364,7 +362,7 @@ fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) ty
                 rate = (if (of_sites) view.site_rate else view.rate)[pool];
             };
             own.turn = @floatCast(round.slope[lane]);
-            own.sum = @mulAdd(T, @floatCast(round.current[lane]), own.charge, @mulAdd(T, @floatCast(round.previous[lane]), before, own.turn * rate));
+            own.sum = @mulAdd(T, @floatCast(round.current[lane]), own.begun[0], @mulAdd(T, @floatCast(round.previous[lane]), before, own.turn * rate));
             if (lane == 0) own.turn = 0;
             shared.sums[0][at.thread] = own.sum;
             shared.turns[0][at.thread] = own.turn;
@@ -387,12 +385,12 @@ fn Chain(comptime given: [:0]const u8, comptime T: type, comptime body: type) ty
             const view = &args.view;
             const beside = .{ .shared = shared, .thread = at.thread };
             if (@hasDecl(body, "count")) {
-                if (own.cell) |cell| body.end(args, cell, own.charge, own.sum, beside);
+                if (own.cell) |cell| body.end(args, cell, own.begun, own.sum, beside);
                 return;
             }
             const row = at.element() / lanes_max;
             const lane = at.thread % lanes_max;
-            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| body.end(args, cell, own.charge, own.sum, beside) else 0;
+            if (row < view.unknowns and lane < view.lanes) view.w[row * view.lanes + lane] = if (own.cell) |cell| body.end(args, cell, own.begun, own.sum, beside) else 0;
         }
     };
     comptime std.debug.assert(lanes_max == 16); // four doublings, which leave the sums on side 0
@@ -417,12 +415,13 @@ inline fn directionOf(view: *const View, vectors: anytype, index: usize) @TypeOf
     return vectors + index * view.rows * view.lanes;
 }
 
-/// The staged cells that destination `at` of list `which` sums, in their order, each with its sign.
-inline fn pull(view: *const View, comptime which: usize, at: Cell) f64 {
-    var sum: f64 = 0;
+/// The cells (of lists 0 and 1) or partials that destination `at` of list `which` sums, in their order, each with its sign.
+inline fn pull(view: *const View, comptime which: usize, at: Cell) if (which < 2) f64 else f32 {
+    const cells = if (which < 2) view.cells else view.partials;
+    var sum: if (which < 2) f64 else f32 = 0;
     for (view.starts[which][at.row]..view.starts[which][at.row + 1]) |p| {
         const term = view.terms[which][p];
-        const value = view.cells[@as(usize, term & std.math.maxInt(u31)) * view.lanes + at.lane];
+        const value = cells[@as(usize, term & std.math.maxInt(u31)) * view.lanes + at.lane];
         sum += if (term >> 31 == 1) -value else value;
     }
     return sum;
@@ -435,4 +434,23 @@ inline fn productOf(view: *const View, matrix: Global(f32), vector: Global(f32),
         sum = @mulAdd(f32, matrix[p * view.lanes + at.lane], vector[@as(usize, view.entry_columns[p]) * view.lanes + at.lane], sum);
     }
     return sum;
+}
+
+/// Row `at` of `C` and of `G` times `vector`, in one pass.
+inline fn productsOf(view: *const View, vector: Global(f32), at: Cell) [2]f32 {
+    var sums: [2]f32 = .{ 0, 0 };
+    for (view.entry_starts[at.row]..view.entry_starts[at.row + 1]) |p| {
+        const value = vector[@as(usize, view.entry_columns[p]) * view.lanes + at.lane];
+        sums[0] = @mulAdd(f32, view.c[p * view.lanes + at.lane], value, sums[0]);
+        sums[1] = @mulAdd(f32, view.g[p * view.lanes + at.lane], value, sums[1]);
+    }
+    return sums;
+}
+
+/// Lowers `cell` to `over / under`. Most are far above it, which single
+/// precision tells: a card divides doubles in some twenty operations.
+inline fn lowerRatio(cell: anytype, over: f64, under: f64) void {
+    const about = @as(f32, @floatCast(over)) / @as(f32, @floatCast(under));
+    if (about > @as(f32, @floatCast(cell.*)) * 1.0001) return;
+    group.lower(cell, over / under);
 }

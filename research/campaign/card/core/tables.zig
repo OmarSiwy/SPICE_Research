@@ -78,6 +78,7 @@ pub const Tables = struct {
 
         // The transistors, every batch of a kernel together: which cell enters where, and the sites that bound a step.
         var cells: u32 = 0;
+        var partials: u32 = 0;
         var points: u32 = 0;
         var point_rows: std.ArrayList(u32) = .empty;
         var site_cells: std.ArrayList([4]u32) = .empty;
@@ -108,9 +109,16 @@ pub const Tables = struct {
                 rows[terminal * instances + i] = making.rowOf(own[terminal]);
                 into_rows[terminal * instances + i] = try making.matrixRow(rows[terminal * instances + i]);
             };
-            for (record.outputs[0..record.linearize_count], 0..) |output, at| {
+            // Currents and charges lie in one plane, the partials in another, each in the record's order.
+            var next: [2]u32 = .{ cells, partials };
+            var first_of: [64]u32 = undefined;
+            for (record.outputs[0..record.linearize_count], first_of[0..record.linearize_count]) |output, *into_first| {
+                const plane = &next[@intFromBool(output.plane == .g or output.plane == .c)];
+                into_first.* = plane.*;
+                plane.* += @intCast(instances);
+            }
+            for (record.outputs[0..record.linearize_count], first_of[0..record.linearize_count]) |output, first| {
                 var buffer: [assembly.places_max]assembly.Place = undefined;
-                const first = cells + @as(u32, @intCast(at * instances));
                 for (assembly.placesOf(record, output, &buffer)) |place| for (0..instances) |instance| {
                     const row = into_rows[place.row * instances + instance];
                     const column = if (place.column) |own| rows[own * instances + instance] else 0;
@@ -118,7 +126,7 @@ pub const Tables = struct {
                     try making.stamps[@backingInt(output.plane)].append(gpa, .{ .row = row, .column = column, .term = first + @as(u32, @intCast(instance)) | @as(u32, @intFromBool(place.minus)) << 31 });
                 };
             }
-            try listSites(gpa, record, instances, cells, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
+            try listSites(gpa, record, instances, &first_of, rows, all.multipliers.items, .{ &site_cells, &site_rows, &site_scale }) orelse return null;
             try point_rows.appendSlice(gpa, rows);
             into.* = .{ .kernel = kernel, .args = .{
                 .x = undefined,
@@ -127,19 +135,21 @@ pub const Tables = struct {
                 .seed = undefined,
                 .limited = undefined,
                 .cells = undefined,
+                .partials = undefined,
                 .rows = undefined,
                 .multiplier = try put(queue, f64, all.multipliers.items),
                 .card = try put(queue, u32, all.cards.items),
                 .tables = try put(queue, f64, all.tables.items),
                 .first_point = points,
                 .first_cell = cells,
+                .first_partial = partials,
                 .instances = @intCast(instances),
                 .lanes = asked.lanes,
                 .live = 0,
                 .slots = asked.lanes + 3,
             } };
             points += @intCast(rows.len);
-            cells += @intCast(record.linearize_count * instances);
+            cells, partials = next;
         }
         const transistor_sites: u32 = @intCast(site_cells.items.len);
 
@@ -180,8 +190,9 @@ pub const Tables = struct {
         inline for (.{ "charge", "rate" }) |name| @field(view, name) = try queue.column(f64, matrix_rows * slots);
         inline for (.{ "site_charge", "site_rate" }) |name| @field(view, name) = try queue.column(f64, view.sites * slots);
         view.cells = try queue.column(f64, cells * lanes);
+        view.partials = try queue.column(f32, partials * lanes);
         view.static = try queue.column(f64, matrix_rows * lanes);
-        inline for (.{ "g", "c" }) |name| @field(view, name) = try queue.column(f32, entries * lanes);
+        inline for (.{ "g", "c", "a" }) |name| @field(view, name) = try queue.column(f32, entries * lanes);
         view.fed = try queue.column(f64, (matrix_rows - n) * lanes);
         view.source_x = try queue.column(f64, sources * lanes);
         view.out = try queue.column(f64, n * lanes);
@@ -201,6 +212,7 @@ pub const Tables = struct {
             batch.args.seed = &view.round[0].seed;
             batch.args.limited = &view.round[0].limited;
             batch.args.cells = view.cells;
+            batch.args.partials = view.partials;
         }
         return .{ .row_of = row_of, .source_of_part = try arena.dupe(u32, making.parts.items), .kinds = kinds };
     }
@@ -401,7 +413,7 @@ const Entry = struct {
 
 /// The sites of a batch that bound a step: the charge at each node its sites
 /// are, three partials each, against the reference. Null for any other kind of kernel.
-fn listSites(gpa: Allocator, record: *const abi.Layout, instances: usize, cells: u32, rows: []const u32, multipliers: []const f64, lists: anytype) !?void {
+fn listSites(gpa: Allocator, record: *const abi.Layout, instances: usize, first_of: []const u32, rows: []const u32, multipliers: []const f64, lists: anytype) !?void {
     const outputs = record.outputs[0..record.linearize_count];
     if (record.reference == abi.no_row) return null;
     for (outputs, 0..) |charge, at| {
@@ -416,8 +428,8 @@ fn listSites(gpa: Allocator, record: *const abi.Layout, instances: usize, cells:
         }
         if (count != 3) return null;
         for (0..instances) |i| {
-            const cell = cells + i;
-            try lists[0].append(gpa, .{ @intCast(cell + at * instances), @intCast(cell + partials[0].output * instances), @intCast(cell + partials[1].output * instances), @intCast(cell + partials[2].output * instances) });
+            const own: u32 = @intCast(i);
+            try lists[0].append(gpa, .{ first_of[at] + own, first_of[partials[0].output] + own, first_of[partials[1].output] + own, first_of[partials[2].output] + own });
             try lists[1].append(gpa, .{ rows[partials[0].column * instances + i], rows[partials[1].column * instances + i], rows[partials[2].column * instances + i], rows[@as(usize, record.reference) * instances + i] });
             try lists[2].append(gpa, 1 / multipliers[i]);
         }

@@ -40,8 +40,8 @@ const basis_max = view_file.basis_max;
 
 /// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
 const stop = 1e-3;
-/// How far a step's weight may lie from its held inverse's, and what the factor and the inverse leave out.
-const near = 0.5;
+/// How far the held inverses' weights lie apart, as a ratio: no step is over its root from one. What factor and inverse leave out.
+const apart = 4.0;
 pub const cut = 1e-5;
 const thin = 1e-2;
 /// Entries in a piece of a held row, but where the row would need over a group's.
@@ -623,22 +623,18 @@ pub fn Loop(comptime backend: exec.Backend) type {
         fn boundOf(loop: *const Self, k: usize) card.guess.Bounds {
             const bound = &loop.round.bound;
             const order = loop.steps[k].turn.attempt.order;
-            return .{ .bound = bound[order - 1][k], .promoted = bound[1][k] };
+            const second = @sqrt(bound[1][k]);
+            return .{ .bound = if (order == 1) bound[0][k] else second, .promoted = second };
         }
 
-        /// The held inverse of a step of weight `weight`, made if none is near.
+        /// The held inverse of a step of weight `weight`, made when the first step asks for it. They stand a factor
+        /// `apart` from one another, the longest step's among them: most steps of a layout are that long.
         fn heldFor(loop: *Self, weight: f64) !u32 {
-            var best: ?u32 = null;
-            var least: f64 = near;
-            for (loop.shifts.items, 0..) |shift, index| {
-                const off = @abs(shift - weight) / weight;
-                if (off > least) continue;
-                least = off;
-                best = @intCast(index);
-            }
-            if (best) |index| return index;
+            const longest = 2 / loop.asked.track.lane.grid.step_max;
+            const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
+            if (std.mem.findScalar(f64, loop.shifts.items, nearest)) |index| return @intCast(index);
             const started = inverses.now(loop.io);
-            try loop.makeInverse(weight);
+            try loop.makeInverse(nearest);
             loop.totals.inverses += 1;
             loop.totals.inverses_ns += inverses.now(loop.io) - started;
             return @intCast(loop.shifts.items.len - 1);

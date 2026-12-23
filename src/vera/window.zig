@@ -57,7 +57,8 @@ pub fn Element(comptime K: type) type {
             inline for (K.capacitances, q..) |entry, index| out[g + comptime indexOf(&K.charges, entry[0])] += out[index] * step(&away, entry[1]);
             if (moved(&x, &point)) args.limited[lane] = 1;
             for (&point, 0..) |value, terminal| args.last[(args.first_point + terminal * args.instances + instance) * args.slots + plane] = value;
-            for (&out, 0..) |value, index| args.cells[(args.first_cell + index * args.instances + instance) * args.lanes + lane] = value;
+            for (out[0..f] ++ out[g..q], 0..) |value, index| args.cells[(args.first_cell + index * args.instances + instance) * args.lanes + lane] = value;
+            for (out[f..g] ++ out[q..count], 0..) |value, index| args.partials[(args.first_partial + index * args.instances + instance) * args.lanes + lane] = @floatCast(value);
         }
 
         // ---- private ----
