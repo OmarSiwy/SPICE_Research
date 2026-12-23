@@ -2811,6 +2811,17 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+That build sorted every contribution twice over (by row, then by column),
+though seven of eight hit an entry another has hit and nobody reads the
+order. `core.pattern.locate` deals them to their columns once, marks which
+rows a column already holds and sorts only the new ones: the same pattern
+and the same slots in a third of the time, 1,000 to 100,000 transistors, in
+the circuit's own numbering and in a random one. The pattern was half of the
+symbolic step, which is over half of an operating point's run
+(`research/campaign/last/logs/parts.txt`). `build` stays for callers that
+want the staging order. Tried and refused: one counting pass by column and
+a small sort of each column's contributions, 0.75x, and 1.5x where 100,000
+transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
