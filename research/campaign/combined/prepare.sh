@@ -1,6 +1,6 @@
 #!/bin/bash
 # On a runner, before a timing: the core's exact factor, and with `layouts` the two small layouts as cases, with `openmp`
-# ngspice's OpenMP build, with `before=<commit>` a-timed as it was there, as /tmp/before/testbed. Quiet but for a failure.
+# ngspice's OpenMP build, with `before=<the whole hash>` a-timed as it was there, as /tmp/before/testbed. Quiet but for a failure.
 set -e
 cd "$(dirname "$0")"
 export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
