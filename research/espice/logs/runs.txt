@@ -42,3 +42,62 @@ ring_10k               A    119.36 ms  B    119.84 ms  B/A 1.001 (0.959 to 1.064
 digital_pll            A    214.83 ms  B    213.99 ms  B/A 0.996 (0.947 to 1.053)  same bytes
 geometric mean         B/A 0.998, 4 worker(s) on 4-7
 ALONE on 4-7 (others: 7% of a core)
+== 1 workers, main 0077b012 (A) against 9f5ed68d (B)
+logic_1k               A    170.61 ms  B    168.89 ms  B/A 0.990 (0.983 to 1.059)  same bytes
+sram_100               A      7.66 ms  B      7.24 ms  B/A 0.957 (0.885 to 0.964)  BYTES DIFFER
+sram_1k                A     58.72 ms  B     55.79 ms  B/A 0.947 (0.931 to 0.950)  BYTES DIFFER
+mesh_100               A     16.52 ms  B     16.39 ms  B/A 0.998 (0.942 to 1.005)  same bytes
+sram_10k               A    557.95 ms  B    561.08 ms  B/A 0.999 (0.992 to 1.019)  same bytes
+logic_10k              A    335.60 ms  B    328.59 ms  B/A 0.983 (0.976 to 1.036)  same bytes
+digital_pll            A    493.06 ms  B    499.36 ms  B/A 1.011 (0.985 to 1.042)  same bytes
+caravel_clocking       A    456.88 ms  B    461.16 ms  B/A 1.010 (0.967 to 1.083)  same bytes
+tran_post_2k           A    147.90 ms  B    147.18 ms  B/A 0.996 (0.978 to 0.999)  same bytes
+geometric mean         B/A 0.988, 1 worker(s) on 4
+ALONE on 4-7 (others: 7% of a core)
+== 2 workers, main 0077b012 (A) against 9f5ed68d (B)
+logic_1k               A    117.12 ms  B    113.87 ms  B/A 0.973 (0.929 to 0.980)  same bytes
+sram_100               A      7.65 ms  B      7.24 ms  B/A 0.946 (0.899 to 0.972)  BYTES DIFFER
+sram_1k                A     42.78 ms  B     40.39 ms  B/A 0.948 (0.770 to 0.956)  BYTES DIFFER
+mesh_100               A     15.52 ms  B     15.67 ms  B/A 1.009 (0.958 to 1.017)  same bytes
+sram_10k               A    315.27 ms  B    311.45 ms  B/A 0.999 (0.840 to 1.010)  same bytes
+logic_10k              A    218.68 ms  B    203.30 ms  B/A 0.931 (0.902 to 0.958)  same bytes
+digital_pll            A    319.75 ms  B    318.72 ms  B/A 0.998 (0.988 to 1.007)  same bytes
+caravel_clocking       A    306.28 ms  B    304.71 ms  B/A 0.994 (0.966 to 1.020)  same bytes
+tran_post_2k           A     93.27 ms  B     92.87 ms  B/A 0.996 (0.991 to 1.008)  same bytes
+geometric mean         B/A 0.977, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 9% of a core)
+== 4 workers, main 0077b012 (A) against 9f5ed68d (B)
+logic_1k               A     97.36 ms  B     92.13 ms  B/A 0.948 (0.936 to 0.968)  same bytes
+sram_100               A      7.58 ms  B      7.31 ms  B/A 0.965 (0.896 to 0.970)  BYTES DIFFER
+sram_1k                A     33.77 ms  B     31.15 ms  B/A 0.924 (0.860 to 0.941)  BYTES DIFFER
+mesh_100               A     15.67 ms  B     15.73 ms  B/A 1.003 (0.961 to 1.015)  same bytes
+sram_10k               A    187.62 ms  B    186.33 ms  B/A 0.991 (0.971 to 1.045)  same bytes
+logic_10k              A    168.39 ms  B    152.28 ms  B/A 0.896 (0.875 to 0.925)  same bytes
+digital_pll            A    209.46 ms  B    208.92 ms  B/A 0.997 (0.941 to 1.011)  same bytes
+caravel_clocking       A    197.35 ms  B    196.74 ms  B/A 0.997 (0.985 to 1.003)  same bytes
+tran_post_2k           A     69.14 ms  B     69.42 ms  B/A 1.006 (0.987 to 1.038)  same bytes
+geometric mean         B/A 0.969, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 2% of a core)
+== 1 workers, the same two with linear=sparse_lu
+logic_1k               A    189.55 ms  B    181.17 ms  B/A 0.949 (0.892 to 0.963)  same bytes
+mesh_100               A     30.03 ms  B     27.61 ms  B/A 0.919 (0.884 to 0.928)  same bytes
+sram_10k               A    557.89 ms  B    549.36 ms  B/A 0.986 (0.917 to 0.989)  same bytes
+digital_pll            A   1390.01 ms  B   1122.07 ms  B/A 0.816 (0.789 to 0.829)  same bytes
+geometric mean         B/A 0.915, 1 worker(s) on 4
+ALONE on 4-7 (others: 5% of a core)
+== 4 workers, the same two with linear=sparse_lu
+logic_1k               A    117.14 ms  B     94.13 ms  B/A 0.790 (0.773 to 0.804)  same bytes
+mesh_100               A     29.86 ms  B     23.85 ms  B/A 0.796 (0.744 to 0.901)  same bytes
+sram_10k               A    242.61 ms  B    186.93 ms  B/A 0.767 (0.747 to 0.779)  same bytes
+digital_pll            A   1191.18 ms  B    545.39 ms  B/A 0.459 (0.457 to 0.461)  same bytes
+geometric mean         B/A 0.686, 4 worker(s) on 4-7
+ALONE on 4-7 (others: -23% of a core)
+== 4 workers, main 861a4156 merged: this branch with the crew at one worker (A) against it (B)
+logic_1k               A     97.10 ms  B     93.01 ms  B/A 0.958 (0.917 to 1.005)  same bytes
+mesh_100               A     16.17 ms  B     16.03 ms  B/A 0.992 (0.679 to 1.101)  same bytes
+sram_10k               A    190.96 ms  B    190.62 ms  B/A 0.999 (0.927 to 1.068)  same bytes
+logic_10k              A    144.47 ms  B    139.03 ms  B/A 0.961 (0.949 to 0.978)  same bytes
+digital_pll            A    215.30 ms  B    217.50 ms  B/A 1.000 (0.967 to 1.058)  same bytes
+caravel_clocking       A    204.20 ms  B    203.60 ms  B/A 1.005 (0.947 to 1.036)  same bytes
+geometric mean         B/A 0.986, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 10% of a core)

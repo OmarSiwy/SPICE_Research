@@ -3532,7 +3532,7 @@ The held rows of `tran_chain_10k` take under a third of their time on one worker
 **SO11. One lane's tiles are replayed by up to four workers, in chunks taken in step order.**
 Between the thin factors, which go in lanes, and the thick ones, which are
 held, lie circuits whose exact factor nobody shared: on four workers a
-quarter of `sram_10k`'s run. The plan's units are cut into chunks of at least
+quarter of `sram_10k`'s run before HF9. The plan's units are cut into chunks of at least
 2,000 pairs, a microsecond; a worker takes the next chunk and, before it reads
 a run of steps, waits for the chunk that finishes it. Its work and tile planes
 are its own; L, U and the pivots are written by the step's one worker, so the
@@ -3541,6 +3541,8 @@ between them, once a factor.
 *Alternatives, measured* (`research/espice/README.md`): ESpice's subtrees with a
 pipelined tail, and its columns by ticket: 1.08 times ours at best (`sram_10k`,
 four workers), else 1.2 to 10 times; subtrees alone: 64 to 85% of the work is a trunk they all wait for.
+*What it is worth:* where the exact factor must stand (a contract without tolerance, an unknown that is no node, an operating point) whole
+runs on four workers take 0.46 to 0.80 of the time, kernels' repairs included; since HF9 holds more circuits, 0.96 on two decks and nothing on the rest.
 *Four and not more:* eight and sixteen cross the L3 of a Zen 2 and take longer.
 *On a card:* no gain; the trunk stays a chain, and a chunk there is a launch.
 

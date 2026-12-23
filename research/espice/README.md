@@ -18,7 +18,7 @@ out), read by three programs that measure alike (`ours.zig`, `theirs.zig`, `klu.
 ## What came out (23 December 2026, Ryzen 9 3950X)
 
 Nothing of ESpice's went in as it is, but it beat us twice, and both times the fault was ours: in the plain loops of a lone circuit's
-factor and solve, and in having no exact factor on several cores. Both are mended. Now ESpice leads on one deck of eleven, by 5%.
+factor and solve, and in having no exact factor of middling size on several cores. Both are mended. Now ESpice leads on one deck of eleven, by 5%.
 
 ### One core: a refactor and a solve, microseconds
 
@@ -72,24 +72,31 @@ The last three are held in a run (GCR behind one factor), and their exact factor
 Ours never takes more than four. On `main` it took one. Subtrees alone, our first try, gave nothing: 64 to 85% of the work is a trunk
 of 50 to 120 heavy columns.
 
-### Whole runs against `main` 34fde753 (`logs/runs.txt`)
+### Whole runs against `main` 0077b012 (`logs/runs.txt`)
 
 Medians of seven turns; the same bytes at 1, 2, 4, 8 and 16 workers, and `main`'s but on the two `sram` decks that now go in lanes.
+Under 2% is no finding: `main` against itself gave 1.006 on `digital_pll`, single pairs 0.93 to 1.08.
 
-| Deck | 1 worker | 2 | 4 |
-|---|---|---|---|
-| `logic_1k` | 0.958 | 0.885 | 0.792 |
-| `sram_100` | 0.955 | 0.957 | 0.954 |
-| `sram_1k` | 0.944 | 0.898 | 0.871 |
-| `mesh_100` | 0.899 | 0.846 | 0.753 |
-| `sram_10k` | 0.983 | 0.896 | 0.782 |
-| `ring_10k` | 0.999 | 1.007 | 1.002 |
-| `logic_10k` | 0.977 | 0.934 | 0.914 |
-| `digital_pll` | 1.031; 0.991 over 25 turns | 1.007 | 0.999 |
-| `caravel_clocking` | 0.991 | 1.004 | 1.013; 0.997 over 25 turns |
-| `tran_chain_10k`, `tran_post_2k` | 0.986, 0.989 | | |
+| Deck | 1 worker | 2 | 4 | Exact factor pinned: 1 | 4 |
+|---|---|---|---|---|---|
+| `logic_1k` | 0.990 | 0.973 | 0.948 | 0.949 | 0.790 |
+| `sram_100` | 0.957 | 0.946 | 0.965 | | |
+| `sram_1k` | 0.947 | 0.948 | 0.924 | | |
+| `mesh_100` | 0.998 | 1.009 | 1.003 | 0.919 | 0.796 |
+| `sram_10k` | 0.999 | 0.999 | 0.991 | 0.986 | 0.767 |
+| `logic_10k` | 0.983 | 0.931 | 0.896 | | |
+| `digital_pll` | 1.011 | 0.998 | 0.997 | 0.816 | 0.459 |
+| `caravel_clocking` | 1.010 | 0.994 | 0.997 | | |
+| `tran_post_2k` | 0.996 | 0.996 | 1.006 | | |
 
-`main` against itself on `digital_pll`: 1.006, single pairs 0.93 to 1.08. So what is under 2% here is no finding.
+**Read this before merging the crew.** Four hours earlier, against 34fde753, the same branch took 0.78 on `sram_10k`, 0.79 on `logic_1k` and
+0.75 on `mesh_100` at four workers. Then the new prices (HF9) held those circuits, and a held run rarely needs the exact factor. The crew by
+itself now earns 0.96 on `logic_1k` and `logic_10k` at four workers and nothing on the other four. It pays where a session must keep the exact
+factor (the pinned columns): a contract without tolerance, a matrix with an unknown that is no node (a branch current, a device's internal
+node), an operating point. That such circuits gain like the pinned decks is argued, not measured.
+
+HF9's price of an exact factor (6.4 ns an entry, 0.105 a pair, from two Xeons) now fits this machine as well: 1.66 ms priced and 1.70
+measured on `digital_pll`, 5.5 and 5.7 on `logic_10k`, where the old kernels took 2.28 and 10.1.
 
 ### Recycling in the held solve: line 2 fails
 
@@ -122,6 +129,6 @@ ESpice reads the decks written for ngspice. Seconds with set-up, median of three
 1. ESpice's refactor and solve take 0.954 of ours on `logic_1k` and more elsewhere: just short of the line. Its code is a plain column loop, which ours
    already has and which is slower there than the lanes the admission turns down by 3%. Not ported.
 2. Fails, by count.
-3. Speed and bytes hold: `sram_10k` 0.78 at four workers and 0.90 at two. **The size is missed**: 103 lines of code against 100, without
-   comments and tests. Two of 29 readings were over 1.01 in seven turns, `digital_pll` at one
-   worker (1.031) and `caravel_clocking` at four (1.013); in 25 turns they are 0.991 and 0.997.
+3. Read against 34fde753, the `main` it was written on: speed and bytes hold (`sram_10k` 0.78 at four workers, 0.90 at two; two of 29
+   readings over 1.01 in seven turns, 0.991 and 0.997 in 25). **The size is missed**: 103 lines of code against 100, without comments and
+   tests. On today's `main` the speed clause would fail too: `sram_10k` is held there and stays at 0.99.
