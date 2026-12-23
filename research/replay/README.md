@@ -78,3 +78,6 @@ over two under replay, evaluate: 1.59 on `ring_10k`, 1.51 on `sram_10k`, 1.46 on
 **Expected of one parallel run over all batches' blocks of 256** (written before its first run): evaluate one over two at least 1.5 on
 all six cases, bits equal, and no case's replay slower than now on one core by more than 3%.
 
+**The lead's line for the same change** (branch `replay-crew`; stricter, and committed after the run `replay8` of 559dcf3 had been
+started and before anyone had read it): evaluate one worker over two at least 1.6x on `logic_10k` and on both layouts, equal bits, one worker
+within 2% of before.
