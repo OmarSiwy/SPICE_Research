@@ -2376,6 +2376,19 @@ of `fastest.py`'s table, at least 7 rounds (3 for the use decks):
   main is on two by more than 2%;
 - the same bytes on one worker and two, and as main's.
 A miss is written down, and the rule does not land on it.
+*The result* (597b288b against main 65938dcb, `research/vs-ngspice/workers.py`,
+whole runs, medians of 15 rounds near 1,000 transistors, 7 above, 3 in use;
+raw log in `research/vs-ngspice/logs/workers-597b288b`): held in all 16 cases,
+on EPYCs of three generations. Two workers over one: 0.997 to 1.004 where the
+rule wakes one (nine circuits), 0.756 for `tran_post_2k`, 0.61 to 0.73 for the
+10,000-transistor cases and the layouts. Against main on two: 0.991 to 1.011
+wherever it wakes both. The bytes are the same in all four ways.
+*What it costs.* On the EPYC 7763 of that job main's second worker did not
+lose on the nine small circuits, and won on some: `mesh_600` 16%,
+`tran_chain_1k` 11%, `ring_1k` 8%, the rest 0 to 3%. The rule gives that up
+(`mesh_600` runs 1.21 times as long as on main there) to spare the Xeon 6 to
+11% on six of them. Which it is depends on the host, not on counts, so only a
+measured row can have both: calibrate, or pin `threads`.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 

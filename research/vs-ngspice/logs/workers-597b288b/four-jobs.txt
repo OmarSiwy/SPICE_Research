@@ -1,0 +1,76 @@
+run kr5a for few-workers 597b288b at 07:20:39 | completed success
+--- job data: success
+--- job 4: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 slow=3 digital_pll_use caravel_clocking_use
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+aa49131a994530213e1cb9d020afbb87ffe977e7460c68699c9079a642bfbcb4  /tmp/before/made/bin/vs-driver
+6cfa375b65beca26fdfb5eb8b099ec585d681bbfd89bd6be960a735fd434fde0  /tmp/after/bin/vs-driver
+AMD EPYC 7763 64-Core Processor, 2 real cores; load 1.10; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `digital_pll_use` | 3 | 5,235.2 | 3,640.2 | 5,260.0 | 3,589.5 | 6 | 0.685 (0.678 to 0.763) | 0.998 (0.986 to 1.022) | 0.697 | equal | holds |
+| `caravel_clocking_use` | 3 | 7,373.2 | 5,020.0 | 7,369.5 | 5,000.4 | 6 | 0.678 (0.674 to 0.685) | 0.996 (0.996 to 1.007) | 0.681 | equal | holds |
+KR5: holds in every case
+=== exit 0
+--- job 2: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=7 logic_10k tran_chain_10k ring_10k sram_10k
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+bcb23eaf762a64fefa5904ae290a7fa789df1736240b1aa066d7f750188ade86  /tmp/before/made/bin/vs-driver
+352e48599003d24487a944c3acf9e501656d207e04140052517341eaaafc31dc  /tmp/after/bin/vs-driver
+AMD EPYC 9V45 96-Core Processor, 2 real cores; load 1.42; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `logic_10k` | 7 | 398.8 | 265.5 | 396.5 | 267.7 | 14 | 0.674 (0.668 to 0.683) | 1.011 (1.003 to 1.022) | 0.663 | equal | holds |
+| `tran_chain_10k` | 7 | 459.3 | 277.5 | 455.1 | 277.5 | 14 | 0.609 (0.593 to 0.620) | 0.999 (0.867 to 1.008) | 0.612 | equal | holds |
+| `ring_10k` | 7 | 225.0 | 147.9 | 225.0 | 146.8 | 14 | 0.658 (0.641 to 0.662) | 0.991 (0.985 to 1.015) | 0.658 | equal | holds |
+| `sram_10k` | 7 | 349.1 | 235.9 | 344.2 | 235.7 | 14 | 0.686 (0.664 to 0.705) | 0.995 (0.985 to 1.018) | 0.679 | equal | holds |
+KR5: holds in every case
+=== exit 0
+--- job 1: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=15 tran_chain_1k tran_post_2k ring_1k logic_1k sram_1k sampler_1k logic_1k_t50 sampler_1k_t50 logic_1k_rc mesh_600
+CPU(s):                                  4
+Model name:                              AMD EPYC 7763 64-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                1 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+eed56cc32f3390a49eb644218b1ba9d4bbb1bd6d9f9f56e7c9c7a6c3d6cc3379  /tmp/before/made/bin/vs-driver
+3e70956a6360dddbeab6ff0ed81a53155d6d8e3b28023a9196242753ea31b1e3  /tmp/after/bin/vs-driver
+AMD EPYC 7763 64-Core Processor, 2 real cores; load 1.43; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `tran_chain_1k` | 15 | 128.1 | 113.0 | 127.4 | 127.9 | 1 | 1.004 (0.986 to 1.010) | 1.132 (1.110 to 1.148) | 0.885 | equal | holds |
+| `tran_post_2k` | 15 | 399.7 | 301.6 | 397.6 | 300.3 | 2 | 0.756 (0.747 to 0.768) | 0.995 (0.954 to 1.015) | 0.755 | equal | holds |
+| `ring_1k` | 15 | 111.4 | 102.6 | 111.3 | 111.6 | 1 | 1.001 (0.977 to 1.094) | 1.087 (1.067 to 1.178) | 0.921 | equal | holds |
+| `logic_1k` | 15 | 353.9 | 351.6 | 354.2 | 353.8 | 1 | 0.999 (0.983 to 1.031) | 1.008 (0.982 to 1.026) | 0.993 | equal | holds |
+| `sram_1k` | 15 | 91.5 | 91.1 | 91.2 | 91.4 | 1 | 1.002 (0.995 to 1.016) | 1.004 (0.983 to 1.021) | 0.995 | equal | holds |
+| `sampler_1k` | 15 | 156.3 | 151.8 | 155.9 | 155.9 | 1 | 0.999 (0.990 to 1.016) | 1.028 (1.007 to 1.043) | 0.972 | equal | holds |
+| `logic_1k_t50` | 15 | 314.1 | 311.9 | 313.1 | 313.2 | 1 | 1.001 (0.963 to 1.030) | 1.004 (0.998 to 1.034) | 0.992 | equal | holds |
+| `sampler_1k_t50` | 15 | 91.6 | 89.4 | 91.5 | 91.6 | 1 | 1.003 (0.981 to 1.009) | 1.024 (0.947 to 1.039) | 0.977 | equal | holds |
+| `logic_1k_rc` | 15 | 427.4 | 421.6 | 426.6 | 426.1 | 1 | 0.997 (0.990 to 1.043) | 1.014 (1.005 to 1.053) | 0.985 | equal | holds |
+| `mesh_600` | 15 | 143.7 | 120.4 | 145.4 | 145.8 | 1 | 1.002 (0.993 to 1.010) | 1.212 (1.149 to 1.222) | 0.836 | equal | holds |
+KR5: holds in every case
+=== exit 0
+--- job 3: success
+=== command: bash ../vs-ngspice/runner.sh workers 65938dcbf5673f27b5193ada6d69c56cf3629107 rounds=7 digital_pll caravel_clocking
+CPU(s):                                  4
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      2
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+f6238d40d99f19e8039df85af31c6d6fd0b4382dfd81e22a5500704994f784eb  /tmp/before/made/bin/vs-driver
+6a1be354bf204016ae342d8262a52a13752f8ad0ca988f6d1ec79e86af342d36  /tmp/after/bin/vs-driver
+AMD EPYC 9V74 80-Core Processor, 2 real cores; load 1.22; pins: none
+| Case | Rounds | Old on 1, ms | Old on 2 | New on 1 | New on 2 | Threads new chose on 2 | New 2 over new 1 (least to most) | New 2 over old 2 | Old 2 over old 1 | Bytes | KR5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `digital_pll` | 7 | 635.3 | 454.3 | 643.3 | 454.2 | 6 | 0.706 (0.701 to 0.709) | 1.000 (0.989 to 1.008) | 0.715 | equal | holds |
+| `caravel_clocking` | 7 | 649.3 | 478.2 | 655.9 | 476.3 | 6 | 0.727 (0.720 to 0.731) | 0.996 (0.973 to 1.003) | 0.737 | equal | holds |
+KR5: holds in every case
+=== exit 0
