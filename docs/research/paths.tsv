@@ -437,3 +437,4 @@ rb-lines	closed, measured: no gain; stays as no more code	does not apply: no rep
 dev-chain-bound	closed, measured: the chain binds, not data nor fetch	argued: a card runs thousands of such chains side by side, so the chain's length is latency only
 tc-one-library	taken, measured	the same library holds the card's kernels
 tc-widths	taken, measured	does not apply
+code-align	closed, measured: 1.004 and 1.007 of the time	does not apply

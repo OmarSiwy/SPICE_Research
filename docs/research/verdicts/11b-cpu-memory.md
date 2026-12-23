@@ -302,3 +302,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Not needed: the loop there holds each field of all steps side by side and its threads read whole rows.
 - **What would improve or reopen it.** Slopes in single precision (two lines): x0.3 against x0.5 of the old record at 32 steps on the synthetic net; not tried on the deck.
 - **Evidence.** [report](../../../research/campaign/machine/REPORT.md).
+
+### code-align Start the hot functions on a cache line: DISCARDED
+
+- **What it is.** Eight of the nine hot function bodies started 16 to 48 bytes into a line. `align(64)` puts all nine at its start.
+- **Reasoning.** `main` with nothing changed but 32 bytes of shift took 1.021, 1.015 and 1.013 of its time on `tran_chain_10k`, `tran_chain_1k` and `mesh_600`. So place matters, and a fixed one would at least keep unrelated changes from moving it.
+- **Measured** (Ryzen 9 3950X, five pairs, same bytes). One worker 1.004 over six decks, four workers 1.007; `tran_chain_10k` 0.988 at one, `logic_10k` 1.014 and 1.012. What counts is where the loops inside lie, and those move with the function's start as they like.
+- **The lesson.** Where code lies is worth up to 2% on this processor. A change that reads 1.01 to 1.02 on one deck has not been shown to cost anything: shift `main` by 32 bytes and time that beside it before looking for a cause.
+- **What would improve or reopen it.** An alignment of loops, once the compiler offers one.
+- **Evidence.** DECISIONS K26 (the shifted `main`); branch `align`, 2fe1a1ba.
