@@ -4922,5 +4922,6 @@ A factor that `pivtol` refuses costs a second one and a solve before it is refus
 *Time* (Ryzen 9 3950X, one core, pairs, against the branch it stands on): 12 decks 0.90 to
 1.007. `tran_chain_10k` reads 1.014 to 1.022 in three runs of pairs and 0.98 in four plain
 runs beside each other; no factor of it is refused, and its instructions are the same to 1 in
-80,000, so the rule itself is not in it. The cause was not found.
-`tran_post_2k` gains its 10% by a third fewer page faults, which is no merit of the rule either.
+80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
+the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
+which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
