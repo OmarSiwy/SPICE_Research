@@ -32,6 +32,7 @@
 //! - `pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [directions][directions]F.V, weight: F.V) [rows][rows]F.V`
 //! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void`
 //! - `pub fn formLines(stage: *const Stage, blocked: *const Blocked, zero: *const [2][directions][]const f64, from: usize, end: usize, weights: []const f64) void`
+//! - `pub inline fn along(comptime F: type, line: [directions]F.V, slopes: [directions][directions]F.V, volts: [directions]F.V) [rows]F.V`
 //! - `pub fn formRowsAlong(stage: *const Stage, blocked: *const Blocked, at: *const [rows][*]const f64, from: usize, end: usize, width: exec.Width) void`
 
 const std = @import("std");
@@ -162,6 +163,17 @@ pub fn formRowsAlong(stage: *const Stage, blocked: *const Blocked, at: *const [r
     }
 }
 
+/// The row entries `volts` along a transistor's `line` at zero volts and its block's `slopes`.
+pub inline fn along(comptime F: type, line: [directions]F.V, slopes: [directions][directions]F.V, volts: [directions]F.V) [rows]F.V {
+    var entries: [rows]F.V = undefined;
+    inline for (0..directions) |r| {
+        entries[r] = line[r];
+        inline for (0..directions) |k| entries[r] += slopes[r][k] * volts[k];
+    }
+    entries[directions] = -((entries[0] + entries[1]) + entries[2]);
+    return entries;
+}
+
 // ---- private ----
 
 /// `formRange` at width `W`.
@@ -215,14 +227,13 @@ inline fn oneAlong(comptime W: usize, block: *const [directions][directions][*]c
     const reference = F.load(at[directions][0 .. element + W], element);
     var volts: [directions]F.V = undefined;
     inline for (&volts, at[0..directions]) |*volt, column| volt.* = F.load(column[0 .. element + W], element) - reference;
-    var entries: [rows]F.V = undefined;
+    var line: [directions]F.V = undefined;
+    var slopes: [directions][directions]F.V = undefined;
     inline for (0..directions) |r| {
-        var sum = F.load(lines[r][0 .. element + W], element);
-        inline for (volts, 0..) |volt, k| sum += F.load(block[r][k][0 .. element + W], element) * volt;
-        entries[r] = sum;
+        line[r] = F.load(lines[r][0 .. element + W], element);
+        inline for (0..directions) |k| slopes[r][k] = F.load(block[r][k][0 .. element + W], element);
     }
-    entries[directions] = -((entries[0] + entries[1]) + entries[2]);
-    inline for (into, entries) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
+    inline for (into, along(F, line, slopes, volts)) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
 }
 
 /// The weights of the lanes of elements `first ..`, an element an instance in one lane.

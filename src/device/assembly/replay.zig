@@ -4,12 +4,14 @@
 //! only the transistors evaluated whose terminals left their budget. An
 //! element is an instance in one lane.
 //!
-//! One parallel run over the blocks of every replaying batch together, since
-//! a circuit of many cards has small batches. In a block: the iterate is
-//! gathered; every element is tested; the awake ones are copied together, `pack` at a time,
-//! limited, evaluated at full width and copied back with what they show of
-//! their curvature; then every element's own staged partials carry its
+//! Two parallel runs over every replaying batch together, since a circuit of
+//! many cards has small batches. In the first, block by block: the iterate is
+//! gathered, every element is tested, and its own staged partials carry its
 //! currents and charges from the point it was evaluated at to the iterate.
+//! Those that are awake lie together in a few blocks; so they are collected,
+//! and the second run deals them out evenly, `pack` at a time: copied
+//! together, limited, evaluated at full width and copied back, at the
+//! iterate too, with what they show of their curvature.
 //! So the cells hold what each reader of them asks for (the pulls,
 //! the step's charges, `moveCharges`), every element's own, read again each
 //! iteration and never summed ahead over those that replay; and the
@@ -69,13 +71,12 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
-    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`, a number a lane.
+    /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
-    /// Per worker, the elements of its block to evaluate, ascending, whole
-    /// vectors of them, and the points they were evaluated at.
+    /// The elements to evaluate, ascending: a block's from its first element's place on, once collected a batch's from its own; and the packs of them.
     awake: []u32,
-    points: [][rows]f64,
+    packs: []Block,
     /// Per worker, the columns of one pack.
     scratch: []align(64) f64,
     pointers: [][*]f64,
@@ -131,10 +132,10 @@ pub const Kept = struct {
             }
         }
         assert(next == block_count);
-        kept.awake = try gpa.alloc(u32, block_len * worker_count);
+        kept.awake = try gpa.alloc(u32, count);
         errdefer gpa.free(kept.awake);
-        kept.points = try gpa.alloc([rows]f64, block_len * worker_count);
-        errdefer gpa.free(kept.points);
+        kept.packs = try gpa.alloc(Block, block_count * (block_len / pack));
+        errdefer gpa.free(kept.packs);
         kept.scratch = try gpa.alignedAlloc(f64, .@"64", kept.columns_max * pack * worker_count);
         errdefer gpa.free(kept.scratch);
         kept.pointers = try gpa.alloc([*]f64, kept.columns_max * worker_count);
@@ -148,13 +149,34 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
     /// Whether batch `index` replays; one that does not is evaluated whole.
     pub fn replays(kept: Kept, index: usize) bool {
         return kept.first[index] != none;
+    }
+
+    /// Moves each batch's awake elements together and cuts them into packs, whose number it returns.
+    fn collect(kept: *Kept, lanes: u32) u32 {
+        var packs: u32 = 0;
+        var filled: u32 = 0;
+        for (kept.blocks, 0..) |block, index| {
+            if (block.from == 0) filled = 0;
+            var count: u32 = 0;
+            for (kept.found[index * lanes ..][0..lanes]) |found| count += found;
+            const own = kept.awake[kept.first[block.batch]..];
+            std.mem.copyForwards(u32, own[filled..][0..count], own[block.from..][0..count]);
+            filled += count;
+            if (index + 1 < kept.blocks.len and kept.blocks[index + 1].batch == block.batch) continue;
+            var from: u32 = 0;
+            while (from < filled) : (from += pack) {
+                kept.packs[packs] = .{ .batch = block.batch, .from = from, .end = @min(filled, from + pack) };
+                packs += 1;
+            }
+        }
+        return packs;
     }
 
     fn column(kept: Kept, of: Column) []f64 {
@@ -165,8 +187,8 @@ pub const Kept = struct {
 const none = std.math.maxInt(u32);
 /// The most elements of one block: some 10 to 25 us of work, and its terminal voltages lie in the first cache.
 const block_len = 256;
-/// Elements evaluated together: whole vectors of the widest width, their columns in the first two caches.
-const pack = 128;
+/// Elements evaluated together: whole vectors of the widest width, their columns in the first cache.
+const pack = 64;
 
 /// The columns of `Kept.hot`: the terminals' voltages against the reference
 /// where the element was evaluated, the weight and the travel of each
@@ -195,7 +217,7 @@ const Column = enum(u8) {
     }
 };
 
-/// Elements `from .. end` of one batch: what a worker takes at a time.
+/// Elements `from .. end` of one batch, or of its awake ones: what a worker takes at a time.
 const Block = struct { batch: u32, from: u32, end: u32 };
 
 /// What an element has shown of its curvature, in half the bits: a vector a
@@ -237,20 +259,29 @@ const Pass = struct {
         };
     }
 
-    fn linearize(pass: *const Pass, index: u32, worker: u32) void {
-        // Compiled apart, so that where no assembly reads blocks no transistor pays for them.
-        if (pass.told) pass.linearizeBlock(.blocks, index, worker) else pass.linearizeBlock(.partials, index, worker);
-    }
-
-    fn linearizeBlock(pass: *const Pass, comptime reads: Reads, index: u32, worker: u32) void {
+    fn look(pass: *const Pass, index: u32, _: u32) void {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
-        const count = task.linearize(reads, at.from, at.end, worker);
+        const awake = task.awakeOf(at.from, at.end);
         const lanes = pass.stage.lane_count;
         const found = pass.kept.found[index * lanes ..][0..lanes];
         @memset(found, 0);
-        if (lanes == 1) found[0] = count else for (pass.kept.awake[block_len * worker ..][0..count]) |element| found[element % lanes] += 1;
+        if (lanes == 1) found[0] = @intCast(awake.len) else for (awake) |element| found[element % lanes] += 1;
+        task.carryAsleep(if (pass.told) .blocks else .partials, at.from, at.end, awake);
+    }
+
+    fn evaluate(pass: *const Pass, index: u32, worker: u32) void {
+        const at = pass.kept.packs[index];
+        const task = pass.taskOf(at.batch);
+        // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
+        var elements: [pack]u32 = undefined;
+        const count = at.end - at.from;
+        const padded = std.mem.alignForward(usize, count, task.width.lanes());
+        @memcpy(elements[0..count], pass.kept.awake[task.first + at.from ..][0..count]);
+        @memset(elements[count..padded], elements[count - 1]);
+        // Compiled apart, so that where no assembly reads blocks no transistor pays for them.
+        if (pass.told) task.evaluate(.blocks, elements[0..padded], worker) else task.evaluate(.partials, elements[0..padded], worker);
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -306,26 +337,26 @@ const Task = struct {
         return staging.column(f64, task.stage.cells, task.offsets.first_cell, task.offsets.instance_count, output, task.stage.lane_count);
     }
 
-    /// Elements `from .. end` from their gathered iterate to their cells (see the file's header); how many were evaluated.
-    fn linearize(task: *const Task, comptime reads: Reads, from: usize, end: usize, worker: u32) u32 {
-        const awake = task.kept.awake[block_len * worker ..][0..block_len];
-        const points = task.kept.points[block_len * worker ..][0..block_len];
-        const found = switch (task.width) {
+    /// The elements `from .. end` that must be evaluated, ascending.
+    fn awakeOf(task: *const Task, from: usize, end: usize) []u32 {
+        const awake = task.kept.awake[task.first + from ..][0 .. end - from];
+        return awake[0..switch (task.width) {
             inline else => |width| task.testAt(comptime width.lanes(), from, end, awake),
-        };
-        var first: usize = 0;
-        while (first < found) : (first += pack) {
-            // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
-            var elements: [pack]u32 = undefined;
-            const count = @min(pack, found - first);
-            const padded = std.mem.alignForward(usize, count, task.width.lanes());
-            @memcpy(elements[0..count], awake[first..][0..count]);
-            @memset(elements[count..padded], elements[count - 1]);
-            task.evaluate(reads, elements[0..padded], points[first..][0..count], worker);
+        }];
+    }
+
+    /// Elements `from .. end` along their own partials to the iterate. The `awake` ones keep their last point, which a limiter reads.
+    fn carryAsleep(task: *const Task, reads: Reads, from: usize, end: usize, awake: []const u32) void {
+        var last: [block_len][rows]f64 = undefined;
+        for (0..rows) |at| {
+            const points = task.unknown(task.stage.limited, at);
+            for (last[0..awake.len], awake) |*point, element| point[at] = points[element];
         }
         if (reads == .blocks) task.carryRows(from, end) else task.carry(from, end, .all);
-        task.place(awake[0..found], points[0..found]);
-        return found;
+        for (0..rows) |at| {
+            const points = task.unknown(task.stage.limited, at);
+            for (last[0..awake.len], awake) |point, element| points[element] = point[at];
+        }
     }
 
     /// Writes the elements `from .. end` that must be evaluated into `out`, ascending, and returns how many.
@@ -421,15 +452,20 @@ const Task = struct {
 
     inline fn carryLanes(comptime W: usize, at: usize, out: []f64, zero: []const f64, partials: [directions][]const f64, volts: *const [directions][block_len]f64) void {
         const F = core.lanes.Lanes(f64, W);
-        var sum = F.load(zero, at);
-        for (partials, volts) |partial, *volt| sum += F.load(partial, at) * F.load(volt, at);
-        F.store(out, at, sum);
+        var slopes: [directions]F.V = undefined;
+        var moved: [directions]F.V = undefined;
+        for (&slopes, &moved, partials, volts) |*slope, *move, partial, *volt| {
+            slope.* = F.load(partial, at);
+            move.* = F.load(volt, at);
+        }
+        F.store(out, at, along(F, F.load(zero, at), slopes, moved));
     }
 
     /// Limits and evaluates `elements`, whole vectors of them, in the columns
     /// of `worker`; keeps what they show, their partials and the lines of
-    /// their currents and charges, their blocks where the others' stand, and writes the points of the first `points.len`.
-    fn evaluate(task: *const Task, comptime reads: Reads, elements: []const u32, points: [][rows]f64, worker: u32) void {
+    /// their currents and charges, and what the assembly reads of them at the
+    /// iterate; makes their points where they were evaluated and sets the lanes a limiter moved one in.
+    fn evaluate(task: *const Task, comptime reads: Reads, elements: []const u32, worker: u32) void {
         // `Made.keep` is unrolled over its lanes and rows at each of four widths.
         @setEvalBranchQuota(50_000);
         const kept = task.kept;
@@ -451,10 +487,7 @@ const Task = struct {
         const width: u32 = task.width.lanes();
         entries.limit(&.{ .inputs = @ptrCast(pointers.ptr), .outputs = pointers[rows..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });
         entries.linearize(&.{ .inputs = @ptrCast(pointers[rows..].ptr), .outputs = pointers[outputs..].ptr, .card = task.batch.card.ptr, .first = 0, .end = elements.len, .width = width });
-        for (0..rows) |at| for (points, pointers[rows + at]) |*point, volts| {
-            point[at] = volts;
-        };
-        const made: Made = .{ .task = task, .point = pointers[rows..][0..rows], .outputs = pointers[outputs..] };
+        const made: Made = .{ .task = task, .iterate = pointers[0..rows], .point = pointers[rows..][0..rows], .outputs = pointers[outputs..] };
         switch (task.width) {
             inline else => |lanes| {
                 const W = comptime lanes.lanes();
@@ -462,39 +495,33 @@ const Task = struct {
                 while (at < elements.len) : (at += W) made.keep(W, reads, at, elements[at..][0..W]);
             },
         }
+        for (0..rows) |at| {
+            const points = task.unknown(stage.limited, at);
+            for (elements, pointers[rows + at]) |element, volts| points[element] = volts;
+        }
+        kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements, .unknown_count = rows }, @ptrCast(pointers.ptr), @ptrCast(pointers[rows..].ptr), 0, elements.len);
     }
 
-    /// Makes `points` the points of the evaluated `elements`, over the
-    /// iterates `carry` left, and sets the lanes a limiter moved one in.
-    fn place(task: *const Task, elements: []const u32, points: []const [rows]f64) void {
-        const stage = task.stage;
-        var iterate: [rows][*]const f64 = undefined;
-        var evaluated: [rows][*]f64 = undefined;
-        for (&iterate, &evaluated, 0..) |*from, *to, at| {
-            from.* = task.unknown(stage.unknowns, at).ptr;
-            to.* = task.unknown(stage.limited, at).ptr;
-        }
-        const flags: kernel.moved.Flags = .{ .lanes = stage.moved_lanes, .offset = 0, .unknown_count = rows };
-        for (elements, points) |element, point| {
-            for (point, evaluated) |volts, column| column[element] = volts;
-            kernel.moved.mark(flags, &iterate, @ptrCast(&evaluated), element, element + 1);
-        }
-    }
-
-    /// Writes the blocks of `elements` from their partials, and their lines from their currents and charges at zero volts, at the weights the others' stand at.
-    inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V), zero: *const [2][directions]F.V) void {
+    /// Writes the blocks of `elements` from their partials, their lines from their currents and charges at zero volts, and their row entries at `volts`.
+    inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V), zero: *const [2][directions]F.V, volts: [directions]F.V) void {
         const stage = task.stage;
         const blocked = task.blocked.?;
         const lanes: usize = stage.lane_count;
         var weights: [F.width]f64 = undefined;
-        inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % lanes];
+        inline for (&weights, elements) |*weight, element| weight.* = stage.expected_weights[element % lanes];
         const weight = F.load(&weights, 0);
         const block = blocks.of(F, now.g, now.c, weight);
         inline for (0..rows) |r| inline for (0..rows) |k| {
             if (blocked.entries(stage, blocked.column[r][k], 0)) |column| scatter(F, column[0..task.elements], elements, block[r][k]);
         };
-        inline for (blocked.line_column, zero[0], zero[1]) |which, current, charge| {
-            if (blocked.entries(stage, which, 0)) |column| scatter(F, column[0..task.elements], elements, current + weight * charge);
+        var line: [directions]F.V = undefined;
+        inline for (&line, blocked.line_column, zero[0], zero[1]) |*at_zero, which, current, charge| {
+            at_zero.* = current + weight * charge;
+            if (blocked.entries(stage, which, 0)) |column| scatter(F, column[0..task.elements], elements, at_zero.*);
+        }
+        const slopes = [directions][directions]F.V{ block[0][0..directions].*, block[1][0..directions].*, block[2][0..directions].* };
+        inline for (blocked.row_column, blocks.along(F, line, slopes, volts)) |which, entry| {
+            if (blocked.entries(stage, which, 0)) |column| scatter(F, column[0..task.elements], elements, entry);
         }
     }
 
@@ -503,9 +530,10 @@ const Task = struct {
     }
 };
 
-/// One pack evaluated: the points it stands at and its outputs.
+/// One pack evaluated: the iterate, the points it stands at and its outputs.
 const Made = struct {
     task: *const Task,
+    iterate: []const [*]f64,
     point: []const [*]f64,
     outputs: []const [*]f64,
 
@@ -517,6 +545,8 @@ const Made = struct {
         const shown = task.kept.shown[task.first..][0..task.elements];
         var volts: [rows]F.V = undefined;
         for (&volts, shape.unknown) |*value, unknown| value.* = F.load(made.point[unknown], at);
+        var iterate: [directions]F.V = undefined;
+        for (&iterate, shape.unknown[0..directions]) |*value, unknown| value.* = F.load(made.iterate[unknown], at) - F.load(made.iterate[shape.unknown[directions]], at);
         var known: budget.Known(F.V) = undefined;
         var move: [directions]F.V = undefined;
         var now: budget.Partials(F.V) = undefined;
@@ -552,7 +582,10 @@ const Made = struct {
             zero[0][r] = current;
             zero[1][r] = charge;
         }
-        if (reads == .blocks and !task.reforms) task.keepBlock(F, elements, now, &zero);
+        if (reads == .blocks) task.keepBlock(F, elements, now, &zero, iterate) else for (0..directions) |r| {
+            if (task.cells(shape.current[r])) |column| scatter(F, column, elements, along(F, zero[0][r], now.g[r], iterate));
+            if (task.cells(shape.charge[r])) |column| scatter(F, column, elements, along(F, zero[1][r], now.c[r], iterate));
+        }
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
@@ -596,7 +629,9 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     // A NaN is no weight, and equals none.
     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
-    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms }), Pass.linearize);
+    const pass: Pass = .{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms };
+    pool.run(@intCast(kept.blocks.len), &pass, Pass.look);
+    pool.run(kept.collect(stage.lane_count), &pass, Pass.evaluate);
     stage.cells_behind = told;
     // Not told, the blocks of those evaluated are behind.
     if (told) @memcpy(stage.block_weights, stage.expected_weights) else @memset(stage.block_weights, std.math.nan(f64));
@@ -624,6 +659,13 @@ pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step:
 }
 
 // ---- private ----
+
+/// What a line gives `volts` along its `slopes` from `zero`.
+inline fn along(comptime F: type, zero: F.V, slopes: [directions]F.V, volts: [directions]F.V) F.V {
+    var sum = zero;
+    for (slopes, volts) |slope, volt| sum += slope * volt;
+    return sum;
+}
 
 inline fn narrowed(comptime W: usize, values: core.lanes.Lanes(f64, W).V) @Vector(W, f32) {
     const single: core.lanes.Lanes(f32, W).V = @floatCast(values);
