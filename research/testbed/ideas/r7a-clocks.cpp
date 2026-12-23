@@ -675,7 +675,7 @@ struct Clocks {
             }
             now = time_of(to); last = time_of(before);
             const bool at_corner = to == corner_tick[next_corner];
-            if (++ticks > 400000) refuse("over 400,000 ticks");
+            if (++ticks > 20000 + 20 * run.end / run.longest_step) refuse("over 20 ticks to one of ngspice's steps");
             // What is due.
             for (int e : active) in_active[e] = 0;
             for (int u : units_in) in_unit[u] = 0;
