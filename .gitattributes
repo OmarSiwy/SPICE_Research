@@ -1,2 +1,4 @@
 # Rows of two branches are both kept; check.py finds an id that stands twice.
 docs/research/*.tsv merge=union
+# Two branches that each add a verdict at a file's end keep both; check.py finds a heading or a row that does not fit.
+docs/research/verdicts/*.md merge=union
