@@ -315,10 +315,10 @@ pub fn Space(comptime T: type) type {
                 if (system.lanes == 1) {
                     var wild: @Vector(width, bool) = @splat(false);
                     while (i + width <= span.to) : (i += width) {
-                        const size = @abs(slices.gather(f64, system.iterate, system.iterate_at[i..][0..width]));
+                        const size = @abs(slices.gather(f64, width, system.iterate, system.iterate_at[i..][0..width]));
                         const tolerance = size * @as(Wide, @splat(system.relative)) + @as(Wide, @splat(system.absolute));
-                        const unit = @abs(slices.gather(f64, system.plane, diagonal[i..][0..width])) * tolerance;
-                        const residual: V = @floatCast(slices.gather(f64, system.rhs, unknown_of[i..][0..width]) / unit);
+                        const unit = @abs(slices.gather(f64, width, system.plane, diagonal[i..][0..width])) * tolerance;
+                        const residual: V = @floatCast(slices.gather(f64, width, system.rhs, unknown_of[i..][0..width]) / unit);
                         space.units[i..][0..width].* = @as(V, @floatCast(unit));
                         space.scale[i..][0..width].* = @as(V, @floatCast(@as(Wide, @splat(1)) / unit));
                         space.inverse_tolerance[i..][0..width].* = @as(V, @floatCast(@as(Wide, @splat(1)) / tolerance));

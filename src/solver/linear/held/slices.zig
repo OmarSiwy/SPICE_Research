@@ -15,7 +15,7 @@
 //!
 //! Contents:
 //! - `pub const lanes_wide`: the rows of a slice.
-//! - `pub fn gather(comptime T: type, values: []const T, at: *const [lanes_wide]u32) @Vector(lanes_wide, T)`
+//! - `pub fn gather(comptime T: type, comptime width: comptime_int, values: []const T, at: *const [width]u32) @Vector(width, T)`
 //! - `pub const Matrix = struct`: the places of `A` by slices, shared by every lane.
 //!     - `pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32, spans: []const Span) Allocator.Error!Matrix`
 //!     - `pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, span: Span, out: []T) void`
@@ -33,6 +33,9 @@ const Span = @import("tree.zig").Span;
 
 /// The rows of one slice.
 pub const lanes_wide = 16;
+
+/// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
+const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
 
 /// Which end of the elimination a sweep starts from.
 pub const Direction = enum { down, up };
@@ -102,7 +105,7 @@ pub const Matrix = struct {
         const end = matrix.starts[@divCeil(span.to, lanes_wide)];
         var place: usize = matrix.starts[span.from / lanes_wide];
         if (lanes == 1) {
-            while (place < end) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, plane, matrix.slots[place..][0..lanes_wide])));
+            while (place < end) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, lanes_wide, plane, matrix.slots[place..][0..lanes_wide])));
             return;
         }
         for (out[place..end], matrix.slots[place..end]) |*value, slot| value.* = @floatCast(plane[slot * lanes + lane]);
@@ -117,7 +120,7 @@ pub const Matrix = struct {
             var sums: @Vector(lanes_wide, T) = @splat(0);
             var place: usize = matrix.starts[slice];
             while (place < matrix.starts[slice + 1]) : (place += lanes_wide) {
-                sums += @as(@Vector(lanes_wide, T), values[place..][0..lanes_wide].*) * gather(T, x, matrix.others[place..][0..lanes_wide]);
+                sums += @as(@Vector(lanes_wide, T), values[place..][0..lanes_wide].*) * gather(T, lanes_wide, x, matrix.others[place..][0..lanes_wide]);
             }
             const sum: [lanes_wide]T = sums;
             for (matrix.rows[slice * lanes_wide ..][0..lanes_wide], sum) |row, value| y[row] = value * scale[row];
@@ -224,13 +227,15 @@ pub const Side = struct {
                 w[side.rows[slice.first]] = sum;
                 continue;
             }
-            const rows = side.rows[slice.first..][0..lanes_wide];
-            var sums = gather(f32, w, rows);
-            while (place < end) : (place += lanes_wide) {
-                sums -= @as(@Vector(lanes_wide, f32), side.values[place..][0..lanes_wide].*) * gather(f32, w, side.others[place..][0..lanes_wide]);
-            }
-            const sum: [lanes_wide]f32 = sums;
-            for (rows, sum) |row, value| w[row] = value;
+            inline for (sweep_widths) |width| if (width > 1 and slice.rows == width) {
+                const rows = side.rows[slice.first..][0..width];
+                var sums = gather(f32, width, w, rows);
+                while (place < end) : (place += width) {
+                    sums -= @as(@Vector(width, f32), side.values[place..][0..width].*) * gather(f32, width, w, side.others[place..][0..width]);
+                }
+                const sum: [width]f32 = sums;
+                for (rows, sum) |row, value| w[row] = value;
+            };
         }
     }
 };
@@ -258,7 +263,10 @@ const Cut = struct {
     fn next(cut: *Cut) ?Slice {
         if (cut.row == cut.order.len) return null;
         while (cut.ends[cut.level] <= cut.row) cut.level += 1;
-        const rows: u32 = if (cut.ends[cut.level] - cut.row >= lanes_wide) lanes_wide else 1;
+        const left = cut.ends[cut.level] - cut.row;
+        const rows: u32 = inline for (sweep_widths) |width| {
+            if (left >= width) break width;
+        } else unreachable;
         const longest = cut.order[cut.row];
         const slice: Slice = .{ .first = cut.row, .rows = rows, .length = cut.starts[longest + 1] - cut.starts[longest], .at = cut.at };
         cut.row += rows;
@@ -267,44 +275,28 @@ const Cut = struct {
     }
 };
 
-/// The sixteen entries of `values` that `at` names. Where the host has them
-/// the loads are gathers: sixteen scalar loads into memory and wide loads
-/// back wait for each other. Asserts nothing of `at`: every index of a
-/// slice is one the format wrote.
-pub inline fn gather(comptime T: type, values: []const T, at: *const [lanes_wide]u32) @Vector(lanes_wide, T) {
+/// The `width` entries of `values` that `at` names. Where the host has them
+/// the loads are gathers: scalar loads into memory and wide loads back wait
+/// for each other. Asserts nothing of `at`: every index of a slice is one the format wrote.
+pub inline fn gather(comptime T: type, comptime width: comptime_int, values: []const T, at: *const [width]u32) @Vector(width, T) {
     if (comptime !gathers) {
-        var read: [lanes_wide]T = undefined;
+        var read: [width]T = undefined;
         for (&read, at) |*value, index| value.* = values[index];
         return read;
     }
-    const half = lanes_wide / 2;
-    if (T == f32) return std.simd.join(loadF32(values.ptr, at[0..half].*), loadF32(values.ptr, at[half..].*));
-    comptime assert(T == f64);
-    const quarter = lanes_wide / 4;
-    return std.simd.join(
-        std.simd.join(loadF64(values.ptr, at[0..quarter].*), loadF64(values.ptr, at[quarter..][0..quarter].*)),
-        std.simd.join(loadF64(values.ptr, at[half..][0..quarter].*), loadF64(values.ptr, at[half + quarter ..][0..quarter].*)),
-    );
+    const whole = @sizeOf([32 / @sizeOf(T)]T) / @sizeOf(T);
+    if (width <= whole) return load(T, width, values.ptr, at.*);
+    const half = width / 2;
+    return std.simd.join(gather(T, half, values, at[0..half]), gather(T, half, values, at[half..]));
 }
 
 // ---- private ----
 
-inline fn loadF32(base: [*]const f32, at: @Vector(8, u32)) @Vector(8, f32) {
-    var read: @Vector(8, f32) = undefined;
-    var mask: @Vector(8, u32) = @splat(std.math.maxInt(u32));
-    asm volatile ("vgatherdps %[mask], (%[base],%[at],4), %[read]"
-        : [read] "=&x" (read),
-          [mask] "+x" (mask),
-        : [base] "r" (base),
-          [at] "x" (at),
-        : .{ .memory = true });
-    return read;
-}
-
-inline fn loadF64(base: [*]const f64, at: @Vector(4, u32)) @Vector(4, f64) {
-    var read: @Vector(4, f64) = undefined;
-    var mask: @Vector(4, u64) = @splat(std.math.maxInt(u64));
-    asm volatile ("vgatherdpd %[mask], (%[base],%[at],8), %[read]"
+/// One gather: four or eight `f32`, or four `f64`.
+inline fn load(comptime T: type, comptime width: comptime_int, base: [*]const T, at: @Vector(width, u32)) @Vector(width, T) {
+    var read: @Vector(width, T) = undefined;
+    var mask: @Vector(width, if (T == f32) u32 else u64) = @splat(std.math.maxInt(if (T == f32) u32 else u64));
+    asm volatile (if (T == f32) "vgatherdps %[mask], (%[base],%[at],4), %[read]" else "vgatherdpd %[mask], (%[base],%[at],8), %[read]"
         : [read] "=&x" (read),
           [mask] "+x" (mask),
         : [base] "r" (base),
