@@ -26,7 +26,7 @@
 //! vstart vstop vincr`); build brief 4.5.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const static`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of Newton iterations per point.
 //! - `pub const sweeps`: a sweep's points are ordered, so each may start from the one before.
 //! - `pub const segment_points_min`, `pub const segments_max`: how a warm sweep is cut.
@@ -72,6 +72,10 @@ pub const family = .operating_point;
 /// It reads no charge: a session of such analyses alone is solved on the
 /// pattern without the capacitors (`technique.staticUnknowns`).
 pub const static = true;
+
+/// Every matrix it factors goes through `linear.direct`, so a session of
+/// such analyses is solved without the nodes that ideal sources fix.
+pub const reduces = true;
 
 /// Newton iterations the planner may expect of one point: an operating
 /// point's (A01's eleven from zero with junction limiting). An estimate

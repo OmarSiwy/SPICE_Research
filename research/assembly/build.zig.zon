@@ -1,0 +1,11 @@
+.{
+    .name = .assembly_research,
+    .version = "0.0.0",
+    .fingerprint = 0x965bd89c442868e9,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // The core of this worktree, built as its own build.zig builds it.
+        .core = .{ .path = "../.." },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "driver.zig" },
+}

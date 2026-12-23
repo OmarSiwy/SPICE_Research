@@ -170,6 +170,36 @@ test "a thick post-layout deck: nested dissection and the torn solver are named,
     try testing.expectEqual(plan.Reason.features_do_not_admit, kept.reasonOf(.ordering));
 }
 
+test "the unknowns of the factor are what the symbolic step built, and a pin it could not meet is refused" {
+    // Oracle: the rule of `unknownsOf` by hand, one row per state of `FixedNodes`: the
+    // value, its class and the reason; then a pin of the reduced matrix, taken where it
+    // was built and refused elsewhere, by the contract's name where that forbids it.
+    const Row = struct { plan.FixedNodes, plan.Unknowns, plan.Class, plan.Reason, ?plan.Error };
+    for ([_]Row{
+        .{ .taken_out, .reduced, .rounding, .sources_fix_nodes, null },
+        .{ .none, .whole, .exact, .no_source_fixes_a_node, error.PinNotApplicable },
+        .{ .read_whole, .whole, .exact, .matrix_read_whole, error.PinNotApplicable },
+        .{ .mesh_may_tear, .whole, .exact, .mesh_may_tear, error.PinNotApplicable },
+        .{ .contract_forbids, .whole, .exact, .contract_forbids, error.PinForbidden },
+        .{ .other_solver, .whole, .exact, .not_applicable, error.PinNotApplicable },
+    }) |row| {
+        const state, const unknowns, const class, const reason, const refused = row;
+        var features = small;
+        features.fixed_nodes = state;
+        const free = try plan.place(&machines.laptop, &features, .{}, .{});
+        try testing.expectEqual(unknowns, free.where.unknowns);
+        try testing.expectEqual(class, free.classOf(.unknowns));
+        try testing.expectEqual(reason, free.reasonOf(.unknowns));
+        const pin: plan.Overrides = .{ .unknowns = .reduced };
+        if (refused) |cause| {
+            try expectRefused(.unknowns, cause, &machines.laptop, &features, .{}, pin);
+        } else try testing.expectEqual(plan.Reason.pinned, (try plan.place(&machines.laptop, &features, .{}, pin)).reasonOf(.unknowns));
+    }
+    const kept = try plan.place(&machines.laptop, &small, .{}, .{ .unknowns = .whole });
+    try testing.expectEqual(plan.Unknowns.whole, kept.where.unknowns);
+    try testing.expectEqual(plan.Reason.pinned, kept.reasonOf(.unknowns));
+}
+
 test "the ordering follows its counts on the objective that binds, and its counts price the factor" {
     // Oracle: the rule of `orderingByCounts` by hand, with nested dissection proven by
     // its builder (the default contract). Without its counts it is not taken; with half

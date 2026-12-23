@@ -10,7 +10,7 @@
 //! Contents:
 //! - `pub const Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`, `Initialiser`,
 //!   `Bypass`, `Estimator`, `Sweep`: the names of one combination, per purpose.
-//! - `pub const Ordering`, `SolveForm`: the names of two placement choices.
+//! - `pub const Unknowns`, `Ordering`, `SolveForm`: the names of three placement choices.
 //! - `pub const Combination = struct`: what is computed.
 //! - `pub const Placement = struct`: where and how it runs.
 //! - `pub const Field = enum(u8)`: one choice of a plan.
@@ -61,6 +61,10 @@ pub const Estimator = enum(u8) { none, independent, multilevel };
 /// sweep's do). `none` where a batch sweeps nothing in order.
 pub const Sweep = enum(u8) { none, cold, warm };
 
+/// The unknowns of the factored Newton matrix: all of the circuit's, or
+/// those left when each node an ideal source ties to ground, and the
+/// source's current, are read off their own rows (`linear.reduction`).
+pub const Unknowns = enum(u8) { whole, reduced };
 /// The ordering of the factor. The first two reduce its fill; independent
 /// sets make a thin one shallow, so that its alike rows run in lanes
 /// (`sparse_lu.row_lanes`): another elimination order, rounding class.
@@ -88,6 +92,7 @@ pub const Combination = struct {
 /// well; it moves a result by rounding at most, or by less than the
 /// combination's own solve tolerance.
 pub const Placement = struct {
+    unknowns: Unknowns = .whole,
     ordering: Ordering,
     /// Where device evaluation runs. For a lane batch this is where the whole batch runs.
     evaluate: exec.Backend,
@@ -134,6 +139,7 @@ pub const Field = enum(u8) {
     bypass,
     estimator,
     sweep,
+    unknowns,
     ordering,
     evaluate,
     factor,
@@ -196,6 +202,14 @@ pub const Reason = enum(u8) {
     previous_point,
     /// The factor is thin and enough of its rows are alike that lanes of them repay their order.
     rows_alike,
+    /// Ideal sources against ground fix nodes, which then need not be solved for.
+    sources_fix_nodes,
+    /// No ideal source alone ties a node to ground, or no other unknown is left.
+    no_source_fixes_a_node,
+    /// An analysis of the session works on the whole matrix, and a session has one.
+    matrix_read_whole,
+    /// A supply mesh may be torn out, whose solver splits the whole matrix.
+    mesh_may_tear,
     /// Taken from the measured row of the kernel that binds.
     measured_row,
     /// No row measures it; the build's default stands.
@@ -229,6 +243,10 @@ pub const Reason = enum(u8) {
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
+            .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
+            .no_source_fixes_a_node => "no source alone ties a node to ground",
+            .matrix_read_whole => "an analysis of the session reads the whole matrix",
+            .mesh_may_tear => "a supply mesh may be torn out of the whole matrix",
             .measured_row => "from the measured row of the binding kernel",
             .unmeasured_default => "no measured row; the build's default",
             .model_has_no_row => "the binding model has no row; a fallback price and the build's default",
@@ -272,6 +290,7 @@ pub const Overrides = struct {
     bypass: ?Bypass = null,
     estimator: ?Estimator = null,
     sweep: ?Sweep = null,
+    unknowns: ?Unknowns = null,
     ordering: ?Ordering = null,
     evaluate: ?exec.Backend = null,
     factor: ?exec.Backend = null,
@@ -396,6 +415,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\bypass         none                         exact      the reference path
         \\estimator      none                         exact      the reference path
         \\sweep          none                         exact      the reference path
+        \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
         \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
         \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price

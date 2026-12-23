@@ -34,7 +34,7 @@
 //! docs/ARCHITECTURE.md section 6.2; docs/DECISIONS.md T1 to T16.
 //!
 //! Contents:
-//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`
+//! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
 //! - `pub const Integrator = enum(u8)`: the plan's choice of integrator.
@@ -85,6 +85,10 @@ pub const forms_lane_batches = true;
 
 /// The lane family the planner prices a batch of transients as.
 pub const family = .transient;
+
+/// Every matrix it factors goes through `linear.direct`, so a session of
+/// such analyses is solved without the nodes that ideal sources fix.
+pub const reduces = true;
 
 /// Newton iterations the planner may expect of one row: 100 steps of 3,
 /// the planner's own worked example (`plan.Features`). An estimate, never a limit.
@@ -552,9 +556,7 @@ fn Batch(comptime T: type) type {
                 newton.accept(&self.state, unknowns, self.dx, context.system.voltage, .of(context.accuracy), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
-            for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| {
-                if (status == .running) total.* += taken;
-            }
+            for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
         /// The new point's charges and rates and each lane's bound: B5's

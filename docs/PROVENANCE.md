@@ -311,3 +311,10 @@ The awake team and the window (plan item 1B, `r5w-W`).
 |---|---|---|
 | `src/exec/flag.zig`, `src/exec/pool.zig` | research round 5 `runtime/runtime_bench.c` (R1, R9: pause, yield, sleep; the two-level barrier); ESpice `main` 9578555 `src/core/par_eval.zig` lines 491 to 560 and 604 to 680, `par_lanes.zig` lines 45 to 100 (wait only for helpers that entered, an epoch checked on entry, sleepers counted before parking) | rewritten; ESpice's 4,096-pause spin left out |
 | `src/window/` | research round 5 `window/win.cpp` and its report (the window, the sliding front, the guessed grid, the counts); Saleh, White, Newton and Sangiovanni-Vincentelli, 1988 (the split of the work, by the report) | rewritten in Zig on the core's own clock, companion, assembly and factor; the walking sweep over flags, the rounds' ring, the state probe and TW5 (1) are new |
+
+The matrix without the fixed nodes (plan step 2, `r5s-S3`).
+
+| Here | From | How |
+|---|---|---|
+| `src/solver/linear/reduction.zig`, `src/technique/mna/reduced.zig` | round 5 `small/REPORT.md` S3 (the idea, and that the source's current must stay in the convergence test); ngspice 45.2 `vsrcload.c` (the branch rows) | written here |
+| `research/assembly/` | branch `c-machine`, `research/campaign/machine/assemble_loop.cpp` (what to time apart) | written here on the core's own assembly |

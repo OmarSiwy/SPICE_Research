@@ -202,7 +202,7 @@ pub fn Batch(comptime T: type) type {
             var ladder: continuation.Ladder = try .init(gpa, lane_count, context.system.unknown_count, .of(context.accuracy));
             errdefer ladder.deinit(gpa);
             const system = context.system;
-            var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, system.voltage, system.source_rows);
+            var targets: homotopy.Targets = try .init(gpa, system.conductance.pattern, if (context.linear.split()) |split| split.entry_of else null, system.voltage, system.source_rows);
             errdefer targets.deinit(gpa);
             const own_fields = try gpa.alloc(bool, lane_count);
             errdefer gpa.free(own_fields);
@@ -276,7 +276,8 @@ pub fn Batch(comptime T: type) type {
                     assert(nodeset.node.index() < context.circuit.nodeCount());
                     const unknown = Circuit.unknownOf(nodeset.node).index();
                     const slot = homotopy.diagonalSlot(pattern, unknown) orelse continue;
-                    batch.holds.append(unknown, slot, @intCast(lane), nodeset.volts);
+                    const entry = if (context.linear.split()) |split| split.entry_of[slot] else slot;
+                    batch.holds.append(unknown, entry, @intCast(lane), nodeset.volts);
                 }
                 if (batch.holds.len > held) batch.ladder.hold(lane);
             }
@@ -305,6 +306,8 @@ pub fn Batch(comptime T: type) type {
             const unknowns = batch.x[0 .. @as(usize, n) * lanes];
             const site = context.site;
             assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, site);
+            // A rung scales the sources after the assembly, so any of them may move.
+            batch.planes.form = if (context.system.reduced == null) .whole else if (batch.ladder.loading()) .reduced_with_columns else .reduced;
             T.assemble(context.system, batch.stage, &batch.planes, unknowns, context.pool, context.width, site);
             if (batch.ladder.loading()) {
                 const loaded = probe.begin(site.io);
@@ -424,7 +427,7 @@ pub fn Batch(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             const factor = switch (nominal.numeric) {
                 // On the lane plan (a pinned order) there is no sparse factor to share.
-                .sparse_lu => |*member| if (member.lanes == null) &member.factor else return false,
+                .sparse_lu => |*member| if (member.lanes == null and context.linear.split() == null) &member.factor else return false,
                 .dense_lu, .torn_krylov => return false,
             };
             const work = try gpa.alloc(f64, n * lanes);

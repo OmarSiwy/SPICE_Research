@@ -17,6 +17,7 @@
 //! - `pub const Sparse = struct`: the sparse factor's symbolic step and its solve form.
 //! - `pub const Torn = struct`: N2's symbolic part and its mesh factor's float.
 //! - `pub const Symbolic = union(Kind)`: a member and its symbolic part, borrowed.
+//!     - `pub fn split(symbolic: Symbolic) ?*const Reduction`
 //! - `pub const Values`: what a factor reads (`torn_krylov.Values`).
 //! - `pub const Numeric = union(Kind)`: a member's factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, symbolic: Symbolic, lane_count: u32) Allocator.Error!Numeric`
@@ -36,6 +37,7 @@ const sparse_lu = @import("sparse_lu/root.zig");
 const thin = @import("thin.zig");
 const torn_krylov = @import("torn_krylov/root.zig");
 const solve_forms = sparse_lu.solve_forms;
+const Reduction = @import("reduction.zig").Reduction;
 
 /// The members, named as `plan.Linear` names them.
 pub const Kind = enum(u8) { sparse_lu, dense_lu, torn_krylov };
@@ -52,6 +54,10 @@ pub const Sparse = struct {
     /// factored and solved, `symbolic` the fallback of a lane whose pivot
     /// fails there. Only under replay.
     lanes: ?*const thin.Plan = null,
+    /// The split of the system `symbolic` is the remaining pattern's of:
+    /// the factor then reads the first entries of its plane, and a solve
+    /// takes and gives the whole system's vectors. Null where nothing was taken out.
+    split: ?*const Reduction = null,
 };
 
 /// N2's symbolic part and the float of its mesh factor (the plan's
@@ -66,10 +72,19 @@ pub const Symbolic = union(Kind) {
     sparse_lu: Sparse,
     dense_lu: *const dense_lu.Symbolic,
     torn_krylov: Torn,
+
+    /// The split the Newton matrix is assembled and factored on, or null for the whole one.
+    pub fn split(symbolic: Symbolic) ?*const Reduction {
+        return switch (symbolic) {
+            .sparse_lu => |part| part.split,
+            .dense_lu, .torn_krylov => null,
+        };
+    }
 };
 
 /// What a factor reads: the Newton matrix and, for N2, its step-size plane
-/// and the lanes' step weights. The direct members read `jacobian` alone.
+/// and the lanes' step weights. The direct members read `jacobian` alone,
+/// which lies as the symbolic part's split says, where it has one.
 pub const Values = torn_krylov.Values;
 
 /// A member's factors of one lane batch.
@@ -127,8 +142,20 @@ const SparseNumeric = struct {
     /// The factors on the lane plan, which then replace `factor`'s; its
     /// verdicts and growths are still told in `factor`'s arrays.
     lanes: ?thin.Numeric = null,
+    /// Under a split: the remaining unknowns' vector, and the plane the last
+    /// factor read, whose held rows and columns a solve reads; borrowed
+    /// until the next factor.
+    inner: []f64 = &.{},
+    entries: []const f64 = &.{},
 
     fn init(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
+        var made: SparseNumeric = try .initFactor(gpa, part, lane_count);
+        errdefer made.deinit(gpa);
+        if (part.split) |split| made.inner = try gpa.alloc(f64, split.unknowns.len * lane_count);
+        return made;
+    }
+
+    fn initFactor(gpa: Allocator, part: Sparse, lane_count: u32) Allocator.Error!SparseNumeric {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
         if (part.form == .replay) {
@@ -163,6 +190,7 @@ const SparseNumeric = struct {
     fn deinit(numeric: *SparseNumeric, gpa: Allocator) void {
         if (numeric.lanes) |*made| made.deinit(gpa);
         gpa.free(numeric.memory);
+        gpa.free(numeric.inner);
         numeric.factor.deinit(gpa);
         numeric.* = undefined;
     }
@@ -180,8 +208,12 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     switch (numeric.*) {
         .sparse_lu => |*member| {
             const part = symbolic.sparse_lu;
-            if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, values.jacobian, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
-            const pairs = try sparse_lu.factor(part.symbolic, &member.factor, values.jacobian, .of(accuracy), gpa, pool, width);
+            // A split's plane begins with the remaining pattern's slots.
+            member.entries = values.jacobian;
+            const matrix = values.jacobian[0 .. @as(usize, part.symbolic.step_of_slot.len) * member.factor.lane_count];
+            assert(part.split != null or matrix.len == values.jacobian.len);
+            if (member.lanes) |*own| return own.factor(part.lanes.?, part.symbolic, matrix, accuracy, member.factor.singular, member.factor.growth, gpa, pool, width);
+            const pairs = try sparse_lu.factor(part.symbolic, &member.factor, matrix, .of(accuracy), gpa, pool, width);
             // The planes keep the structure the form's schedule was built for (`reseats`).
             assert(member.form == .replay or member.factor.structure() == part.symbolic);
             sparse_lu.invert(&member.factor, part.symbolic, member.form, pool, width);
@@ -202,10 +234,13 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(std.meta.activeTag(symbolic) == std.meta.activeTag(numeric.*));
     switch (numeric.*) {
-        .sparse_lu => |*member| if (member.lanes) |*own|
-            own.solve(symbolic.sparse_lu.lanes.?, rhs, pool, width)
-        else
-            sparse_lu.solveApplied(&member.factor, member.form, rhs, pool, width),
+        .sparse_lu => |*member| {
+            const part = symbolic.sparse_lu;
+            const right = if (part.split != null) member.inner else rhs;
+            if (part.split) |split| split.enter(member.entries, rhs, right, pool, width);
+            if (member.lanes) |*own| own.solve(part.lanes.?, right, pool, width) else sparse_lu.solveApplied(&member.factor, member.form, right, pool, width);
+            if (part.split) |split| split.leave(member.entries, right, rhs, pool, width);
+        },
         .dense_lu => |*member| dense_lu.solve(member, rhs, pool, width),
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.torn_krylov.symbolic, member, rhs, gpa, pool, width),
     }

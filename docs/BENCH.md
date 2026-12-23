@@ -2023,3 +2023,101 @@ On a first day, with no run logged, 31 of 32 lie inside and the median width is 
 Not tested at all: a card (none here), a window (a model), more than two
 threads, circuits whose print step does not hold their steps, the borrowed
 calibration on another machine. The memory told is a floor, 0.01 to 0.86 of the peak held.
+
+## 32. The matrix without the nodes ideal sources fix (DECISIONS AS1)
+
+**Kill line, written before the first timing.** One worker, medians of runs
+that alternate `unknowns=whole` with the default: the assemble region at most
+0.70 of the whole matrix's on `tran_chain_1k` and at most 0.80 on
+`logic_10k`; no case's whole run more than 2% slower. Any difference in
+accepted steps, rejected steps or iterations on the testbed's cases kills it,
+and so does an answer that moves by more than the added-error limit (the
+larger of ngspice's own distance and 1% of its total error, gain and attack
+included). The campaign's loop gave 0.29 to 0.34 on the chain and 0.53 to
+0.56 on `logic_10k`, but it dropped the held rows; the core pulls them for
+the source currents, so less is expected.
+
+**Verdict: met.** Commit 7d9fd1b, programs compiled on GitHub for this
+processor (`program.sh`), one worker, alone on the machine
+(`research/assembly/runs.py times`: 61, 31 and 11 turns; load 1.0 to 1.4).
+The clock of this host moves by up to a factor of two, so the figure is the
+median over turns of one turn's ratio, default over `unknowns=whole`; the
+ratio of the least times beside it. `mesh_100` keeps the whole matrix and so
+shows the noise.
+
+| Case | Assemble | of the least | Factor | Solve | Whole run | of the least | Factor operations |
+|---|---|---|---|---|---|---|---|
+| `tran_chain_100` | 0.66 | 0.66 | 0.72 | 1.04 | 0.94 | 0.94 | |
+| `tran_chain_1k` | **0.64** | 0.63 | 0.68 | 1.06 | 0.94 | 0.94 | 0.55 |
+| `tran_chain_10k` | 0.59 | 0.64 | 0.67 | 1.01 | 0.91 | 0.94 | 0.48 |
+| `tran_post_200` | 0.88 | 0.88 | 0.92 | 1.11 | 0.96 | 0.96 | 0.82 |
+| `tran_post_2k` | 0.91 | 0.89 | 0.93 | 1.21 | 0.97 | 0.98 | 0.84 |
+| `ring_1k` | 0.64 | 0.63 | 0.66 | 1.01 | 0.93 | 0.93 | 0.48 |
+| `sampler_1k` | 0.71 | 0.72 | 0.58 | 0.92 | 0.94 | 0.93 | 0.42 |
+| `logic_1k` | 0.78 | 0.79 | 0.96 | 1.01 | 0.94 | 0.97 | 0.90 |
+| `logic_10k` | **0.71** | 0.78 | 0.93 | 0.95 | 0.88 | 0.95 | 0.96 |
+| `sram_1k` | 0.81 | 0.82 | 0.76 | 1.06 | 1.00 | 0.99 | 0.85 |
+| `sram_10k` | 0.86 | 0.81 | 1.25 | 1.18 | 1.00 | 0.98 | 1.00 |
+| `opamp_open` | 0.79 | 0.80 | 0.54 | 1.05 | 0.96 | 0.96 | |
+| `mesh_100` (whole both times) | 1.01 | 1.01 | 1.01 | 1.00 | 1.00 | 0.99 | |
+
+The repeats of the 10,000-transistor cases spread by more than a fifth, in
+this run and in the two before it: their ratios are good to about 0.1, and
+`sram_10k`'s factor does the same operations in both runs, so its 1.25 is not
+a finding. `logic_10k`'s assembly read 0.58, 0.63 and 0.71 in the three.
+The solve pays for the held rows apart from the factor, and for a copy of the
+vector in and out: 0.2 ms a run of 38 on `tran_post_200` and 5 of 404
+on `tran_post_2k`. An inner numbering that reads the caller's vector in place
+would save the copy; it was not built.
+
+**The first version failed the line.** Its pull visited every remaining slot
+through its own list of terms, also those no device stamps: 1.75 times the
+whole matrix's assembly on `tran_post_200`, where wires are 83% of the slots it visits,
+and a whole run 14% slower. The slots without terms are now copied in
+stretches, and so is the vector.
+
+**The assembly alone**, random staged values, median ns of 201 rounds
+(`assembly-driver rounds=201`), one lane and eight; "columns" pulls the held
+columns too, as a step does whose sources all move:
+
+| Case | Ratio, 1 lane | with columns | Ratio, 8 lanes |
+|---|---|---|---|
+| `tran_chain_1k` | 0.64 | 1.04 | 0.60 |
+| `tran_post_200` | 0.89 | 1.06 | 0.86 |
+| `logic_1k` | 0.75 | 0.97 | 0.70 |
+| `logic_10k` | 0.78 | 1.04 | 0.67 |
+| `sram_1k` | 0.81 | 1.03 | 0.68 |
+| `sram_10k` | 0.81 | 1.00 | 0.70 |
+
+**Counts and answers.** 40 cases of the testbed, gain and attack included,
+nine of them on GitHub (`runs.py counts`; commits 87c3437 and 241da11, before
+the stretches, which `tests/assemble.zig` holds to the same bits; raw output in
+`research/assembly/logs/`): accepted and rejected steps,
+iterations and rungs equal in every one. With `unknowns=whole` the bits are
+those of `main` in all 31 cases compared. The default moves the watched nodes by at most
+9.1e-11 V (`logic_100`), then 2.4e-11 (`logic_100_rc`) and 4.9e-12
+(`logic_100_t50`), and under 1e-13 on most; the gain cases by 0, 0 and 1.5e-12 V. ngspice's own
+added error is 8.3e-4 V on `logic_100` and 1.0e-5 V on `opamp_open`, so the
+share of the limit used is under a millionth. `mesh_100`, `mesh_600` and the two `op_mesh_1k`
+keep the whole matrix, because N2 may tear their supply mesh.
+
+**The long sums.** The longest list was the supply's diagonal: 13,000 terms
+on `tran_chain_1k`, 115,132 on `logic_10k`, 42% and 31% of the
+matrix's terms. It lies in a held column and is read only while its source moves.
+What is left is the supply's own row of the residual, its current: all the
+held rows together hold 3,502 terms on `tran_chain_1k`, 32,662 on `logic_10k`
+(44% of the residual's terms), summed one after another. A sum in eight parts
+would take an eighth of the additions' latency; its rounding error is bounded
+by (n / 8 + 3) units in the last place of the sum of magnitudes, against n - 1
+now, so it is the more accurate one, but it changes the bits of a published
+current. Proposed, not made.
+
+**On a card, priced and not run.** A work item a slot: the pull ends with its
+longest list. An addition waits for the one before it, about 4 cycles at 1.7 GHz
+(assumed), so `logic_10k`'s 115,132 terms take at least 270 us where the
+testbed's price of a kernel over its 36,761 slots is about 40 us and a launch
+7.5. Without the held columns the longest list of the matrix is 49 terms and the
+kernel is bound by its slots; the supply's row of the residual, at most
+32,662 terms, still takes up to 77 us and wants a segmented sum of its own,
+another launch or the eight parts above. The elimination is worth more there
+than here: about 230 us of 280 an assembly.

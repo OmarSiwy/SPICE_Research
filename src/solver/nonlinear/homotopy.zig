@@ -20,7 +20,7 @@
 //! Contents:
 //! - `pub const hold_siemens`: the conductance a nodeset is held with.
 //! - `pub const Targets = struct`: the rows and slots the ladder's terms land on.
-//!     - `pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets`
+//!     - `pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, entry_of: ?[]const u32, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets`
 //!     - `pub fn deinit(targets: *Targets, gpa: Allocator) void`
 //! - `pub const Holds = struct`: every lane's held nodesets, one array per field.
 //!     - `pub fn init(gpa: Allocator, capacity: u32) Allocator.Error!Holds`
@@ -51,11 +51,13 @@ pub const Targets = struct {
     node_slots: []u32,
     source_rows: []const u32,
 
-    /// Finds the diagonal slot of every row `voltage` marks. `source_rows`
+    /// Finds the diagonal slot of every row `voltage` marks, in the plane
+    /// the load writes: `pattern`'s own slots or, with `entry_of`, the
+    /// entry it gives each (`linear.reduction`). `source_rows`
     /// is borrowed and must outlive the result. Caller owns the result and
     /// must `deinit` it with `gpa`.
     /// Asserts one flag per unknown of the pattern.
-    pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets {
+    pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, entry_of: ?[]const u32, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets {
         assert(voltage.len == pattern.unknownCount());
         var count: u32 = 0;
         for (voltage, 0..) |is_voltage, row| count += @intFromBool(is_voltage and diagonalSlot(pattern, @intCast(row)) != null);
@@ -67,7 +69,7 @@ pub const Targets = struct {
             if (!is_voltage) continue;
             const slot = diagonalSlot(pattern, @intCast(row)) orelse continue;
             node_rows[next] = @intCast(row);
-            node_slots[next] = slot;
+            node_slots[next] = if (entry_of) |entries| entries[slot] else slot;
             next += 1;
         }
         assert(next == count);

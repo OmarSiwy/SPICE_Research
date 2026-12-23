@@ -15,6 +15,7 @@
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
+//! - `pub fn circuitOf(gpa: Allocator, arena: Allocator, text: []const u8) !Circuit`: a description's circuit alone, for research/assembly.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -95,6 +96,13 @@ pub fn main(init: std.process.Init) !void {
         try writer.interface.print("ledger_row {d} {d} {d}\n", .{ index, row[0], row[1] });
     };
     try writer.interface.flush();
+}
+
+/// The circuit `text` describes, through the core's builder. The parsed
+/// lines live in `arena`; caller owns the circuit.
+pub fn circuitOf(gpa: Allocator, arena: Allocator, text: []const u8) !Circuit {
+    const census = try count(text);
+    return build(gpa, try parse(arena, text, census), census);
 }
 
 // ---- private ----

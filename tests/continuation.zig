@@ -109,6 +109,11 @@ const Topology = struct {
 
 /// Runs one operating point per row of `points` on `circuit` and returns the report.
 fn solve(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, accuracy: core.Accuracy, points: []const op.Params, width: ?exec.Width) !run.Report {
+    return solvePinned(gpa, arena, pool, circuit, accuracy, points, .{ .lane_width = width });
+}
+
+/// `solve` with every pin given.
+fn solvePinned(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, accuracy: core.Accuracy, points: []const op.Params, pins: plan.Overrides) !run.Report {
     const queries = try arena.alloc(core.Query, points.len);
     for (queries, 0..) |*query, index| query.* = .{ .analysis = run.tagOf("op"), .params = @intCast(index) };
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(queries.len));
@@ -119,7 +124,7 @@ fn solve(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Cir
         .parameters = .{ .op = points },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = .{ .lane_width = width },
+        .overrides = pins,
     });
 }
 
@@ -283,7 +288,8 @@ test "where plain Newton converges the ladder never starts, and the point is pla
     // Oracle: the spine as it stood before the ladder (commit 5da2219), written out here
     // stage by stage on the same planes with no ladder stage: linearise, assemble,
     // factor, solve, the lanes a limit hook moved, the acceptance test. The ladder's
-    // run must publish the same bits, its record plain Newton's iterations alone.
+    // run must publish the same bits, its record plain Newton's iterations alone. Both
+    // keep the whole matrix: without the fixed nodes the factor has another order (AS1).
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
@@ -294,7 +300,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
     for ([_]*const Circuit{ &reference, &chain }) |circuit| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const report = try solve(gpa, arena.allocator(), &pool, circuit, .{}, &.{.{}}, .w1);
+        const report = try solvePinned(gpa, arena.allocator(), &pool, circuit, .{}, &.{.{}}, .{ .lane_width = .w1, .unknowns = .whole });
         const record = report.continuation[0];
         try testing.expectEqual(@as(?continuation.Rung, .plain), record.converged_on);
         try testing.expectEqual(@as(u64, record.iterations.get(.plain)), record.total());

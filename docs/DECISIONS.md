@@ -3774,3 +3774,53 @@ in the middle of a caller's own work.
 found two old faults: the spine's rows were allocated one by one with nothing
 to free the first when a later one was refused, and the technique's set-up
 kept a plane when the next was refused. Both now live in an arena.
+
+## The assembly (round 5, plan step 2)
+
+**AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
+A source against ground says `g dx_s = b` in its branch row, and its current
+is what its node's row leaves over. `linear.reduction` splits the pattern
+once per topology: the remaining unknowns' slots, which are factored; the
+held rows, which give the source currents after the solve; the held columns,
+which move a known `dx_s` to the right-hand side before it.
+`linear.direct.solve` takes and gives the whole system's vectors as before,
+so ngspice's convergence test, the published unknowns, the charges and every
+source current are formed where they were, from the same rows.
+*What it saves.* A supply's row and column are the long ones: every device
+on the rail adds to its diagonal, so one slot sums up to 80,000 terms at
+10,000 cells. A held row is still pulled, because the current is wanted; a
+held column only while its source moves, since `dx_s` is exactly zero at a
+source that stands at its value (the predictor extrapolates a constant
+exactly) and on every rung of the continuation ladder, which scales the
+sources after the assembly. The ordering, the factor and the solve see two
+unknowns a source less, and no dense row.
+*Which sources.* One terminal on ground and no other grounded source on the
+node, whichever way round. A source between two nodes stays, also where one
+of them is held. Two sources on a node, and sources in a loop, are singular
+either way and are refused as `structurally_singular`. A swept source, one
+that a lane overrides, one with breakpoints and a clock that a bridge reads
+are held like any other: the value enters by the right-hand side.
+The core has no current-controlled source; when it gets one, the branch
+current it reads is an unknown of the remaining system and `heldBy` must
+leave that source in (its column would otherwise not be empty).
+*Where not.* A session has one matrix. An analysis says that it factors only
+through `linear.direct` (`pub const reduces`): the operating point, the DC
+sweep and the transient, the window included. Any other in the session keeps
+the whole matrix, and the plan says `matrix_read_whole`. So do the contract
+`reference` (`contract_forbids`), a mesh that N2 may tear (`mesh_may_tear`)
+and another solver pinned. `unknowns=whole` is the way back; a pin of
+`reduced` that cannot be met is refused, never ignored.
+*Bits.* The assembled entries keep the whole matrix's bits (the same terms
+in the same order, `tests/assemble.zig`). The factor eliminates in another
+order, so solutions move by rounding: rounding class, and only there. With
+`unknowns=whole` every bit is the one before this change.
+*The long sums* of a rail's own row keep their order. A vector sum of them
+would change bits, so BENCH 32 proposes it with its error; it is not made.
+*Entries no device stamps* are copied in stretches, not summed from an empty
+list each: with the lists, wires made the reduced assembly 1.75 times the
+whole one's (BENCH 32).
+*Rejected:* dropping the held rows and giving up the source currents (the
+bench's figures of the campaign did so, hence their better ratio);
+eliminating sources inside the ordering (a pivot of 1 on the branch row does
+the same arithmetic, but the long rows are still scattered into the factor);
+a matrix per analysis (two symbolic steps and two factors to save one pull).
