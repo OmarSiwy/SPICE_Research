@@ -4551,19 +4551,51 @@ a noise analysis. BSIM4 under `tnoimod` 1, MOS3 and JFET2 have decks.
 *Held against ngspice* (`tests/device_noise.zig`): every deck, every decade from
 1 Hz to 1 GHz and the integral.
 *It found the power MOS's file off ngspice's model:* the body diode stood inside
-RD and RS and the Miller capacitance had another formula, which moved an
-amplifier's gain at 100 MHz by 22%. Both are `vdmosset.c`'s and `devsup.c`'s now, and the AC
-response is ngspice's to 12 digits from 1 MHz to 1 GHz at three gate voltages.
+RD and RS, and the Miller capacitance had another formula. Both are
+`vdmosset.c`'s and `devsup.c`'s now, which changes that model without noise too.
+Both files loaded by ngspice through OSDI, beside its own model, the greatest
+difference over the greatest value:
+
+| | before | after |
+|---|---|---|
+| DC, `id` over `vds` to 20 V at `vgs` 5 V | 2.2e-7 | 2.2e-7 |
+| DC, `id` over `vgs` to 10 V at `vds` 5 V | 6.0e-7 | 6.0e-7 |
+| DC, body diode to 1.2 V forward | 0.96 | 9.2e-8 |
+| AC gain of the amplifier at 100 MHz | 0.22 | under 1e-12 |
+| transient, a 20 ohm load switched in 5 ns: drain, gate | 0.27, 0.091 | 6.6e-4, 2.0e-4 |
+| transient, body diode's recovery: drain, current | 0.24, 0.24 | 9.7e-5, 7.9e-5 |
+
 *MOS3 is compared in its linear region:* in saturation ngspice's own slope by
 the gate is 4.4% under the difference of its own currents (`mos3load.c` holds
 `vdsat` still in it), in its AC as in its noise. The file has the slope of the current.
 *A floating body needs `pivtol` lowered:* it conducts some 1e-16 S, which the
 core's factor calls singular and ngspice's takes (request 53).
-*Not held: the instructions.* VerA writes a model's densities into the function
-every evaluation runs, and what the optimiser does not drop stays: about a
-quarter more code in BSIM3's linearisation. The powers, the dear part, stand
-behind `KF != 0`: so they do now in the diode, which paid for one since NO2, and
-in MOS1, which always had. The way out is VerA's: leave out of that function what noise alone reads (request 51).
+*The instructions: missed at first, held since VerA leaves noise out.* VerA wrote
+a model's densities into the function every evaluation runs, and what the
+optimiser did not drop stayed: a quarter more code in BSIM3's linearisation,
+and a residual that carried the lanes noise alone reads. The line said such a
+model is not in, so 3e465864 was not merged. The fork's 0236d4b6 and the commit
+after it plan the densities apart and give their slopes a mask of their own
+(request 51). Counted over each entry with all it calls, before the models had
+noise and after:
+
+| | linearisation | residual |
+|---|---|---|
+| resistor | 769, 770 | 301, 301 |
+| power MOS | 2,688, 2,658 | 1,684, 1,679 |
+| BSIM3 | 3,717, 3,712 | 2,811, 2,830 |
+| BSIM3SOI-FD | 4,620, 4,650 | 2,430, 2,452 |
+| BSIM3SOI-DD | 8,458, 8,471 | 4,203, 4,248 |
+| diode | 1,899, 1,899 | 1,852, 1,852 |
+| MOS1 | 2,035, 1,900 | 1,316, 1,278 |
+| BSIM4 | 11,697, 10,904 | 10,340, 8,362 |
+| PSP103 | 27,957, 27,957 | 27,029, 27,029 |
+
+Not the same instructions to the letter: a card with `KF` in it has its fields
+elsewhere and the registers fall otherwise. The arithmetic is the same to two
+operations in each of the five. The power MOS is counted against its corrected
+file without its densities. The powers of the diode and MOS1 also stand behind
+`KF != 0`. BSIM4 had carried noise in every evaluation all along.
 *The switches* are written and do not build into the core, before or after:
 they hold a 64-bit integer across evaluations, which the mapping refuses
 (request 52). Loaded by ngspice through OSDI the voltage-controlled one gives

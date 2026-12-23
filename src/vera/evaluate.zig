@@ -48,14 +48,16 @@ pub fn Evaluation(comptime V: type) type {
     const n = T.unknown_count;
     const deriv_reads: u64 = if (@hasDecl(V, "deriv_reads")) V.deriv_reads else T.all;
     const ddx_reads: u64 = if (@hasDecl(V, "ddx_reads")) V.ddx_reads else T.all;
+    const noise_reads: u64 = if (@hasDecl(V, "noise_ddx_reads")) V.noise_ddx_reads else ddx_reads;
     return struct {
         /// VerA's reference family with a lane per unknown the body
         /// differentiates by, the card's collapse applied by the circuit.
         const Full = vera.RefFamily(f64, &laneTable(n, deriv_reads), .{ .collapse_applied = true });
         /// The same with only the lanes `ddx` reads: values bit-equal to `Full`'s.
         const Plain = vera.RefFamily(f64, &laneTable(n, ddx_reads), .{ .collapse_applied = true });
-        /// No lane: the hooks that read values only. A density may read `ddx`,
-        /// which is 0 here without a word: it takes `Plain`.
+        /// Those a density's `ddx` reads.
+        const Slopes = vera.RefFamily(f64, &laneTable(n, noise_reads), .{ .collapse_applied = true });
+        /// No lane: the hooks that read values only. A `ddx` is 0 here without a word.
         const Bare = vera.RefFamily(f64, &laneTable(n, 0), .{ .collapse_applied = true });
 
         /// Inputs: unknowns, instance fields, state. Outputs: the layout's
@@ -137,7 +139,7 @@ pub fn Evaluation(comptime V: type) type {
             for (chunk.first..chunk.end) |element| {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
-                const terms = V.noisePsd(Plain, pointAt(chunk.inputs, element), model, &instance, noise_sim);
+                const terms = V.noisePsd(Slopes, pointAt(chunk.inputs, element), model, &instance, noise_sim);
                 inline for (T.generator_list, 0..) |index, k| {
                     const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
                     chunk.outputs[k][element] = given.density;
