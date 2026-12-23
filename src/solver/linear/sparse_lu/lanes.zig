@@ -55,7 +55,8 @@
 //!     - `pub fn eliminate(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, values: []const f64, pass: *kernel.Elimination(Wide), buffer: [*]f64) void`
 //!     - `pub fn verdict(numeric: *Self, pass: *const kernel.Elimination(Wide)) bool`
 //!     - `pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void`
-//!     - `pub fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64) void`
+//!     - `pub fn solveAt(numeric: *Self, plan: *const Plan(width), rhs: []f64, places: []const u32) void`
+//!     - `pub fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64, places: ?[]const u32) void`
 //!     - `pub fn backward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark) void`
 
 const std = @import("std");
@@ -198,7 +199,7 @@ pub fn Plan(comptime width: comptime_int) type {
             const n = structure.n;
             var kept: std.heap.ArenaAllocator = .init(gpa);
             errdefer kept.deinit();
-            const cut: ?Cut = if (workers == 1) null else try .init(kept.allocator(), gpa, structure, try levels.workOf(arena, shapes), workers);
+            const cut: ?Cut = if (workers == 1) null else try .init(kept.allocator(), gpa, structure, rows.row_of_step, try levels.workOf(arena, shapes), workers);
             const steps = if (cut) |*made| try levels.bySet(arena, made) else levels.steps;
 
             var build: Build = .{
@@ -521,20 +522,37 @@ pub fn Numeric(comptime width: comptime_int) type {
         /// Asserts that `rhs` holds one entry per unknown.
         pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void {
             assert(rhs.len == plan.n);
-            assert(numeric.unknowns.len >= plan.counts.positions);
-            numeric.forward(plan, plan.whole(), rhs);
+            numeric.forward(plan, plan.whole(), rhs, null);
             numeric.backward(plan, plan.whole());
-            for (rhs, plan.position_of_column) |*x, position| x.* = numeric.unknowns[position];
+            const unknowns = numeric.unknowns.ptr;
+            for (rhs, plan.position_of_column) |*x, position| x.* = unknowns[position];
         }
 
-        /// The forward sweep of the groups between two marks of `plan`.
-        pub inline fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64) void {
+        /// `solve` for a system that lies in a longer vector: unknown and row `k` at `rhs[places[k]]`.
+        pub fn solveAt(numeric: *Self, plan: *const Plan(width), rhs: []f64, places: []const u32) void {
+            assert(places.len == plan.n and rhs.len >= plan.n);
+            numeric.forward(plan, plan.whole(), rhs, places);
+            numeric.backward(plan, plan.whole());
+            const unknowns = numeric.unknowns.ptr;
+            for (places, plan.position_of_column) |place, position| rhs[place] = unknowns[position];
+        }
+
+        /// The forward sweep of the groups between two marks of `plan`, row `r`'s right-hand side
+        /// at `rhs[r]`, or at `rhs[places[r]]`.
+        pub fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64, places: ?[]const u32) void {
+            // The choice stands outside the loop, one body each way.
+            if (places) |known| numeric.forwardFrom(plan, rows, rhs, known.ptr) else numeric.forwardFrom(plan, rows, rhs, null);
+        }
+
+        inline fn forwardFrom(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64, places: anytype) void {
+            assert(numeric.unknowns.len >= plan.counts.positions);
+            const at: ?[*]const u32 = places;
             const unknowns = numeric.unknowns.ptr;
             var reads: [*]const u32 = plan.forward_tape.ptr + rows[0].forward;
             var stored: [*]const f64 = numeric.values.ptr + rows[0].value;
             var own: [*]f64 = unknowns + rows[0].position;
             for (plan.groups[rows[0].group..rows[1].group]) |group| {
-                if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, rhs.ptr, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, rhs.ptr, unknowns, own);
+                if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, rhs.ptr, at, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, rhs.ptr, at, unknowns, own);
                 reads += (1 + group.shape.lower) * group.lanes;
                 stored += group.valueCount(width);
                 own += width;
@@ -710,7 +728,8 @@ test "a thin system under any numbering solves to a small residual, and every gr
 test "a circuit factored by a crew has the bits it has on one worker, however many share it" {
     // Oracle: the plan of one worker, itself checked above against the residual: solution,
     // verdict and growth bit for bit, for plans of 2, 3, 4 and 7 units on pools of 1 to 7
-    // workers, which change between a factor and its solve and between two factors. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
+    // workers, which change between a factor and its solve and between two factors; and the same
+    // system in a longer vector, whose other entries stay. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
     // random; every fifth has a NaN planted, which must fail the factor on any worker.
     const gpa = testing.allocator;
     const exec = @import("exec");
@@ -733,6 +752,12 @@ test "a circuit factored by a crew has the bits it has on one worker, however ma
         defer order.deinit();
         const x = try gpa.alloc(f64, 2 * n);
         defer gpa.free(x);
+        // Unknown k at 2 k + 1, a mark between any two.
+        const long = try gpa.alloc(f64, 2 * n + 1);
+        defer gpa.free(long);
+        const places = try gpa.alloc(u32, n);
+        defer gpa.free(places);
+        for (places, 0..) |*place, k| place.* = @intCast(2 * k + 1);
         try testing.expectEqual(!spoiled, alone.factor(&plan, chain.values, 1e-13));
         @memcpy(x[0..n], chain.rhs);
         alone.solve(&plan, x[0..n]);
@@ -754,8 +779,15 @@ test "a circuit factored by a crew has the bits it has on one worker, however ma
                     try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(many.rows.growth)));
                     @memcpy(x[n..], chain.rhs);
                     var fewer = pool.first(1 + random.uintLessThan(u32, workers));
-                    many.solve(&shared, x[n..], &fewer);
+                    many.solve(&shared, x[n..], null, &fewer);
                     try testing.expectEqualSlices(u64, @ptrCast(x[0..n]), @ptrCast(x[n..]));
+                    for ([_]bool{ true, false }) |crew| {
+                        @memset(long, 0.5);
+                        for (places, chain.rhs) |place, value| long[place] = value;
+                        if (crew) many.solve(&shared, long, places, &fewer) else alone.solveAt(&plan, long, places);
+                        for (places, x[0..n]) |place, want| try testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(long[place])));
+                        for (0..n + 1) |k| try testing.expectEqual(0.5, long[2 * k]);
+                    }
                 }
             }
         }

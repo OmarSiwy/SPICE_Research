@@ -12,6 +12,8 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn refactor(numeric: *Numeric, part: Exact, plane: []const f64, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn solvesAt(numeric: *const Numeric) bool`
+//!     - `pub fn solveAt(numeric: *Numeric, part: Exact, rhs: []f64, places: []const u32, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -104,5 +106,16 @@ pub const Numeric = struct {
     /// Solves `A x = rhs` in place for every lane with the last factors. Allocates nothing.
     pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
         if (numeric.lanes) |*own| own.solve(part.lanes.?, rhs, pool, width) else sparse_lu.solveApplied(&numeric.factor, numeric.form, rhs, pool, width);
+    }
+
+    /// Whether the last factor's system may be solved where it lies in a longer vector (`thin.Numeric.solvesAt`).
+    pub fn solvesAt(numeric: *const Numeric) bool {
+        return if (numeric.lanes) |*own| own.solvesAt() else false;
+    }
+
+    /// Solves as `solve` where unknown and row `k` lie at `rhs[places[k]]`
+    /// of a longer vector. Allocates nothing. Asserts `solvesAt`.
+    pub fn solveAt(numeric: *Numeric, part: Exact, rhs: []f64, places: []const u32, pool: *exec.Pool) void {
+        numeric.lanes.?.solveAt(part.lanes.?, rhs, places, pool);
     }
 };

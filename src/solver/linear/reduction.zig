@@ -30,6 +30,8 @@
 //!     - `pub fn columnOf(reduction: *const Reduction, source: usize) [2]u32`
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn enterInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void`
+//!     - `pub fn leaveInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
 
 const std = @import("std");
@@ -221,21 +223,25 @@ pub const Reduction = struct {
         const context: Context = .init(reduction, jacobian, @constCast(rhs), inner);
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
-                const split = shared.reduction;
-                for (split.stretches) |each| shared.copy(F, shared.rhs, each.whole, shared.inner, each.inner, each.count, first);
-                for (split.sources, 0..) |source, k| {
-                    const step = shared.stepOf(F, source, first);
-                    const moves = F.cmp(.neq, step, F.splat(0));
-                    if (!F.any(moves)) continue;
-                    for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
-                        if (row >= split.unknowns.len) continue;
-                        // A lane that stands keeps its bits, a negative zero's sign too, whatever its neighbours do.
-                        const before = shared.load(F, shared.inner, row, first);
-                        shared.store(F, shared.inner, row, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
-                    }
-                }
+                for (shared.reduction.stretches) |each| shared.copy(F, shared.rhs, each.whole, shared.inner, each.inner, each.count, first);
+                shared.takeSteps(F, shared.inner, null, first);
             }
         }.group);
+    }
+
+    /// `enter` of one lane for a solve that reads the remaining unknowns
+    /// where they lie in the whole vector (`unknowns`): nothing is copied.
+    /// Asserts the sizes.
+    pub fn enterInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void {
+        const context: Context = .oneLane(reduction, jacobian, rhs);
+        context.takeSteps(core.lanes.Lanes(f64, 1), rhs, reduction.unknowns, 0);
+    }
+
+    /// `leave` of one lane whose remaining unknowns' step a solve has
+    /// written where they lie in the whole vector. Asserts the sizes.
+    pub fn leaveInPlace(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) void {
+        const context: Context = .oneLane(reduction, jacobian, rhs);
+        context.giveHeld(core.lanes.Lanes(f64, 1), 0);
     }
 
     /// The whole step in place of `rhs`: the remaining unknowns' from
@@ -245,32 +251,8 @@ pub const Reduction = struct {
         const context: Context = .init(reduction, jacobian, rhs, inner);
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
-                const split = shared.reduction;
-                for (split.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
-                // A row's columns are remaining unknowns, whose steps are in place.
-                for (split.sources, 0..) |source, k| {
-                    const step = shared.stepOf(F, source, first);
-                    var left = shared.load(F, shared.rhs, source.node, first);
-                    for (split.row_starts[k]..split.row_starts[k + 1], split.rowColumns(k)) |entry, column| {
-                        left -= shared.load(F, shared.jacobian, entry, first) * shared.load(F, shared.rhs, column, first);
-                    }
-                    shared.store(F, shared.rhs, source.node, first, step);
-                    shared.store(F, shared.rhs, source.branch, first, left);
-                }
-                for (split.sources, 0..) |source, k| {
-                    const step = shared.load(F, shared.rhs, source.node, first);
-                    const moves = F.cmp(.neq, step, F.splat(0));
-                    if (!F.any(moves)) continue;
-                    for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
-                        if (row < split.unknowns.len) continue;
-                        const branch = split.sources[row - split.unknowns.len].branch;
-                        const before = shared.load(F, shared.rhs, branch, first);
-                        shared.store(F, shared.rhs, branch, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
-                    }
-                }
-                for (split.sources) |source| {
-                    if (source.negative) shared.store(F, shared.rhs, source.branch, first, -shared.load(F, shared.rhs, source.branch, first));
-                }
+                for (shared.reduction.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
+                shared.giveHeld(F, first);
             }
         }.group);
     }
@@ -310,6 +292,13 @@ const Context = struct {
         return .{ .reduction = reduction, .jacobian = jacobian, .rhs = rhs, .inner = inner, .lanes = @intCast(lanes) };
     }
 
+    /// One lane, solved in the whole vector.
+    fn oneLane(reduction: *const Reduction, jacobian: []const f64, rhs: []f64) Context {
+        assert(rhs.len == reduction.whole_count);
+        assert(jacobian.len >= reduction.from.len);
+        return .{ .reduction = reduction, .jacobian = jacobian, .rhs = rhs, .inner = &.{}, .lanes = 1 };
+    }
+
     /// Lanes `first ..` of `entry` of `plane`.
     inline fn load(context: *const Context, comptime F: type, plane: []const f64, entry: usize, first: usize) F.V {
         return F.load(plane, laneIndex(entry, first, context.lanes));
@@ -324,6 +313,53 @@ const Context = struct {
         const lanes = context.lanes;
         if (lanes == F.width) return @memcpy(target[to * lanes ..][0 .. count * lanes], source[from * lanes ..][0 .. count * lanes]);
         for (0..count) |k| context.store(F, target, to + k, first, context.load(F, source, from + k, first));
+    }
+
+    /// Takes each moving source's step times its column off the remaining rows of `target`, each at its
+    /// number, or where `places` says it lies.
+    inline fn takeSteps(context: *const Context, comptime F: type, target: []f64, places: ?[]const u32, first: usize) void {
+        const split = context.reduction;
+        for (split.sources, 0..) |source, k| {
+            const step = context.stepOf(F, source, first);
+            const moves = F.cmp(.neq, step, F.splat(0));
+            if (!F.any(moves)) continue;
+            for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
+                if (row >= split.unknowns.len) continue;
+                const place = if (places) |known| known[row] else row;
+                // A lane that stands keeps its bits, a negative zero's sign too, whatever its neighbours do.
+                const before = context.load(F, target, place, first);
+                context.store(F, target, place, first, F.select(moves, before - context.load(F, context.jacobian, entry, first) * step, before));
+            }
+        }
+    }
+
+    /// The held nodes' steps and their sources' currents into `rhs`, where the remaining unknowns' steps are.
+    inline fn giveHeld(context: *const Context, comptime F: type, first: usize) void {
+        const split = context.reduction;
+        // A row's columns are remaining unknowns, whose steps are in place.
+        for (split.sources, 0..) |source, k| {
+            const step = context.stepOf(F, source, first);
+            var left = context.load(F, context.rhs, source.node, first);
+            for (split.row_starts[k]..split.row_starts[k + 1], split.rowColumns(k)) |entry, column| {
+                left -= context.load(F, context.jacobian, entry, first) * context.load(F, context.rhs, column, first);
+            }
+            context.store(F, context.rhs, source.node, first, step);
+            context.store(F, context.rhs, source.branch, first, left);
+        }
+        for (split.sources, 0..) |source, k| {
+            const step = context.load(F, context.rhs, source.node, first);
+            const moves = F.cmp(.neq, step, F.splat(0));
+            if (!F.any(moves)) continue;
+            for (split.column_starts[k]..split.column_starts[k + 1], split.columnRows(k)) |entry, row| {
+                if (row < split.unknowns.len) continue;
+                const branch = split.sources[row - split.unknowns.len].branch;
+                const before = context.load(F, context.rhs, branch, first);
+                context.store(F, context.rhs, branch, first, F.select(moves, before - context.load(F, context.jacobian, entry, first) * step, before));
+            }
+        }
+        for (split.sources) |source| {
+            if (source.negative) context.store(F, context.rhs, source.branch, first, -context.load(F, context.rhs, source.branch, first));
+        }
     }
 
     /// How far `source` moves its node: its branch row's right-hand side over the incidence.
@@ -460,6 +496,8 @@ test "the reduced step is the whole system's, held nodes and branch currents inc
         const step = try gpa.dupe(f64, rhs);
         defer gpa.free(step);
         reduction.enter(plane, step, inner, &pool, .w2);
+        const entered = try gpa.dupe(f64, inner);
+        defer gpa.free(entered);
         for (0..lanes) |lane| {
             const matrix = try gpa.alloc(f64, m * m);
             defer gpa.free(matrix);
@@ -474,6 +512,22 @@ test "the reduced step is the whole system's, held nodes and branch currents inc
             for (own, 0..) |value, at| inner[laneIndex(at, lane, lanes)] = value;
         }
         reduction.leave(plane, inner, step, &pool, .w2);
+        // Each lane in its whole vector, nothing copied: the same bits on the way in and out.
+        const own_plane = try gpa.alloc(f64, reduction.entryCount());
+        defer gpa.free(own_plane);
+        const own_rhs = try gpa.alloc(f64, n);
+        defer gpa.free(own_rhs);
+        for (0..lanes) |lane| {
+            for (own_plane, 0..) |*value, entry| value.* = plane[laneIndex(entry, lane, lanes)];
+            for (own_rhs, 0..) |*value, at| value.* = rhs[laneIndex(at, lane, lanes)];
+            reduction.enterInPlace(own_plane, own_rhs);
+            for (reduction.unknowns, 0..) |unknown, at| {
+                try testing.expectEqual(@as(u64, @bitCast(entered[laneIndex(at, lane, lanes)])), @as(u64, @bitCast(own_rhs[unknown])));
+                own_rhs[unknown] = inner[laneIndex(at, lane, lanes)];
+            }
+            reduction.leaveInPlace(own_plane, own_rhs);
+            for (own_rhs, 0..) |value, at| try testing.expectEqual(@as(u64, @bitCast(step[laneIndex(at, lane, lanes)])), @as(u64, @bitCast(value)));
+        }
         for (0..lanes) |lane| {
             @memcpy(whole_matrix, dense[lane * n * n ..][0 .. n * n]);
             for (want, 0..) |*value, at| value.* = rhs[laneIndex(at, lane, lanes)];

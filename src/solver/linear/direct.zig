@@ -186,6 +186,12 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 /// Asserts that `numeric` belongs to the member `symbolic` names.
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
+    // One lane's thin factor reads and writes the whole vector itself: nothing is copied (SO9).
+    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt()) {
+        split.enterInPlace(numeric.entries, rhs);
+        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, rhs, split.unknowns, pool);
+        return split.leaveInPlace(numeric.entries, rhs);
+    };
     const right = if (symbolic.split != null) numeric.inner else rhs;
     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
     switch (numeric.member) {

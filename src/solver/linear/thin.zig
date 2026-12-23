@@ -17,6 +17,8 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn factor(numeric: *Numeric, layouts: Layouts, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn solve(numeric: *Numeric, layouts: Layouts, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn solvesAt(numeric: *const Numeric) bool`
+//!     - `pub fn solveAt(numeric: *Numeric, layouts: Layouts, rhs: []f64, places: []const u32, pool: *exec.Pool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -158,7 +160,7 @@ pub const Numeric = struct {
         const plan = layouts.whole;
         assert(rhs.len == plan.n * lane_count);
         if (numeric.crewed) |index| {
-            if (!numeric.refused[0]) numeric.crews[index].solve(&layouts.shared[index], rhs, pool);
+            if (!numeric.refused[0]) numeric.crews[index].solve(&layouts.shared[index], rhs, null, pool);
         } else switch (numeric.kernel) {
             .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs),
             .batch => |*member| member.solve(plan, rhs, pool, width),
@@ -170,6 +172,20 @@ pub const Numeric = struct {
             sparse_lu.solve(&own.*.?, x, pool, width);
             for (x, 0..) |value, row| rhs[laneIndex(row, lane, lane_count)] = value;
         }
+    }
+
+    /// Whether `solveAt` serves the last factor: one lane whose pivots the order kept.
+    pub fn solvesAt(numeric: *const Numeric) bool {
+        return numeric.own.len == 1 and !numeric.refused[0];
+    }
+
+    /// `solve` where the matrix is part of a system whose vector `rhs` is:
+    /// unknown and row `k` at `rhs[places[k]]`, the rest of it left as it is. Allocates
+    /// nothing. Asserts `solvesAt`.
+    pub fn solveAt(numeric: *Numeric, layouts: Layouts, rhs: []f64, places: []const u32, pool: *exec.Pool) void {
+        assert(numeric.solvesAt());
+        if (numeric.crewed) |index| return numeric.crews[index].solve(&layouts.shared[index], rhs, places, pool);
+        numeric.kernel.alone.solveAt(layouts.whole, rhs, places);
     }
 };
 

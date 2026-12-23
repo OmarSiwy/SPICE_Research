@@ -17,7 +17,7 @@
 //! - `pub fn Elimination(comptime Wide: type) type`: the pass that factors.
 //!     - `pub fn join(pass: *Self, other: Self) void`
 //!     - `pub inline fn eliminate(pass: *Self, at: anytype, shape: Shape, tape: [*]const u32, values: [*]const f64, plane: [*]const f64, stored: [*]f64, buffer: [*]f64) [*]const u32`
-//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
+//! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, places: ?[*]const u32, unknowns: [*]const f64, own: [*]f64) void`
 //! - `pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
 
 const std = @import("std");
@@ -65,6 +65,12 @@ pub fn AlikeRows(comptime F: type) type {
             return gather(F, values, reads);
         }
 
+        inline fn inputAt(_: At, values: [*]const f64, places: [*]const u32, reads: [*]const u32) F.V {
+            var found: [F.width]u32 = undefined;
+            inline for (&found, 0..) |*place, lane| place.* = places[reads[lane]];
+            return gather(F, values, &found);
+        }
+
         inline fn read(_: At, plane: [*]const f64, reads: [*]const u32) F.V {
             return gather(F, plane, reads);
         }
@@ -93,6 +99,11 @@ pub fn Points(comptime F: type, comptime rows: comptime_int) type {
 
         inline fn input(at: At, values: [*]const f64, reads: [*]const u32) F.V {
             return F.load(values, laneIndex(reads[at.row], at.lane, at.lane_count));
+        }
+
+        /// A batch's right-hand sides lie by row.
+        inline fn inputAt(_: At, _: [*]const f64, _: [*]const u32, _: [*]const u32) F.V {
+            unreachable;
         }
 
         inline fn read(at: At, plane: [*]const f64, reads: [*]const u32) F.V {
@@ -192,11 +203,12 @@ pub fn Elimination(comptime Wide: type) type {
 }
 
 /// One row a lane of the forward sweep: its right-hand side less what its L
-/// entries read, times the pivot's inverse.
-pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void {
+/// entries read, times the pivot's inverse. Row `r`'s right-hand side is
+/// `rhs[r]`, or `rhs[places[r]]` for the rows of one circuit that lie in a longer vector.
+pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, places: ?[*]const u32, unknowns: [*]const f64, own: [*]f64) void {
     const At = @TypeOf(at);
     const F = At.Family;
-    var sum = at.input(rhs, reads);
+    var sum = if (places) |known| at.inputAt(rhs, known, reads) else at.input(rhs, reads);
     for (0..shape.lower) |term| sum -= F.load(stored, term * At.stride) * at.read(unknowns, reads + (1 + term) * At.indices);
     F.store(own, 0, sum * F.load(stored, shape.lower * At.stride));
 }
