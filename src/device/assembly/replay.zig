@@ -323,12 +323,7 @@ const Task = struct {
             @memset(elements[count..padded], elements[count - 1]);
             task.evaluate(reads, elements[0..padded], points[first..][0..count], worker);
         }
-        task.carry(from, end, .all);
-        if (reads == .blocks) {
-            // The partials were read a moment ago.
-            if (task.reforms) blocks.formRange(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
-            blocks.formRows(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
-        }
+        if (reads == .blocks) task.carryRows(from, end) else task.carry(from, end, .all);
         task.place(awake[0..found], points[0..found]);
         return found;
     }
@@ -386,6 +381,26 @@ const Task = struct {
             if (what == .all) task.carryRow(from, end, &volts, task.shape.current[r], .of("current", r), task.shape.conductance[r]);
             task.carryRow(from, end, &volts, task.shape.charge[r], .of("charge", r), task.shape.capacitance[r]);
         }
+    }
+
+    /// The row entries of elements `from .. end` at the iterate, off each one's block and line, and the iterate as
+    /// its point. The staged currents and charges stay behind: nobody reads them before `moveCharges` writes the charges.
+    fn carryRows(task: *const Task, from: usize, end: usize) void {
+        const stage = task.stage;
+        const blocked = task.blocked.?;
+        for (0..rows) |at| @memcpy(task.unknown(stage.limited, at)[from..end], task.unknown(stage.unknowns, at)[from..end]);
+        if (task.reforms) {
+            blocks.formRange(stage, blocked, from, end, stage.expected_weights, task.width);
+            var zero: [2][directions][]const f64 = undefined;
+            for (0..directions) |r| {
+                zero[0][r] = task.own(.of("current", r));
+                zero[1][r] = task.own(.of("charge", r));
+            }
+            blocks.formLines(stage, blocked, &zero, from, end, stage.expected_weights);
+        }
+        var at: [rows][*]const f64 = undefined;
+        for (&at, task.shape.unknown) |*column, unknown_| column.* = task.unknown(stage.unknowns, unknown_)[from..].ptr;
+        blocks.formRowsAlong(stage, blocked, &at, from, end, task.width);
     }
 
     fn carryRow(task: *const Task, from: usize, end: usize, volts: *const [directions][block_len]f64, output: u8, base: Column, partials: [directions]u8) void {
@@ -466,19 +481,21 @@ const Task = struct {
         }
     }
 
-    /// Writes the blocks of `elements` from their partials, at the weights the others' stand at.
-    inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V)) void {
+    /// Writes the blocks of `elements` from their partials, and their lines from their currents and charges at zero volts, at the weights the others' stand at.
+    inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V), zero: *const [2][directions]F.V) void {
         const stage = task.stage;
         const blocked = task.blocked.?;
         const lanes: usize = stage.lane_count;
         var weights: [F.width]f64 = undefined;
         inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % lanes];
-        const block = blocks.of(F, now.g, now.c, F.load(&weights, 0));
-        const entries = stage.pulled[blocked.first_entry * lanes ..];
+        const weight = F.load(&weights, 0);
+        const block = blocks.of(F, now.g, now.c, weight);
         inline for (0..rows) |r| inline for (0..rows) |k| {
-            const column = blocked.column[r][k];
-            if (column != Shape.absent) scatter(F, entries[column * task.elements ..][0..task.elements], elements, block[r][k]);
+            if (blocked.entries(stage, blocked.column[r][k], 0)) |column| scatter(F, column[0..task.elements], elements, block[r][k]);
         };
+        inline for (blocked.line_column, zero[0], zero[1]) |which, current, charge| {
+            if (blocked.entries(stage, which, 0)) |column| scatter(F, column[0..task.elements], elements, current + weight * charge);
+        }
     }
 
     fn take(into: [*]f64, column: []const f64, elements: []const u32) void {
@@ -504,6 +521,7 @@ const Made = struct {
         var move: [directions]F.V = undefined;
         var now: budget.Partials(F.V) = undefined;
         var before: budget.Partials(F.V) = undefined;
+        var zero: [2][directions]F.V = undefined;
         for (0..directions) |k| {
             const here = volts[k] - volts[directions];
             move[k] = here - gathered(F, task.own(.of("at", k)), elements);
@@ -531,8 +549,10 @@ const Made = struct {
             }
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
+            zero[0][r] = current;
+            zero[1][r] = charge;
         }
-        if (reads == .blocks and !task.reforms) task.keepBlock(F, elements, now);
+        if (reads == .blocks and !task.reforms) task.keepBlock(F, elements, now, &zero);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
@@ -564,7 +584,7 @@ const Made = struct {
 /// Linearizes every batch that replays at the unknowns `x`, their previous
 /// points in `stage.limited`: evaluates the elements the rule wakes and
 /// stages every element's currents and charges at the iterate along its own
-/// partials. `stage.limited` then holds each element's point, the limiter's
+/// partials, or, told that a step reads the blocks, its row entries alone (`Stage.cells_behind`). `stage.limited` then holds each element's point, the limiter's
 /// of an evaluated one, else the iterate, and `stage.moved_lanes` the lanes a
 /// limiter moved one in. Returns how many were evaluated. Allocates nothing.
 /// The staged bytes do not depend on the worker count, nor on `width`.
@@ -577,6 +597,7 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     const told = std.mem.eql(f64, stage.expected_weights, stage.expected_weights);
     const reforms = told and !std.mem.eql(f64, stage.expected_weights, stage.block_weights);
     pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width, .told = told, .reforms = reforms }), Pass.linearize);
+    stage.cells_behind = told;
     // Not told, the blocks of those evaluated are behind.
     if (told) @memcpy(stage.block_weights, stage.expected_weights) else @memset(stage.block_weights, std.math.nan(f64));
     var count: u64 = 0;

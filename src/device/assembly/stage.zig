@@ -220,13 +220,14 @@ pub const Stage = struct {
     cells: []f64,
     /// `cells`, one that holds zero, then with `.budget` the blocks: what `padded` returns.
     pulled: []f64,
-    /// The layout's `blocked`, which outlives the stage; the blocks cut for the workers; and
-    /// each lane's weight in them, a NaN where they do not stand (`blocks.form`).
+    /// The layout's `blocked`, which outlives the stage, and each lane's weight in the
+    /// blocks, a NaN where they do not stand.
     blocked: []const Blocked,
-    block_parts: []blocks.Part,
     block_weights: []f64,
     /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not, and no block is formed.
     expected_weights: []f64,
+    /// Whether the staged currents and charges of the batches that replay are of an earlier iterate, the row entries in their place at this one.
+    cells_behind: bool = false,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
     /// `unknowns`; the columns of a batch that does not limit are never
@@ -280,9 +281,6 @@ pub const Stage = struct {
         errdefer gpa.free(every_cell);
         const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
         @memset(every_cell[cells.len..][0..lane_count], 0);
-        const block_parts = try gpa.alloc(blocks.Part, blocks.partCount(layout.blocked, lane_count));
-        errdefer gpa.free(block_parts);
-        blocks.cut(layout.blocked, lane_count, block_parts);
         const block_weights = try gpa.alloc(f64, lane_count);
         errdefer gpa.free(block_weights);
         @memset(block_weights, std.math.nan(f64));
@@ -310,7 +308,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_parts = block_parts, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -326,7 +324,6 @@ pub const Stage = struct {
         gpa.free(stage.unknowns);
         gpa.free(stage.fields);
         gpa.free(stage.pulled);
-        gpa.free(stage.block_parts);
         gpa.free(stage.block_weights);
         gpa.free(stage.expected_weights);
         gpa.free(stage.limited);
@@ -347,11 +344,12 @@ pub const Stage = struct {
 
     /// Says which weight of `dq/dt` each lane's next assemblies will have, and
     /// that they read the transistors' blocks: an evaluation that has their partials at
-    /// hand then forms them there. A wrong word costs time and no bit.
-    /// Asserts one weight a lane.
+    /// hand then forms them there and leaves the staged currents and charges
+    /// behind. With no weights, that the next assembly is another, which reads those.
+    /// Asserts one weight a lane, or none.
     pub fn expect(stage: *Stage, weights: []const f64) void {
-        assert(weights.len == stage.lane_count);
-        @memcpy(stage.expected_weights, weights);
+        assert(weights.len == 0 or weights.len == stage.lane_count);
+        if (weights.len == 0) @memset(stage.expected_weights, std.math.nan(f64)) else @memcpy(stage.expected_weights, weights);
     }
 
     /// From here on `linearize` evaluates only the transistors that `rule`

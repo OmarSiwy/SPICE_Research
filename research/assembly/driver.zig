@@ -10,7 +10,7 @@
 //! charges, which bound a transient's next step, `n` rounds, the past random
 //! but near the charges, as where hardly a node moves.
 //!
-//! With `parts=<n>`, one lane: the time of forming every transistor's block, and of pulling the matrix and the rows each alone.
+//! With `parts=<n>`, one lane: the time of pulling the matrix and the rows each alone, from partials and from the transistors' blocks.
 //!
 //! Usage: `assembly-driver <description>... [rounds=<n> | passes=<n> | parts=<n>] [lanes=<n>] [workers=<n>]`
 //!
@@ -136,7 +136,7 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
     }
 }
 
-/// Times forming the blocks, and the two pulls one without the other, on
+/// Times the two pulls one without the other, on
 /// the reduced system at one lane, on random cells.
 fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, workers: u32, rounds: u32) !void {
     const gpa = init.gpa;
@@ -162,30 +162,25 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
     for (layout.blocked) |each| transistors += each.instance_count;
     const both = [2]*const @TypeOf(system.whole){ if (system.reduced) |*reduced| &reduced.tables else &system.whole, &system.replayed.? };
     std.debug.print("{s} workers {d}: {d} transistors with a block, {d} products; matrix words over terms {d:.2} from partials, {d:.2} from blocks, {s}\n", .{ name, workers, transistors, system.stepped.outer_slots.len, wordsOver(both[0].matrix), wordsOver(both[1].matrix), if (both[0].scattered()) "scattered" else "neighbours" });
-    var figures: [5][rounds_max]f64 = undefined;
+    var figures: [4][rounds_max]f64 = undefined;
     var orders: [4]kernel.grouping.Order = undefined;
     for (both, 0..) |tables, k| orders[2 * k ..][0..2].* = .{ try kernel.grouping.inOrder(arena, tables.matrix, .empty), try kernel.grouping.inOrder(arena, .empty, tables.rows) };
     for (0..rounds) |round| for (&figures, 0..) |*row, which| {
         var repeats: u32 = 0;
         const started: std.Io.Timestamp = .now(init.io, .awake);
         const spent = while (true) {
-            if (which == 4) {
-                @memset(stage.block_weights, std.math.nan(f64));
-                assembly.formBlocks(stage, &weights, &pool, width);
-            } else {
                 const tables = both[which / 2];
                 const matrix: kernel.pull.Matrix = .{ .table = &tables.matrix, .base = planes.conductance_step, .out = planes.jacobian };
                 const residual: kernel.pull.Residual = .{ .table = &tables.rows, .values = planes.conductance_step, .x = memory[0..n], .offset = planes.offset, .charges = .{ .offset = planes.charge_offset, .history = memory[n..], .out = planes.charge }, .out = planes.residual };
                 const end = if (which % 2 == 0) tables.matrix.chunk_ends[0] else tables.rows.chunks.len;
                 kernel.pull.system(&pool, width, .step, orders[which].stretch(0, end), stage.padded(), &weights, if (which % 2 == 0) matrix else null, if (which % 2 == 0) null else residual, 1);
-            }
             repeats += 1;
             const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
             if (ns >= stretch_ns) break ns;
         };
         row[round] = @as(f64, @floatFromInt(spent)) / @as(f64, @floatFromInt(repeats));
     };
-    for ([5][]const u8{ "matrix from partials", "rows from currents and charges", "matrix from blocks", "rows from entries", "forming all blocks and entries" }, &figures) |part, *row| {
+    for ([4][]const u8{ "matrix from partials", "rows from currents and charges", "matrix from blocks", "rows from entries" }, &figures) |part, *row| {
         std.sort.pdq(f64, row[0..rounds], {}, std.sort.asc(f64));
         std.debug.print("  {s}: {d:.0} ns ({d:.0} to {d:.0})\n", .{ part, row[rounds / 2], row[0], row[rounds - 1] });
     }
