@@ -44,7 +44,7 @@ So 15 launches a round and 11 an application: **29 a step on the layout, 42 on `
 
 ## 3. The line
 
-**To stay, on this machine, in turns with the CPU's default on four cores** (set-up of the path inside, driver start outside and reported beside it). The CPU's side is pinned: the driver of `main` 4a3d5657. The newest `main` is reported beside it, without a verdict.
+**To stay, on this machine, in turns with the CPU's default on four cores** (pinned: the driver of `main` 4a3d5657, since the CPU gets faster meanwhile; the newest `main` is reported beside it) (set-up of the path inside, driver start outside and reported beside it). The CPU's side is pinned: the driver of `main` 4a3d5657. The newest `main` is reported beside it, without a verdict.
 1. `digital_pll_use` and `logic_10k`: every step of the CPU's window of the same width, no node over 1e-5 V from it; the same bytes on a second run; every new entry equal to its host run in every bit.
 2. `digital_pll_use`: at most **0.85** of that driver's time (`main` 183905d0 took 1.03 s on four cores, 2.41 on one).
 3. `logic_10k`: at most **220 ms**; `loop.cu` takes 153 at width 16. It will not beat four cores (140 ms) here: some 86 ms are the transistor's double precision.
