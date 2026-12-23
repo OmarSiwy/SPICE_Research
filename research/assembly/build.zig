@@ -24,6 +24,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "run", .module = run },
             .{ .name = "bottleneck", .module = testRoot(dependency, "bottleneck") },
+            .{ .name = "description", .module = testRoot(dependency, "description") },
             .{ .name = "core", .module = run.import_table.get("core").? },
             .{ .name = "device", .module = run.import_table.get("device").? },
             .{ .name = "exec", .module = run.import_table.get("exec").? },

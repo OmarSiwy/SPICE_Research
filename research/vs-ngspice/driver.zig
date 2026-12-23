@@ -102,8 +102,7 @@ pub fn main(init: std.process.Init) !void {
 /// The circuit `text` describes, through the core's builder. The parsed
 /// lines live in `arena`; caller owns the circuit.
 pub fn circuitOf(gpa: Allocator, arena: Allocator, text: []const u8) !Circuit {
-    const census = try count(text);
-    return build(gpa, try parse(arena, text, census), census);
+    return description.build(gpa, try description.parse(arena, text));
 }
 
 // ---- private ----
