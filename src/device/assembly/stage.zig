@@ -12,6 +12,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
 //!     - `pub fn cell(layout: Layout, batch: BatchId, output: u32, instance: u32) u32`
@@ -168,6 +169,13 @@ pub const Layout = struct {
             .state_count = @intCast(states),
             .cell_count = @intCast(cells),
         };
+    }
+
+    /// Leaves the transistors' blocks out, for a session whose assemblies
+    /// read none: its stages then hold no plane for them.
+    pub fn dropBlocks(layout: *Layout) void {
+        layout.blocked = &.{};
+        layout.block_cell_count = 0;
     }
 
     /// Frees the layout with the `gpa` it was built from.

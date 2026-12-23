@@ -200,6 +200,9 @@ const Block = struct { batch: u32, from: u32, end: u32 };
 /// at a time cost as much as the evaluation.
 const Shown = [directions]@Vector(2 * rows, f32);
 
+/// What the next assembly reads of a transistor: its partials alone, or its block and row entries too.
+const Reads = enum { partials, blocks };
+
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
 const Pass = struct {
@@ -209,7 +212,7 @@ const Pass = struct {
     stage: *Stage,
     plane: []const f64,
     width: exec.Width,
-    /// Whether blocks are asked for, at weights the stage expects, and whether every element's is formed anew.
+    /// Whether the assembly reads blocks, at the weights the stage expects, and whether every element's is formed anew.
     told: bool = false,
     reforms: bool = false,
 
@@ -218,7 +221,7 @@ const Pass = struct {
         return .{
             .kept = pass.kept,
             .shape = &pass.kept.shapes[index],
-            .blocked = &pass.layout.blocked[pass.layout.blocked_of[index]],
+            .blocked = if (pass.layout.blocked_of[index] < pass.layout.blocked.len) &pass.layout.blocked[pass.layout.blocked_of[index]] else null,
             .rule = pass.kept.rule.?,
             .first = pass.kept.first[index],
             .elements = @as(usize, offsets.instance_count) * pass.stage.lane_count,
@@ -226,16 +229,20 @@ const Pass = struct {
             .offsets = offsets,
             .stage = pass.stage,
             .width = pass.layout.widthOf(index, pass.width),
-            .told = pass.told,
             .reforms = pass.reforms,
         };
     }
 
     fn linearize(pass: *const Pass, index: u32, worker: u32) void {
+        // Compiled apart, so that where no assembly reads blocks no transistor pays for them.
+        if (pass.told) pass.linearizeBlock(.blocks, index, worker) else pass.linearizeBlock(.partials, index, worker);
+    }
+
+    fn linearizeBlock(pass: *const Pass, comptime reads: Reads, index: u32, worker: u32) void {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
-        pass.kept.found[index] = task.linearize(at.from, at.end, worker);
+        pass.kept.found[index] = task.linearize(reads, at.from, at.end, worker);
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -263,7 +270,8 @@ const Pass = struct {
 const Task = struct {
     kept: *Kept,
     shape: *const Shape,
-    blocked: *const blocks.Blocked,
+    /// Its blocks; null where the session reads none.
+    blocked: ?*const blocks.Blocked,
     rule: budget.Rule,
     /// Where the batch's elements start in the kept planes, and how many they are.
     first: usize,
@@ -272,7 +280,6 @@ const Task = struct {
     offsets: Offsets,
     stage: *Stage,
     width: exec.Width,
-    told: bool,
     reforms: bool,
 
     /// The batch's column of a kept plane.
@@ -292,7 +299,7 @@ const Task = struct {
     }
 
     /// Elements `from .. end` from their gathered iterate to their cells (see the file's header); how many were evaluated.
-    fn linearize(task: *const Task, from: usize, end: usize, worker: u32) u32 {
+    fn linearize(task: *const Task, comptime reads: Reads, from: usize, end: usize, worker: u32) u32 {
         const awake = task.kept.awake[block_len * worker ..][0..block_len];
         const points = task.kept.points[block_len * worker ..][0..block_len];
         const found = switch (task.width) {
@@ -306,12 +313,14 @@ const Task = struct {
             const padded = std.mem.alignForward(usize, count, task.width.lanes());
             @memcpy(elements[0..count], awake[first..][0..count]);
             @memset(elements[count..padded], elements[count - 1]);
-            task.evaluate(elements[0..padded], points[first..][0..count], worker);
+            task.evaluate(reads, elements[0..padded], points[first..][0..count], worker);
         }
         task.carry(from, end, .all);
-        // The partials were read a moment ago.
-        if (task.reforms) blocks.formRange(task.stage, task.blocked, from, end, task.stage.expected_weights, task.width);
-        if (task.told) blocks.formRows(task.stage, task.blocked, from, end, task.stage.expected_weights, task.width);
+        if (reads == .blocks) {
+            // The partials were read a moment ago.
+            if (task.reforms) blocks.formRange(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
+            blocks.formRows(task.stage, task.blocked.?, from, end, task.stage.expected_weights, task.width);
+        }
         task.place(awake[0..found], points[0..found]);
         return found;
     }
@@ -397,7 +406,7 @@ const Task = struct {
     /// Limits and evaluates `elements`, whole vectors of them, in the columns
     /// of `worker`; keeps what they show, their partials and the lines of
     /// their currents and charges, their blocks where the others' stand, and writes the points of the first `points.len`.
-    fn evaluate(task: *const Task, elements: []const u32, points: [][rows]f64, worker: u32) void {
+    fn evaluate(task: *const Task, comptime reads: Reads, elements: []const u32, points: [][rows]f64, worker: u32) void {
         // `Made.keep` is unrolled over its lanes and rows at each of four widths.
         @setEvalBranchQuota(50_000);
         const kept = task.kept;
@@ -427,7 +436,7 @@ const Task = struct {
             inline else => |lanes| {
                 const W = comptime lanes.lanes();
                 var at: usize = 0;
-                while (at < elements.len) : (at += W) made.keep(W, at, elements[at..][0..W]);
+                while (at < elements.len) : (at += W) made.keep(W, reads, at, elements[at..][0..W]);
             },
         }
     }
@@ -452,13 +461,14 @@ const Task = struct {
     /// Writes the blocks of `elements` from their partials, at the weights the others' stand at.
     inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V)) void {
         const stage = task.stage;
+        const blocked = task.blocked.?;
         const lanes: usize = stage.lane_count;
         var weights: [F.width]f64 = undefined;
         inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % lanes];
         const block = blocks.of(F, now.g, now.c, F.load(&weights, 0));
-        const entries = stage.pulled[task.blocked.first_entry * lanes ..];
+        const entries = stage.pulled[blocked.first_entry * lanes ..];
         inline for (0..rows) |r| inline for (0..rows) |k| {
-            const column = task.blocked.column[r][k];
+            const column = blocked.column[r][k];
             if (column != Shape.absent) scatter(F, entries[column * task.elements ..][0..task.elements], elements, block[r][k]);
         };
     }
@@ -475,7 +485,7 @@ const Made = struct {
     outputs: []const [*]f64,
 
     /// Learns from `elements`, which lie at `at ..` of the pack, and writes them back.
-    inline fn keep(made: Made, comptime W: usize, at: usize, elements: *const [W]u32) void {
+    inline fn keep(made: Made, comptime W: usize, comptime reads: Reads, at: usize, elements: *const [W]u32) void {
         const F = core.lanes.Lanes(f64, W);
         const task = made.task;
         const shape = task.shape;
@@ -514,7 +524,7 @@ const Made = struct {
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
         }
-        if (task.told and !task.reforms) task.keepBlock(F, elements, now);
+        if (reads == .blocks and !task.reforms) task.keepBlock(F, elements, now);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);
