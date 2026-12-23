@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [os.path.join(HERE, "..", "combined"), os.path.join(HERE, "..", "evaluations")]
 import combined  # noqa: E402
 
-HELD = {"factor": "held"}
+HELD = {"factor": "held", "near": 1, "loose": 0}
 combined.ROWS |= {"was": (("a-timed",), HELD), "near": (("a-timed",), {**HELD, "near": 2.1}),
                   **{f"loose{k}": (("a-timed",), {**HELD, "near": 2.1, "loose": f"1e-{k}"}) for k in (3, 2, 1)}}
 if "--unseen" in sys.argv:

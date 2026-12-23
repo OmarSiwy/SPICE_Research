@@ -1,6 +1,38 @@
+--- job data: success
+--- job 4: success
+=== command: cd ../.. && python3 research/campaign/matrix/long_steps.py mesh_600@100 "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1"
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp:550:31: note: the ABI for passing parameters with 64-byte alignment has changed in GCC 4.6
+mesh_600 .ngspice {'tran': {'steps': 119, 'rejected': 0, 'iterations': 269}}
+mesh_600 .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 2046, 'open_uV': [10.0559, 0.0307], 'ngspice_mV': {'at its points': [5.25852, 0.5881], 'along lines': [10.63386, 0.67103]}, 'share_open': 0.00191, 'sure': True}
 {"case": "mesh_600@100", "idea": "exact", "steps": 120, "rejected": 1, "iterations": 348, "ngspice_iterations": 348, "error": [1.3652602450632263, 0.14002177852869774], "ngspice_error": [1.3652603779008223, 0.14002428277684414], "ngspice_added": null, "reference_steps": 12816, "resolution": 0.019075648649190854}
 {"case": "mesh_600@100", "idea": "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1", "steps": 120, "rejected": 1, "iterations": 348, "factors": 13, "sweeps": 2302, "worst_solve": 18, "fallbacks": 0, "left": 9035, "solve_entries": 37262904, "added": null, "error": [1.365260245070977, 0.14002177863118617]}
+=== exit 0
+--- job 2: success
+=== exit 0
+--- job 3: success
+=== command: cd ../.. && python3 research/campaign/matrix/long_steps.py tran_post_2k@100 "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1"
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp:550:31: note: the ABI for passing parameters with 64-byte alignment has changed in GCC 4.6
+tran_post_2k .ngspice {'tran': {'steps': 231, 'rejected': 0, 'iterations': 476}}
+tran_post_2k .fine {'cap_ps': 0.25, 'vntol': 1e-11, 'abstol': 1e-13, 'points': 3974, 'open_uV': [9.5727, 0.0071], 'ngspice_mV': {'at its points': [2.41201, 0.05179], 'along lines': [5.02049, 0.05476]}, 'share_open': 0.00397, 'sure': True}
 {"case": "tran_post_2k@100", "idea": "exact", "steps": 408, "rejected": 43, "iterations": 2082, "ngspice_iterations": 2079, "error": [1.2487846896059633, 0.3651617705195745], "ngspice_error": [1.2487111889604061, 0.3651113390829117], "ngspice_added": null, "reference_steps": 25628, "resolution": 0.059299161533078654}
 {"case": "tran_post_2k@100", "idea": "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1", "steps": 408, "rejected": 43, "iterations": 2082, "factors": 21, "sweeps": 17141, "worst_solve": 16, "fallbacks": 0, "left": 10989, "solve_entries": 376724898, "added": null, "error": [1.2487888256350537, 0.36516183935741914]}
+=== exit 0
+--- job 5: success
+=== command: cd ../.. && python3 research/campaign/matrix/long_steps.py logic_1k_rc@100 "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1"
+logic_1k_rc .ngspice {'tran': {'steps': 416, 'rejected': 4, 'iterations': 1199}}
+logic_1k_rc .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-14, 'points': 4604, 'open_uV': [114.5976, 0.1717], 'ngspice_mV': {'at its points': [42.20193, 0.85614], 'along lines': [64.87312, 0.91762]}, 'share_open': 0.00272, 'sure': True}
 {"case": "logic_1k_rc@100", "idea": "exact", "steps": 708, "rejected": 136, "iterations": 3792, "ngspice_iterations": 3742, "error": [0.9996757726969662, 0.013322618974057687], "ngspice_error": [1.0137402022551374, 0.014305077343943356], "ngspice_added": null, "reference_steps": 25802, "resolution": 0.019791957444640417}
 {"case": "logic_1k_rc@100", "idea": "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1", "steps": 701, "rejected": 141, "iterations": 3706, "factors": 548, "sweeps": 30758, "worst_solve": 29, "fallbacks": 0, "whole_factors": 544, "whole_solves": 3694, "whole_sweeps": 26436, "whole_entries": 4582, "left": 3151, "solve_entries": 159771081, "added": null, "error": [0.9996757717204512, 0.013499868297598075]}
+=== exit 0
+--- job 1: success
+=== command: cd ../.. && REFERENCE="mx-whole,ce-publish whole=1 renew=25 volts=1e-12" python3 research/campaign/matrix/long_steps.py mgmt_protect@10 "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1"
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp: In lambda function:
+ideas/ci-relax-timed.cpp:550:31: note: the ABI for passing parameters with 64-byte alignment has changed in GCC 4.6
+{"case": "mgmt_protect@10", "idea": "exact", "steps": 191, "rejected": 28, "iterations": 858, "ngspice_iterations": 858, "error": [0.2179841647932625, 0.003272966951142441], "ngspice_error": [0.21797499404437337, 0.0032729549606024364], "ngspice_added": null, "reference_steps": 6461, "resolution": 0.004360420597123652}
+{"case": "mgmt_protect@10", "idea": "mx-whole,ce-publish whole=1 renew=25 share=1e-5 relative=1", "steps": 191, "rejected": 28, "iterations": 857, "factors": 100, "sweeps": 14210, "worst_solve": 29, "fallbacks": 0, "whole_factors": 82, "whole_solves": 146, "whole_sweeps": 954, "whole_entries": 513587, "left": 279777, "solve_entries": 7922166335, "added": null, "error": [0.2179841647143901, 0.0032729669495427578]}
+=== exit 0

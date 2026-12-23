@@ -65,7 +65,6 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 | Idea | Bound |
 |---|---|
 | Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
-| The last solve of a step only until Newton's test is decided | one solve in 2.8 on `logic_10k`; at most a third of the sweeps |
 | Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc`, `mesh_600`, `mgmt_protect` (counts; not built) |
 
 ## 6. What we distrust
@@ -73,7 +72,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 - The two EPYC models differ (9654 for ours, 9655P for ngspice): no ratio here comes from one machine. The interleaved turn on our own machine scatters by up to 1.7x between rounds.
 - mx-inverse and every figure for 16 cores but the split sweep's own are prices. The split at a cut of 1e-2 was unbalanced and is not quoted.
 - The layouts have real wires and cells, but another process's transistors, invented input pulses, and a start from a settling run.
-- **Steps over about 100 ps on layouts.** Better, not closed: with a thinned whole matrix (mx-whole) no fallback and at most 36 directions a solve, 1.5 to 2.0 times the unstretched deck's cost an iteration; the line is failed on one deck of twelve, `digital_pll@100`, and we do not know why (below, "Line for long steps").
+- **Steps over about 100 ps on layouts.** Better, not closed: with a thinned whole matrix (mx-whole) no fallback and at most 36 directions a solve, 1.5 to 2.0 times the unstretched deck's cost an iteration; eleven decks of twelve pass, and `mgmt_protect` twice; `digital_pll@100` and `logic_1k_rc@100` magnify rounding and cannot judge (below, "Line for long steps").
 - mx-inverse in `split.cpp`: checked and timed in the second sitting (below).
 - The stop was chosen after six candidates had been seen; the twelve unseen circuits are its only clean test.
 - A control must be shown to differ: one of ours compared a program with itself (`^100`) and read a perfect 0.
@@ -157,6 +156,8 @@ So on long steps: twelve decks, eleven pass, one fails; of the five unseen, two 
 
 **The noise that decides `digital_pll@100` (`run/mx-noise`; reading committed before the run).** The exact solver with every answer moved at random by up to 1e-12 V, four seeds, and by up to 1e-9 V, two. If any seed at 1e-12 V breaks (2) or (3) against the exact solver without noise, the deck magnifies what no iterative solver can avoid leaving, and it cannot judge one; if none does at 1e-12 V, our solver has a fault to be found. The same on `digital_pll@30`, which every form passed, must break neither.
 
+**The noise's answer (20:45): `digital_pll@100` cannot judge an iterative solver.** With 1e-12 V of noise on each answer the *exact* solver breaks (2) and (3) there in all four seeds: 114 to 116 rejections for 118, 2,862 to 2,869 iterations for 2,891, 1.0 to 1.2 mV more rms error where 0.5 is allowed. On `@30` the same noise moves no step, rejection or iteration, and the error by under 1 uV. So "our solver is at fault" above is withdrawn: **of the twelve decks eleven pass and one cannot judge.** The runs at 1e-9 V stopped with "singular matrix" on both decks; we did not look into why, and the reading does not use them.
+
 ## Blocks in time on 16 cores (22 Dec, second sitting): FAILS its line, by a floor
 
 Line: the linear part of `digital_pll` under 40 ms on 16 cores. Counts are the `card` batch's (`layouts.txt`, `chain.txt`: ngspice's grid, stop 1e-3, ce-publish, added error under 1e-6 V); times are ours, one EPYC 9654 core and its 4-core split (`logs/real_1_split.jsonl`): product 16.4 us a step, orthogonalisation against six directions 8.4 us, sweep of the thinned L 32 us on one core and 18.4 us on four. Nothing coupled in time was timed here: this is a price, and its first column leaves out every barrier, the memory's limits and the preconditioner itself.
@@ -209,3 +210,36 @@ What is tried, each by its own switch or commit:
 Added 18:40, before any run on another circuit than `logic_10k`, `sram_10k`, `digital_pll`: *leaning.* A new length of step first uses the nearest factor within 2.1 of it (one doubling), and gets its own once the directions beyond that factor's own mean add up to 40, about a factor's price (2 ms against 44 us). It is judged by the same line, alone (`near`) and with each `loose` (`held_rows.py`). `loose` is chosen on: logic_1k, tran_post_2k, opamp_loop, opamp_open, chain_analog, sleeper, latch, crossing, snap, crowd, logic_100, ring_100, sram_100, sampler_100, mesh_100, logic_100_rc, logic_1k_t50, pulse_train, tran_post_200_shuffled.
 
 **The choice, 19:05 (`run/mh-choice`, 19 cases).** Steps and rejections never move. `loose` = 1e-1 and 1e-2 fail the line (+9.0% and +2.7% iterations on `chain_analog`: what is left over costs a round), 1e-3 stands: 69,339 directions to 68,086. Leaning stands: 323 factors to 183, 69,244 directions to 69,339. Taken: `near=2.1 loose=1e-3`. Next, once: the full cases, the two small layouts, the twelve unseen circuits; and the timed turn at home.
+
+### Results (22 Dec, 20:50)
+
+**The line is met: 0.69 of the linear part of `logic_10k`** (line 0.75). 25 back-to-back pairs at home, alone (`pairs.py`, `logs/mh-pairs.txt`; Xeon at 2.3 GHz, one core; medians, ms; gain is the median of the pairs' ratios, quartiles in brackets):
+
+| | Linear part before | After | Gain | Whole loop, gain | Factors |
+|---|---|---|---|---|---|
+| `logic_10k` | 131 | 94 | 1.44 (1.34 to 1.52) | 1.12 | 14 to 8 |
+| `digital_pll` | 257 | 211 | 1.22 (1.19 to 1.27) | 1.09 | 13 to 10 |
+| `caravel_clocking` | 297 | 240 | 1.23 (1.18 to 1.29) | 1.11 | 13 to 9 |
+
+A first turn (`mh-time-void.txt`) is void: alone on the machine, one program still spread by 2x, because the machine itself changes speed. Pairs do not mind that.
+
+- *Vector loops and slices built by counting* give 1.17 of the 1.44 and change no count.
+- *Leaning on the nearest factor* gives most of the rest: 43% fewer factors over 37 circuits, as many directions.
+- *A looser stop where the solve cannot be the last* gives little. 1e-2 and 1e-1 cost Newton's iterations; 1e-3 stands and saves 2% of the directions (3% on `logic_10k`). **The lead as it was put, the last solve only until Newton's test is decided, does not work:** the last solve's answer is the point that is published, so it is the one solve that has to be good.
+- *Fewer products:* none found. They are a fifth of what is left; without any, the linear part would gain 1.2x.
+- *Lanes of like-shaped rows:* the `combined` batch's slices were already there, 2.4 and 2.8 times sooner than by columns (`sweeps.cpp`). Filling slices up with empty rows and laying the vector out by level were both slower, by 3 to 40%.
+
+**Accuracy** (`held_rows.py`): steps and rejections equal on all 37 circuits (19 seen, 6 large, 12 unseen, these last once); iterations within 0.4%; at most 0.10 of the limit, as before. Counts were judged with the held factor forced; with the program's own choice between held and exact they were not run again.
+
+### `logic_10k` with all steps solved at once, on 16 cores
+
+The `card` batch's counts (`by=block`, stop 1e-3, no worse): 32 steps at once, 23 rounds and 175 applications; 16 at once, 36 and 277. Its blocks have at most two unknowns, so nothing here is in a chain but time. `in_time.cpp` runs one core's share of an application for real (a row's 32 steps side by side in a vector, right to 1.4e-6 against plain loops): the slowest of 16 shares takes 70 to 104 us at home, three turns. Barriers and lines from other cores are **not** in that; we put them at 20 us an application, a guess.
+
+| 16 cores, `logic_10k`, a price | Linear part | All else |
+|---|---|---|
+| one step at a time, held factor as above | about 45 ms (sweeps split 2.7x, factors on one core, vectors 16x, barriers) | 258 / 16 = 16 ms |
+| 32 steps at once | 175 x (97 + 20) us = **about 20 ms** | evaluations 2.3 times as many: about 37 ms |
+| 16 steps at once | about 277 x (55 + 20) us = 21 ms | 1.8 times: about 30 ms |
+
+So solving all steps at once halves the linear part here, unlike on the layouts, whose blocks hold hundreds of unknowns. The window's extra evaluations then eat what it saves: about 57 and 51 ms against 61, no more than these prices can tell apart. It would pay where evaluations in a window cost little: most of them are of devices that hardly moved, and the replay was not counted together with it.
+

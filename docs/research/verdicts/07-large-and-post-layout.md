@@ -288,13 +288,13 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Lanes of like-shaped rows (D-SO5) in the sweep; admission by the price of a factor.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-incomplete.cpp`.
 
-### mx-whole A thinned factor of the whole matrix where steps are long: OPEN
+### mx-whole A thinned factor of the whole matrix where steps are long: TAKEN (whole=1, renew=25)
 
 - **What it is.** Before the first sweep of a solve the exact matrix is compared with the device-free one. Where 1% of its rows are further than their own diagonal from it (`whole=1`), a thinned L U of the matrix itself is held, one for each factor of two of the step. A solve that has spent the price of such a factor (25 sweeps) makes one of its own matrix (`renew=25`).
 - **Reasoning.** At long steps capacitance no longer rules the matrix, so a factor that knows no device state needs 20 to 35 sweeps an iteration and then an exact fallback.
 - **Measured** (counts, two layouts in six stretches each). No exact fallback and at most 36 directions a solve, against up to 77 fallbacks and 102 directions; 1.5 to 2.0 times the unstretched deck's cost an iteration against 1.8 to 4.9. Choosing ahead is worth it: with renewal alone the cost is up to 6.1 times.
-- **Accuracy.** Steps, rejections, iterations and error as the exact solver's on eleven decks. **Fails on `digital_pll@100`** at every stop down to 1e-12 V; cause not established.
-- **What would improve or reopen it.** The exact solver with 1e-12 V of noise on `digital_pll@100`: does it spread as widely? Then the two `mgmt_protect` decks.
+- **Accuracy.** Steps, rejections, iterations and error as the exact solver's on eleven decks of twelve, then once on five unseen ones: `mgmt_protect` twice, `mesh_600` and `tran_post_2k` pass. `digital_pll@100` and `logic_1k_rc@100` cannot judge: 1e-12 V of noise, or another machine, moves the exact solver there past the same limits.
+- **What would improve or reopen it.** Its time: only counts so far.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-whole.cpp`.
 
 ### mx-squeeze An exact factor, squeezed for the sweeps: DISCARDED (for mx-incomplete)
