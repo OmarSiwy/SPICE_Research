@@ -15,7 +15,8 @@
 //!
 //! Contents:
 //! - `pub const lanes_wide`: the rows of a slice.
-//! - `pub fn gather(comptime T: type, comptime width: comptime_int, values: []const T, at: *const [width]u32) @Vector(width, T)`
+//! - `pub const Places = union(enum)`: indices, in two bytes where they fit.
+//! - `pub inline fn gather(comptime T: type, comptime width: comptime_int, comptime I: type, values: []const T, at: *const [width]I) @Vector(width, T)`
 //! - `pub const Matrix = struct`: the places of `A` by slices, shared by every lane.
 //!     - `pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32, spans: []const Span) Allocator.Error!Matrix`
 //!     - `pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, span: Span, out: []T) void`
@@ -37,6 +38,18 @@ pub const lanes_wide = 16;
 /// Which end of the elimination a sweep starts from; `at_once` for rows that all read what was there before it.
 pub const Direction = enum { down, up, at_once };
 
+/// Indices of a vector's entries, in two bytes where every one fits, which
+/// is up to 65,535 unknowns: a product takes an index and an entry, a
+/// processor makes two or three loads a cycle, and four narrow indices are one load.
+pub const Places = union(enum) {
+    narrow: []u16,
+    wide: []u32,
+
+    fn init(arena: Allocator, count: usize, largest: u32) Allocator.Error!Places {
+        return if (largest <= std.math.maxInt(u16)) .{ .narrow = try arena.alloc(u16, count) } else .{ .wide = try arena.alloc(u32, count) };
+    }
+};
+
 /// The places of a matrix by slices of rows, and the slot of the assembled
 /// plane each reads. Padding reads the vector's zero past the last unknown.
 pub const Matrix = struct {
@@ -46,7 +59,7 @@ pub const Matrix = struct {
     /// The first place of each slice, and the number of places.
     starts: []const u32,
     /// Per place: the unknown read, and its slot.
-    others: []const u32,
+    others: Places,
     slots: []const u32,
 
     /// The slices of the matrix whose row `i` holds `columns[k]` in slot
@@ -78,19 +91,21 @@ pub const Matrix = struct {
             }
             starts[slice + 1] = starts[slice] + longest * lanes_wide;
         }
-        const others = try arena.alloc(u32, starts[slice_count]);
+        const others: Places = try .init(arena, starts[slice_count], n);
         const read = try arena.alloc(u32, starts[slice_count]);
-        for (0..slice_count) |slice| for (rows[slice * lanes_wide ..][0..lanes_wide], 0..) |row, l| {
-            var place: usize = starts[slice] + l;
-            var k: u32 = 0;
-            while (place < starts[slice + 1]) : (place += lanes_wide) {
-                const there = row < n and row_starts[row] + k < row_starts[row + 1];
-                others[place] = if (there) columns[row_starts[row] + k] else n;
-                // Times the vector's zero; a slot of the row's own, so that no other row's value is touched.
-                read[place] = slots[if (there) row_starts[row] + k else if (row < n) row_starts[row] else 0];
-                k += 1;
-            }
-        };
+        switch (others) {
+            inline else => |into| for (0..slice_count) |slice| for (rows[slice * lanes_wide ..][0..lanes_wide], 0..) |row, l| {
+                var place: usize = starts[slice] + l;
+                var k: u32 = 0;
+                while (place < starts[slice + 1]) : (place += lanes_wide) {
+                    const there = row < n and row_starts[row] + k < row_starts[row + 1];
+                    into[place] = @intCast(if (there) columns[row_starts[row] + k] else n);
+                    // Times the vector's zero; a slot of the row's own, so that no other row's value is touched.
+                    read[place] = slots[if (there) row_starts[row] + k else if (row < n) row_starts[row] else 0];
+                    k += 1;
+                }
+            },
+        }
         return .{ .n = n, .rows = rows, .starts = starts, .others = others, .slots = read };
     }
 
@@ -102,7 +117,7 @@ pub const Matrix = struct {
         const end = matrix.starts[@divCeil(span.to, lanes_wide)];
         var place: usize = matrix.starts[span.from / lanes_wide];
         if (lanes == 1) {
-            while (place < end) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, lanes_wide, plane, matrix.slots[place..][0..lanes_wide])));
+            while (place < end) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, lanes_wide, u32, plane, matrix.slots[place..][0..lanes_wide])));
             return;
         }
         for (out[place..end], matrix.slots[place..end]) |*value, slot| value.* = @floatCast(plane[slot * lanes + lane]);
@@ -112,15 +127,17 @@ pub const Matrix = struct {
     /// Asserts vectors of at least one entry more than the unknowns.
     pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, span: Span, y: []T) void {
         assert(x.len > matrix.n and scale.len == x.len and y.len == x.len);
-        assert(values.len == matrix.others.len);
-        for (span.from / lanes_wide..@divCeil(span.to, lanes_wide)) |slice| {
-            var sums: @Vector(lanes_wide, T) = @splat(0);
-            var place: usize = matrix.starts[slice];
-            while (place < matrix.starts[slice + 1]) : (place += lanes_wide) {
-                sums += @as(@Vector(lanes_wide, T), values[place..][0..lanes_wide].*) * gather(T, lanes_wide, x, matrix.others[place..][0..lanes_wide]);
-            }
-            const sum: [lanes_wide]T = sums;
-            for (matrix.rows[slice * lanes_wide ..][0..lanes_wide], sum) |row, value| y[row] = value * scale[row];
+        assert(values.len == matrix.slots.len);
+        switch (matrix.others) {
+            inline else => |others| for (span.from / lanes_wide..@divCeil(span.to, lanes_wide)) |slice| {
+                var sums: @Vector(lanes_wide, T) = @splat(0);
+                var place: usize = matrix.starts[slice];
+                while (place < matrix.starts[slice + 1]) : (place += lanes_wide) {
+                    sums += @as(@Vector(lanes_wide, T), values[place..][0..lanes_wide].*) * gather(T, lanes_wide, std.meta.Elem(@TypeOf(others)), x, others[place..][0..lanes_wide]);
+                }
+                const sum: [lanes_wide]T = sums;
+                for (matrix.rows[slice * lanes_wide ..][0..lanes_wide], sum) |row, value| y[row] = value * scale[row];
+            },
         }
     }
 };
@@ -130,7 +147,7 @@ pub const Matrix = struct {
 pub const Side = struct {
     slices: []const Slice,
     rows: []const u32,
-    others: []const u32,
+    others: Places,
     values: []const f32,
 
     /// The sweep of some rows of a triangle over `n` unknowns: `rows[k]`,
@@ -191,23 +208,23 @@ pub const Side = struct {
             places = slice.at + @as(usize, slice.rows) * slice.length;
         }
         const slices = try arena.alloc(Slice, slice_count);
-        const others = try arena.alloc(u32, places);
+        const others: Places = try .init(arena, places, n);
         const entries = try arena.alloc(f32, places);
         const taken = try arena.alloc(u32, m);
         for (taken, order) |*row, k| row.* = rows[k];
         cursor = .{ .order = order, .starts = starts, .ends = counts[0..levels] };
-        for (slices) |*slice| {
-            slice.* = cursor.next().?;
-            for (order[slice.first..][0..slice.rows], 0..) |i, l| {
+        for (slices) |*slice| slice.* = cursor.next().?;
+        switch (others) {
+            inline else => |into| for (slices) |slice| for (order[slice.first..][0..slice.rows], 0..) |i, l| {
                 var place: usize = slice.at + l;
                 for (0..slice.length) |k| {
                     const entry = starts[i] + k;
                     const there = entry < starts[i + 1];
-                    others[place] = if (there) indices[entry] else n;
+                    into[place] = @intCast(if (there) indices[entry] else n);
                     entries[place] = if (there) values[entry] else 0;
                     place += slice.rows;
                 }
-            }
+            },
         }
         return .{ .slices = slices, .rows = taken, .others = others, .values = entries };
     }
@@ -227,21 +244,27 @@ pub const Side = struct {
 
     fn run(side: *const Side, w: []f32, out: []f32) void {
         assert(w.len > side.rows.len);
+        switch (side.others) {
+            inline else => |others| side.runBy(std.meta.Elem(@TypeOf(others)), others, w, out),
+        }
+    }
+
+    fn runBy(side: *const Side, comptime I: type, others: []const I, w: []f32, out: []f32) void {
         for (side.slices) |slice| {
             if (slice.length == 0 and w.ptr == out.ptr) continue;
             const end = slice.at + @as(usize, slice.rows) * slice.length;
             var place: usize = slice.at;
             if (slice.rows == 1) {
                 var sum = w[side.rows[slice.first]];
-                while (place < end) : (place += 1) sum -= side.values[place] * w[side.others[place]];
+                while (place < end) : (place += 1) sum -= side.values[place] * w[others[place]];
                 out[side.rows[slice.first]] = sum;
                 continue;
             }
             inline for (sweep_widths) |width| if (width > 1 and slice.rows == width) {
                 const rows = side.rows[slice.first..][0..width];
-                var sums = gather(f32, width, w, rows);
+                var sums = gather(f32, width, u32, w, rows);
                 while (place < end) : (place += width) {
-                    sums -= @as(@Vector(width, f32), side.values[place..][0..width].*) * gather(f32, width, w, side.others[place..][0..width]);
+                    sums -= @as(@Vector(width, f32), side.values[place..][0..width].*) * gather(f32, width, I, w, others[place..][0..width]);
                 }
                 const sum: [width]f32 = sums;
                 for (rows, sum) |row, value| out[row] = value;
@@ -293,15 +316,17 @@ const Cut = struct {
 /// AMD's gathers are microcode (Zen 2: some 16 cycles for eight `f32`, the
 /// loads 6), and loads into memory with a wide load back wait for each other.
 /// Asserts nothing of `at`: every index of a slice is one the format wrote.
-pub inline fn gather(comptime T: type, comptime width: comptime_int, values: []const T, at: *const [width]u32) @Vector(width, T) {
-    const whole = if (gathers) 32 / @sizeOf(T) else 16 / @sizeOf(T);
+pub inline fn gather(comptime T: type, comptime width: comptime_int, comptime I: type, values: []const T, at: *const [width]I) @Vector(width, T) {
+    const whole = if (gathers) 32 / @sizeOf(T) else 8 / @sizeOf(I);
     if (width > whole) {
         const half = width / 2;
-        return std.simd.join(gather(T, half, values, at[0..half]), gather(T, half, values, at[half..]));
+        return std.simd.join(gather(T, half, I, values, at[0..half]), gather(T, half, I, values, at[half..]));
     }
-    if (gathers) return load(T, width, values.ptr, at.*);
+    if (gathers) return load(T, width, values.ptr, @as(@Vector(width, I), at.*));
+    // The indices in one load, taken apart in registers.
+    const indices: @Int(.unsigned, width * @bitSizeOf(I)) = @bitCast(at.*);
     var read: @Vector(width, T) = undefined;
-    inline for (0..width) |k| read[k] = values.ptr[at[k]];
+    inline for (0..width) |k| read[k] = values.ptr[@as(I, @truncate(indices >> (k * @bitSizeOf(I))))];
     return read;
 }
 
