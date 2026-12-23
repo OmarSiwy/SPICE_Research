@@ -13,6 +13,9 @@
 //!     - `pub fn initialize(card: [*]f64) callconv(.c) void`
 //!     - `pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`
+//!     - `pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status`
+//!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
+//!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
 //!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void`
@@ -39,9 +42,9 @@ pub fn Card(comptime V: type) type {
             modelOf(card).* = .{};
         }
 
-        /// Sets the parameter `name` (any case) to `value`: an integer
+        /// Sets the parameter `name` (any case) to `to`: an integer
         /// parameter takes only an integral value that fits it.
-        pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status {
+        pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             const model = modelOf(card);
             inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
                 const Field = @FieldType(V.Model, pair[1]);
@@ -49,9 +52,9 @@ pub fn Card(comptime V: type) type {
                     // An `i64` carries a 32-bit value (VerA docs/host/device.md); past 2^53 no f64 is exact.
                     const low: f64 = @floatFromInt(@max(std.math.minInt(Field), -(1 << 53)));
                     const high: f64 = @floatFromInt(@min(std.math.maxInt(Field), 1 << 53));
-                    if (!(value == @trunc(value) and value >= low and value <= high)) return .not_an_integer;
+                    if (!(to == @trunc(to) and to >= low and to <= high)) return .not_an_integer;
                 }
-                @field(model, pair[1]) = tables.fromWord(Field, value);
+                @field(model, pair[1]) = tables.fromWord(Field, to);
                 if (@hasDecl(V.Model, "setGiven")) model.setGiven(pair[1]);
                 return .ok;
             };
@@ -70,6 +73,34 @@ pub fn Card(comptime V: type) type {
             return .ok;
         }
 
+        /// Reads the parameter `name` (any case) of a finished card.
+        pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status {
+            const model = modelOf(@constCast(card));
+            inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
+                if (@FieldType(V.Model, pair[1]) != f64) return .not_real;
+                into.* = @field(model, pair[1]);
+                return .ok;
+            };
+            return .unknown_parameter;
+        }
+
+        /// Whether two finished cards hold the same bits in every field but
+        /// VerA's record of the parameters given.
+        pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool {
+            @setEvalBranchQuota(100_000);
+            inline for (@typeInfo(V.Model).@"struct".field_names) |field| {
+                if (comptime std.mem.eql(u8, field, "given__")) continue;
+                const pair = .{ &@field(modelOf(@constCast(a)), field), &@field(modelOf(@constCast(b)), field) };
+                if (!std.mem.eql(u8, std.mem.asBytes(pair[0]), std.mem.asBytes(pair[1]))) return false;
+            }
+            return true;
+        }
+
+        /// Writes the simulator's `gmin`, which `finish` derives from.
+        pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void {
+            if (@hasField(V.Model, "gmin__")) modelOf(card).gmin__ = siemens;
+        }
+
         /// The prepared card of `given`, one of a shape's cards
         /// (`build/shapes.zig`: `parameters`, then `geometry`), and what the
         /// first refusal says.
@@ -83,9 +114,9 @@ pub fn Card(comptime V: type) type {
         }
 
         /// Sets instance field `name` (any case) of the layout's fields.
-        pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status {
+        pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             inline for (T.instance_fields, 0..) |field, k| if (std.ascii.eqlIgnoreCase(name[0..name_len], field)) {
-                fields[k] = value;
+                fields[k] = to;
                 return .ok;
             };
             return .unknown_parameter;
@@ -126,14 +157,14 @@ pub fn Card(comptime V: type) type {
 // ---- private ----
 
 /// Each parameter of VerA's `Model`, paired with its field: every field
-/// but the host's (`...__`) and the set-up cache, by its own name or, for a
+/// but the host's (`...__`), what the set-up derives (`...__retained`) and its cache, by its own name or, for a
 /// Zig keyword or primitive VerA marks with a trailing `Z` (its
 /// `ir/names.zig`, `sanitize`), by the name without it.
 fn parameterFields(comptime V: type) []const [2][]const u8 {
     @setEvalBranchQuota(1_000_000);
     var list: []const [2][]const u8 = &.{};
     for (@typeInfo(V.Model).@"struct".field_names) |field| {
-        if (std.mem.endsWith(u8, field, "__") or std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok")) continue;
+        if (std.mem.endsWith(u8, field, "__") or std.mem.endsWith(u8, field, "__retained") or std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok")) continue;
         const stem = field[0 .. field.len - 1];
         const keyword = field[field.len - 1] == 'Z' and (std.zig.Token.keywords.has(stem) or std.zig.primitives.isPrimitive(stem));
         list = list ++ .{.{ if (keyword) field[0 .. field.len - 1] else field, field }};

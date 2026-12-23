@@ -17,7 +17,8 @@
 //!     - `pub fn deinit(linearized: *Self, gpa: Allocator) void`
 //!     - `pub fn set(linearized: *Self, lane: usize, unknowns: []const f64) void`
 //!     - `pub fn evaluate(linearized: *Self, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
-//!     - `pub fn conductance(linearized: Self) []const f64`, `pub fn capacitance(linearized: Self) []const f64`
+//!     - `pub fn reevaluate(linearized: *Self, circuit: *const Circuit, layout: assembly.Layout, system: *const T.System, batch: u32, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//!     - `pub fn conductance(linearized: Self) []const f64`, `pub fn capacitance(linearized: Self) []const f64`, `pub fn residual(linearized: Self) []const f64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -114,6 +115,35 @@ pub fn Linearized(comptime T: type) type {
             const reduced = probe.begin(site.io);
             T.capacitance(system, linearized.stage, &linearized.planes, pool, width);
             probe.end(reduced, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, system.capacitance.pattern.slotCount()) * lanes);
+        }
+
+        /// The residual and `G` at every lane's point again, where of
+        /// `circuit` only devices `first .. end` of batch `batch` differ from
+        /// the last evaluation: those alone are evaluated, but for a
+        /// step-size batch, whose share is stamped with the linear elements.
+        /// `C` stands as it was. Allocates nothing.
+        /// Asserts that `evaluate` has run and that the devices exist.
+        pub fn reevaluate(
+            linearized: *Self,
+            circuit: *const Circuit,
+            layout: assembly.Layout,
+            system: *const T.System,
+            batch: u32,
+            first: u32,
+            end: u32,
+            pool: *exec.Pool,
+            width: exec.Width,
+            site: assembly.Site,
+        ) void {
+            if (circuit.batches[batch].plane == .step_size) return linearized.evaluate(circuit, layout, system, pool, width, site);
+            const unknowns = linearized.x[0 .. @as(usize, system.unknown_count) * linearized.lane_count];
+            assembly.linearizeInstances(circuit, layout, &linearized.stage, linearized.x, batch, first, end, pool, width, site);
+            T.assemble(system, linearized.stage, &linearized.planes, unknowns, pool, width, site);
+        }
+
+        /// The residual `f(x)` at each lane's point, every source at zero volts; valid after `evaluate`.
+        pub fn residual(linearized: Self) []const f64 {
+            return linearized.planes.residual;
         }
 
         /// `G` at each lane's point, `G[laneIndex(slot, lane, lane_count)]` on the

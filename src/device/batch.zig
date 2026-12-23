@@ -16,6 +16,9 @@
 //! - `pub fn prepare(gpa: Allocator, kind: Kind, parameters: []const Parameter, geometry: []const Parameter) (CardError || Allocator.Error)![]f64`
 //! - `pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64`: a card `kind` evaluates.
 //! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
+//! - `pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64`: a parameter of its card.
+//! - `pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void`: its card with one moved.
+//! - `pub fn sameCard(batch: Batch, words: []const f64) bool`: whether that card holds the batch's values.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
@@ -139,6 +142,29 @@ pub fn example(gpa: Allocator, kind: Kind) (CardError || Allocator.Error)![]f64 
 /// Asserts that `kind` is a model and `words` one of its cards.
 pub fn withoutKernel(kind: Kind, words: []f64) void {
     vera_map.withoutKernel(models.productionOf(kind).?, words);
+}
+
+/// The value of parameter `name` (any case) on the card of `batch`, a
+/// production model's. Errors: `UnknownParameter`, `NotReal` for an integer.
+/// Asserts a batch of a production model.
+pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64 {
+    return vera_map.value(models.productionOf(kindOf(batch)).?, batch.card, name);
+}
+
+/// Makes `words`, a copy of `batch`'s card, that card with `name` at `value`:
+/// one the batch can be evaluated on in its place. Errors, after which the
+/// words are not to be used: those of `prepare`; `ShapeParameter` where the
+/// device would have other unknowns or another kernel; `Overridden` where the
+/// card's own set-up writes over it.
+/// Asserts a batch of a production model and words of its card's size.
+pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void {
+    return vera_map.change(models.productionOf(kindOf(batch)).?, words, name, value);
+}
+
+/// Whether `words`, a card of `changeCard`, holds the values `batch`'s does.
+/// Asserts a batch of a production model.
+pub fn sameCard(batch: Batch, words: []const f64) bool {
+    return vera_map.same(models.productionOf(kindOf(batch)).?, batch.card, words);
 }
 
 /// Opens a batch of production model `kind` with the prepared `model_card` (from
