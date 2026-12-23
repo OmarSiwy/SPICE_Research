@@ -4088,3 +4088,13 @@ holds whatever it costs; a pin of sparse LU never holds. A session with a
 transient that may be held does not keep its matrix whole for N2.
 *Alternative:* this host's prices from its machine file: better choices near
 the border, and answers that differ between hosts by the solver's class.
+
+**TW11. A window's lane asks for as much memory wherever that memory lies.**
+Its planes start on cache lines inside an arena whose nodes started
+where the allocator put them, so the padding before a plane, and at some sizes
+the number of nodes, followed the address: 46 or 49 requests for one run of
+three lanes, by the place in the line. A run given `run.Memory` (KM1) could
+then make a new request in its second run, and the test that fails each request in turn
+saw two counts. The nodes start on a line now. `tests/window.zig` counts the
+requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
+known size a lane, which would save the requests as well.
