@@ -95,7 +95,8 @@ test "whatever the trial of workers chooses, a transient's bytes, steps and iter
         const held = pins.linear == .held_factor;
         for (one, all, std.enums.values(exec.trial.Region)) |some_one, some_all, region| {
             try testing.expect(some_all);
-            try testing.expectEqual(region != .solve or held, some_one);
+            // The factor follows the solve, which is tried where its work is shared out.
+            try testing.expectEqual((region != .solve and region != .factor) or held, some_one);
         }
     }
 }

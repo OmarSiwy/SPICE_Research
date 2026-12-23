@@ -438,7 +438,7 @@ fn Batch(comptime T: type) type {
             // The attempt, its weights, and its first iterate limited against the point it leaves.
             self.trial.step();
             const controlled = probe.begin(site.io);
-            var pool = self.trial.begin(.step_control);
+            const pool = self.trial.begin(.step_control);
             self.clock.attempt(weights);
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, pool);
@@ -465,8 +465,7 @@ fn Batch(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
-            pool = self.trial.begin(.step_control);
-            self.measure(context, pool);
+            self.measure(context, self.trial.begin(.step_control));
             self.trial.end(.step_control, 0);
             self.locate(context);
             const settled = probe.begin(site.io);
@@ -476,8 +475,7 @@ fn Batch(comptime T: type) type {
             }
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
             if (context.integrator == .step_machine) self.audited(context);
-            pool = self.trial.begin(.step_control);
-            self.commit(context, pool);
+            self.commit(context, self.trial.begin(.step_control));
             self.trial.end(.step_control, 0);
         }
 
@@ -512,7 +510,8 @@ fn Batch(comptime T: type) type {
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, self.trial.pool(.solve), context.width) else 0;
+                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, self.trial.begin(.factor), context.width) else 0;
+                self.trial.end(.factor, 0);
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 

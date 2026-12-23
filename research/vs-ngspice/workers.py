@@ -38,7 +38,7 @@ def trial_of(work):
         return "none"
     fields = dict(f.split("=", 1) for f in line.split()[1:])
     regions = []
-    for name in ("evaluation", "assembly", "solve", "step_control"):
+    for name in ("evaluation", "assembly", "factor", "solve", "step_control"):
         one, every, chosen = fields[name].split("/")
         regions.append(f"{name} {float(one) / 1e3:.1f}/{float(every) / 1e3:.1f} {chosen}")
     return f"{fields['trials']} by step {fields['step']}, mixture {fields['mixture']}: " + ", ".join(regions)

@@ -2397,8 +2397,9 @@ solver keeps the pool untried, as does the start before the first step.
 6. After that no clock is read. A new trial starts when a region that got one
    worker has over twice the counted work a sample (devices evaluated, entries
    swept) that it was tried at. Less work needs none: the steps that could be
-   wrong are then the short ones. The work is looked at 16 steps after the
-   first choice, then after 32, 64 and so on, whatever the trials chose.
+   wrong are then the short ones. The work is looked at every 16 steps, over
+   those 16; a new trial comes no sooner than 16 steps after the first choice,
+   32 after the second, 64 after the third and so on, whatever they chose.
 *What it says.* The plan's `threads` line reads "no measured row; tried in
 the run"; the report has, for each transient, how many trials there were and
 the last one's step, both times of each region and the choice. `threads=` pins every region, and a measured row decides as before.

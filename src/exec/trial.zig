@@ -27,8 +27,9 @@ const Pool = @import("pool.zig").Pool;
 
 /// What gets its workers for itself: the devices' evaluation; the assembly,
 /// with the update and the test of the iterate; the linear solve; and the
-/// control of the step, with its history.
-pub const Region = enum(u8) { evaluation, assembly, solve, step_control };
+/// control of the step, with its history. The matrix's factor has the
+/// solve's workers: it is timed for the sake of the whole step, not tried.
+pub const Region = enum(u8) { evaluation, assembly, factor, solve, step_control };
 pub const region_count = std.enums.values(Region).len;
 /// A way for every region: true wakes the whole team, false one worker.
 pub const Regions = [region_count]bool;
@@ -67,19 +68,21 @@ pub const Trial = struct {
     into: u32 = 0,
     rounds: u32 = 0,
     way: Way = .team,
+    /// The way of a round's first step.
+    lead: Way = .team,
     /// The first step after the solve's workers changed: its solve is not timed.
     changed: bool = false,
     began: std.Io.Timestamp = undefined,
     open: [region_count]Open = @splat(.{}),
     samples: [way_count][region_count]Samples = @splat(@splat(.{})),
     /// The work of the trial, and of the steps watched since.
-    tried: [region_count]Counted = @splat(.{}),
+    tried: [way_count][region_count]Counted = @splat(@splat(.{})),
     watched: [region_count]Counted = @splat(.{}),
     /// What the regions chose for themselves, and the uniform way it is up against.
     mixture: Regions = @splat(true),
     uniform: Way = .team,
     /// Steps from the last choice to the earliest next trial.
-    pause: u32 = steps_between,
+    pause: u32 = steps_watched,
 
     /// What the regions of the step are like.
     pub const Options = struct {
@@ -122,7 +125,7 @@ pub const Trial = struct {
     /// One iteration is done: a sample of every region but step control.
     pub fn iteration(trial: *Trial) void {
         if (!trial.trying) return;
-        for ([_]Region{ .evaluation, .assembly, .solve }) |region| trial.sample(region);
+        for ([_]Region{ .evaluation, .assembly, .factor, .solve }) |region| trial.sample(region);
     }
 
     /// A step begins, so the one before is done: its sample of step control,
@@ -133,9 +136,9 @@ pub const Trial = struct {
         trial.steps += 1;
         trial.into += 1;
         switch (trial.phase) {
-            .untimed => if (trial.into > steps_untimed) trial.enter(.rounds),
-            .rounds => if (trial.into > steps_a_round) trial.judged(),
-            .final => if (trial.into > steps_a_round) trial.compared(),
+            .untimed => if (trial.into > steps_untimed) trial.start(),
+            .rounds => if (trial.into > trial.length()) trial.judged(),
+            .final => if (trial.into > steps_of_mixture) trial.compared(),
             .settled => if (trial.into % steps_watched == 0) trial.look(),
         }
         if (trial.timing()) trial.turn();
@@ -149,34 +152,63 @@ pub const Trial = struct {
 
     /// Whether `region` is tried at all.
     fn tries(trial: *const Trial, region: Region) bool {
-        return region != .solve or trial.options.solve;
+        return switch (region) {
+            .evaluation, .assembly, .step_control => true,
+            .solve => trial.options.solve,
+            .factor => false,
+        };
+    }
+
+    /// The steps of a round: one each way, and one more where a change of the solve's workers costs a step.
+    fn length(trial: *const Trial) u32 {
+        return if (trial.options.solve) 3 else 2;
+    }
+
+    /// How the regions run under `way`.
+    fn regionsOf(trial: *const Trial, way: Way) Regions {
+        var regions: Regions = undefined;
+        for (&regions, trial.mixture, std.enums.values(Region)) |*team, mixed, region| team.* = !trial.tries(region) or switch (way) {
+            .alone => false,
+            .team => true,
+            .mixture => mixed,
+        };
+        regions[@backingInt(Region.factor)] = regions[@backingInt(Region.solve)];
+        return regions;
     }
 
     /// Starts `phase` with the step that begins now as its first.
     fn enter(trial: *Trial, phase: Phase) void {
         trial.phase = phase;
         trial.into = 1;
-        trial.rounds = if (phase == .rounds) 1 else 0;
         trial.samples = @splat(@splat(.{}));
         trial.open = @splat(.{});
-        if (phase == .rounds) trial.tried = @splat(.{});
         if (phase == .settled) trial.watched = @splat(.{});
+    }
+
+    /// Starts a trial, from the uniform way that is nearest to how the regions run now.
+    fn start(trial: *Trial) void {
+        trial.lead = if (std.mem.allEqual(bool, &trial.now, true)) .team else .alone;
+        trial.rounds = 1;
+        trial.tried = @splat(@splat(.{}));
+        trial.enter(.rounds);
     }
 
     /// Sets the way of the step that begins, the `into`th of its round.
     fn turn(trial: *Trial) void {
-        const first: Way, const second: Way = if (trial.phase == .rounds) .{ .alone, .team } else .{ .mixture, trial.uniform };
-        const at = trial.into - 1;
-        // Where a change of workers costs a step, one change a round.
-        const second_now = if (trial.options.solve) at >= 2 else at == 1 or at == 2;
-        trial.way = if (second_now) second else first;
-        const before = trial.now;
-        for (&trial.now, trial.mixture, std.enums.values(Region)) |*team, mixed, region| team.* = !trial.tries(region) or switch (trial.way) {
-            .alone => false,
-            .team => true,
-            .mixture => mixed,
-        };
-        trial.changed = before[@backingInt(Region.solve)] != trial.now[@backingInt(Region.solve)];
+        const first = trial.into == 1;
+        trial.way = if (trial.phase == .rounds)
+            (if (first) trial.lead else other(trial.lead))
+        else if (trial.options.solve)
+            (if (trial.into <= 2) .mixture else trial.uniform)
+        else
+            (if (first or trial.into == steps_of_mixture) .mixture else trial.uniform);
+        const before = trial.now[@backingInt(Region.solve)];
+        trial.now = trial.regionsOf(trial.way);
+        trial.changed = before != trial.now[@backingInt(Region.solve)];
+    }
+
+    fn other(way: Way) Way {
+        return if (way == .team) .alone else .team;
     }
 
     /// Closes a sample of `region`: its time under the way of this step, its work in the phase's count.
@@ -184,7 +216,7 @@ pub const Trial = struct {
         const at = @backingInt(region);
         const open = trial.open[at];
         trial.open[at] = .{};
-        const counted = if (trial.timing()) &trial.tried[at] else &trial.watched[at];
+        const counted = if (trial.timing()) &trial.tried[@backingInt(trial.way)][at] else &trial.watched[at];
         counted.work += open.work;
         counted.samples += 1;
         if (!trial.timing() or (region == .solve and (trial.changed or open.work == 0))) return;
@@ -192,80 +224,97 @@ pub const Trial = struct {
         trial.samples[@backingInt(trial.way)][at].add(if (region == .solve) nanoseconds * 1000 / @as(f32, @floatFromInt(open.work)) else nanoseconds);
     }
 
-    /// What `region` takes of a mean step under `way`, in nanoseconds.
-    fn share(trial: *const Trial, way: Way, region: Region) f64 {
-        if (!trial.tries(region)) return 0;
-        const at = @backingInt(region);
-        const units = if (region == .solve) @as(f64, @floatFromInt(trial.tried[at].work)) / 1000 else @as(f64, @floatFromInt(trial.tried[at].samples));
-        return trial.samples[@backingInt(way)][at].middle() * units / @as(f64, @floatFromInt(@max(trial.tried[@backingInt(Region.step_control)].samples, 1)));
+    /// The work of `region` in the whole trial.
+    fn triedAt(trial: *const Trial, region: Region) Counted {
+        var sum: Counted = .{};
+        for (trial.tried) |way| {
+            sum.work += way[@backingInt(region)].work;
+            sum.samples += way[@backingInt(region)].samples;
+        }
+        return sum;
     }
 
-    /// The mean step under `way`, of the regions that are tried.
+    /// What `region` takes of a mean step of the trial under `way`, in nanoseconds; zero without a sample.
+    fn share(trial: *const Trial, way: Way, region: Region) f64 {
+        const work = trial.triedAt(region);
+        const units: f64 = if (region == .solve) @as(f64, @floatFromInt(work.work)) / 1000 else @floatFromInt(work.samples);
+        return trial.samples[@backingInt(way)][@backingInt(region)].middle() * units / @as(f64, @floatFromInt(@max(trial.triedAt(.step_control).samples, 1)));
+    }
+
+    /// The mean step under `way`.
     fn whole(trial: *const Trial, way: Way) f64 {
         var sum: f64 = 0;
         for (std.enums.values(Region)) |region| sum += trial.share(way, region);
         return sum;
     }
 
-    /// After a round: another where a region that matters is not clear, or each region's choice.
-    fn judged(trial: *Trial) void {
-        const alone, const team = .{ trial.whole(.alone), trial.whole(.team) };
+    /// Whether the rounds so far leave no doubt (KR6 point 4).
+    fn isClear(trial: *const Trial, alone: f64, team: f64) bool {
+        const at = @backingInt(Region.evaluation);
+        const one_work, const all_work = .{ trial.tried[@backingInt(Way.alone)][at].mean(), trial.tried[@backingInt(Way.team)][at].mean() };
+        if (one_work > alike * all_work or all_work > alike * one_work) return false;
+        var each = true;
+        var one_way = true;
         for (std.enums.values(Region)) |region| {
             const one, const all = .{ trial.share(.alone, region), trial.share(.team, region) };
-            if (trial.rounds == 2 or one < weighty * alone or one > clear * all or all > clear * one) continue;
+            if (!trial.tries(region) or one == 0 or all == 0 or one < weighty * alone) continue;
+            each = each and (one > clear * all or all > clear * one);
+            one_way = one_way and (all < one) == (team < alone);
+        }
+        return each or (one_way and (alone > clear * team or team > clear * alone));
+    }
+
+    /// After a round: another while the choice is in doubt, or each region's choice.
+    fn judged(trial: *Trial) void {
+        const alone, const team = .{ trial.whole(.alone), trial.whole(.team) };
+        if (trial.rounds < rounds_most and !trial.isClear(alone, team)) {
             trial.rounds += 1;
+            trial.lead = other(trial.lead);
             trial.into = 1;
             return;
         }
-        var same = true;
-        var last: ?bool = null;
         for (&trial.mixture, std.enums.values(Region)) |*mixed, region| {
             const one, const all = .{ trial.share(.alone, region), trial.share(.team, region) };
             // Without a time there is no reason to leave the team asleep.
             mixed.* = one == 0 or all < better * one;
-            if (!trial.tries(region)) continue;
-            same = same and (last orelse mixed.*) == mixed.*;
-            last = mixed.*;
         }
         for (&trial.record.alone, &trial.record.team, 0..) |*one, *all, at| {
             one.* = trial.samples[@backingInt(Way.alone)][at].middle();
             all.* = trial.samples[@backingInt(Way.team)][at].middle();
         }
         trial.uniform = if (team < better * alone) .team else .alone;
-        if (same) return trial.settle(trial.mixture, null);
+        const mixture = trial.regionsOf(.mixture);
+        for ([_]Way{ .alone, .team }) |way| {
+            if (std.mem.eql(bool, &mixture, &trial.regionsOf(way))) return trial.settle(trial.uniform, null);
+        }
         trial.enter(.final);
     }
 
     /// After the round of the mixture against the better uniform way.
     fn compared(trial: *Trial) void {
         const kept = trial.whole(.mixture) < better * trial.whole(trial.uniform);
-        var chosen = trial.mixture;
-        if (!kept) for (&chosen, std.enums.values(Region)) |*team, region| {
-            team.* = !trial.tries(region) or trial.uniform == .team;
-        };
-        trial.settle(chosen, kept);
+        trial.settle(if (kept) .mixture else trial.uniform, kept);
     }
 
-    /// Ends the trial with `chosen`, which waits twice as long for the next if the last chose the same.
-    fn settle(trial: *Trial, chosen: Regions, mixture_kept: ?bool) void {
-        const again = trial.record.trials > 0 and std.mem.eql(bool, &trial.record.chosen, &chosen);
-        trial.pause = if (again) trial.pause *| 2 else steps_between;
+    /// Ends the trial with `way`; the next one waits twice as long as this one did.
+    fn settle(trial: *Trial, way: Way, mixture_kept: ?bool) void {
+        if (trial.record.trials > 0) trial.pause *|= 2;
         trial.record.trials += 1;
         trial.record.step = trial.steps;
-        trial.record.chosen = chosen;
         trial.record.mixture_kept = mixture_kept;
-        trial.now = chosen;
+        trial.now = trial.regionsOf(way);
+        trial.record.chosen = trial.now;
         trial.enter(.settled);
     }
 
-    /// After every `steps_watched` steps of a settled choice: a new trial where the work has moved.
+    /// After every `steps_watched` steps of a settled choice: a new trial
+    /// where a region left to one worker has much more to do than when it was tried.
     fn look(trial: *Trial) void {
         defer trial.watched = @splat(.{});
         if (trial.into < trial.pause) return;
         for ([_]Region{ .evaluation, .solve }) |region| {
-            if (!trial.tries(region)) continue;
-            const before, const after = .{ trial.tried[@backingInt(region)].mean(), trial.watched[@backingInt(region)].mean() };
-            if (after > moved * before or before > moved * after) return trial.enter(.rounds);
+            if (trial.now[@backingInt(region)]) continue;
+            if (trial.watched[@backingInt(region)].mean() > risen * trial.triedAt(region).mean()) return trial.start();
         }
     }
 };
@@ -274,20 +323,22 @@ pub const Trial = struct {
 const Way = enum { alone, team, mixture };
 const way_count = std.enums.values(Way).len;
 
-/// Steps before the first trial, and steps in a round.
+/// Steps before the first trial, the most rounds of one, and the steps of
+/// the round that judges a mixture.
 const steps_untimed = 2;
-const steps_a_round = 4;
+const rounds_most = 4;
+const steps_of_mixture = 4;
 /// A choice needs its time under this share of the other's.
 const better = 0.97;
-/// Two times within this factor of each other ask for a second round, where
-/// the region is this share of its step.
+/// Two times this factor apart are clear, for a region of this share of its
+/// step or more; two ways whose work was further apart than `alike` are not.
 const clear = 1.2;
 const weighty = 0.05;
-/// How many steps a region's work is watched over, how far it may move from
-/// what it was tried at, and the fewest steps between two trials.
+const alike = 1.25;
+/// How many steps a region's work is watched over, also the fewest from the
+/// first choice to the next trial, and how far it must rise for one.
 const steps_watched = 16;
-const moved = 2.0;
-const steps_between = 64;
+const risen = 2.0;
 
 /// The times of one region under one way.
 const Samples = struct {
@@ -300,12 +351,13 @@ const Samples = struct {
         samples.count += 1;
     }
 
-    /// The mean of the middle half, zero of none.
+    /// The mean of the middle half, the lower of two, zero of none.
     fn middle(samples: Samples) f32 {
         if (samples.count == 0) return 0;
         var sorted = samples.values;
         std.mem.sortUnstable(f32, sorted[0..samples.count], {}, std.sort.asc(f32));
-        const cut = samples.count / 4;
+        if (samples.count == 2) return sorted[0];
+        const cut = if (samples.count < 4) samples.count / 2 else samples.count / 4;
         var sum: f32 = 0;
         for (sorted[cut .. samples.count - cut]) |value| sum += value;
         return sum / @as(f32, @floatFromInt(samples.count - 2 * cut));
@@ -343,18 +395,22 @@ const Told = struct {
 const Cost = [2]i96;
 
 /// Runs `count` steps of three iterations each, whose regions take `costs`
-/// (a thousandth of it per unit of the solve), `together` more where the
-/// ways of assembly and solve differ.
-fn play(trial: *Trial, told: *Told, count: u32, costs: [region_count]Cost, work: u64, together: i96) void {
+/// (the solve's of a thousand units), the factor `apart` more where the
+/// matrix comes from other workers than its own. Each evaluation is of `work` devices.
+fn play(trial: *Trial, told: *Told, count: u32, costs: [region_count]Cost, work: u64, apart: i96) void {
     for (0..count) |_| {
         trial.step();
         for (0..3) |_| {
-            for ([_]Region{ .evaluation, .assembly, .solve }) |region| {
+            for ([_]Region{ .evaluation, .assembly, .factor, .solve }) |region| {
                 const at = @backingInt(region);
                 const workers = trial.begin(region).workerCount();
                 told.nanoseconds += costs[at][if (workers > 1) 1 else 0];
-                if (region == .solve and trial.now[@backingInt(Region.assembly)] != trial.now[at]) told.nanoseconds += together;
-                trial.end(region, if (region == .solve) 1000 else work);
+                if (region == .factor and trial.now[@backingInt(Region.assembly)] != trial.now[at]) told.nanoseconds += apart;
+                trial.end(region, switch (region) {
+                    .evaluation => work,
+                    .solve => 1000,
+                    else => 0,
+                });
             }
             trial.iteration();
         }
@@ -367,35 +423,43 @@ fn play(trial: *Trial, told: *Told, count: u32, costs: [region_count]Cost, work:
 const testing = std.testing;
 
 test "each region keeps the way that took it less, and then no clock is read" {
-    // Oracle: KR6's numbers applied by hand to costs that are given: clear ones end after
-    // 2 untimed steps and one round of 4, close ones after a second round; a mixture gets a round more.
+    // Oracle: KR6's numbers applied by hand to costs that are given. Two steps untimed, then
+    // rounds of three (two without a solve to try): one where the costs are clear, four where
+    // they are close; a mixture gets four steps more. The choice falls as the next step begins.
     var told: Told = .{};
     var vtable = testing.io.vtable.*;
     vtable.now = Told.now;
     const io: std.Io = .{ .userdata = &told, .vtable = &vtable };
     var team: Pool = try .init(testing.allocator, testing.io, 2);
     defer team.deinit(testing.allocator);
-    const Case = struct { costs: [region_count]Cost, solve: bool = true, together: i96 = 0, chosen: Regions, kept: ?bool, step: u32 };
+    const factor: Cost = .{ 100, 100 };
+    const Case = struct { costs: [region_count]Cost, solve: bool = true, apart: i96 = 0, chosen: Regions, kept: ?bool, step: u32 };
     const cases = [_]Case{
-        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 300 }, .{ 800, 500 }, .{ 200, 100 } }, .chosen = @splat(true), .kept = null, .step = 7 },
-        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = @splat(false), .kept = null, .step = 7 },
-        // Within a fifth, so two rounds; within 3%, so one worker.
-        .{ .costs = .{ .{ 1000, 990 }, .{ 500, 495 }, .{ 800, 790 }, .{ 200, 199 } }, .chosen = @splat(false), .kept = null, .step = 11 },
-        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = .{ true, false, false, false }, .kept = true, .step = 11 },
-        // What the mixture leaves in the other core's cache costs more than it saves.
-        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 300 }, .{ 800, 1200 }, .{ 200, 100 } }, .together = 900, .chosen = @splat(true), .kept = false, .step = 11 },
+        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 300 }, factor, .{ 800, 500 }, .{ 200, 100 } }, .chosen = @splat(true), .kept = null, .step = 6 },
+        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, factor, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = @splat(false), .kept = null, .step = 6 },
+        // One region is close, but all point one way and the whole step is clear.
+        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 450 }, factor, .{ 800, 500 }, .{ 200, 100 } }, .chosen = @splat(true), .kept = null, .step = 6 },
+        // Within a fifth, so four rounds; within 3%, so one worker.
+        .{ .costs = .{ .{ 1000, 990 }, .{ 500, 495 }, factor, .{ 800, 790 }, .{ 200, 199 } }, .chosen = @splat(false), .kept = null, .step = 15 },
+        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 900 }, factor, .{ 800, 1200 }, .{ 200, 400 } }, .chosen = .{ true, false, false, false, false }, .kept = true, .step = 10 },
+        // The factor reads the matrix from the other core: the mixture costs more there than it saves.
+        .{ .costs = .{ .{ 1000, 600 }, .{ 500, 300 }, factor, .{ 800, 1200 }, .{ 200, 100 } }, .apart = 900, .chosen = @splat(true), .kept = false, .step = 10 },
+        // Every region gains on the team and the step does not: its factor pays for them.
+        .{ .costs = .{ .{ 1000, 800 }, .{ 500, 400 }, .{ 100, 900 }, .{ 800, 640 }, .{ 200, 160 } }, .chosen = @splat(false), .kept = null, .step = 6 },
         // A solve that nobody shares out is not tried, however it seems.
-        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, .{ 800, 100 }, .{ 200, 400 } }, .solve = false, .chosen = .{ false, false, true, false }, .kept = null, .step = 7 },
+        .{ .costs = .{ .{ 1000, 1500 }, .{ 500, 900 }, factor, .{ 800, 100 }, .{ 200, 400 } }, .solve = false, .chosen = .{ false, false, true, true, false }, .kept = null, .step = 5 },
     };
     for (cases) |case| {
         var trial: Trial = .init(io, team, true, .{ .solve = case.solve });
-        play(&trial, &told, case.step, case.costs, 0, case.together);
+        play(&trial, &told, case.step - 1, case.costs, 0, case.apart);
+        try testing.expectEqual(0, trial.record.trials);
+        play(&trial, &told, 1, case.costs, 0, case.apart);
         try testing.expectEqual(1, trial.record.trials);
         try testing.expectEqual(case.step, trial.record.step);
         try testing.expectEqual(case.chosen, trial.record.chosen);
         try testing.expectEqual(case.kept, trial.record.mixture_kept);
         const looks = told.looks;
-        play(&trial, &told, 200, case.costs, 0, case.together);
+        play(&trial, &told, 200, case.costs, 0, case.apart);
         try testing.expectEqual(looks, told.looks);
         try testing.expectEqual(case.chosen, trial.now);
         try testing.expectEqual(1, trial.record.trials);
@@ -419,9 +483,9 @@ test "one worker, and a run that does not try, never read a clock" {
     }
 }
 
-test "a new trial waits for the work to move, and twice as long when the last chose as before" {
-    // Oracle: KR6 point 5 by hand: the first choice stands from step 7; work three times as
-    // much is tried at the first look 64 steps or more after it, then 128 after that choice.
+test "more work brings a new trial to a region on one worker, each no sooner than twice the wait before" {
+    // Oracle: KR6 point 6 by hand. Trials of two steps; the first choice falls at step 5, so the
+    // 16th step of it, 20, may start the next, chosen at 22; 32 steps of that end at 53, chosen at 55.
     var told: Told = .{};
     var vtable = testing.io.vtable.*;
     vtable.now = Told.now;
@@ -429,16 +493,24 @@ test "a new trial waits for the work to move, and twice as long when the last ch
     var team: Pool = try .init(testing.allocator, testing.io, 2);
     defer team.deinit(testing.allocator);
     var trial: Trial = .init(io, team, true, .{});
-    const costs: [region_count]Cost = .{ .{ 1000, 600 }, .{ 500, 300 }, .{ 800, 500 }, .{ 200, 100 } };
-    play(&trial, &told, 7, costs, 100, 0);
-    play(&trial, &told, 60, costs, 300, 0);
-    try testing.expectEqual(1, trial.record.trials);
-    play(&trial, &told, 10, costs, 300, 0);
-    try testing.expectEqual(2, trial.record.trials);
-    const second = trial.record.step;
-    play(&trial, &told, 120, costs, 100, 0);
-    try testing.expectEqual(second, trial.record.step);
-    play(&trial, &told, 20, costs, 100, 0);
-    try testing.expectEqual(3, trial.record.trials);
+    const dear: [region_count]Cost = .{ .{ 1000, 1500 }, .{ 500, 900 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 400 } };
+    const cheap: [region_count]Cost = .{ .{ 9000, 5000 }, .{ 500, 300 }, .{ 100, 100 }, .{ 800, 800 }, .{ 200, 100 } };
+    const Stretch = struct { steps: u32, costs: *const [region_count]Cost, work: u64, trials: u32, step: u32 };
+    for ([_]Stretch{
+        .{ .steps = 5, .costs = &dear, .work = 100, .trials = 1, .step = 5 },
+        .{ .steps = 16, .costs = &dear, .work = 300, .trials = 1, .step = 5 },
+        .{ .steps = 1, .costs = &dear, .work = 300, .trials = 2, .step = 22 },
+        .{ .steps = 32, .costs = &dear, .work = 900, .trials = 2, .step = 22 },
+        .{ .steps = 1, .costs = &dear, .work = 900, .trials = 3, .step = 55 },
+        // Less work asks for nothing.
+        .{ .steps = 200, .costs = &dear, .work = 10, .trials = 3, .step = 55 },
+        // The next look, at a multiple of 16 steps from 55, finds more work and the team; then none is needed.
+        .{ .steps = 20, .costs = &cheap, .work = 9000, .trials = 4, .step = 264 },
+        .{ .steps = 300, .costs = &cheap, .work = 90000, .trials = 4, .step = 264 },
+    }) |stretch| {
+        play(&trial, &told, stretch.steps, stretch.costs.*, stretch.work, 0);
+        try testing.expectEqual(stretch.trials, trial.record.trials);
+        try testing.expectEqual(stretch.step, trial.record.step);
+    }
     try testing.expectEqual(@as(Regions, @splat(true)), trial.record.chosen);
 }

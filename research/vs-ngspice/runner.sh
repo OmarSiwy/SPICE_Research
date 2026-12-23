@@ -65,7 +65,7 @@ fastest)
   python3 -I "$here/fastest.py" table logs=logs/fastest ;;
 instructions)
   commit=$1; shift
-  sudo apt-get install -y -q valgrind > /dev/null
+  sudo apt-get update -q > /dev/null; sudo apt-get install -y -q valgrind > /dev/null
   git -C "$root" cat-file -e "$commit" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$commit"
   mkdir /tmp/before; git -C "$root" archive "$commit" | tar -x -C /tmp/before
   # valgrind knows no AVX-512, and one target makes the counts the same on every runner.
