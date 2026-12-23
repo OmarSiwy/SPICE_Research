@@ -26,7 +26,7 @@ Units: (m) measured, (c) counted, (p) priced, (g) guessed. Parts of `digital_pll
 
 ## What the runs said (c)
 
-24 circuits, among them `digital_pll_use`, `caravel_clocking_use`, the 10,000-transistor decks, two rings at 0.7 V and up, amplifiers, and `c_chip`: two supplies, a ring that clocks ripple counters through wires, dynamic nodes beside a bus. No step or rejection moved in any completed run.
+25 circuits (19 for the patches alone), among them `digital_pll_use`, `caravel_clocking_use`, the 10,000-transistor decks, rings (one at 0.7 V), amplifiers, and `c_chip`: two supplies, a ring that clocks ripple counters through wires, dynamic nodes beside a bus. No step or rejection moved in any completed run.
 
 | | digital_pll_use | caravel_use | logic_10k | sram_10k | c_chip | Line |
 |---|---|---|---|---|---|---|
