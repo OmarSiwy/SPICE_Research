@@ -9,9 +9,9 @@
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
 // options: tau=3e-4 (V); longest=32 (in ngspice's longest steps); wake=1 (of tau); foresee=6 (a curve may miss its next point by
-//          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
+//          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
 //          nothing); cut=0.01 (of the thinned factor); ramp=1 (ticks of a moving source in a longest step); unit=64 (nodes of a
-//          net that steps as one); fit=2 (1: the trapezoid for transistors, 0: for wires too);
+//          net that steps as one); fit=1 (2: damped channels too, 0: the trapezoid for wires too);
 //          mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=1 (0: a mesh visits its transistors);
 //          rounds_of_wakes=2 (after so many solves of a tick a net joins only when it is 4 times further off)
@@ -29,12 +29,12 @@ namespace {
 
 typedef int64_t Tick;
 
-struct Knot { double t, x; bool corner; };              // corner: a new curve begins here
+struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order = 0; };    // corner: a new curve begins here; then the curve drawn from here on
 
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, repay;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay;
     const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
@@ -76,8 +76,8 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 32)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 6)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), repay(r.option("repay", 1)),
-        damp(r.option("damp", 2)), ramp(r.option("ramp", 1)), most_unit(r.option("unit", 64)), fit(r.option("fit", 2)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
+        foresee(r.option("foresee", 6)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)),
+        damp(r.option("damp", 2)), ramp(r.option("ramp", 1)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
     double time_of(Tick k) const {
@@ -122,6 +122,7 @@ struct Clocks {
         w.points = 3; w.order = order;
         w.d2 = (w.d1 - (k[one].x - k[two].x) / (k[one].t - k[two].t)) / (w.t - k[two].t);
     }
+    void draw(int n) { Knot& k = knots[n].back(); const Way& w = way[n]; k.d1 = w.d1; k.d2 = w.d2; k.t1 = w.t1; k.order = w.order; }
     double ahead(int n, double t) const {               // a node's curve at t, which is not before its last knot
         if (known(n)) return source_value(n, t);
         const Way& w = way[n];
@@ -259,7 +260,7 @@ struct Clocks {
         knots.resize(c.nodes); way.resize(c.nodes); next_order.assign(c.nodes, 0);
         debt.assign(c.nodes, 0); start_charge.assign(c.nodes, 0); since.assign(c.nodes, 0); imbalance.assign(c.nodes, 0);
         held_c.assign(c.nodes, 0); held_g.assign(c.nodes, 0); held_w.assign(c.nodes, 0);
-        for (int n = 1; n < c.nodes; n++) if (!known(n)) { knots[n].push_back({0, lane.x[n], true}); aim(n, 0); }
+        for (int n = 1; n < c.nodes; n++) if (!known(n)) { knots[n].push_back({0, lane.x[n], true}); aim(n, 0); draw(n); }
         for (int n = 0; n < c.nodes; n++) if (known(n)) lane.x[n] = source_value(n, 0);
         due.assign(unit.size(), 0);
         want.assign(unit.size(), run.longest_step / 8);
@@ -320,7 +321,7 @@ struct Clocks {
 
     // ---- a tick ----
     Ints rows_, active;                                 // the nodes that are solved; the elements that are read
-    std::vector<char> in_active, in_unit, listed;
+    std::vector<char> in_active, in_unit, listed, caught;
     Vec ties;                                           // by unit: conductance to its sources
     Ints units_in, touched_nodes;
     Vec trial;                                          // imbalance by node in this trial
@@ -348,14 +349,17 @@ struct Clocks {
         const Ints other_rows = std::move(rows_), other_active = std::move(active);
         const double other_now = now;
         for (int n : other_rows) moving[n] = -1;
-        rows_.clear();
-        for (int u : units) rows_.insert(rows_.end(), unit[u].begin(), unit[u].end());
-        active.clear();
+        rows_.clear(); active.clear();
         now = last;
         std::vector<std::pair<int, double>> kept;
+        // A net that this disturbs, one behind a strong channel, is caught up with it.
+        for (size_t have = 0; have < units.size();) {
+        for (; have < units.size(); have++) { rows_.insert(rows_.end(), unit[units[have]].begin(), unit[units[have]].end()); caught[units[have]] = 1; }
+        for (int e : active) listed[e] = 1;
+        const size_t had = kept.size();
         for (int n : rows_) for (int e : reads[n]) if (!listed[e]) { listed[e] = 1; active.push_back(e); for (int r = 0; r < element[e].legs; r++) kept.push_back({node(e, r), lane.x[node(e, r)]}); }
         for (int e : active) listed[e] = 0;
-        for (auto& [n, x] : kept) lane.x[n] = ahead(n, last);
+        for (size_t k = had; k < kept.size(); k++) if (moving[kept[k].first] < 0) lane.x[kept[k].first] = ahead(kept[k].first, last);
         for (size_t k = 0; k < rows_.size(); k++) moving[rows_[k]] = k;
         Vec dx;
         for (int it = 0; it < 3; it++) {
@@ -365,6 +369,12 @@ struct Clocks {
             for (size_t k = 0; k < rows_.size(); k++) lane.x[rows_[k]] += dx[k];
             if (most < settle) break;
         }
+        weigh(false);
+        const Ints list = touched_nodes;
+        for (int n : list) { const int u = unit_of[n]; if (!caught[u] && knots[n].back().t < last && off_by(u, .5 * (other_now - last)) > wake * tau) { caught[u] = 1; units.push_back(u); } }
+        }
+        for (int u : units) caught[u] = 0;
+        weigh(true);
         for (int n : rows_) debt[n] = left_owing(n);
         for (int e : active) {
             double v[4] = {}, i[4] = {}, q[4] = {};
@@ -375,7 +385,9 @@ struct Clocks {
         }
         caught_nodes += rows_.size();
         for (int n : rows_) { moving[n] = -1; knots[n].push_back({last, lane.x[n], false}); }
-        for (int n : rows_) aim(n, other_now - last, way[n].order);
+        for (int n : rows_) { aim(n, other_now - last, way[n].order); draw(n); }
+        for (int n : rows_) expect(n, last);
+        for (int n : rows_) if (mesh[n]) off0[n] = off1[n] = 0;
         for (size_t k = kept.size(); k-- > 0;) lane.x[kept[k].first] = kept[k].second;
         rows_ = other_rows; active = other_active; now = other_now;
         for (size_t k = 0; k < rows_.size(); k++) moving[rows_[k]] = k;
@@ -495,6 +507,11 @@ struct Clocks {
     // Which resting nets have been given more than their curves foresee? They join.
     // `patience`: late in a tick only what is that much further off; the rest comes at the next.
     bool wake_nets(bool commit, double patience = 1) {
+        weigh(commit);
+        return !commit && call(patience);
+    }
+    // What the elements read at `now` have brought their resting nodes beyond their curves: `trial`, by node; kept on commit.
+    void weigh(bool commit) {
         for (int n : touched_nodes) is_touched[n] = 0;
         touched_nodes.clear();
         for (int e : active) {
@@ -505,34 +522,41 @@ struct Clocks {
             double v[4] = {}, i[4] = {}, q[4] = {};
             for (int r = 0; r < s.legs; r++) v[r] = lane.x[node(e, r)];
             values(e, v, i, q);
-            const double h = now - s.seen, w = theta(e, h);
+            const bool twice = s.seen == now;
+            const double h = now - (twice ? s.seen0 : s.seen), w = theta(e, h);
             for (int r = 0; r < s.legs; r++) {
                 const int n = node(e, r);
                 if (moving[n] >= 0 || known(n)) continue;
                 Leg& l = leg[s.first + r];
                 const bool word = e < devices && mesh[n];
-                const double beyond = q[r] + l.through + h * ((1 - w) * l.current + w * i[r]) - l.base - l.rate * (now - (word ? l.from : since[n]));
+                const double beyond = q[r] + (twice ? l.through0 : l.through) + h * ((1 - w) * (twice ? l.current0 : l.current) + w * i[r]) - l.base - l.rate * (now - (word ? l.from : since[n]));
                 if (!is_touched[n]) { is_touched[n] = 1; touched_nodes.push_back(n); trial[n] = imbalance[n] + (commit ? 0 : off0[n] + off1[n] * now); }
                 if (word) { if (!commit) trial[n] += beyond; continue; }
                 trial[n] += beyond - l.beyond;
                 if (commit) l.beyond = beyond;
             }
         }
-        if (commit) { for (int n : touched_nodes) imbalance[n] = trial[n]; return false; }
+        if (commit) for (int n : touched_nodes) imbalance[n] = trial[n];
+    }
+    // By how much a resting net is off, in volts, if it has `span` to answer.
+    double off_by(int u, double span) const {
+        double sum = 0, cs = 0, gs = 0, local = 0;
+        for (int k : unit[u]) {
+            const double d = is_touched[k] ? trial[k] : imbalance[k] + off0[k] + off1[k] * now;
+            sum += d; cs += held_c[k]; gs += held_g[k];
+            local = std::max(local, std::fabs(d) / (held_c[k] + span * (grip * held_g[k] + held_w[k])));
+        }
+        if (hangs[u]) return std::max(local, std::fabs(sum) / (cs + span * ties[u]));
+        return unit[u].size() > 1 ? std::max(local, std::fabs(sum) / (cs + span * grip * gs)) : local;
+    }
+    bool call(double patience) {
         bool any = false;
         const Ints list = touched_nodes;
+        const double span = .5 * (now - last);
         for (int n : list) {
             const int u = unit_of[n];
             if (in_unit[u]) continue;
-            const double span = .5 * (now - last);
-            double sum = 0, cs = 0, gs = 0, local = 0;
-            for (int k : unit[u]) {
-                const double d = is_touched[k] ? trial[k] : imbalance[k] + off0[k] + off1[k] * now;
-                sum += d; cs += held_c[k]; gs += held_g[k];
-                local = std::max(local, std::fabs(d) / (held_c[k] + span * (grip * held_g[k] + held_w[k])));
-            }
-            if (hangs[u]) local = std::max(local, std::fabs(sum) / (cs + span * ties[u]));
-            else if (unit[u].size() > 1) local = std::max(local, std::fabs(sum) / (cs + span * grip * gs));
+            const double local = off_by(u, span);
             if (local <= wake * tau) continue;
             if (local <= patience * wake * tau) { asked.push_back(u); continue; }
             join(u);
@@ -576,7 +600,7 @@ struct Clocks {
     void loop() {
         prepare();
         const int all = element.size();
-        in_active.assign(all, 0); listed.assign(all, 0); ties.assign(unit.size(), 0);
+        in_active.assign(all, 0); listed.assign(all, 0); caught.assign(unit.size(), 0); ties.assign(unit.size(), 0);
         for (const TwoTerminal& r : c.resistors) { if (known(r.a) && !known(r.b)) ties[unit_of[r.b]] += 1 / r.value; if (known(r.b) && !known(r.a)) ties[unit_of[r.a]] += 1 / r.value; } in_unit.assign(unit.size(), 0); is_touched.assign(c.nodes, 0); trial.assign(c.nodes, 0); moving.assign(c.nodes, -1);
         const Tick end = corner_tick.back();
         Tick before = 0;
@@ -653,6 +677,12 @@ struct Clocks {
                 auto bin = [&](double v) { v /= tau; return v < .1 ? 0 : v < .3 ? 1 : v < 1 ? 2 : v < 3 ? 3 : v < 10 ? 4 : v < 30 ? 5 : 6; };
                 met[kind][0][bin(miss)]++; met[kind][1][bin(move)]++; met_order[kind][order]++;
             }
+            if (run.options.count("knots") && now * 1e9 > run.option("from", 0) && now * 1e9 < run.option("to", 0)) for (int n = 1; n < c.nodes; n++) if (c.node_names[n] == run.options["knots"]) {
+                double beyond = is_touched[n] ? trial[n] : imbalance[n];
+                std::fprintf(stderr, "%.6g %s x %.6g curve %.6g order %d due %.6g from %.6g debt %.3g imbalance %.3g over C %.3g V  C %.3g G %.3g W %.3g unit %d of %zu\n", now * 1e9, moving[n] >= 0 ? (due[unit_of[n]] <= to ? "due" : "woken") : "rests", lane.x[n], ahead(n, now), way[n].order, time_of(due[unit_of[n]]) * 1e9, knots[n].back().t * 1e9, debt[n], beyond, beyond / held_c[n], held_c[n], held_g[n], held_w[n], unit_of[n], unit[unit_of[n]].size());
+                if (moving[n] >= 0) for (int e : reads[n]) { double v[4] = {}, i[4] = {}, q[4] = {}; for (int r = 0; r < element[e].legs; r++) v[r] = lane.x[node(e, r)]; values(e, v, i, q);
+                    for (int r = 0; r < element[e].legs; r++) if (node(e, r) == n) { const Leg& l = leg[element[e].first + r]; std::fprintf(stderr, "     e %d leg %d seen %.6g v %.4g %.4g %.4g %.4g through %.4g q %.4g i was %.3g is %.3g w %.3f node %s %s %s\n", e, r, element[e].seen * 1e9, v[0], v[1], v[2], v[3], l.through, q[r], l.current, i[r], theta(e, now - element[e].seen), c.node_names[node(e, 0)].c_str(), c.node_names[node(e, 1)].c_str(), element[e].legs > 2 ? c.node_names[node(e, 2)].c_str() : ""); } }
+            }
             // Are the curves long enough for this?
             Vec length(units_in.size());
             Ints failed;
@@ -669,8 +699,8 @@ struct Clocks {
                 const double full = std::max(h, std::min(want[u], 4 * h));
                 length[k] = std::min({.9 * far, 2 * full, longest * run.longest_step});
                 // Under ngspice's own longest step only an edge that would miss by `edge` asks for less.
-                if (length[k] < floor_length) length[k] = std::max(length[k], std::min({.9 * edge_far, floor_length, 2 * full}));
-                if (worst > reject * (now - last > floor_length * (1 + 1e-9) ? tau : edge)) failed.push_back(u);
+                if (length[k] < floor_length) length[k] = std::max(length[k], std::min(std::max(.9 * edge_far, least_length), std::min(floor_length, 2 * full)));
+                if (worst > reject * (now - last > floor_length * (1 + 1e-9) ? tau : now - last > least_length * (1 + 1e-9) ? edge : 1e9)) failed.push_back(u);
             }
             if ((!good || !failed.empty()) && to - before > 1) {
                 taken_back++;
@@ -699,7 +729,7 @@ struct Clocks {
             for (size_t k = 0; k < units_in.size(); k++) { const int u = units_in[k]; want[u] = length[k]; due[u] = end_of_step(to, want[u]); }
             for (int n : bent_nodes) { const int u = unit_of[n]; want[u] = run.longest_step / 8; due[u] = end_of_step(to, want[u]); }
             for (int u : asked) if (!in_unit[u]) due[u] = std::min(due[u], end_of_step(to, floor_length));
-            for (int n : rows_) aim(n, time_of(due[unit_of[n]]) - now, next_order[n]);
+            for (int n : rows_) { aim(n, time_of(due[unit_of[n]]) - now, next_order[n]); draw(n); }
             for (int n : rows_) expect(n, now);
             for (int e : active) if (e < devices) leave_word(e, now);
             for (int n : rows_) off0[n] = off1[n] = 0;
@@ -747,15 +777,12 @@ struct Clocks {
                 const auto& s = knots[n];
                 size_t& j = place[n];
                 while (j + 2 < s.size() && s[j + 1].t < p.time) j++;
-                // Between j and j + 1: the cubic through the four knots around, none taken from behind a corner.
-                double kt[4], kx[4];
-                int m = 0;
-                const double gap = (s[j + 1].t - s[j].t) / 3;
-                kt[m] = s[j].t; kx[m++] = s[j].x; kt[m] = s[j + 1].t; kx[m++] = s[j + 1].x;
-                for (size_t i = j; i > 0 && !s[i].corner;) { i--; if (s[j].t - s[i].t >= gap) { kt[m] = s[i].t; kx[m++] = s[i].x; break; } }
-                for (size_t i = j + 1; i + 1 < s.size() && !s[i].corner;) { i++; if (s[i].t - s[j + 1].t >= gap) { kt[m] = s[i].t; kx[m++] = s[i].x; break; } }
-                double v = 0;
-                for (int a = 0; a < m; a++) { double w = 1; for (int b = 0; b < m; b++) if (b != a) w *= (p.time - kt[b]) / (kt[a] - kt[b]); v += w * kx[a]; }
+                // Between j and j + 1: the curve its neighbours saw, and by how much it missed the end, laid on with the power
+                // that its order leaves out.
+                const Knot &from = s[j], &to = s[std::min(j + 1, s.size() - 1)];
+                auto on = [&](double t) { return from.x + (from.order > 0 ? from.d1 * (t - from.t) : 0) + (from.order > 1 ? from.d2 * (t - from.t) * (t - from.t1) : 0); };
+                double v = to.x;
+                if (to.t > from.t) { const double u = (p.time - from.t) / (to.t - from.t); v = on(p.time) + (to.x - on(to.t)) * (from.order == 0 ? u : from.order == 1 ? u * u : u * u * u); }
                 p.x[n] = v;
             }
             run.published.push_back(std::move(p));
