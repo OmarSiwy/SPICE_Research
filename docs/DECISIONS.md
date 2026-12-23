@@ -3442,6 +3442,20 @@ Not covered: the kinds of analysis in a session still choose the topology
 (the static pattern, the most refactors), so an operating point beside a
 transient may differ in rounding from one asked for alone.
 
+**SO9. The thin factor on several workers: the same rows and the same arithmetic, laid out for the crew.** (Line written before the code, 23 December, 03:19.)
+The research factor on threads (`research/testbed/engine/thin.hpp`) takes
+the dissection's order and pays up to 8% for it on one thread. Here the order
+of SO5 stays. A row's bits do not depend on its group or on its neighbours
+(SO7), so only the layout may follow the number of workers: its elimination
+tree cut in parts (HF6), each part's rows in groups of their own.
+*The line.* One factor and one solve of the case's own matrix, in turn, on two
+real cores against one worker of the same program: at least 1.6 times faster
+on `tran_chain_10k` and `tran_post_2k`, 1.5 on `ring_10k`. On one worker every
+case that takes the lane plan stays within 2% of main's program. The answers
+have the same bits for any number of workers, and main's. The pivot tests of a
+reused order stay, with the same verdicts. Admission is by counts; a pin
+overrides it. What misses the line on a case is not admitted there.
+
 ## Step control on the devices' charges (plan step 0)
 
 **SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
