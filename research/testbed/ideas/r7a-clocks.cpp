@@ -8,11 +8,13 @@
 // bench: tran
 // hooks: transient
 // term: evaluations, factor, solve, assembly, bound
-// options: tau=3e-4 (V); longest=32 (in ngspice's longest steps); wake=1 (of tau); foresee=6 (a curve may miss its next point by
+// options: tau=3e-4 (V); longest=32 (in ngspice's longest steps); wake=1 (of tau); foresee=2 (a curve may miss its next point by
 //          so many tau); reject=3; edge=0.02 (V, the same as tau for steps under floor: ngspice's longest step over floor=1); 
 //          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
-//          nothing); cut=0.01 (of the thinned factor); ramp=1 (ticks of a moving source in a longest step); unit=64 (nodes of a
-//          net that steps as one); fit=1 (2: damped channels too, 0: the trapezoid for wires too);
+//          nothing); cut=0.01 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
+//          source, at least); unit=64 (nodes of a
+//          net that steps as one); fit=2 (wires and channels damped over a long step and for calm=2 visits after it; 1: wires
+//          alone; 0: the trapezoid throughout);
 //          mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=1 (0: a mesh visits its transistors);
 //          rounds_of_wakes=2 (after so many solves of a tick a net joins only when it is 4 times further off)
@@ -36,13 +38,13 @@ struct Clocks {
     Run& run;
     const Circuit& c;
     const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay;
-    const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
+    const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds, calm;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
     // An element is a transistor, a resistor or a capacitor. Of each terminal: the static charge that went through it up to
     // `seen`, the static current then, and what its node expects of it from the node's last solve on.
     struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, base = 0, rate = 0, beyond = 0, from = 0; };
-    struct Element { double seen = 0, seen0 = 0; int damped = 0; int legs = 0; int first = 0; };
+    struct Element { double seen = 0, seen0 = 0; int damped = 0, roused = 0; int legs = 0; int first = 0; };
     std::vector<Element> element;
     std::vector<Leg> leg;
     Ints node_of_leg;
@@ -77,8 +79,8 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 32)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 6)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)),
-        damp(r.option("damp", 2)), ramp(r.option("ramp", 1)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .01)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)),
+        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 2)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 1)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
     double time_of(Tick k) const {
@@ -163,6 +165,9 @@ struct Clocks {
     // a relaxation (1 / (1 - e^-s) - 1 / s, s = h g (1/Ca + 1/Cb)).
     double theta(int e, double h) const {
         if (element[e].damped > 0) return 1;
+        if (e >= devices + resistors) return .5;
+        // Step after step at one length the trapezoid does not swing by itself: it is damped where a rest ends or is long.
+        if (fit && element[e].roused <= 0 && h <= floor_length * (1 + 1e-9)) return .5;
         if (e < devices && fit > 1) {
             // A channel that holds a node at rest does the same over a long step: no more of the old current than what keeps
             // the node from swinging over (1 - (1 - w) s >= 0). Under s = 2, so on every edge, it is the trapezoid.
@@ -403,6 +408,7 @@ struct Clocks {
             const double h = t - s.seen0, w = theta(e, h);
             for (int r = 0; r < s.legs; r++) { Leg& l = leg[s.first + r]; l.through = l.through0 + h * ((1 - w) * l.current0 + w * i[r]); l.current = i[r]; }
             if (s.damped > 0) s.damped--;
+            if (h > floor_length * (1 + 1e-9)) s.roused = calm; else if (s.roused > 0) s.roused--;
             return;
         }
         const double h = t - s.seen0, w = theta(e, h);
@@ -609,7 +615,6 @@ struct Clocks {
         std::vector<std::array<double, 2>> bend(c.sources.size(), {0, 0});
         auto slope_after = [&](size_t s, double t) { const double d = 1e-6 * run.longest_step; return (run.source_at(s, t + 2 * d) - run.source_at(s, t + d)) / d; };
         for (size_t s = 0; s < c.sources.size(); s++) bend[s][0] = slope_after(s, 0);
-        const Tick grain = fine / ramp;
         const bool say = run.option("say", 0);
         Vec visits_of(c.nodes, 0), way_of(c.nodes, 0), woken_of(c.nodes, 0);
         double small_visits = 0;
@@ -618,7 +623,12 @@ struct Clocks {
             for (Tick d : due) to = std::min(to, d);
             bool ramps = false;
             for (size_t s = 0; s < c.sources.size(); s++) ramps |= bend[s][0] != 0;
-            if (ramps) to = std::min(to, (before / grain + 1) * grain);
+            if (ramps) {
+                const Tick piece = corner_tick[next_corner] - corner_tick[next_corner - 1];
+                Tick grain = fine;
+                while (grain > 1 && grain * ramp > piece) grain /= 2;
+                to = std::min(to, (before / grain + 1) * grain);
+            }
             now = time_of(to); last = time_of(before);
             const bool at_corner = to == corner_tick[next_corner];
             if (++ticks > 400000) refuse("over 400,000 ticks");
@@ -728,7 +738,7 @@ struct Clocks {
             for (int n : bent_nodes) for (int m : unit[unit_of[n]]) knots[m].back().corner = true;
             if (at_corner) { for (size_t s = 0; s < c.sources.size(); s++) bend[s][0] = bend[s][1]; next_corner++; }
             for (size_t k = 0; k < units_in.size(); k++) { const int u = units_in[k]; want[u] = length[k]; due[u] = end_of_step(to, want[u]); }
-            for (int n : bent_nodes) { const int u = unit_of[n]; want[u] = run.longest_step / 8; due[u] = end_of_step(to, want[u]); }
+            for (int n : bent_nodes) { const int u = unit_of[n]; want[u] = std::min(run.longest_step / 8, next_corner < corner.size() ? (corner[next_corner] - corner[next_corner - 1]) / ramp : 1); due[u] = end_of_step(to, want[u]); }
             for (int u : asked) if (!in_unit[u]) due[u] = std::min(due[u], end_of_step(to, floor_length));
             for (int n : rows_) { aim(n, time_of(due[unit_of[n]]) - now, next_order[n]); draw(n); }
             for (int n : rows_) expect(n, now);
