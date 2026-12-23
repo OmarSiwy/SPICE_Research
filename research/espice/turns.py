@@ -28,7 +28,7 @@ for turn in range(int(options["turns"])):
                 deck, way, *rest = line.split()
                 if options["ways"] and way not in options["ways"].split(","):
                     continue
-                numbers = dict(re.findall(r"([a-z]+) ([0-9][0-9.e+-]*)", " ".join(rest)))
+                numbers = {k: v for k, v in re.findall(r"([a-z]+) ([0-9][0-9.e+-]*)", " ".join(rest)) if k != "sum"}
                 for key, value in numbers.items():
                     seen.setdefault((deck, f"{name}:{way}"), {}).setdefault(key, []).append(float(value))
                 if not numbers:

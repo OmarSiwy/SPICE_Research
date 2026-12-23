@@ -94,6 +94,9 @@ pub fn Crew(comptime width: comptime_int) type {
         /// `diagonal`), by as many workers of `pool` as the pairs repay.
         pub fn refactor(crew: *Self, tables: *const Symbolic, values: []const f64, planes: anytype, condition: []f64, growth: []f64, relative: f64, absolute: f64, pool: *exec.Pool) bool {
             const size: u32 = @intCast(std.math.clamp(tables.counts.pairs / pairs_a_worker, 1, @min(pool.workerCount(), workers_most)));
+            const n: usize = tables.n;
+            // Alone it waits for nobody: the flags and the chunks would cost a tenth of a thin factor.
+            if (size == 1) return tile.refactor(f64, width, tables, &crew.plan, values, .{ .lower = planes.lower, .upper = planes.upper, .diagonal = planes.diagonal, .tile = crew.room[0 .. n * width], .work = crew.room[n * width ..][0..n] }, condition, growth, relative, absolute);
             const Task = struct {
                 const Task = @This();
                 crew: *Self,

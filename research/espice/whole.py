@@ -33,7 +33,7 @@ def raw(path, names):
     head, body = data.split(b"Binary:\n", 1)
     text = head.decode()
     columns, points = int(re.search(r"No. Variables: *(\d+)", text)[1]), int(re.search(r"No. Points: *(\d+)", text)[1])
-    order = [line.split()[1].lower() for line in text.split("Variables:", 1)[1].strip().splitlines()[:columns]]
+    order = [line.split()[1].lower() for line in text.split("\nVariables:", 1)[1].strip().splitlines()[:columns]]
     table = np.frombuffer(body, np.float64, columns * points).reshape(points, columns)
     return table[:, [0] + [order.index(f"v({n.lower()})") for n in names]]
 
