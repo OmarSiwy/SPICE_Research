@@ -17,6 +17,7 @@
 
 const std = @import("std");
 const Features = @import("features.zig").Features;
+const FactorPrice = @import("factor_price.zig").FactorPrice;
 
 /// Nanoseconds on one thread.
 pub const Price = struct {
@@ -37,19 +38,16 @@ pub const directions_a_solve = 6;
 /// The vector entries an unknown takes part in, a direction.
 const vectors = 20;
 
-/// The tiles' products, and an entry of the factor in its two solves; the
-/// lane plan's operations, and an unknown of its solves.
-const tile_pair = 0.25;
-const tile_entry = 2.8;
-const lane_operation = 0.8;
-const lane_unknown = 9;
+/// An exact factor with its two solves, in the form every price of a factor
+/// has. No machine's numbers, unlike the planner's (`cost.hostFactor`).
+const exact_price: FactorPrice = .{ .entry = 2.8, .pair = 0.25, .lane_operation = 0.8, .lane_unknown = 9 };
 
 /// The prices of the matrix `features` counts: the exact one the cheapest
 /// of the orders the symbolic step built.
 pub fn price(features: *const Features) Price {
-    var exact = tiled(features.factor_pairs, features.factor_nonzeros);
-    if (features.dissected) |other| exact = @min(exact, tiled(other.pairs, other.nonzeros));
-    if (features.rows_in_lanes) exact = @min(exact, lane_operation * real(features.lane_operations) + lane_unknown * real(features.unknowns));
+    var exact = exact_price.columns(features.factor_nonzeros, features.factor_pairs);
+    if (features.dissected) |other| exact = @min(exact, exact_price.columns(other.nonzeros, other.pairs));
+    if (features.rows_in_lanes) exact = @min(exact, exact_price.lanes(features.lane_operations, features.unknowns));
     return .{ .exact = exact };
 }
 
@@ -71,10 +69,6 @@ pub fn mayPay(features: *const Features) bool {
 }
 
 // ---- private ----
-
-fn tiled(pairs: u64, entries: u64) f64 {
-    return tile_pair * real(pairs) + tile_entry * real(entries);
-}
 
 fn real(count: u64) f64 {
     return @floatFromInt(count);
