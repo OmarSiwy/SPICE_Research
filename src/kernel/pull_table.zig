@@ -1,0 +1,364 @@
+//! The tables the Newton system is pulled by: which staged cells each slot
+//! of the matrix and each row of the residual sums, in; the same lists out,
+//! laid so that a loop's length never depends on the slot it is at. The
+//! destinations of a plane are cut into chunks of about equal work; inside a
+//! chunk they are sorted by the lengths of their lists, and eight of one
+//! shape lie side by side, list by list, so that eight sums are formed at
+//! once by loops that end where the last ones did. Slots of one to eighteen
+//! terms in the matrix's own order end each loop at another place, which
+//! the branch predictor misses about once a slot. Every list keeps its order, so
+//! every sum keeps its bits. Built once per topology; never written after.
+//!
+//! An `Order` puts the chunks of a matrix and of a residual in one row, at
+//! equal shares of each plane's work, for one run of the team to cut by work.
+//! Neither depends on the workers.
+//! Cites: research/campaign/machine/REPORT.md (`cm-groups`); docs/DECISIONS.md GA1.
+//!
+//! Contents:
+//! - `pub const group: u32`: destinations laid side by side.
+//! - `pub const work_per_chunk: u64`: when a chunk ends.
+//! - `pub const Run = struct`: neighbours in a chunk whose lists have equal lengths.
+//!     - `pub fn wordCount(run: Run) usize`
+//! - `pub const Stretch = struct`: entries no list belongs to, copied from slots side by side too.
+//! - `pub const Chunk = struct`: runs and stretches one worker pulls.
+//! - `pub const Table = struct`: one plane's destinations and lists.
+//! - `pub const Order = struct`: the chunks of one assembly.
+//!     - `pub fn stretch(order: Order, first: usize, end: usize) Order`
+//! - `pub const Lists = struct`: what a plane is built from.
+//! - `pub const Products = struct`: a matrix by rows.
+//!     - `pub fn init(gpa: Allocator, subset: Subset) Allocator.Error!Products`
+//!     - `pub fn deinit(products: *Products, gpa: Allocator) void`
+//! - `pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table`
+//! - `pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Order`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const staging = @import("device").staging;
+const PullMap = staging.PullMap;
+const Subset = core.pattern.Subset;
+
+/// Destinations laid side by side: the lanes of the widest `exec.Width`.
+pub const group: u32 = 8;
+
+/// Work after which a chunk ends, in terms of a group: some 1,500 slots of
+/// an MOS circuit, whose results fill a quarter of a first-level cache.
+pub const work_per_chunk: u64 = 16_384;
+
+/// `count` destinations from `first` on whose lists have the lengths
+/// `counts`: products, then the first and the second list's terms. The first
+/// `count / group * group` lie in groups, word `w` of each of the eight
+/// adjacent; the rest one after another. A product takes two words, the
+/// slot and the column, a term one.
+pub const Run = struct {
+    counts: [3]u32,
+    first: u32,
+    count: u32,
+    word: u32,
+
+    /// Words one destination of the run takes.
+    pub fn wordCount(run: Run) usize {
+        return 2 * @as(usize, run.counts[0]) + run.counts[1] + run.counts[2];
+    }
+};
+
+/// Entries `to ..` of a plane that are the slots `from ..` in the same order, `count` of them.
+pub const Stretch = struct { from: u32, to: u32, count: u32 };
+
+/// Runs `runs[0] .. runs[1]` and stretches `bare[0] .. bare[1]` of a table, about `work_per_chunk` of work.
+pub const Chunk = struct { runs: [2]u32, bare: [2]u32, work: u32 };
+
+/// One plane's destinations: destination `d` is written at entry `to[d]`
+/// over what the step-size plane holds at `from[d]`. No entry is named twice.
+pub const Table = struct {
+    to: []const u32,
+    from: []const u32,
+    /// Slots, columns and `staging.Term`s, as `Run` lays them.
+    words: []const u32,
+    runs: []const Run,
+    bare: []const Stretch,
+    chunks: []const Chunk,
+    /// The first chunk past each cut the table was built with.
+    chunk_ends: []const u32,
+};
+
+/// Chunks in the order a team shares them: a worker takes neighbours.
+/// `work[k]` is what lies before `refs[k]`, its last item the whole.
+pub const Order = struct {
+    refs: []const Ref,
+    work: []const u64,
+
+    /// Chunk `chunk` of the matrix's table, or of the residual's.
+    pub const Ref = packed struct(u32) { chunk: u31, rows: bool };
+
+    /// Chunks `first .. end` of the order as one of their own.
+    pub fn stretch(order: Order, first: usize, end: usize) Order {
+        return .{ .refs = order.refs[first..end], .work = order.work[first .. end + 1] };
+    }
+};
+
+/// What a plane is built from. Entry `e` stands over slot `from[e]`; the
+/// segments of its lists in `first` and `second` are `segment_of[from[e]]`,
+/// `none` where it has neither. With `products` it has row `from[e]`'s too.
+pub const Lists = struct {
+    from: []const u32,
+    segment_of: []const u32,
+    first: PullMap,
+    second: PullMap,
+    products: ?Products = null,
+
+    /// No segment.
+    pub const none = std.math.maxInt(u32);
+
+    fn countsOf(lists: Lists, slot: u32) [3]u32 {
+        const segment = lists.segment_of[slot];
+        return .{
+            if (lists.products) |products| products.starts[slot + 1] - products.starts[slot] else 0,
+            if (segment == none) 0 else lists.first.segment_starts[segment + 1] - lists.first.segment_starts[segment],
+            if (segment == none) 0 else lists.second.segment_starts[segment + 1] - lists.second.segment_starts[segment],
+        };
+    }
+};
+
+/// Some slots of a pattern by rows, a row's columns ascending: its product
+/// with a vector then adds what a walk by columns adds, in the same order.
+pub const Products = struct {
+    starts: []const u32,
+    slots: []const u32,
+    columns: []const u32,
+
+    /// The slots of `subset`, named as in the outer pattern. Caller owns
+    /// the result and must `deinit` it with `gpa`.
+    pub fn init(gpa: Allocator, subset: Subset) Allocator.Error!Products {
+        const pattern = subset.pattern;
+        const n = pattern.unknownCount();
+        const starts = try gpa.alloc(u32, @as(usize, n) + 2);
+        errdefer gpa.free(starts);
+        const words = try gpa.alloc(u32, 2 * @as(usize, pattern.slotCount()));
+        const slots = words[0..pattern.slotCount()];
+        const columns = words[pattern.slotCount()..];
+        // `starts[row + 1]` runs over the row while it is filled.
+        @memset(starts, 0);
+        for (pattern.row_of) |row| starts[row.index() + 2] += 1;
+        for (starts[1..], starts[0 .. starts.len - 1]) |*end, start| end.* += start;
+        for (0..n) |column| {
+            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |inner| {
+                const at = &starts[pattern.row_of[inner].index() + 1];
+                slots[at.*] = subset.outer_slots[inner];
+                columns[at.*] = @intCast(column);
+                at.* += 1;
+            }
+        }
+        assert(starts[n] == slots.len);
+        return .{ .starts = starts, .slots = slots, .columns = columns };
+    }
+
+    /// Frees it with the `gpa` of `init`.
+    pub fn deinit(products: *Products, gpa: Allocator) void {
+        gpa.free(products.slots.ptr[0 .. 2 * products.slots.len]);
+        gpa.free(products.starts);
+        products.* = undefined;
+    }
+};
+
+/// The table of the plane `lists` describes, in `memory`, scratch in `gpa`.
+/// No chunk holds entries of both sides of a cut; `cuts` ascend and end
+/// with the entry count. Asserts that the lists' sizes agree.
+pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table {
+    assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
+    assert(lists.first.slotCount() == lists.second.slotCount());
+    const chunk_ends = try memory.alloc(u32, cuts.len);
+    var maker: Maker = .{ .gpa = gpa, .lists = lists };
+    defer maker.deinit();
+    var keys: std.ArrayList(u64) = .empty;
+    defer keys.deinit(gpa);
+    var entry: u32 = 0;
+    for (cuts, chunk_ends) |cut, *chunk_end| {
+        assert(entry <= cut);
+        while (entry < cut) {
+            var work: u64 = 0;
+            const first = entry;
+            const first_bare: u32 = @intCast(maker.bare.items.len);
+            keys.clearRetainingCapacity();
+            while (entry < cut and work < work_per_chunk) : (entry += 1) {
+                const slot = lists.from[entry];
+                if (lists.segment_of[slot] == Lists.none and lists.products == null) {
+                    try maker.addBare(entry, slot, first_bare);
+                    // Eight are copied for what one sum costs.
+                    work += @intFromBool((entry - first) % group == 0);
+                    continue;
+                }
+                const counts = lists.countsOf(slot);
+                try keys.append(gpa, keyOf(counts, entry - first));
+                work += workOf(counts);
+            }
+            try maker.finish(keys.items, first, first_bare, work);
+        }
+        chunk_end.* = @intCast(maker.chunks.items.len);
+    }
+    return .{
+        .to = try memory.dupe(u32, maker.to.items),
+        .from = try memory.dupe(u32, maker.from.items),
+        .words = try memory.dupe(u32, maker.words.items),
+        .runs = try memory.dupe(Run, maker.runs.items),
+        .bare = try memory.dupe(Stretch, maker.bare.items),
+        .chunks = try memory.dupe(Chunk, maker.chunks.items),
+        .chunk_ends = chunk_ends,
+    };
+}
+
+/// The order of an assembly: the chunks of `matrix` up to its first cut and
+/// all of `rows`, each table's in its own order, the next always of the one
+/// with the smaller share of its work behind it, so that what a worker takes of the
+/// one lies near what it takes of the other; then the matrix's chunks past
+/// the cut, for `Order.stretch`. In `memory`.
+pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Order {
+    const always = matrix.chunk_ends[0];
+    const parts = [2][]const Chunk{ matrix.chunks[0..always], rows.chunks };
+    const count = matrix.chunks.len + rows.chunks.len;
+    const refs = try memory.alloc(Order.Ref, count);
+    const work = try memory.alloc(u64, count + 1);
+    var whole: [2]u64 = .{ 0, 0 };
+    for (parts, &whole) |chunks, *sum| for (chunks) |chunk| {
+        sum.* += chunk.work;
+    };
+    var next: [2]u32 = .{ 0, 0 };
+    var behind: [2]u64 = .{ 0, 0 };
+    work[0] = 0;
+    for (refs, work[0..count], work[1..]) |*ref, before, *after| {
+        const past = next[0] + next[1] >= always + rows.chunks.len;
+        // Shares compared without a division: behind[1] / whole[1] against behind[0] / whole[0].
+        const second = !past and (next[0] == always or
+            (next[1] < rows.chunks.len and @as(u128, behind[1]) * whole[0] < @as(u128, behind[0]) * whole[1]));
+        const which = @intFromBool(second);
+        const chunk = if (second) rows.chunks[next[1]] else matrix.chunks[next[0]];
+        ref.* = .{ .chunk = @intCast(next[which]), .rows = second };
+        after.* = before + chunk.work;
+        behind[which] += chunk.work;
+        next[which] += 1;
+    }
+    assert(next[0] == matrix.chunks.len);
+    assert(next[1] == rows.chunks.len);
+    return .{ .refs = refs, .work = work };
+}
+
+comptime {
+    assert(@sizeOf(Run) == 24);
+    assert(@sizeOf(Chunk) == 20);
+    assert(@sizeOf(Order.Ref) == 4);
+    assert(@sizeOf(staging.Term) == @sizeOf(u32));
+}
+
+// ---- private ----
+
+/// Terms from which a destination's sum is priced by the latency of its
+/// additions: it finds no seven others like it.
+const long_from = 256;
+
+/// The work of one destination: a load and a store of each plane, and its
+/// terms; of a long sum, whose additions wait for each other, four times
+/// the longer list (both run at once).
+fn workOf(counts: [3]u32) u64 {
+    const longest = @max(counts[0], counts[1], counts[2]);
+    if (longest >= long_from) return 4 * @as(u64, longest);
+    return 4 + 2 * @as(u64, counts[0]) + counts[1] + counts[2];
+}
+
+/// Bits of a length in a sort key; a longer list sorts among the longest.
+const key_bits = 14;
+
+/// The sort key of the destination `offset` entries into its chunk: by lengths, then by place.
+fn keyOf(counts: [3]u32, offset: u32) u64 {
+    comptime assert(work_per_chunk <= 1 << 22);
+    var key: u64 = 0;
+    for (counts) |count| key = key << key_bits | @min(count, (1 << key_bits) - 1);
+    // A chunk of stretches alone may be longer than any key's place: eight entries for one of work.
+    assert(offset < 1 << 22);
+    return key << 22 | offset;
+}
+
+/// A table while it is built, in scratch memory: its lists grow.
+const Maker = struct {
+    gpa: Allocator,
+    lists: Lists,
+    to: std.ArrayList(u32) = .empty,
+    from: std.ArrayList(u32) = .empty,
+    words: std.ArrayList(u32) = .empty,
+    runs: std.ArrayList(Run) = .empty,
+    bare: std.ArrayList(Stretch) = .empty,
+    chunks: std.ArrayList(Chunk) = .empty,
+
+    /// Adds an entry without a list to the chunk's last stretch, or begins one.
+    fn addBare(maker: *Maker, entry: u32, slot: u32, first_bare: u32) Allocator.Error!void {
+        if (maker.bare.items.len > first_bare) {
+            const last = &maker.bare.items[maker.bare.items.len - 1];
+            if (last.to + last.count == entry and last.from + last.count == slot) {
+                last.count += 1;
+                return;
+            }
+        }
+        try maker.bare.append(maker.gpa, .{ .from = slot, .to = entry, .count = 1 });
+    }
+
+    /// Ends the chunk of the entries `first ..`: its destinations in the order of `keys`, run by run.
+    fn finish(maker: *Maker, keys: []u64, first: u32, first_bare: u32, work: u64) Allocator.Error!void {
+        std.sort.pdq(u64, keys, {}, std.sort.asc(u64));
+        const first_run: u32 = @intCast(maker.runs.items.len);
+        const lists = maker.lists;
+        var next: usize = 0;
+        while (next < keys.len) {
+            const counts = lists.countsOf(lists.from[entryOf(keys[next], first)]);
+            const run: Run = .{ .counts = counts, .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len) };
+            const start = next;
+            while (next < keys.len) : (next += 1) {
+                const entry = entryOf(keys[next], first);
+                const slot = lists.from[entry];
+                if (!std.meta.eql(counts, lists.countsOf(slot))) break;
+                try maker.to.append(maker.gpa, entry);
+                try maker.from.append(maker.gpa, slot);
+            }
+            try maker.runs.append(maker.gpa, run);
+            maker.runs.items[maker.runs.items.len - 1].count = @intCast(next - start);
+            try maker.addWords(run, maker.from.items[run.first..]);
+        }
+        try maker.chunks.append(maker.gpa, .{
+            .runs = .{ first_run, @intCast(maker.runs.items.len) },
+            .bare = .{ first_bare, @intCast(maker.bare.items.len) },
+            .work = @intCast(work),
+        });
+    }
+
+    /// Lays the lists of the destinations over `slots`, all of `run`'s lengths, as `Run` says.
+    fn addWords(maker: *Maker, run: Run, slots: []const u32) Allocator.Error!void {
+        const size = run.wordCount();
+        const words = try maker.words.addManyAsSlice(maker.gpa, size * slots.len);
+        const grouped = slots.len / group * group;
+        for (slots, 0..) |slot, index| {
+            const stride: usize = if (index < grouped) group else 1;
+            var at = if (index < grouped) index / group * group * size + index % group else index * size;
+            if (maker.lists.products) |products| for (products.starts[slot]..products.starts[slot + 1]) |k| {
+                words[at] = products.slots[k];
+                words[at + stride] = products.columns[k];
+                at += 2 * stride;
+            };
+            const segment = maker.lists.segment_of[slot];
+            if (segment == Lists.none) continue;
+            for ([_]PullMap{ maker.lists.first, maker.lists.second }) |map| {
+                for (map.terms[map.segment_starts[segment]..map.segment_starts[segment + 1]]) |term| {
+                    words[at] = @bitCast(term);
+                    at += stride;
+                }
+            }
+        }
+    }
+
+    fn deinit(maker: *Maker) void {
+        inline for (.{ &maker.to, &maker.from, &maker.words, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
+    }
+};
+
+/// The entry of the sort key `key` in the chunk that begins at `first`.
+fn entryOf(key: u64, first: u32) u32 {
+    return first + @as(u32, @intCast(key & ((1 << 22) - 1)));
+}

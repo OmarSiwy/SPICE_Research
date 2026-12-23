@@ -13,7 +13,6 @@
 //!
 //! Contents:
 //! - `pub const reduction`: the unknowns ideal sources fix, taken out of the matrix.
-//! - `pub const applyAt`: `apply` over the slots that are not zero.
 //! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry; `pub const multiply`: its lane-group body.
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
@@ -26,8 +25,6 @@
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
-/// `apply` over some slots of the pattern.
-pub const applyAt = @import("apply.zig").applyAt;
 /// The Newton matrix without the unknowns ideal sources fix.
 pub const reduction = @import("reduction.zig");
 /// The GPU entry of `apply`.

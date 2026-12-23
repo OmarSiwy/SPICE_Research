@@ -78,6 +78,9 @@ const Contributions = contributed.Contributions;
 const none = contributed.none;
 const Reduced = @import("mna/reduced.zig").Reduced;
 const reducedOf = @import("mna/reduced.zig").of;
+const pulled = @import("mna/pulled.zig");
+const Table = kernel.pull_table.Table;
+const Order = kernel.pull_table.Order;
 
 /// The registry's name of this technique.
 pub const name = "charge_flux_mna";
@@ -133,7 +136,7 @@ pub const System = struct {
     /// The iteration plane of every Newton matrix: the slots of
     /// `conductance.pattern` an iteration device's `G` or `C` term lies at,
     /// with those terms.
-    jacobian: kernel.pull.Jacobian,
+    jacobian: pulled.Jacobian,
     /// `f`, one slot per unknown.
     currents: Pulls,
     /// `q`, one slot per unknown: each row's charge from the devices.
@@ -143,6 +146,10 @@ pub const System = struct {
     /// The slots of `conductance.pattern` a linear element or a step-size
     /// device stamps, of `G` or of `C`: all the residual's product reads.
     stepped: core.pattern.Subset,
+    /// What an assembly pulls the residual and the whole Newton matrix by, and in which order.
+    rows: Table,
+    whole: Table,
+    order: Order,
     /// The Newton matrix without the unknowns ideal sources fix, once `reduce` built it.
     reduced: ?Reduced = null,
 
@@ -253,7 +260,7 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     assert(system.reduced == null);
-    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian);
+    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows);
     return system.reduced != null;
 }
 
@@ -310,9 +317,7 @@ pub fn assemble(
     assert(stage.lane_count == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     const scope = probe.begin(site.io);
-    matrixInto(system, stage, planes, x, planes.conductance_step, null, pool, width);
-    solver.linear.applyAt(system.stepped, planes.conductance_step, x, planes.residual, lane_count, pool, width);
-    kernel.pull.residual(pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, null, planes.residual, lane_count);
+    pull(system, stage, planes, x, .rest, .{ .weights = &.{}, .jacobian_step = planes.conductance_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
@@ -357,10 +362,9 @@ pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []c
 
 /// The assemble stage of one Newton iteration of a transient step at the
 /// iterate `x`: `J = J_step + G_iteration + w C_iteration` into
-/// `planes.jacobian` (one slot pass, the iteration plane pulled at the
-/// slots it touches), the devices' charges into `planes.charge`, and
+/// `planes.jacobian`, the devices' charges into `planes.charge`, and
 /// `r = J_step x + offset + f_iteration + w q_devices + history` into
-/// `planes.residual` (one row pass after the product); `planes.offset`
+/// `planes.residual`, all in one run of the team; `planes.offset`
 /// must hold the sources' values at the step's end. `stage` must hold the
 /// iteration batches linearised at `x`. Bitwise the plane-by-plane sums for
 /// finite weights, which a step of positive length has. Opens one
@@ -381,10 +385,7 @@ pub fn assembleTransient(
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(step.jacobian_step.len == planes.jacobian.len);
     const scope = probe.begin(site.io);
-    matrixInto(system, stage, planes, x, step.jacobian_step, step.weights, pool, width);
-    solver.linear.applyAt(system.stepped, step.jacobian_step, x, planes.residual, lane_count, pool, width);
-    const charges_part: kernel.pull.Charges = .{ .offset = planes.charge_offset, .pull = system.charges.iteration, .weights = step.weights, .history = step.history, .out = planes.charge };
-    kernel.pull.residual(pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, charges_part, planes.residual, lane_count);
+    pull(system, stage, planes, x, .step, step, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
@@ -402,10 +403,7 @@ pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Plan
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(jacobian_step.len == planes.jacobian.len);
     const scope = probe.begin(site.io);
-    matrixInto(system, stage, planes, x, jacobian_step, weights, pool, width);
-    solver.linear.applyAt(system.stepped, jacobian_step, x, planes.residual, lane_count, pool, width);
-    kernel.pull.residual(pool, width, planes.residual, planes.offset, system.currents.iteration, stage.cells, null, planes.residual, lane_count);
-    deviceCharges(system, stage, planes, pool, width);
+    pull(system, stage, planes, x, .ahead, .{ .weights = weights, .jacobian_step = jacobian_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.capacitance.pattern.slotCount() + 2 * system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
@@ -454,25 +452,32 @@ comptime {
 // ---- private ----
 
 /// The Newton matrix at the iterate `x` into `planes.jacobian`, in the form
-/// `planes` asks for: `base` plus the iteration devices' conductances and,
-/// with `weights`, their weighted capacitances. Reduced, the remaining
-/// matrix and the held rows, then the column of each source whose node is
-/// off its value in some lane: at its value it moves by an exact zero.
-fn matrixInto(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, base: []const f64, weights: ?[]const f64, pool: *exec.Pool, width: exec.Width) void {
+/// `planes` asks for, the residual into `planes.residual` and, unless at
+/// rest, the devices' charges into `planes.charge`: one run of the team over
+/// the remaining matrix, the held rows and the residual. Then the column of each source whose
+/// node is off its value in some lane: at its value it moves by an exact zero.
+fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
-    if (planes.form == .whole) return kernel.pull.jacobian(pool, width, system.jacobian, base, stage.cells, weights, planes.jacobian, lane_count);
-    const reduced = &system.reduced.?;
-    const split = &reduced.split;
-    const pulled = [2]u32{ 0, split.columnOf(0)[0] };
-    kernel.pull.listed(pool, width, reduced.pull, pulled, base, stage.cells, weights, planes.jacobian, lane_count);
-    for (split.sources, 0..) |source, k| {
+    const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
+    const matrix_part: kernel.pull.Matrix = .{ .table = if (reduced) |part| &part.table else &system.whole, .base = step.jacobian_step, .out = planes.jacobian };
+    const residual: kernel.pull.Residual = .{
+        .table = &system.rows,
+        .values = step.jacobian_step,
+        .x = x,
+        .offset = planes.offset,
+        .charges = if (dynamics == .rest) null else .{ .offset = planes.charge_offset, .history = step.history, .out = planes.charge },
+        .out = planes.residual,
+    };
+    kernel.pull.system(pool, width, dynamics, if (reduced) |part| part.main() else system.order, stage.cells, step.weights, matrix_part, residual, lane_count);
+    const part = reduced orelse return;
+    for (part.split.sources, 0..) |source, k| {
         var moves = planes.form == .reduced_with_columns;
         for (0..lane_count) |lane| {
             const volts = x[laneIndex(source.node, lane, lane_count)];
-            // The branch row's residual, as `kernel.pull.residual` forms it.
+            // The branch row's residual, as `kernel.pull` forms it.
             moves = moves or (if (source.negative) -volts else volts) + planes.offset[laneIndex(source.branch, lane, lane_count)] != 0;
         }
-        if (moves) kernel.pull.listed(pool, width, reduced.pull, split.columnOf(k), base, stage.cells, weights, planes.jacobian, lane_count);
+        if (moves) kernel.pull.system(pool, width, dynamics, part.columnOf(k), stage.cells, step.weights, matrix_part, null, lane_count);
     }
 }
 
@@ -496,13 +501,13 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     const g_count = g_list.rows.len;
     const both = try unionSlots(memory, gpa, n, g_list, c_list);
     defer gpa.free(both.slots);
-    // `jacobianPull` reads the iteration plane of `G` and nothing keeps it.
+    // `jacobianOf` reads the iteration plane of `G` and nothing keeps it.
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
     const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
     const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
-    const jacobian = try jacobianPull(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
+    const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
     const stepped = try steppedSlots(memory, gpa, both.pattern, .{ conductance.matrix, capacitance_matrix.matrix }, inner.outer_slots);
     var f_list = try contributed.of(gpa, circuit, layout, .f);
     defer f_list.deinit(gpa);
@@ -510,6 +515,9 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     var q_list: Contributions = if (charged) try contributed.of(gpa, circuit, layout, .q) else .empty;
     defer q_list.deinit(gpa);
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
+    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration);
+    const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount());
+    const order = try kernel.pull_table.inOrder(memory, whole, rows);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
@@ -524,6 +532,9 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
         .charges = charge_pulls,
         .source_rows = source_rows,
         .stepped = stepped,
+        .rows = rows,
+        .whole = whole,
+        .order = order,
     };
 }
 
@@ -536,7 +547,7 @@ fn steppedSlots(memory: Allocator, gpa: Allocator, pattern: core.pattern.Pattern
         try slots.ensureUnusedCapacity(gpa, plane.linear_slots.len + plane.pattern.slotCount());
         for (plane.linear_slots) |slot| slots.appendAssumeCapacity(if (which == 0) slot else capacitance_slots[slot]);
         for (0..plane.pattern.slotCount()) |slot| {
-            if (segmentOf(plane.step, slot).len != 0) slots.appendAssumeCapacity(if (which == 0) @intCast(slot) else capacitance_slots[slot]);
+            if (pulled.segmentOf(plane.step, slot).len != 0) slots.appendAssumeCapacity(if (which == 0) @intCast(slot) else capacitance_slots[slot]);
         }
     }
     return core.pattern.subset(memory, gpa, pattern, slots.items);
@@ -590,58 +601,6 @@ fn matrix(memory: Allocator, iteration_memory: Allocator, gpa: Allocator, patter
         .matrix = .{ .pattern = pattern, .step = pulls.step, .linear_slots = linear_slots, .linear_values = linear_values },
         .iteration = pulls.iteration,
     };
-}
-
-/// The iteration plane of the Newton matrix over the slots of `G`'s pattern
-/// it touches: each slot that `g_pull` (over `G`'s slots) or `c_pull`
-/// (over `C`'s, lying at `capacitance_slots`) gives a term,
-/// ascending, with both segments of terms in their pulls' order.
-fn jacobianPull(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!kernel.pull.Jacobian {
-    const slot_count = g_pull.slotCount();
-    assert(c_pull.slotCount() == capacitance_slots.len);
-    // The slot of `C`'s pattern lying at each slot of `G`'s, `none` where none does.
-    const capacitance_at = try gpa.alloc(u32, slot_count);
-    defer gpa.free(capacitance_at);
-    @memset(capacitance_at, none);
-    for (capacitance_slots, 0..) |slot, inner| capacitance_at[slot] = @intCast(inner);
-    var touched: u32 = 0;
-    for (0..slot_count) |slot| touched += @intFromBool(segmentOf(g_pull, slot).len + capacitanceAt(c_pull, capacitance_at, slot).len != 0);
-    const slots = try memory.alloc(u32, touched);
-    const starts = try memory.alloc(u32, 2 * (@as(usize, touched) + 1));
-    const conductance_terms = try memory.alloc(Term, g_pull.terms.len);
-    const capacitance_terms = try memory.alloc(Term, c_pull.terms.len);
-    var next: u32 = 0;
-    var filled: [2]u32 = .{ 0, 0 };
-    for (0..slot_count) |slot| {
-        const segments = [2][]const Term{ segmentOf(g_pull, slot), capacitanceAt(c_pull, capacitance_at, slot) };
-        if (segments[0].len + segments[1].len == 0) continue;
-        slots[next] = @intCast(slot);
-        for (segments, [2][]Term{ conductance_terms, capacitance_terms }, &filled, 0..) |segment, terms, *at, part| {
-            starts[part * (touched + 1) + next] = at.*;
-            for (terms[at.*..][0..segment.len], segment) |*copied, term| copied.* = term;
-            at.* += @intCast(segment.len);
-        }
-        next += 1;
-    }
-    assert(next == touched);
-    starts[touched] = filled[0];
-    starts[2 * touched + 1] = filled[1];
-    return .{
-        .slots = slots,
-        .conductance = .{ .segment_starts = starts[0 .. touched + 1], .terms = conductance_terms[0..filled[0]] },
-        .capacitance = .{ .segment_starts = starts[touched + 1 ..], .terms = capacitance_terms[0..filled[1]] },
-    };
-}
-
-/// The terms of slot `slot` of `map`.
-fn segmentOf(map: PullMap, slot: usize) []const Term {
-    return map.terms[map.segment_starts[slot]..map.segment_starts[slot + 1]];
-}
-
-/// The terms of the slot of `C` lying at slot `slot` of `G`, none where none lies there.
-fn capacitanceAt(c_pull: PullMap, capacitance_at: []const u32, slot: usize) []const Term {
-    const inner = capacitance_at[slot];
-    return if (inner == none) &.{} else segmentOf(c_pull, inner);
 }
 
 /// The pull maps of the contributions of `list` over `slot_count` slots,
