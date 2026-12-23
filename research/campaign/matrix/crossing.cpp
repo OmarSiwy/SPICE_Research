@@ -1,7 +1,8 @@
-// May the parts that combined's solver works in (parts.hpp, cut from the thinned device-free L) serve a thinned L U of the matrix
+// May the tree that combined's solver works in (parts.hpp, cut from the thinned device-free L) serve a thinned L U of the matrix
 // itself at long steps? What such a factor has to leave out because it joins two parts, and what that costs in directions.
 //
-//   crossing <dump> <parts,parts,...> [cut] [dump the parts are cut from: a run cuts them once, at its first length]
+//   crossing <dump> <parts,parts,...> [cut] [dump the tree is cut from: a run cuts it once, at its first length] [order file]
+// (23 Dec: the tree of tops of combined 796c9f40; the parts and one top of 21c0fb6 before.)
 //
 // A dump is that of `mx-incomplete ... dump= dump_at=`: the held matrix, then the exact one
 #include "common.hpp"
@@ -45,7 +46,7 @@ int main(int argc, char** argv) {
     const int n = s.rows.n;
     std::string list = argv[2];
     for (char* word = std::strtok(&list[0], ","); word; word = std::strtok(nullptr, ",")) {
-        Ints order = order_for(s.rows, "");
+        Ints order = order_for(s.rows, argc > 5 ? argv[5] : "");
         SparseFactor l;
         if (!l.factor(first.rows, first.values[0].data(), order, cut)) stop("not positive");
         Parts parts;
@@ -65,8 +66,8 @@ int main(int argc, char** argv) {
             for (int p = s.rows.start[u]; p < s.rows.start[u + 1]; p++) { line.push_back({(double)step[s.rows.column[p]], s.values[0][p], s.values[1][p]}); if (s.rows.column[p] == u) diagonal = std::fabs(s.values[1][p]); }
             std::sort(line.begin(), line.end());
             for (const auto& e : line) {
-                const int j = int(e[0]), mine = parts.part_of(k), its = parts.part_of(j);
-                const bool crosses = mine != its && mine < parts.count && its < parts.count;
+                const int j = int(e[0]), mine = parts.node_of[k], its = parts.node_of[j];
+                const bool crosses = !parts.above(mine, its) && !parts.above(its, mine);
                 rows.column.push_back(j); held.push_back(e[1]); exact.push_back(e[2]); apart.push_back(crosses ? 0 : e[2]);
                 all++;
                 if (crosses && e[2] != 0) { joined++; const double size = std::fabs(e[2]) / diagonal; largest = std::max(largest, size); small += size < 1e-3; }
@@ -79,8 +80,8 @@ int main(int argc, char** argv) {
         SparseFactor free_;
         const bool good = whole.factor(rows, exact.data(), same, cut), good_parts = by_parts.factor(rows, apart.data(), same, cut);
         free_.factor(rows, held.data(), same, cut);
-        std::printf("%s, %d parts, top %d of %d rows: %ld of %ld entries join two parts, %ld under 1e-3 of the row's diagonal, the largest %.2g of it; directions: device-free %d, whole %d, whole by parts %d; entries %zu, %zu\n",
-            argv[1], parts.count, n - parts.top(), n, joined, all, small, largest, directions(rows, exact, b, [&](double* v) { free_.solve(v); }), good ? directions(rows, exact, b, [&](double* v) { whole.solve(v); }) : -1,
+        std::printf("%s, %d parts, above them %d of %d rows: %ld of %ld entries join two parts, %ld under 1e-3 of the row's diagonal, the largest %.2g of it; directions: device-free %d, whole %d, whole by parts %d; entries %zu, %zu\n",
+            argv[1], parts.count, n - parts.node[parts.count - 1].to, n, joined, all, small, largest, directions(rows, exact, b, [&](double* v) { free_.solve(v); }), good ? directions(rows, exact, b, [&](double* v) { whole.solve(v); }) : -1,
             good_parts ? directions(rows, exact, b, [&](double* v) { by_parts.solve(v); }) : -1, whole.entries(), by_parts.entries());
     }
 }

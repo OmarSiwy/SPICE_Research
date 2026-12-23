@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Stock ngspice 45.2 (one thread) on a layout's deck, from the same start: with KLU, or with --sparse its default, Sparse 1.3.
 
-    python3 -I stock.py <name> [--fine] [--end <s>] [--no-write] [--sparse]
+    python3 -I stock.py <name> [--fine | --finer] [--end <s>] [--no-write] [--sparse]
 
 Writes cases/<name>.ngspice (every node, the start first) or, with --fine, cases/<name>.fine (steps of 1 ps, tolerances a
-tenth). Prints ngspice's own counts and seconds as one line of JSON.
+tenth), or, with --finer, cases/<name>.finer (0.5 ps, tolerances a hundredth: the fine run's own error). Prints ngspice's own counts and seconds as one line of JSON.
 """
 import json
 import os
@@ -25,6 +25,7 @@ import compare  # noqa: E402
 import settle  # noqa: E402
 
 DATA = settle.DATA
+FINER = "--finer" in sys.argv
 
 
 def start_of(name):
@@ -55,13 +56,13 @@ def deck(name, start, end, fine, out, nodes):
         elif w[0] == "tran":
             step, stop = w[1], end or float(w[2])
     text += [f".ic v({n})={v!r}" for n, v in zip(nodes, start[1:].tolist())]
-    text += [(".options acct" if "--sparse" in sys.argv else ".options klu") + (" reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "option numdgt=17",
-             f"tran {step} {stop!r}" + (" 0 1e-12" if fine else "") + " uic", "rusage all", f"wrdata {out} " + " ".join(f"v({n})" for n in nodes), "quit", ".endc", ".end"]
+    text += [(".options acct" if "--sparse" in sys.argv else ".options klu") + (" reltol=1e-5 vntol=1e-8" if FINER else " reltol=1e-4 vntol=1e-7" if fine else ""), ".control", "set wr_singlescale", "option numdgt=17",
+             f"tran {step} {stop!r}" + (" 0 5e-13" if FINER else " 0 1e-12" if fine else "") + " uic", "rusage all", f"wrdata {out} " + " ".join(f"v({n})" for n in nodes), "quit", ".endc", ".end"]
     return "\n".join(text) + "\n"
 
 
 def main():
-    name, fine = sys.argv[1], "--fine" in sys.argv
+    name, fine = sys.argv[1], FINER or "--fine" in sys.argv
     end = float(sys.argv[sys.argv.index("--end") + 1]) if "--end" in sys.argv else None
     start, nodes = start_of(name), []
     with tempfile.TemporaryDirectory(dir=DATA) as work:
@@ -79,7 +80,7 @@ def main():
         log = run.stdout + run.stderr
         if files:
             rows = cases.read_parts(files)
-            settle.table(os.path.join(DATA, "cases", name + (".fine" if fine else ".ngspice")), np.vstack([start[None, :], rows]))
+            settle.table(os.path.join(DATA, "cases", name + (".finer" if FINER else ".fine" if fine else ".ngspice")), np.vstack([start[None, :], rows]))
     fields = {}
     for line in log.splitlines():
         match = re.match(r"^([A-Za-z][A-Za-z ,\-]+?)(?: \(seconds\))? = ([-+0-9.eE]+)\s*$", line.strip())

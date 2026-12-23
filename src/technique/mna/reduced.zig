@@ -12,9 +12,8 @@
 //! Contents:
 //! - `pub const Reduced = struct`: a reduction and the table that fills its plane.
 //!     - `pub fn deinit(reduced: *Reduced) void`
-//!     - `pub fn main(reduced: *const Reduced) Order`
-//!     - `pub fn columnOf(reduced: *const Reduced, k: usize) Order`
 //! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced`
+//! - `pub fn tableOf(memory: Allocator, gpa: Allocator, split: *const Reduction, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -26,40 +25,24 @@ const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 const grouping = kernel.grouping;
 const Table = grouping.Table;
-const Order = grouping.Order;
 const Laying = grouping.Laying;
 const pulled = @import("pulled.zig");
 const Jacobian = pulled.Jacobian;
+const Tables = pulled.Tables;
 const Reduction = solver.linear.reduction.Reduction;
 const Held = solver.linear.reduction.Held;
 
-/// A reduction and what each entry of its plane is pulled from.
+/// A reduction and what its plane and the residual are pulled by.
 pub const Reduced = struct {
     split: Reduction,
-    /// Entry by entry of `split`: cut where the held columns begin, then
-    /// after each. Lives with the system, as `order` does.
-    table: Table,
-    /// An assembly's chunks, then the held columns'.
-    order: Order,
-    /// The chunks of `order` every assembly pulls.
-    always: u32,
+    /// The matrix's table entry by entry of `split`: cut where the held columns
+    /// begin, then after each. Lives with the system, as the order does.
+    tables: Tables,
 
     /// Frees the reduction.
     pub fn deinit(reduced: *Reduced) void {
         reduced.split.deinit();
         reduced.* = undefined;
-    }
-
-    /// The order of the chunks that hold no column of a source.
-    pub fn main(reduced: *const Reduced) Order {
-        return reduced.order.stretch(0, reduced.always);
-    }
-
-    /// The order of the chunks of source `k`'s column alone.
-    pub fn columnOf(reduced: *const Reduced, k: usize) Order {
-        const ends = reduced.table.chunk_ends;
-        const past = reduced.always - ends[0];
-        return reduced.order.stretch(past + ends[k], past + ends[k + 1]);
     }
 };
 
@@ -73,17 +56,18 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
     var split: Reduction = try .init(gpa, whole, sources);
     errdefer split.deinit();
-    const cuts = try gpa.alloc(u32, sources.len + 1);
+    const table = try tableOf(memory, gpa, &split, pull, whole.slotCount(), zero, laying);
+    return .{ .split = split, .tables = try .init(memory, table, rows) };
+}
+
+/// The table of the plane of `split`, a reduction of a pattern of `slot_count`
+/// slots, from the terms of `pull`. In `memory`, scratch in `gpa`.
+pub fn tableOf(memory: Allocator, gpa: Allocator, split: *const Reduction, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table {
+    const cuts = try gpa.alloc(u32, split.sources.len + 1);
     defer gpa.free(cuts);
     cuts[0] = split.columnOf(0)[0];
     for (cuts[1..], 0..) |*cut, k| cut.* = split.columnOf(k)[1];
-    const table = try pulled.matrixTable(memory, gpa, pull, whole.slotCount(), split.from, cuts, zero, laying);
-    return .{
-        .split = split,
-        .table = table,
-        .order = try grouping.inOrder(memory, table, rows),
-        .always = @intCast(table.chunk_ends[0] + rows.chunks.len),
-    };
+    return pulled.matrixTable(memory, gpa, pull, slot_count, split.from, cuts, zero, laying);
 }
 
 // ---- private ----

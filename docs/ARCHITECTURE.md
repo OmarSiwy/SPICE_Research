@@ -292,7 +292,7 @@ the worker count.
 | `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
 | `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
 | `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
-| `pub fn systemOf(gpa, circuit, layout, wanted) Allocator.Error!System` | `unknowns` with only the tables the session pulls by, reduced or not (DECISIONS GA3) |
+| `pub fn systemOf(gpa, circuit, layout, wanted) Allocator.Error!System` | `unknowns` with only the tables the session pulls by, reduced or not (DECISIONS GA3); for a stage that replays also those that read the transistors' own blocks (`assembly.Blocked`, GA4) |
 | `pub fn reduce(system, gpa, circuit) Allocator.Error!bool` | builds the matrix without the nodes that ideal sources fix (DECISIONS AS1); false where no source qualifies |
 
 ### 6.4 Bench case (`bench/<name>.zig`)

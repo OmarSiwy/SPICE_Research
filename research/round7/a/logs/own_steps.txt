@@ -1,0 +1,1254 @@
+== sweep 1: run/r7a-own, on runners; one line a setting (own_steps.py), visits v = transistors t and nodes n over ngspice's, m the mesh's part, ev evaluations, err the share of the limit
+islands .ngspice {'tran': {'steps': 1003, 'rejected': 0, 'iterations': 3035}}
+islands: 1707 nodes, 1003 steps to 3.00 ns
+islands: 3304 transistors, 1658 unknowns, 1003 steps, 3035 iterations, ngspice's total error worst 59.236 rms 0.4670 mV
+tau=1e-3                                       v 0.403 t 0.530 n 0.150 m 0.000 ev 0.460 | err 1.49 w 42.80 r 0.6995 |
+tau=5e-4                                       v 0.435 t 0.562 n 0.183 m 0.000 ev 0.479 | err 1.09 w 42.90 r 0.5134 |
+tau=3e-4                                       v 0.455 t 0.582 n 0.204 m 0.000 ev 0.483 | err 0.99 w 42.67 r 0.4668 |
+tau=2e-4                                       v 0.465 t 0.589 n 0.219 m 0.000 ev 0.473 | err 0.97 w 42.67 r 0.4562 |
+tau=1e-4                                       v 0.485 t 0.606 n 0.244 m 0.000 ev 0.460 | err 0.95 w 42.86 r 0.4469 |
+tau=3e-4 edge=1e-3                             v 0.600 t 0.772 n 0.258 m 0.000 ev 0.541 | err 0.33 w 7.68 r 0.1566 |
+tau=2e-4 edge=3e-3                             v 0.518 t 0.657 n 0.241 m 0.000 ev 0.487 | err 0.33 w 15.54 r 0.1554 |
+tau=2e-4 edge=1e-3                             v 0.639 t 0.818 n 0.284 m 0.000 ev 0.547 | err 0.24 w 7.75 r 0.1138 |
+tau=1e-4 edge=1e-3                             v 0.675 t 0.859 n 0.310 m 0.000 ev 0.533 | err 0.16 w 7.75 r 0.0763 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.516 t 0.654 n 0.239 m 0.000 ev 0.548 | err 0.33 w 15.54 r 0.1543 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.555 t 0.700 n 0.267 m 0.000 ev 0.490 | err 0.31 w 15.59 r 0.1453 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.521 t 0.662 n 0.241 m 0.000 ev 0.488 | err 0.33 w 15.55 r 0.1537 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.518 t 0.657 n 0.241 m 0.000 ev 0.487 | err 0.33 w 15.54 r 0.1554 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.515 t 0.655 n 0.237 m 0.000 ev 0.483 | err 0.32 w 13.07 r 0.1522 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.521 t 0.661 n 0.240 m 0.000 ev 0.502 | err 0.33 w 15.54 r 0.1563 |
+logic_10k: 10444 transistors, 5222 unknowns, 101 steps, 286 iterations, ngspice's total error worst 25.939 rms 0.3195 mV; A: evaluations 351993, solve
+tau=1e-3                                       v 0.205 t 0.216 n 0.184 m 0.000 ev 0.199 | err 0.75 w 19.44 r 0.2379 | 0.33  evaluate 55 assemble 18 test 4 bound 7 solve 5 ticks 1 = 90 of 278
+tau=5e-4                                       v 0.225 t 0.237 n 0.200 m 0.000 ev 0.223 | err 0.57 w 14.84 r 0.1604 | 0.36  evaluate 61 assemble 20 test 4 bound 8 solve 6 ticks 1 = 100 of 278
+tau=3e-4                                       v 0.240 t 0.254 n 0.212 m 0.000 ev 0.240 | err 0.48 w 12.40 r 0.1246 | 0.38  evaluate 66 assemble 20 test 4 bound 8 solve 6 ticks 1 = 106 of 278
+tau=2e-4                                       v 0.254 t 0.268 n 0.224 m 0.000 ev 0.255 | err 0.48 w 12.40 r 0.1113 | 0.41  evaluate 70 assemble 22 test 4 bound 9 solve 6 ticks 1 = 113 of 278
+tau=1e-4                                       v 0.279 t 0.295 n 0.246 m 0.000 ev 0.280 | err 0.48 w 12.40 r 0.0982 | 0.45  evaluate 77 assemble 25 test 5 bound 10 solve 7 ticks 2 = 125 of 278
+tau=3e-4 edge=1e-3                             v 0.279 t 0.299 n 0.239 m 0.000 ev 0.282 | err 0.23 w 4.07 r 0.0731 | 0.45  evaluate 78 assemble 24 test 5 bound 10 solve 6 ticks 2 = 124 of 278
+tau=2e-4 edge=3e-3                             v 0.276 t 0.295 n 0.239 m 0.000 ev 0.281 | err 0.23 w 4.19 r 0.0732 | 0.45  evaluate 77 assemble 25 test 5 bound 10 solve 7 ticks 2 = 125 of 278
+tau=2e-4 edge=1e-3                             v 0.298 t 0.320 n 0.255 m 0.000 ev 0.301 | err 0.19 w 4.02 r 0.0605 | 0.47  evaluate 83 assemble 25 test 5 bound 10 solve 6 ticks 2 = 132 of 278
+tau=1e-4 edge=1e-3                             v 0.332 t 0.357 n 0.283 m 0.000 ev 0.336 | err 0.16 w 2.84 r 0.0501 | 0.55  evaluate 93 assemble 33 test 7 bound 12 solve 8 ticks 2 = 154 of 278
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.276 t 0.295 n 0.239 m 0.000 ev 0.304 | err 0.23 w 4.19 r 0.0732 | 0.47  evaluate 84 assemble 25 test 5 bound 10 solve 7 ticks 2 = 132 of 278
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.322 t 0.346 n 0.273 m 0.000 ev 0.347 | err 0.19 w 4.98 r 0.0608 | 0.57  evaluate 96 assemble 34 test 7 bound 11 solve 8 ticks 2 = 158 of 278
+tau=2e-4 edge=3e-3 fit=0                       v 0.276 t 0.295 n 0.239 m 0.000 ev 0.281 | err 0.23 w 4.19 r 0.0732 | 0.45  evaluate 77 assemble 25 test 5 bound 10 solve 7 ticks 2 = 125 of 278
+tau=2e-4 edge=3e-3 forecast=0                  v 0.276 t 0.295 n 0.239 m 0.000 ev 0.281 | err 0.23 w 4.19 r 0.0732 | 0.45  evaluate 77 assemble 25 test 5 bound 10 solve 7 ticks 2 = 125 of 278
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.276 t 0.295 n 0.239 m 0.000 ev 0.282 | err 0.23 w 4.19 r 0.0732 | 0.45  evaluate 78 assemble 25 test 5 bound 10 solve 7 ticks 2 = 125 of 278
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.276 t 0.294 n 0.239 m 0.000 ev 0.286 | err 0.23 w 4.19 r 0.0732 | 0.48  evaluate 79 assemble 30 test 6 bound 10 solve 7 ticks 2 = 134 of 278
+sram_10k: 10216 transistors, 3444 unknowns, 141 steps, 341 iterations, ngspice's total error worst 46.364 rms 0.5347 mV
+tau=1e-3                                       v 0.409 t 0.446 n 0.298 m 0.000 ev 0.481 | err 0.56 w 12.58 r 0.3015 |
+tau=5e-4                                       v 0.441 t 0.480 n 0.325 m 0.000 ev 0.505 | err 0.45 w 12.99 r 0.2418 |
+tau=3e-4                                       v 0.536 t 0.581 n 0.401 m 0.000 ev 0.583 | err 0.39 w 12.81 r 0.2117 |
+tau=2e-4                                       v 0.563 t 0.609 n 0.428 m 0.000 ev 0.614 | err 0.40 w 14.51 r 0.2164 |
+tau=1e-4                                       v 0.666 t 0.717 n 0.516 m 0.000 ev 0.729 | err 0.33 w 12.33 r 0.1751 |
+tau=3e-4 edge=1e-3                             v 0.613 t 0.672 n 0.438 m 0.000 ev 0.663 | err 0.25 w 8.02 r 0.1354 |
+tau=2e-4 edge=3e-3                             v 0.630 t 0.684 n 0.468 m 0.000 ev 0.690 | err 0.29 w 12.01 r 0.1566 |
+tau=2e-4 edge=1e-3                             v 0.688 t 0.743 n 0.525 m 0.000 ev 0.700 | err 0.22 w 8.13 r 0.1158 |
+tau=1e-4 edge=1e-3                             v 0.722 t 0.781 n 0.545 m 0.000 ev 0.784 | err 0.16 w 5.95 r 0.0837 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.630 t 0.684 n 0.468 m 0.000 ev 0.712 | err 0.29 w 12.01 r 0.1566 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.639 t 0.689 n 0.491 m 0.000 ev 0.714 | err 0.28 w 12.01 r 0.1502 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.630 t 0.684 n 0.468 m 0.000 ev 0.690 | err 0.29 w 12.01 r 0.1566 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.630 t 0.684 n 0.468 m 0.000 ev 0.690 | err 0.29 w 12.01 r 0.1566 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.630 t 0.684 n 0.468 m 0.000 ev 0.690 | err 0.29 w 12.01 r 0.1566 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.630 t 0.684 n 0.468 m 0.000 ev 0.845 | err 0.29 w 12.01 r 0.1568 |
+islands: 3304 transistors, 1658 unknowns, 1003 steps, 3035 iterations, ngspice's total error worst 59.924 rms 0.4710 mV
+tau=1e-3                                       v 0.403 t 0.530 n 0.150 m 0.000 ev 0.460 | err 1.48 w 43.34 r 0.7011 |
+tau=5e-4                                       v 0.435 t 0.562 n 0.183 m 0.000 ev 0.479 | err 1.09 w 43.44 r 0.5164 |
+tau=3e-4                                       v 0.455 t 0.582 n 0.204 m 0.000 ev 0.483 | err 0.99 w 43.18 r 0.4702 |
+tau=2e-4                                       v 0.465 t 0.589 n 0.219 m 0.000 ev 0.473 | err 0.97 w 43.18 r 0.4597 |
+tau=1e-4                                       v 0.485 t 0.606 n 0.244 m 0.000 ev 0.460 | err 0.95 w 43.41 r 0.4504 |
+tau=3e-4 edge=1e-3                             v 0.600 t 0.772 n 0.258 m 0.000 ev 0.541 | err 0.33 w 8.35 r 0.1580 |
+tau=2e-4 edge=3e-3                             v 0.518 t 0.657 n 0.241 m 0.000 ev 0.487 | err 0.33 w 16.33 r 0.1582 |
+tau=2e-4 edge=1e-3                             v 0.639 t 0.818 n 0.284 m 0.000 ev 0.547 | err 0.24 w 8.43 r 0.1155 |
+tau=1e-4 edge=1e-3                             v 0.675 t 0.859 n 0.310 m 0.000 ev 0.533 | err 0.17 w 8.43 r 0.0790 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.516 t 0.654 n 0.239 m 0.000 ev 0.548 | err 0.33 w 16.33 r 0.1571 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.555 t 0.700 n 0.267 m 0.000 ev 0.490 | err 0.32 w 16.37 r 0.1497 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.521 t 0.662 n 0.241 m 0.000 ev 0.488 | err 0.33 w 16.34 r 0.1566 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.518 t 0.657 n 0.241 m 0.000 ev 0.487 | err 0.33 w 16.33 r 0.1582 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.515 t 0.655 n 0.237 m 0.000 ev 0.483 | err 0.33 w 13.78 r 0.1552 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.521 t 0.661 n 0.240 m 0.000 ev 0.502 | err 0.34 w 16.33 r 0.1593 |
+opamp_loop: 7 transistors, 5 unknowns, 419 steps, 847 iterations, ngspice's total error worst 0.898 rms 0.0248 mV
+tau=1e-3                                       v 0.162 t 0.169 n 0.153 m 0.000 ev 0.159 | err 10.78 w 9.72 r 0.2602 |
+tau=5e-4                                       v 0.174 t 0.180 n 0.165 m 0.000 ev 0.166 | err 6.89 w 4.35 r 0.1714 |
+tau=3e-4                                       v 0.193 t 0.200 n 0.183 m 0.000 ev 0.190 | err 5.54 w 4.99 r 0.0977 |
+tau=2e-4                                       v 0.202 t 0.208 n 0.194 m 0.000 ev 0.199 | err 2.37 w 0.63 r 0.0589 |
+tau=1e-4                                       v 0.241 t 0.250 n 0.227 m 0.000 ev 0.235 | err 1.59 w 0.61 r 0.0396 |
+tau=3e-4 edge=1e-3                             v 0.206 t 0.214 n 0.194 m 0.000 ev 0.197 | err 2.85 w 1.72 r 0.0709 |
+tau=2e-4 edge=3e-3                             v 0.208 t 0.214 n 0.200 m 0.000 ev 0.200 | err 2.32 w 0.32 r 0.0578 |
+tau=2e-4 edge=1e-3                             v 0.226 t 0.234 n 0.215 m 0.000 ev 0.216 | err 2.51 w 0.95 r 0.0626 |
+tau=1e-4 edge=1e-3                             v 0.258 t 0.269 n 0.242 m 0.000 ev 0.242 | err 1.47 w 0.40 r 0.0366 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.208 t 0.214 n 0.200 m 0.000 ev 0.202 | err 2.32 w 0.32 r 0.0578 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.208 t 0.213 n 0.201 m 0.000 ev 0.201 | err 2.28 w 0.33 r 0.0567 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.211 t 0.218 n 0.201 m 0.000 ev 0.205 | err 2.55 w 0.44 r 0.0634 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.208 t 0.214 n 0.200 m 0.000 ev 0.200 | err 2.32 w 0.32 r 0.0578 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.208 t 0.214 n 0.200 m 0.000 ev 0.200 | err 2.32 w 0.32 r 0.0578 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.208 t 0.214 n 0.200 m 0.000 ev 0.223 | err 2.32 w 0.32 r 0.0578 |
+opamp_open: 7 transistors, 4 unknowns, 419 steps, 853 iterations, ngspice's total error worst 0.351 rms 0.0378 mV
+tau=1e-3                                       v 0.159 t 0.166 n 0.148 m 0.000 ev 0.168 | err 16.44 w 4.10 r 0.6250 |
+tau=5e-4                                       v 0.187 t 0.196 n 0.172 m 0.000 ev 0.176 | err 7.32 w 2.14 r 0.2782 |
+tau=3e-4                                       v 0.210 t 0.218 n 0.195 m 0.000 ev 0.195 | err 9.55 w 2.10 r 0.3631 |
+tau=2e-4                                       v 0.238 t 0.247 n 0.221 m 0.000 ev 0.223 | err 5.73 w 1.79 r 0.2179 |
+tau=1e-4                                       v 0.287 t 0.298 n 0.267 m 0.000 ev 0.269 | err 2.13 w 0.47 r 0.0811 |
+tau=3e-4 edge=1e-3                             v 0.210 t 0.218 n 0.196 m 0.000 ev 0.195 | err 9.56 w 2.10 r 0.3632 |
+tau=2e-4 edge=3e-3                             v 0.238 t 0.247 n 0.221 m 0.000 ev 0.223 | err 5.73 w 1.79 r 0.2180 |
+tau=2e-4 edge=1e-3                             v 0.239 t 0.248 n 0.223 m 0.000 ev 0.224 | err 5.68 w 1.79 r 0.2160 |
+tau=1e-4 edge=1e-3                             v 0.289 t 0.301 n 0.268 m 0.000 ev 0.273 | err 2.13 w 0.47 r 0.0811 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.238 t 0.247 n 0.221 m 0.000 ev 0.224 | err 5.73 w 1.79 r 0.2180 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.234 t 0.243 n 0.218 m 0.000 ev 0.224 | err 4.74 w 0.98 r 0.1803 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.238 t 0.247 n 0.221 m 0.000 ev 0.223 | err 5.73 w 1.79 r 0.2180 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.238 t 0.247 n 0.221 m 0.000 ev 0.223 | err 5.73 w 1.79 r 0.2180 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.238 t 0.247 n 0.221 m 0.000 ev 0.223 | err 5.73 w 1.79 r 0.2180 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.238 t 0.247 n 0.221 m 0.000 ev 0.267 | err 5.74 w 1.79 r 0.2182 |
+chain_analog: 16 transistors, 8 unknowns, 419 steps, 911 iterations, ngspice's total error worst 368.541 rms 9.5082 mV
+tau=1e-3                                       v 0.335 t 0.359 n 0.288 m 0.000 ev 0.500 | err 2.09 w 774.91 r 15.6606 |
+tau=5e-4                                       v 0.372 t 0.396 n 0.323 m 0.000 ev 0.534 | err 0.86 w 319.64 r 6.4817 |
+tau=3e-4                                       v 0.410 t 0.440 n 0.350 m 0.000 ev 0.553 | err 0.27 w 100.74 r 2.4183 |
+tau=2e-4                                       v 0.457 t 0.491 n 0.388 m 0.000 ev 0.590 | err 0.25 w 92.98 r 2.1815 |
+tau=1e-4                                       v 0.476 t 0.509 n 0.410 m 0.000 ev 0.577 | err 0.24 w 88.47 r 1.8861 |
+tau=3e-4 edge=1e-3                             v 0.476 t 0.507 n 0.412 m 0.000 ev 0.612 | err 0.31 w 115.39 r 2.3428 |
+tau=2e-4 edge=3e-3                             v 0.525 t 0.563 n 0.450 m 0.000 ev 0.680 | err 0.31 w 113.57 r 2.2901 |
+tau=2e-4 edge=1e-3                             v 0.528 t 0.565 n 0.455 m 0.000 ev 0.645 | err 0.21 w 78.53 r 1.6928 |
+tau=1e-4 edge=1e-3                             v 0.606 t 0.648 n 0.521 m 0.000 ev 0.707 | err 0.18 w 66.17 r 1.2320 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.539 t 0.575 n 0.466 m 0.000 ev 0.725 | err 0.31 w 113.57 r 2.3363 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.495 t 0.524 n 0.438 m 0.000 ev 0.673 | err 0.31 w 115.69 r 2.3864 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.525 t 0.563 n 0.450 m 0.000 ev 0.680 | err 0.31 w 113.57 r 2.2901 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.525 t 0.563 n 0.450 m 0.000 ev 0.680 | err 0.31 w 113.57 r 2.2901 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.525 t 0.563 n 0.450 m 0.000 ev 0.680 | err 0.31 w 113.57 r 2.2901 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.517 t 0.552 n 0.447 m 0.000 ev 0.787 | err 0.24 w 88.69 r 1.8466 |
+sleeper: 16 transistors, 8 unknowns, 543 steps, 1150 iterations, ngspice's total error worst 9.254 rms 0.4507 mV
+tau=1e-3                                       v 0.619 t 0.736 n 0.386 m 0.000 ev 0.866 | err 2.69 w 25.00 r 0.6377 |
+tau=5e-4                                       v 0.637 t 0.754 n 0.404 m 0.000 ev 0.801 | err 8.84 w 82.23 r 0.7255 |
+tau=3e-4                                       v 0.663 t 0.779 n 0.430 m 0.000 ev 0.815 | err 2.91 w 27.10 r 0.3898 |
+tau=2e-4                                       v 0.664 t 0.778 n 0.434 m 0.000 ev 0.804 | err 8.84 w 82.23 r 0.6880 |
+tau=1e-4                                       v 0.682 t 0.795 n 0.457 m 0.000 ev 0.818 | err 9.40 w 87.43 r 0.8168 |
+tau=3e-4 edge=1e-3                             v 0.704 t 0.824 n 0.466 m 0.000 ev 0.834 | err 2.91 w 27.10 r 0.4342 |
+tau=2e-4 edge=3e-3                             v 0.674 t 0.789 n 0.444 m 0.000 ev 0.806 | err 8.84 w 82.23 r 0.7076 |
+tau=2e-4 edge=1e-3                             v 0.705 t 0.822 n 0.470 m 0.000 ev 0.827 | err 2.67 w 24.86 r 0.4247 |
+tau=1e-4 edge=1e-3                             v 0.736 t 0.852 n 0.504 m 0.000 ev 0.867 | err 4.00 w 37.24 r 0.3927 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.671 t 0.786 n 0.441 m 0.000 ev 0.825 | err 8.84 w 82.23 r 0.7078 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.700 t 0.821 n 0.460 m 0.000 ev 0.857 | err 9.40 w 87.42 r 0.8335 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.674 t 0.789 n 0.444 m 0.000 ev 0.806 | err 8.84 w 82.23 r 0.7076 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.674 t 0.789 n 0.444 m 0.000 ev 0.806 | err 8.84 w 82.23 r 0.7076 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.674 t 0.789 n 0.444 m 0.000 ev 0.806 | err 8.84 w 82.23 r 0.7076 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.691 t 0.807 n 0.459 m 0.000 ev 0.964 | err 8.84 w 82.23 r 0.7066 |
+latch: 12 transistors, 4 unknowns, 413 steps, 828 iterations, ngspice's total error worst 6.219 rms 0.6868 mV
+tau=1e-3                                       v 0.166 t 0.166 n 0.165 m 0.000 ev 0.160 | err 12.56 w 78.51 r 5.8970 |
+tau=5e-4                                       v 0.196 t 0.196 n 0.194 m 0.000 ev 0.180 | err 9.11 w 56.96 r 4.1262 |
+tau=3e-4                                       v 0.220 t 0.220 n 0.218 m 0.000 ev 0.201 | err 3.35 w 20.97 r 1.5973 |
+tau=2e-4                                       v 0.240 t 0.241 n 0.237 m 0.000 ev 0.223 | err 3.00 w 18.77 r 1.3270 |
+tau=1e-4                                       v 0.272 t 0.273 n 0.271 m 0.000 ev 0.253 | err 1.83 w 11.46 r 0.7616 |
+tau=3e-4 edge=1e-3                             v 0.227 t 0.228 n 0.225 m 0.000 ev 0.203 | err 3.73 w 23.32 r 1.8388 |
+tau=2e-4 edge=3e-3                             v 0.248 t 0.250 n 0.245 m 0.000 ev 0.233 | err 3.37 w 21.08 r 1.5041 |
+tau=2e-4 edge=1e-3                             v 0.248 t 0.250 n 0.245 m 0.000 ev 0.226 | err 3.38 w 21.10 r 1.5064 |
+tau=1e-4 edge=1e-3                             v 0.280 t 0.280 n 0.278 m 0.000 ev 0.256 | err 2.20 w 13.76 r 0.9460 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.248 t 0.250 n 0.245 m 0.000 ev 0.233 | err 3.37 w 21.08 r 1.5041 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.227 t 0.227 n 0.227 m 0.000 ev 0.210 | err 4.03 w 25.16 r 2.3874 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.248 t 0.250 n 0.245 m 0.000 ev 0.233 | err 3.37 w 21.08 r 1.5041 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.248 t 0.250 n 0.245 m 0.000 ev 0.233 | err 3.37 w 21.08 r 1.5041 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.248 t 0.250 n 0.245 m 0.000 ev 0.233 | err 3.37 w 21.08 r 1.5041 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.248 t 0.250 n 0.245 m 0.000 ev 0.262 | err 3.37 w 21.08 r 1.5043 |
+crossing: 6 transistors, 9 unknowns, 511 steps, 1043 iterations, ngspice's total error worst 16.389 rms 0.1465 mV
+tau=1e-3                                       v 0.749 t 0.957 n 0.611 m 0.000 ev 0.961 | err 1.85 w 8.13 r 0.2732 |
+tau=5e-4                                       v 0.788 t 0.986 n 0.656 m 0.000 ev 0.979 | err 1.70 w 8.43 r 0.2500 |
+tau=3e-4                                       v 0.825 t 1.022 n 0.694 m 0.000 ev 0.987 | err 1.63 w 8.43 r 0.2407 |
+tau=2e-4                                       v 0.854 t 1.053 n 0.721 m 0.000 ev 1.020 | err 1.59 w 8.43 r 0.2343 |
+tau=1e-4                                       v 0.895 t 1.088 n 0.766 m 0.000 ev 1.055 | err 1.54 w 8.43 r 0.2271 |
+tau=3e-4 edge=1e-3                             v 0.881 t 1.097 n 0.737 m 0.000 ev 1.051 | err 1.52 w 6.85 r 0.2237 |
+tau=2e-4 edge=3e-3                             v 0.880 t 1.088 n 0.741 m 0.000 ev 1.044 | err 1.51 w 6.85 r 0.2226 |
+tau=2e-4 edge=1e-3                             v 0.914 t 1.134 n 0.768 m 0.000 ev 1.079 | err 1.45 w 6.85 r 0.2133 |
+tau=1e-4 edge=1e-3                             v 0.977 t 1.196 n 0.831 m 0.000 ev 1.139 | err 1.39 w 6.85 r 0.2050 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.880 t 1.088 n 0.741 m 0.000 ev 1.058 | err 1.51 w 6.85 r 0.2226 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.897 t 1.096 n 0.764 m 0.000 ev 1.065 | err 1.54 w 6.85 r 0.2269 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.857 t 1.074 n 0.713 m 0.000 ev 1.020 | err 0.49 w 7.28 r 0.0719 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.880 t 1.088 n 0.741 m 0.000 ev 1.044 | err 1.51 w 6.85 r 0.2226 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.880 t 1.088 n 0.741 m 0.000 ev 1.044 | err 1.51 w 6.85 r 0.2226 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.880 t 1.088 n 0.741 m 0.000 ev 1.217 | err 1.51 w 6.85 r 0.2226 |
+snap: 12 transistors, 6 unknowns, 172 steps, 406 iterations, ngspice's total error worst 11.984 rms 1.7735 mV
+tau=1e-3                                       v 0.672 t 0.677 n 0.662 m 0.000 ev 0.944 | err 7.10 w 85.55 r 1.1697 |
+tau=5e-4                                       v 0.711 t 0.715 n 0.703 m 0.000 ev 0.984 | err 7.10 w 85.55 r 1.1345 |
+tau=3e-4                                       v 0.731 t 0.734 n 0.724 m 0.000 ev 1.011 | err 7.10 w 85.55 r 1.0810 |
+tau=2e-4                                       v 0.736 t 0.739 n 0.731 m 0.000 ev 1.011 | err 7.10 w 85.55 r 1.1850 |
+tau=1e-4                                       v 0.773 t 0.777 n 0.765 m 0.000 ev 1.047 | err 7.10 w 85.55 r 1.1449 |
+tau=3e-4 edge=1e-3                             v 1.025 t 1.031 n 1.012 m 0.000 ev 1.199 | err 7.07 w 85.13 r 0.8642 |
+tau=2e-4 edge=3e-3                             v 0.880 t 0.884 n 0.873 m 0.000 ev 1.161 | err 7.08 w 85.23 r 0.9970 |
+tau=2e-4 edge=1e-3                             v 1.054 t 1.058 n 1.045 m 0.000 ev 1.226 | err 7.07 w 85.13 r 0.9005 |
+tau=1e-4 edge=1e-3                             v 1.120 t 1.126 n 1.109 m 0.000 ev 1.295 | err 13.89 w 167.34 r 2.2053 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.880 t 0.884 n 0.873 m 0.000 ev 1.194 | err 7.08 w 85.23 r 0.9970 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.903 t 0.906 n 0.896 m 0.000 ev 1.169 | err 7.07 w 85.18 r 0.9558 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.880 t 0.884 n 0.873 m 0.000 ev 1.161 | err 7.08 w 85.23 r 0.9970 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.880 t 0.884 n 0.873 m 0.000 ev 1.161 | err 7.08 w 85.23 r 0.9970 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.880 t 0.884 n 0.873 m 0.000 ev 1.161 | err 7.08 w 85.23 r 0.9970 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.880 t 0.884 n 0.873 m 0.000 ev 1.356 | err 7.08 w 85.23 r 0.9970 |
+crowd: 840 transistors, 421 unknowns, 343 steps, 920 iterations, ngspice's total error worst 12.455 rms 0.2378 mV
+tau=1e-3                                       v 0.244 t 0.286 n 0.159 m 0.000 ev 0.190 | err 3.37 w 23.51 r 0.8051 |
+tau=5e-4                                       v 0.316 t 0.364 n 0.220 m 0.000 ev 0.274 | err 1.20 w 6.24 r 0.2874 |
+tau=3e-4                                       v 0.333 t 0.377 n 0.245 m 0.000 ev 0.233 | err 0.86 w 6.00 r 0.2061 |
+tau=2e-4                                       v 0.373 t 0.417 n 0.286 m 0.000 ev 0.269 | err 0.68 w 5.31 r 0.1622 |
+tau=1e-4                                       v 0.486 t 0.531 n 0.395 m 0.000 ev 0.300 | err 0.67 w 5.90 r 0.1610 |
+tau=3e-4 edge=1e-3                             v 0.348 t 0.396 n 0.252 m 0.000 ev 0.259 | err 0.61 w 5.85 r 0.1451 |
+tau=2e-4 edge=3e-3                             v 0.383 t 0.429 n 0.289 m 0.000 ev 0.253 | err 0.74 w 6.67 r 0.1759 |
+tau=2e-4 edge=1e-3                             v 0.414 t 0.464 n 0.313 m 0.000 ev 0.266 | err 0.43 w 2.58 r 0.1019 |
+tau=1e-4 edge=1e-3                             v 0.489 t 0.535 n 0.396 m 0.000 ev 0.309 | err 0.46 w 3.81 r 0.1111 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.374 t 0.419 n 0.286 m 0.000 ev 0.291 | err 0.72 w 6.28 r 0.1714 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.456 t 0.511 n 0.346 m 0.000 ev 0.324 | err 0.70 w 6.82 r 0.1672 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.365 t 0.412 n 0.270 m 0.000 ev 0.249 | err 0.74 w 6.26 r 0.1776 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.383 t 0.429 n 0.289 m 0.000 ev 0.253 | err 0.74 w 6.67 r 0.1759 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.383 t 0.429 n 0.289 m 0.000 ev 0.253 | err 0.74 w 6.67 r 0.1759 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.401 t 0.444 n 0.314 m 0.000 ev 0.276 | err 0.68 w 6.28 r 0.1629 |
+logic_1k_rc: 1046 transistors, 1201 unknowns, 416 steps, 1199 iterations, ngspice's total error worst 64.873 rms 0.9181 mV
+tau=1e-3                                       v 0.259 t 0.307 n 0.217 m 0.000 ev 0.447 | err 0.79 w 37.27 r 0.7332 |
+tau=5e-4                                       v 0.305 t 0.359 n 0.258 m 0.000 ev 0.499 | err 0.68 w 32.28 r 0.6234 |
+tau=3e-4                                       v 0.344 t 0.402 n 0.293 m 0.000 ev 0.541 | err 0.64 w 32.28 r 0.5938 |
+tau=2e-4                                       v 0.378 t 0.440 n 0.324 m 0.000 ev 0.578 | err 0.63 w 32.28 r 0.5858 |
+tau=1e-4                                       v 0.439 t 0.507 n 0.380 m 0.000 ev 0.635 | err 0.63 w 37.20 r 0.5770 |
+tau=3e-4 edge=1e-3                             v 0.467 t 0.563 n 0.384 m 0.000 ev 0.679 | err 0.31 w 14.58 r 0.2871 |
+tau=2e-4 edge=3e-3                             v 0.451 t 0.534 n 0.378 m 0.000 ev 0.674 | err 0.36 w 16.72 r 0.3306 |
+tau=2e-4 edge=1e-3                             v 0.516 t 0.618 n 0.427 m 0.000 ev 0.735 | err 0.30 w 14.75 r 0.2722 |
+tau=1e-4 edge=1e-3                             v 0.611 t 0.727 n 0.510 m 0.000 ev 0.844 | err 0.25 w 14.75 r 0.2277 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.449 t 0.532 n 0.377 m 0.000 ev 0.728 | err 0.36 w 16.72 r 0.3318 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.555 t 0.660 n 0.464 m 0.000 ev 0.835 | err 0.33 w 16.20 r 0.3086 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.463 t 0.547 n 0.390 m 0.000 ev 0.681 | err 0.19 w 10.06 r 0.1751 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.451 t 0.534 n 0.378 m 0.000 ev 0.674 | err 0.36 w 16.72 r 0.3306 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.446 t 0.528 n 0.374 m 0.000 ev 0.667 | err 0.36 w 16.73 r 0.3328 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.449 t 0.532 n 0.376 m 0.000 ev 0.701 | err 0.36 w 16.71 r 0.3344 |
+mesh_600: 648 transistors, 2194 unknowns, 119 steps, 269 iterations, ngspice's total error worst 10.634 rms 0.6713 mV
+tau=1e-3                                       v 0.391 t 0.445 n 0.376 m 0.115 ev 0.576 | err 1.23 w 9.81 r 0.8267 |
+tau=5e-4                                       v 0.443 t 0.502 n 0.426 m 0.127 ev 0.616 | err 0.56 w 4.08 r 0.3745 |
+tau=3e-4                                       v 0.515 t 0.579 n 0.495 m 0.141 ev 0.687 | err 0.43 w 3.80 r 0.2871 |
+tau=2e-4                                       v 0.575 t 0.645 n 0.554 m 0.160 ev 0.758 | err 0.39 w 3.81 r 0.2648 |
+tau=1e-4                                       v 0.656 t 0.724 n 0.636 m 0.182 ev 0.833 | err 0.36 w 3.80 r 0.2432 |
+tau=3e-4 edge=1e-3                             v 0.562 t 0.648 n 0.537 m 0.148 ev 0.778 | err 0.39 w 2.68 r 0.2599 |
+tau=2e-4 edge=3e-3                             v 0.581 t 0.656 n 0.559 m 0.158 ev 0.781 | err 0.36 w 2.82 r 0.2403 |
+tau=2e-4 edge=1e-3                             v 0.601 t 0.680 n 0.577 m 0.162 ev 0.769 | err 0.41 w 2.66 r 0.2788 |
+tau=1e-4 edge=1e-3                             v 0.706 t 0.783 n 0.684 m 0.193 ev 0.882 | err 0.34 w 2.60 r 0.2290 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.581 t 0.656 n 0.559 m 0.158 ev 0.830 | err 0.36 w 2.82 r 0.2403 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.633 t 0.698 n 0.615 m 0.160 ev 0.913 | err 0.38 w 2.93 r 0.2590 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.628 t 0.671 n 0.615 m 0.209 ev 0.787 | err 0.27 w 2.63 r 0.1811 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.697 t 0.993 n 0.609 m 0.000 ev 1.052 | err 0.32 w 2.76 r 0.2159 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.580 t 0.652 n 0.559 m 0.158 ev 0.756 | err 0.35 w 2.82 r 0.2340 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.581 t 0.657 n 0.559 m 0.158 ev 0.881 | err 0.35 w 2.82 r 0.2378 |
+ring_100: 92 transistors, 46 unknowns, 213 steps, 507 iterations, ngspice's total error worst 16.610 rms 0.9967 mV
+tau=1e-3                                       v 0.361 t 0.385 n 0.311 m 0.000 ev 0.489 | err 0.44 w 6.64 r 0.4457 |
+tau=5e-4                                       v 0.406 t 0.432 n 0.355 m 0.000 ev 0.512 | err 0.33 w 4.72 r 0.3333 |
+tau=3e-4                                       v 0.463 t 0.491 n 0.407 m 0.000 ev 0.549 | err 0.40 w 5.47 r 0.4005 |
+tau=2e-4                                       v 0.487 t 0.515 n 0.432 m 0.000 ev 0.570 | err 0.39 w 5.51 r 0.3897 |
+tau=1e-4                                       v 0.542 t 0.570 n 0.486 m 0.000 ev 0.619 | err 0.39 w 5.53 r 0.3952 |
+tau=3e-4 edge=1e-3                             v 0.530 t 0.567 n 0.456 m 0.000 ev 0.612 | err 0.23 w 2.28 r 0.2297 |
+tau=2e-4 edge=3e-3                             v 0.520 t 0.552 n 0.457 m 0.000 ev 0.598 | err 0.22 w 2.32 r 0.2185 |
+tau=2e-4 edge=1e-3                             v 0.588 t 0.627 n 0.510 m 0.000 ev 0.666 | err 0.18 w 2.18 r 0.1835 |
+tau=1e-4 edge=1e-3                             v 0.632 t 0.670 n 0.557 m 0.000 ev 0.714 | err 0.17 w 2.18 r 0.1723 |
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.520 t 0.552 n 0.457 m 0.000 ev 0.622 | err 0.22 w 2.32 r 0.2185 |
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.566 t 0.600 n 0.500 m 0.000 ev 0.697 | err 0.20 w 2.32 r 0.2021 |
+tau=2e-4 edge=3e-3 fit=0                       v 0.520 t 0.552 n 0.457 m 0.000 ev 0.598 | err 0.22 w 2.32 r 0.2185 |
+tau=2e-4 edge=3e-3 forecast=0                  v 0.520 t 0.552 n 0.457 m 0.000 ev 0.598 | err 0.22 w 2.32 r 0.2185 |
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.520 t 0.552 n 0.457 m 0.000 ev 0.598 | err 0.22 w 2.32 r 0.2185 |
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.516 t 0.547 n 0.454 m 0.000 ev 0.757 | err 0.22 w 2.32 r 0.2184 |
+digital_pll_use: 4343 transistors, 4091 unknowns, 1013 steps, 2991 iterations, ngspice's total error worst 13.810 rms 0.1591 mV; A: evaluations 270098
+tau=1e-3                                       v 0.205 t 0.238 n 0.170 m 0.061 ev 0.352 | err 3.59 w 29.95 r 0.5743 | 0.37  evaluate 417 assemble 236 test 38 bound 62 solve 278 ticks 6 = 1036 of 2785
+tau=5e-4                                       v 0.269 t 0.310 n 0.225 m 0.083 ev 0.422 | err 1.81 w 17.98 r 0.2900 | 0.48  evaluate 500 assemble 286 test 45 bound 81 solve 407 ticks 7 = 1326 of 2785
+tau=3e-4                                       v 0.319 t 0.370 n 0.266 m 0.097 ev 0.466 | err 1.53 w 12.77 r 0.2452 | 0.54  evaluate 552 assemble 331 test 52 bound 97 solve 470 ticks 7 = 1510 of 2785
+tau=2e-4                                       v 0.413 t 0.464 n 0.359 m 0.143 ev 0.559 | err 1.73 w 16.20 r 0.2770 | 0.72  evaluate 663 assemble 420 test 66 bound 122 solve 720 ticks 8 = 1999 of 2785
+tau=1e-4                                       v 0.492 t 0.550 n 0.432 m 0.170 ev 0.565 | err 1.18 w 11.55 r 0.1886 | 0.80  evaluate 670 assemble 485 test 76 bound 144 solve 834 ticks 9 = 2219 of 2785
+tau=3e-4 edge=1e-3                             v 0.414 t 0.457 n 0.368 m 0.141 ev 0.593 | err 1.50 w 13.40 r 0.2395 | 0.77  evaluate 703 assemble 455 test 73 bound 120 solve 773 ticks 10 = 2134 of 2785
+tau=2e-4 edge=3e-3                             v 0.398 t 0.453 n 0.341 m 0.129 ev 0.542 | err 1.53 w 13.81 r 0.2451 | 0.68  evaluate 641 assemble 412 test 65 bound 119 solve 658 ticks 8 = 1904 of 2785
+tau=2e-4 edge=1e-3                             v 0.425 t 0.477 n 0.370 m 0.145 ev 0.568 | err 1.71 w 14.06 r 0.2731 | 0.73  evaluate 672 assemble 433 test 69 bound 125 solve 735 ticks 9 = 2044 of 2785
+tau=1e-4 edge=1e-3                             v 0.542 t 0.601 n 0.480 m 0.187 ev 0.629 | err 1.11 w 8.76 r 0.1777 | 0.90  evaluate 745 assemble 551 test 87 bound 158 solve 955 ticks 10 = 2507 of 2785
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.396 t 0.449 n 0.338 m 0.129 ev 0.604 | err 1.69 w 14.61 r 0.2704 | 0.71  evaluate 715 assemble 405 test 64 bound 118 solve 663 ticks 8 = 1973 of 2785
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.451 t 0.513 n 0.385 m 0.133 ev 0.598 | err 1.38 w 13.44 r 0.2207 | 0.77  evaluate 708 assemble 515 test 86 bound 135 solve 697 ticks 8 = 2148 of 2785
+tau=2e-4 edge=3e-3 fit=0                       v 9.471 t 9.908 n 9.007 m 3.147 ev 17.336 | err 2.68 w 14.15 r 0.4280 | 27.84  evaluate 20529 assemble 15161 test 2648 bound 2602 solve 36464 ticks 128 = 77531 of 2785
+tau=2e-4 edge=3e-3 forecast=0                  v 0.495 t 0.644 n 0.335 m 0.000 ev 0.657 | err 1.77 w 15.06 r 0.2830 | 0.79  evaluate 778 assemble 575 test 91 bound 169 solve 576 ticks 9 = 2198 of 2785
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.412 t 0.460 n 0.361 m 0.145 ev 0.554 | err 1.67 w 13.40 r 0.2672 | 0.73  evaluate 657 assemble 429 test 68 bound 121 solve 743 ticks 8 = 2026 of 2785
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.385 t 0.439 n 0.328 m 0.123 ev 0.534 | err 1.75 w 12.83 r 0.2802 | 0.71  evaluate 632 assemble 508 test 84 bound 115 solve 640 ticks 8 = 1988 of 2785
+digital_pll_use: 4343 transistors, 4091 unknowns, 1013 steps, 2991 iterations, ngspice's total error worst 13.867 rms 0.1602 mV; A: evaluations 270098
+tau=1e-3                                       v 0.205 t 0.238 n 0.170 m 0.061 ev 0.352 | err 3.57 w 29.82 r 0.5743 | 0.37  evaluate 417 assemble 236 test 38 bound 62 solve 278 ticks 6 = 1036 of 2785
+tau=5e-4                                       v 0.269 t 0.310 n 0.225 m 0.083 ev 0.422 | err 1.80 w 18.05 r 0.2904 | 0.48  evaluate 500 assemble 286 test 45 bound 81 solve 407 ticks 7 = 1326 of 2785
+tau=3e-4                                       v 0.319 t 0.370 n 0.266 m 0.097 ev 0.466 | err 1.53 w 12.87 r 0.2459 | 0.54  evaluate 552 assemble 331 test 52 bound 97 solve 470 ticks 7 = 1510 of 2785
+tau=2e-4                                       v 0.413 t 0.464 n 0.359 m 0.143 ev 0.559 | err 1.73 w 16.45 r 0.2780 | 0.72  evaluate 663 assemble 420 test 66 bound 122 solve 720 ticks 8 = 1999 of 2785
+tau=1e-4                                       v 0.492 t 0.550 n 0.432 m 0.170 ev 0.565 | err 1.18 w 11.67 r 0.1896 | 0.80  evaluate 670 assemble 485 test 76 bound 144 solve 834 ticks 9 = 2219 of 2785
+tau=3e-4 edge=1e-3                             v 0.414 t 0.457 n 0.368 m 0.141 ev 0.593 | err 1.49 w 13.48 r 0.2401 | 0.77  evaluate 703 assemble 455 test 73 bound 120 solve 773 ticks 10 = 2134 of 2785
+tau=2e-4 edge=3e-3                             v 0.398 t 0.453 n 0.341 m 0.129 ev 0.542 | err 1.53 w 14.06 r 0.2460 | 0.68  evaluate 641 assemble 412 test 65 bound 119 solve 658 ticks 8 = 1904 of 2785
+tau=2e-4 edge=1e-3                             v 0.425 t 0.477 n 0.370 m 0.145 ev 0.568 | err 1.70 w 14.18 r 0.2741 | 0.73  evaluate 672 assemble 433 test 69 bound 125 solve 735 ticks 9 = 2044 of 2785
+tau=1e-4 edge=1e-3                             v 0.542 t 0.601 n 0.480 m 0.187 ev 0.629 | err 1.11 w 8.86 r 0.1786 | 0.90  evaluate 745 assemble 551 test 87 bound 158 solve 955 ticks 10 = 2507 of 2785
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.396 t 0.449 n 0.338 m 0.129 ev 0.604 | err 1.69 w 14.87 r 0.2714 | 0.71  evaluate 715 assemble 405 test 64 bound 118 solve 663 ticks 8 = 1973 of 2785
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.451 t 0.513 n 0.385 m 0.133 ev 0.598 | err 1.38 w 13.56 r 0.2218 | 0.77  evaluate 708 assemble 515 test 86 bound 135 solve 697 ticks 8 = 2148 of 2785
+tau=2e-4 edge=3e-3 fit=0                       v 9.471 t 9.908 n 9.007 m 3.147 ev 17.336 | err 2.62 w 14.98 r 0.4224 | 27.84  evaluate 20529 assemble 15161 test 2648 bound 2602 solve 36464 ticks 128 = 77531 of 2785
+tau=2e-4 edge=3e-3 forecast=0                  v 0.495 t 0.644 n 0.335 m 0.000 ev 0.657 | err 1.76 w 15.19 r 0.2840 | 0.79  evaluate 778 assemble 575 test 91 bound 169 solve 576 ticks 9 = 2198 of 2785
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.412 t 0.460 n 0.361 m 0.145 ev 0.554 | err 1.67 w 13.52 r 0.2682 | 0.73  evaluate 657 assemble 429 test 68 bound 121 solve 743 ticks 8 = 2026 of 2785
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.385 t 0.439 n 0.328 m 0.123 ev 0.534 | err 1.75 w 12.99 r 0.2809 | 0.71  evaluate 632 assemble 508 test 84 bound 115 solve 640 ticks 8 = 1988 of 2785
+caravel_clocking_use: 4624 transistors, 5138 unknowns, 1397 steps, 3960 iterations, ngspice's total error worst 16.657 rms 0.0952 mV; A: evaluations 3
+tau=1e-3                                       v 0.155 t 0.170 n 0.140 m 0.062 ev 0.245 | err 3.47 w 27.88 r 0.3320 | 0.27  evaluate 451 assemble 226 test 31 bound 62 solve 229 ticks 7 = 1006 of 3768
+tau=5e-4                                       v 0.194 t 0.210 n 0.179 m 0.080 ev 0.285 | err 2.38 w 26.70 r 0.2274 | 0.32  evaluate 523 assemble 260 test 35 bound 76 solve 299 ticks 8 = 1202 of 3768
+tau=3e-4                                       v 0.227 t 0.243 n 0.213 m 0.096 ev 0.313 | err 1.93 w 19.30 r 0.1842 | 0.36  evaluate 575 assemble 292 test 39 bound 88 solve 363 ticks 8 = 1366 of 3768
+tau=2e-4                                       v 0.257 t 0.273 n 0.242 m 0.112 ev 0.338 | err 1.86 w 18.60 r 0.1776 | 0.40  evaluate 620 assemble 329 test 44 bound 99 solve 421 ticks 9 = 1522 of 3768
+tau=1e-4                                       v 0.315 t 0.328 n 0.302 m 0.141 ev 0.369 | err 1.84 w 20.73 r 0.1759 | 0.48  evaluate 678 assemble 405 test 55 bound 119 solve 525 ticks 10 = 1793 of 3768
+tau=3e-4 edge=1e-3                             v 0.261 t 0.270 n 0.253 m 0.123 ev 0.344 | err 1.49 w 13.85 r 0.1428 | 0.41  evaluate 631 assemble 328 test 44 bound 98 solve 436 ticks 11 = 1549 of 3768
+tau=2e-4 edge=3e-3                             v 0.263 t 0.276 n 0.251 m 0.118 ev 0.341 | err 1.63 w 17.42 r 0.1557 | 0.41  evaluate 625 assemble 332 test 45 bound 100 solve 438 ticks 9 = 1550 of 3768
+tau=2e-4 edge=1e-3                             v 0.291 t 0.299 n 0.282 m 0.136 ev 0.367 | err 1.47 w 15.50 r 0.1406 | 0.45  evaluate 673 assemble 361 test 49 bound 109 solve 488 ticks 11 = 1691 of 3768
+tau=1e-4 edge=1e-3                             v 0.352 t 0.358 n 0.347 m 0.169 ev 0.400 | err 1.39 w 14.23 r 0.1332 | 0.53  evaluate 735 assemble 443 test 60 bound 130 solve 609 ticks 12 = 1989 of 3768
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.265 t 0.277 n 0.254 m 0.120 ev 0.374 | err 1.59 w 16.78 r 0.1525 | 0.43  evaluate 686 assemble 333 test 45 bound 101 solve 444 ticks 9 = 1617 of 3768
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.317 t 0.325 n 0.310 m 0.134 ev 0.402 | err 1.51 w 18.11 r 0.1443 | 0.50  evaluate 739 assemble 445 test 65 bound 118 solve 524 ticks 10 = 1900 of 3768
+tau=2e-4 edge=3e-3 fit=0                       v 2.568 t 2.561 n 2.574 m 1.302 ev 3.804 | err 2.02 w 11.76 r 0.1928 | 7.90  evaluate 6987 assemble 5376 test 809 bound 929 solve 15597 ticks 52 = 29750 of 3768
+tau=2e-4 edge=3e-3 forecast=0                  v 0.433 t 0.587 n 0.294 m 0.000 ev 0.567 | err 1.76 w 18.77 r 0.1687 | 0.73  evaluate 1042 assemble 811 test 116 bound 213 solve 565 ticks 11 = 2757 of 3768
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.263 t 0.276 n 0.252 m 0.118 ev 0.341 | err 1.60 w 16.99 r 0.1526 | 0.41  evaluate 625 assemble 332 test 45 bound 100 solve 439 ticks 9 = 1551 of 3768
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.263 t 0.276 n 0.252 m 0.119 ev 0.349 | err 1.51 w 16.79 r 0.1442 | 0.45  evaluate 641 assemble 427 test 61 bound 100 solve 461 ticks 9 = 1699 of 3768
+caravel_clocking_use: 4624 transistors, 5138 unknowns, 1397 steps, 3960 iterations, ngspice's total error worst 16.711 rms 0.0955 mV; A: evaluations 3
+tau=1e-3                                       v 0.155 t 0.170 n 0.140 m 0.062 ev 0.245 | err 3.46 w 27.93 r 0.3322 | 0.27  evaluate 451 assemble 226 test 31 bound 62 solve 229 ticks 7 = 1006 of 3768
+tau=5e-4                                       v 0.194 t 0.210 n 0.179 m 0.080 ev 0.285 | err 2.37 w 26.70 r 0.2277 | 0.32  evaluate 523 assemble 260 test 35 bound 76 solve 299 ticks 8 = 1202 of 3768
+tau=3e-4                                       v 0.227 t 0.243 n 0.213 m 0.096 ev 0.313 | err 1.92 w 19.35 r 0.1845 | 0.36  evaluate 575 assemble 292 test 39 bound 88 solve 363 ticks 8 = 1366 of 3768
+tau=2e-4                                       v 0.257 t 0.273 n 0.242 m 0.112 ev 0.338 | err 1.85 w 18.73 r 0.1779 | 0.40  evaluate 620 assemble 329 test 44 bound 99 solve 421 ticks 9 = 1522 of 3768
+tau=1e-4                                       v 0.315 t 0.328 n 0.302 m 0.141 ev 0.369 | err 1.83 w 20.98 r 0.1762 | 0.48  evaluate 678 assemble 405 test 55 bound 119 solve 525 ticks 10 = 1793 of 3768
+tau=3e-4 edge=1e-3                             v 0.261 t 0.270 n 0.253 m 0.123 ev 0.344 | err 1.49 w 13.93 r 0.1430 | 0.41  evaluate 631 assemble 328 test 44 bound 98 solve 436 ticks 11 = 1549 of 3768
+tau=2e-4 edge=3e-3                             v 0.263 t 0.276 n 0.251 m 0.118 ev 0.341 | err 1.62 w 17.56 r 0.1560 | 0.41  evaluate 625 assemble 332 test 45 bound 100 solve 438 ticks 9 = 1550 of 3768
+tau=2e-4 edge=1e-3                             v 0.291 t 0.299 n 0.282 m 0.136 ev 0.367 | err 1.47 w 15.57 r 0.1409 | 0.45  evaluate 673 assemble 361 test 49 bound 109 solve 488 ticks 11 = 1691 of 3768
+tau=1e-4 edge=1e-3                             v 0.352 t 0.358 n 0.347 m 0.169 ev 0.400 | err 1.39 w 14.31 r 0.1336 | 0.53  evaluate 735 assemble 443 test 60 bound 130 solve 609 ticks 12 = 1989 of 3768
+tau=2e-4 edge=3e-3 theta=0.01                  v 0.265 t 0.277 n 0.254 m 0.120 ev 0.374 | err 1.59 w 16.92 r 0.1529 | 0.43  evaluate 686 assemble 333 test 45 bound 101 solve 444 ticks 9 = 1617 of 3768
+tau=3e-4 wake=0.3 edge=3e-3                    v 0.317 t 0.325 n 0.310 m 0.134 ev 0.402 | err 1.51 w 18.25 r 0.1446 | 0.50  evaluate 739 assemble 445 test 65 bound 118 solve 524 ticks 10 = 1900 of 3768
+tau=2e-4 edge=3e-3 fit=0                       v 2.568 t 2.561 n 2.574 m 1.302 ev 3.804 | err 2.01 w 11.93 r 0.1927 | 7.90  evaluate 6987 assemble 5376 test 809 bound 929 solve 15597 ticks 52 = 29750 of 3768
+tau=2e-4 edge=3e-3 forecast=0                  v 0.433 t 0.587 n 0.294 m 0.000 ev 0.567 | err 1.76 w 18.90 r 0.1690 | 0.73  evaluate 1042 assemble 811 test 116 bound 213 solve 565 ticks 11 = 2757 of 3768
+tau=2e-4 edge=3e-3 rounds_of_wakes=5           v 0.263 t 0.276 n 0.252 m 0.118 ev 0.341 | err 1.59 w 17.13 r 0.1529 | 0.41  evaluate 625 assemble 332 test 45 bound 100 solve 439 ticks 9 = 1551 of 3768
+tau=2e-4 edge=3e-3 settle=1e-4                 v 0.263 t 0.276 n 0.252 m 0.119 ev 0.349 | err 1.50 w 16.93 r 0.1445 | 0.45  evaluate 641 assemble 427 test 61 bound 100 solve 461 ticks 9 = 1699 of 3768
+== sweep 2: run/r7a-own2, on runners; one line a setting (own_steps.py), visits v = transistors t and nodes n over ngspice's, m the mesh's part, ev evaluations, err the share of the limit
+caravel_clocking_use: 4624 transistors, 5138 unknowns, 1397 steps, 3960 iterations, ngspice's total error worst 16.657 rms 0.0952 mV; A: evaluations 3
+tau=3e-4 longest=8                             v 0.262 t 0.274 n 0.251 m 0.109 ev 0.285 | err 0.99 w 13.75 r 0.0945 | 0.36  evaluate 523 assemble 268 test 31 bound 100 solve 442 ticks 10 = 1374 of 3768
+tau=3e-4 longest=4                             v 0.333 t 0.357 n 0.312 m 0.116 ev 0.293 | err 0.98 w 13.32 r 0.0935 | 0.44  evaluate 538 assemble 329 test 36 bound 129 solve 604 ticks 13 = 1649 of 3768
+tau=3e-4 longest=16                            v 0.240 t 0.251 n 0.231 m 0.110 ev 0.290 | err 0.99 w 9.11 r 0.0944 | 0.35  evaluate 533 assemble 265 test 32 bound 91 solve 398 ticks 9 = 1329 of 3768
+tau=3e-4 longest=8 edge=3e-3                   v 0.282 t 0.286 n 0.278 m 0.127 ev 0.297 | err 1.01 w 11.59 r 0.0964 | 0.38  evaluate 545 assemble 272 test 31 bound 104 solve 481 ticks 12 = 1445 of 3768
+tau=3e-4 longest=8 edge=1e-3                   v 0.327 t 0.324 n 0.328 m 0.158 ev 0.325 | err 0.79 w 9.91 r 0.0752 | 0.42  evaluate 598 assemble 298 test 34 bound 118 solve 514 ticks 16 = 1577 of 3768
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.359 t 0.357 n 0.361 m 0.175 ev 0.351 | err 0.80 w 8.20 r 0.0762 | 0.44  evaluate 644 assemble 317 test 36 bound 129 solve 523 ticks 20 = 1669 of 3768
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.302 t 0.284 n 0.318 m 0.179 ev 0.294 | err 0.80 w 7.86 r 0.0770 | 0.41  evaluate 539 assemble 271 test 31 bound 103 solve 594 ticks 12 = 1551 of 3768
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.275 t 0.285 n 0.266 m 0.109 ev 0.297 | err 0.95 w 11.40 r 0.0910 | 0.37  evaluate 546 assemble 275 test 32 bound 104 solve 415 ticks 12 = 1384 of 3768
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.343 t 0.366 n 0.322 m 0.117 ev 0.303 | err 1.05 w 13.29 r 0.1006 | 0.44  evaluate 556 assemble 330 test 36 bound 133 solve 594 ticks 15 = 1664 of 3768
+tau=1e-3 longest=8 edge=3e-3                   v 0.222 t 0.239 n 0.207 m 0.082 ev 0.253 | err 1.76 w 14.98 r 0.1680 | 0.32  evaluate 465 assemble 247 test 29 bound 87 solve 358 ticks 12 = 1198 of 3768
+tau=1e-3 longest=4 edge=3e-3                   v 0.316 t 0.341 n 0.293 m 0.105 ev 0.275 | err 1.46 w 15.43 r 0.1400 | 0.42  evaluate 505 assemble 327 test 37 bound 124 solve 577 ticks 15 = 1584 of 3768
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.346 t 0.366 n 0.328 m 0.122 ev 0.320 | err 1.05 w 13.79 r 0.1007 | 0.47  evaluate 587 assemble 365 test 43 bound 133 solve 629 ticks 15 = 1771 of 3768
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.230 t 0.238 n 0.222 m 0.102 ev 0.254 | err 1.64 w 15.76 r 0.1567 | 0.33  evaluate 466 assemble 244 test 29 bound 86 solve 404 ticks 12 = 1242 of 3768
+tau=5e-4 longest=4 edge=3e-3                   v 0.327 t 0.352 n 0.305 m 0.111 ev 0.288 | err 1.00 w 10.66 r 0.0959 | 0.43  evaluate 529 assemble 319 test 35 bound 128 solve 593 ticks 15 = 1618 of 3768
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.280 t 0.286 n 0.275 m 0.120 ev 0.308 | err 0.97 w 8.29 r 0.0924 | 0.39  evaluate 566 assemble 290 test 35 bound 104 solve 466 ticks 12 = 1473 of 3768
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.280 t 0.285 n 0.274 m 0.124 ev 0.296 | err 1.04 w 13.78 r 0.0991 | 0.31  evaluate 544 assemble 274 test 32 bound 104 solve 211 ticks 12 = 1177 of 3768
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.261 t 0.271 n 0.253 m 0.110 ev 0.293 | err 1.03 w 10.61 r 0.0982 | 0.37  evaluate 538 assemble 277 test 33 bound 98 solve 449 ticks 11 = 1407 of 3768
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.314 t 0.315 n 0.313 m 0.149 ev 0.312 | err 0.85 w 11.06 r 0.0810 | 0.41  evaluate 573 assemble 284 test 32 bound 114 solve 509 ticks 15 = 1526 of 3768
+tau=2e-4 longest=8 edge=3e-3                   v 0.307 t 0.309 n 0.306 m 0.144 ev 0.318 | err 0.86 w 10.86 r 0.0821 | 0.42  evaluate 583 assemble 303 test 36 bound 112 solve 546 ticks 12 = 1592 of 3768
+tau=2e-4 longest=4 edge=3e-3                   v 0.370 t 0.382 n 0.359 m 0.146 ev 0.316 | err 0.80 w 8.98 r 0.0763 | 0.47  evaluate 581 assemble 347 test 38 bound 138 solve 658 ticks 15 = 1776 of 3768
+tau=1e-3 longest=2 edge=3e-3                   v 0.529 t 0.543 n 0.515 m 0.189 ev 0.303 | err 0.92 w 12.51 r 0.0884 | 0.61  evaluate 557 assemble 490 test 52 bound 197 solve 994 ticks 21 = 2309 of 3768
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.281 t 0.286 n 0.277 m 0.126 ev 0.297 | err 0.94 w 9.43 r 0.0903 | 0.38  evaluate 546 assemble 275 test 32 bound 104 solve 479 ticks 12 = 1447 of 3768
+islands .ngspice {'tran': {'steps': 1003, 'rejected': 0, 'iterations': 3035}}
+islands: 1707 nodes, 1003 steps to 3.00 ns
+islands: 3304 transistors, 1658 unknowns, 1003 steps, 3035 iterations, ngspice's total error worst 59.236 rms 0.4670 mV
+tau=3e-4 longest=8                             v 0.695 t 0.902 n 0.280 m 0.000 ev 0.618 | err 0.32 w 10.91 r 0.1510 |
+tau=3e-4 longest=4                             v 0.699 t 0.902 n 0.295 m 0.000 ev 0.611 | err 0.28 w 10.58 r 0.1296 |
+tau=3e-4 longest=16                            v 0.688 t 0.899 n 0.270 m 0.000 ev 0.604 | err 0.36 w 10.58 r 0.1709 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.725 t 0.943 n 0.292 m 0.000 ev 0.583 | err 0.26 w 6.66 r 0.1217 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.765 t 0.996 n 0.306 m 0.000 ev 0.570 | err 0.24 w 4.85 r 0.1128 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.700 t 0.909 n 0.285 m 0.000 ev 0.528 | err 0.24 w 4.84 r 0.1147 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.725 t 0.943 n 0.292 m 0.000 ev 0.583 | err 0.26 w 6.66 r 0.1217 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.725 t 0.943 n 0.292 m 0.000 ev 0.583 | err 0.26 w 6.66 r 0.1217 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.729 t 0.939 n 0.308 m 0.000 ev 0.583 | err 0.21 w 4.84 r 0.0962 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.584 t 0.772 n 0.210 m 0.000 ev 0.521 | err 0.74 w 7.71 r 0.3479 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.580 t 0.758 n 0.223 m 0.000 ev 0.498 | err 0.52 w 6.96 r 0.2445 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.691 t 0.890 n 0.293 m 0.000 ev 0.583 | err 0.30 w 4.94 r 0.1407 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.584 t 0.772 n 0.210 m 0.000 ev 0.521 | err 0.74 w 7.71 r 0.3479 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.673 t 0.875 n 0.271 m 0.000 ev 0.558 | err 0.30 w 4.86 r 0.1406 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.728 t 0.944 n 0.297 m 0.000 ev 0.576 | err 0.28 w 4.86 r 0.1329 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.723 t 0.941 n 0.290 m 0.000 ev 0.578 | err 0.26 w 6.66 r 0.1216 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.739 t 0.959 n 0.301 m 0.000 ev 0.644 | err 0.29 w 4.84 r 0.1341 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.739 t 0.961 n 0.298 m 0.000 ev 0.553 | err 0.24 w 4.83 r 0.1137 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.775 t 1.000 n 0.325 m 0.000 ev 0.607 | err 0.20 w 4.84 r 0.0951 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.779 t 1.000 n 0.339 m 0.000 ev 0.606 | err 0.18 w 4.86 r 0.0829 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.623 t 0.791 n 0.289 m 0.000 ev 0.466 | err 0.41 w 11.36 r 0.1930 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.722 t 0.938 n 0.290 m 0.000 ev 0.578 | err 0.26 w 6.54 r 0.1227 |
+logic_10k: 10444 transistors, 5222 unknowns, 101 steps, 286 iterations, ngspice's total error worst 25.939 rms 0.3195 mV; A: evaluations 351993, solve
+tau=3e-4 longest=8                             v 0.292 t 0.312 n 0.252 m 0.000 ev 0.282 | err 0.26 w 5.02 r 0.0827 | 0.46  evaluate 78 assemble 25 test 5 bound 10 solve 7 ticks 2 = 127 of 278
+tau=3e-4 longest=4                             v 0.334 t 0.353 n 0.297 m 0.000 ev 0.282 | err 0.25 w 5.03 r 0.0797 | 0.48  evaluate 78 assemble 28 test 5 bound 11 solve 9 ticks 2 = 133 of 278
+tau=3e-4 longest=16                            v 0.278 t 0.299 n 0.237 m 0.000 ev 0.279 | err 0.26 w 5.02 r 0.0835 | 0.45  evaluate 77 assemble 24 test 5 bound 10 solve 6 ticks 2 = 124 of 278
+tau=3e-4 longest=8 edge=3e-3                   v 0.303 t 0.324 n 0.260 m 0.000 ev 0.282 | err 0.21 w 4.01 r 0.0685 | 0.45  evaluate 78 assemble 24 test 4 bound 11 solve 7 ticks 2 = 125 of 278
+tau=3e-4 longest=8 edge=1e-3                   v 0.326 t 0.350 n 0.278 m 0.000 ev 0.297 | err 0.18 w 2.10 r 0.0568 | 0.47  evaluate 82 assemble 25 test 5 bound 11 solve 7 ticks 2 = 132 of 278
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.328 t 0.353 n 0.280 m 0.000 ev 0.302 | err 0.16 w 2.58 r 0.0516 | 0.48  evaluate 83 assemble 25 test 5 bound 11 solve 7 ticks 2 = 133 of 278
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.303 t 0.324 n 0.260 m 0.000 ev 0.282 | err 0.21 w 4.01 r 0.0685 | 0.45  evaluate 78 assemble 24 test 4 bound 11 solve 7 ticks 2 = 125 of 278
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.303 t 0.324 n 0.260 m 0.000 ev 0.282 | err 0.21 w 4.01 r 0.0685 | 0.45  evaluate 78 assemble 24 test 4 bound 11 solve 7 ticks 2 = 125 of 278
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.345 t 0.365 n 0.305 m 0.000 ev 0.283 | err 0.20 w 2.78 r 0.0644 | 0.48  evaluate 78 assemble 27 test 5 bound 12 solve 9 ticks 2 = 133 of 278
+tau=1e-3 longest=8 edge=3e-3                   v 0.261 t 0.279 n 0.226 m 0.000 ev 0.234 | err 0.47 w 7.63 r 0.1516 | 0.38  evaluate 64 assemble 21 test 4 bound 9 solve 6 ticks 2 = 107 of 278
+tau=1e-3 longest=4 edge=3e-3                   v 0.303 t 0.319 n 0.271 m 0.000 ev 0.231 | err 0.40 w 7.63 r 0.1278 | 0.40  evaluate 64 assemble 24 test 4 bound 10 solve 8 ticks 2 = 112 of 278
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.348 t 0.370 n 0.305 m 0.000 ev 0.301 | err 0.22 w 2.86 r 0.0695 | 0.51  evaluate 83 assemble 30 test 6 bound 12 solve 9 ticks 2 = 142 of 278
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.261 t 0.279 n 0.226 m 0.000 ev 0.234 | err 0.47 w 7.63 r 0.1516 | 0.38  evaluate 64 assemble 21 test 4 bound 9 solve 6 ticks 2 = 107 of 278
+tau=5e-4 longest=4 edge=3e-3                   v 0.326 t 0.344 n 0.290 m 0.000 ev 0.261 | err 0.28 w 7.22 r 0.0881 | 0.44  evaluate 72 assemble 25 test 5 bound 11 solve 8 ticks 2 = 123 of 278
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.315 t 0.338 n 0.268 m 0.000 ev 0.303 | err 0.21 w 4.04 r 0.0670 | 0.49  evaluate 84 assemble 27 test 5 bound 11 solve 7 ticks 2 = 136 of 278
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.303 t 0.324 n 0.260 m 0.000 ev 0.282 | err 0.21 w 4.01 r 0.0685 | 0.45  evaluate 78 assemble 24 test 4 bound 11 solve 6 ticks 2 = 125 of 278
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.299 t 0.321 n 0.256 m 0.000 ev 0.290 | err 0.24 w 3.03 r 0.0764 | 0.47  evaluate 80 assemble 25 test 5 bound 10 solve 7 ticks 2 = 130 of 278
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.318 t 0.340 n 0.273 m 0.000 ev 0.286 | err 0.19 w 3.02 r 0.0594 | 0.46  evaluate 79 assemble 25 test 4 bound 11 solve 7 ticks 2 = 128 of 278
+tau=2e-4 longest=8 edge=3e-3                   v 0.322 t 0.345 n 0.276 m 0.000 ev 0.303 | err 0.19 w 3.27 r 0.0598 | 0.49  evaluate 83 assemble 26 test 5 bound 11 solve 7 ticks 2 = 135 of 278
+tau=2e-4 longest=4 edge=3e-3                   v 0.363 t 0.385 n 0.320 m 0.000 ev 0.303 | err 0.18 w 3.99 r 0.0569 | 0.51  evaluate 83 assemble 29 test 5 bound 13 solve 9 ticks 2 = 143 of 278
+tau=1e-3 longest=2 edge=3e-3                   v 0.423 t 0.435 n 0.398 m 0.000 ev 0.229 | err 0.33 w 7.64 r 0.1044 | 0.47  evaluate 63 assemble 32 test 5 bound 14 solve 12 ticks 3 = 130 of 278
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.302 t 0.324 n 0.260 m 0.000 ev 0.282 | err 0.21 w 4.01 r 0.0687 | 0.45  evaluate 78 assemble 24 test 4 bound 11 solve 7 ticks 2 = 126 of 278
+sram_10k: 10216 transistors, 3444 unknowns, 141 steps, 341 iterations, ngspice's total error worst 46.364 rms 0.5347 mV
+tau=3e-4 longest=8                             v 0.582 t 0.630 n 0.438 m 0.000 ev 0.654 | err 0.13 w 4.40 r 0.0710 |
+tau=3e-4 longest=4                             v 0.641 t 0.687 n 0.504 m 0.000 ev 0.661 | err 0.13 w 4.40 r 0.0686 |
+tau=3e-4 longest=16                            v 0.578 t 0.628 n 0.431 m 0.000 ev 0.662 | err 0.16 w 4.40 r 0.0858 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.581 t 0.635 n 0.422 m 0.000 ev 0.579 | err 0.11 w 4.37 r 0.0599 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.718 t 0.788 n 0.510 m 0.000 ev 0.712 | err 0.10 w 4.38 r 0.0542 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.705 t 0.766 n 0.524 m 0.000 ev 0.682 | err 0.10 w 4.43 r 0.0473 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.581 t 0.635 n 0.422 m 0.000 ev 0.579 | err 0.11 w 4.37 r 0.0599 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.581 t 0.635 n 0.422 m 0.000 ev 0.579 | err 0.11 w 4.37 r 0.0599 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.638 t 0.689 n 0.488 m 0.000 ev 0.592 | err 0.11 w 4.37 r 0.0582 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.485 t 0.534 n 0.337 m 0.000 ev 0.533 | err 0.28 w 4.29 r 0.1529 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.545 t 0.590 n 0.413 m 0.000 ev 0.547 | err 0.24 w 4.28 r 0.1316 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.638 t 0.694 n 0.470 m 0.000 ev 0.630 | err 0.17 w 4.32 r 0.0890 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.485 t 0.534 n 0.337 m 0.000 ev 0.533 | err 0.28 w 4.29 r 0.1529 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.629 t 0.679 n 0.482 m 0.000 ev 0.567 | err 0.16 w 4.36 r 0.0841 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.663 t 0.726 n 0.474 m 0.000 ev 0.701 | err 0.12 w 4.37 r 0.0665 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.581 t 0.635 n 0.422 m 0.000 ev 0.579 | err 0.11 w 4.37 r 0.0599 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.602 t 0.655 n 0.444 m 0.000 ev 0.643 | err 0.19 w 4.37 r 0.1046 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.641 t 0.703 n 0.457 m 0.000 ev 0.634 | err 0.14 w 4.37 r 0.0726 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.678 t 0.734 n 0.513 m 0.000 ev 0.689 | err 0.10 w 4.43 r 0.0514 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.718 t 0.770 n 0.565 m 0.000 ev 0.682 | err 0.10 w 4.43 r 0.0475 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.745 t 0.784 n 0.630 m 0.000 ev 0.653 | err 0.24 w 4.41 r 0.1292 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.581 t 0.635 n 0.422 m 0.000 ev 0.579 | err 0.11 w 4.37 r 0.0599 |
+opamp_loop: 7 transistors, 5 unknowns, 419 steps, 847 iterations, ngspice's total error worst 0.898 rms 0.0248 mV
+tau=3e-4 longest=8                             v 0.285 t 0.295 n 0.271 m 0.000 ev 0.274 | err 1.17 w 0.80 r 0.0292 |
+tau=3e-4 longest=4                             v 0.433 t 0.441 n 0.422 m 0.000 ev 0.413 | err 0.89 w 0.80 r 0.0188 |
+tau=3e-4 longest=16                            v 0.246 t 0.259 n 0.228 m 0.000 ev 0.237 | err 1.63 w 0.79 r 0.0407 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.286 t 0.294 n 0.274 m 0.000 ev 0.274 | err 1.97 w 1.77 r 0.0319 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.300 t 0.311 n 0.286 m 0.000 ev 0.291 | err 2.02 w 1.82 r 0.0311 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.300 t 0.310 n 0.285 m 0.000 ev 0.290 | err 2.04 w 1.84 r 0.0363 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.286 t 0.294 n 0.274 m 0.000 ev 0.274 | err 1.97 w 1.77 r 0.0319 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.286 t 0.294 n 0.274 m 0.000 ev 0.274 | err 1.97 w 1.77 r 0.0319 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.435 t 0.442 n 0.425 m 0.000 ev 0.415 | err 1.97 w 1.77 r 0.0216 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.271 t 0.280 n 0.258 m 0.000 ev 0.260 | err 3.69 w 3.04 r 0.0919 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.422 t 0.431 n 0.410 m 0.000 ev 0.402 | err 3.41 w 3.05 r 0.0849 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.430 t 0.437 n 0.420 m 0.000 ev 0.414 | err 2.02 w 1.82 r 0.0343 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.271 t 0.280 n 0.258 m 0.000 ev 0.260 | err 3.69 w 3.04 r 0.0919 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.429 t 0.436 n 0.418 m 0.000 ev 0.411 | err 2.00 w 1.80 r 0.0254 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.280 t 0.287 n 0.269 m 0.000 ev 0.267 | err 1.97 w 1.77 r 0.0342 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.286 t 0.294 n 0.274 m 0.000 ev 0.274 | err 1.97 w 1.77 r 0.0319 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.275 t 0.283 n 0.264 m 0.000 ev 0.268 | err 2.09 w 1.89 r 0.0390 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.327 t 0.339 n 0.310 m 0.000 ev 0.314 | err 1.99 w 1.79 r 0.0311 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.321 t 0.332 n 0.305 m 0.000 ev 0.310 | err 0.79 w 0.24 r 0.0197 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.447 t 0.455 n 0.436 m 0.000 ev 0.426 | err 0.42 w 0.24 r 0.0104 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.716 t 0.723 n 0.707 m 0.000 ev 0.671 | err 3.30 w 2.98 r 0.0556 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.286 t 0.294 n 0.274 m 0.000 ev 0.274 | err 1.97 w 1.77 r 0.0319 |
+opamp_open: 7 transistors, 4 unknowns, 419 steps, 853 iterations, ngspice's total error worst 0.351 rms 0.0378 mV
+tau=3e-4 longest=8                             v 0.292 t 0.302 n 0.274 m 0.000 ev 0.267 | err 1.69 w 0.59 r 0.0395 |
+tau=3e-4 longest=4                             v 0.419 t 0.428 n 0.404 m 0.000 ev 0.340 | err 1.89 w 0.66 r 0.0459 |
+tau=3e-4 longest=16                            v 0.266 t 0.278 n 0.245 m 0.000 ev 0.251 | err 1.47 w 0.49 r 0.0560 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.293 t 0.303 n 0.276 m 0.000 ev 0.267 | err 1.70 w 0.60 r 0.0443 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.294 t 0.303 n 0.277 m 0.000 ev 0.269 | err 1.35 w 0.48 r 0.0500 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.304 t 0.314 n 0.287 m 0.000 ev 0.280 | err 1.35 w 0.48 r 0.0398 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.293 t 0.303 n 0.276 m 0.000 ev 0.267 | err 1.70 w 0.60 r 0.0443 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.293 t 0.303 n 0.276 m 0.000 ev 0.267 | err 1.70 w 0.60 r 0.0443 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.421 t 0.429 n 0.406 m 0.000 ev 0.343 | err 1.88 w 0.66 r 0.0475 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.249 t 0.258 n 0.233 m 0.000 ev 0.233 | err 5.50 w 1.55 r 0.2092 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.388 t 0.395 n 0.376 m 0.000 ev 0.316 | err 5.41 w 1.48 r 0.2055 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.399 t 0.407 n 0.386 m 0.000 ev 0.324 | err 1.89 w 0.67 r 0.0455 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.249 t 0.258 n 0.233 m 0.000 ev 0.233 | err 5.50 w 1.55 r 0.2092 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.404 t 0.411 n 0.391 m 0.000 ev 0.327 | err 1.80 w 0.63 r 0.0330 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.272 t 0.281 n 0.258 m 0.000 ev 0.247 | err 1.50 w 0.53 r 0.0330 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.293 t 0.303 n 0.276 m 0.000 ev 0.267 | err 1.70 w 0.60 r 0.0443 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.269 t 0.277 n 0.254 m 0.000 ev 0.245 | err 1.78 w 0.63 r 0.0553 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.325 t 0.338 n 0.303 m 0.000 ev 0.301 | err 1.23 w 0.43 r 0.0293 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.315 t 0.326 n 0.297 m 0.000 ev 0.288 | err 1.78 w 0.63 r 0.0348 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.434 t 0.443 n 0.419 m 0.000 ev 0.354 | err 1.81 w 0.64 r 0.0316 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.694 t 0.700 n 0.683 m 0.000 ev 0.517 | err 3.82 w 1.35 r 0.0327 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.293 t 0.303 n 0.276 m 0.000 ev 0.267 | err 1.70 w 0.60 r 0.0443 |
+chain_analog: 16 transistors, 8 unknowns, 419 steps, 911 iterations, ngspice's total error worst 368.541 rms 9.5082 mV
+tau=3e-4 longest=8                             v 0.554 t 0.590 n 0.482 m 0.000 ev 0.687 | err 0.40 w 149.26 r 3.0421 |
+tau=3e-4 longest=4                             v 0.597 t 0.619 n 0.555 m 0.000 ev 0.655 | err 0.24 w 88.73 r 2.1841 |
+tau=3e-4 longest=16                            v 0.557 t 0.601 n 0.468 m 0.000 ev 0.700 | err 0.29 w 107.33 r 2.3847 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.611 t 0.652 n 0.530 m 0.000 ev 0.708 | err 0.27 w 101.12 r 2.2048 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.656 t 0.703 n 0.564 m 0.000 ev 0.732 | err 0.17 w 61.32 r 1.0242 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.671 t 0.722 n 0.569 m 0.000 ev 0.731 | err 0.20 w 73.04 r 1.1941 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.611 t 0.652 n 0.530 m 0.000 ev 0.708 | err 0.27 w 101.12 r 2.2048 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.611 t 0.652 n 0.530 m 0.000 ev 0.708 | err 0.27 w 101.12 r 2.2048 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.664 t 0.690 n 0.611 m 0.000 ev 0.690 | err 0.16 w 58.65 r 0.9254 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.488 t 0.518 n 0.427 m 0.000 ev 0.607 | err 0.32 w 119.32 r 2.5245 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.609 t 0.632 n 0.561 m 0.000 ev 0.662 | err 0.23 w 84.72 r 1.7085 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.613 t 0.634 n 0.572 m 0.000 ev 0.655 | err 0.16 w 60.17 r 1.0051 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.488 t 0.518 n 0.427 m 0.000 ev 0.607 | err 0.32 w 119.32 r 2.5245 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.621 t 0.645 n 0.575 m 0.000 ev 0.663 | err 0.22 w 80.64 r 1.5897 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.568 t 0.605 n 0.496 m 0.000 ev 0.688 | err 0.20 w 74.06 r 1.4859 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.611 t 0.652 n 0.530 m 0.000 ev 0.708 | err 0.27 w 101.12 r 2.2048 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.547 t 0.579 n 0.484 m 0.000 ev 0.670 | err 0.27 w 101.73 r 2.1858 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.700 t 0.751 n 0.597 m 0.000 ev 0.787 | err 0.18 w 65.84 r 1.2026 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.665 t 0.710 n 0.576 m 0.000 ev 0.762 | err 0.18 w 67.17 r 1.2477 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.697 t 0.727 n 0.639 m 0.000 ev 0.752 | err 0.16 w 59.18 r 0.9545 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.881 t 0.899 n 0.847 m 0.000 ev 0.703 | err 0.15 w 56.29 r 0.9088 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.611 t 0.652 n 0.530 m 0.000 ev 0.708 | err 0.27 w 101.12 r 2.2048 |
+sleeper: 16 transistors, 8 unknowns, 543 steps, 1150 iterations, ngspice's total error worst 9.254 rms 0.4507 mV
+tau=3e-4 longest=8                             v 0.702 t 0.813 n 0.480 m 0.000 ev 0.832 | err 0.46 w 4.20 r 0.2103 |
+tau=3e-4 longest=4                             v 0.704 t 0.797 n 0.516 m 0.000 ev 0.837 | err 0.45 w 4.18 r 0.1925 |
+tau=3e-4 longest=16                            v 0.698 t 0.816 n 0.462 m 0.000 ev 0.833 | err 0.48 w 4.18 r 0.2167 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.740 t 0.855 n 0.512 m 0.000 ev 0.855 | err 0.52 w 3.93 r 0.2355 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.818 t 0.940 n 0.573 m 0.000 ev 0.912 | err 0.47 w 3.51 r 0.2129 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.863 t 0.994 n 0.601 m 0.000 ev 0.955 | err 0.34 w 2.41 r 0.1543 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.740 t 0.855 n 0.512 m 0.000 ev 0.855 | err 0.52 w 3.93 r 0.2355 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.740 t 0.855 n 0.512 m 0.000 ev 0.855 | err 0.52 w 3.93 r 0.2355 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.741 t 0.837 n 0.548 m 0.000 ev 0.859 | err 0.49 w 3.91 r 0.2206 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.675 t 0.791 n 0.441 m 0.000 ev 0.840 | err 0.95 w 4.00 r 0.4298 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.693 t 0.791 n 0.497 m 0.000 ev 0.829 | err 0.46 w 4.05 r 0.2086 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.733 t 0.832 n 0.533 m 0.000 ev 0.875 | err 0.42 w 3.53 r 0.1914 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.675 t 0.791 n 0.441 m 0.000 ev 0.840 | err 0.95 w 4.00 r 0.4298 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.715 t 0.811 n 0.522 m 0.000 ev 0.836 | err 0.56 w 4.54 r 0.2536 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.770 t 0.891 n 0.528 m 0.000 ev 0.893 | err 0.40 w 3.21 r 0.1803 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.740 t 0.855 n 0.512 m 0.000 ev 0.855 | err 0.52 w 3.93 r 0.2355 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.715 t 0.832 n 0.483 m 0.000 ev 0.844 | err 0.40 w 2.98 r 0.1822 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.783 t 0.900 n 0.550 m 0.000 ev 0.887 | err 0.36 w 2.58 r 0.1618 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.754 t 0.867 n 0.528 m 0.000 ev 0.879 | err 0.49 w 4.34 r 0.2219 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.753 t 0.848 n 0.561 m 0.000 ev 0.879 | err 0.49 w 4.41 r 0.2210 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.836 t 0.896 n 0.715 m 0.000 ev 0.927 | err 0.46 w 4.24 r 0.1857 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.740 t 0.855 n 0.512 m 0.000 ev 0.855 | err 0.52 w 3.93 r 0.2355 |
+latch: 12 transistors, 4 unknowns, 413 steps, 828 iterations, ngspice's total error worst 6.219 rms 0.6868 mV
+tau=3e-4 longest=8                             v 0.330 t 0.331 n 0.325 m 0.000 ev 0.289 | err 0.99 w 6.21 r 0.4246 |
+tau=3e-4 longest=4                             v 0.445 t 0.446 n 0.440 m 0.000 ev 0.368 | err 0.19 w 1.21 r 0.1014 |
+tau=3e-4 longest=16                            v 0.304 t 0.306 n 0.298 m 0.000 ev 0.275 | err 1.94 w 12.14 r 0.8490 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.325 t 0.326 n 0.320 m 0.000 ev 0.284 | err 0.97 w 6.07 r 0.4121 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.329 t 0.330 n 0.325 m 0.000 ev 0.288 | err 1.04 w 6.50 r 0.4498 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.331 t 0.333 n 0.327 m 0.000 ev 0.292 | err 1.12 w 6.97 r 0.4939 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.325 t 0.326 n 0.320 m 0.000 ev 0.284 | err 0.97 w 6.07 r 0.4121 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.325 t 0.326 n 0.320 m 0.000 ev 0.284 | err 0.97 w 6.07 r 0.4121 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.440 t 0.441 n 0.435 m 0.000 ev 0.363 | err 0.19 w 1.21 r 0.1150 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.267 t 0.269 n 0.260 m 0.000 ev 0.228 | err 1.31 w 8.17 r 0.6122 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.404 t 0.406 n 0.398 m 0.000 ev 0.331 | err 0.32 w 1.88 r 0.2180 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.414 t 0.416 n 0.409 m 0.000 ev 0.338 | err 0.28 w 1.74 r 0.1904 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.267 t 0.269 n 0.260 m 0.000 ev 0.228 | err 1.31 w 8.17 r 0.6122 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.428 t 0.430 n 0.422 m 0.000 ev 0.352 | err 0.20 w 1.24 r 0.1307 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.297 t 0.299 n 0.293 m 0.000 ev 0.257 | err 1.16 w 7.28 r 0.6185 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.325 t 0.326 n 0.320 m 0.000 ev 0.284 | err 0.97 w 6.07 r 0.4121 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.301 t 0.302 n 0.295 m 0.000 ev 0.259 | err 1.14 w 7.14 r 0.6088 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.373 t 0.376 n 0.367 m 0.000 ev 0.331 | err 0.81 w 5.04 r 0.3442 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.348 t 0.350 n 0.342 m 0.000 ev 0.308 | err 0.81 w 5.07 r 0.3416 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.453 t 0.455 n 0.448 m 0.000 ev 0.378 | err 0.19 w 1.21 r 0.0997 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.665 t 0.666 n 0.660 m 0.000 ev 0.534 | err 0.57 w 3.58 r 0.3954 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.325 t 0.326 n 0.320 m 0.000 ev 0.284 | err 0.97 w 6.07 r 0.4121 |
+crossing: 6 transistors, 9 unknowns, 511 steps, 1043 iterations, ngspice's total error worst 16.389 rms 0.1465 mV
+tau=3e-4 longest=8                             v 1.051 t 1.305 n 0.882 m 0.000 ev 1.263 | err 0.75 w 6.76 r 0.1104 |
+tau=3e-4 longest=4                             v 1.077 t 1.307 n 0.924 m 0.000 ev 1.264 | err 0.75 w 6.76 r 0.1107 |
+tau=3e-4 longest=16                            v 1.043 t 1.305 n 0.869 m 0.000 ev 1.263 | err 0.75 w 6.76 r 0.1104 |
+tau=3e-4 longest=8 edge=3e-3                   v 1.070 t 1.328 n 0.898 m 0.000 ev 1.272 | err 0.74 w 6.76 r 0.1092 |
+tau=3e-4 longest=8 edge=1e-3                   v 1.157 t 1.447 n 0.964 m 0.000 ev 1.386 | err 0.76 w 6.76 r 0.1114 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 1.252 t 1.579 n 1.034 m 0.000 ev 1.501 | err 0.63 w 6.76 r 0.0925 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 1.070 t 1.328 n 0.898 m 0.000 ev 1.272 | err 0.74 w 6.76 r 0.1092 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 1.070 t 1.328 n 0.898 m 0.000 ev 1.272 | err 0.74 w 6.76 r 0.1092 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 1.096 t 1.331 n 0.940 m 0.000 ev 1.271 | err 0.74 w 6.76 r 0.1093 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.911 t 1.149 n 0.753 m 0.000 ev 1.086 | err 0.97 w 7.01 r 0.1434 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.930 t 1.142 n 0.790 m 0.000 ev 1.077 | err 1.11 w 7.01 r 0.1637 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 1.073 t 1.322 n 0.907 m 0.000 ev 1.266 | err 0.73 w 6.76 r 0.1075 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.911 t 1.149 n 0.753 m 0.000 ev 1.086 | err 0.97 w 7.01 r 0.1434 |
+tau=5e-4 longest=4 edge=3e-3                   v 1.014 t 1.252 n 0.855 m 0.000 ev 1.164 | err 0.87 w 7.00 r 0.1274 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 1.078 t 1.352 n 0.896 m 0.000 ev 1.293 | err 0.71 w 6.76 r 0.1048 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 1.070 t 1.328 n 0.898 m 0.000 ev 1.272 | err 0.74 w 6.76 r 0.1092 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 1.045 t 1.317 n 0.864 m 0.000 ev 1.249 | err 0.74 w 6.76 r 0.1091 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 1.149 t 1.420 n 0.968 m 0.000 ev 1.356 | err 0.76 w 6.76 r 0.1120 |
+tau=2e-4 longest=8 edge=3e-3                   v 1.114 t 1.373 n 0.941 m 0.000 ev 1.313 | err 0.74 w 6.76 r 0.1086 |
+tau=2e-4 longest=4 edge=3e-3                   v 1.139 t 1.375 n 0.983 m 0.000 ev 1.312 | err 0.74 w 6.76 r 0.1086 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.972 t 1.117 n 0.875 m 0.000 ev 1.074 | err 1.02 w 7.01 r 0.1507 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 1.070 t 1.328 n 0.898 m 0.000 ev 1.272 | err 0.74 w 6.76 r 0.1092 |
+snap: 12 transistors, 6 unknowns, 172 steps, 406 iterations, ngspice's total error worst 11.984 rms 1.7735 mV
+tau=3e-4 longest=8                             v 1.209 t 1.271 n 1.083 m 0.000 ev 1.660 | err 0.41 w 4.93 r 0.5952 |
+tau=3e-4 longest=4                             v 1.211 t 1.273 n 1.087 m 0.000 ev 1.665 | err 0.41 w 4.93 r 0.5952 |
+tau=3e-4 longest=16                            v 1.209 t 1.271 n 1.083 m 0.000 ev 1.660 | err 0.41 w 4.93 r 0.5952 |
+tau=3e-4 longest=8 edge=3e-3                   v 1.434 t 1.499 n 1.304 m 0.000 ev 1.784 | err 0.34 w 4.12 r 0.3715 |
+tau=3e-4 longest=8 edge=1e-3                   v 1.720 t 1.795 n 1.570 m 0.000 ev 1.958 | err 0.34 w 4.12 r 0.2573 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 1.765 t 1.836 n 1.621 m 0.000 ev 1.980 | err 0.34 w 4.12 r 0.2198 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 1.434 t 1.499 n 1.304 m 0.000 ev 1.784 | err 0.34 w 4.12 r 0.3715 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 1.434 t 1.499 n 1.304 m 0.000 ev 1.784 | err 0.34 w 4.12 r 0.3715 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 1.436 t 1.500 n 1.307 m 0.000 ev 1.785 | err 0.34 w 4.12 r 0.3716 |
+tau=1e-3 longest=8 edge=3e-3                   v 1.315 t 1.391 n 1.161 m 0.000 ev 1.593 | err 0.36 w 4.30 r 0.4297 |
+tau=1e-3 longest=4 edge=3e-3                   v 1.319 t 1.396 n 1.166 m 0.000 ev 1.597 | err 0.36 w 4.30 r 0.4301 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 1.410 t 1.474 n 1.281 m 0.000 ev 1.761 | err 0.34 w 4.12 r 0.3736 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 1.315 t 1.391 n 1.161 m 0.000 ev 1.593 | err 0.36 w 4.30 r 0.4297 |
+tau=5e-4 longest=4 edge=3e-3                   v 1.373 t 1.441 n 1.237 m 0.000 ev 1.701 | err 0.34 w 4.12 r 0.3890 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 1.429 t 1.488 n 1.309 m 0.000 ev 1.788 | err 0.34 w 4.12 r 0.3407 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 1.434 t 1.499 n 1.304 m 0.000 ev 1.784 | err 0.34 w 4.12 r 0.3715 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 1.308 t 1.370 n 1.183 m 0.000 ev 1.708 | err 0.41 w 4.92 r 0.5243 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 1.608 t 1.678 n 1.468 m 0.000 ev 1.914 | err 0.34 w 4.12 r 0.3197 |
+tau=2e-4 longest=8 edge=3e-3                   v 1.481 t 1.541 n 1.360 m 0.000 ev 1.839 | err 0.30 w 3.65 r 0.3441 |
+tau=2e-4 longest=4 edge=3e-3                   v 1.479 t 1.539 n 1.359 m 0.000 ev 1.837 | err 0.30 w 3.65 r 0.3440 |
+tau=1e-3 longest=2 edge=3e-3                   v 1.344 t 1.419 n 1.194 m 0.000 ev 1.605 | err 0.36 w 4.30 r 0.4160 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 1.434 t 1.499 n 1.304 m 0.000 ev 1.784 | err 0.34 w 4.12 r 0.3715 |
+crowd: 840 transistors, 421 unknowns, 343 steps, 920 iterations, ngspice's total error worst 12.455 rms 0.2378 mV
+tau=3e-4 longest=8                             v 0.397 t 0.437 n 0.317 m 0.000 ev 0.248 | err 0.83 w 6.94 r 0.1996 |
+tau=3e-4 longest=4                             v 0.461 t 0.492 n 0.399 m 0.000 ev 0.242 | err 0.79 w 6.47 r 0.1893 |
+tau=3e-4 longest=16                            v 0.399 t 0.441 n 0.314 m 0.000 ev 0.255 | err 0.87 w 7.46 r 0.2079 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.403 t 0.445 n 0.320 m 0.000 ev 0.249 | err 0.61 w 5.24 r 0.1459 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.422 t 0.470 n 0.327 m 0.000 ev 0.274 | err 0.32 w 2.26 r 0.0774 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.455 t 0.505 n 0.354 m 0.000 ev 0.289 | err 0.44 w 4.23 r 0.1047 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.403 t 0.445 n 0.320 m 0.000 ev 0.249 | err 0.61 w 5.24 r 0.1459 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.403 t 0.445 n 0.320 m 0.000 ev 0.249 | err 0.61 w 5.24 r 0.1459 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.463 t 0.497 n 0.396 m 0.000 ev 0.246 | err 0.66 w 4.90 r 0.1571 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.301 t 0.344 n 0.216 m 0.000 ev 0.230 | err 0.88 w 3.93 r 0.2103 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.435 t 0.470 n 0.365 m 0.000 ev 0.250 | err 0.66 w 5.24 r 0.1589 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.467 t 0.503 n 0.396 m 0.000 ev 0.261 | err 0.42 w 3.66 r 0.0994 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.301 t 0.344 n 0.216 m 0.000 ev 0.230 | err 0.88 w 3.93 r 0.2103 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.447 t 0.479 n 0.382 m 0.000 ev 0.243 | err 0.64 w 5.05 r 0.1520 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.400 t 0.447 n 0.304 m 0.000 ev 0.256 | err 0.57 w 3.63 r 0.1352 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.403 t 0.445 n 0.320 m 0.000 ev 0.249 | err 0.61 w 5.24 r 0.1459 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.374 t 0.416 n 0.292 m 0.000 ev 0.243 | err 0.83 w 6.61 r 0.1994 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.403 t 0.446 n 0.319 m 0.000 ev 0.248 | err 0.40 w 2.11 r 0.0967 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.425 t 0.467 n 0.342 m 0.000 ev 0.262 | err 0.62 w 4.52 r 0.1477 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.488 t 0.521 n 0.423 m 0.000 ev 0.253 | err 0.55 w 3.75 r 0.1320 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.723 t 0.744 n 0.682 m 0.000 ev 0.275 | err 0.54 w 5.60 r 0.1302 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.403 t 0.445 n 0.320 m 0.000 ev 0.249 | err 0.61 w 5.24 r 0.1459 |
+logic_1k_rc: 1046 transistors, 1201 unknowns, 416 steps, 1199 iterations, ngspice's total error worst 64.873 rms 0.9181 mV
+tau=3e-4 longest=8                             v 0.461 t 0.543 n 0.388 m 0.000 ev 0.673 | err 0.18 w 11.00 r 0.1699 |
+tau=3e-4 longest=4                             v 0.490 t 0.568 n 0.422 m 0.000 ev 0.666 | err 0.18 w 9.65 r 0.1653 |
+tau=3e-4 longest=16                            v 0.451 t 0.537 n 0.377 m 0.000 ev 0.673 | err 0.19 w 9.30 r 0.1740 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.499 t 0.592 n 0.418 m 0.000 ev 0.672 | err 0.15 w 9.23 r 0.1395 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.553 t 0.659 n 0.461 m 0.000 ev 0.686 | err 0.14 w 9.27 r 0.1250 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.541 t 0.639 n 0.456 m 0.000 ev 0.668 | err 0.15 w 10.10 r 0.1353 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.499 t 0.592 n 0.418 m 0.000 ev 0.672 | err 0.15 w 9.23 r 0.1395 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.499 t 0.592 n 0.418 m 0.000 ev 0.672 | err 0.15 w 9.23 r 0.1395 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.529 t 0.617 n 0.453 m 0.000 ev 0.667 | err 0.15 w 9.24 r 0.1374 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.385 t 0.461 n 0.319 m 0.000 ev 0.545 | err 0.24 w 9.90 r 0.2213 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.420 t 0.489 n 0.360 m 0.000 ev 0.531 | err 0.21 w 9.94 r 0.1936 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.536 t 0.633 n 0.451 m 0.000 ev 0.711 | err 0.15 w 9.23 r 0.1430 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.385 t 0.461 n 0.319 m 0.000 ev 0.545 | err 0.24 w 9.90 r 0.2213 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.476 t 0.555 n 0.407 m 0.000 ev 0.601 | err 0.17 w 9.77 r 0.1539 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.523 t 0.626 n 0.434 m 0.000 ev 0.721 | err 0.15 w 9.22 r 0.1391 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.499 t 0.592 n 0.418 m 0.000 ev 0.672 | err 0.15 w 9.23 r 0.1395 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.479 t 0.570 n 0.399 m 0.000 ev 0.686 | err 0.16 w 9.24 r 0.1506 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.544 t 0.644 n 0.457 m 0.000 ev 0.673 | err 0.14 w 9.26 r 0.1281 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.549 t 0.650 n 0.462 m 0.000 ev 0.735 | err 0.15 w 9.23 r 0.1345 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.583 t 0.680 n 0.499 m 0.000 ev 0.739 | err 0.14 w 9.25 r 0.1316 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.527 t 0.584 n 0.478 m 0.000 ev 0.537 | err 0.19 w 10.13 r 0.1742 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.503 t 0.597 n 0.421 m 0.000 ev 0.678 | err 0.15 w 9.26 r 0.1398 |
+mesh_600: 648 transistors, 2194 unknowns, 119 steps, 269 iterations, ngspice's total error worst 10.634 rms 0.6713 mV
+tau=3e-4 longest=8                             v 0.571 t 0.653 n 0.547 m 0.153 ev 0.682 | err 0.26 w 2.35 r 0.1773 |
+tau=3e-4 longest=4                             v 0.621 t 0.688 n 0.602 m 0.165 ev 0.654 | err 0.23 w 2.34 r 0.1534 |
+tau=3e-4 longest=16                            v 0.573 t 0.654 n 0.549 m 0.152 ev 0.728 | err 0.26 w 2.35 r 0.1754 |
+tau=3e-4 longest=8 edge=3e-3                   v 0.587 t 0.673 n 0.562 m 0.155 ev 0.699 | err 0.25 w 1.87 r 0.1654 |
+tau=3e-4 longest=8 edge=1e-3                   v 0.657 t 0.757 n 0.627 m 0.171 ev 0.777 | err 0.18 w 1.87 r 0.1200 |
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.680 t 0.788 n 0.648 m 0.178 ev 0.787 | err 0.20 w 1.72 r 0.1355 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 0.618 t 0.665 n 0.604 m 0.202 ev 0.695 | err 0.21 w 1.87 r 0.1448 |
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.583 t 0.682 n 0.554 m 0.136 ev 0.703 | err 0.25 w 1.95 r 0.1664 |
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.638 t 0.724 n 0.612 m 0.156 ev 0.672 | err 0.20 w 1.87 r 0.1376 |
+tau=1e-3 longest=8 edge=3e-3                   v 0.465 t 0.540 n 0.443 m 0.121 ev 0.548 | err 0.38 w 2.44 r 0.2572 |
+tau=1e-3 longest=4 edge=3e-3                   v 0.561 t 0.634 n 0.539 m 0.146 ev 0.608 | err 0.26 w 2.28 r 0.1722 |
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.602 t 0.679 n 0.580 m 0.156 ev 0.691 | err 0.24 w 2.54 r 0.1420 |
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.477 t 0.542 n 0.458 m 0.141 ev 0.559 | err 0.35 w 2.61 r 0.2328 |
+tau=5e-4 longest=4 edge=3e-3                   v 0.599 t 0.672 n 0.577 m 0.156 ev 0.637 | err 0.24 w 1.95 r 0.1602 |
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.576 t 0.657 n 0.552 m 0.147 ev 0.728 | err 0.27 w 1.89 r 0.1841 |
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.589 t 0.672 n 0.565 m 0.157 ev 0.688 | err 0.24 w 1.87 r 0.1629 |
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.538 t 0.606 n 0.518 m 0.150 ev 0.652 | err 0.30 w 1.71 r 0.2044 |
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.641 t 0.733 n 0.614 m 0.165 ev 0.725 | err 0.19 w 1.88 r 0.1309 |
+tau=2e-4 longest=8 edge=3e-3                   v 0.656 t 0.732 n 0.634 m 0.179 ev 0.748 | err 0.24 w 1.87 r 0.1651 |
+tau=2e-4 longest=4 edge=3e-3                   v 0.697 t 0.776 n 0.673 m 0.181 ev 0.730 | err 0.23 w 1.87 r 0.1545 |
+tau=1e-3 longest=2 edge=3e-3                   v 0.733 t 0.773 n 0.721 m 0.213 ev 0.633 | err 0.38 w 4.08 r 0.1738 |
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.587 t 0.673 n 0.562 m 0.155 ev 0.699 | err 0.25 w 1.87 r 0.1654 |
+digital_pll_use: 4343 transistors, 4091 unknowns, 1013 steps, 2991 iterations, ngspice's total error worst 13.810 rms 0.1591 mV; A: evaluations 270098
+tau=3e-4 longest=8                             v 0.350 t 0.374 n 0.324 m 0.124 ev 0.388 | err 1.44 w 11.95 r 0.2300 | 0.50  evaluate 460 assemble 248 test 33 bound 98 solve 544 ticks 8 = 1391 of 2785
+tau=3e-4 longest=4                             v 0.414 t 0.436 n 0.391 m 0.127 ev 0.378 | err 1.50 w 14.42 r 0.2393 | 0.53  evaluate 448 assemble 258 test 31 bound 114 solve 618 ticks 10 = 1479 of 2785
+tau=3e-4 longest=16                            v 0.336 t 0.371 n 0.299 m 0.126 ev 0.413 | err 1.45 w 11.94 r 0.2315 | 0.52  evaluate 489 assemble 270 test 38 bound 98 solve 541 ticks 8 = 1444 of 2785
+tau=3e-4 longest=8 edge=3e-3                   v 0.496 t 0.521 n 0.470 m 0.174 ev 0.636 | err 1.53 w 12.34 r 0.2453 | 0.94  evaluate 754 assemble 490 test 76 bound 137 solve 1149 ticks 11 = 2617 of 2785
+tau=3e-4 longest=8 edge=1e-3                   v 0.546 t 0.573 n 0.518 m 0.205 ev 0.665 | err 1.43 w 13.19 r 0.2278 | 0.96  evaluate 787 assemble 486 test 73 bound 150 solve 1157 ticks 14 = 2668 of 2785
+tau=3e-4 longest=8 edge=5e-4 least=4           v 0.529 t 0.554 n 0.503 m 0.205 ev 0.593 | err 1.11 w 6.87 r 0.1776 | 0.81  evaluate 702 assemble 405 test 57 bound 146 solve 942 ticks 16 = 2268 of 2785
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=0.3      v 1.330 t 1.294 n 1.369 m 0.576 ev 1.950 | err 2.25 w 10.32 r 0.3605 | 3.11  evaluate 2310 assemble 1548 test 257 bound 340 solve 4197 ticks 22 = 8674 of 2785
+tau=3e-4 longest=8 edge=3e-3 mesh_tau=3        v 0.350 t 0.388 n 0.310 m 0.096 ev 0.401 | err 2.05 w 17.21 r 0.3272 | 0.48  evaluate 475 assemble 254 test 34 bound 102 solve 475 ticks 9 = 1349 of 2785
+tau=3e-4 longest=4 edge=3e-3 mesh_tau=3        v 0.437 t 0.470 n 0.401 m 0.115 ev 0.433 | err 1.63 w 12.67 r 0.2608 | 0.59  evaluate 513 assemble 299 test 38 bound 124 solve 668 ticks 11 = 1652 of 2785
+tau=1e-3 longest=8 edge=3e-3                   v 0.322 t 0.346 n 0.298 m 0.100 ev 0.424 | err 2.21 w 18.82 r 0.3536 | 0.55  evaluate 503 assemble 289 test 42 bound 91 solve 601 ticks 10 = 1535 of 2785
+tau=1e-3 longest=4 edge=3e-3                   v 0.371 t 0.391 n 0.348 m 0.101 ev 0.338 | err 1.45 w 12.57 r 0.2312 | 0.49  evaluate 400 assemble 248 test 31 bound 103 solve 575 ticks 11 = 1367 of 2785
+tau=1e-3 longest=4 edge=3e-3 wake=0.3          v 0.393 t 0.421 n 0.364 m 0.105 ev 0.388 | err 1.19 w 10.83 r 0.1904 | 0.54  evaluate 459 assemble 272 test 36 bound 111 solve 619 ticks 10 = 1507 of 2785
+tau=1e-3 longest=8 edge=3e-3 mesh_tau=0.3      v 0.788 t 0.779 n 0.798 m 0.330 ev 1.393 | err 3.01 w 27.90 r 0.4807 | 2.02  evaluate 1649 assemble 1013 test 169 bound 205 solve 2559 ticks 16 = 5612 of 2785
+tau=5e-4 longest=4 edge=3e-3                   v 0.423 t 0.447 n 0.397 m 0.121 ev 0.412 | err 1.68 w 14.15 r 0.2682 | 0.59  evaluate 488 assemble 290 test 37 bound 117 solve 698 ticks 11 = 1641 of 2785
+tau=5e-4 longest=8 edge=3e-3 wake=0.5          v 0.362 t 0.393 n 0.329 m 0.113 ev 0.450 | err 2.23 w 19.24 r 0.3570 | 0.58  evaluate 532 assemble 310 test 46 bound 103 solve 621 ticks 9 = 1621 of 2785
+tau=3e-4 longest=8 edge=3e-3 cut=0.001         v 0.381 t 0.407 n 0.354 m 0.135 ev 0.441 | err 1.68 w 14.85 r 0.2679 | 0.42  evaluate 523 assemble 286 test 39 bound 107 solve 195 ticks 10 = 1159 of 2785
+tau=3e-4 longest=8 edge=3e-3 foresee=4         v 0.360 t 0.389 n 0.329 m 0.114 ev 0.455 | err 1.95 w 16.36 r 0.3121 | 0.59  evaluate 539 assemble 311 test 46 bound 102 solve 633 ticks 9 = 1639 of 2785
+tau=3e-4 longest=8 edge=3e-3 foresee=1         v 0.528 t 0.547 n 0.508 m 0.211 ev 0.612 | err 1.23 w 9.64 r 0.1972 | 0.88  evaluate 725 assemble 433 test 63 bound 144 solve 1080 ticks 13 = 2456 of 2785
+tau=2e-4 longest=8 edge=3e-3                   v 0.454 t 0.473 n 0.435 m 0.182 ev 0.508 | err 1.14 w 10.47 r 0.1823 | 0.72  evaluate 601 assemble 360 test 52 bound 124 solve 844 ticks 10 = 1991 of 2785
+tau=2e-4 longest=4 edge=3e-3                   v 0.526 t 0.543 n 0.509 m 0.184 ev 0.535 | err 1.21 w 10.48 r 0.1933 | 0.80  evaluate 633 assemble 389 test 53 bound 143 solve 986 ticks 12 = 2216 of 2785
+tau=1e-3 longest=2 edge=3e-3                   v 0.635 t 0.644 n 0.626 m 0.187 ev 0.420 | err 0.63 w 7.78 r 0.1011 | 0.76  evaluate 497 assemble 375 test 44 bound 169 solve 1011 ticks 14 = 2110 of 2785
+tau=3e-4 longest=8 edge=3e-3 repay=3           v 0.562 t 0.584 n 0.540 m 0.207 ev 0.759 | err 1.72 w 13.44 r 0.2747 | 1.13  evaluate 899 assemble 579 test 91 bound 153 solve 1414 ticks 12 = 3148 of 2785
+== sweep 3: run/r7a-own3, on runners; one line a setting (own_steps.py), visits v = transistors t and nodes n over ngspice's, m the mesh's part, ev evaluations, err the share of the limit
+islands .ngspice {'tran': {'steps': 1003, 'rejected': 0, 'iterations': 3035}}
+islands: 1707 nodes, 1003 steps to 3.00 ns
+islands: 3304 transistors, 1658 unknowns, 1003 steps, 3035 iterations, ngspice's total error worst 59.236 rms 0.4670 mV
+tau=3e-4                                       v 0.705 t 0.914 n 0.288 m 0.000 ev 0.639 | err 0.29 w 12.82 r 0.1369 |
+tau=3.5e-4                                     v 0.671 t 0.873 n 0.269 m 0.000 ev 0.605 | err 0.33 w 12.81 r 0.1537 |
+tau=4e-4                                       v 0.651 t 0.847 n 0.259 m 0.000 ev 0.595 | err 0.37 w 12.84 r 0.1751 |
+tau=5e-4 wake=0.6                              v 0.681 t 0.885 n 0.275 m 0.000 ev 0.602 | err 0.34 w 12.84 r 0.1599 |
+tau=4e-4 edge=1e-2                             v 0.687 t 0.896 n 0.269 m 0.000 ev 0.612 | err 0.35 w 5.15 r 0.1648 |
+tau=4e-4 edge=3e-3                             v 0.706 t 0.919 n 0.281 m 0.000 ev 0.597 | err 0.34 w 5.26 r 0.1614 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.697 t 0.904 n 0.282 m 0.000 ev 0.615 | err 0.30 w 5.39 r 0.1404 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.713 t 0.925 n 0.292 m 0.000 ev 0.606 | err 0.29 w 6.68 r 0.1382 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.741 t 0.961 n 0.303 m 0.000 ev 0.646 | err 0.28 w 4.62 r 0.1337 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.708 t 0.919 n 0.289 m 0.000 ev 0.600 | err 0.34 w 4.62 r 0.1588 |
+tau=4e-4 doubt=0.3                             v 0.662 t 0.864 n 0.261 m 0.000 ev 0.590 | err 0.37 w 4.58 r 0.1716 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.681 t 0.886 n 0.272 m 0.000 ev 0.580 | err 0.36 w 6.21 r 0.1669 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.699 t 0.907 n 0.285 m 0.000 ev 0.588 | err 0.31 w 4.61 r 0.1459 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.690 t 0.894 n 0.283 m 0.000 ev 0.561 | err 0.30 w 5.04 r 0.1431 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.678 t 0.881 n 0.274 m 0.000 ev 0.600 | err 0.34 w 7.71 r 0.1586 |
+logic_10k: 10444 transistors, 5222 unknowns, 101 steps, 286 iterations, ngspice's total error worst 25.939 rms 0.3195 mV; A: evaluations 351993, solve
+tau=3e-4                                       v 0.293 t 0.313 n 0.252 m 0.000 ev 0.282 | err 0.17 w 3.94 r 0.0538 | 0.45  evaluate 78 assemble 25 test 5 bound 10 solve 6 ticks 2 = 126 of 278
+tau=3.5e-4                                     v 0.286 t 0.305 n 0.247 m 0.000 ev 0.274 | err 0.33 w 8.52 r 0.0605 | 0.44  evaluate 76 assemble 24 test 5 bound 10 solve 6 ticks 2 = 122 of 278
+tau=4e-4                                       v 0.280 t 0.299 n 0.242 m 0.000 ev 0.266 | err 0.25 w 6.52 r 0.0671 | 0.42  evaluate 73 assemble 23 test 4 bound 10 solve 6 ticks 2 = 118 of 278
+tau=5e-4 wake=0.6                              v 0.293 t 0.313 n 0.251 m 0.000 ev 0.290 | err 0.19 w 3.32 r 0.0595 | 0.47  evaluate 80 assemble 26 test 5 bound 10 solve 6 ticks 2 = 130 of 278
+tau=4e-4 edge=1e-2                             v 0.284 t 0.304 n 0.245 m 0.000 ev 0.268 | err 0.19 w 3.58 r 0.0603 | 0.43  evaluate 74 assemble 23 test 4 bound 10 solve 6 ticks 2 = 119 of 278
+tau=4e-4 edge=3e-3                             v 0.294 t 0.315 n 0.253 m 0.000 ev 0.271 | err 0.18 w 2.88 r 0.0588 | 0.44  evaluate 75 assemble 23 test 4 bound 10 solve 6 ticks 2 = 121 of 278
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.291 t 0.312 n 0.250 m 0.000 ev 0.297 | err 0.27 w 6.06 r 0.0867 | 0.48  evaluate 82 assemble 28 test 6 bound 10 solve 7 ticks 2 = 134 of 278
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.303 t 0.325 n 0.258 m 0.000 ev 0.318 | err 0.26 w 6.06 r 0.0819 | 0.52  evaluate 88 assemble 30 test 6 bound 11 solve 7 ticks 2 = 144 of 278
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.298 t 0.319 n 0.254 m 0.000 ev 0.298 | err 0.23 w 6.06 r 0.0726 | 0.48  evaluate 82 assemble 27 test 5 bound 10 solve 6 ticks 2 = 133 of 278
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.300 t 0.322 n 0.257 m 0.000 ev 0.289 | err 0.17 w 2.88 r 0.0542 | 0.46  evaluate 80 assemble 25 test 5 bound 10 solve 6 ticks 2 = 129 of 278
+tau=4e-4 doubt=0.3                             v 0.280 t 0.298 n 0.243 m 0.000 ev 0.262 | err 0.32 w 8.47 r 0.0612 | 0.42  evaluate 72 assemble 22 test 4 bound 10 solve 6 ticks 2 = 117 of 278
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.289 t 0.309 n 0.250 m 0.000 ev 0.276 | err 0.16 w 3.93 r 0.0524 | 0.44  evaluate 76 assemble 24 test 5 bound 10 solve 6 ticks 2 = 123 of 278
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.300 t 0.321 n 0.257 m 0.000 ev 0.294 | err 0.16 w 3.10 r 0.0523 | 0.47  evaluate 81 assemble 26 test 5 bound 10 solve 6 ticks 2 = 131 of 278
+tau=5e-4 wake=0.5 foresee=1                    v 0.304 t 0.326 n 0.261 m 0.000 ev 0.294 | err 0.15 w 3.98 r 0.0495 | 0.47  evaluate 81 assemble 26 test 5 bound 11 solve 6 ticks 2 = 131 of 278
+tau=5e-4 wake=0.6 reject=1.5                   v 0.295 t 0.316 n 0.253 m 0.000 ev 0.289 | err 0.25 w 6.41 r 0.0596 | 0.47  evaluate 80 assemble 26 test 5 bound 10 solve 6 ticks 2 = 130 of 278
+sram_10k: 10216 transistors, 3444 unknowns, 141 steps, 341 iterations, ngspice's total error worst 46.364 rms 0.5347 mV
+tau=3e-4                                       v 0.652 t 0.707 n 0.491 m 0.000 ev 0.745 | err 0.14 w 3.80 r 0.0727 |
+tau=3.5e-4                                     v 0.559 t 0.605 n 0.422 m 0.000 ev 0.605 | err 0.11 w 3.81 r 0.0599 |
+tau=4e-4                                       v 0.561 t 0.609 n 0.418 m 0.000 ev 0.628 | err 0.11 w 3.79 r 0.0567 |
+tau=5e-4 wake=0.6                              v 0.605 t 0.658 n 0.449 m 0.000 ev 0.697 | err 0.13 w 3.81 r 0.0707 |
+tau=4e-4 edge=1e-2                             v 0.550 t 0.596 n 0.415 m 0.000 ev 0.562 | err 0.09 w 3.80 r 0.0466 |
+tau=4e-4 edge=3e-3                             v 0.577 t 0.632 n 0.412 m 0.000 ev 0.597 | err 0.10 w 3.82 r 0.0550 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.539 t 0.588 n 0.395 m 0.000 ev 0.606 | err 0.11 w 3.81 r 0.0612 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.584 t 0.638 n 0.425 m 0.000 ev 0.670 | err 0.13 w 3.87 r 0.0684 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.583 t 0.637 n 0.422 m 0.000 ev 0.652 | err 0.14 w 3.84 r 0.0757 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.644 t 0.703 n 0.468 m 0.000 ev 0.666 | err 0.15 w 3.80 r 0.0782 |
+tau=4e-4 doubt=0.3                             v 0.561 t 0.609 n 0.419 m 0.000 ev 0.604 | err 0.12 w 3.80 r 0.0658 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.606 t 0.658 n 0.452 m 0.000 ev 0.679 | err 0.13 w 3.86 r 0.0690 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.628 t 0.684 n 0.461 m 0.000 ev 0.674 | err 0.13 w 3.81 r 0.0689 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.640 t 0.701 n 0.457 m 0.000 ev 0.678 | err 0.12 w 3.81 r 0.0645 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.605 t 0.658 n 0.449 m 0.000 ev 0.697 | err 0.13 w 3.81 r 0.0707 |
+caravel_clocking_use: 4624 transistors, 5138 unknowns, 1397 steps, 3960 iterations, ngspice's total error worst 16.657 rms 0.0952 mV; A: evaluations 3
+tau=3e-4                                       v 0.266 t 0.282 n 0.253 m 0.109 ev 0.292 | err 0.54 w 4.93 r 0.0512 | 0.31  evaluate 536 assemble 276 test 32 bound 102 solve 196 ticks 10 = 1152 of 3768
+tau=3.5e-4                                     v 0.256 t 0.273 n 0.241 m 0.102 ev 0.284 | err 0.64 w 6.56 r 0.0612 | 0.30  evaluate 522 assemble 266 test 31 bound 99 solve 187 ticks 10 = 1114 of 3768
+tau=4e-4                                       v 0.249 t 0.266 n 0.233 m 0.097 ev 0.278 | err 0.65 w 4.17 r 0.0623 | 0.29  evaluate 511 assemble 261 test 30 bound 97 solve 180 ticks 10 = 1088 of 3768
+tau=5e-4 wake=0.6                              v 0.253 t 0.269 n 0.239 m 0.097 ev 0.287 | err 0.66 w 6.06 r 0.0632 | 0.30  evaluate 527 assemble 270 test 32 bound 97 solve 186 ticks 10 = 1123 of 3768
+tau=4e-4 edge=1e-2                             v 0.251 t 0.267 n 0.236 m 0.099 ev 0.279 | err 0.62 w 3.55 r 0.0593 | 0.29  evaluate 513 assemble 259 test 30 bound 97 solve 182 ticks 10 = 1091 of 3768
+tau=4e-4 edge=3e-3                             v 0.268 t 0.277 n 0.261 m 0.115 ev 0.290 | err 0.68 w 4.16 r 0.0648 | 0.30  evaluate 533 assemble 264 test 30 bound 100 solve 194 ticks 12 = 1134 of 3768
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.240 t 0.240 n 0.240 m 0.107 ev 0.268 | err 1.15 w 11.08 r 0.1095 | 0.29  evaluate 492 assemble 261 test 32 bound 87 solve 205 ticks 10 = 1086 of 3768
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.242 t 0.244 n 0.241 m 0.104 ev 0.279 | err 1.20 w 13.95 r 0.1147 | 0.30  evaluate 513 assemble 277 test 35 bound 89 solve 205 ticks 9 = 1128 of 3768
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.264 t 0.265 n 0.262 m 0.118 ev 0.294 | err 1.59 w 14.86 r 0.1525 | 0.31  evaluate 540 assemble 285 test 36 bound 96 solve 217 ticks 11 = 1185 of 3768
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.264 t 0.275 n 0.254 m 0.107 ev 0.295 | err 0.59 w 4.95 r 0.0566 | 0.31  evaluate 542 assemble 277 test 33 bound 100 solve 197 ticks 11 = 1160 of 3768
+tau=4e-4 doubt=0.3                             v 0.249 t 0.266 n 0.233 m 0.097 ev 0.272 | err 0.66 w 7.73 r 0.0629 | 0.28  evaluate 499 assemble 250 test 28 bound 96 solve 177 ticks 10 = 1060 of 3768
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.253 t 0.268 n 0.240 m 0.099 ev 0.276 | err 0.64 w 7.74 r 0.0615 | 0.29  evaluate 506 assemble 256 test 29 bound 97 solve 182 ticks 10 = 1080 of 3768
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.260 t 0.277 n 0.245 m 0.100 ev 0.293 | err 0.55 w 7.71 r 0.0525 | 0.31  evaluate 538 assemble 280 test 33 bound 100 solve 191 ticks 10 = 1154 of 3768
+tau=5e-4 wake=0.5 foresee=1                    v 0.270 t 0.284 n 0.257 m 0.107 ev 0.296 | err 0.50 w 3.11 r 0.0478 | 0.31  evaluate 543 assemble 280 test 33 bound 103 solve 198 ticks 11 = 1168 of 3768
+tau=5e-4 wake=0.6 reject=1.5                   v 0.253 t 0.269 n 0.239 m 0.097 ev 0.287 | err 0.66 w 6.06 r 0.0632 | 0.30  evaluate 527 assemble 270 test 32 bound 97 solve 186 ticks 10 = 1123 of 3768
+digital_pll_use: 4343 transistors, 4091 unknowns, 1013 steps, 2991 iterations, ngspice's total error worst 13.810 rms 0.1591 mV; A: evaluations 270098
+tau=3e-4                                       v 0.366 t 0.397 n 0.334 m 0.127 ev 0.400 | err 0.47 w 4.27 r 0.0748 | 0.37  evaluate 474 assemble 257 test 34 bound 104 solve 166 ticks 8 = 1043 of 2785
+tau=3.5e-4                                     v 0.340 t 0.371 n 0.308 m 0.112 ev 0.378 | err 0.64 w 6.48 r 0.1028 | 0.35  evaluate 448 assemble 239 test 31 bound 97 solve 152 ticks 8 = 976 of 2785
+tau=4e-4                                       v 0.322 t 0.350 n 0.293 m 0.104 ev 0.358 | err 0.74 w 8.07 r 0.1176 | 0.33  evaluate 424 assemble 222 test 29 bound 92 solve 144 ticks 8 = 918 of 2785
+tau=5e-4 wake=0.6                              v 0.312 t 0.344 n 0.279 m 0.093 ev 0.362 | err 0.65 w 6.58 r 0.1036 | 0.33  evaluate 429 assemble 228 test 30 bound 90 solve 138 ticks 8 = 923 of 2785
+tau=4e-4 edge=1e-2                             v 0.322 t 0.351 n 0.292 m 0.104 ev 0.359 | err 0.70 w 6.52 r 0.1116 | 0.33  evaluate 425 assemble 222 test 28 bound 92 solve 139 ticks 8 = 915 of 2785
+tau=4e-4 edge=3e-3                             v 0.338 t 0.370 n 0.304 m 0.106 ev 0.381 | err 0.76 w 7.70 r 0.1220 | 0.35  evaluate 451 assemble 234 test 30 bound 97 solve 152 ticks 9 = 974 of 2785
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.301 t 0.316 n 0.286 m 0.107 ev 0.338 | err 0.79 w 7.90 r 0.1263 | 0.33  evaluate 401 assemble 230 test 32 bound 83 solve 160 ticks 7 = 912 of 2785
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.291 t 0.308 n 0.273 m 0.097 ev 0.339 | err 0.93 w 12.86 r 0.1231 | 0.33  evaluate 402 assemble 232 test 33 bound 81 solve 157 ticks 6 = 911 of 2785
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.314 t 0.332 n 0.296 m 0.110 ev 0.362 | err 0.63 w 6.43 r 0.1002 | 0.35  evaluate 428 assemble 241 test 33 bound 87 solve 164 ticks 7 = 962 of 2785
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.320 t 0.352 n 0.287 m 0.098 ev 0.370 | err 0.55 w 5.36 r 0.0883 | 0.34  evaluate 438 assemble 231 test 31 bound 92 solve 141 ticks 8 = 941 of 2785
+tau=4e-4 doubt=0.3                             v 0.325 t 0.350 n 0.298 m 0.109 ev 0.349 | err 0.62 w 5.92 r 0.0987 | 0.32  evaluate 413 assemble 212 test 26 bound 92 solve 141 ticks 8 = 893 of 2785
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.320 t 0.348 n 0.290 m 0.100 ev 0.353 | err 0.86 w 7.33 r 0.1373 | 0.32  evaluate 417 assemble 219 test 28 bound 91 solve 141 ticks 8 = 905 of 2785
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.330 t 0.364 n 0.295 m 0.101 ev 0.377 | err 0.55 w 5.62 r 0.0884 | 0.35  evaluate 447 assemble 238 test 32 bound 95 solve 144 ticks 8 = 965 of 2785
+tau=5e-4 wake=0.5 foresee=1                    v 0.351 t 0.385 n 0.315 m 0.112 ev 0.391 | err 0.59 w 6.07 r 0.0941 | 0.36  evaluate 464 assemble 248 test 33 bound 101 solve 155 ticks 8 = 1008 of 2785
+tau=5e-4 wake=0.6 reject=1.5                   v 0.312 t 0.344 n 0.279 m 0.093 ev 0.362 | err 0.65 w 6.58 r 0.1036 | 0.33  evaluate 429 assemble 228 test 30 bound 90 solve 138 ticks 8 = 923 of 2785
+opamp_loop: 7 transistors, 5 unknowns, 419 steps, 847 iterations, ngspice's total error worst 0.898 rms 0.0248 mV
+tau=3e-4                                       v 0.284 t 0.294 n 0.272 m 0.000 ev 0.273 | err 0.27 w 0.19 r 0.0066 |
+tau=3.5e-4                                     v 0.285 t 0.295 n 0.273 m 0.000 ev 0.275 | err 0.36 w 0.27 r 0.0090 |
+tau=4e-4                                       v 0.283 t 0.292 n 0.271 m 0.000 ev 0.271 | err 0.46 w 0.27 r 0.0115 |
+tau=5e-4 wake=0.6                              v 0.271 t 0.280 n 0.259 m 0.000 ev 0.259 | err 0.41 w 0.19 r 0.0102 |
+tau=4e-4 edge=1e-2                             v 0.277 t 0.286 n 0.264 m 0.000 ev 0.268 | err 0.47 w 0.27 r 0.0118 |
+tau=4e-4 edge=3e-3                             v 0.293 t 0.303 n 0.278 m 0.000 ev 0.288 | err 1.92 w 1.74 r 0.0279 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.277 t 0.287 n 0.264 m 0.000 ev 0.265 | err 0.44 w 0.19 r 0.0110 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.278 t 0.287 n 0.266 m 0.000 ev 0.267 | err 0.41 w 0.19 r 0.0103 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.277 t 0.286 n 0.265 m 0.000 ev 0.269 | err 2.06 w 1.86 r 0.0210 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.274 t 0.282 n 0.263 m 0.000 ev 0.266 | err 2.06 w 1.86 r 0.0209 |
+tau=4e-4 doubt=0.3                             v 0.275 t 0.282 n 0.265 m 0.000 ev 0.266 | err 2.02 w 1.82 r 0.0196 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.284 t 0.294 n 0.270 m 0.000 ev 0.273 | err 2.11 w 1.90 r 0.0285 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.284 t 0.293 n 0.272 m 0.000 ev 0.272 | err 0.32 w 0.19 r 0.0080 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.291 t 0.302 n 0.276 m 0.000 ev 0.279 | err 0.29 w 0.19 r 0.0073 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.271 t 0.280 n 0.259 m 0.000 ev 0.259 | err 0.41 w 0.19 r 0.0102 |
+opamp_open: 7 transistors, 4 unknowns, 419 steps, 853 iterations, ngspice's total error worst 0.351 rms 0.0378 mV
+tau=3e-4                                       v 0.299 t 0.310 n 0.280 m 0.000 ev 0.274 | err 0.91 w 0.32 r 0.0183 |
+tau=3.5e-4                                     v 0.290 t 0.299 n 0.273 m 0.000 ev 0.267 | err 3.00 w 0.64 r 0.1141 |
+tau=4e-4                                       v 0.274 t 0.283 n 0.258 m 0.000 ev 0.253 | err 2.67 w 0.94 r 0.0551 |
+tau=5e-4 wake=0.6                              v 0.280 t 0.289 n 0.264 m 0.000 ev 0.257 | err 2.33 w 0.66 r 0.0885 |
+tau=4e-4 edge=1e-2                             v 0.273 t 0.282 n 0.257 m 0.000 ev 0.250 | err 2.66 w 0.94 r 0.0563 |
+tau=4e-4 edge=3e-3                             v 0.277 t 0.286 n 0.261 m 0.000 ev 0.253 | err 2.68 w 0.94 r 0.0486 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.287 t 0.297 n 0.270 m 0.000 ev 0.262 | err 0.91 w 0.32 r 0.0195 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.279 t 0.288 n 0.262 m 0.000 ev 0.256 | err 0.91 w 0.32 r 0.0269 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.287 t 0.297 n 0.270 m 0.000 ev 0.262 | err 0.78 w 0.28 r 0.0193 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.281 t 0.290 n 0.265 m 0.000 ev 0.258 | err 2.64 w 0.72 r 0.1005 |
+tau=4e-4 doubt=0.3                             v 0.278 t 0.287 n 0.263 m 0.000 ev 0.257 | err 1.25 w 0.40 r 0.0477 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.287 t 0.296 n 0.272 m 0.000 ev 0.265 | err 1.41 w 0.44 r 0.0534 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.292 t 0.301 n 0.275 m 0.000 ev 0.267 | err 0.91 w 0.32 r 0.0291 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.312 t 0.323 n 0.292 m 0.000 ev 0.287 | err 1.26 w 0.45 r 0.0368 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.285 t 0.294 n 0.268 m 0.000 ev 0.261 | err 2.33 w 0.66 r 0.0887 |
+chain_analog: 16 transistors, 8 unknowns, 419 steps, 911 iterations, ngspice's total error worst 368.541 rms 9.5082 mV
+tau=3e-4                                       v 0.599 t 0.640 n 0.517 m 0.000 ev 0.727 | err 0.17 w 63.56 r 1.5203 |
+tau=3.5e-4                                     v 0.550 t 0.585 n 0.479 m 0.000 ev 0.676 | err 0.16 w 58.98 r 1.1835 |
+tau=4e-4                                       v 0.537 t 0.571 n 0.469 m 0.000 ev 0.667 | err 0.19 w 71.82 r 1.3918 |
+tau=5e-4 wake=0.6                              v 0.520 t 0.552 n 0.456 m 0.000 ev 0.655 | err 0.14 w 50.86 r 0.9696 |
+tau=4e-4 edge=1e-2                             v 0.577 t 0.615 n 0.502 m 0.000 ev 0.722 | err 0.15 w 54.66 r 1.0384 |
+tau=4e-4 edge=3e-3                             v 0.617 t 0.660 n 0.532 m 0.000 ev 0.739 | err 0.15 w 56.07 r 1.1019 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.532 t 0.565 n 0.466 m 0.000 ev 0.684 | err 0.33 w 122.55 r 2.6294 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.527 t 0.558 n 0.466 m 0.000 ev 0.669 | err 0.24 w 89.11 r 1.8227 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.572 t 0.607 n 0.502 m 0.000 ev 0.707 | err 0.17 w 61.76 r 1.2583 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.566 t 0.601 n 0.496 m 0.000 ev 0.684 | err 0.15 w 57.36 r 1.0355 |
+tau=4e-4 doubt=0.3                             v 0.549 t 0.584 n 0.479 m 0.000 ev 0.678 | err 0.17 w 62.11 r 1.3139 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.534 t 0.566 n 0.471 m 0.000 ev 0.674 | err 0.17 w 62.74 r 1.3594 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.584 t 0.624 n 0.505 m 0.000 ev 0.726 | err 0.15 w 56.40 r 1.0854 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.617 t 0.660 n 0.530 m 0.000 ev 0.741 | err 0.14 w 51.51 r 0.8440 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.547 t 0.583 n 0.475 m 0.000 ev 0.681 | err 0.19 w 69.19 r 1.3908 |
+sleeper: 16 transistors, 8 unknowns, 543 steps, 1150 iterations, ngspice's total error worst 9.254 rms 0.4507 mV
+tau=3e-4                                       v 0.735 t 0.841 n 0.522 m 0.000 ev 0.853 | err 0.25 w 1.80 r 0.1150 |
+tau=3.5e-4                                     v 0.725 t 0.837 n 0.501 m 0.000 ev 0.838 | err 0.30 w 1.80 r 0.1363 |
+tau=4e-4                                       v 0.727 t 0.841 n 0.501 m 0.000 ev 0.849 | err 0.35 w 1.80 r 0.1574 |
+tau=5e-4 wake=0.6                              v 0.730 t 0.843 n 0.503 m 0.000 ev 0.846 | err 0.32 w 2.08 r 0.1429 |
+tau=4e-4 edge=1e-2                             v 0.731 t 0.845 n 0.504 m 0.000 ev 0.849 | err 0.35 w 1.80 r 0.1579 |
+tau=4e-4 edge=3e-3                             v 0.759 t 0.874 n 0.529 m 0.000 ev 0.865 | err 0.40 w 1.80 r 0.1790 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.698 t 0.803 n 0.487 m 0.000 ev 0.849 | err 0.72 w 6.50 r 0.3282 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.693 t 0.802 n 0.476 m 0.000 ev 0.854 | err 1.68 w 9.86 r 0.7591 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.738 t 0.846 n 0.521 m 0.000 ev 0.886 | err 0.34 w 1.85 r 0.1535 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.758 t 0.874 n 0.527 m 0.000 ev 0.865 | err 0.33 w 2.08 r 0.1507 |
+tau=4e-4 doubt=0.3                             v 0.713 t 0.824 n 0.491 m 0.000 ev 0.827 | err 0.31 w 2.08 r 0.1406 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.726 t 0.833 n 0.510 m 0.000 ev 0.846 | err 0.30 w 1.80 r 0.1377 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.745 t 0.858 n 0.521 m 0.000 ev 0.868 | err 0.29 w 1.86 r 0.1323 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.762 t 0.874 n 0.539 m 0.000 ev 0.867 | err 0.29 w 1.86 r 0.1312 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.730 t 0.843 n 0.503 m 0.000 ev 0.846 | err 0.32 w 2.08 r 0.1429 |
+latch: 12 transistors, 4 unknowns, 413 steps, 828 iterations, ngspice's total error worst 6.219 rms 0.6868 mV
+tau=3e-4                                       v 0.330 t 0.332 n 0.325 m 0.000 ev 0.290 | err 0.32 w 1.98 r 0.1883 |
+tau=3.5e-4                                     v 0.322 t 0.324 n 0.317 m 0.000 ev 0.286 | err 0.33 w 2.08 r 0.1973 |
+tau=4e-4                                       v 0.313 t 0.315 n 0.308 m 0.000 ev 0.276 | err 0.34 w 2.11 r 0.1980 |
+tau=5e-4 wake=0.6                              v 0.304 t 0.305 n 0.299 m 0.000 ev 0.264 | err 0.40 w 2.52 r 0.2377 |
+tau=4e-4 edge=1e-2                             v 0.308 t 0.310 n 0.302 m 0.000 ev 0.270 | err 0.32 w 1.97 r 0.2102 |
+tau=4e-4 edge=3e-3                             v 0.311 t 0.312 n 0.305 m 0.000 ev 0.273 | err 0.34 w 2.13 r 0.1998 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.313 t 0.314 n 0.308 m 0.000 ev 0.272 | err 0.40 w 2.52 r 0.2470 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.294 t 0.295 n 0.288 m 0.000 ev 0.256 | err 0.20 w 1.22 r 0.0807 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.310 t 0.312 n 0.306 m 0.000 ev 0.269 | err 0.39 w 2.44 r 0.2387 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.301 t 0.303 n 0.297 m 0.000 ev 0.261 | err 0.40 w 2.52 r 0.2380 |
+tau=4e-4 doubt=0.3                             v 0.313 t 0.315 n 0.308 m 0.000 ev 0.276 | err 0.34 w 2.11 r 0.1985 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.298 t 0.299 n 0.292 m 0.000 ev 0.256 | err 0.20 w 1.22 r 0.0680 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.308 t 0.310 n 0.301 m 0.000 ev 0.268 | err 0.20 w 1.22 r 0.0405 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.344 t 0.347 n 0.335 m 0.000 ev 0.304 | err 0.29 w 1.80 r 0.1470 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.304 t 0.305 n 0.299 m 0.000 ev 0.264 | err 0.40 w 2.52 r 0.2377 |
+crossing: 6 transistors, 9 unknowns, 511 steps, 1043 iterations, ngspice's total error worst 16.389 rms 0.1465 mV
+tau=3e-4                                       v 1.047 t 1.305 n 0.875 m 0.000 ev 1.246 | err 0.45 w 7.10 r 0.0657 |
+tau=3.5e-4                                     v 1.016 t 1.265 n 0.850 m 0.000 ev 1.210 | err 0.46 w 7.10 r 0.0675 |
+tau=4e-4                                       v 0.982 t 1.232 n 0.816 m 0.000 ev 1.164 | err 0.49 w 7.10 r 0.0723 |
+tau=5e-4 wake=0.6                              v 1.022 t 1.279 n 0.851 m 0.000 ev 1.224 | err 0.45 w 7.10 r 0.0662 |
+tau=4e-4 edge=1e-2                             v 0.977 t 1.224 n 0.812 m 0.000 ev 1.140 | err 0.49 w 7.10 r 0.0724 |
+tau=4e-4 edge=3e-3                             v 0.995 t 1.247 n 0.828 m 0.000 ev 1.165 | err 0.48 w 7.10 r 0.0705 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 1.006 t 1.264 n 0.835 m 0.000 ev 1.260 | err 0.50 w 7.11 r 0.0736 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 1.011 t 1.257 n 0.846 m 0.000 ev 1.264 | err 0.49 w 6.83 r 0.0722 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 1.010 t 1.270 n 0.837 m 0.000 ev 1.261 | err 0.50 w 7.12 r 0.0744 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 1.021 t 1.277 n 0.851 m 0.000 ev 1.210 | err 0.45 w 7.10 r 0.0657 |
+tau=4e-4 doubt=0.3                             v 0.973 t 1.214 n 0.812 m 0.000 ev 1.150 | err 0.48 w 7.10 r 0.0707 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 1.033 t 1.288 n 0.863 m 0.000 ev 1.228 | err 0.44 w 7.10 r 0.0647 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 1.046 t 1.301 n 0.876 m 0.000 ev 1.248 | err 0.47 w 6.82 r 0.0690 |
+tau=5e-4 wake=0.5 foresee=1                    v 1.058 t 1.310 n 0.891 m 0.000 ev 1.246 | err 0.43 w 6.83 r 0.0630 |
+tau=5e-4 wake=0.6 reject=1.5                   v 1.022 t 1.279 n 0.851 m 0.000 ev 1.224 | err 0.45 w 7.10 r 0.0662 |
+snap: 12 transistors, 6 unknowns, 172 steps, 406 iterations, ngspice's total error worst 11.984 rms 1.7735 mV
+tau=3e-4                                       v 1.203 t 1.265 n 1.081 m 0.000 ev 1.633 | err 0.34 w 4.12 r 0.3246 |
+tau=3.5e-4                                     v 1.202 t 1.263 n 1.079 m 0.000 ev 1.601 | err 0.34 w 4.12 r 0.3258 |
+tau=4e-4                                       v 1.203 t 1.266 n 1.078 m 0.000 ev 1.631 | err 0.34 w 4.12 r 0.3255 |
+tau=5e-4 wake=0.6                              v 1.192 t 1.253 n 1.069 m 0.000 ev 1.627 | err 0.34 w 4.12 r 0.3323 |
+tau=4e-4 edge=1e-2                             v 1.250 t 1.314 n 1.123 m 0.000 ev 1.682 | err 0.34 w 4.12 r 0.2894 |
+tau=4e-4 edge=3e-3                             v 1.419 t 1.485 n 1.285 m 0.000 ev 1.768 | err 0.34 w 4.12 r 0.2250 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 1.165 t 1.227 n 1.042 m 0.000 ev 1.604 | err 0.56 w 6.75 r 0.6457 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 1.190 t 1.248 n 1.074 m 0.000 ev 1.656 | err 0.58 w 6.99 r 0.6237 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 1.278 t 1.343 n 1.149 m 0.000 ev 1.697 | err 0.34 w 4.12 r 0.3628 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 1.318 t 1.381 n 1.193 m 0.000 ev 1.700 | err 0.34 w 4.12 r 0.2750 |
+tau=4e-4 doubt=0.3                             v 1.211 t 1.274 n 1.083 m 0.000 ev 1.626 | err 0.34 w 4.12 r 0.3244 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 1.222 t 1.283 n 1.100 m 0.000 ev 1.659 | err 0.34 w 4.12 r 0.3183 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 1.235 t 1.295 n 1.116 m 0.000 ev 1.688 | err 0.34 w 4.12 r 0.2933 |
+tau=5e-4 wake=0.5 foresee=1                    v 1.275 t 1.333 n 1.158 m 0.000 ev 1.737 | err 0.34 w 4.12 r 0.2835 |
+tau=5e-4 wake=0.6 reject=1.5                   v 1.192 t 1.253 n 1.069 m 0.000 ev 1.627 | err 0.34 w 4.12 r 0.3323 |
+crowd: 840 transistors, 421 unknowns, 343 steps, 920 iterations, ngspice's total error worst 12.455 rms 0.2378 mV
+tau=3e-4                                       v 0.392 t 0.429 n 0.320 m 0.000 ev 0.244 | err 0.32 w 3.63 r 0.0765 |
+tau=3.5e-4                                     v 0.364 t 0.403 n 0.288 m 0.000 ev 0.259 | err 0.50 w 1.53 r 0.1185 |
+tau=4e-4                                       v 0.363 t 0.403 n 0.283 m 0.000 ev 0.245 | err 0.41 w 1.72 r 0.0977 |
+tau=5e-4 wake=0.6                              v 0.376 t 0.415 n 0.297 m 0.000 ev 0.270 | err 0.34 w 1.56 r 0.0822 |
+tau=4e-4 edge=1e-2                             v 0.360 t 0.401 n 0.277 m 0.000 ev 0.247 | err 0.43 w 1.40 r 0.1038 |
+tau=4e-4 edge=3e-3                             v 0.367 t 0.410 n 0.283 m 0.000 ev 0.257 | err 0.66 w 5.16 r 0.1569 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.384 t 0.426 n 0.301 m 0.000 ev 0.261 | err 1.00 w 8.47 r 0.2380 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.384 t 0.427 n 0.299 m 0.000 ev 0.271 | err 0.92 w 8.96 r 0.2192 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.393 t 0.434 n 0.312 m 0.000 ev 0.274 | err 0.59 w 4.60 r 0.1408 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.374 t 0.410 n 0.301 m 0.000 ev 0.237 | err 0.35 w 2.37 r 0.0844 |
+tau=4e-4 doubt=0.3                             v 0.369 t 0.411 n 0.286 m 0.000 ev 0.259 | err 0.43 w 1.40 r 0.1036 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.393 t 0.433 n 0.314 m 0.000 ev 0.273 | err 0.30 w 2.11 r 0.0721 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.386 t 0.427 n 0.303 m 0.000 ev 0.245 | err 0.30 w 1.41 r 0.0712 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.399 t 0.441 n 0.315 m 0.000 ev 0.268 | err 0.30 w 1.68 r 0.0712 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.376 t 0.415 n 0.297 m 0.000 ev 0.270 | err 0.34 w 1.56 r 0.0822 |
+logic_1k_rc: 1046 transistors, 1201 unknowns, 416 steps, 1199 iterations, ngspice's total error worst 64.873 rms 0.9181 mV
+tau=3e-4                                       v 0.473 t 0.557 n 0.399 m 0.000 ev 0.684 | err 0.17 w 11.12 r 0.1279 |
+tau=3.5e-4                                     v 0.457 t 0.539 n 0.385 m 0.000 ev 0.668 | err 0.15 w 9.76 r 0.1278 |
+tau=4e-4                                       v 0.442 t 0.522 n 0.373 m 0.000 ev 0.648 | err 0.17 w 10.90 r 0.1356 |
+tau=5e-4 wake=0.6                              v 0.465 t 0.552 n 0.390 m 0.000 ev 0.690 | err 0.17 w 10.99 r 0.1292 |
+tau=4e-4 edge=1e-2                             v 0.446 t 0.527 n 0.375 m 0.000 ev 0.636 | err 0.15 w 9.79 r 0.1299 |
+tau=4e-4 edge=3e-3                             v 0.477 t 0.567 n 0.399 m 0.000 ev 0.642 | err 0.15 w 9.73 r 0.1261 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.463 t 0.552 n 0.386 m 0.000 ev 0.709 | err 0.17 w 9.75 r 0.1604 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.487 t 0.581 n 0.405 m 0.000 ev 0.753 | err 0.18 w 9.77 r 0.1618 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.483 t 0.577 n 0.401 m 0.000 ev 0.711 | err 0.17 w 11.29 r 0.1408 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.485 t 0.577 n 0.405 m 0.000 ev 0.678 | err 0.15 w 9.76 r 0.1251 |
+tau=4e-4 doubt=0.3                             v 0.439 t 0.516 n 0.372 m 0.000 ev 0.633 | err 0.17 w 11.19 r 0.1308 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.463 t 0.545 n 0.391 m 0.000 ev 0.666 | err 0.15 w 9.76 r 0.1237 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.492 t 0.584 n 0.413 m 0.000 ev 0.717 | err 0.17 w 11.04 r 0.1254 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.502 t 0.594 n 0.423 m 0.000 ev 0.713 | err 0.15 w 9.75 r 0.1209 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.465 t 0.552 n 0.390 m 0.000 ev 0.690 | err 0.17 w 10.99 r 0.1292 |
+mesh_600: 648 transistors, 2194 unknowns, 119 steps, 269 iterations, ngspice's total error worst 10.634 rms 0.6713 mV
+tau=3e-4                                       v 0.575 t 0.660 n 0.550 m 0.148 ev 0.696 | err 0.18 w 1.97 r 0.1210 |
+tau=3.5e-4                                     v 0.545 t 0.617 n 0.523 m 0.146 ev 0.633 | err 0.19 w 2.02 r 0.1280 |
+tau=4e-4                                       v 0.520 t 0.592 n 0.499 m 0.137 ev 0.599 | err 0.19 w 2.03 r 0.1161 |
+tau=5e-4 wake=0.6                              v 0.535 t 0.611 n 0.513 m 0.139 ev 0.677 | err 0.18 w 1.97 r 0.1035 |
+tau=4e-4 edge=1e-2                             v 0.532 t 0.609 n 0.509 m 0.140 ev 0.621 | err 0.19 w 2.03 r 0.1172 |
+tau=4e-4 edge=3e-3                             v 0.546 t 0.623 n 0.524 m 0.146 ev 0.621 | err 0.19 w 2.04 r 0.1114 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.466 t 0.521 n 0.449 m 0.132 ev 0.599 | err 0.34 w 3.35 r 0.2299 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.458 t 0.497 n 0.446 m 0.134 ev 0.603 | err 0.31 w 3.31 r 0.1896 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.502 t 0.563 n 0.484 m 0.141 ev 0.644 | err 0.49 w 3.21 r 0.3305 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.545 t 0.619 n 0.523 m 0.141 ev 0.658 | err 0.19 w 2.02 r 0.1006 |
+tau=4e-4 doubt=0.3                             v 0.527 t 0.597 n 0.506 m 0.140 ev 0.588 | err 0.18 w 1.98 r 0.1157 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.549 t 0.627 n 0.526 m 0.140 ev 0.661 | err 0.18 w 1.97 r 0.1082 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.552 t 0.630 n 0.528 m 0.141 ev 0.684 | err 0.18 w 1.97 r 0.1108 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.568 t 0.653 n 0.543 m 0.141 ev 0.674 | err 0.19 w 2.02 r 0.1009 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.535 t 0.611 n 0.513 m 0.139 ev 0.677 | err 0.18 w 1.97 r 0.1035 |
+ring_100: 92 transistors, 46 unknowns, 213 steps, 507 iterations, ngspice's total error worst 16.610 rms 0.9967 mV
+tau=3e-4                                       v 0.529 t 0.554 n 0.478 m 0.000 ev 0.550 | err 0.12 w 1.63 r 0.1200 |
+tau=3.5e-4                                     v 0.512 t 0.537 n 0.463 m 0.000 ev 0.534 | err 0.14 w 1.67 r 0.1374 |
+tau=4e-4                                       v 0.502 t 0.525 n 0.454 m 0.000 ev 0.524 | err 0.11 w 1.68 r 0.1112 |
+tau=5e-4 wake=0.6                              v 0.518 t 0.544 n 0.466 m 0.000 ev 0.552 | err 0.12 w 1.63 r 0.1166 |
+tau=4e-4 edge=1e-2                             v 0.512 t 0.537 n 0.463 m 0.000 ev 0.535 | err 0.12 w 1.75 r 0.1152 |
+tau=4e-4 edge=3e-3                             v 0.571 t 0.604 n 0.505 m 0.000 ev 0.596 | err 0.35 w 4.13 r 0.3483 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.441 t 0.460 n 0.404 m 0.000 ev 0.484 | err 0.70 w 6.10 r 0.7022 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.442 t 0.461 n 0.406 m 0.000 ev 0.493 | err 0.75 w 6.11 r 0.7525 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.495 t 0.519 n 0.447 m 0.000 ev 0.564 | err 0.59 w 6.41 r 0.5887 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.552 t 0.581 n 0.492 m 0.000 ev 0.573 | err 0.28 w 3.44 r 0.2771 |
+tau=4e-4 doubt=0.3                             v 0.508 t 0.530 n 0.462 m 0.000 ev 0.525 | err 0.11 w 1.63 r 0.1125 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.524 t 0.548 n 0.477 m 0.000 ev 0.541 | err 0.12 w 1.67 r 0.1229 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.526 t 0.551 n 0.476 m 0.000 ev 0.552 | err 0.11 w 1.62 r 0.1142 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.539 t 0.565 n 0.487 m 0.000 ev 0.556 | err 0.10 w 1.65 r 0.0954 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.518 t 0.544 n 0.466 m 0.000 ev 0.552 | err 0.12 w 1.63 r 0.1166 |
+sram_1k: 1032 transistors, 356 unknowns, 141 steps, 346 iterations, ngspice's total error worst 81.389 rms 1.5810 mV
+tau=3e-4                                       v 0.735 t 0.802 n 0.541 m 0.000 ev 0.794 | err 0.08 w 6.76 r 0.1232 |
+tau=3.5e-4                                     v 0.694 t 0.756 n 0.514 m 0.000 ev 0.789 | err 0.08 w 6.75 r 0.1291 |
+tau=4e-4                                       v 0.640 t 0.699 n 0.469 m 0.000 ev 0.701 | err 0.09 w 6.75 r 0.1370 |
+tau=5e-4 wake=0.6                              v 0.704 t 0.773 n 0.505 m 0.000 ev 0.798 | err 0.09 w 6.75 r 0.1351 |
+tau=4e-4 edge=1e-2                             v 0.743 t 0.814 n 0.538 m 0.000 ev 0.848 | err 0.08 w 6.74 r 0.1243 |
+tau=4e-4 edge=3e-3                             v 0.783 t 0.856 n 0.571 m 0.000 ev 0.817 | err 0.08 w 6.79 r 0.1198 |
+tau=3e-4 floor=0.5 edge=1e-2                   v 0.715 t 0.782 n 0.521 m 0.000 ev 0.887 | err 0.14 w 6.75 r 0.2190 |
+tau=4e-4 floor=0.5 edge=1e-2 wake=0.6          v 0.735 t 0.805 n 0.530 m 0.000 ev 0.878 | err 0.09 w 6.75 r 0.1373 |
+tau=3e-4 floor=0.5 edge=5e-3                   v 0.764 t 0.838 n 0.550 m 0.000 ev 0.870 | err 0.09 w 6.75 r 0.1442 |
+tau=5e-4 wake=0.6 edge=5e-3                    v 0.772 t 0.851 n 0.541 m 0.000 ev 0.841 | err 0.08 w 6.75 r 0.1123 |
+tau=4e-4 doubt=0.3                             v 0.644 t 0.702 n 0.476 m 0.000 ev 0.682 | err 0.08 w 6.76 r 0.1232 |
+tau=5e-4 wake=0.6 doubt=0.5                    v 0.712 t 0.776 n 0.527 m 0.000 ev 0.794 | err 0.08 w 6.76 r 0.1345 |
+tau=5e-4 wake=0.5 foresee=1.5                  v 0.732 t 0.801 n 0.529 m 0.000 ev 0.835 | err 0.08 w 6.76 r 0.1346 |
+tau=5e-4 wake=0.5 foresee=1                    v 0.789 t 0.865 n 0.570 m 0.000 ev 0.866 | err 0.08 w 6.75 r 0.1289 |
+tau=5e-4 wake=0.6 reject=1.5                   v 0.704 t 0.773 n 0.505 m 0.000 ev 0.798 | err 0.09 w 6.75 r 0.1351 |
+== sweep 4: run/r7a-own4, on runners; one line a setting (own_steps.py), visits v = transistors t and nodes n over ngspice's, m the mesh's part, ev evaluations, err the share of the limit
+islands .ngspice {'tran': {'steps': 1003, 'rejected': 0, 'iterations': 3035}}
+islands: 1707 nodes, 1003 steps to 3.00 ns
+islands: 3304 transistors, 1658 unknowns, 1003 steps, 3035 iterations, ngspice's total error worst 59.236 rms 0.4670 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.727 t 0.913 n 0.355 m 0.000 ev 0.637 | err 0.15 w 4.74 r 0.0719 |
+tau=4e-4 gain=3                                v 0.703 t 0.885 n 0.340 m 0.000 ev 0.635 | err 0.17 w 4.72 r 0.0789 |
+tau=5e-4 wake=0.6 gain=2                       v 0.716 t 0.909 n 0.331 m 0.000 ev 0.636 | err 0.22 w 12.81 r 0.0937 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.729 t 0.917 n 0.353 m 0.000 ev 0.629 | err 0.20 w 12.16 r 0.0772 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.728 t 0.919 n 0.347 m 0.000 ev 0.648 | err 0.19 w 11.12 r 0.0829 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.699 t 0.907 n 0.285 m 0.000 ev 0.588 | err 0.31 w 4.61 r 0.1459 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.717 t 0.903 n 0.345 m 0.000 ev 0.625 | err 0.15 w 4.63 r 0.0724 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.751 t 0.945 n 0.363 m 0.000 ev 0.629 | err 0.15 w 4.64 r 0.0689 |
+tau=5e-4 wake=0.5 gain=5                       v 0.807 t 0.998 n 0.425 m 0.000 ev 0.697 | err 0.12 w 4.75 r 0.0578 |
+logic_10k: 10444 transistors, 5222 unknowns, 101 steps, 286 iterations, ngspice's total error worst 25.939 rms 0.3195 mV; A: evaluations 351993, solve
+tau=5e-4 wake=0.6 gain=3                       v 0.355 t 0.381 n 0.301 m 0.000 ev 0.364 | err 0.11 w 2.69 r 0.0354 | 0.60  evaluate 100 assemble 35 test 7 bound 12 solve 8 ticks 2 = 166 of 278
+tau=4e-4 gain=3                                v 0.336 t 0.360 n 0.287 m 0.000 ev 0.338 | err 0.24 w 6.26 r 0.0383 | 0.55  evaluate 93 assemble 31 test 6 bound 12 solve 7 ticks 2 = 152 of 278
+tau=5e-4 wake=0.6 gain=2                       v 0.328 t 0.353 n 0.279 m 0.000 ev 0.332 | err 0.24 w 6.33 r 0.0424 | 0.54  evaluate 92 assemble 31 test 6 bound 11 solve 7 ticks 2 = 150 of 278
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.363 t 0.393 n 0.305 m 0.000 ev 0.394 | err 0.24 w 6.27 r 0.0625 | 0.66  evaluate 109 assemble 42 test 9 bound 13 solve 9 ticks 2 = 184 of 278
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.336 t 0.362 n 0.285 m 0.000 ev 0.361 | err 0.23 w 6.05 r 0.0660 | 0.60  evaluate 100 assemble 38 test 8 bound 12 solve 8 ticks 2 = 167 of 278
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.300 t 0.321 n 0.257 m 0.000 ev 0.294 | err 0.16 w 3.10 r 0.0523 | 0.47  evaluate 81 assemble 26 test 5 bound 10 solve 6 ticks 2 = 131 of 278
+tau=4e-4 gain=3 edge=1e-2                      v 0.337 t 0.362 n 0.288 m 0.000 ev 0.332 | err 0.12 w 3.09 r 0.0346 | 0.54  evaluate 91 assemble 31 test 6 bound 12 solve 7 ticks 2 = 150 of 278
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.372 t 0.402 n 0.311 m 0.000 ev 0.398 | err 0.23 w 6.05 r 0.0469 | 0.66  evaluate 110 assemble 41 test 9 bound 13 solve 8 ticks 2 = 183 of 278
+tau=5e-4 wake=0.5 gain=5                       v 0.407 t 0.440 n 0.342 m 0.000 ev 0.413 | err 0.16 w 4.20 r 0.0302 | 0.70  evaluate 114 assemble 44 test 9 bound 14 solve 10 ticks 2 = 193 of 278
+sram_10k: 10216 transistors, 3444 unknowns, 141 steps, 341 iterations, ngspice's total error worst 46.364 rms 0.5347 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.835 t 0.907 n 0.622 m 0.000 ev 0.905 | err 0.08 w 3.83 r 0.0435 |
+tau=4e-4 gain=3                                v 0.808 t 0.877 n 0.606 m 0.000 ev 0.855 | err 0.13 w 3.83 r 0.0710 |
+tau=5e-4 wake=0.6 gain=2                       v 0.720 t 0.782 n 0.536 m 0.000 ev 0.762 | err 0.09 w 3.83 r 0.0473 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.693 t 0.752 n 0.516 m 0.000 ev 0.808 | err 0.11 w 3.83 r 0.0590 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.674 t 0.732 n 0.502 m 0.000 ev 0.807 | err 0.09 w 3.82 r 0.0508 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.628 t 0.684 n 0.461 m 0.000 ev 0.674 | err 0.13 w 3.81 r 0.0689 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.771 t 0.837 n 0.576 m 0.000 ev 0.827 | err 0.13 w 3.79 r 0.0700 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.715 t 0.784 n 0.510 m 0.000 ev 0.819 | err 0.13 w 3.82 r 0.0684 |
+tau=5e-4 wake=0.5 gain=5                       v 0.899 t 0.975 n 0.672 m 0.000 ev 0.993 | err 0.08 w 3.83 r 0.0420 |
+opamp_loop: 7 transistors, 5 unknowns, 419 steps, 847 iterations, ngspice's total error worst 0.898 rms 0.0248 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.317 t 0.327 n 0.303 m 0.000 ev 0.308 | err 0.62 w 0.56 r 0.0105 |
+tau=4e-4 gain=3                                v 0.315 t 0.328 n 0.297 m 0.000 ev 0.308 | err 0.48 w 0.17 r 0.0119 |
+tau=5e-4 wake=0.6 gain=2                       v 0.296 t 0.304 n 0.284 m 0.000 ev 0.287 | err 0.49 w 0.17 r 0.0123 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.308 t 0.318 n 0.295 m 0.000 ev 0.295 | err 0.62 w 0.56 r 0.0111 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.302 t 0.313 n 0.285 m 0.000 ev 0.290 | err 0.50 w 0.17 r 0.0123 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.284 t 0.293 n 0.272 m 0.000 ev 0.272 | err 0.32 w 0.19 r 0.0080 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.313 t 0.325 n 0.295 m 0.000 ev 0.302 | err 0.48 w 0.17 r 0.0119 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.310 t 0.321 n 0.295 m 0.000 ev 0.295 | err 0.61 w 0.55 r 0.0146 |
+tau=5e-4 wake=0.5 gain=5                       v 0.350 t 0.362 n 0.333 m 0.000 ev 0.344 | err 0.15 w 0.10 r 0.0037 |
+opamp_open: 7 transistors, 4 unknowns, 419 steps, 853 iterations, ngspice's total error worst 0.351 rms 0.0378 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.340 t 0.352 n 0.319 m 0.000 ev 0.313 | err 0.48 w 0.17 r 0.0103 |
+tau=4e-4 gain=3                                v 0.348 t 0.360 n 0.326 m 0.000 ev 0.319 | err 0.81 w 0.29 r 0.0115 |
+tau=5e-4 wake=0.6 gain=2                       v 0.329 t 0.340 n 0.309 m 0.000 ev 0.300 | err 0.55 w 0.17 r 0.0210 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.330 t 0.341 n 0.310 m 0.000 ev 0.306 | err 0.40 w 0.14 r 0.0100 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.333 t 0.345 n 0.313 m 0.000 ev 0.304 | err 0.62 w 0.22 r 0.0188 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.292 t 0.301 n 0.275 m 0.000 ev 0.267 | err 0.91 w 0.32 r 0.0291 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.348 t 0.360 n 0.326 m 0.000 ev 0.319 | err 0.62 w 0.22 r 0.0116 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.328 t 0.339 n 0.309 m 0.000 ev 0.304 | err 0.68 w 0.24 r 0.0103 |
+tau=5e-4 wake=0.5 gain=5                       v 0.394 t 0.407 n 0.371 m 0.000 ev 0.364 | err 0.39 w 0.14 r 0.0139 |
+chain_analog: 16 transistors, 8 unknowns, 419 steps, 911 iterations, ngspice's total error worst 368.541 rms 9.5082 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.611 t 0.647 n 0.541 m 0.000 ev 0.727 | err 0.16 w 58.40 r 1.0531 |
+tau=4e-4 gain=3                                v 0.639 t 0.678 n 0.560 m 0.000 ev 0.749 | err 0.16 w 58.49 r 1.0487 |
+tau=5e-4 wake=0.6 gain=2                       v 0.580 t 0.615 n 0.511 m 0.000 ev 0.707 | err 0.15 w 56.43 r 0.9911 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.593 t 0.627 n 0.525 m 0.000 ev 0.740 | err 0.14 w 53.01 r 0.8786 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.590 t 0.624 n 0.522 m 0.000 ev 0.725 | err 0.14 w 53.68 r 0.9536 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.584 t 0.624 n 0.505 m 0.000 ev 0.726 | err 0.15 w 56.40 r 1.0854 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.666 t 0.707 n 0.583 m 0.000 ev 0.767 | err 0.13 w 48.18 r 0.6733 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.619 t 0.655 n 0.546 m 0.000 ev 0.744 | err 0.16 w 58.03 r 1.1877 |
+tau=5e-4 wake=0.5 gain=5                       v 0.679 t 0.717 n 0.602 m 0.000 ev 0.786 | err 0.16 w 57.84 r 1.0728 |
+sleeper: 16 transistors, 8 unknowns, 543 steps, 1150 iterations, ngspice's total error worst 9.254 rms 0.4507 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.739 t 0.849 n 0.519 m 0.000 ev 0.870 | err 0.20 w 1.82 r 0.0823 |
+tau=4e-4 gain=3                                v 0.727 t 0.834 n 0.513 m 0.000 ev 0.861 | err 0.20 w 1.82 r 0.0827 |
+tau=5e-4 wake=0.6 gain=2                       v 0.750 t 0.862 n 0.526 m 0.000 ev 0.878 | err 0.21 w 1.83 r 0.0935 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.707 t 0.815 n 0.492 m 0.000 ev 0.887 | err 2.23 w 15.86 r 1.0086 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.685 t 0.790 n 0.476 m 0.000 ev 0.864 | err 1.96 w 12.40 r 0.8895 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.745 t 0.858 n 0.521 m 0.000 ev 0.868 | err 0.29 w 1.86 r 0.1323 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.733 t 0.840 n 0.518 m 0.000 ev 0.867 | err 0.20 w 1.82 r 0.0738 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.743 t 0.852 n 0.523 m 0.000 ev 0.914 | err 0.42 w 3.14 r 0.1919 |
+tau=5e-4 wake=0.5 gain=5                       v 0.762 t 0.871 n 0.544 m 0.000 ev 0.890 | err 0.20 w 1.83 r 0.0779 |
+latch: 12 transistors, 4 unknowns, 413 steps, 828 iterations, ngspice's total error worst 6.219 rms 0.6868 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.368 t 0.368 n 0.366 m 0.000 ev 0.329 | err 0.24 w 1.51 r 0.1451 |
+tau=4e-4 gain=3                                v 0.381 t 0.383 n 0.376 m 0.000 ev 0.341 | err 0.20 w 1.28 r 0.1346 |
+tau=5e-4 wake=0.6 gain=2                       v 0.341 t 0.343 n 0.337 m 0.000 ev 0.304 | err 0.29 w 1.79 r 0.1707 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.336 t 0.337 n 0.332 m 0.000 ev 0.300 | err 0.33 w 2.07 r 0.2042 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.343 t 0.344 n 0.338 m 0.000 ev 0.302 | err 0.29 w 1.82 r 0.1942 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.308 t 0.310 n 0.301 m 0.000 ev 0.268 | err 0.20 w 1.22 r 0.0405 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.383 t 0.385 n 0.378 m 0.000 ev 0.343 | err 0.20 w 1.24 r 0.1313 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.338 t 0.340 n 0.334 m 0.000 ev 0.300 | err 0.31 w 1.92 r 0.1886 |
+tau=5e-4 wake=0.5 gain=5                       v 0.407 t 0.407 n 0.406 m 0.000 ev 0.367 | err 0.20 w 1.23 r 0.1107 |
+crossing: 6 transistors, 9 unknowns, 511 steps, 1043 iterations, ngspice's total error worst 16.389 rms 0.1465 mV
+tau=5e-4 wake=0.6 gain=3                       v 1.043 t 1.300 n 0.871 m 0.000 ev 1.251 | err 0.44 w 7.10 r 0.0645 |
+tau=4e-4 gain=3                                v 1.004 t 1.250 n 0.840 m 0.000 ev 1.176 | err 0.46 w 7.10 r 0.0674 |
+tau=5e-4 wake=0.6 gain=2                       v 1.049 t 1.310 n 0.875 m 0.000 ev 1.263 | err 0.44 w 7.10 r 0.0654 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 1.017 t 1.280 n 0.841 m 0.000 ev 1.289 | err 0.49 w 7.09 r 0.0725 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.945 t 1.182 n 0.787 m 0.000 ev 1.158 | err 0.49 w 7.09 r 0.0728 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 1.046 t 1.301 n 0.876 m 0.000 ev 1.248 | err 0.47 w 6.82 r 0.0690 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.998 t 1.242 n 0.836 m 0.000 ev 1.152 | err 0.46 w 7.10 r 0.0675 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 1.034 t 1.305 n 0.853 m 0.000 ev 1.298 | err 0.47 w 7.12 r 0.0688 |
+tau=5e-4 wake=0.5 gain=5                       v 1.067 t 1.316 n 0.900 m 0.000 ev 1.266 | err 0.43 w 6.82 r 0.0639 |
+snap: 12 transistors, 6 unknowns, 172 steps, 406 iterations, ngspice's total error worst 11.984 rms 1.7735 mV
+tau=5e-4 wake=0.6 gain=3                       v 1.291 t 1.339 n 1.196 m 0.000 ev 1.760 | err 0.31 w 3.79 r 0.3144 |
+tau=4e-4 gain=3                                v 1.290 t 1.340 n 1.189 m 0.000 ev 1.753 | err 0.31 w 3.79 r 0.3174 |
+tau=5e-4 wake=0.6 gain=2                       v 1.255 t 1.309 n 1.148 m 0.000 ev 1.706 | err 0.31 w 3.79 r 0.3173 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 1.251 t 1.299 n 1.155 m 0.000 ev 1.756 | err 0.59 w 7.05 r 0.5766 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 1.236 t 1.287 n 1.135 m 0.000 ev 1.731 | err 0.59 w 7.13 r 0.5826 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 1.235 t 1.295 n 1.116 m 0.000 ev 1.688 | err 0.34 w 4.12 r 0.2933 |
+tau=4e-4 gain=3 edge=1e-2                      v 1.338 t 1.389 n 1.236 m 0.000 ev 1.804 | err 0.31 w 3.73 r 0.2826 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 1.387 t 1.435 n 1.292 m 0.000 ev 1.857 | err 0.31 w 3.69 r 0.3518 |
+tau=5e-4 wake=0.5 gain=5                       v 1.327 t 1.368 n 1.244 m 0.000 ev 1.845 | err 0.31 w 3.79 r 0.3129 |
+crowd: 840 transistors, 421 unknowns, 343 steps, 920 iterations, ngspice's total error worst 12.455 rms 0.2378 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.482 t 0.512 n 0.422 m 0.000 ev 0.293 | err 0.30 w 2.36 r 0.0726 |
+tau=4e-4 gain=3                                v 0.505 t 0.535 n 0.446 m 0.000 ev 0.289 | err 0.26 w 1.77 r 0.0619 |
+tau=5e-4 wake=0.6 gain=2                       v 0.425 t 0.461 n 0.353 m 0.000 ev 0.264 | err 0.29 w 1.37 r 0.0681 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.451 t 0.483 n 0.387 m 0.000 ev 0.290 | err 0.66 w 6.12 r 0.1589 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.444 t 0.477 n 0.377 m 0.000 ev 0.284 | err 0.84 w 7.81 r 0.2003 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.386 t 0.427 n 0.303 m 0.000 ev 0.245 | err 0.30 w 1.41 r 0.0712 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.487 t 0.518 n 0.427 m 0.000 ev 0.280 | err 0.30 w 2.04 r 0.0719 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.461 t 0.493 n 0.396 m 0.000 ev 0.286 | err 0.61 w 6.51 r 0.1446 |
+tau=5e-4 wake=0.5 gain=5                       v 0.585 t 0.612 n 0.531 m 0.000 ev 0.340 | err 0.29 w 1.91 r 0.0689 |
+logic_1k_rc: 1046 transistors, 1201 unknowns, 416 steps, 1199 iterations, ngspice's total error worst 64.873 rms 0.9181 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.608 t 0.716 n 0.513 m 0.000 ev 0.863 | err 0.17 w 11.39 r 0.1141 |
+tau=4e-4 gain=3                                v 0.573 t 0.673 n 0.486 m 0.000 ev 0.807 | err 0.17 w 11.24 r 0.1152 |
+tau=5e-4 wake=0.6 gain=2                       v 0.549 t 0.648 n 0.462 m 0.000 ev 0.790 | err 0.17 w 11.03 r 0.1172 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.614 t 0.731 n 0.512 m 0.000 ev 0.916 | err 0.15 w 9.70 r 0.1323 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.570 t 0.677 n 0.476 m 0.000 ev 0.861 | err 0.15 w 9.72 r 0.1316 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.492 t 0.584 n 0.413 m 0.000 ev 0.717 | err 0.17 w 11.04 r 0.1254 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.580 t 0.682 n 0.492 m 0.000 ev 0.805 | err 0.15 w 9.68 r 0.1128 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.648 t 0.773 n 0.539 m 0.000 ev 0.945 | err 0.17 w 11.28 r 0.1245 |
+tau=5e-4 wake=0.5 gain=5                       v 0.724 t 0.852 n 0.613 m 0.000 ev 0.975 | err 0.15 w 9.71 r 0.1117 |
+mesh_600: 648 transistors, 2194 unknowns, 119 steps, 269 iterations, ngspice's total error worst 10.634 rms 0.6713 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.681 t 0.823 n 0.639 m 0.137 ev 0.882 | err 0.18 w 1.97 r 0.0942 |
+tau=4e-4 gain=3                                v 0.689 t 0.833 n 0.646 m 0.140 ev 0.852 | err 0.18 w 1.96 r 0.0985 |
+tau=5e-4 wake=0.6 gain=2                       v 0.614 t 0.723 n 0.582 m 0.137 ev 0.788 | err 0.18 w 1.97 r 0.0860 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.538 t 0.630 n 0.511 m 0.126 ev 0.781 | err 0.30 w 3.25 r 0.1958 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.540 t 0.632 n 0.513 m 0.130 ev 0.736 | err 0.30 w 3.25 r 0.2054 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.552 t 0.630 n 0.528 m 0.141 ev 0.684 | err 0.18 w 1.97 r 0.1108 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.695 t 0.842 n 0.651 m 0.139 ev 0.841 | err 0.19 w 2.03 r 0.1076 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.581 t 0.682 n 0.551 m 0.135 ev 0.823 | err 0.38 w 3.22 r 0.2572 |
+tau=5e-4 wake=0.5 gain=5                       v 0.791 t 0.962 n 0.740 m 0.140 ev 0.992 | err 0.18 w 1.96 r 0.0865 |
+ring_100: 92 transistors, 46 unknowns, 213 steps, 507 iterations, ngspice's total error worst 16.610 rms 0.9967 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.597 t 0.623 n 0.543 m 0.000 ev 0.625 | err 0.10 w 1.64 r 0.1010 |
+tau=4e-4 gain=3                                v 0.581 t 0.605 n 0.531 m 0.000 ev 0.605 | err 0.11 w 1.61 r 0.1092 |
+tau=5e-4 wake=0.6 gain=2                       v 0.557 t 0.582 n 0.506 m 0.000 ev 0.592 | err 0.11 w 1.62 r 0.1052 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.485 t 0.504 n 0.448 m 0.000 ev 0.571 | err 0.98 w 7.25 r 0.9811 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.469 t 0.487 n 0.435 m 0.000 ev 0.532 | err 0.92 w 6.84 r 0.9262 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.526 t 0.551 n 0.476 m 0.000 ev 0.552 | err 0.11 w 1.62 r 0.1142 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.596 t 0.623 n 0.542 m 0.000 ev 0.608 | err 0.10 w 1.63 r 0.0934 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.537 t 0.560 n 0.492 m 0.000 ev 0.623 | err 0.60 w 6.55 r 0.6043 |
+tau=5e-4 wake=0.5 gain=5                       v 0.638 t 0.664 n 0.585 m 0.000 ev 0.655 | err 0.10 w 1.63 r 0.1022 |
+sram_1k: 1032 transistors, 356 unknowns, 141 steps, 346 iterations, ngspice's total error worst 81.389 rms 1.5810 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.929 t 1.008 n 0.700 m 0.000 ev 1.063 | err 0.08 w 6.75 r 0.1067 |
+tau=4e-4 gain=3                                v 0.940 t 1.021 n 0.703 m 0.000 ev 1.037 | err 0.08 w 6.75 r 0.1081 |
+tau=5e-4 wake=0.6 gain=2                       v 0.919 t 1.008 n 0.662 m 0.000 ev 1.055 | err 0.08 w 6.75 r 0.1076 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.891 t 0.967 n 0.672 m 0.000 ev 1.091 | err 0.08 w 6.75 r 0.1201 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.861 t 0.938 n 0.638 m 0.000 ev 1.016 | err 0.08 w 6.72 r 0.1124 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.732 t 0.801 n 0.529 m 0.000 ev 0.835 | err 0.08 w 6.76 r 0.1346 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.905 t 0.985 n 0.674 m 0.000 ev 1.011 | err 0.08 w 6.72 r 0.1069 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.920 t 1.001 n 0.684 m 0.000 ev 1.099 | err 0.08 w 6.76 r 0.1128 |
+tau=5e-4 wake=0.5 gain=5                       v 1.056 t 1.140 n 0.812 m 0.000 ev 1.167 | err 0.08 w 6.75 r 0.1043 |
+logic_1k: 1046 transistors, 523 unknowns, 416 steps, 1180 iterations, ngspice's total error worst 64.866 rms 1.0596 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.613 t 0.673 n 0.494 m 0.000 ev 0.849 | err 0.12 w 7.58 r 0.1014 |
+tau=4e-4 gain=3                                v 0.571 t 0.625 n 0.464 m 0.000 ev 0.783 | err 0.12 w 7.58 r 0.1022 |
+tau=5e-4 wake=0.6 gain=2                       v 0.554 t 0.609 n 0.445 m 0.000 ev 0.779 | err 0.12 w 7.55 r 0.1066 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.619 t 0.681 n 0.493 m 0.000 ev 0.908 | err 0.12 w 6.41 r 0.1231 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.566 t 0.622 n 0.453 m 0.000 ev 0.830 | err 0.13 w 8.16 r 0.1402 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.490 t 0.538 n 0.393 m 0.000 ev 0.688 | err 0.11 w 5.71 r 0.1159 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.577 t 0.632 n 0.468 m 0.000 ev 0.777 | err 0.09 w 5.71 r 0.0940 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.645 t 0.712 n 0.511 m 0.000 ev 0.919 | err 0.17 w 11.28 r 0.1192 |
+tau=5e-4 wake=0.5 gain=5                       v 0.723 t 0.793 n 0.583 m 0.000 ev 0.962 | err 0.12 w 7.56 r 0.0946 |
+pulse_train: 2 transistors, 2 unknowns, 463 steps, 1576 iterations, ngspice's total error worst 67.046 rms 8.8778 mV
+tau=5e-4 wake=0.6 gain=3                       v 1.774 t 1.957 n 1.592 m 0.000 ev 2.705 | err 3.98 w 217.84 r 35.4667 |
+tau=4e-4 gain=3                                v 1.735 t 1.922 n 1.549 m 0.000 ev 2.652 | err 3.97 w 217.84 r 35.4486 |
+tau=5e-4 wake=0.6 gain=2                       v 1.688 t 1.881 n 1.496 m 0.000 ev 2.504 | err 3.97 w 217.85 r 35.4052 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 1.774 t 1.957 n 1.592 m 0.000 ev 2.676 | err 3.98 w 217.75 r 35.4672 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 1.734 t 1.920 n 1.549 m 0.000 ev 2.598 | err 3.97 w 217.76 r 35.4491 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 1.651 t 1.855 n 1.447 m 0.000 ev 2.485 | err 3.97 w 217.85 r 35.4159 |
+tau=4e-4 gain=3 edge=1e-2                      v 1.734 t 1.920 n 1.549 m 0.000 ev 2.598 | err 3.97 w 217.76 r 35.4491 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 1.846 t 2.030 n 1.661 m 0.000 ev 2.806 | err 3.97 w 217.91 r 35.4586 |
+tau=5e-4 wake=0.5 gain=5                       v 1.710 t 1.851 n 1.569 m 0.000 ev 2.620 | err 3.97 w 217.84 r 35.4042 |
+v_logic_5k .ngspice {'tran': {'steps': 174, 'rejected': 2, 'iterations': 511}}
+logic_100: 98 transistors, 49 unknowns, 419 steps, 1110 iterations, ngspice's total error worst 98.146 rms 3.4796 mV
+tau=5e-4 wake=0.6 gain=3                       v 1.236 t 1.330 n 1.048 m 0.000 ev 1.789 | err 0.07 w 7.19 r 0.2064 |
+tau=4e-4 gain=3                                v 1.172 t 1.261 n 0.993 m 0.000 ev 1.672 | err 0.07 w 7.18 r 0.2098 |
+tau=5e-4 wake=0.6 gain=2                       v 1.143 t 1.236 n 0.958 m 0.000 ev 1.654 | err 0.07 w 7.19 r 0.2098 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 1.208 t 1.308 n 1.008 m 0.000 ev 1.852 | err 0.09 w 8.99 r 0.2687 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 1.139 t 1.234 n 0.949 m 0.000 ev 1.731 | err 0.09 w 8.99 r 0.2424 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 1.038 t 1.126 n 0.862 m 0.000 ev 1.466 | err 0.07 w 6.52 r 0.2149 |
+tau=4e-4 gain=3 edge=1e-2                      v 1.181 t 1.272 n 0.999 m 0.000 ev 1.617 | err 0.07 w 6.76 r 0.1987 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 1.289 t 1.396 n 1.074 m 0.000 ev 1.892 | err 0.07 w 6.53 r 0.2123 |
+tau=5e-4 wake=0.5 gain=5                       v 1.386 t 1.485 n 1.189 m 0.000 ev 1.998 | err 0.07 w 7.17 r 0.2082 |
+v_ring_0v6: 228 transistors, 114 unknowns, 831 steps, 1670 iterations, ngspice's total error worst 0.340 rms 0.0030 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.181 t 0.182 n 0.179 m 0.000 ev 0.056 | err 7.09 w 2.42 r 0.0111 |
+tau=4e-4 gain=3                                v 0.181 t 0.182 n 0.179 m 0.000 ev 0.055 | err 5.44 w 1.86 r 0.0127 |
+tau=5e-4 wake=0.6 gain=2                       v 0.179 t 0.180 n 0.177 m 0.000 ev 0.054 | err 5.24 w 1.79 r 0.0120 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.180 t 0.182 n 0.178 m 0.000 ev 0.056 | err 7.01 w 2.40 r 0.0092 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.181 t 0.182 n 0.179 m 0.000 ev 0.056 | err 6.99 w 2.39 r 0.0161 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.178 t 0.179 n 0.176 m 0.000 ev 0.052 | err 9.49 w 3.24 r 0.0272 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.181 t 0.182 n 0.179 m 0.000 ev 0.055 | err 7.05 w 2.41 r 0.0193 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.181 t 0.182 n 0.179 m 0.000 ev 0.056 | err 7.07 w 2.41 r 0.0104 |
+tau=5e-4 wake=0.5 gain=5                       v 0.184 t 0.185 n 0.181 m 0.000 ev 0.059 | err 1.24 w 0.42 r 0.0023 |
+v_ring_0v8: 420 transistors, 210 unknowns, 531 steps, 1108 iterations, ngspice's total error worst 4.287 rms 0.0677 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.275 t 0.287 n 0.250 m 0.000 ev 0.205 | err 0.40 w 1.72 r 0.0266 |
+tau=4e-4 gain=3                                v 0.275 t 0.287 n 0.251 m 0.000 ev 0.198 | err 0.52 w 1.11 r 0.0352 |
+tau=5e-4 wake=0.6 gain=2                       v 0.255 t 0.266 n 0.234 m 0.000 ev 0.185 | err 0.55 w 2.36 r 0.0303 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.244 t 0.252 n 0.229 m 0.000 ev 0.173 | err 0.29 w 1.17 r 0.0198 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.244 t 0.252 n 0.229 m 0.000 ev 0.170 | err 0.50 w 2.14 r 0.0325 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.242 t 0.251 n 0.224 m 0.000 ev 0.164 | err 0.80 w 2.36 r 0.0542 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.275 t 0.287 n 0.251 m 0.000 ev 0.197 | err 0.45 w 1.71 r 0.0306 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.244 t 0.252 n 0.228 m 0.000 ev 0.173 | err 0.32 w 1.02 r 0.0219 |
+tau=5e-4 wake=0.5 gain=5                       v 0.310 t 0.325 n 0.280 m 0.000 ev 0.242 | err 0.27 w 1.16 r 0.0146 |
+v_ring_long: 156 transistors, 78 unknowns, 631 steps, 1776 iterations, ngspice's total error worst 25.756 rms 1.6323 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.635 t 0.664 n 0.576 m 0.000 ev 0.777 | err 0.24 w 6.09 r 0.2297 |
+tau=4e-4 gain=3                                v 0.627 t 0.655 n 0.571 m 0.000 ev 0.747 | err 0.23 w 6.06 r 0.2245 |
+tau=5e-4 wake=0.6 gain=2                       v 0.600 t 0.630 n 0.542 m 0.000 ev 0.743 | err 0.24 w 6.10 r 0.2336 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.551 t 0.574 n 0.505 m 0.000 ev 0.778 | err 1.35 w 34.98 r 1.9639 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.536 t 0.558 n 0.493 m 0.000 ev 0.746 | err 1.36 w 35.26 r 1.9032 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.563 t 0.591 n 0.506 m 0.000 ev 0.705 | err 0.24 w 6.16 r 0.2983 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.641 t 0.670 n 0.583 m 0.000 ev 0.760 | err 0.36 w 9.35 r 0.5524 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.636 t 0.668 n 0.573 m 0.000 ev 0.908 | err 1.56 w 35.18 r 2.5577 |
+tau=5e-4 wake=0.5 gain=5                       v 0.689 t 0.719 n 0.628 m 0.000 ev 0.818 | err 0.23 w 6.08 r 0.2362 |
+v_logic_0v8: 1030 transistors, 515 unknowns, 613 steps, 1641 iterations, ngspice's total error worst 30.696 rms 0.5796 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.421 t 0.462 n 0.339 m 0.000 ev 0.503 | err 0.35 w 10.82 r 0.0759 |
+tau=4e-4 gain=3                                v 0.403 t 0.441 n 0.327 m 0.000 ev 0.476 | err 0.35 w 10.87 r 0.0708 |
+tau=5e-4 wake=0.6 gain=2                       v 0.381 t 0.418 n 0.307 m 0.000 ev 0.458 | err 0.35 w 10.84 r 0.0742 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.407 t 0.447 n 0.327 m 0.000 ev 0.500 | err 0.31 w 9.59 r 0.0656 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.388 t 0.425 n 0.312 m 0.000 ev 0.476 | err 0.32 w 9.84 r 0.0747 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.340 t 0.373 n 0.273 m 0.000 ev 0.405 | err 0.23 w 7.08 r 0.0833 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.405 t 0.443 n 0.329 m 0.000 ev 0.467 | err 0.32 w 9.84 r 0.0629 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.415 t 0.455 n 0.334 m 0.000 ev 0.491 | err 0.42 w 12.92 r 0.0572 |
+tau=5e-4 wake=0.5 gain=5                       v 0.492 t 0.539 n 0.398 m 0.000 ev 0.567 | err 0.35 w 10.82 r 0.0528 |
+v_logic_1v2: 1564 transistors, 782 unknowns, 315 steps, 905 iterations, ngspice's total error worst 60.962 rms 1.0600 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.555 t 0.608 n 0.449 m 0.000 ev 0.750 | err 0.09 w 5.81 r 0.0861 |
+tau=4e-4 gain=3                                v 0.520 t 0.568 n 0.424 m 0.000 ev 0.698 | err 0.09 w 5.81 r 0.0940 |
+tau=5e-4 wake=0.6 gain=2                       v 0.505 t 0.553 n 0.408 m 0.000 ev 0.691 | err 0.09 w 5.81 r 0.0968 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.561 t 0.617 n 0.447 m 0.000 ev 0.806 | err 0.10 w 5.81 r 0.1058 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.517 t 0.568 n 0.415 m 0.000 ev 0.749 | err 0.12 w 5.81 r 0.1236 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.452 t 0.495 n 0.365 m 0.000 ev 0.619 | err 0.15 w 8.91 r 0.1095 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.523 t 0.572 n 0.427 m 0.000 ev 0.689 | err 0.10 w 5.83 r 0.0860 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.586 t 0.646 n 0.466 m 0.000 ev 0.820 | err 0.09 w 5.80 r 0.0846 |
+tau=5e-4 wake=0.5 gain=5                       v 0.659 t 0.723 n 0.531 m 0.000 ev 0.857 | err 0.09 w 5.81 r 0.0820 |
+v_sram_0v8: 512 transistors, 179 unknowns, 140 steps, 317 iterations, ngspice's total error worst 42.859 rms 1.1926 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.768 t 0.828 n 0.594 m 0.000 ev 0.816 | err 0.09 w 3.94 r 0.1113 |
+tau=4e-4 gain=3                                v 0.708 t 0.763 n 0.550 m 0.000 ev 0.711 | err 0.09 w 3.94 r 0.0514 |
+tau=5e-4 wake=0.6 gain=2                       v 0.663 t 0.714 n 0.519 m 0.000 ev 0.656 | err 0.09 w 3.94 r 0.0520 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.667 t 0.721 n 0.512 m 0.000 ev 0.702 | err 0.13 w 5.63 r 0.1506 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.659 t 0.712 n 0.510 m 0.000 ev 0.694 | err 0.09 w 3.94 r 0.0691 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.580 t 0.624 n 0.453 m 0.000 ev 0.549 | err 0.09 w 3.94 r 0.0598 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.734 t 0.790 n 0.575 m 0.000 ev 0.743 | err 0.09 w 3.94 r 0.0511 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.689 t 0.744 n 0.533 m 0.000 ev 0.720 | err 0.09 w 3.94 r 0.0540 |
+tau=5e-4 wake=0.5 gain=5                       v 0.872 t 0.935 n 0.691 m 0.000 ev 0.859 | err 0.09 w 3.94 r 0.0450 |
+v_mixed_chain: 500 transistors, 250 unknowns, 231 steps, 534 iterations, ngspice's total error worst 30.167 rms 0.3246 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.227 t 0.229 n 0.222 m 0.000 ev 0.042 | err 0.06 w 1.91 r 0.0190 |
+tau=4e-4 gain=3                                v 0.226 t 0.229 n 0.222 m 0.000 ev 0.040 | err 0.06 w 1.89 r 0.0190 |
+tau=5e-4 wake=0.6 gain=2                       v 0.225 t 0.228 n 0.221 m 0.000 ev 0.040 | err 0.06 w 1.89 r 0.0194 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.221 t 0.223 n 0.217 m 0.000 ev 0.039 | err 0.22 w 6.71 r 0.0716 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.220 t 0.222 n 0.217 m 0.000 ev 0.037 | err 0.22 w 6.68 r 0.0710 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.224 t 0.226 n 0.219 m 0.000 ev 0.039 | err 0.07 w 1.90 r 0.0216 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.227 t 0.229 n 0.222 m 0.000 ev 0.040 | err 0.06 w 1.88 r 0.0183 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.223 t 0.225 n 0.219 m 0.000 ev 0.040 | err 0.19 w 3.08 r 0.0605 |
+tau=5e-4 wake=0.5 gain=5                       v 0.230 t 0.232 n 0.225 m 0.000 ev 0.045 | err 0.06 w 1.88 r 0.0179 |
+v_feedback_chain: 34 transistors, 34 unknowns, 325 steps, 650 iterations, ngspice's total error worst 0.235 rms 0.0060 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.434 t 0.434 n 0.434 m 0.000 ev 0.065 | err 0.32 w 0.03 r 0.0019 |
+tau=4e-4 gain=3                                v 0.437 t 0.437 n 0.437 m 0.000 ev 0.067 | err 0.20 w 0.04 r 0.0012 |
+tau=5e-4 wake=0.6 gain=2                       v 0.434 t 0.434 n 0.434 m 0.000 ev 0.065 | err 0.32 w 0.03 r 0.0019 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.437 t 0.437 n 0.437 m 0.000 ev 0.065 | err 1.30 w 0.31 r 0.0061 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.434 t 0.434 n 0.434 m 0.000 ev 0.066 | err 1.30 w 0.31 r 0.0059 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.452 t 0.452 n 0.452 m 0.000 ev 0.070 | err 0.15 w 0.03 r 0.0009 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.437 t 0.437 n 0.437 m 0.000 ev 0.067 | err 0.20 w 0.04 r 0.0012 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.437 t 0.437 n 0.437 m 0.000 ev 0.065 | err 1.30 w 0.31 r 0.0061 |
+tau=5e-4 wake=0.5 gain=5                       v 0.446 t 0.446 n 0.446 m 0.000 ev 0.067 | err 0.32 w 0.03 r 0.0019 |
+v_wired_mesh: 234 transistors, 781 unknowns, 119 steps, 267 iterations, ngspice's total error worst 10.657 rms 0.7977 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.709 t 0.855 n 0.665 m 0.131 ev 0.907 | err 0.18 w 1.96 r 0.0584 |
+tau=4e-4 gain=3                                v 0.686 t 0.829 n 0.643 m 0.126 ev 0.845 | err 0.18 w 1.96 r 0.0642 |
+tau=5e-4 wake=0.6 gain=2                       v 0.653 t 0.778 n 0.615 m 0.131 ev 0.797 | err 0.18 w 1.97 r 0.0648 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.548 t 0.638 n 0.521 m 0.125 ev 0.781 | err 0.43 w 3.30 r 0.3431 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.533 t 0.627 n 0.505 m 0.120 ev 0.751 | err 0.38 w 3.31 r 0.3081 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.615 t 0.727 n 0.581 m 0.132 ev 0.740 | err 0.18 w 1.97 r 0.0742 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.688 t 0.834 n 0.644 m 0.126 ev 0.848 | err 0.19 w 2.02 r 0.0718 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.585 t 0.689 n 0.554 m 0.125 ev 0.809 | err 0.30 w 2.02 r 0.2432 |
+tau=5e-4 wake=0.5 gain=5                       v 0.772 t 0.934 n 0.723 m 0.131 ev 0.978 | err 0.18 w 1.96 r 0.0603 |
+v_logic_wires: 594 transistors, 797 unknowns, 315 steps, 893 iterations, ngspice's total error worst 62.632 rms 1.3507 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.798 t 0.938 n 0.693 m 0.000 ev 1.135 | err 0.14 w 8.71 r 0.1310 |
+tau=4e-4 gain=3                                v 0.753 t 0.882 n 0.657 m 0.000 ev 1.061 | err 0.14 w 8.72 r 0.1291 |
+tau=5e-4 wake=0.6 gain=2                       v 0.722 t 0.853 n 0.624 m 0.000 ev 1.047 | err 0.14 w 8.75 r 0.1302 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.787 t 0.935 n 0.676 m 0.000 ev 1.190 | err 0.14 w 8.99 r 0.1650 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.728 t 0.866 n 0.625 m 0.000 ev 1.113 | err 0.14 w 8.99 r 0.1525 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.641 t 0.762 n 0.550 m 0.000 ev 0.935 | err 0.14 w 8.78 r 0.1378 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.764 t 0.897 n 0.664 m 0.000 ev 1.061 | err 0.14 w 8.72 r 0.1245 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.815 t 0.971 n 0.698 m 0.000 ev 1.198 | err 0.18 w 11.28 r 0.1413 |
+tau=5e-4 wake=0.5 gain=5                       v 0.929 t 1.085 n 0.814 m 0.000 ev 1.260 | err 0.14 w 8.71 r 0.1250 |
+v_ring_wires: 264 transistors, 510 unknowns, 331 steps, 940 iterations, ngspice's total error worst 16.500 rms 0.7755 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.511 t 0.558 n 0.486 m 0.000 ev 0.611 | err 0.31 w 5.11 r 0.0971 |
+tau=4e-4 gain=3                                v 0.507 t 0.553 n 0.484 m 0.000 ev 0.600 | err 0.30 w 5.02 r 0.0965 |
+tau=5e-4 wake=0.6 gain=2                       v 0.483 t 0.530 n 0.459 m 0.000 ev 0.589 | err 0.32 w 5.24 r 0.1033 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.454 t 0.493 n 0.433 m 0.000 ev 0.605 | err 1.99 w 25.40 r 1.5526 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.446 t 0.484 n 0.426 m 0.000 ev 0.583 | err 1.92 w 25.09 r 1.4938 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.458 t 0.505 n 0.433 m 0.000 ev 0.564 | err 0.32 w 5.28 r 0.1042 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.522 t 0.570 n 0.497 m 0.000 ev 0.606 | err 0.30 w 4.98 r 0.1468 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.516 t 0.568 n 0.489 m 0.000 ev 0.696 | err 1.11 w 12.48 r 0.8661 |
+tau=5e-4 wake=0.5 gain=5                       v 0.551 t 0.600 n 0.525 m 0.000 ev 0.641 | err 0.30 w 4.97 r 0.0937 |
+v_logic_5k: 4852 transistors, 2426 unknowns, 174 steps, 511 iterations, ngspice's total error worst 60.146 rms 0.6876 mV
+tau=5e-4 wake=0.6 gain=3                       v 0.553 t 0.606 n 0.447 m 0.000 ev 0.743 | err 0.14 w 6.21 r 0.0954 |
+tau=4e-4 gain=3                                v 0.524 t 0.573 n 0.425 m 0.000 ev 0.704 | err 0.14 w 5.89 r 0.0970 |
+tau=5e-4 wake=0.6 gain=2                       v 0.505 t 0.554 n 0.407 m 0.000 ev 0.691 | err 0.14 w 5.88 r 0.0985 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.571 t 0.627 n 0.459 m 0.000 ev 0.799 | err 0.17 w 10.29 r 0.1142 |
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.533 t 0.585 n 0.429 m 0.000 ev 0.750 | err 0.18 w 10.29 r 0.1255 |
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.451 t 0.495 n 0.364 m 0.000 ev 0.620 | err 0.17 w 10.44 r 0.1121 |
+tau=4e-4 gain=3 edge=1e-2                      v 0.523 t 0.572 n 0.425 m 0.000 ev 0.687 | err 0.13 w 5.91 r 0.0932 |
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.591 t 0.651 n 0.471 m 0.000 ev 0.807 | err 0.14 w 5.87 r 0.0970 |
+tau=5e-4 wake=0.5 gain=5                       v 0.658 t 0.722 n 0.530 m 0.000 ev 0.848 | err 0.14 w 8.73 r 0.0912 |
+caravel_clocking_use: 4624 transistors, 5138 unknowns, 1397 steps, 3960 iterations, ngspice's total error worst 16.657 rms 0.0952 mV; A: evaluations 3
+tau=5e-4 wake=0.6 gain=3                       v 0.303 t 0.338 n 0.271 m 0.097 ev 0.344 | err 0.54 w 5.22 r 0.0512 | 0.37  evaluate 631 assemble 362 test 45 bound 123 solve 211 ticks 11 = 1384 of 3768
+tau=4e-4 gain=3                                v 0.301 t 0.338 n 0.268 m 0.097 ev 0.337 | err 0.52 w 4.25 r 0.0502 | 0.36  evaluate 619 assemble 343 test 41 bound 123 solve 204 ticks 11 = 1340 of 3768
+tau=5e-4 wake=0.6 gain=2                       v 0.281 t 0.308 n 0.257 m 0.097 ev 0.322 | err 0.60 w 5.53 r 0.0577 | 0.34  evaluate 590 assemble 320 test 39 bound 112 solve 199 ticks 11 = 1271 of 3768
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.270 t 0.288 n 0.253 m 0.096 ev 0.320 | err 1.08 w 10.06 r 0.1030 | 0.35  evaluate 588 assemble 345 test 45 bound 105 solve 218 ticks 10 = 1310 of 3768
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.262 t 0.279 n 0.246 m 0.095 ev 0.303 | err 0.82 w 10.75 r 0.0784 | 0.33  evaluate 557 assemble 314 test 40 bound 101 solve 205 ticks 10 = 1228 of 3768
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.260 t 0.277 n 0.245 m 0.100 ev 0.293 | err 0.55 w 7.71 r 0.0525 | 0.31  evaluate 538 assemble 280 test 33 bound 100 solve 191 ticks 10 = 1154 of 3768
+tau=4e-4 gain=3 edge=1e-2                      v 0.303 t 0.340 n 0.271 m 0.099 ev 0.339 | err 0.50 w 4.27 r 0.0475 | 0.36  evaluate 622 assemble 346 test 41 bound 123 solve 206 ticks 12 = 1350 of 3768
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.296 t 0.317 n 0.277 m 0.106 ev 0.352 | err 1.08 w 9.17 r 0.1033 | 0.38  evaluate 646 assemble 372 test 49 bound 115 solve 230 ticks 11 = 1424 of 3768
+tau=5e-4 wake=0.5 gain=5                       v 0.347 t 0.395 n 0.304 m 0.100 ev 0.378 | err 0.44 w 4.41 r 0.0419 | 0.43  evaluate 695 assemble 464 test 60 bound 143 solve 245 ticks 12 = 1618 of 3768
+digital_pll_use: 4343 transistors, 4091 unknowns, 1013 steps, 2991 iterations, ngspice's total error worst 13.810 rms 0.1591 mV; A: evaluations 270098
+tau=5e-4 wake=0.6 gain=3                       v 0.436 t 0.516 n 0.352 m 0.090 ev 0.492 | err 0.43 w 5.68 r 0.0688 | 0.48  evaluate 582 assemble 380 test 54 bound 135 solve 176 ticks 9 = 1336 of 2785
+tau=4e-4 gain=3                                v 0.437 t 0.515 n 0.353 m 0.093 ev 0.479 | err 0.43 w 4.48 r 0.0681 | 0.46  evaluate 567 assemble 347 test 46 bound 135 solve 166 ticks 10 = 1271 of 2785
+tau=5e-4 wake=0.6 gain=2                       v 0.376 t 0.435 n 0.314 m 0.090 ev 0.439 | err 0.45 w 5.43 r 0.0715 | 0.41  evaluate 520 assemble 305 test 42 bound 114 solve 158 ticks 9 = 1147 of 2785
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=1e-2   v 0.347 t 0.394 n 0.298 m 0.081 ev 0.414 | err 0.75 w 7.17 r 0.1193 | 0.41  evaluate 490 assemble 321 test 47 bound 103 solve 169 ticks 7 = 1138 of 2785
+tau=4e-4 gain=3 floor=0.5 edge=1e-2            v 0.350 t 0.390 n 0.308 m 0.093 ev 0.396 | err 0.63 w 8.72 r 0.0909 | 0.39  evaluate 468 assemble 295 test 41 bound 103 solve 170 ticks 7 = 1084 of 2785
+tau=5e-4 wake=0.5 foresee=1.5 gain=0           v 0.330 t 0.364 n 0.295 m 0.101 ev 0.377 | err 0.55 w 5.62 r 0.0884 | 0.35  evaluate 447 assemble 238 test 32 bound 95 solve 144 ticks 8 = 965 of 2785
+tau=4e-4 gain=3 edge=1e-2                      v 0.441 t 0.520 n 0.358 m 0.096 ev 0.484 | err 0.46 w 5.65 r 0.0737 | 0.46  evaluate 573 assemble 353 test 47 bound 136 solve 172 ticks 10 = 1292 of 2785
+tau=5e-4 wake=0.6 gain=3 floor=0.5 edge=5e-3   v 0.362 t 0.413 n 0.306 m 0.083 ev 0.438 | err 0.71 w 6.86 r 0.1128 | 0.43  evaluate 519 assemble 334 test 50 bound 109 solve 169 ticks 8 = 1188 of 2785
+tau=5e-4 wake=0.5 gain=5                       v 0.581 t 0.700 n 0.454 m 0.093 ev 0.591 | err 0.38 w 3.63 r 0.0608 | 0.64  evaluate 700 assemble 569 test 84 bound 184 solve 229 ticks 11 = 1778 of 2785
