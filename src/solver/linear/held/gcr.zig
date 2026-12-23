@@ -132,6 +132,8 @@ pub fn Space(comptime T: type) type {
         residual: []T,
         /// What the sweeps work on, which are in f32; empty where that is a direction itself.
         single: []f32,
+        /// The sweeps' scratch.
+        aside: []f32,
         /// The update so far.
         solution: []f64,
         /// `R` by rows, `directions_max` a row, and the residual's part along each product.
@@ -156,9 +158,9 @@ pub fn Space(comptime T: type) type {
             const vectors = try gpa.alignedAlloc(T, .@"64", 4 * length);
             errdefer gpa.free(vectors);
             @memset(vectors, 0);
-            const single: []f32 = if (T == f32) &.{} else try gpa.alloc(f32, length);
-            errdefer gpa.free(single);
-            @memset(single, 0);
+            const singles = try gpa.alloc(f32, if (T == f32) length else 2 * length);
+            errdefer gpa.free(singles);
+            @memset(singles, 0);
             const sums = try gpa.alignedAlloc(f64, .@"64", sums_stride * structure.tree.parts);
             errdefer gpa.free(sums);
             const reals = try gpa.alloc(f64, length + directions_max * (directions_max + 1));
@@ -171,7 +173,8 @@ pub fn Space(comptime T: type) type {
                 .units = vectors[length..][0..length],
                 .inverse_tolerance = vectors[2 * length ..][0..length],
                 .residual = vectors[3 * length ..][0..length],
-                .single = single,
+                .single = singles[length..],
+                .aside = singles[0..length],
                 .solution = reals[0..length],
                 .triangle = reals[length..][0 .. directions_max * directions_max],
                 .along = reals[length + directions_max * directions_max ..],
@@ -187,7 +190,7 @@ pub fn Space(comptime T: type) type {
             }
             gpa.free(space.values);
             gpa.free(@as([]align(64) T, @alignCast(space.scale.ptr[0 .. 4 * space.length])));
-            gpa.free(space.single);
+            gpa.free(space.aside.ptr[0 .. space.aside.len + space.single.len]);
             gpa.free(space.sums);
             gpa.free(space.solution.ptr[0 .. space.length + directions_max * (directions_max + 1)]);
             space.* = undefined;
@@ -315,13 +318,16 @@ pub fn Space(comptime T: type) type {
                 if (system.lanes == 1) {
                     var wild: @Vector(width, bool) = @splat(false);
                     while (i + width <= span.to) : (i += width) {
-                        const size = @abs(slices.gather(f64, system.iterate, system.iterate_at[i..][0..width]));
+                        const size = @abs(slices.gather(f64, width, system.iterate, system.iterate_at[i..][0..width]));
                         const tolerance = size * @as(Wide, @splat(system.relative)) + @as(Wide, @splat(system.absolute));
-                        const unit = @abs(slices.gather(f64, system.plane, diagonal[i..][0..width])) * tolerance;
-                        const residual: V = @floatCast(slices.gather(f64, system.rhs, unknown_of[i..][0..width]) / unit);
+                        const pivot = @abs(slices.gather(f64, width, system.plane, diagonal[i..][0..width]));
+                        const unit = pivot * tolerance;
+                        // One division for the three quotients.
+                        const scale = @as(Wide, @splat(1)) / unit;
+                        const residual: V = @floatCast(slices.gather(f64, width, system.rhs, unknown_of[i..][0..width]) * scale);
                         space.units[i..][0..width].* = @as(V, @floatCast(unit));
-                        space.scale[i..][0..width].* = @as(V, @floatCast(@as(Wide, @splat(1)) / unit));
-                        space.inverse_tolerance[i..][0..width].* = @as(V, @floatCast(@as(Wide, @splat(1)) / tolerance));
+                        space.scale[i..][0..width].* = @as(V, @floatCast(scale));
+                        space.inverse_tolerance[i..][0..width].* = @as(V, @floatCast(pivot * scale));
                         space.residual[i..][0..width].* = residual;
                         const all: @Vector(width, bool) = @splat(true);
                         wild = @select(bool, @abs(residual) < @as(V, @splat(finite_max)), @select(bool, unit > @as(Wide, @splat(0)), wild, all), all);
@@ -330,11 +336,13 @@ pub fn Space(comptime T: type) type {
                 }
                 while (i < span.to) : (i += 1) {
                     const tolerance = system.relative * @abs(system.iterate[system.iterate_at[i] * system.lanes + system.lane]) + system.absolute;
-                    const unit = @abs(system.plane[diagonal[i] * system.lanes + system.lane]) * tolerance;
+                    const pivot = @abs(system.plane[diagonal[i] * system.lanes + system.lane]);
+                    const unit = pivot * tolerance;
+                    const scale = 1 / unit;
                     space.units[i] = @floatCast(unit);
-                    space.scale[i] = @floatCast(1 / unit);
-                    space.inverse_tolerance[i] = @floatCast(1 / tolerance);
-                    space.residual[i] = @floatCast(system.rhs[unknown_of[i] * system.lanes + system.lane] / unit);
+                    space.scale[i] = @floatCast(scale);
+                    space.inverse_tolerance[i] = @floatCast(pivot * scale);
+                    space.residual[i] = @floatCast(system.rhs[unknown_of[i] * system.lanes + system.lane] * scale);
                     sound = sound and @abs(space.residual[i]) < finite_max and unit > 0;
                 }
                 @memset(space.solution[span.from..span.to], 0);
@@ -476,7 +484,7 @@ pub fn Space(comptime T: type) type {
                 for (making.run.sweeps.shares.sets[set].spans) |span| {
                     for (w[span.from..span.to], space.residual[span.from..span.to], space.units[span.from..span.to]) |*value, residual, unit| value.* = @floatCast(residual * unit);
                 }
-                making.run.sweeps.sides[set].down.sweep(w);
+                making.run.sweeps.sides[set].rise(w, space.aside);
             }
 
             fn fall(making: *const Making, set: u32) void {
@@ -484,7 +492,7 @@ pub fn Space(comptime T: type) type {
                 for (making.run.sweeps.shares.sets[set].spans) |span| {
                     for (w[span.from..span.to], making.run.sweeps.inverse[span.from..span.to]) |*value, inverse| value.* *= inverse;
                 }
-                making.run.sweeps.sides[set].up.sweep(w);
+                making.run.sweeps.sides[set].fall(w, making.run.space.aside);
             }
 
             /// How large the direction is and, where it is looked at, how
