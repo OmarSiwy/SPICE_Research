@@ -4239,6 +4239,34 @@ iterations. So a session whose rows expect fewer than 40 (an operating point,
 a DC sweep) gets tables that only list the slots, which costs next to nothing
 and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
 
+**GA4. Under replay a transistor's own block is formed before the slots read it.**
+A partial of a transistor enters four slots, so a layout's matrix summed 56
+terms a transistor and its rows 10. Its 4 by 4 of `G + w C` has 16 entries and
+its currents and weighted charges 4: `assembly.Blocked` keeps those 20 numbers behind the
+staged cells, and a second pair of tables names them
+(`System.replayed`). Nothing is summed over transistors ahead of time: a block is one transistor's own, and every
+assembly reads each (O-BA).
+*Where a block is formed.* Not in the kernel: its partials would have to be
+stored all the same, for the line that carries the currents and for the charges. With
+replay most transistors are not evaluated, and their block stands while the
+weight `w` does. So a woken one's is written in the pass that keeps its
+partials, while they are in registers; when `w` has moved, which happens in
+one iteration of three, that same pass forms every one's, just after it read all partials to carry the
+currents (`Stage.expect` tells it the weight ahead); and `f + w q` is formed there every iteration.
+An assembly forms only what does not stand. All ways run one function, so the bytes do
+not depend on which it was. Forming all of them in each assembly cost `logic_10k` 1.4 times the
+assembly, `digital_pll` 1.16.
+*Where not.* Without replay every block would be formed every iteration, from
+partials that have left the near caches: `tran_chain_10k` ran 1.06 times as long, so the loop
+keeps the partials and its bytes. Nor where circuits repeat: eight
+neighbours' partials are one load there, and there is little to win (`ring_10k`
+1.05). `Tables.scattered` reads that off the table already built: more words than half the terms. The nine
+circuits counted lie at 0.07 to 0.24 or at 0.61 and more. A window's steps, which want charges apart, read partials.
+*Bits.* The sums run in another order, so last digits move, under replay alone, whose class
+is tolerance already. Any width, worker and lane count give the same bytes (`tests/replay.zig`).
+*Tried and dropped* (BENCH 37): a transistor's 20 numbers side by side instead of
+in columns, and forming a whole range where a quarter of it woke.
+
 ## The held factor (candidate A's linear part)
 
 **HF1. One factor steers many solves; the assembled matrix is what is solved.**
