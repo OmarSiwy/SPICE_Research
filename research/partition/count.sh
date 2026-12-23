@@ -8,7 +8,7 @@ cases="$layouts logic_10k sram_10k ring_10k tran_chain_10k"
 {
   mkdir -p "$decks" "$out" "$root/zig-pkg"
   (cd "$root" && git apply "$here/woken.patch")
-  (cd "$here" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Doptimize=ReleaseFast)
+  (cd "$here" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Dcount -Doptimize=ReleaseFast)
   python3 -B "$here/../window/kill_line.py" decks "$decks"
   bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking
   bash "$root/research/campaign/matrix/in_use_cases.sh"
