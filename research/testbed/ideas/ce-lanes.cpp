@@ -11,7 +11,7 @@
 //          those of engine/budget.hpp
 // kill: on none of logic_10k, sram_10k and digital_pll, at widths 8, 16 and 32 with r5w-W (strict=1), cg-couple and ce-publish,
 //       10% fewer evaluations than ce-budget there; or over the accuracy limit on any case of gain, attack, busy, or those three
-// line for the window as the form on 16 cores, written before the first count of a replay with cg-couple (22 Dec, 19:45): it takes
+// line for the window as the form on 16 cores, written before the first count of a replay with cg-couple (22 Dec, 19:26): it takes
 //       the plain loop's place where its price at the best width of 8, 16 and 32 is at most 0.8 of the plain loop's on at
 //       least two of logic_10k, sram_10k and digital_pll and above it on none, added error inside the limit everywhere.
 //       Prices: campaign/combined/window.py, written before the counts too. The plain loop's linear part there is what the

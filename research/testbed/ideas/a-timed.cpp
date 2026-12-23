@@ -21,7 +21,7 @@
 //       10,000-transistor circuits, tran_post_2k, digital_pll, caravel_clocking) and every machine timed, the loop with the
 //       choice is at most 10% slower than the better of the two forced ones, the trial's own cost included; where the two are more
 //       than 10% apart it must end on the better one
-// line for two real cores, written before the parts were made for it (22 Dec, 20:00; given by the lead): the loop on two threads,
+// line for two real cores, written before the parts were made for it (22 Dec, 19:28; given by the lead): the loop on two threads,
 //       each on a core of its own, at least 1.7 times as fast as on one on logic_10k and digital_pll, and 1.6 times on sram_10k;
 //       the same bits on one and two threads for a fixed choice of the factor. Added by us: on one thread no more than 5% slower
 //       than the program before (82c330f) on the same machine in the same turn, or the ratio is worth nothing
