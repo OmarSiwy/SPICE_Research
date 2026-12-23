@@ -55,6 +55,9 @@ def main():
         ngspice, loop, replay = (dict(zip(f[::2], f[1::2])) for f in (line.split() for line in done.stdout.splitlines()))
         if int(replay["evaluations"]) == 0:
             broken.append(case + " never moved: no evidence")
+        # Were it both sides that replay, or neither, a run would be compared with itself.
+        if replay["evaluations"] == loop["evaluations"]:
+            broken.append(case + " compared with itself")
         moved = any(replay[key] != loop[key] for key in ("accepted", "rejected"))
         share = max(float(replay[key]) / max(float(ngspice[key]), 1e-6) for key in ("worst", "rms"))
         if moved or share > 1:

@@ -1599,17 +1599,18 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now 161c9cb (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, 161c9cb (VK10), now c77a699 (NO3), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 23 commits over it with the core's requests (VK6,
-VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
+home, `OpenFAT` before), 25 commits over it with the core's requests (VK6,
+VK9, VK10, NO3). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
 tarball whose files sit in a top folder (GitHub's own is one) this Zig
 prints the right hash and caches the folder too, and the next build refuses
 the package as another hash. The hash was taken from two
 downloads of the published commit, GitHub's archive of it and an archive of
-a fresh clone, which agree; the GitHub gate fetches the URL itself.
+a fresh clone, which agree (c77a699: of the local clone it was pushed from,
+its head compared with the published one); the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
 script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
 Since 161c9cb no VerA hash is pinned before the fork's whole `zig build test`
@@ -4485,6 +4486,16 @@ two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
 gets no replay; `bypass=none` turns it off by itself.
 What was not judged steps back by name (RB5).
 
+**RB7. A step moves nothing it need not, and pulls every row's charge once.**
+Three changes, the same bytes: (1) an accepted step moves no lane that is not flagged
+(it went entry by entry to find that out), (2) one lane's update and point are copied whole,
+(3) every row's charge comes from one grouped pull, `C_step x` and the devices' together
+(`charge_flux_mna.charges`), for whoever asks; `deviceCharges`, a scalar walk, and a second product are gone.
+*Measured* (Ryzen 9 3950X, 15 decks, fresh copies of the programs every turn): 0.967 of the time on one
+worker, 0.943 of it on four, best `tran_post_2k` 0.86 and 0.82, none slower. `src/` is 28 lines shorter.
+*Dropped:* reading the charges, forming their rates and taking the step's bound in one pass, stretch by
+stretch (some 115 lines): on top of (1) and (2) it gave nothing on one worker (0.975 with it, 0.977 without).
+*The line had failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was asked (`research/rest/README.md`).
 
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
 Its planes start on cache lines inside an arena whose nodes started
@@ -4511,8 +4522,7 @@ analyses read noise is what they already declare (`noise_definitions`), so
 *A source is named because its model has it*, on or off: MOS1's is off unless
 its card sets KF, and the record is read before any card. Too many names, never
 too few. *A source the model file itself does not have* no record can say, so
-those are listed by hand against ngspice's own noise code (`device.lackingIn`):
-BSIM3, two SOI models and VDMOS write no noise at all. A correlated white source needs no name: it reads NaN
+those were listed by hand against ngspice's own noise code until NO3 wrote them. A correlated white source needs no name: it reads NaN
 (M10), and so does the sum. *Since NO2* flicker is carried by `noise` and named
 by `pnoise` alone.
 
@@ -4568,9 +4578,14 @@ hand-written fields (`tests/device_sensitivity.zig`).
 side, a step a ten thousandth of its value, and the five-point difference. For
 DC only the parameter's own devices are evaluated and only their rows read, so
 a circuit's whole list costs four evaluations of it an entry, in no more memory
-than the circuit's. For AC the operating point moves with it, no farther than
-0.1 mV a step, and the whole circuit is evaluated at each of the four points;
-one parameter is held at a time.
+than the circuit's. *For AC* the operating point moves with it, and with that
+every device's admittance, not its own alone. First that was four evaluations
+of the whole circuit a parameter. Now it is one more adjoint: the product `m =
+Y . (G + jwC) X` of a frequency's response and adjoint has a gradient by the
+operating point, got once for all parameters from four evaluations an unknown
+of a device's model (`small_signal/bilinear.zig`); a transposed solve a
+frequency turns it, and each parameter then needs its own devices alone, as at
+DC.
 *Which.* Every instance and card field of a hand-written batch, as before. A
 production card has hundreds of parameters, so a row names those it wants
 (`Params.devices`): a batch, a name, and one device of it or all alike.
@@ -4584,3 +4599,76 @@ was, so that giving it its own value makes another device (`kp` on a MOS1 given
 (ABI version 5, with `set_gmin` for the ladder's next rung). No evaluation
 entry and no line of the device interface changed.
 
+**NO3. The noise the seven quiet model files lack.** (In for five; two do not build.)
+NO1 names them: BSIM3, the two BSIM3SOI models, the power MOS, the resistor's
+flicker and the two switches.
+*The line, written before it was built*, NO2's: every density from 1 Hz to 1
+GHz and the integral within 0.1% of ngspice's own, a deck of its own for each
+model, BSIM3 by both its thermal and both its flicker equations; defaults that
+change no result without noise; and each model's evaluation entries the same
+instructions as before. Where ngspice's noise has a fault the model's own
+equations are followed, and the file says so. One miss and that model's is not in.
+*What it found first: the library gave noise no slopes.* A density may read
+`ddx`, and a model may take it in a noise analysis alone (`analysis("noise")`);
+`src/vera/evaluate.zig` evaluated densities with no derivative lane and as a DC
+point, so both were 0 without a word. BSIM4's channel noise under `tnoimod` 1
+was missing whole; MOS2, MOS3, MOS9, JFET2, BSIM-CMG, the HiSIMs and the MVSG
+read slopes too. Now a density has the lanes its `ddx` reads and is asked for in
+a noise analysis. BSIM4 under `tnoimod` 1, MOS3 and JFET2 have decks.
+*Held against ngspice* (`tests/device_noise.zig`): every deck, every decade from
+1 Hz to 1 GHz and the integral.
+*It found the power MOS's file off ngspice's model:* the body diode stood inside
+RD and RS, and the Miller capacitance had another formula. Both are
+`vdmosset.c`'s and `devsup.c`'s now, which changes that model without noise too.
+Both files loaded by ngspice through OSDI, beside its own model, the greatest
+difference over the greatest value:
+
+| | before | after |
+|---|---|---|
+| DC, `id` over `vds` to 20 V at `vgs` 5 V | 2.2e-7 | 2.2e-7 |
+| DC, `id` over `vgs` to 10 V at `vds` 5 V | 6.0e-7 | 6.0e-7 |
+| DC, body diode to 1.2 V forward | 0.96 | 9.2e-8 |
+| AC gain of the amplifier at 100 MHz | 0.22 | under 1e-12 |
+| transient, a 20 ohm load switched in 5 ns: drain, gate | 0.27, 0.091 | 6.6e-4, 2.0e-4 |
+| transient, body diode's recovery: drain, current | 0.24, 0.24 | 9.7e-5, 7.9e-5 |
+
+*MOS3 is compared in its linear region:* in saturation ngspice's own slope by
+the gate is 4.4% under the difference of its own currents (`mos3load.c` holds
+`vdsat` still in it), in its AC as in its noise. The file has the slope of the current.
+*A floating body needs `pivtol` lowered:* it conducts some 1e-16 S, which the
+core's factor calls singular and ngspice's takes (request 53).
+*The instructions: missed at first, held since VerA leaves noise out.* VerA wrote
+a model's densities into the function every evaluation runs, and what the
+optimiser did not drop stayed: a quarter more code in BSIM3's linearisation,
+and a residual that carried the lanes noise alone reads. The line said such a
+model is not in, so 3e465864 was not merged. The fork's 0236d4b6 and the commit
+after it plan the densities apart and give their slopes a mask of their own
+(request 51). Counted over each entry with all it calls, before the models had
+noise and after:
+
+| | linearisation | residual |
+|---|---|---|
+| resistor | 769, 770 | 301, 301 |
+| power MOS | 2,688, 2,658 | 1,684, 1,679 |
+| BSIM3 | 3,717, 3,712 | 2,811, 2,830 |
+| BSIM3SOI-FD | 4,620, 4,650 | 2,430, 2,452 |
+| BSIM3SOI-DD | 8,458, 8,471 | 4,203, 4,248 |
+| diode | 1,899, 1,899 | 1,852, 1,852 |
+| MOS1 | 2,035, 1,900 | 1,316, 1,278 |
+| BSIM4 | 11,697, 10,904 | 10,340, 8,362 |
+| PSP103 | 27,957, 27,957 | 27,029, 27,029 |
+
+Not the same instructions to the letter: a card with `KF` in it has its fields
+elsewhere and the registers fall otherwise. The arithmetic is the same to two
+operations in each of the five. The power MOS is counted against its corrected
+file without its densities. The powers of the diode and MOS1 also stand behind
+`KF != 0`. BSIM4 had carried noise in every evaluation all along.
+*The switches* are written and do not build into the core, before or after:
+they hold a 64-bit integer across evaluations, which the mapping refuses
+(request 52). Loaded by ngspice through OSDI the voltage-controlled one gives
+`4kT / ron` of its closed resistance to six digits. ngspice's own is not the
+oracle: it takes the state before the operating point's into its small signals,
+so a closed switch is open in AC and noise.
+*Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
+round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
+flicker unless `AF` is 2.

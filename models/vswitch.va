@@ -60,5 +60,9 @@ module vswitch(p, n, cp, cn);
 
         // §3 sw_eval: piecewise-constant stamp, dG/du = 0 as in swload.c.
         I(p, n) <+ (on ? gon : goff) * V(p, n);
+        // Thermal noise of the resistance it is. ngspice (sw/swnoise.c) reads
+        // the state before the operating point's instead, so that a closed switch
+        // is open in its small signals: a slip, not followed.
+        I(p, n) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * (on ? gon : goff), "thermal");
     end
 endmodule

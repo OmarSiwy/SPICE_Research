@@ -52,6 +52,7 @@ const laneIndex = core.lanes.laneIndex;
 const sparse_lu = solver.linear.sparse_lu;
 const direct = solver.linear.direct;
 const parameters = small_signal.parameters;
+const bilinear = small_signal.bilinear;
 const Circuit = core.circuit.Circuit;
 
 /// The name a user asks for.
@@ -98,18 +99,10 @@ pub const Params = struct {
     devices: []const parameters.Named = &.{},
 };
 
-/// The response and the adjoint per frequency, `omega` in radians a second,
-/// `[laneIndex(unknown, frequency, omega.len)]`.
-const Phasors = struct { omega: []const f64, response: sparse_lu.Split([]f64), adjoint: sparse_lu.Split([]f64) };
-
 /// The relative step of the central difference that moves the devices'
 /// Jacobians along `dx/dp`: a millionth of the parameter, where the
 /// difference's truncation and rounding errors are both near 1e-10 of it.
 const relative_step = 1e-6;
-
-/// The farthest one step of a device's parameter carries an unknown: 0.1 mV,
-/// 1/250 of `kT/q`, whose fourth power is under 1e-9.
-const reach_max = 1e-4;
 
 /// What a sensitivity publishes: one derivative per parameter of the circuit (and the frequency for AC).
 pub fn schema(circuit: *const Circuit) core.QuerySchema {
@@ -122,8 +115,8 @@ pub fn depends(params: Params) registry.analysis.Prerequisites {
 }
 
 /// One evaluation of every instance, and four per device parameter of its own
-/// devices, here counted as one; for AC one more, two per exact parameter and
-/// four per device parameter, of every instance.
+/// devices, here counted as one; for AC one more and two per exact parameter,
+/// of every instance, and four per unknown of every device for its admittance's gradient.
 pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
     var instances: u64 = 0;
     for (circuit.batches) |batch| instances += batch.instance_count;
@@ -131,7 +124,11 @@ pub fn evaluations(params: Params, circuit: *const Circuit) u64 {
     const devices = parameters.count(circuit, params.devices) - exact;
     const direct_part = instances + small_signal.changed.offsets.len * devices;
     if (params.alternating == null) return direct_part;
-    return direct_part + instances * (1 + 2 * exact + small_signal.changed.offsets.len * devices);
+    var unknowns: u64 = 0;
+    if (devices > 0) for (circuit.batches) |batch| {
+        if (batch.plane == .iteration) unknowns += @as(u64, batch.terminal_count + batch.internal_count) * batch.instance_count;
+    };
+    return direct_part + instances * (1 + 2 * exact) + small_signal.changed.offsets.len * unknowns;
 }
 
 /// What one lane batch runs on, as an operating point's.
@@ -256,7 +253,10 @@ fn one(comptime T: type, gpa: Allocator, context: Context(T), row: Params, point
         for (adjoint, planes[2 * index * n ..][0..n]) |l, s| sum += l * s;
         out.appendAssumeCapacity(-sum);
     }
-    for (exact..total) |index| out.appendAssumeCapacity(-changed.slopeAlong(at, parameters.at(circuit, row.devices, @intCast(index)), adjoint));
+    for (exact..total) |index| {
+        const parameter = parameters.at(circuit, row.devices, @intCast(index));
+        out.appendAssumeCapacity(-changed.slopeAlong(changed.difference(at, parameter), parameter, adjoint, 0, 1));
+    }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, total) * @sizeOf(f64));
     return true;
 }
@@ -397,74 +397,52 @@ fn respond(comptime T: type, gpa: Allocator, context: Context(T), row: Params, a
         factored_all = factored_all and !numeric.singular[lane];
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * exact * 2 * @sizeOf(f64));
-    if (total > exact) try respondDevices(T, gpa, context, changed, at, static, .{ .omega = omega[0..frequencies], .response = forward, .adjoint = adjoint }, out.items[before..], stride, 2 * (1 + @as(usize, exact)));
+    if (total > exact) try respondDevices(T, gpa, context, changed, at, static, .{ .omega = omega[0..frequencies], .response = .{ .re = forward.re, .im = forward.im }, .adjoint = .{ .re = adjoint.re, .im = adjoint.im } }, out.items[before..], stride, 2 * (1 + @as(usize, exact)));
     return factored_all;
 }
 
 /// The device parameters' complex derivatives per frequency, into their
-/// columns of `rows`, `stride` reals a frequency, the first at `first`. One
-/// parameter at a time, so that what is held is of one: its operating point's
-/// move through `static`, the factor of `G`; then `dG/dp` and `dC/dp` along
-/// it, at the four points of `changed.offsets` through one lane; then `-y .
-/// (dG/dp + j w dC/dp) X`, slot by slot.
-fn respondDevices(comptime T: type, gpa: Allocator, context: Context(T), changed: *small_signal.changed.Changed, at: small_signal.changed.At, static: *sparse_lu.Numeric, planes: Phasors, rows: []f64, stride: usize, first: usize) Allocator.Error!void {
+/// columns of `rows`, `stride` reals a frequency, the first at `first`. With
+/// `m = Y . (G + j w C) X` at the response `X` and the adjoint `Y`, `d X_out /
+/// dp = -dm/dp - dm/dx . dx/dp`, and `dx/dp = -G^-1 df/dp`: so per frequency
+/// one gradient `dm/dx` and one transposed solve of it on `static`, the
+/// factor of `G`, and then every parameter needs its own devices alone.
+fn respondDevices(comptime T: type, gpa: Allocator, context: Context(T), changed: *small_signal.changed.Changed, at: small_signal.changed.At, static: *sparse_lu.Numeric, phasors: bilinear.Phasors, rows: []f64, stride: usize, first: usize) Allocator.Error!void {
     const circuit = context.circuit;
-    const system = context.system;
     const site = context.site;
-    const n: usize = system.unknown_count;
-    const patterns = .{ system.conductance.pattern, system.capacitance.pattern };
-    const slots: usize = patterns[0].slotCount();
-    var moved: small_signal.Linearized(T) = try .init(gpa, circuit, context.layout, system, 1);
-    defer moved.deinit(gpa);
-    const scratch = try gpa.alloc(f64, 2 * n + slots + patterns[1].slotCount());
-    defer gpa.free(scratch);
-    const direction = scratch[0..n];
-    const point = scratch[n .. 2 * n];
-    const turns = .{ scratch[2 * n ..][0..slots], scratch[2 * n + slots ..] };
+    const n: usize = context.system.unknown_count;
+    const frequencies = phasors.omega.len;
+    const planes = try gpa.alloc(f64, (2 * frequencies + 1) * n);
+    defer gpa.free(planes);
+    const turned = [2][]f64{ planes[0 .. n * frequencies], planes[n * frequencies ..][0 .. n * frequencies] };
+    const column = planes[2 * n * frequencies ..];
+    try bilinear.gradient(gpa, circuit, context.layout, at, phasors, turned);
+    const solved = probe.begin(site.io);
+    for (turned) |part| for (0..frequencies) |lane| {
+        for (column, 0..) |*value, unknown| value.* = part[laneIndex(unknown, lane, frequencies)];
+        sparse_lu.solveTransposed(static, column, context.pool, context.width);
+        for (column, 0..) |value, unknown| part[laneIndex(unknown, lane, frequencies)] = value;
+    };
+    probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 2 * frequencies);
+
+    var devices: usize = 0;
+    for (circuit.batches) |batch| devices = @max(devices, batch.instance_count);
+    const products = try gpa.alloc([2]f64, devices * frequencies);
+    defer gpa.free(products);
     const exact = parameters.exactCount(circuit);
     for (exact..parameters.count(circuit, changed.named)) |index| {
         const parameter = parameters.at(circuit, changed.named, @intCast(index));
-        @memset(scratch, 0);
-        changed.slope(at, parameter, direction);
-        for (direction) |*value| value.* = -value.*;
-        const solved = probe.begin(site.io);
-        sparse_lu.solve(static, direction, context.pool, context.width);
-        probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
-        // A step that carries the point no farther than `reach_max`: a field at zero names no size of its own.
-        var reach: f64 = 0;
-        for (direction) |value| reach = @max(reach, @abs(value));
-        const own_step = small_signal.changed.stepOf(circuit, changed.named, parameter) catch unreachable;
-        const step = if (reach * own_step > reach_max) reach_max / reach else own_step;
-
-        const from, const end = changed.instances(parameter);
-        const alone = parameter.kind == .named and changed.named[parameter.row].instance != null;
-        for (small_signal.changed.offsets, small_signal.changed.weights) |offset, weight| {
-            for (point, at.x[0..n], direction) |*value, x, d| value.* = x + offset * step * d;
-            moved.set(0, point);
-            if (alone) moved.evaluate(circuit, context.layout, system, context.pool, context.width, site);
-            changed.move(&moved.stage, parameter, offset * step);
-            if (alone) moved.reevaluate(&changed.circuit, context.layout, system, parameter.batch, from, end, context.pool, context.width, site) else moved.evaluate(&changed.circuit, context.layout, system, context.pool, context.width, site);
-            changed.restore(&moved.stage, parameter);
-            for (turns[0], moved.conductance()) |*sum, value| sum.* += weight / step * value;
-            for (turns[1], moved.capacitance()) |*sum, value| sum.* += weight / step * value;
-        }
-
+        const differences = changed.difference(at, parameter);
         const published = probe.begin(site.io);
-        const frequencies = planes.omega.len;
-        for (planes.omega, 0..) |omega, lane| {
-            var sums: [2][2]f64 = .{ .{ 0, 0 }, .{ 0, 0 } };
-            inline for (patterns, turns, &sums) |pattern, turn, *sum| {
-                for (0..n) |column| {
-                    const x_re = planes.response.re[laneIndex(column, lane, frequencies)];
-                    const x_im = planes.response.im[laneIndex(column, lane, frequencies)];
-                    for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
-                        const r = laneIndex(pattern.row_of[slot].index(), lane, frequencies);
-                        sum[0] += turn[slot] * (planes.adjoint.re[r] * x_re - planes.adjoint.im[r] * x_im);
-                        sum[1] += turn[slot] * (planes.adjoint.re[r] * x_im + planes.adjoint.im[r] * x_re);
-                    }
-                }
-            }
-            rows[lane * stride + first + 2 * (index - exact) ..][0..2].* = .{ -(sums[0][0] - omega * sums[1][1]), -(sums[0][1] + omega * sums[1][0]) };
+        const from, const end = changed.instances(parameter);
+        const own = products[0 .. (end - from) * frequencies];
+        bilinear.admittance(circuit, context.layout, parameter.batch, from, end, differences, phasors, own);
+        for (0..frequencies) |lane| {
+            const out = rows[lane * stride + first + 2 * (index - exact) ..][0..2];
+            for (out, turned) |*value, part| value.* = changed.slopeAlong(differences, parameter, part, lane, frequencies);
+            for (0..end - from) |instance| for (out, own[instance * frequencies + lane]) |*value, part| {
+                value.* -= part;
+            };
         }
         probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, frequencies) * 2 * @sizeOf(f64));
     }

@@ -74,8 +74,7 @@ pub fn main(init: std.process.Init) !void {
         assembly.seedLimits(&circuit, layout, &stage, x, &pool);
         assembly.linearize(.iteration, &circuit, layout, &stage, x, &pool, .w1, site);
         T.assemble(&system, stage, &planes, x[0..n], &pool, .w1, site);
-        T.deviceCharges(&system, stage, &planes, &pool, .w1);
-        T.charges(&system, &planes, x[0..n], charge, &pool, .w1);
+        T.charges(&system, stage, &planes, x[0..n], charge, &pool, .w1);
         for (planes.residual, 0..) |value, row| try writer.print("{s}{e}", .{ if (row == 0) "" else " ", value });
         for (charge) |value| try writer.print(" {e}", .{value});
         try writer.writeByte('\n');

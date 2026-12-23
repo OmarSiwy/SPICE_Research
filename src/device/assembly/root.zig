@@ -43,6 +43,7 @@
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
@@ -270,6 +271,30 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     @memset(stage.block_weights, std.math.nan(f64));
     if (stage.bypass) |*remembered| remembered.remembered[index] = false;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
+}
+
+/// `linearizeInstances` of all of batch `index`, with one lane, where every
+/// device reads its own unknown `unknown`, and each that its card merges into
+/// it, `by` more than `x` holds, and the rest of its unknowns as they are: the
+/// column a derivative by a device's own unknown needs, for the whole batch.
+/// Allocates nothing. Asserts one lane and an unknown nothing merges away.
+pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    assert(stage.lane_count == 1);
+    assert(x.len == layout.entry_count);
+    const batch = circuit.batches[index];
+    const offsets = layout.offsets[index];
+    const count: usize = offsets.instance_count;
+    assert(batch.merges.len == 0 or batch.merges[unknown] == unknown);
+    const scope = probe.begin(site.io);
+    gatherInstances(circuit, layout, stage.unknowns, 1, x, index, 0, offsets.instance_count, pool);
+    for (0..batch.terminal_count + batch.internal_count) |own| {
+        if ((if (batch.merges.len == 0) own else batch.merges[own]) != unknown) continue;
+        for (stage.unknowns[offsets.first_unknown + own * count ..][0..count]) |*value| value.* += by;
+    }
+    run.linearize(batch, offsets, stage, .{ .first = 0, .end = count }, .nothing, pool, layout.widthOf(index, width));
+    stage.moved_known = false;
+    if (stage.bypass) |*remembered| remembered.remembered[index] = false;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, count);
 }
 
 /// Writes into `limited` whether each lane had some instance's branch
