@@ -49,8 +49,9 @@ const group = grouping.group;
 
 /// Which system is pulled: a point at rest, without charges; a transient
 /// step; or a step whose past is not known yet, its charges written but
-/// left out of the residual.
-pub const Dynamics = enum { rest, step, ahead };
+/// left out of the residual; or no system at all, only every row's charge:
+/// its product with the step-size capacitances plus its devices' charges, which are written too.
+pub const Dynamics = enum { rest, step, ahead, charges };
 
 /// The matrix: `base` holds the step-size value of every slot, `out` every entry of `table`.
 pub const Matrix = struct { table: *const Table, base: []const f64, out: []f64 };
@@ -90,16 +91,18 @@ const Context = struct {
 /// Writes the entries and rows of `order`'s chunks: `(base + conductance
 /// terms) + weight * capacitance terms`, and `(product + offset) +
 /// currents`, in a step `+ (weight * charge + history)`, with each charge
-/// `offset + its terms`. At rest there is no weight term. All planes hold
+/// `offset + its terms`. At rest there is no weight term; of the charges
+/// alone a row is `product + charge`, the rows' offset and the past unread. All planes hold
 /// `lane_count` lanes an entry, adjacent. Allocates nothing. Asserts one
-/// weight a lane, unless at rest, and the planes `order` and `dynamics` need.
+/// weight a lane, unless at rest or of the charges alone, and the planes `order` and `dynamics` need.
 pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void {
     assert(lane_count >= 1);
     assert(stage.len % lane_count == 0);
-    assert(dynamics == .rest or weights.len == lane_count);
+    assert(dynamics == .rest or dynamics == .charges or weights.len == lane_count);
+    assert(dynamics != .charges or matrix == null);
     assert(order.work.len == order.refs.len + 1);
     if (residual) |rows| {
-        assert(rows.out.len == rows.x.len and rows.out.len == rows.offset.len);
+        assert(rows.out.len == rows.x.len and (dynamics == .charges or rows.out.len == rows.offset.len));
         assert(dynamics == .rest or rows.charges.?.out.len == rows.out.len);
         assert(dynamics != .step or rows.charges.?.history.len == rows.out.len);
     }
@@ -297,13 +300,18 @@ inline fn settle(
     const lanes = shared.lane_count;
     const count = if (across == .members) W else 1;
     const to = lists.to[at..][0..count];
-    const weight = if (dynamics == .rest) {} else if (across == .members) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
+    const weight = if (dynamics == .rest or dynamics == .charges) {} else if (across == .members) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
     if (plane == .matrix) {
         var value = take(W, across, shared.matrix.?.base, lists.from[at..][0..count], lane, lanes) + sums[0];
-        if (dynamics != .rest) value = value + weight * sums[1];
+        if (dynamics == .step or dynamics == .ahead) value = value + weight * sums[1];
         return put(W, across, shared.matrix.?.out, to, lane, lanes, value);
     }
     const rows = &shared.residual.?;
+    if (dynamics == .charges) {
+        const charge = take(W, across, rows.charges.?.offset, to, lane, lanes) + sums[1];
+        put(W, across, rows.charges.?.out, to, lane, lanes, charge);
+        return put(W, across, rows.out, to, lane, lanes, (product + charge) + F.splat(0));
+    }
     var value = (product + take(W, across, rows.offset, to, lane, lanes)) + sums[0];
     if (dynamics != .rest) {
         const charge = take(W, across, rows.charges.?.offset, to, lane, lanes) + sums[1];
@@ -447,7 +455,7 @@ test "eight lists side by side give the bits of each list summed alone, whatever
             var planes: [4][]f64 = undefined;
             for (&planes) |*plane| plane.* = try drawn(memory, random, rows * lanes);
             const x, const offset, const charge_offset, const history = planes;
-            for (std.enums.values(Dynamics)) |dynamics| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+            for ([_]Dynamics{ .rest, .step, .ahead, .charges }) |dynamics| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
                 var pool: exec.Pool = try .init(std.testing.allocator, std.testing.io, workers);
                 defer pool.deinit(std.testing.allocator);
                 var out: [3][]f64 = undefined;
@@ -457,8 +465,8 @@ test "eight lists side by side give the bits of each list summed alone, whatever
                 }
                 const matrix: Matrix = .{ .table = &matrix_table, .base = base, .out = out[0] };
                 const residual: Residual = .{ .table = &row_table, .values = base, .x = x, .offset = offset, .charges = if (dynamics == .rest) null else .{ .offset = charge_offset, .history = history, .out = out[2] }, .out = out[1] };
-                const given = if (dynamics == .rest) &.{} else weights;
-                for ([_]bool{ false, true }) |past| {
+                const given = if (dynamics == .rest or dynamics == .charges) &.{} else weights;
+                if (dynamics == .charges) system(&pool, width, dynamics, try grouping.inOrder(memory, .empty, row_table), stage, given, null, residual, lanes) else for ([_]bool{ false, true }) |past| {
                     if (past) {
                         system(&pool, width, dynamics, order.stretch(always, order.refs.len), stage, given, matrix, null, lanes);
                     } else system(&pool, width, dynamics, order.stretch(0, always), stage, given, matrix, residual, lanes);
@@ -478,7 +486,7 @@ test "eight lists side by side give the bits of each list summed alone, whatever
                     const at = laneIndex(row, lane, lanes);
                     var product: f64 = 0;
                     for (pairs[starts[row]..starts[row + 1]]) |pair| product += base[laneIndex(pair[0], lane, lanes)] * x[laneIndex(pair[1], lane, lanes)];
-                    var want = (product + offset[at]) + summed(maps[2], @intCast(row), stage, lane, lanes);
+                    var want = if (dynamics == .charges) product + (charge_offset[at] + summed(maps[3], @intCast(row), stage, lane, lanes)) + 0 else (product + offset[at]) + summed(maps[2], @intCast(row), stage, lane, lanes);
                     if (dynamics != .rest) {
                         const charge = charge_offset[at] + summed(maps[3], @intCast(row), stage, lane, lanes);
                         try std.testing.expectEqual(@as(u64, @bitCast(charge)), @as(u64, @bitCast(out[2][at])));

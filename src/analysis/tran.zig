@@ -424,7 +424,7 @@ fn Batch(comptime T: type) type {
             self.ledger = try .init(own, @intCast(n), count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
-            self.planes = try .init(own, context.system, count);
+            self.planes = if (context.bypass == .budget) try T.replaying(own, gpa, context.system, count) else try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.

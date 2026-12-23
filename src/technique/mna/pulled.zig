@@ -12,6 +12,7 @@
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Laying) Allocator.Error!Product`
+//! - `pub fn chargesOf(memory: Allocator, gpa: Allocator, stepped: Subset, charges: PullMap, zero: u32) Allocator.Error!Product`
 //! - `pub fn segmentOf(map: PullMap, slot: usize) []const Term`
 
 const std = @import("std");
@@ -122,6 +123,21 @@ pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Lay
     @memset(segment_of, none);
     const nothing: PullMap = .{ .segment_starts = &.{0}, .terms = &.{} };
     const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = segment_of, .first = nothing, .second = nothing, .products = products, .zero = 0 }, laying, &.{count});
+    return .{ .table = table, .order = try grouping.inOrder(memory, .empty, table) };
+}
+
+/// The rows of `productOf` with their terms of `charges` beside them, for
+/// `kernel.pull`'s charges alone; always grouped, as whoever asks pulls it every step.
+pub fn chargesOf(memory: Allocator, gpa: Allocator, stepped: Subset, charges: PullMap, zero: u32) Allocator.Error!Product {
+    const count = stepped.pattern.unknownCount();
+    assert(charges.slotCount() == count);
+    var products: grouping.Products = try .init(gpa, stepped);
+    defer products.deinit(gpa);
+    const own = try counted(gpa, count);
+    defer gpa.free(own);
+    const starts = try memory.alloc(u32, @as(usize, count) + 1);
+    @memset(starts, 0);
+    const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = .{ .segment_starts = starts, .terms = &.{} }, .second = charges, .products = products, .zero = zero }, .grouped, &.{count});
     return .{ .table = table, .order = try grouping.inOrder(memory, .empty, table) };
 }
 
