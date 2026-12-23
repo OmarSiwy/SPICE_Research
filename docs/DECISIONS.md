@@ -4441,3 +4441,12 @@ was, so that giving it its own value makes another device (`kp` on a MOS1 given
 (ABI version 5, with `set_gmin` for the ladder's next rung). No evaluation
 entry and no line of the device interface changed.
 
+**NO3. The noise the seven quiet model files lack.** (Line written before it was built.)
+NO1 names them: BSIM3, the two BSIM3SOI models, the power MOS, the resistor's
+flicker and the two switches.
+*The line*, NO2's: every density from 1 Hz to 1 GHz and the integral within
+0.1% of ngspice's own, a deck of its own for each model, BSIM3 by both its
+thermal and both its flicker equations; defaults that change no result without
+noise; and each model's evaluation entries the same instructions as before.
+Where ngspice's noise has a fault the model's own equations are followed, and
+the file says so. One miss and that model's is not in.
