@@ -316,6 +316,15 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** Lanes of like-shaped rows (D-SO5) in the sweep; admission by the price of a factor.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-incomplete.cpp`.
 
+### mx-models Several kept models a transistor: DISCARDED
+
+- **What it is.** A transistor that wakes tries its older models first, each by the unchanged replay budget; the nearest that serves takes the present one's place.
+- **Reasoning.** Over half of a quiet chip's evaluations answer coupling alone. If the voltages came back to where they were, old models would answer them.
+- **Measured** (counts). Two models answer 1.4 to 6.3% of the wakings, four 2.4 to 8.0%, eight 3.2 to 8.6%, on both layouts in use, both old decks and `logic_10k`.
+- **Lesson.** Quiet voltages drift, they do not ripple: 46 to 48% of these wakings creep one way by some 3 mV in 40 steps, 11 to 13% return.
+- **What would improve or reopen it.** A model that follows the drift: second order from the last two points, with a bound on the rest.
+- **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `models=` in `research/testbed/ideas/a-wires.cpp`, `drift.py`.
+
 ### mx-whole A thinned factor of the whole matrix where steps are long: TAKEN (whole=1, renew=25)
 
 - **What it is.** Before the first sweep of a solve the exact matrix is compared with the device-free one. Where 1% of its rows are further than their own diagonal from it (`whole=1`), a thinned L U of the matrix itself is held, one for each factor of two of the step. A solve that has spent the price of such a factor (25 sweeps) makes one of its own matrix (`renew=25`).

@@ -383,3 +383,42 @@ Guessed for both: the length, and steps of at most 10 ps as in the old decks. No
 | `caravel_clocking_use` | 1,397 | 0.48 | 4% | 0.08 |
 
 In use, two and a half times fewer transistors switch, but the program evaluates only 1.6 to 1.7 times fewer: coupling alone is 56 and 58% of the evaluations, ripple 13 and 7%, a later iteration under one of Newton's tests 18 and 22%. A quiet chip hardly rests in our program.
+
+**Against ngspice, one job, one machine** (`logs/rs-use.txt`; EPYC 7763, two cores, medians of three; ngspice 45.2 with KLU, its OpenMP build on two threads; A is `a-timed` of main 21c0fb6):
+
+| | ngspice, 1 thread; 2 | A, 1 core | A, 2 cores | A on 2 over ngspice on 2 |
+|---|---|---|---|---|
+| `digital_pll_use` | 37.0 s; 30.6 | 3.32 s, **11.2x** | 1.89 s, **19.6x** | 16.2x |
+| `caravel_clocking_use` | 45.6 s; 36.5 | 4.55 s, **10.0x** | 2.64 s, **17.3x** | 13.8x |
+| `digital_pll`, old | 5.81 s; 4.86 | 0.69 s, 8.4x | 0.40 s, 14.7x | 12.3x |
+| `caravel_clocking`, old | 5.31 s; 4.24 | 0.62 s, 8.5x | 0.36 s, 14.8x | 11.8x |
+
+(The x of the two columns of A are over ngspice on one thread.) Same steps as ngspice, no rejection, iterations within 3%; added error at most 0.017 of the limit. The chip in use is a better case for A than the toggling one, by a fifth to a third.
+
+### Several kept models a transistor: no
+
+Asked: does a quiet transistor wake again and again between the same few points, so that two to four kept models would answer without a new evaluation? Counted by doing it (`models=` in `a-wires`): a transistor that wakes first tries its older models by the unchanged budget, each with its own weights. Share of the wakings answered:
+
+| Models kept | `digital_pll_use` | `caravel_clocking_use` | `logic_10k` | `digital_pll` | `caravel_clocking` |
+|---|---|---|---|---|---|
+| 2 | 1.4% | 3.1% | 6.3% | 3.6% | 3.1% |
+| 4 | 2.4% | 5.8% | 8.0% | 4.9% | 5.2% |
+| 8 | 3.2% | 7.7% | 8.6% | 5.8% | 6.5% |
+
+A third was asked for a line; none is written. The reason (`drift.py`): **they do not ripple, they drift.** Of the wakings by coupling and ripple on the use decks, 46 and 48% are of voltages that creep one way, some 3 mV in 40 steps, and 11 and 13% come back to where they were. After an edge a net's tail lasts for nanoseconds, and near 0 V the budget is a few uV wide. What would answer a drift is a better model along it (the change of the partials between the last two points, a second order at no evaluation), with a bound on what is then left; not tried.
+
+### The test by blocks: not built, its bound is under the line
+
+The line was a loop of 0.9 at most on `logic_10k` and `digital_pll_use`, same bits. In A's own program, alone on our machine (`logs/rest-pieces.txt`):
+
+| Share of the loop | Test | Step bound | Publishing | Transistors in blocks with none awake |
+|---|---|---|---|---|
+| `logic_10k` | 4.9% | 5.9% | 3.3% | 83% |
+| `digital_pll_use` | 3.5% | 4.3% | 2.7% | 61% |
+| `caravel_clocking_use` | 3.4% | 4.5% | 2.9% | 68% |
+
+(Blocks joined by channels; in an iteration.) A test that costs nothing wherever a whole block rests saves at most 4.1, 2.1 and 2.3% of the loop. The step bound and the publishing cannot be skipped with the same bits: a resting transistor's charges still move with its voltages, and the next step reads its currents. Even all three free on resting blocks would leave 0.88 on `logic_10k` and 0.94 on `digital_pll_use`. The combined batch's own test of eight at once has taken what was here.
+
+### One structure for both factors: the parts cost the whole matrix's factor nothing
+
+For `mx-whole` on several threads: may the parts and tops that `combined` cuts from the thinned device-free L serve a thinned L U of the matrix itself? `crossing.cpp`, on two matrices each of `@30` and `@100` of both layouts, the parts cut once at the plain deck's first length as in a run, 2, 8 and 16 parts: at most 2 of 35,000 entries join two parts, under 1e-5 of the diagonal, and GMRES takes the same 3 to 8 directions with them left out (device-free: 16 to 43). Cut instead at each matrix's own length up to 628 entries cross, some larger than the diagonal, and it still costs at most one direction. So the cut may be kept for the run.

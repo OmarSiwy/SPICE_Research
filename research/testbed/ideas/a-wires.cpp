@@ -14,7 +14,7 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/wires/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/wires/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; ladders=auto (engine/wires/ladders.hpp: from a tenth of the unknowns on; 0, 1);
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/wires/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; models=1 (2, 4: older models kept a device); ladders=auto (engine/wires/ladders.hpp: from a tenth of the unknowns on; 0, 1);
 //          whole_matrix=1 (a thinned L U of the matrix itself where steps are long, held_linear.hpp; 0: never), renew=25, many=12; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
 //          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
@@ -148,6 +148,50 @@ struct Program {
             wire_c[p][k] = n == 0 ? 1e30f : whole < 2 ? 0 : float((q[n] + g[n] / 2e12) / met[n]);
         }
     }
+    // models=K: a device keeps the K - 1 models before its present one. One that wakes looks first whether one of them serves by
+    // the same budget (its own weights, and how far its curvature was measured from it); the nearest by that test takes the
+    // present one's place. The assembly reads the device's own cells as ever.
+    struct Older { double f[3], q[3], at[3]; float g[9], c[9], weight[3], travelled[3]; Curve curve; long last = -1; };
+    int models = 1;
+    std::vector<Older> older;                   // K - 1 a place
+    std::vector<long> served;                   // by thread
+    std::atomic<long> turn_{0};
+    void trade(int p, Older& o) {               // the present model and `o` change places
+        Asked& a = asked[p / W];
+        Cells& e = cells[p / W];
+        const int l = p % W;
+        for (int k = 0; k < 3; k++) { std::swap(o.f[k], e.f[k][l]); std::swap(o.q[k], e.q[k][l]); std::swap(o.weight[k], a.weight[k][l]); std::swap(o.travelled[k], a.travelled[k][l]); const double at = a.at[k][l]; a.at[k][l] = o.at[k]; o.at[k] = at; }
+        for (int k = 0; k < 9; k++) { std::swap(o.g[k], e.g[k][l]); std::swap(o.c[k], e.c[k][l]); }
+        std::swap(o.curve, curve[p]);
+        o.last = turn_.load(std::memory_order_relaxed);
+    }
+    bool older_serves(int p, const double now[3]) {
+        Older* best = nullptr;
+        double least = 1;
+        const double cap = rule.cap, volt = run.tolerance.volt;
+        for (int j = 0; j < models - 1; j++) {
+            Older& o = older[(size_t)p * (models - 1) + j];
+            if (o.last < 0 || (now[0] >= 0) != (o.at[0] >= 0)) continue;
+            double m[3], most = 0, used = 0;
+            for (int k = 0; k < 3; k++) { m[k] = std::fabs(now[k] - o.at[k]); most = std::max(most, m[k]); }
+            bool good = most <= cap;
+            for (int k = 0; k < 3 && good; k++) if (m[k] > volt) { good = o.travelled[k] + most <= cap; used += o.weight[k] * m[k]; }
+            if (good && used * most <= least) { least = used * most; best = &o; }
+        }
+        if (best) trade(p, *best);
+        return best;
+    }
+    void put_by(int p) {                        // before an evaluation: the present model takes the place of the one longest unused
+        Older* o = &older[(size_t)p * (models - 1)];
+        for (int j = 1; j < models - 1; j++) if (older[(size_t)p * (models - 1) + j].last < o->last) o = &older[(size_t)p * (models - 1) + j];
+        const Asked& a = asked[p / W];
+        const Cells& e = cells[p / W];
+        const int l = p % W;
+        for (int k = 0; k < 3; k++) { o->f[k] = e.f[k][l]; o->q[k] = e.q[k][l]; o->at[k] = a.at[k][l]; o->weight[k] = a.weight[k][l]; o->travelled[k] = a.travelled[k][l]; }
+        for (int k = 0; k < 9; k++) { o->g[k] = e.g[k][l]; o->c[k] = e.c[k][l]; }
+        o->curve = curve[p];
+        o->last = turn_.load(std::memory_order_relaxed);
+    }
     // census=<file>: every waking, one record (one thread only; campaign/matrix/wakings.py reads them).
     struct Waking { double time; int iteration, device; float moved[3], used[3], travelled; int reason; };     // reason, bits: 1 Vds changed sign, 2 over cap, 4 curvature unknown or too old, 8 over the budget; from bit 4, three bits a direction: the worst row, charges from 4
     FILE* census = nullptr;
@@ -248,6 +292,8 @@ struct Program {
         own_a.assign(team.size, A); own_sum.assign(team.size, sum);
         const Point& first = run.history.front();
         whole = r.option("whole", 0); low = r.option("low", 0);
+        models = std::max(1, (int)r.option("models", 1));
+        older.resize((size_t)D * (models - 1)); served.assign(team.size, 0);
         share_wires();
         for (int p = 0; p < D; p++) keep(p, first.device[device_at[p]].model);
         for (Past_& q : past) {
@@ -430,6 +476,10 @@ struct Program {
                 double gate = 0;
                 for (int k : {0, 2}) gate = std::max(gate, std::fabs((now[1] - now[k]) - (before[1] - before[k])));
                 const Limited limited = limit_point(device.sign, gate > .5 ? threshold_at(c.cards[device.card], before.data()) : 0, now.data(), before.data(), point.data());
+                if (models > 1 && !replay && !limited.moved && !limited.junction) {
+                    const double at_now[3] = {d[0][l], d[1][l], d[2][l]};
+                    if (older_serves(p, at_now)) { served[t]++; continue; }
+                }
                 me.junction |= limited.junction;
                 if (limited.moved) { me.limited.push_back(p); me.limited_point.push_back(point); }
                 me.wake[device.card].push_back(p);
@@ -464,6 +514,7 @@ struct Program {
             for (int j = 0; j < count; j++) me.point[j] = point_of[place[j]];
             evaluate_to(c.cards[chunk.card].words, c.cards[chunk.card].kernel, count, (const double(*)[4])me.point.data(), me.out.data());
             for (int j = 0; j < count; j++) {
+                if (models > 1) put_by(place[j]);
                 learn(place[j], me.point[j].data(), me.made[j].data());
             }
         }
@@ -668,6 +719,7 @@ struct Program {
             if (profile) clock = seconds_now();
             while (true) {
                 census_iteration = iterations;
+                turn_.fetch_add(1, std::memory_order_relaxed);
                 target = x;
                 for (size_t s = 0; s < c.sources.size(); s++) target[c.sources[s].node] = run.source_at(s, time);
                 // The inner nodes of ladders begin where their ends put them; what they are predicted at enters nothing linear.
@@ -782,6 +834,7 @@ IDEA(program, "a-wires") {
         auto& notes = run.count.notes;
         notes["loop_s"] = seconds_now() - begun;
         notes["setup_s"] = begun - from;
+        if (program.models > 1) notes["served_by_older"] = std::accumulate(program.served.begin(), program.served.end(), 0l);
         const Choice& choice = program.choice;
         notes["held"] = choice.open ? double(choice.by_held) / std::max(1l, choice.by_held + choice.by_exact) : choice.held;    // the share of the systems
         notes["exact_counted_us"] = choice.exact_us; notes["held_counted_us"] = choice.held_us;
