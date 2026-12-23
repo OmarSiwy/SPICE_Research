@@ -178,32 +178,16 @@ pub const StepCharges = struct {
         const lanes: usize = stage.lane_count;
         assert(x.len == (@as(usize, circuit.unknown_count) + 1) * lanes);
         assert(out.len == charges.history.len);
-        const from_devices = out[0 .. charges.device_count * lanes];
-        @memset(from_devices, 0);
-        for (charges.columns) |column| {
-            const into = from_devices[column.charge * lanes ..][0 .. column.count * lanes];
-            exec.map(AddScaled, pool, width, .{
-                .inputs = .{ into, stage.cells[column.cell * lanes ..][0..into.len], charges.scales[column.charge * lanes ..][0..into.len] },
-                .outputs = .{into},
-                .params = .{ .sign = column.sign },
-            });
+        const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .x = x, .out = out, .lanes = lanes };
+        const count = out.len / lanes;
+        switch (width) {
+            inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch())), &reading, struct {
+                fn chunk(of: *const Reading, index: u32, _: u32) void {
+                    const first = index * of.stretch();
+                    of.read(comptime w.lanes(), first, @min(of.out.len / of.lanes, first + of.stretch()));
+                }
+            }.chunk),
         }
-        for (charges.partials) |partial| {
-            for (charges.layout.entries[partial.first_entry..][0..partial.count], 0..) |entry, instance| for (0..lanes) |lane| {
-                from_devices[laneIndex(partial.charge + instance, lane, lanes)] +=
-                    stage.cells[laneIndex(partial.cell + instance, lane, lanes)] * x[laneIndex(entry, lane, lanes)];
-            };
-        }
-        const grounded = circuit.grounded_capacitors;
-        const coupling = circuit.coupling_capacitors;
-        const from_grounded = out[from_devices.len..][0 .. grounded.farads.len * lanes];
-        for (grounded.node, grounded.farads, 0..) |node, farads, index| for (0..lanes) |lane| {
-            from_grounded[laneIndex(index, lane, lanes)] = farads * x[laneIndex(node.index(), lane, lanes)];
-        };
-        const from_coupling = out[from_devices.len + from_grounded.len ..];
-        for (coupling.a, coupling.b, coupling.farads, 0..) |a, b, farads, index| for (0..lanes) |lane| {
-            from_coupling[laneIndex(index, lane, lanes)] = farads * (x[laneIndex(a.index(), lane, lanes)] - x[laneIndex(b.index(), lane, lanes)]);
-        };
     }
 
     // ---- private ----
@@ -228,6 +212,65 @@ pub const StepCharges = struct {
 /// A whole staging column added into the charges `charge ..`, one an
 /// instance of batch `batch`: the cells from `cell`, negated for `sign` -1.
 const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f64 };
+
+/// One `StepCharges.read`, as its workers share it: each takes stretches of
+/// the charges and adds all that belongs to one before the next, so the
+/// sums it adds into stay in its nearest cache.
+const Reading = struct {
+    charges: *const StepCharges,
+    circuit: *const Circuit,
+    cells: []const f64,
+    x: []const f64,
+    out: []f64,
+    lanes: usize,
+
+    /// Charges in a stretch, whatever the worker count.
+    fn stretch(of: Reading) usize {
+        return @max(1, 1024 / of.lanes);
+    }
+
+    /// Writes the charges `first .. end`: the devices' columns `W` at a time.
+    fn read(of: *const Reading, comptime W: usize, first: usize, end: usize) void {
+        const lanes = of.lanes;
+        const charges = of.charges;
+        assert(first < end);
+        @memset(of.out[first * lanes .. end * lanes], 0);
+        for (charges.columns) |column| {
+            const from, const to = shared(first, end, column.charge, column.count);
+            if (from == to) continue;
+            const into = of.out[(column.charge + from) * lanes .. (column.charge + to) * lanes];
+            const inputs: [3][]const f64 = .{ into, of.cells[(column.cell + from) * lanes ..][0..into.len], charges.scales[(column.charge + from) * lanes ..][0..into.len] };
+            const wide_end = into.len / W * W;
+            exec.mapRange(AddScaled, W, inputs, .{into}, .{ .sign = column.sign }, 0, wide_end);
+            exec.mapRange(AddScaled, 1, inputs, .{into}, .{ .sign = column.sign }, wide_end, into.len);
+        }
+        for (charges.partials) |partial| {
+            const from, const to = shared(first, end, partial.charge, partial.count);
+            for (from..to) |instance| for (0..lanes) |lane| {
+                const entry = charges.layout.entries[partial.first_entry + instance];
+                of.out[laneIndex(partial.charge + instance, lane, lanes)] += of.cells[laneIndex(partial.cell + instance, lane, lanes)] * of.x[laneIndex(entry, lane, lanes)];
+            };
+        }
+        const grounded = of.circuit.grounded_capacitors;
+        const coupling = of.circuit.coupling_capacitors;
+        var from, var to = shared(first, end, charges.device_count, grounded.farads.len);
+        for (grounded.node[from..to], grounded.farads[from..to], charges.device_count + from..) |node, farads, at| for (0..lanes) |lane| {
+            of.out[laneIndex(at, lane, lanes)] = farads * of.x[laneIndex(node.index(), lane, lanes)];
+        };
+        const before = charges.device_count + grounded.farads.len;
+        from, to = shared(first, end, before, coupling.farads.len);
+        for (coupling.a[from..to], coupling.b[from..to], coupling.farads[from..to], before + from..) |a, b, farads, at| for (0..lanes) |lane| {
+            of.out[laneIndex(at, lane, lanes)] = farads * (of.x[laneIndex(a.index(), lane, lanes)] - of.x[laneIndex(b.index(), lane, lanes)]);
+        };
+    }
+
+    /// The part of `first .. end` that lies in the `count` charges from
+    /// `start` on, counted from `start`; empty where there is none.
+    fn shared(first: usize, end: usize, start: usize, count: usize) [2]usize {
+        const from = @min(count, first -| start);
+        return .{ from, @max(from, @min(count, end -| start)) };
+    }
+};
 
 /// A step-size device's partial times the iterate, added the same way:
 /// element `i` reads entry `entries[first_entry + i]` of the layout.

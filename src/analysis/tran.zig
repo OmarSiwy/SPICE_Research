@@ -488,7 +488,7 @@ fn Batch(comptime T: type) type {
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x);
+            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);

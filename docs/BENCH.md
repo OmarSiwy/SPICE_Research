@@ -2247,3 +2247,23 @@ read off the kept lines now. 80 were the test and the carry, which stay. It was 
 some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
 2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
 saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.
+
+## 36. The assembly by groups of eight slots (DECISIONS GA1)
+
+**Kill line, written before the first timing.** The assemble region of a whole
+run, one worker, medians of back-to-back pairs against `main` (82c330f): at
+most 0.45 of `main`'s on `tran_chain_10k`, at most 0.55 on `logic_10k` and
+`sram_10k`. Two workers on two real cores: the new assembly at least 1.6 times
+as fast as on one. No case's whole run slower beyond the noise of `mesh_100`.
+The same bytes as `main` in every case and at every worker count; one byte kills it.
+The campaign's loop gave 0.45 to 0.69 for the grouping alone once the
+sources were out (`research/campaign/machine/REPORT.md`), but it had no rail rows.
+
+**The step bound and the convergence test: their own line, written before
+their first timing.** Same runs, same pairs: the `converge` region at most 0.35
+of `main`'s and the `step_control` region at most 0.50 on `logic_10k`, one worker;
+on two real cores each at least 1.5 times as fast as on one; no case's whole
+run slower beyond the noise; the same bytes at every width and worker count.
+Reasons: the test compares some 54,000 pairs of doubles one at a time, and
+eight numbers with eight divisions a vector give each charge's bound where only the
+smallest is wanted.
