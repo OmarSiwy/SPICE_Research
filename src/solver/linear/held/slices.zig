@@ -5,7 +5,8 @@
 //! level of the elimination, which do not wait for each other. Rows with no
 //! fifteen fellows in their level go alone: filling a slice up with empty
 //! rows was slower by 3 to 40% (campaign `matrix`, second sitting). Vectors
-//! have one entry past the unknowns, zero, which padding reads.
+//! have an entry past the unknowns, zero, which padding reads. A row's sum
+//! does not depend on the slice it is in, so the rows may be shared out in any way.
 //!
 //! The width is the format's and not the caller's: every host takes the same
 //! sums in the same order, so the answers do not depend on it. A multiply and
@@ -16,11 +17,11 @@
 //! - `pub const lanes_wide`: the rows of a slice.
 //! - `pub fn gather(comptime T: type, values: []const T, at: *const [lanes_wide]u32) @Vector(lanes_wide, T)`
 //! - `pub const Matrix = struct`: the places of `A` by slices, shared by every lane.
-//!     - `pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32) Allocator.Error!Matrix`
-//!     - `pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, out: []T) void`
-//!     - `pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, y: []T) void`
+//!     - `pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32, spans: []const Span) Allocator.Error!Matrix`
+//!     - `pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, span: Span, out: []T) void`
+//!     - `pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, span: Span, y: []T) void`
 //! - `pub const Side = struct`: one triangular sweep.
-//!     - `pub fn init(arena: Allocator, gpa: Allocator, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side`
+//!     - `pub fn init(arena: Allocator, gpa: Allocator, n: u32, rows: []const u32, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side`
 //!     - `pub fn sweep(side: *const Side, w: []f32) void`
 //! - `pub const Direction = enum`: which end of the elimination a sweep starts from.
 
@@ -28,6 +29,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
+const Span = @import("tree.zig").Span;
 
 /// The rows of one slice.
 pub const lanes_wide = 16;
@@ -48,9 +50,10 @@ pub const Matrix = struct {
     slots: []const u32,
 
     /// The slices of the matrix whose row `i` holds `columns[k]` in slot
-    /// `slots[k]` for `k` in `row_starts[i] .. row_starts[i + 1]`. Lives in `arena`.
-    /// Asserts a matrix with no empty row.
-    pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32) Allocator.Error!Matrix {
+    /// `slots[k]` for `k` in `row_starts[i] .. row_starts[i + 1]`. No slice
+    /// holds rows of two of `spans`, which cover the rows, each from a whole
+    /// slice on. Lives in `arena`. Asserts a matrix with no empty row.
+    pub fn init(arena: Allocator, row_starts: []const u32, columns: []const u32, slots: []const u32, spans: []const Span) Allocator.Error!Matrix {
         const n: u32 = @intCast(row_starts.len - 1);
         assert(n >= 1);
         const slice_count = @divCeil(n, lanes_wide);
@@ -61,8 +64,11 @@ pub const Matrix = struct {
                 return starts[a + 1] - starts[a] > starts[b + 1] - starts[b];
             }
         };
-        var from: u32 = 0;
-        while (from < n) : (from += window) std.sort.block(u32, rows[from..@min(n, from + window)], row_starts, Longer.than);
+        for (spans) |span| {
+            assert(span.from % lanes_wide == 0 and (span.to % lanes_wide == 0 or span.to == n));
+            var from = span.from;
+            while (from < span.to) : (from += window) std.sort.block(u32, rows[from..@min(span.to, from + window)], row_starts, Longer.than);
+        }
         const starts = try arena.alloc(u32, slice_count + 1);
         starts[0] = 0;
         for (0..slice_count) |slice| {
@@ -88,28 +94,29 @@ pub const Matrix = struct {
         return .{ .n = n, .rows = rows, .starts = starts, .others = others, .slots = read };
     }
 
-    /// Lane `lane` of `plane`, `lanes` adjacent lanes a slot, into `out`.
-    /// Asserts that `out` holds every place.
-    pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, out: []T) void {
+    /// Lane `lane` of `plane`, `lanes` adjacent lanes a slot, into `out` at
+    /// the places of the rows `span`. Asserts that `out` holds every place.
+    pub fn fill(matrix: *const Matrix, comptime T: type, plane: []const f64, lane: usize, lanes: usize, span: Span, out: []T) void {
         assert(out.len == matrix.slots.len);
         assert(lane < lanes);
+        const end = matrix.starts[@divCeil(span.to, lanes_wide)];
+        var place: usize = matrix.starts[span.from / lanes_wide];
         if (lanes == 1) {
-            var place: usize = 0;
-            while (place < out.len) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, plane, matrix.slots[place..][0..lanes_wide])));
+            while (place < end) : (place += lanes_wide) out[place..][0..lanes_wide].* = @as(@Vector(lanes_wide, T), @floatCast(gather(f64, plane, matrix.slots[place..][0..lanes_wide])));
             return;
         }
-        for (out, matrix.slots) |*value, slot| value.* = @floatCast(plane[slot * lanes + lane]);
+        for (out[place..end], matrix.slots[place..end]) |*value, slot| value.* = @floatCast(plane[slot * lanes + lane]);
     }
 
-    /// `y = scale (A x)`, `values` as `fill` gave them. Asserts vectors of
-    /// one entry more than the unknowns.
-    pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, y: []T) void {
-        assert(x.len == matrix.n + 1 and scale.len == x.len and y.len == x.len);
+    /// `y = scale (A x)` at the rows `span`, `values` as `fill` gave them.
+    /// Asserts vectors of at least one entry more than the unknowns.
+    pub fn multiply(matrix: *const Matrix, comptime T: type, values: []const T, x: []const T, scale: []const T, span: Span, y: []T) void {
+        assert(x.len > matrix.n and scale.len == x.len and y.len == x.len);
         assert(values.len == matrix.others.len);
-        for (matrix.starts[0 .. matrix.starts.len - 1], matrix.starts[1..], 0..) |start, end, slice| {
+        for (span.from / lanes_wide..@divCeil(span.to, lanes_wide)) |slice| {
             var sums: @Vector(lanes_wide, T) = @splat(0);
-            var place: usize = start;
-            while (place < end) : (place += lanes_wide) {
+            var place: usize = matrix.starts[slice];
+            while (place < matrix.starts[slice + 1]) : (place += lanes_wide) {
                 sums += @as(@Vector(lanes_wide, T), values[place..][0..lanes_wide].*) * gather(T, x, matrix.others[place..][0..lanes_wide]);
             }
             const sum: [lanes_wide]T = sums;
@@ -126,28 +133,32 @@ pub const Side = struct {
     others: []const u32,
     values: []const f32,
 
-    /// The sweep of the triangle whose row `i` holds `values[k]` at unknown
-    /// `indices[k]` for `k` in `starts[i] .. starts[i + 1]`, all before `i`
-    /// going `.down` and all after it going `.up`. Lives in `arena`, scratch
-    /// in `gpa`. Everything is counted first and written once: this is done
-    /// for every factor.
-    pub fn init(arena: Allocator, gpa: Allocator, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side {
-        const n: u32 = @intCast(starts.len - 1);
-        const scratch = try gpa.alloc(u32, 3 * @as(usize, n));
+    /// The sweep of some rows of a triangle over `n` unknowns: `rows[k]`,
+    /// ascending, holds `values[e]` at unknown `indices[e]` for `e` in
+    /// `starts[k] .. starts[k + 1]`, all before it going `.down` and all after
+    /// it going `.up`. What it reads of rows not among them is done before.
+    /// Lives in `arena`, scratch in `gpa`. Everything is counted first and
+    /// written once: this is done for every factor.
+    pub fn init(arena: Allocator, gpa: Allocator, n: u32, rows: []const u32, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side {
+        const m: u32 = @intCast(rows.len);
+        assert(starts.len == rows.len + 1);
+        const scratch = try gpa.alloc(u32, n + 2 * @as(usize, m));
         defer gpa.free(scratch);
+        // One more than a row's level, 0 for a row that is not here.
         const level = scratch[0..n];
-        const by_length = scratch[n..][0..n];
-        const order = scratch[2 * n ..];
+        const by_length = scratch[n..][0..m];
+        const order = scratch[n + m ..];
+        @memset(level, 0);
         var levels: u32 = 0;
         var longest: u32 = 0;
-        for (0..n) |k| {
-            const i = if (direction == .down) k else n - 1 - k;
+        for (0..m) |k| {
+            const i = if (direction == .down) k else m - 1 - k;
             var above: u32 = 0;
             for (indices[starts[i]..starts[i + 1]]) |other| {
-                assert(if (direction == .down) other < i else other > i);
-                above = @max(above, level[other] + 1);
+                assert(if (direction == .down) other < rows[i] else other > rows[i]);
+                above = @max(above, level[other]);
             }
-            level[i] = above;
+            level[rows[i]] = above + 1;
             levels = @max(levels, above + 1);
             longest = @max(longest, starts[i + 1] - starts[i]);
         }
@@ -155,19 +166,20 @@ pub const Side = struct {
         const counts = try gpa.alloc(u32, @max(longest, levels) + 2);
         defer gpa.free(counts);
         @memset(counts, 0);
-        for (0..n) |i| counts[longest - (starts[i + 1] - starts[i]) + 1] += 1;
+        for (0..m) |i| counts[longest - (starts[i + 1] - starts[i]) + 1] += 1;
         for (0..longest + 1) |k| counts[k + 1] += counts[k];
-        for (0..n) |i| {
+        for (0..m) |i| {
             const place = &counts[longest - (starts[i + 1] - starts[i])];
             by_length[place.*] = @intCast(i);
             place.* += 1;
         }
         @memset(counts, 0);
-        for (level) |own| counts[own + 1] += 1;
+        for (rows) |row| counts[level[row]] += 1;
         for (0..levels) |k| counts[k + 1] += counts[k];
         for (by_length) |i| {
-            order[counts[level[i]]] = i;
-            counts[level[i]] += 1;
+            const place = &counts[level[rows[i]] - 1];
+            order[place.*] = i;
+            place.* += 1;
         }
         // From here `counts[k]` is the end of level `k`.
         var slice_count: usize = 0;
@@ -180,7 +192,8 @@ pub const Side = struct {
         const slices = try arena.alloc(Slice, slice_count);
         const others = try arena.alloc(u32, places);
         const entries = try arena.alloc(f32, places);
-        const rows = try arena.dupe(u32, order);
+        const taken = try arena.alloc(u32, m);
+        for (taken, order) |*row, k| row.* = rows[k];
         cursor = .{ .order = order, .starts = starts, .ends = counts[0..levels] };
         for (slices) |*slice| {
             slice.* = cursor.next().?;
@@ -195,12 +208,12 @@ pub const Side = struct {
                 }
             }
         }
-        return .{ .slices = slices, .rows = rows, .others = others, .values = entries };
+        return .{ .slices = slices, .rows = taken, .others = others, .values = entries };
     }
 
-    /// The sweep on `w` in place. Asserts the entry past the unknowns.
+    /// The sweep on `w` in place, which has an entry past the unknowns.
     pub fn sweep(side: *const Side, w: []f32) void {
-        assert(w.len == side.rows.len + 1);
+        assert(w.len > side.rows.len);
         for (side.slices) |slice| {
             if (slice.length == 0) continue;
             const end = slice.at + @as(usize, slice.rows) * slice.length;
