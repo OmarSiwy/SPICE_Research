@@ -3470,6 +3470,45 @@ in `core.Accuracy`: it is no tolerance, and no solver reads it but the
 transient's acceptance. `research/vs-ngspice`'s driver takes it as
 `published=linearised`, and `accuracy.py`'s `NGSPICE_MODE` names it.
 
+**SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
+`limitedLanes` walked every unknown of every limiting transistor, one at a
+time on one thread, outside any region: 3 to 4 ns a transistor, 30 to 41 us
+an iteration at 10,000 (the `machine` batch). Each chunk now compares its
+points with their iterates right after `limit`, eight elements at a time
+while both lie in cache (`src/kernel/moved.zig`), and sets its lanes' flags;
+`limitedLanes` copies them. The meaning is SC6's to the bit: the same
+expression, on the few elements a comparison stops at. Three cases keep the
+walk: a stage that bypasses (an element not evaluated again keeps its last
+answer), one evaluated in part (`linearizeInstances`), and a safety build,
+which walks as well and asserts that both agree in every test. A cold start
+beside lanes under way reports from its second pass alone, the one that
+leaves every lane's final point.
+*The line, committed before the timing.* Old (main) against new (this branch)
+on this host, one machine to itself, runs back to back in 25 pairs a case and
+thread count with the order turning: `tran_chain_1k`, `logic_1k`,
+`tran_chain_10k` and `logic_10k`, one thread and two (two threads of one core
+here, so no parallel result). The same bytes, steps and iterations everywhere.
+It lands if no case is slower (no median of a case's 25 ratios over 1.00 by
+more than that median's own uncertainty, the half-width of its 95% interval)
+and both 10k cases are faster on two threads (the whole interval under 1.00).
+Else it is closed and taken out: the walk is the simpler code. This replaces
+the first line (0.99 on `tran_chain_10k` alone), whose runs were disturbed.
+*The result: it lands.* Programs from GitHub (`program.sh`: old 0414095, new
+5189038), the machine alone, new over old, median and its 95% interval; bytes,
+steps and iterations the same in all eight rows:
+
+| Case | One thread | Two threads of one core |
+|---|---|---|
+| `tran_chain_1k` | 0.980 (0.975 to 0.985) | 0.967 (0.966 to 0.976) |
+| `logic_1k` | 1.001 (0.998 to 1.005) | 0.996 (0.990 to 1.002) |
+| `tran_chain_10k` | 0.976 (0.970 to 0.979) | 0.939 (0.930 to 0.952) |
+| `logic_10k` | 0.972 (0.963 to 0.981) | 0.989 (0.976 to 0.998) |
+
+Alternative: the limit hook saying it itself. It knows, but the generated
+one returns points and no mask, and the hand-written one's mask is dropped
+by `Limit`; that is a change to VerA and to the library's ABI for what is
+left, one comparison an unknown.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
