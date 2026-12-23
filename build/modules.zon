@@ -64,7 +64,7 @@
         // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "techniques", "analyses", "sched", "plan" } },
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "small_signal", "techniques", "analyses", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
@@ -134,6 +134,10 @@
         .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
         .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
+        // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
+        .{ .name = "device_noise", .path = "tests/device_noise.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
+        // Derivatives by the devices' parameters against the circuit solved with each moved, and the parameters that have none, refused.
+        .{ .name = "device_sensitivity", .path = "tests/device_sensitivity.zig", .imports = .{ "core", "exec", "probe", "device", "small_signal", "sched", "plan", "analyses", "run" } },
         // What an operating point and a sweep are off by, against ngspice's own distance from the solved answer.
         .{ .name = "ngspice_static", .path = "tests/ngspice_static.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
         // Which iterations limiting refuses: a branch voltage a limiter moved, on rails no source holds too.
@@ -148,6 +152,8 @@
         .{ .name = "small_signal_suite", .path = "tests/small_signal.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
         // The periodic steady state: shooting and harmonic balance against the collection, against each other and the transient.
         .{ .name = "steady", .path = "tests/steady.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        // How far both periodic solvers are from the truth at the default tolerances.
+        .{ .name = "periodic_truth", .path = "tests/periodic_truth.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "analyses", "run" } },
         // The digital primitives in the transient: a ripple counter against an event-driven model, a gate.
         .{ .name = "digital", .path = "tests/digital.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "run", "analyses", "circuits" } },
         // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.

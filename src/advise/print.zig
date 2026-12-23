@@ -54,6 +54,12 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
         try printRefusal(why, writer);
         return writer.writeByte('\n');
     }
+    if (answer.omitted_noise.len > 0) {
+        // First, for it changes what the answer is worth and not how long it takes.
+        try writer.writeAll("NOISE WILL BE TOO LOW: not counted are\n");
+        for (answer.omitted_noise) |one| try writer.print("  {s} of {s}\n    ({d} devices, batch {d})\n", .{ one.source, one.model, one.devices, one.batch });
+        try writer.writeByte('\n');
+    }
     const best = answer.pick() orelse &answer.options[0];
     const seconds = best.seconds;
     var missing = best.unpriced();
@@ -106,6 +112,9 @@ pub fn printJson(answer: *const Answer, known: Known, writer: *std.Io.Writer) st
     try json.write(answer.uncovered);
     try json.objectField("no_card_because");
     try json.write(if (answer.card_refused) |why| @as(?[]const u8, @tagName(why)) else null);
+    // Where this list is not empty the noise of the run is too low.
+    try json.objectField("omitted_noise");
+    try json.write(answer.omitted_noise);
     // The first option is the pick where it runs.
     try json.objectField("options");
     try json.beginArray();
@@ -179,6 +188,7 @@ fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) std.
         .pin => |pin| try writer.print("{t} cannot be pinned that way ({t})", .{ pin.field, pin.cause }),
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
         .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
+        .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }

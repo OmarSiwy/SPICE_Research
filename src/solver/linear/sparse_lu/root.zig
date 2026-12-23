@@ -22,7 +22,7 @@
 //!
 //! Contents:
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
-//! - `pub const Symbolic`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
+//! - `pub const Symbolic`, `Pivots`, `Ordering`, `Counts`, `wide_front`, `Error`: the symbolic step (`symbolic.zig`).
 //! - `pub const Pivoting`: the pivot thresholds (`pivot.zig`).
 //! - `pub const nested_dissection`: registered item 1, one of the symbolic step's orderings.
 //! - `pub const transversal`: the zero-free diagonal, which P4's waves match equations by (`transversal.zig`).
@@ -99,6 +99,8 @@ pub const lever: core.LeverClass = .exact;
 
 /// The frozen structure every lane replays.
 pub const Symbolic = symbolic_step.Symbolic;
+/// A pattern's frozen pivot sequence, before any structure is built on it.
+pub const Pivots = symbolic_step.Pivots;
 /// How the columns are ordered.
 pub const Ordering = symbolic_step.Ordering;
 /// What one refactor stores and costs.

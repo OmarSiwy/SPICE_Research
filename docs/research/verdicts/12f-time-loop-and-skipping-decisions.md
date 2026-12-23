@@ -28,6 +28,8 @@
 
 ### D-R8 Checkpointed trajectory store: OPEN
 
+**2026-12-22, campaign, both paths.** A feature's memory, plan step 5 with A6. The core must offer: a restart of the time loop from a stored point with the same steps, so that the matrices between two checkpoints can be made again.
+
 - **What it is.** Keep checkpoints and recompute between them when the steps do not fit memory.
 - **Reasoning.** The trajectory store keeps every step's matrices and refuses to drop one when full. Checkpoints (keep some steps, rebuild the rest by running forward again) were round 1's answer and were left out. The store has never been filled by a transient at all.
 - **What it assumed.** Small tests. A 10,000-transistor run of 1,000 steps holds several GB (estimate here: 200,000 slots, two planes, 8 bytes), so the refusal will be the normal case once A6 runs.
@@ -203,7 +205,9 @@
 - **What would improve or reopen it.** The decks are cases of `research/vs-ngspice` now (`mesh_16`, `mesh_16_stiff`, `mesh_100`, `mesh_600`). Use them for N2, tiles and dissection.
 - **Evidence.** Failed after 405 iterations from 4 by 4 cells up; the refusals were all of the bulk, 1e-20 to 6e-19 V from the iterate. Best number: no time yet. [request 38](../../REQUESTS.md). Code: missing.
 
-### R2-B5m Current balance as the wake rule for multirate: OPEN
+### R2-B5m Current balance as the wake rule for multirate: DISCARDED (ce-budget is the same rule for one device)
+
+**2026-12-22, campaign, both paths.** The wake rule of r3-S1, bounded with it. ce-budget holds each model by its balance at its own terminals and wakes it when that breaks: the same rule at the grain of a device, 2.2 to 6.7x fewer evaluations on circuits of 10,000 transistors, no worse on twelve unseen ones. A sleeping part would save its factor and solve too, and those a held factor has already made small.
 
 - **What it is.** Wake a quiet part when its interpolant no longer balances its boundary.
 - **Reasoning.** Multirate failed because a sleeping part did not notice its neighbour. The proposal: hold the sleeping part by its interpolant and check at every fast step whether its boundary currents still balance; if not, wake it. It uses the current tolerance and no hop counts. The defect kernel is built for B5; nobody connected the two.

@@ -226,7 +226,8 @@ fn ratesOf(host: *const plan.machine.Host, circuit: *const Circuit) [probe.regio
     var rates: [probe.region_count]?f64 = @splat(null);
     for (std.enums.values(probe.Region), &rates) |region, *rate| rate.* = switch (region) {
         // One multiply-add pair of a refactor on one thread: the factor's own item.
-        .factor => if (host.factor.nanoseconds_per_pair) |price| price.value else null,
+        // Where its entries have a price of their own a factor has no rate a pair.
+        .factor => if (host.factor.nanoseconds_per_entry != null) null else if (host.factor.nanoseconds_per_pair) |price| price.value else null,
         // One instance evaluated in one lane.
         .evaluate => evaluateRate(host, circuit),
         // The file prices a solve through nnz(L+U), a feature of the circuit,

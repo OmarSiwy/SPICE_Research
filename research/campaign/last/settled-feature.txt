@@ -1,0 +1,116 @@
+# Class c: features. Nobody builds them now; each says what the core must offer.
+== cA05-tradj
+status: feature
+cpu: no cost: another analysis; its sweep is linear, one transposed solve a step
+card: no cost: the backward sweep is linear, so all steps of a window can be solved at once there as the forward loop does
+note: A feature, plan step 5 after A6. The core must offer: a transient's stored steps (matrices or their factors, events, step weights) and dev-dfdp's `df/dp` and `dq/dp`.
+== r3-L3
+status: feature
+cpu: no cost: one rank-one factor at each event of a backward sweep
+card: no cost: the same factor, computed once an event
+note: A feature, plan step 5: part of A6 on circuits with events. The core must offer in each event's record: its time, the guard's gradient, and the slopes `dx/dt` before and after it.
+== R1-A6k
+status: feature
+cpu: no cost to a transient; inside A6 K outputs are K lanes on the same step factors
+card: no cost to a transient; the same lanes
+note: A feature, plan step 5 with A6. The core must offer nothing beyond A6's stored steps and the transposed solve for many right-hand sides, which RQ-36 also asks for.
+== D-R8
+status: feature
+cpu: no cost until A6 runs; then memory, about 3 GB for 1,000 steps of 10,000 transistors (estimate)
+card: no cost until A6 runs; the store does not fit a card's memory beside a batch, so checkpoints decide whether A6 can run there
+note: A feature's memory, plan step 5 with A6. The core must offer: a restart of the time loop from a stored point with the same steps, so that the matrices between two checkpoints can be made again.
+== cA13-dc
+status: feature
+cpu: no cost: two solves on a factor that stands
+card: no cost: nothing to put there
+note: A feature, plan step 5 ("Noise and sensitivity"). The core must offer dev-dfdp: `df/dp` from the production models; the adjoint solve stands.
+== li-pseudo
+status: feature
+cpu: no cost: one periodic noise run in place of 1,000 samples (published: 100 to 1,000x)
+card: no cost by itself; a card's part is the periodic solve (cA08-ms)
+note: A feature, plan step 5 after dev-dfdp. The core must offer: a parameter's offset as a noise source, which is `df/dp` times its spread, at an offset frequency near zero in periodic noise.
+== RQ-36
+status: feature
+cpu: no cost to a transient; within `sens` and `noise` 7 to 15x on the solves at 64 right-hand sides (measured, kernel)
+card: no cost to a transient; not wanted there: 64 solves on one factor are microseconds
+note: A choice inside other analyses, plan step 5 ("Noise and sensitivity"), exact. The core must offer: `analysis/sens.zig` and `noise` filling the right-hand-side count of the solve request. The kernel for it stands.
+== lin-contour
+status: feature
+cpu: no cost to a transient; 16 independent complex factors of one pattern for pole-zero
+card: no cost to a transient; 16 factors are not a card's batch
+note: A form of pole-zero, plan step 5 after lin-pz-sparse. The core must offer: the fused AC factor at complex frequencies chosen by the analysis, and a small dense eigenproblem, both of which stand.
+== ES-UIC
+status: feature
+cpu: no cost: on the host the rows exist and were exercised (5 iterations, the chosen state every time)
+card: no cost: rows of the start's Newton, made on the host before a card is used in the loop as designed
+note: A feature, plan step 5 (GPU path). For one circuit the start is made on the host, so nothing is missing. A lane batch that starts on a card needs hold rows in its Newton: one conductance and one current a held node.
+== ES15-Stream
+status: feature
+cpu: memory only: the waveform is 1 to 5% of a run (measured); 6.5 GB to 168 MB for a batch of 1,000 (measured in ESpice)
+card: memory only: a waveform's way home is 1.4% of the loop (priced)
+note: A feature of batches, plan step 5 (B4 and lane batches). The core must offer: a list of saved unknowns or measures in the query, and an accepted point handed to a measure in place of the record. Saved unknowns first.
+== ES-XSTATE
+status: feature
+cpu: no cost: missing features of an ensemble, one to three decks each
+card: no cost: the same
+note: A feature, plan step 5 (GPU path, lane batches). The core must offer: history planes for orders 3 to 6 and coupled inductors in the lanes' companion rows.
+== cA06
+status: feature
+cpu: no cost: one more AC solve a frequency on a factor that stands
+card: no cost: nothing to put there
+note: A feature, not in the plan until today, now in step 5's list; about a day. The core must offer: two injections at a named branch of an AC run (a voltage in series, a current to ground) on one factor, and the closed form that joins them.
+== cA08-ppv
+status: feature
+cpu: no cost: one backward sweep round the cycle
+card: no cost: the sweep is linear, all steps at once as cA08-ms does
+note: A feature, now in step 5's list. The core must offer: the periodic flow's stored steps with transposed solves, which `periodic.Flow` has, and each device's noise density at every step of the cycle.
+== r3-P5
+status: feature
+cpu: no cost: one dot product a known root on the ordinary factor
+card: no cost: circuits of about 100 unknowns
+note: A feature, now in step 5's list: all operating points of a small loop. The core must offer: an operating point that starts from a list of known roots and scales Newton's step by the deflation factor; the step-scale hook in `newton.zig` is the place.
+== D-P9p
+status: feature
+cpu: no cost: refused loudly today
+card: no cost: the same
+note: A feature, now in step 5's list. The core must offer: digital bits as part of a period's state, a ratio given by the user, and a check that the bits return after that many periods.
+== r4-D7
+status: feature
+cpu: no cost to an analog transient: on the PLL 6,234 wake-ups become 1,041 (counted), each a digital call
+card: no cost: digital blocks run on the host
+note: A feature of the digital boundary, now in step 5's list with r3-S2. The contract must offer: a block's answer "wake me at the N-th edge" beside "wake me at time t".
+== SH-diode
+status: feature
+cpu: no cost: a second compiled variant, so that the plain diode pays nothing
+card: no cost: the same
+note: A feature, now in step 5's list, when a thermal circuit is asked for. The core must offer: a device unknown that is not a voltage (a temperature rise) with its own tolerance, and a model variant with one more port. Self-heating of any other model needs the same two.
+== ES-EMIR
+status: feature
+cpu: no cost: a sum over devices at accepted steps
+card: no cost: one more launch an accepted step, 1.6% of the loop on an H100 (priced)
+note: A feature, now in step 5's list. The core must offer: per-device terminal currents at accepted points to a listener, which mem-wave's record gives for saved unknowns only.
+== ES-DLINE
+status: feature
+cpu: no cost today: no model with an ideal delay; a lossy line is 59 ns a line and step without any history (es-ltra, timed)
+card: no cost today: an ideal delay copies one value a step
+note: A feature, now in step 5's list. The contract must offer: a per-instance ring of past values with its length set at start, read by interpolation. 20 of 86 models are refused for lack of it. As a speed idea it is dead: es-ltra needs no history.
+== ES-HK
+status: upkeep
+cpu: no cost: a key in the machine file
+card: no cost: the same
+note: Upkeep. It keeps a price measured with an old host factor from being used after the kernel changed. No plan sends a factor to a card, so these rows decide nothing today. An hour, when the next kernel lands that a stored row prices.
+== ES-FAKE
+status: upkeep
+cpu: no cost: a test tool
+card: no cost: a test tool
+note: Upkeep: a way to test R3-H3's code with one card. Stands or falls with R3-H3.
+== R3-Z18
+status: upkeep
+cpu: no cost: the compiler's version
+card: no cost: the same
+note: Upkeep, not testable until Zig 0.18 is released. All of Gompute sits in `src/exec`, so the move is one directory. Then: the codegen probe and the full tests on both.
+== REF-P6
+status: owner's decision
+cpu: no cost: not a technical question
+card: no cost: not a technical question
+note: Not an idea that a run can judge. Marked as the owner's and counted as such.

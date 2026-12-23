@@ -20,6 +20,8 @@
 //! - `pub const Plane = enum(u8)`, `pub const Output = extern struct`: one staged output.
 //! - `pub const QStamp = extern struct`: a charge site entering a row.
 //! - `pub const Generator = extern struct`: a noise source's rows.
+//! - `pub const NoiseKind = enum(u8)`: how its density goes with frequency.
+//! - `pub const Omitted = extern struct`: a noise source no entry gives.
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
@@ -34,7 +36,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 2;
+pub const version: u32 = 5;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -48,6 +50,8 @@ pub const Status = enum(u8) {
     shape,
     /// A parameter outside its declared range.
     out_of_range,
+    /// A parameter that is no real number, asked for as one.
+    not_real,
 };
 
 /// The plane one output belongs to: `f` the current leaving a row, `g`
@@ -64,7 +68,16 @@ pub const QStamp = extern struct { site: u8, row: u8, minus: bool };
 
 /// A noise source injected into `row` and drawn from `return_row`
 /// (`no_row` for none), named `name`.
-pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8 };
+pub const Generator = extern struct { name: [*:0]const u8, row: u8, return_row: u8, kind: NoiseKind = .white };
+
+/// How a generator's density goes with frequency: not at all, or as one over
+/// the frequency to its exponent.
+pub const NoiseKind = enum(u8) { white, flicker };
+
+/// A noise source the model has and this ABI cannot carry, because its
+/// density is a table over frequency. Named so that a run can say what it
+/// leaves out; no entry gives its density.
+pub const Omitted = extern struct { name: [*:0]const u8 };
 
 /// The return row of a generator drawn from no row.
 pub const no_row: u8 = std.math.maxInt(u8);
@@ -89,6 +102,8 @@ pub const Layout = extern struct {
     /// Instance fields: one column each, defaults in `field_defaults`.
     field_count: u8,
     generator_count: u8,
+    /// The model's noise sources `noise` does not give (`omitted`).
+    omitted_count: u8 = 0,
     /// Whether `limit` moves a point; when false the core never calls it.
     limits: bool,
     /// The unknown whose current, charge and partials no output holds:
@@ -115,6 +130,7 @@ pub const Layout = extern struct {
     outputs: [*]const Output,
     q_stamps: [*]const QStamp,
     generators: [*]const Generator,
+    omitted: [*]const Omitted = &.{},
     field_defaults: [*]const f64,
     /// The instance fields' names, for a caller that labels them.
     field_names: [*]const [*:0]const u8,
@@ -153,7 +169,16 @@ pub const Cards = struct {
     /// Sets the parameter named `name` (any case) of a card.
     set: *const fn (card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Derives, checks and sets up a card whose parameters are all set.
+    /// Finishing a finished card again leaves every word as it is.
     finish: *const fn (card: [*]f64) callconv(.c) Status,
+    /// Reads the parameter named `name` (any case) of a finished card, as set
+    /// or as derived: `not_real` for an integer one.
+    value: *const fn (card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) Status,
+    /// Whether two finished cards of the model hold the same values, whichever
+    /// of them were set and whichever derived.
+    same: *const fn (a: [*]const f64, b: [*]const f64) callconv(.c) bool,
+    /// Gives a card the simulator's `gmin`, in siemens; `finish` then derives from it.
+    set_gmin: *const fn (card: [*]f64, siemens: f64) callconv(.c) void,
     /// Sets the instance field named `name` (any case) of `field_count` values.
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none.
@@ -178,7 +203,8 @@ pub const Admission = struct {
 /// `g` ones, which is all a caller may read of it; `limit` the point, one
 /// column per unknown; `seed` the cold-start point, one column per
 /// unknown, of which those in `seeds` are set; `accept` the state after
-/// the point; `noise` one density per generator.
+/// the point; `noise` one density per generator (a flicker one's at 1 Hz),
+/// then one exponent per generator, zero for a white one.
 pub const Evaluations = struct {
     layout: *const Layout,
     /// Per row, the unknowns its current depends on at DC with a prepared card.

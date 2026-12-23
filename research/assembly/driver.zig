@@ -6,7 +6,11 @@
 //! columns, `workers=` workers (1), `lanes=` lanes (1), the forms in turn each round, on
 //! random staged values with every source at its value (no device is evaluated).
 //!
-//! Usage: `assembly-driver <description>... [rounds=<n>] [lanes=<n>] [workers=<n>]`
+//! With `passes=<n>` instead, one lane: the time of each pass over the step's
+//! charges, which bound a transient's next step, `n` rounds, the past random
+//! but near the charges, as where hardly a node moves.
+//!
+//! Usage: `assembly-driver <description>... [rounds=<n> | passes=<n>] [lanes=<n>] [workers=<n>]`
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -18,6 +22,7 @@ const core = @import("core");
 const description = @import("description");
 const exec = @import("exec");
 const probe = @import("probe");
+const solver = @import("solver");
 const assembly = @import("assembly");
 const technique = @import("techniques").Module(.charge_flux_mna);
 const Circuit = core.circuit.Circuit;
@@ -34,12 +39,14 @@ pub fn main(init: std.process.Init) !void {
     var rounds: u32 = 0;
     var lanes: u32 = 1;
     var workers: u32 = 1;
+    var passes: u32 = 0;
     for (arguments[1..]) |argument| {
         if (std.mem.cutPrefix(u8, argument, "rounds=")) |text| rounds = try std.fmt.parseInt(u32, text, 10);
         if (std.mem.cutPrefix(u8, argument, "lanes=")) |text| lanes = try std.fmt.parseInt(u32, text, 10);
+        if (std.mem.cutPrefix(u8, argument, "passes=")) |text| passes = try std.fmt.parseInt(u32, text, 10);
         if (std.mem.cutPrefix(u8, argument, "workers=")) |text| workers = try std.fmt.parseInt(u32, text, 10);
     }
-    if (rounds > rounds_max or lanes == 0 or workers == 0) return error.InvalidArgument;
+    if (@max(rounds, passes) > rounds_max or lanes == 0 or workers == 0) return error.InvalidArgument;
     for (arguments[1..]) |argument| {
         if (std.mem.findScalar(u8, argument, '=') != null) continue;
         const text = try std.Io.Dir.cwd().readFileAlloc(init.io, argument, arena, .unlimited);
@@ -49,7 +56,9 @@ pub fn main(init: std.process.Init) !void {
         defer layout.deinit(init.gpa);
         var system = try technique.unknowns(init.gpa, &circuit, layout);
         defer system.deinit();
-        if (rounds == 0) {
+        if (passes > 0) {
+            try timePasses(init, std.fs.path.stem(argument), &circuit, layout, &system, workers, passes);
+        } else if (rounds == 0) {
             try count(arena, std.fs.path.stem(argument), &circuit, &system);
         } else try time(init, std.fs.path.stem(argument), &circuit, layout, &system, lanes, workers, rounds);
     }
@@ -117,6 +126,63 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
         const sorted = row[0..rounds];
         std.sort.pdq(f64, sorted, {}, std.sort.asc(f64));
         std.debug.print("{s} lanes {d} workers {d} {t}: {d:.0} ns an assembly ({d:.0} to {d:.0})\n", .{ name, lanes, workers, form, sorted[rounds / 2], sorted[0], sorted[rounds - 1] });
+    }
+}
+
+/// Times the passes that a step's bound takes on the devices' charges.
+fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit, layout: assembly.Layout, system: *const technique.System, workers: u32, rounds: u32) !void {
+    const gpa = init.gpa;
+    var random: std.Random.DefaultPrng = .init(0x5eb);
+    var pool: exec.Pool = try .init(gpa, init.io, workers);
+    defer pool.deinit(gpa);
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    for (stage.cells) |*cell| cell.* = 1e-15 * (random.random().float(f64) - 0.5);
+    var planes: technique.Planes = try .init(gpa, system, 1);
+    defer planes.deinit(gpa);
+    @memset(planes.memory, 0);
+    var charges: assembly.StepCharges = try .init(gpa, circuit, layout, 1);
+    defer charges.deinit(gpa);
+    const n = system.unknown_count;
+    const memory = try gpa.alloc(f64, 2 * @as(usize, n) + 1);
+    defer gpa.free(memory);
+    const x = memory[0 .. n + 1];
+    for (x[0..n]) |*value| value.* = random.random().float(f64);
+    x[n] = 0;
+    const width = exec.width_suggested;
+    charges.start(circuit, stage, x, &pool, width);
+    const past = &charges.past;
+    for ([_][]f64{ past.at[2], past.at[3] }) |plane| for (plane) |*value| {
+        value.* *= 1 + 1e-9 * random.random().float(f64);
+    };
+    const step = [1]f64{1e-12};
+    const weights = [1]f64{2e12};
+    const read: [4][]const f64 = .{ &.{-2e12}, &.{0}, &.{-1}, &.{0} };
+    var bound: [1]f64 = undefined;
+    const Pass = enum { seed_limits, row_charges, read, history, rate, bounds };
+    var figures: [6][rounds_max]f64 = undefined;
+    for (0..rounds) |round| for (std.enums.values(Pass), &figures) |pass, *row| {
+        var repeats: u32 = 0;
+        const started: std.Io.Timestamp = .now(init.io, .awake);
+        const spent = while (true) {
+            switch (pass) {
+                .seed_limits => assembly.seedLimits(circuit, layout, &stage, x, &pool),
+                .row_charges => technique.charges(system, &planes, x[0..n], memory[n + 1 ..], &pool, width),
+                .read => charges.read(circuit, stage, x, past.at[0], &pool, width),
+                .history => solver.integrate.companion.history(&pool, width, read, past.reads(), charges.history),
+                .rate => past.rate(&weights, charges.history, &pool, width),
+                .bounds => solver.integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = .{ past.at[0], past.at[1], past.at[2], past.at[3] }, .rates = .{ past.rates[0], past.rates[1] }, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),
+            }
+            std.mem.doNotOptimizeAway(&bound);
+            repeats += 1;
+            const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
+            if (ns >= stretch_ns) break ns;
+        };
+        row[round] = @as(f64, @floatFromInt(spent)) / @as(f64, @floatFromInt(repeats));
+    };
+    for (std.enums.values(Pass), &figures) |pass, *row| {
+        std.sort.pdq(f64, row[0..rounds], {}, std.sort.asc(f64));
+        std.debug.print("{s} workers {d} {t}: {d:.0} ns ({d:.0} to {d:.0}), {d} charges\n", .{ name, workers, pass, row[rounds / 2], row[0], row[rounds - 1], past.at[0].len });
     }
 }
 

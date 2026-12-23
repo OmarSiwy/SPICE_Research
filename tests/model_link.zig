@@ -104,6 +104,22 @@ fn entryOf(entries: Entries, entry: []const u8) *const fn (*const abi.Chunk) cal
     unreachable;
 }
 
+test "a finished card finished again is the same card, and reads back what it was given" {
+    // Oracle: the ABI's own word (`abi.Cards.finish`, `same`), which a moved parameter
+    // rests on: whatever changes is the parameter's doing.
+    const gpa = testing.allocator;
+    const card = try defaultCard(gpa, library);
+    defer gpa.free(card);
+    const again = try gpa.dupe(f64, card);
+    defer gpa.free(again);
+    try testing.expectEqual(abi.Status.ok, library.cards.finish(again.ptr));
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(card), std.mem.sliceAsBytes(again));
+    try testing.expect(library.cards.same(card.ptr, again.ptr));
+    var width: f64 = undefined;
+    const status = library.cards.value(card.ptr, "W", 1, &width);
+    if (status == .ok) try testing.expectEqual(1e-6, width) else try testing.expect(status == .unknown_parameter or status == .not_real);
+}
+
 test "the library and the copy compiled here declare the same layout" {
     // Oracle: the copy compiled in this test from the same sources; any
     // count, order or default that differs would size the core's tables
@@ -164,7 +180,7 @@ test "every chunk entry of the library gives the bits of the copy compiled here"
     try expectSameBits(gpa, "linearize_static", card, values, record.linearize_count, prng.random());
     try expectSameBits(gpa, "seed", card, record.field_count, n, prng.random());
     try expectSameBits(gpa, "residual", card, values, record.residual_count, prng.random());
-    try expectSameBits(gpa, "noise", card, values, record.generator_count, prng.random());
+    try expectSameBits(gpa, "noise", card, values, 2 * @as(usize, record.generator_count), prng.random());
     try expectSameBits(gpa, "accept", card, values, record.state_count, prng.random());
     if (record.limits) try expectSameBits(gpa, "limit", card, 2 * n + record.field_count, n, prng.random());
 }

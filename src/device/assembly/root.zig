@@ -206,17 +206,22 @@ pub fn linearize(
     // Limiting batches stamp the iteration plane: its pass spends the start.
     const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
     const alone = std.mem.allEqual(bool, stage.junction_lanes, true);
+    // Batches that replay go together, as one region.
+    if (stage.kept != null and plane == .iteration) {
+        assert(!starting);
+        const scope = probe.begin(site.io);
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
+    }
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane) continue;
+        if (stage.kept) |kept| if (kept.replays(index)) continue;
         const scope = probe.begin(site.io);
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
         const cold = starting and record.limits;
         const own = layout.widthOf(index, width);
         const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
-        const replays = if (stage.kept) |kept| kept.replays(index) else false;
-        if (replays) assert(!cold);
-        const items: u64 = if (replays) replay.linearize(&stage.kept.?, index, batch, offsets, stage, pool, own) else if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
+        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
             // Beside lanes under way, their points first: then every lane at its own.
             if (!cold or !alone) run.linearize(batch, offsets, stage, all, if (cold) .nothing else .moved, pool, own);
             if (cold) {

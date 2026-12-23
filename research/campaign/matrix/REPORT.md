@@ -260,6 +260,8 @@ So solving all steps at once halves the linear part here, unlike on the layouts,
 
 The last row is nought by construction: a device keeps its conductances and charges apart, and no test forces an evaluation. **Floor**, a transistor once a step while its own gate or drain swings: 140,370; 116,533; 83,958 (0.19, 0.20, 0.24 of today's), 14, 12 and 8 ms at 100 ns each, 35, 29 and 21 at the 250 ns our own Xeon takes. With swings counted from a twentieth or a fifth of the supply: 0.24 and 0.15 on `digital_pll`. So evaluations do not forbid 50x on one core there (65 ms): what is left for everything else is about 50 ms, and everything else takes about 300 now.
 
+**Corrected on 23 Dec: these floors, and the shares of own switching, were too high.** A swing had been counted from the turning point before an edge, so that a small undershoot made the whole quiet stretch a swing. With the usual rise time (10 to 90%, voltages read between the rails) the floors are 89,974, 67,076 and 38,083 evaluations: 0.12, 0.12 and 0.11 of today's, 9, 7 and 4 ms at 100 ns; own switching, first and later iterations, is 17, 20 and 17% in place of 26, 30 and 33, and coupling 45, 52 and 55%. What is said below stands: the floor is no obstacle, all else is.
+
 **What sends them out is the budget, in places that need none.** 81% of the wakings on `digital_pll` break nothing but the replay budget, and three quarters move under 1 mV. Where it breaks (share of all wakings):
 
 | The row that broke it is at | `digital_pll` | `caravel_clocking` | `logic_10k` |
@@ -347,3 +349,76 @@ Summed 0.65 of today's (line 0.85), each deck 1.17 to 1.76x by the median of its
 
 One side effect, found on the ordinary cases and repaired: waiting twelve solves before choosing had kept small circuits on the held solver too long (`opamp_loop`, 5% more iterations). It now waits only at a length where such a factor was used.
 
+
+## The two layouts as the chip uses them (23 Dec; branch `rest`)
+
+All 35 and 13 inputs of the old decks toggle all the time; those decks stay, under their names, as the hard case. `digital_pll_use` and `caravel_clocking_use` have the same wires, cells and transistor cards and drive each port as the chip does. Sources: efabless/caravel at the commit the layouts come from (RTL, constraints, the pll's own test program) and its `digital_locked_loop.txt`; `in_use.py --table` prints this list.
+
+| `digital_pll_use`, 10 ns | Value | Known or guessed |
+|---|---|---|
+| `resetb`, `enable` | high; reset once, before the deck begins | known, RTL |
+| `dco` | low: the loop closed | known to be a mode in use (the test program's); after power-up it is 1, with the ring off |
+| `div` | 9 | known: the documentation's example, 10 MHz to 90 MHz |
+| `ext_trim` | all ones but bit 12 | known: the register's default; the ring ignores it while `dco` is low |
+| `osc` | 10 MHz, one rising edge in the middle | frequency known (the board's). That an edge falls into the 10 ns: guess, one window in five has one |
+| start | the ring free, trim at its fastest, as just after a reset | guess: a locked loop would have trim bits set and a slower ring |
+
+| `caravel_clocking_use`, 13.3 ns | Value | Known or guessed |
+|---|---|---|
+| `porb`, `resetb`, `ext_reset` | high, high, low; reset once, before | known, RTL |
+| `ext_clk_sel` | low: the pll's clock in use | a known mode; after power-up it is high |
+| `pll_clk`, `pll_clk90` | 150 MHz, a quarter apart, edges of 150 ps | known, constraint file; which of the two leads: guess |
+| `sel`, `sel2` | 2: divide by two | known, the registers' defaults |
+| `ext_clk` | 10 MHz, one rising edge in the middle | as `osc` |
+
+Guessed for both: the length, and steps of at most 10 ps as in the old decks. Not sky130's: the transistors, as before. The ring still comes out at about 165 MHz (its nets change every 3 ns), where the sources give 90 to 214.
+
+**What it changes** (`logs/rest-wakings.txt`):
+
+| | Steps | Evaluations a transistor and step | Transistors switching in a step | Floor over today's evaluations |
+|---|---|---|---|---|
+| `digital_pll`, old | 164 | 1.04 | 13% | 0.12 |
+| `digital_pll_use` | 1,013 | 0.61 | 5% | 0.09 |
+| `caravel_clocking`, old | 164 | 0.76 | 9% | 0.12 |
+| `caravel_clocking_use` | 1,397 | 0.48 | 4% | 0.08 |
+
+In use, two and a half times fewer transistors switch, but the program evaluates only 1.6 to 1.7 times fewer: coupling alone is 56 and 58% of the evaluations, ripple 13 and 7%, a later iteration under one of Newton's tests 18 and 22%. A quiet chip hardly rests in our program.
+
+**Against ngspice, one job, one machine** (`logs/rs-use.txt`; EPYC 7763, two cores, medians of three; ngspice 45.2 with KLU, its OpenMP build on two threads; A is `a-timed` of main 21c0fb6):
+
+| | ngspice, 1 thread; 2 | A, 1 core | A, 2 cores | A on 2 over ngspice on 2 |
+|---|---|---|---|---|
+| `digital_pll_use` | 37.0 s; 30.6 | 3.32 s, **11.2x** | 1.89 s, **19.6x** | 16.2x |
+| `caravel_clocking_use` | 45.6 s; 36.5 | 4.55 s, **10.0x** | 2.64 s, **17.3x** | 13.8x |
+| `digital_pll`, old | 5.81 s; 4.86 | 0.69 s, 8.4x | 0.40 s, 14.7x | 12.3x |
+| `caravel_clocking`, old | 5.31 s; 4.24 | 0.62 s, 8.5x | 0.36 s, 14.8x | 11.8x |
+
+(The x of the two columns of A are over ngspice on one thread.) Same steps as ngspice, no rejection, iterations within 3%; added error at most 0.017 of the limit. The chip in use is a better case for A than the toggling one, by a fifth to a third.
+
+### Several kept models a transistor: no
+
+Asked: does a quiet transistor wake again and again between the same few points, so that two to four kept models would answer without a new evaluation? Counted by doing it (`models=` in `a-wires`): a transistor that wakes first tries its older models by the unchanged budget, each with its own weights. Share of the wakings answered:
+
+| Models kept | `digital_pll_use` | `caravel_clocking_use` | `logic_10k` | `digital_pll` | `caravel_clocking` |
+|---|---|---|---|---|---|
+| 2 | 1.4% | 3.1% | 6.3% | 3.6% | 3.1% |
+| 4 | 2.4% | 5.8% | 8.0% | 4.9% | 5.2% |
+| 8 | 3.2% | 7.7% | 8.6% | 5.8% | 6.5% |
+
+A third was asked for a line; none is written. The reason (`drift.py`): **they do not ripple, they drift.** Of the wakings by coupling and ripple on the use decks, 46 and 48% are of voltages that creep one way, some 3 mV in 40 steps, and 11 and 13% come back to where they were. After an edge a net's tail lasts for nanoseconds, and near 0 V the budget is a few uV wide. What would answer a drift is a better model along it (the change of the partials between the last two points, a second order at no evaluation), with a bound on what is then left; not tried.
+
+### The test by blocks: not built, its bound is under the line
+
+The line was a loop of 0.9 at most on `logic_10k` and `digital_pll_use`, same bits. In A's own program, alone on our machine (`logs/rest-pieces.txt`):
+
+| Share of the loop | Test | Step bound | Publishing | Transistors in blocks with none awake |
+|---|---|---|---|---|
+| `logic_10k` | 4.9% | 5.9% | 3.3% | 83% |
+| `digital_pll_use` | 3.5% | 4.3% | 2.7% | 61% |
+| `caravel_clocking_use` | 3.4% | 4.5% | 2.9% | 68% |
+
+(Blocks joined by channels; in an iteration.) A test that costs nothing wherever a whole block rests saves at most 4.1, 2.1 and 2.3% of the loop. The step bound and the publishing cannot be skipped with the same bits: a resting transistor's charges still move with its voltages, and the next step reads its currents. Even all three free on resting blocks would leave 0.88 on `logic_10k` and 0.94 on `digital_pll_use`. The combined batch's own test of eight at once has taken what was here.
+
+### One structure for both factors: the parts cost the whole matrix's factor nothing
+
+For `mx-whole` on several threads: may the parts and tops that `combined` cuts from the thinned device-free L serve a thinned L U of the matrix itself? `crossing.cpp`, on two matrices each of `@30` and `@100` of both layouts, the parts cut once at the plain deck's first length as in a run, 2, 8 and 16 parts: at most 2 of 35,000 entries join two parts, under 1e-5 of the diagonal, and GMRES takes the same 3 to 8 directions with them left out (device-free: 16 to 43). Cut instead at each matrix's own length up to 628 entries cross, some larger than the diagonal, and it still costs at most one direction. So the cut may be kept for the run.

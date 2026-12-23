@@ -93,7 +93,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-GR CUDA graphs for the launch chain: OPEN: re-judge (closed beside a slow factor)
 
-**2026-12-22, campaign, both paths.** The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
+**2026-12-22, campaign, both paths.** Waits for run C of PRIORITY.md. The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **Settled 2026-12-22 (check): `closed: measured`.** Launch graphs: ESpice removed them, since enqueueing took under 0.5% of a 6 to 17 ms call. Reopens when a launch chain has kernels of 100 us to 2 ms, which small batches on a card would.
 
@@ -157,9 +157,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **2026-12-22, campaign.** Priced with the counts of real runs and the H100 rows. Packing costs two more queued launches (4.2 us) and a pass over the devices. One step of 10,000 devices: all 21.1, 12.2 and 9.6 ms a run, packed 23.0, 13.5 and 10.5: **a loss**, since the kernel is flat to some 16,000. A window of 8: 5.4, 3.7 and 2.5 against 3.5, 3.5 and 2.2. It pays from 23,000 devices a launch when 0.3% are awake, 29,000 at half, 52,000 at 71%. Its kill line, a live share over 70% on average, is met by `sram_10k` with r5t-R1 (69.5 to 71%) and by nothing else. [report](../../../research/campaign/evaluations/REPORT.md), `card.py`.
 
-### R4-RES Residual pass over instances x lanes: OPEN
+### R4-RES Residual pass over instances x lanes: DISCARDED (with r2-B4)
 
-**2026-12-22, campaign, both paths.** OPEN with r2-B4, which carried it and failed its line as a default (level ratios 0.49 to 1.35 against 0.25, counted). By itself it is a price: a pass for values alone is 61 of 78 ns on a CPU; on a card the evaluation is 16 to 18% of the loop, so values alone save at most 3 to 4% of it.
+**2026-12-22, campaign, both paths.** Closed with r2-B4, which failed its line as a default (level ratios 0.49 to 1.35 against 0.25, counted). By itself it is a price: 61 of 78 ns on a CPU, at most 3 to 4% of the loop on a card (priced). Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** In ensembles, the kernel that fills a card is the values-only pass over instances x lanes, not the solve.
 
@@ -205,7 +205,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### R3-T1 One by-value argument block per kernel: OPEN
 
-**2026-12-22, campaign, both paths.** Answered by run A as a by-product: loop.cu passes one struct of about 90 addresses and counts by value to every kernel. It compiles for a card and has not been launched. No cost on a CPU, where nothing is launched.
+**2026-12-22, campaign, both paths.** Answered by run 1 of PRIORITY.md whatever its times say: if loop.cu starts, a by-value block of this size works. No cost either way.
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (solve: hook). Same idea, same evidence; the status above is the one the code and the sources support.
 
@@ -219,7 +219,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### R4-CTR Hardware counters and kernel traces on a card: OPEN
 
-**2026-12-22, campaign, both paths.** NOT TESTABLE HERE, run F: a container may not read a card's counters. It would settle what this batch prices with least trust, the scattered reads.
+**2026-12-22, campaign, both paths.** On the CPU: no cost: a processor's counters are read already. On a card: open, run F: a container may not read a card's counters; it would settle the scattered reads that are priced with least trust. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
 **What it is.** Read hardware counters (`ncu`, CUPTI) for bytes, cache hits and pipe use a kernel.
 
@@ -231,7 +231,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-HBS Harmonic-balance samples on the card: OPEN
 
-**2026-12-22, campaign, both paths.** OPEN, run B's kernel answers most of it: samples times devices is one launch of independent transistors, 0.44 ns each on an H100 and 0.75 on an A100 (measured) against about 5 on 16 cores. What it can save is the evaluation's share of a balance, which nobody has measured in the core, and the dense factor (ES-G1) is the larger part in ESpice, 94%.
+**2026-12-22, campaign, both paths.** On the CPU: about 5 ns a transistor on 16 cores. On a card: open, run B's kernel answers most of it: 0.44 ns a transistor on an H100 and 0.75 on an A100 (measured); the dense factor (ES-G1) is the larger part.
 
 **What it is.** Evaluate every time sample of a harmonic-balance period as one lane.
 
@@ -293,6 +293,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-UIC Start values and hold rows on lanes: OPEN
 
+**2026-12-22, campaign, both paths.** A feature, plan step 5 (GPU path). For one circuit the start is made on the host, so nothing is missing. A lane batch that starts on a card needs hold rows in its Newton: one conductance and one current a held node.
+
 **2026-12-22, campaign.** Not testable here: it is rows of the lane Newton, which runs only on a card. The rule itself was exercised on the host (a node held by a 1e10 row in the first solve, released after it) by the latch circuits of the operating-point harness: 5 iterations, the chosen state every time. [report](../../../research/campaign/iterations/REPORT.md).
 
 **What it is.** Start values, nodesets and hold rows in the lane Newton.
@@ -305,7 +307,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-XSTATE Order 3 to 6 Gear, snapshots and coupled inductors on lanes: OPEN
 
-**2026-12-22, campaign, both paths.** Changes no cost: missing features of an ensemble on either path, one to three decks each.
+**2026-12-22, campaign, both paths.** A feature, plan step 5 (GPU path, lane batches). The core must offer: history planes for orders 3 to 6 and coupled inductors in the lanes' companion rows.
 
 **What it is.** Gear orders 3 to 6, state snapshots and the coupled-inductor charge fix on lanes.
 
@@ -317,7 +319,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-DLINE Delay-line history as a ring per instance on the card: OPEN
 
-**2026-12-22, campaign, both paths.** NOT TESTABLE HERE: no model with a delay line and no deck of thousands of them. What bounds it: a lossy line's history is now a sum of exponentials, 59 ns a line and step at any length on a CPU and without a history to store (es-ltra, timed), so a ring buffer is left only for ideal delays, which copy one value a step.
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list. The contract must offer: a per-instance ring of past values with its length set at start, read by interpolation. 20 of 86 models are refused for lack of it. As a speed idea it is dead: es-ltra needs no history.
 
 **What it is.** A ring buffer an instance on the card for delay lines and Laplace sources.
 
@@ -329,7 +331,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-EMIR Current-density reduce on the card: OPEN
 
-**2026-12-22, campaign, both paths.** Changes no cost: a check that users may ask for, one more launch an accepted step. Priced for logic_10k, 101 launches of 3.33 us, 1.6% of the loop on an H100.
+**2026-12-22, campaign, both paths.** A feature, now in step 5's list. The core must offer: per-device terminal currents at accepted points to a listener, which mem-wave's record gives for saved unknowns only.
 
 **What it is.** Current-density checks by one reduce over the device planes on the card.
 
@@ -337,9 +339,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 16: 1. Refusals, most valuable first](../sources/espice/16-gpu-parity.md#1-refusals-most-valuable-first)
 
-### ES-LCONF One confirm per factor inside the lane kernels: OPEN
+### ES-LCONF One confirm per factor inside the lane kernels: DISCARDED (ES-C3 on a processor; no loop to confirm on a card)
 
-**2026-12-22, campaign, both paths.** On a card closed, counted: a circuit without devices needs no time loop there at all, since its whole run is one round of 24 independent solves (r3-X6). The host's form is ES-C3, which this page calls measured without gain and its own row calls untested; the iterations batch has run it, so this row waits for that verdict.
+**2026-12-22, campaign, both paths.** Decided by ES-C3, which was waited for: on a processor the second solve of a step goes away with equal bits. In a lane batch the rule is the same line of the time loop. On a card there is no confirming factor to skip: a device-free run is one round of independent solves.
 
 **What it is.** Skip the confirming factor for linear circuits inside lane kernels.
 

@@ -60,7 +60,7 @@ cases.
 | `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 17) | real |
 | `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), sparse LU with frozen-pattern replay (the default; real and complex, solve and transposed solve), the lane-batched dense LU (a pin), the dense generalised eigensolver (pole-zero), Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, the companion, the past, ngspice's step control, the lane clock, watched crossings, B5's step machine, dense output, defect ledger, trajectory store); the periodic steady state's dense pieces (`steady`: the spectral transforms and differentiation, shooting's dense update); the registered items' contracts (section 17) | real (sparse and dense LU, the time loop's pieces, B5, A6 under backward Euler); other registered items known gaps |
 | `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
-| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `grouping` and `pull` (the Newton system by groups of eight, host only), `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); staged charges moved along their partials (`moved_charges.zig`); bit-equal bypass (P1 and P2) when the stage runs with it (`bypass.zig`, DECISIONS RM1 to RM4) | real |
 | `window` | `src/window/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `assembly`, `registry` | consecutive time steps iterated together, one lane a step, joined by an exact sweep that walks from worker to worker: a lane's planes and turns (`lane.zig`), the three phases of a round (`enter.zig`, `pass.zig` with `crossing.zig`, `grade.zig`), the guessed grid (`grid.zig`), the sweep's vector loops (`sweep.zig`); `tran` calls it when the plan's `window` is over 1 (DECISIONS TW1 to TW10) | real; a pin until its kill line is run |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `solver`, `assembly` | the contracts of globbed files | real |
@@ -163,6 +163,7 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | `Layout` | `device/assembly/stage.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
 | stage planes | `device/assembly/stage.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
 | bypass memory | `device/assembly/stage.zig` (`Remembered`) | per value plane the unknowns last linearized at; per batch the held inputs (a limiting model's previous point, the committed state) its cells were evaluated at, each element's instance class; scratch sized for the largest batch | `f64`, `u32`, `bool` | per lane batch, only with bypass; about the stage's held planes again |
+| `grouping.Table` | `kernel/grouping.zig` | `to`, `from`, `words`, `rows`, `runs`, `bare`, `chunks` | `u32`; `Row` (`u8`); `Run` (32 B), `Chunk` (20 B) | per topology: what an assembly pulls by (DECISIONS GA1) |
 | `PullMap` | `device/staging.zig` | `segment_starts` (a view of the `SlotMap`), `terms` | `u32`, `Term` (`packed struct(u32)`: a 31-bit cell and a sign) | per topology and destination plane |
 
 Handles are `core.Handle("kind")`: an `enum(u32)` with `none` as the top
@@ -291,6 +292,7 @@ the worker count.
 | `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
 | `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
 | `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
+| `pub fn systemOf(gpa, circuit, layout, wanted) Allocator.Error!System` | `unknowns` with only the tables the session pulls by, reduced or not (DECISIONS GA3) |
 | `pub fn reduce(system, gpa, circuit) Allocator.Error!bool` | builds the matrix without the nodes that ideal sources fix (DECISIONS AS1); false where no source qualifies |
 
 ### 6.4 Bench case (`bench/<name>.zig`)
@@ -463,6 +465,30 @@ to `Kind`), `variants.zig` (cut out of `deck.zig`), `sss.zig` and
 every changed line. `boundary.zig` and those six files are the `output`
 builder's. The root's test block names `boundary`, so their tests run in
 the `core` test root.
+
+### 7.1 Which Newton point each analysis publishes
+
+Newton stops at an iterate `x` whose update `dx` passes SPICE's test. `x` is
+off by about `dx`, `x + dx` by its square, and `dx` is there already
+(DECISIONS SC8, SC10). "Before" is `x`, the point the last iteration was
+linearised at; "after" is `x + dx`.
+
+| Publisher | Point | Where |
+|---|---|---|
+| `op`, on every rung of the ladder, and on the shared nominal factor | after | `newton.accept` with `keeps_last_step` (`operating_point/root.zig`) |
+| `dc`, every point | after | the same batch |
+| `ac`, `tf`, `pz`, `sp`, `noise`, `sens` | none of their own: linearised again at `op`'s | `small_signal/linearized.zig` |
+| `tran`, its first point | `op`'s, or the given unknowns, whichever point its steps publish | `tran.zig`, `start`; `window/root.zig`, `start` |
+| `tran`, a step at a time | before, as ngspice does; after with `published = .updated` | `tran.zig`, `update`, by `technique.moveTo` (SC7, TW10) |
+| `tran`, a window of steps | after, the only one it has | `window/pass.zig` |
+| `tran` under the step machine | before, of its last stage, the only one it has | `integrate/published.zig` |
+| `tran`, a step cut at a crossing | the step's dense output there, once one evaluation has passed it (decision 6.12) | `tran.zig` |
+| `pss` by shooting: every step, and the start and period | after; the last move of the start moves the whole orbit | `periodic/flow.zig`, `advance` and `moveBy` |
+| `pss` by harmonic balance: samples and period | after | `periodic/balance.zig`, `solve` |
+| `pac`, `pnoise` | none of their own: linearised again at the `pss` row's points | `periodic/conversion.zig` |
+
+A step moves its charges with its point, along the same linear model, so
+that what the next step reads belongs to what was published.
 
 File names the foundation avoids in `src/core/` so the port cannot collide:
 `ids`, `numerics`, `query`, `result`, `deck`, `intern`, `measure_card`,
@@ -882,7 +908,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their pull (`linear.reduction`, `kernel.pull.Listed`, DECISIONS AS1) | `src/technique/` | the topology |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `mna/pulled.zig`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their table (`linear.reduction`, `kernel.grouping`, DECISIONS AS1, GA1) | `src/technique/` | the topology |
 | `charge_flux_mna.Planes`: step-size planes, `offset`, `J` (whole, or on the reduction's entries: `form`), `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
@@ -996,10 +1022,40 @@ sweep points and parameters are lanes; a lane's bytes equal its run alone.
 | `pz` | operating point, input source, output node | dense pencils `(G, -C)` and the bordered one (SS8) | poles and zeros, complex | the closed form's pole pair, no finite zero; the size limit an error |
 | `sp` | two port sources, reference impedance, sweep | two solves per frequency, `Y` then `Z`, `S` (SS7) | 12 columns: Y, Z, S | `s04_ac.py`'s `ypar` at 1 and 10 kHz, `S` from it |
 | `noise` | operating point, output node, input source, sweep | one transposed solve per frequency, each source's density times the adjoint's squared magnitude (SS9) | output and input-referred spectra, their integrals, a column per source | `s04_ac.py`'s adjoint noise table source by source, `4kTR`, `kT/C` |
-| `sens` | operating point, output node, optional source and sweep | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10) | one row per parameter, NaN where none is declared | `s04_ac.py`'s adjoint, central differences of op and op plus AC |
+| `sens` | operating point, output node, optional source and sweep, the production models' parameters by name | one transposed solve (DC) or per frequency (AC), a solve per parameter for the operating point's move (SS10); a device's parameter by the difference of its evaluation (SN1) | one row per parameter; one with no derivative refuses the row | `s04_ac.py`'s adjoint, differences of op and op plus AC |
 
 A6 (registered item 3) is `adjoint_noise.variance` on a trajectory store,
 not an analysis file yet (section 17).
+
+### 18.1 Which model carries which noise
+
+Counted in `models/*.va` (its `white_noise` and `flicker_noise` statements) and
+compared by hand with the `*noi.c` and `*noise.c` files of ngspice 45.2, source by
+source name. All of them reach `noise`; `pnoise` folds the white ones (NO2).
+
+| Sources | Models |
+|---|---|
+| white and flicker | `L_UTSOI_102`, `asmesd`, `asmesd_dio`, `asmhemt`, `bjt505`, `bjt505t`, `bsim1`, `bsim2`, `bsim4va`, `bsimbulk`, `bsimcmg`, `bsimimg`, `bsimsoi`, `diode`, `diode_cmc`, `gummel_poon`, `hicumL0_v2p1p0`, `hicumL2_v320`, `hisim2_va`, `hisimhv`, `hisimsoi`, `hisimsotb`, `jfet`, `jfet2`, `mes`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `mvsg_cmc_5.0.0`, `psp103`, `psp103_nqs`, `psp103t`, `psp104`, `psp104_nqs`, `psp104t`, `r2_cmc`, `r3_cmc`, `vbic13_4t` |
+| white alone | `juncap200`, `mosvar`, `resistor` |
+| none | `b3soidd`, `b3soifd`, `bsim3`, `bsource`, `capacitor`, `cccs`, `ccvs`, `coupled_ltra`, `coupled_tlines`, `cswitch`, `hfet1`, `hfet2`, `inductor`, `isource`, `kinduc`, `lossy_tline`, `ltra`, `mesa`, `sparam_1`, `tline`, `txl`, `vccs`, `vccs_delay`, `vcvs`, `vcvs_delay`, `vcvs_laplace`, `vdmos`, `vsource`, `vswitch`, `wline_1` |
+
+**Less than ngspice's own model of the device**, so named in every noise run that
+uses one (`device.lackingIn`, NO1):
+
+| Model | Lacks |
+|---|---|
+| `bsim3` | rd, rs, id, 1overf |
+| `b3soidd` | rd, rs, id, 1overf, fb |
+| `b3soifd` | rd, rs, id, 1overf, fb |
+| `vdmos` | rd, rs, id, 1overf |
+| `resistor` | 1overf |
+| `vswitch` | thermal |
+| `cswitch` | thermal |
+
+The others without noise are sources, lines and storage, which have none in
+ngspice either, or the three MESFET and HFET models ngspice has none for.
+BSIM4's `tnoiMod=2` (ngspice's correlated `corl`) is not in the file, which
+falls back to 0 and warns. A hand-written model has white sources alone.
 
 ## 19. The periodic analyses
 
