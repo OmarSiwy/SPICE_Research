@@ -10,7 +10,8 @@
 //! Contents:
 //! - `pub const Shares`, `pub const Crew`, `pub const Worker`: the sets of rows, and who walks them (`held/crew.zig`).
 //! - `pub const Cut = struct`: the sets, and every step's.
-//!     - `pub fn init(arena: Allocator, gpa: Allocator, structure: *const Symbolic, place_of_step: []const u32, work: []const f64, workers: u32) Allocator.Error!Cut`
+//!     - `pub const Work = struct`: what each step costs.
+//!     - `pub fn init(arena: Allocator, gpa: Allocator, structure: *const Symbolic, place_of_step: []const u32, work: Work, workers: u32) Allocator.Error!Cut`
 //!     - `pub fn mayRead(cut: *const Cut, reader: u32, source: u32) bool`
 //!     - `pub fn longest(cut: *const Cut, gpa: Allocator, operations: []const u64) Allocator.Error!u64`
 //! - `pub fn unitsOf(workers: u32, unknowns: u32) u32`: how many workers a structure is cut for.
@@ -36,14 +37,17 @@ pub const Cut = struct {
     /// Per step: its set.
     set_of: []const u32,
 
-    /// Cuts the elimination tree of `structure`, step `k` costing `work[k]`
+    /// Per step the operations it takes: among the alike rows of its level, and with no fellow.
+    pub const Work = struct { among: []const f64, alone: []const f64 };
+
+    /// Cuts the elimination tree of `structure`, step `k` costing `work`'s `k`th
     /// and its row lying at `place_of_step[k]` in the matrix, for `workers`
     /// workers. Of cuts as even the one is taken whose units have rows that lie side by side, the
     /// first unit the first ones: a worker assembles a stretch of the matrix, and then eliminates it. Lives in `arena`, scratch from `gpa`. Asserts that
     /// `unitsOf` allows that many.
-    pub fn init(arena: Allocator, gpa: Allocator, structure: *const Symbolic, place_of_step: []const u32, work: []const f64, workers: u32) Allocator.Error!Cut {
+    pub fn init(arena: Allocator, gpa: Allocator, structure: *const Symbolic, place_of_step: []const u32, work: Work, workers: u32) Allocator.Error!Cut {
         const n = structure.n;
-        assert(work.len == n and place_of_step.len == n);
+        assert(work.among.len == n and work.alone.len == n and place_of_step.len == n);
         assert(workers >= 2 and workers == unitsOf(workers, n));
         // Under step k the later steps that L or U joins it to, whichever holds the entry; one in both stands twice.
         const starts = try gpa.alloc(u32, @as(usize, n) + 1);
@@ -68,7 +72,7 @@ pub const Cut = struct {
         // The tree counts two for an entry beside what it is given.
         const extra = try gpa.alloc(f64, n);
         defer gpa.free(extra);
-        for (extra, work, 0..) |*rest, own, step| rest.* = own - 2 * @as(f64, @floatFromInt(starts[step + 1] - starts[step]));
+        for (extra, work.among, 0..) |*rest, own, step| rest.* = own - 2 * @as(f64, @floatFromInt(starts[step + 1] - starts[step]));
         const order = try gpa.alloc(u32, n);
         defer gpa.free(order);
         const tree: trees.Tree = try .cut(arena, gpa, starts, later, extra, .{ .starts = starts, .columns = later }, std.math.ceilPowerOfTwoAssert(u32, workers), order);
@@ -81,7 +85,7 @@ pub const Cut = struct {
         const sides: Sides = .{ .nodes = tree.nodes, .parent = parent, .work = work, .place = place_of_step };
         sides.sink(order, set_of);
         try sides.orient(gpa, set_of);
-        try sides.gather(gpa, set_of);
+        try sides.stretch(gpa, set_of);
         // The order of the rows is the plan's, so of a node only its place in the tree counts from here on.
         const shares: Shares = try .init(arena, &tree, workers);
         const set_of_node = order[0..tree.nodes.len];
@@ -120,15 +124,17 @@ pub const Cut = struct {
     }
 };
 
-/// The most a cut whose units lie side by side may be longer than the one found first.
-const longer_max = 1.02;
+/// The most a cut along the matrix may be longer than the one found first:
+/// what it saves is the lines that two cores would hand to each other, 40% of a
+/// chain's rows without it.
+const longer_max = 1.15;
 
 /// The steps on the nodes of a tree of parts, moved to where their rows lie.
 const Sides = struct {
     nodes: []const trees.Node,
     /// Per step: the elimination tree above it, its work, and where its row lies.
     parent: []const u32,
-    work: []const f64,
+    work: Cut.Work,
     place: []const u32,
 
     fn parts(sides: *const Sides) u32 {
@@ -185,84 +191,52 @@ const Sides = struct {
         for (node_of) |*node| node.* = turned[node.*];
     }
 
-    /// Deals the subtrees that hang from one node anew to the parts under
-    /// it, each part as much of them as it had, in the order their rows lie.
-    /// Kept where no longer than `longer_max` times what was.
-    fn gather(sides: *const Sides, gpa: Allocator, node_of: []u32) Allocator.Error!void {
+    /// Cuts anew where the rows lie: the parts are stretches of the matrix of
+    /// even work, and a step is the lowest node's over all the stretches that its subtree
+    /// has rows in. Rows numbered along a wire leave the few steps above every
+    /// stretch's end to the nodes over the parts, rows numbered at random nearly all. Kept in `node_of`
+    /// where no longer than `longer_max` times what was.
+    fn stretch(sides: *const Sides, gpa: Allocator, node_of: []u32) Allocator.Error!void {
         const n = node_of.len;
-        const count = sides.nodes.len;
-        const part_count = sides.parts();
-        const dealt = try gpa.dupe(u32, node_of);
-        defer gpa.free(dealt);
-        const reals = try gpa.alloc(f64, 3 * n + part_count);
-        defer gpa.free(reals);
-        // Per step of a part: the work under it, the sum of its rows' places and their number; roots alone are read.
-        const under = reals[0..n];
-        const middle = reals[n..][0..n];
-        const rows = reals[2 * n ..][0..n];
-        const had = reals[3 * n ..];
-        @memcpy(under, sides.work);
-        for (middle, sides.place) |*sum, place| sum.* = @floatFromInt(place);
-        @memset(rows, 1);
-        var roots: std.ArrayList(Root) = .empty;
-        defer roots.deinit(gpa);
-        for (node_of, sides.parent, 0..) |node, up, step| {
-            if (node >= part_count) continue;
-            if (up != etree.none and node_of[up] == node) {
-                for ([_][]f64{ under, middle, rows }) |sums| sums[up] += sums[step];
-                continue;
-            }
-            const from = if (up == etree.none) count - 1 else node_of[up];
-            try roots.append(gpa, .{ .step = @intCast(step), .from = @intCast(from), .place = middle[step] / rows[step] });
+        const words = try gpa.alloc(u32, 3 * n);
+        defer gpa.free(words);
+        const first, const last, const dealt = .{ words[0..n], words[n..][0..n], words[2 * n ..] };
+        const by_place = try gpa.alloc(f64, n);
+        defer gpa.free(by_place);
+        var all: f64 = 0;
+        for (sides.place, sides.work.among) |place, own| {
+            by_place[place] = own;
+            all += own;
         }
-        std.sort.pdq(Root, roots.items, {}, Root.before);
-        var at: usize = 0;
-        while (at < roots.items.len) {
-            const from = roots.items[at].from;
-            var end = at;
-            @memset(had, 0);
-            while (end < roots.items.len and roots.items[end].from == from) : (end += 1) had[node_of[roots.items[end].step]] += under[roots.items[end].step];
-            var part = sides.nodes[from].lo;
-            var given: f64 = 0;
-            for (roots.items[at..end]) |root| {
-                while (part + 1 < sides.nodes[from].hi and given + under[root.step] / 2 > had[part]) : (part += 1) given = 0;
-                dealt[root.step] = part;
-                given += under[root.step];
-            }
-            at = end;
+        // `dealt` holds the part of every place until the steps have it.
+        const share = all / @as(f64, @floatFromInt(sides.parts()));
+        var before: f64 = 0;
+        for (dealt, by_place) |*part, own| {
+            part.* = @min(sides.parts() - 1, @as(u32, @intFromFloat((before + own / 2) / share)));
+            before += own;
         }
-        // Down from the roots, each a later step than all under it.
-        var step = n;
-        while (step > 0) {
-            step -= 1;
-            const up = sides.parent[step];
-            if (node_of[step] < part_count and up != etree.none and node_of[up] == node_of[step]) dealt[step] = dealt[up];
+        for (first, last, sides.place) |*low, *high, place| {
+            low.* = dealt[place];
+            high.* = dealt[place];
         }
+        for (sides.parent, 0..) |up, step| if (up != etree.none) {
+            first[up] = @min(first[up], first[step]);
+            last[up] = @max(last[up], last[step]);
+        };
+        for (dealt, first, last) |*node, low, high| node.* = sides.over(low, high);
         if (try sides.longest(gpa, dealt) <= longer_max * try sides.longest(gpa, node_of)) @memcpy(node_of, dealt);
     }
 
-    /// The work on the longest way from a part to the top.
+    /// The work on the longest way from a part to the top. The few rows above the parts find no fellows.
     fn longest(sides: *const Sides, gpa: Allocator, node_of: []const u32) Allocator.Error!f64 {
         const ends = try gpa.alloc(f64, sides.nodes.len);
         defer gpa.free(ends);
         @memset(ends, 0);
-        for (node_of, sides.work) |node, own| ends[node] += own;
+        for (node_of, sides.work.among, sides.work.alone) |node, among, alone| ends[node] += if (node < sides.parts()) among else alone;
         for (sides.nodes, ends) |node, *end| if (node.children) |children| {
             end.* += @max(ends[children[0]], ends[children[1]]);
         };
         return ends[ends.len - 1];
-    }
-};
-
-/// The root of a subtree that one part has whole, the node it hangs from, and where its rows lie on average.
-const Root = struct {
-    step: u32,
-    from: u32,
-    place: f64,
-
-    fn before(_: void, a: Root, b: Root) bool {
-        if (a.from != b.from) return a.from < b.from;
-        return if (a.place == b.place) a.step < b.step else a.place < b.place;
     }
 };
 

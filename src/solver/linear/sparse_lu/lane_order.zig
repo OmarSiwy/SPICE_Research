@@ -20,7 +20,7 @@
 //!     - `pub fn same(shapes: *const Shapes, a: u32, b: u32) bool`
 //! - `pub const Levels = struct`: which rows may run at once.
 //!     - `pub fn init(arena: Allocator, structure: *const Symbolic) Allocator.Error!Levels`
-//!     - `pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error![]const f64`
+//!     - `pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error!Cut.Work`
 //!     - `pub fn bySet(levels: *const Levels, arena: Allocator, cut: *const Cut) Allocator.Error![]u32`
 //! - `pub const ByShape = struct`: the order within a level.
 //!     - `pub fn before(by: ByShape, a: u32, b: u32) bool`
@@ -215,9 +215,10 @@ pub const Levels = struct {
     }
 
     /// Per step what it costs where up to `counted_rows` alike rows of its
-    /// level share an operation. Sorts the steps of a level by shape.
-    pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error![]const f64 {
+    /// level share an operation, and what it costs alone. Sorts the steps of a level by shape.
+    pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error!Cut.Work {
         const work = try arena.alloc(f64, levels.steps.len);
+        const alone = try arena.alloc(f64, levels.steps.len);
         const same = try arena.alloc(u32, levels.steps.len);
         @memset(same, 0);
         for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
@@ -227,11 +228,14 @@ pub const Levels = struct {
             while (at < level.len) {
                 const end = groupEnd(shapes, level, at, counted_rows);
                 const operations: f64 = @floatFromInt(shapes.operationsOf(level[at]));
-                for (level[at..end]) |step| work[step] = operations / @as(f64, @floatFromInt(end - at));
+                for (level[at..end]) |step| {
+                    work[step] = operations / @as(f64, @floatFromInt(end - at));
+                    alone[step] = operations;
+                }
                 at = end;
             }
         }
-        return work;
+        return .{ .among = work, .alone = alone };
     }
 
     /// The steps set by set as `cut` has them, by level within one.
