@@ -163,6 +163,16 @@ fn dense(gpa: Allocator, arena: Allocator, io: std.Io) !void {
             factoring.* = @intCast(t1 - t0);
         }
         std.debug.print("dense{d} dense 1 refactor {d} solve {d}\n", .{ n, median(factors), median(solves) });
+        // What shooting calls: one system, a factor and its solve in one.
+        const matrix = try arena.alloc(f64, values.len);
+        for (factors) |*time| {
+            @memcpy(matrix, values);
+            @memset(x, 1);
+            const t0 = now(io);
+            try linear.dense_lu.solveDense(n, matrix, x);
+            time.* = @intCast(now(io) - t0);
+        }
+        std.debug.print("dense{d} once 1 refactor {d}\n", .{ n, median(factors) });
     }
 }
 
