@@ -1,7 +1,7 @@
 #!/bin/bash
 # The first card run's shell half; first_run.py is the other. NV: the folder of NVIDIA's compiler (its PyPI wheels, nvidia/cu13).
 #   first.sh image <out>          no card: compiles all five programs for both cards, unpacks the data, makes the model's machine code
-#   first.sh host <out>           no card: the same sources built for the processor, on the same data (a check, not a time)
+#   first.sh host <out> <image>   no card: the same sources built for the processor in <out>, on the data unpacked in <image>: a check
 #   first.sh part <out> <name>    on a card: barrier | pll | clocking | solve | sweep | anchor | loop
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$2; mkdir -p "$out"; kernel=$here/../kernel; paths=$here/../../paths/kernel
@@ -17,7 +17,7 @@ image)
   rm -f "$out/libcuda.so" "$out/stub.c"; (cd "$out" && sha256sum *) | cut -c1-16,65-; echo "IMAGE ready" ;;
 host)
   for p in "$here/barrier" "$here/layout" "$kernel/solve" "$paths/sweep"; do g++ -O2 -std=c++17 -pthread -x c++ -o "$out/$(basename "$p").host" "$p.cu"; done
-  "$out/barrier.host"; for c in digital_pll_use caravel_clocking_use; do echo "window of $c"; "$out/layout.host" "$out/$c.window"; done; "$out/solve.host" "$out/logic_10k.window"; "$out/sweep.host" "$out/logic_10k.window" 1e-3 2 ;;
+  "$out/barrier.host"; for c in digital_pll_use caravel_clocking_use; do echo "window of $c"; "$out/layout.host" "$3/$c.window"; done; "$out/solve.host" "$3/logic_10k.window"; "$out/sweep.host" "$3/logic_10k.window" 1e-3 2 ;;
 part)
   case $3 in
   barrier) "$out/barrier" ;;

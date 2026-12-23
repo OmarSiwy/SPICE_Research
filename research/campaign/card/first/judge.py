@@ -14,7 +14,9 @@ def say(path, good, what):
 
 for path in sys.argv[1:]:
     text = open(path).read(); card = "H100" if "H100" in text.split("\n")[0] else "A100" if "A100" in text.split("\n")[0] else "no card"; fast = card == "H100"; mine = times.setdefault(card, {})
-    parts = {m[1]: m[2] for m in re.finditer(r"### (\w+)\n(.*?)### \1: exit 0,", text, re.S)}
+    ended = {m[1]: (m[2], m[3]) for m in re.finditer(r"### (\w+)\n(.*?)### \1: exit ([^,]*),", text, re.S)}; parts = {name: t for name, (t, code) in ended.items() if code == "0"}
+    if "BARRIER" in ended.get("barrier", ("",))[0]: parts["barrier"] = ended["barrier"][0]          # it ends with 1 when bits differ
+    if "loop" in ended and "loop" not in parts and "LOOP" in ended["loop"][0]: say(path, False, "loop: " + " | ".join(ended["loop"][0].strip().split("\n")[-3:]))
     for name in ("barrier", "pll", "clocking", "solve", "sweep", "anchor", "loop"):
         if name not in parts: say(path, None, f"{name}: did not run to its end; undecided")
     keep = lambda what, us: mine.setdefault(what, []).append(us)

@@ -20,11 +20,14 @@ run = lambda text: "RUN " + json.dumps(["bash", "-c", text]) + "\n"
 open("/tmp/recipe/Dockerfile", "w").write("FROM python:3.12-slim-bookworm\n" + run("apt-get update -q && apt-get install -y -q " + " ".join(f.APT)) + run("pip install -q " + " ".join(f.PIP)) + "".join(map(run, f.RECIPE)))
 P
   cat recipe/Dockerfile; docker build -q -t first recipe; docker history first --format '{{.Size}} {{.CreatedBy}}' | cut -c1-120 | head -6
-  docker run --rm -v "$PWD/recipe:/out" first bash -c 'cd /w/research/campaign/card/first && ls -la /opt/first && bash first.sh host /tmp/h && cp -r /opt/first /tmp/copy
+  docker run --rm -v "$PWD/recipe:/out" first bash -c 'set -eo pipefail; cd /w/research/campaign/card/first && ls -la /opt/first && bash first.sh host /tmp/h /opt/first && cp -r /opt/first /tmp/copy
     echo "=== no card"; python3 first_run.py --dry /opt/first /out/none.txt | tail -60; python3 judge.py /out/none.txt || true
     echo "=== processor builds in the place of four programs"; for p in barrier layout solve sweep; do cp /tmp/h/$p.host /tmp/copy/$p; done
     printf "#!/bin/bash\necho H100 stand-in\n" > /usr/local/bin/nvidia-smi; chmod +x /usr/local/bin/nvidia-smi
-    python3 first_run.py --dry /tmp/copy /out/processor.txt; echo "=== judged (its times mean nothing)"; python3 judge.py /out/processor.txt /out/processor.txt || true' ;;
+    python3 first_run.py --dry /tmp/copy /out/processor.txt; echo "=== judged (its times mean nothing)"; python3 judge.py /out/processor.txt | tee /out/judged.txt || true'
+  # What does not depend on a clock must hold there: the meeting's bits, both layouts' and the window of logic's counts and residuals.
+  for want in "PASS: barrier" "PASS: pll: applications" "PASS: clocking: applications"; do grep -q "$want" recipe/judged.txt || { echo "MISSING: $want"; exit 1; }; done
+  grep -q "solve: 9 applications" recipe/processor.txt || { echo "MISSING: the solve of logic"; exit 1; }; echo "REHEARSED" ;;
 hip)
   docker run --rm -v "$here/../../../..:/r:ro" ubuntu:24.04 bash -c 'set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null; apt-get install -y -q hipcc libamdhip64-dev rocm-device-libs-17 g++ > /tmp/log 2>&1 || { tail -5 /tmp/log; exit 1; }
     hipcc --version | head -2; cd /r/research/campaign/card/first
