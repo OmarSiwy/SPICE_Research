@@ -1,12 +1,12 @@
 //! The thinned `L D L'` of a symmetric matrix of branches, made node by node
 //! of the structure's tree: the matrix's values in, the sweeps out. No entry
 //! off the matrix's diagonal is above zero and no row's sum below it, so the factor exists
-//! whatever is left out (Meijerink and van der Vorst, 1977). A node's columns
-//! take what its branches owe them and what its own earlier ones do, and it
-//! owes the nodes above it the rest. An entry that would join two branches is
-//! left out, as small ones are. A worker does its own nodes and waits for the
-//! branches of the ones above, so the factor does not depend on how many
-//! workers there are. Left-looking, in f64 in a working column of its own.
+//! whatever is left out (Meijerink and van der Vorst, 1977). Left-looking: a
+//! column takes the updates of the earlier ones that meet its row, of its
+//! own node and of those under it, in f64 in a working column of its own. An
+//! entry that would join two branches is left out, as small ones are. A worker does
+//! its own nodes and waits for the branches of the ones above, so the factor
+//! does not depend on how many workers there are.
 //! Cites: `research/testbed/engine/held_linear.hpp` (`PartFactor`);
 //! docs/DECISIONS.md HF2 and HF6.
 //!
@@ -34,27 +34,23 @@ const none = std.math.maxInt(u32);
 
 /// The least entry of a node's inverse that is kept.
 const cut_inverse = 3e-3;
+/// The least that is carried on to the later rows of its column.
+const cut_carried = 1e-4;
 
-/// One node's columns, and what it owes the nodes above it: a column for
-/// every row of theirs, the nearest node's first.
+/// One node's columns, and which of them and of those under it the nodes above still need.
 const Piece = struct {
     columns: Rows = .{},
     /// The thinned inverse of a node's own triangle, by columns of places in it, its sign turned; of a part none.
     inverse: Rows = .{},
-    owed_starts: std.ArrayList(u32) = .empty,
-    owed_rows: std.ArrayList(u32) = .empty,
-    owed: std.ArrayList(f64) = .empty,
-    owed_diagonal: std.ArrayList(f64) = .empty,
+    /// The columns of the node and under it that still meet a row above it, in the order they came to.
+    waiting: std.ArrayList(u32) = .empty,
     products: u64 = 0,
     state: enum { none, made, no_pivot, out_of_memory } = .none,
 
     fn deinit(piece: *Piece, gpa: Allocator) void {
         piece.columns.deinit(gpa);
         piece.inverse.deinit(gpa);
-        piece.owed_starts.deinit(gpa);
-        piece.owed_rows.deinit(gpa);
-        piece.owed.deinit(gpa);
-        piece.owed_diagonal.deinit(gpa);
+        piece.waiting.deinit(gpa);
         piece.* = undefined;
     }
 };
@@ -66,6 +62,7 @@ const Making = struct {
     values: []const f64,
     cut: f64,
     pieces: []Piece,
+    queue: *const Queue,
     shares: *const Shares,
     /// Per node: where its columns lie, once it is made.
     columns: []const Columns,
@@ -96,7 +93,7 @@ const Working = struct {
         const making = working.making;
         const set = &making.shares.sets[index];
         for (set.nodes) |node| {
-            const made = if (working.scratch) |scratch| make(making.gpa, scratch, making.structure, making.values, making.cut, making.pieces, making.inverse, node) else error.OutOfMemory;
+            const made = if (working.scratch) |scratch| make(making.gpa, scratch, making.queue, making.structure, making.values, making.cut, making.pieces, making.inverse, node) else error.OutOfMemory;
             made catch {
                 making.pieces[node].state = .out_of_memory;
             };
@@ -111,78 +108,59 @@ const Working = struct {
     }
 };
 
-/// One worker's working memory for its nodes. The working column is `dense`
-/// where `mark` bears its number, which no other column of the worker's had.
-const Scratch = struct {
-    gpa: Allocator,
+/// Every column's place in the updates to come. A column waits in the list
+/// of the row it meets next while that row's node is in the making, else in its
+/// node's `waiting`; only the worker of that node touches it.
+const Queue = struct {
     words: []u32,
-    reals: []f64,
     first: []u32,
     next: []u32,
     at: []u32,
+    pivots: []f64,
+
+    fn init(gpa: Allocator, n: usize) Allocator.Error!Queue {
+        const words = try gpa.alloc(u32, 3 * n);
+        errdefer gpa.free(words);
+        @memset(words[0..n], none);
+        return .{ .words = words, .first = words[0..n], .next = words[n..][0..n], .at = words[2 * n ..], .pivots = try gpa.alloc(f64, n) };
+    }
+
+    fn deinit(queue: *Queue, gpa: Allocator) void {
+        gpa.free(queue.words);
+        gpa.free(queue.pivots);
+        queue.* = undefined;
+    }
+};
+
+/// The working column of one worker: `dense` where `mark` bears its row.
+const Scratch = struct {
+    gpa: Allocator,
     mark: []u32,
     dense: []f64,
-    pivots: []f64,
     touched: std.ArrayList(u32) = .empty,
-    column: u32 = 0,
 
     fn init(gpa: Allocator, n: usize) Allocator.Error!Scratch {
-        const words = try gpa.alloc(u32, 4 * n);
-        errdefer gpa.free(words);
-        const reals = try gpa.alloc(f64, 2 * n);
-        @memset(words[3 * n ..], 0);
-        return .{ .gpa = gpa, .words = words, .reals = reals, .first = words[0..n], .next = words[n..][0..n], .at = words[2 * n ..][0..n], .mark = words[3 * n ..], .dense = reals[0..n], .pivots = reals[n..] };
+        const mark = try gpa.alloc(u32, n);
+        errdefer gpa.free(mark);
+        @memset(mark, none);
+        return .{ .gpa = gpa, .mark = mark, .dense = try gpa.alloc(f64, n) };
     }
 
     fn deinit(working: *Scratch) void {
         working.touched.deinit(working.gpa);
-        working.gpa.free(working.words);
-        working.gpa.free(working.reals);
+        working.gpa.free(working.mark);
+        working.gpa.free(working.dense);
         working.* = undefined;
     }
 
-    fn start(working: *Scratch) void {
-        working.column += 1;
-        working.touched.clearRetainingCapacity();
-    }
-
-    fn add(working: *Scratch, row: u32, value: f64) Allocator.Error!void {
-        if (working.mark[row] != working.column) {
-            working.mark[row] = working.column;
+    /// Adds `value` at row `row` of column `column`.
+    fn add(working: *Scratch, column: u32, row: u32, value: f64) Allocator.Error!void {
+        if (working.mark[row] != column) {
+            working.mark[row] = column;
             working.dense[row] = 0;
             try working.touched.append(working.gpa, row);
         }
         working.dense[row] += value;
-    }
-
-    /// Adds what `branches` owe the column at `place` of theirs. Returns the diagonal's.
-    fn owing(working: *Scratch, branches: []const *const Piece, place: usize) Allocator.Error!f64 {
-        var diagonal: f64 = 0;
-        for (branches) |branch| {
-            diagonal += branch.owed_diagonal.items[place];
-            const from = branch.owed_starts.items[place];
-            const end = branch.owed_starts.items[place + 1];
-            for (branch.owed_rows.items[from..end], branch.owed.items[from..end]) |row, value| try working.add(row, value);
-        }
-        return diagonal;
-    }
-
-    /// Adds the updates of the node's own columns that wait for row `j`, and sends them on. Returns the diagonal's.
-    fn pull(working: *Scratch, columns: *const Rows, pivots: []const f64, first: []u32, next: []u32, at: []u32, j: u32, products: *u64) Allocator.Error!f64 {
-        var diagonal: f64 = 0;
-        var k = first[j];
-        while (k != none) {
-            const after = next[k];
-            const from = at[k];
-            const end = columns.starts.items[k + 1];
-            const scaled = @as(f64, columns.values.items[from]) * pivots[k];
-            diagonal -= scaled * columns.values.items[from];
-            for (columns.others.items[from + 1 .. end], columns.values.items[from + 1 .. end]) |i, value| try working.add(i, -scaled * value);
-            products.* += end - from;
-            wait(first, next, at, columns.others.items, k, from + 1, end);
-            k = after;
-        }
-        return diagonal;
     }
 };
 
@@ -201,6 +179,8 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
     const shares: Shares = try .init(memory, &structure.tree, crew.size);
     const inverse = try memory.alloc(f32, n);
     const sides = try memory.alloc(Sides, shares.sets.len);
+    var queue: Queue = try .init(gpa, n);
+    defer queue.deinit(gpa);
     const laid = try gpa.alloc(bool, sides.len);
     defer gpa.free(laid);
     @memset(laid, false);
@@ -212,7 +192,7 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
     const columns = try gpa.alloc(Columns, pieces.len);
     defer gpa.free(columns);
     for (columns, pieces) |*own, *piece| own.* = .{ .own = &piece.columns, .inverse = &piece.inverse };
-    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .shares = &shares, .columns = columns, .sides = sides, .laid = laid, .inverse = inverse, .crew = crew };
+    var making: Making = .{ .gpa = gpa, .structure = structure, .values = values, .cut = cut, .pieces = pieces, .queue = &queue, .shares = &shares, .columns = columns, .sides = sides, .laid = laid, .inverse = inverse, .crew = crew };
     if (crew.size == 1) making.work(0, 0) else pool.run(crew.size, &making, Making.work);
     crew.end(&making.last);
     var entries: usize = 0;
@@ -222,13 +202,13 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
         if (piece.state == .out_of_memory) return error.OutOfMemory;
         good = good and piece.state == .made;
         products += piece.products;
+        entries += 2 * piece.columns.others.items.len;
     }
     if (!good) {
         for (sides, laid) |*own, there| if (there) own.deinit();
         arena.deinit();
         return null;
     }
-    for (sides) |*own| entries += own.entries;
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = @intCast(entries), .products = products };
 }
@@ -244,7 +224,9 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
     errdefer pieces[0].deinit(gpa);
     var scratch: Scratch = try .init(gpa, structure.n);
     defer scratch.deinit();
-    try make(gpa, &scratch, structure, values, cut, &pieces, inverse, 0);
+    var queue: Queue = try .init(gpa, structure.n);
+    defer queue.deinit(gpa);
+    try make(gpa, &scratch, &queue, structure, values, cut, &pieces, inverse, 0);
     if (pieces[0].state == .made) return pieces[0].columns;
     pieces[0].deinit(gpa);
     return null;
@@ -252,78 +234,68 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
 
 // ---- private ----
 
-/// The columns of node `node` and what it owes, its branches being done;
-/// not `made` where one of theirs is not, or a pivot is not positive.
-fn make(gpa: Allocator, scratch: *Scratch, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
+/// The columns of node `node`, its branches being done; not `made` where
+/// one of theirs is not, or a pivot is not positive.
+fn make(gpa: Allocator, scratch: *Scratch, queue: *const Queue, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
     const tree = &structure.tree;
     const of = tree.nodes[node];
     const lo = of.rows.from;
     const hi = of.rows.to;
     const piece = &pieces[node];
-    var branches: [2]*const Piece = undefined;
-    const branch_count: usize = if (of.children == null) 0 else 2;
-    if (of.children) |children| for (children, &branches) |child, *branch| {
-        branch.* = &pieces[child];
-        if (branch.*.state != .made) return;
+    if (of.children) |children| for (children) |child| {
+        if (pieces[child].state != .made) return;
+        for (pieces[child].waiting.items) |k| try wait(gpa, queue, tree, pieces, node, k, queue.at[k]);
     };
     piece.columns = try .init(gpa, hi - lo, 2 * @as(usize, structure.lower_starts[hi] - structure.lower_starts[lo]));
     const columns = &piece.columns;
-    // Column `k` of L waits in the list of the row it meets next; `at[k]` is its place there.
-    const first = scratch.first;
-    const next = scratch.next[0 .. hi - lo];
-    const at = scratch.at[0 .. hi - lo];
-    const pivots = scratch.pivots[0 .. hi - lo];
-    const dense = scratch.dense;
-    const working = scratch;
-    var over = node;
-    while (over != none) : (over = tree.nodes[over].parent) @memset(first[tree.nodes[over].rows.from..tree.nodes[over].rows.to], none);
-    for (lo..hi) |j| {
-        working.start();
+    for (lo..hi) |step| {
+        const j: u32 = @intCast(step);
+        scratch.touched.clearRetainingCapacity();
         var pivot = values[structure.diagonal[j]];
         for (structure.lower_rows[structure.lower_starts[j]..structure.lower_starts[j + 1]], structure.lower_slots[structure.lower_starts[j]..structure.lower_starts[j + 1]]) |i, slot| {
-            if (i < hi or tree.above(tree.node_of[i], node)) try working.add(i, values[slot]);
+            if (i < hi or tree.above(tree.node_of[i], node)) try scratch.add(j, i, values[slot]);
         }
-        pivot += try working.owing(branches[0..branch_count], j - lo);
-        pivot += try working.pull(columns, pivots, first, next, at, @intCast(j), &piece.products);
+        var k = queue.first[j];
+        while (k != none) {
+            const after = queue.next[k];
+            const from = queue.at[k];
+            const list = &pieces[tree.node_of[k]].columns;
+            const end = list.starts.items[k - tree.nodes[tree.node_of[k]].rows.from + 1];
+            const scaled = @as(f64, list.values.items[from]) * queue.pivots[k];
+            pivot -= scaled * list.values.items[from];
+            for (list.others.items[from + 1 .. end], list.values.items[from + 1 .. end]) |i, value| try scratch.add(j, i, -scaled * value);
+            piece.products += end - from;
+            try wait(gpa, queue, tree, pieces, node, k, from + 1);
+            k = after;
+        }
         if (!(pivot > 0) or !std.math.isFinite(pivot)) {
             piece.state = .no_pivot;
             return;
         }
-        pivots[j - lo] = pivot;
+        queue.pivots[j] = pivot;
         inverse[j] = @floatCast(1 / pivot);
-        std.sort.pdq(u32, working.touched.items, {}, std.sort.asc(u32));
-        const start: u32 = @intCast(columns.others.items.len);
-        for (working.touched.items) |i| {
-            const entry = dense[i] / pivot;
-            if (@abs(entry) >= cut and entry != 0) try columns.add(gpa, i, entry);
+        // Few of the rows touched stay, so they are chosen before they are sorted.
+        var kept: usize = 0;
+        for (scratch.touched.items) |i| {
+            const size = @abs(scratch.dense[i]);
+            if (size < cut * pivot or size == 0) continue;
+            scratch.touched.items[kept] = i;
+            kept += 1;
         }
+        std.sort.pdq(u32, scratch.touched.items[0..kept], {}, std.sort.asc(u32));
+        const start: u32 = @intCast(columns.others.items.len);
+        for (scratch.touched.items[0..kept]) |i| try columns.add(gpa, i, scratch.dense[i] / pivot);
         columns.end();
-        wait(first, next, at, columns.others.items, @intCast(j - lo), start, @intCast(columns.others.items.len));
+        try wait(gpa, queue, tree, pieces, node, j, start);
     }
     if (node >= tree.parts) try invert(gpa, piece, lo, hi);
-    // What is owed: the same sums for every row above, kept whole.
-    var place: usize = hi - lo;
-    var up = of.parent;
-    if (up != none) try piece.owed_starts.append(gpa, 0);
-    while (up != none) : (up = tree.nodes[up].parent) {
-        for (tree.nodes[up].rows.from..tree.nodes[up].rows.to) |j| {
-            working.start();
-            var diagonal = try working.owing(branches[0..branch_count], place);
-            diagonal += try working.pull(columns, pivots, first, next, at, @intCast(j), &piece.products);
-            try piece.owed_diagonal.append(gpa, diagonal);
-            for (working.touched.items) |i| {
-                try piece.owed_rows.append(gpa, i);
-                try piece.owed.append(gpa, dense[i]);
-            }
-            try piece.owed_starts.append(gpa, @intCast(piece.owed_rows.items.len));
-            place += 1;
-        }
-    }
     piece.state = .made;
 }
 
 /// The inverse of the node's own unit triangle, a column at a time by the
-/// columns of the triangle; an entry under `cut_inverse` is left out, the sums are made with it.
+/// columns of the triangle. An entry under `cut_inverse` is left out, one
+/// under `cut_carried` not carried on to later rows either: most of a
+/// column is nearly nothing, and carrying it on was most of the making.
 fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void {
     const m = hi - lo;
     const columns = &piece.columns;
@@ -334,7 +306,7 @@ fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void 
         @memset(x[j..], 0);
         x[j] = 1;
         for (j..m) |k| {
-            if (x[k] == 0) continue;
+            if (@abs(x[k]) < cut_carried) continue;
             const from = columns.starts.items[k];
             const end = columns.starts.items[k + 1];
             for (columns.others.items[from..end], columns.values.items[from..end]) |row, value| {
@@ -349,11 +321,15 @@ fn invert(gpa: Allocator, piece: *Piece, lo: u32, hi: u32) Allocator.Error!void 
     }
 }
 
-/// Puts column `k`, whose entries from `from` to `end` are still to be met, into the list of the next row it meets.
-fn wait(first: []u32, next: []u32, at: []u32, others: []const u32, k: u32, from: u32, end: u32) void {
-    if (from == end) return;
-    const row = others[from];
-    at[k] = from;
-    next[k] = first[row];
-    first[row] = k;
+/// Column `k`, whose entries from `from` on are still to be met, waits for
+/// the next row it meets: in that row's list where it is one of `node`'s, else with the node.
+fn wait(gpa: Allocator, queue: *const Queue, tree: *const Tree, pieces: []Piece, node: u32, k: u32, from: u32) Allocator.Error!void {
+    const own = tree.node_of[k];
+    const list = &pieces[own].columns;
+    if (from == list.starts.items[k - tree.nodes[own].rows.from + 1]) return;
+    queue.at[k] = from;
+    const row = list.others.items[from];
+    if (row >= tree.nodes[node].rows.to) return pieces[node].waiting.append(gpa, k);
+    queue.next[k] = queue.first[row];
+    queue.first[row] = k;
 }

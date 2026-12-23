@@ -41,8 +41,6 @@ pub const Sides = struct {
     up: Side,
     /// The nodes above parts, by height, the lowest first.
     heights: []const Height,
-    /// Entries both ways.
-    entries: u32,
 
     /// Both sweeps of a whole triangle pair, `lower` by rows and `upper` by
     /// rows, as one set. Caller owns the result and must `deinit` it.
@@ -54,7 +52,7 @@ pub const Sides = struct {
         for (rows, 0..) |*row, k| row.* = @intCast(k);
         const down: Side = try .init(arena.allocator(), gpa, n, rows, lower.starts.items, lower.others.items, lower.values.items, .down);
         const up: Side = try .init(arena.allocator(), gpa, n, rows, upper.starts.items, upper.others.items, upper.values.items, .up);
-        return .{ .arena = arena, .down = down, .up = up, .heights = &.{}, .entries = @intCast(lower.others.items.len + upper.others.items.len) };
+        return .{ .arena = arena, .down = down, .up = up, .heights = &.{} };
     }
 
     /// The sweeps of `set`, `columns` holding every node of it and under it.
@@ -86,7 +84,7 @@ pub const Sides = struct {
             from = end;
         }
         // Last: the arena is copied into the result, so nothing may allocate after it.
-        return .{ .arena = arena, .down = down, .up = up, .heights = heights.items, .entries = draft.entries };
+        return .{ .arena = arena, .down = down, .up = up, .heights = heights.items };
     }
 
     /// Frees the sweeps.
@@ -136,7 +134,6 @@ const Draft = struct {
     /// Per row: its place among the rows of the side in the making.
     place: []u32,
     cursors: []u32,
-    entries: u32 = 0,
 
     /// The way down for the rows of `nodes`: the columns that hold an entry in them, ascending.
     fn reading(draft: *Draft, nodes: []const u32, taken: Taken) Allocator.Error!Side {
@@ -202,7 +199,6 @@ const Draft = struct {
     }
 
     fn side(draft: *Draft, rows: []const u32, starts: []const u32, others: []const u32, values: []const f32, taken: Taken, direction: @import("slices.zig").Direction) Allocator.Error!Side {
-        draft.entries += @intCast(others.len);
         return .init(draft.memory, draft.gpa, draft.n, rows, starts, others, values, if (taken == .inverse) .at_once else direction);
     }
 

@@ -35,7 +35,8 @@ pub const Sweeps = struct {
     sides: []Sides,
     /// `1 / D`.
     inverse: []const f32,
-    /// Entries the two sweeps read, and the products its making took.
+    /// Twice the entries of L, what a direction is priced by whatever form
+    /// the sweeps take, and the products its making took.
     entries: u32,
     products: u64,
 
@@ -177,5 +178,5 @@ fn sweepsOf(gpa: Allocator, structure: *const Structure, lower: *const Rows, upp
     const sides = try memory.alloc(Sides, 1);
     sides[0] = try .whole(gpa, structure.n, lower, upper);
     // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = sides[0].entries, .products = products };
+    return .{ .arena = arena, .shares = shares, .sides = sides, .inverse = inverse, .entries = @intCast(lower.others.items.len + upper.others.items.len), .products = products };
 }
