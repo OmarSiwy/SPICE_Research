@@ -159,13 +159,12 @@ pub const Side = struct {
     pub fn init(arena: Allocator, gpa: Allocator, n: u32, rows: []const u32, starts: []const u32, indices: []const u32, values: []const f32, direction: Direction) Allocator.Error!Side {
         const m: u32 = @intCast(rows.len);
         assert(starts.len == rows.len + 1);
-        const scratch = try gpa.alloc(u32, n + 4 * @as(usize, m) + 1);
+        const scratch = try gpa.alloc(u32, n + 2 * @as(usize, m));
         defer gpa.free(scratch);
         // One more than a row's level, 0 for a row that is not here.
         const level = scratch[0..n];
         const by_length = scratch[n..][0..m];
-        const order = scratch[n + m ..][0..m];
-        const widths = scratch[n + 2 * m ..][0..m];
+        const order = scratch[n + m ..];
         @memset(level, 0);
         var levels: u32 = 0;
         var longest: u32 = 0;
@@ -200,11 +199,10 @@ pub const Side = struct {
             order[place.*] = i;
             place.* += 1;
         }
-        // `counts[k]` is the end of level `k` now.
-        cheapest(order, starts, counts[0..levels], widths, scratch[n + 3 * m ..]);
+        // From here `counts[k]` is the end of level `k`.
         var slice_count: usize = 0;
         var places: usize = 0;
-        var cursor: Cut = .{ .order = order, .starts = starts, .widths = widths };
+        var cursor: Cut = .{ .order = order, .starts = starts, .ends = counts[0..levels] };
         while (cursor.next()) |slice| {
             slice_count += 1;
             places = slice.at + @as(usize, slice.rows) * slice.length;
@@ -214,7 +212,7 @@ pub const Side = struct {
         const entries = try arena.alloc(f32, places);
         const taken = try arena.alloc(u32, m);
         for (taken, order) |*row, k| row.* = rows[k];
-        cursor = .{ .order = order, .starts = starts, .widths = widths };
+        cursor = .{ .order = order, .starts = starts, .ends = counts[0..levels] };
         for (slices) |*slice| slice.* = cursor.next().?;
         switch (others) {
             inline else => |into| for (slices) |slice| for (order[slice.first..][0..slice.rows], 0..) |i, l| {
@@ -275,11 +273,8 @@ pub const Side = struct {
     }
 };
 
-/// The rows a slice of a sweep may have, and what one costs in half cycles of a Zen 2, measured (docs/DECISIONS.md HF12):
-/// its rows' own entries, each read and written alone, and every entry of its longest row.
+/// The slices of a sweep: a level's rows by sixteens, what is left of it by the narrower ones.
 const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
-const slice_price = [_]u32{ 82, 48, 30, 14 };
-const entry_price = [_]u32{ 22, 11, 6, 3 };
 
 /// The rows a matrix's slices are sorted within.
 const window = 64;
@@ -295,14 +290,19 @@ const gathers = builtin.zig_backend == .stage2_llvm and builtin.cpu.arch == .x86
 const Cut = struct {
     order: []const u32,
     starts: []const u32,
-    /// By place in `order`: the rows of the slice that begins there (`cheapest`).
-    widths: []const u32,
+    /// The end of each level in `order`.
+    ends: []const u32,
     row: u32 = 0,
+    level: usize = 0,
     at: u32 = 0,
 
     fn next(cut: *Cut) ?Slice {
         if (cut.row == cut.order.len) return null;
-        const rows = cut.widths[cut.row];
+        while (cut.ends[cut.level] <= cut.row) cut.level += 1;
+        const left = cut.ends[cut.level] - cut.row;
+        const rows: u32 = inline for (sweep_widths) |width| {
+            if (left >= width) break width;
+        } else unreachable;
         const longest = cut.order[cut.row];
         const slice: Slice = .{ .first = cut.row, .rows = rows, .length = cut.starts[longest + 1] - cut.starts[longest], .at = cut.at };
         cut.row += rows;
@@ -331,30 +331,6 @@ pub inline fn gather(comptime T: type, comptime width: comptime_int, comptime I:
 }
 
 // ---- private ----
-
-/// Cuts every level into slices the cheapest way: from its last row to its first, the width there with which that slice and
-/// the best of the rest cost least. So a long row does not lengthen fifteen short ones beside it; no row's sum
-/// depends on it. `cost` is scratch, a word a row and one more.
-fn cheapest(order: []const u32, starts: []const u32, ends: []const u32, widths: []u32, cost: []u32) void {
-    var first: usize = 0;
-    for (ends) |end| {
-        cost[end] = 0;
-        var at: usize = end;
-        while (at > first) {
-            at -= 1;
-            const length = starts[order[at] + 1] - starts[order[at]];
-            cost[at] = std.math.maxInt(u32);
-            inline for (sweep_widths, slice_price, entry_price) |width, own, entry| if (at + width <= end) {
-                const whole = own + entry * length + cost[at + width];
-                if (whole < cost[at]) {
-                    cost[at] = whole;
-                    widths[at] = width;
-                }
-            };
-        }
-        first = end;
-    }
-}
 
 /// One gather: four or eight `f32`, or four `f64`.
 inline fn load(comptime T: type, comptime width: comptime_int, base: [*]const T, at: @Vector(width, u32)) @Vector(width, T) {
