@@ -51,3 +51,30 @@ to fail on `logic_10k` unless evaluation is a larger part there than that.
 
 **Result** at 582ec73 (`logs/home-582ec73.txt`): fails on `digital_pll`, 1.03x where 1.4 was asked; every other part holds, `logic_10k` at
 1.40x. My expectation for `logic_10k` was too low: its loop without replay took 1.04 s, not 0.87.
+
+## Part by part, and on two real cores
+
+`gap.py` on the reference machine, alone, 11 turns, af87d1b (`logs/gap-af87d1b.txt`), ms:
+
+| `digital_pll` | core, loop | core, replay | `a-timed` | replay less `a-timed` |
+|---|---|---|---|---|
+| evaluate | 258 | 157 | 214 | -58 |
+| assemble | 230 | 231 | 79 | 152 |
+| factor and solve | 258 | 257 | 231 | 19 |
+| step control | 103 | 58 | 38 | 19 |
+| set-up | 41 | 41 | 48 | -6 |
+| rest | 20 | 20 | -14 | 34 |
+| whole | 908 | 778 | 598 | 160 |
+
+On `caravel_clocking` replay takes evaluate from 257 to 136 and assembly is 241 against 78: 164 of the 232 ms between the two programs.
+So replay does what it should there, and the assembly is what the core has left to win. (The loop here publishes the updated
+point, whose step control is dearer without replay; the line's loop publishes ngspice's.)
+
+Two real cores, a GitHub runner, 9 turns (`cores.py`, `logs/cores-af87d1b.txt`): the bits of one worker in every turn. One worker
+over two under replay, evaluate: 1.59 on `ring_10k`, 1.51 on `sram_10k`, 1.46 on the chain, **1.11 on `logic_10k` and
+`digital_pll`, 1.00 on `caravel_clocking`**; plain, 1.80 to 1.91 at 10,000 transistors and 1.4 on the layouts. Assembly 1.18 to 1.62; the linear part 0.97 to
+1.29; step control 1.03 to 1.17; set-up and the rest 1.
+
+**Expected of one parallel run over all batches' blocks of 256** (written before its first run): evaluate one over two at least 1.5 on
+all six cases, bits equal, and no case's replay slower than now on one core by more than 3%.
+

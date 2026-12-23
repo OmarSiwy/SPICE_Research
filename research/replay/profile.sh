@@ -1,11 +1,11 @@
 #!/bin/bash
 # Where a run spends its samples, by inlined source function: the loop and replay on each case, on a runner.
-#   profile.sh <window-memory> <case>...        (the program unstripped)
+#   profile.sh <window-memory> <case>...        (the program unstripped; $DECKS: a folder of descriptions, the campaign's decks otherwise)
 # The shares are of one machine that others use too: they say where to look, not how fast it is.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); program=$1; shift; work=$(mktemp -d)
 gcc -O2 -shared -fPIC "$here/sample.c" -o "$work/sample.so"
-python3 -B "$here/../window/kill_line.py" decks "$work/decks"
+if [ -n "${DECKS:-}" ]; then ln -s "$DECKS" "$work/decks"; else python3 -B "$here/../window/kill_line.py" decks "$work/decks"; fi
 for case in "$@"; do for bypass in none budget; do
   SAMPLES=$work/samples LD_PRELOAD=$work/sample.so "$program" "$work/decks/$case.txt" repeats="${REPEATS:-20}" window=1 bypass=$bypass | tail -1 | cut -d' ' -f5-
   python3 - "$program" "$work/samples" "$case $bypass" <<'P'

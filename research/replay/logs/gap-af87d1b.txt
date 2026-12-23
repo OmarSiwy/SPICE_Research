@@ -1,0 +1,23 @@
+load 1.06 1.31 1.91 1/175 21968
+
+| `digital_pll`, ms | core, loop | core, replay | a-timed | a-timed, all | loop less replay (quartiles) | replay less a-timed |
+|---|---|---|---|---|---|---|
+| evaluate | 258 | 157 | 214 | 535 | 100 (95 to 110) | -58 |
+| assemble | 230 | 231 | 79 | 78 | -0 (-9 to 6) | 152 |
+| linear | 258 | 257 | 231 | 236 | 2 (-4 to 22) | 19 |
+| step | 103 | 58 | 38 | 38 | 46 (42 to 50) | 19 |
+| set-up | 41 | 41 | 48 | 48 | -0 (-1 to -0) | -6 |
+| rest | 20 | 20 | -14 | -13 | 0 (-0 to 1) | 34 |
+| whole | 908 | 778 | 598 | 918 | 147 (123 to 198) | 160 |
+
+| `caravel_clocking`, ms | core, loop | core, replay | a-timed | a-timed, all | loop less replay (quartiles) | replay less a-timed |
+|---|---|---|---|---|---|---|
+| evaluate | 257 | 136 | 172 | 533 | 120 (111 to 131) | -36 |
+| assemble | 239 | 241 | 78 | 76 | -2 (-6 to 19) | 164 |
+| linear | 260 | 257 | 235 | 234 | 3 (-5 to 23) | 23 |
+| step | 113 | 63 | 40 | 40 | 51 (47 to 56) | 24 |
+| set-up | 74 | 74 | 55 | 56 | -1 (-5 to 0) | 19 |
+| rest | 25 | 25 | -13 | -12 | 0 (-0 to 1) | 37 |
+| whole | 963 | 797 | 569 | 930 | 170 (151 to 240) | 232 |
+load 1.01 1.23 1.83 1/184 22587
+ALONE: others used 8% of a core over 83 s

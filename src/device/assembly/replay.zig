@@ -4,8 +4,9 @@
 //! only the transistors evaluated whose terminals left their budget. An
 //! element is an instance in one lane.
 //!
-//! A block at a time, so that its columns stay in the second cache: every
-//! element is tested; the awake ones are copied together, `pack` at a time,
+//! One parallel run over the blocks of every replaying batch together, since
+//! a circuit of many cards has small batches. In a block: the iterate is
+//! gathered; every element is tested; the awake ones are copied together, `pack` at a time,
 //! limited, evaluated at full width and copied back with what they show of
 //! their curvature; then every element's own staged partials carry its
 //! currents and charges from the point it was evaluated at to the iterate.
@@ -27,8 +28,8 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, worker_count: u32) Allocator.Error!Kept`
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
-//! - `pub fn moveCharges(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, entries: []const u32, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn linearize(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) u64`
+//! - `pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -64,7 +65,8 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
-    /// Per block of the batch at hand: its elements evaluated.
+    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`.
+    blocks: []Block,
     found: []u32,
     /// Per worker, the elements of its block to evaluate, ascending, whole
     /// vectors of them, and the points they were evaluated at.
@@ -90,7 +92,7 @@ pub const Kept = struct {
         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
         errdefer gpa.free(kept.shapes);
         var count: u32 = 0;
-        var longest: u32 = 0;
+        var block_count: usize = 0;
         kept.columns_max = 0;
         for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
             first.* = none;
@@ -98,7 +100,7 @@ pub const Kept = struct {
             first.* = count;
             const elements = batch.instance_count * lane_count;
             count += elements;
-            longest = @max(longest, elements);
+            block_count += @divCeil(elements, block_len);
             const record = device.layoutOf(device.kindOf(batch));
             kept.columns_max = @max(kept.columns_max, 2 * @as(usize, record.unknown_count) + record.field_count + record.linearize_count);
         }
@@ -108,8 +110,21 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
-        kept.found = try gpa.alloc(u32, @divCeil(longest, block_len));
+        kept.found = try gpa.alloc(u32, block_count);
         errdefer gpa.free(kept.found);
+        kept.blocks = try gpa.alloc(Block, block_count);
+        errdefer gpa.free(kept.blocks);
+        var next: usize = 0;
+        for (circuit.batches, kept.first, 0..) |batch, first, index| {
+            if (first == none) continue;
+            const elements = batch.instance_count * lane_count;
+            var from: u32 = 0;
+            while (from < elements) : (from += block_len) {
+                kept.blocks[next] = .{ .batch = @intCast(index), .from = from, .end = @min(elements, from + block_len) };
+                next += 1;
+            }
+        }
+        assert(next == block_count);
         kept.awake = try gpa.alloc(u32, block_len * worker_count);
         errdefer gpa.free(kept.awake);
         kept.points = try gpa.alloc([rows]f64, block_len * worker_count);
@@ -127,7 +142,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -142,10 +157,8 @@ pub const Kept = struct {
 };
 
 const none = std.math.maxInt(u32);
-/// Elements of one block: their columns, some 340 bytes an element, take a third of a second cache of 1 MB.
-const block_len = 1024;
-/// Elements of a stretch of the carry: its terminal voltages stay in the first cache.
-const stretch_len = 256;
+/// The most elements of one block: some 10 to 25 us of work, and its terminal voltages lie in the first cache.
+const block_len = 256;
 /// Elements evaluated together: whole vectors of the widest width, their columns in the first two caches.
 const pack = 128;
 
@@ -175,6 +188,9 @@ const Column = enum(u8) {
         return @fromBackingInt(@intCast(first + k));
     }
 };
+
+/// Elements `from .. end` of one batch: what a worker takes at a time.
+const Block = struct { batch: u32, from: u32, end: u32 };
 
 /// What an element has shown of its curvature, in half the bits: a vector a
 /// direction, its rows' currents, then their charges. Eight elements' vectors
@@ -232,7 +248,60 @@ const Shape = struct {
     }
 };
 
-/// One `linearize` of one batch, shared by its workers.
+/// One pass over every block, shared by the workers: of `linearize`, whose
+/// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
+const Pass = struct {
+    kept: *Kept,
+    circuit: *const Circuit,
+    layout: Layout,
+    stage: *Stage,
+    plane: []const f64,
+    width: exec.Width,
+
+    fn taskOf(pass: *const Pass, index: usize) Task {
+        const offsets = pass.layout.offsets[index];
+        return .{
+            .kept = pass.kept,
+            .shape = &pass.kept.shapes[index],
+            .rule = pass.kept.rule.?,
+            .first = pass.kept.first[index],
+            .elements = @as(usize, offsets.instance_count) * pass.stage.lane_count,
+            .batch = pass.circuit.batches[index],
+            .offsets = offsets,
+            .stage = pass.stage,
+            .width = pass.layout.widthOf(index, pass.width),
+        };
+    }
+
+    fn linearize(pass: *const Pass, index: u32, worker: u32) void {
+        const at = pass.kept.blocks[index];
+        const task = pass.taskOf(at.batch);
+        pass.gather(&task, at, .set);
+        pass.kept.found[index] = task.linearize(at.from, at.end, worker);
+    }
+
+    fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
+        const at = pass.kept.blocks[index];
+        const task = pass.taskOf(at.batch);
+        pass.gather(&task, at, .add);
+        task.carry(at.from, at.end, .charges);
+    }
+
+    /// The plane at the terminals of the block's elements, into their gathered iterate or onto it.
+    fn gather(pass: *const Pass, task: *const Task, at: Block, comptime how: enum { set, add }) void {
+        const lanes: usize = pass.stage.lane_count;
+        for (0..rows) |terminal| {
+            const tape = pass.layout.entries[task.offsets.first_unknown + terminal * task.offsets.instance_count ..][0..task.offsets.instance_count];
+            const column = task.unknown(pass.stage.unknowns, terminal)[at.from..at.end];
+            for (column, at.from..) |*value, element| {
+                const read = pass.plane[if (lanes == 1) tape[element] else core.lanes.laneIndex(tape[element / lanes], element % lanes, lanes)];
+                value.* = if (how == .set) read else value.* + read;
+            }
+        }
+    }
+};
+
+/// One batch of a pass.
 const Task = struct {
     kept: *Kept,
     shape: *const Shape,
@@ -261,16 +330,13 @@ const Task = struct {
         return staging.column(f64, task.stage.cells, task.offsets.first_cell, task.offsets.instance_count, output, task.stage.lane_count);
     }
 
-    /// Block `index` from its iterate to its cells; see the file's header.
-    fn block(task: *const Task, index: u32, worker: u32) void {
-        const from = @as(usize, index) * block_len;
-        const end = @min(task.elements, from + block_len);
+    /// Elements `from .. end` from their gathered iterate to their cells (see the file's header); how many were evaluated.
+    fn linearize(task: *const Task, from: usize, end: usize, worker: u32) u32 {
         const awake = task.kept.awake[block_len * worker ..][0..block_len];
         const points = task.kept.points[block_len * worker ..][0..block_len];
         const found = switch (task.width) {
             inline else => |width| task.testAt(comptime width.lanes(), from, end, awake),
         };
-        task.kept.found[index] = found;
         var first: usize = 0;
         while (first < found) : (first += pack) {
             // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
@@ -281,9 +347,9 @@ const Task = struct {
             @memset(elements[count..padded], elements[count - 1]);
             task.evaluate(elements[0..padded], points[first..][0..count], worker);
         }
-        var at = from;
-        while (at < end) : (at += stretch_len) task.carry(at, @min(end, at + stretch_len), .all);
+        task.carry(from, end, .all);
         task.place(awake[0..found], points[0..found]);
+        return found;
     }
 
     /// Writes the elements `from .. end` that must be evaluated into `out`, ascending, and returns how many.
@@ -330,7 +396,7 @@ const Task = struct {
     /// iterate as its point; with `.charges` those alone.
     fn carry(task: *const Task, from: usize, end: usize, comptime what: enum { all, charges }) void {
         if (what == .all) for (0..rows) |at| @memcpy(task.unknown(task.stage.limited, at)[from..end], task.unknown(task.stage.unknowns, at)[from..end]);
-        var volts: [directions][stretch_len]f64 = undefined;
+        var volts: [directions][block_len]f64 = undefined;
         const reference = task.unknown(task.stage.unknowns, task.shape.unknown[directions])[from..end];
         for (&volts, task.shape.unknown[0..directions]) |*column, at| {
             for (column[0..reference.len], task.unknown(task.stage.unknowns, at)[from..end], reference) |*volt, value, base| volt.* = value - base;
@@ -341,9 +407,9 @@ const Task = struct {
         }
     }
 
-    fn carryRow(task: *const Task, from: usize, end: usize, volts: *const [directions][stretch_len]f64, output: u8, base: Column, partials: [directions]u8) void {
+    fn carryRow(task: *const Task, from: usize, end: usize, volts: *const [directions][block_len]f64, output: u8, base: Column, partials: [directions]u8) void {
         const out = (task.cells(output) orelse return)[from..end];
-        const still: [stretch_len]f64 = @splat(0);
+        const still: [block_len]f64 = @splat(0);
         var columns: [directions][]const f64 = undefined;
         for (&columns, partials) |*column, partial| column.* = if (task.cells(partial)) |cell| cell[from..end] else still[0..out.len];
         const zero = task.own(base)[from..end];
@@ -357,7 +423,7 @@ const Task = struct {
         }
     }
 
-    inline fn carryLanes(comptime W: usize, at: usize, out: []f64, zero: []const f64, partials: [directions][]const f64, volts: *const [directions][stretch_len]f64) void {
+    inline fn carryLanes(comptime W: usize, at: usize, out: []f64, zero: []const f64, partials: [directions][]const f64, volts: *const [directions][block_len]f64) void {
         const F = core.lanes.Lanes(f64, W);
         var sum = F.load(zero, at);
         for (partials, volts) |partial, *volt| sum += F.load(partial, at) * F.load(volt, at);
@@ -498,63 +564,33 @@ const Made = struct {
     }
 };
 
-/// Linearizes batch `index` (`batch`, at `offsets`, its iterate gathered in
-/// `stage.unknowns`, its previous points in `stage.limited`): evaluates the
-/// elements the rule wakes and stages every element's currents and charges
-/// at the iterate along its own partials. `stage.limited` then holds each
-/// element's point: the limiter's of an evaluated one, else the iterate.
-/// Returns how many elements were evaluated. Allocates nothing. The staged
-/// bytes do not depend on the worker count, nor on `width`.
-/// Asserts that the batch replays and that the rule is set.
-pub fn linearize(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) u64 {
-    assert(kept.replays(index));
+/// Linearizes every batch that replays at the unknowns `x`, their previous
+/// points in `stage.limited`: evaluates the elements the rule wakes and
+/// stages every element's currents and charges at the iterate along its own
+/// partials. `stage.limited` then holds each element's point, the limiter's
+/// of an evaluated one, else the iterate, and `stage.moved_lanes` the lanes a
+/// limiter moved one in. Returns how many were evaluated. Allocates nothing.
+/// The staged bytes do not depend on the worker count, nor on `width`.
+/// Asserts that the rule is set.
+pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) u64 {
+    const kept = &stage.kept.?;
     assert(!stage.unlimited);
-    const elements = @as(usize, offsets.instance_count) * stage.lane_count;
-    const task: Task = .{
-        .kept = kept,
-        .shape = &kept.shapes[index],
-        .rule = kept.rule.?,
-        .first = kept.first[index],
-        .elements = elements,
-        .batch = batch,
-        .offsets = offsets,
-        .stage = stage,
-        .width = width,
-    };
-    const block_count: u32 = @intCast(@divCeil(elements, block_len));
-    pool.run(block_count, &task, Task.block);
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
+    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width }), Pass.linearize);
     var count: u64 = 0;
-    for (kept.found[0..block_count]) |found| count += found;
+    for (kept.found) |found| count += found;
     kept.evaluations += count;
     return count;
 }
 
-/// Moves the staged charges of batch `index` to the point `step` away from
-/// the iterate its columns hold, a displacement of the unknowns laid out as
-/// `linearize`'s `x`, and the columns with them: each element's charges read
-/// off its own line there, whose reference stays. `entries` is the layout's
-/// tape. Allocates nothing. Asserts that the batch replays.
-pub fn moveCharges(kept: *Kept, index: usize, batch: Batch, offsets: Offsets, entries: []const u32, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
-    assert(kept.replays(index));
-    const elements = @as(usize, offsets.instance_count) * stage.lane_count;
-    const task: Task = .{ .kept = kept, .shape = &kept.shapes[index], .rule = kept.rule.?, .first = kept.first[index], .elements = elements, .batch = batch, .offsets = offsets, .stage = stage, .width = width };
-    const Moving = struct { task: *const Task, entries: []const u32, step: []const f64 };
-    pool.run(@intCast(@divCeil(elements, block_len)), &(Moving{ .task = &task, .entries = entries, .step = step }), struct {
-        fn block(moving: *const Moving, at_block: u32, _: u32) void {
-            const by = moving.task;
-            const lanes = by.stage.lane_count;
-            var from = @as(usize, at_block) * block_len;
-            const end = @min(by.elements, from + block_len);
-            while (from < end) : (from += stretch_len) {
-                const to = @min(end, from + stretch_len);
-                for (0..rows) |at| {
-                    const tape = moving.entries[by.offsets.first_unknown + at * by.offsets.instance_count ..];
-                    for (by.unknown(by.stage.unknowns, at)[from..to], from..) |*value, element| value.* += moving.step[core.lanes.laneIndex(tape[element / lanes], element % lanes, lanes)];
-                }
-                by.carry(from, to, .charges);
-            }
-        }
-    }.block);
+/// Moves the staged charges of every batch that replays to the point `step`
+/// away from the iterate its columns hold, a displacement of the unknowns
+/// laid out as `linearize`'s `x`, and the columns with them: each element's
+/// charges read off its own line there, whose reference stays. Allocates nothing.
+pub fn moveCharges(circuit: *const Circuit, layout: Layout, stage: *Stage, step: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    const kept = &stage.kept.?;
+    assert(step.len == @as(usize, layout.entry_count) * stage.lane_count);
+    pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = step, .width = width }), Pass.moveCharges);
 }
 
 // ---- private ----
@@ -614,7 +650,7 @@ inline fn scatter(comptime F: type, column: []f64, elements: *const [F.width]u32
 
 comptime {
     assert(@sizeOf(Shown) == 96);
-    assert(pack % 8 == 0 and block_len % pack == 0 and block_len % stretch_len == 0);
+    assert(pack % 8 == 0 and block_len % pack == 0);
 }
 
 // ---- tests ----
