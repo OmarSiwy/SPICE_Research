@@ -25,9 +25,7 @@
 //! - `pub const defect`: `samples`, `Ledger`, `worst`.
 //! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
-//! - `pub const trajectory`: the trajectory store (R8).
 //! - `pub const step_machine`: B5 (a known gap).
-//! - `pub const adjoint_noise`: A6 (a known gap).
 //! - `pub const warped_envelope`: S4 (a known gap).
 //! - `pub const published`: which point of a converged step a run publishes.
 
@@ -53,12 +51,8 @@ pub const defect = @import("defect.zig");
 pub const elements = @import("elements.zig");
 /// ngspice's time-grid policy.
 pub const policy = @import("policy.zig");
-/// The trajectory store.
-pub const trajectory = @import("trajectory.zig");
 /// B5, the step machine.
 pub const step_machine = @import("step_machine.zig");
-/// A6, adjoint sampled noise.
-pub const adjoint_noise = @import("adjoint_noise.zig");
 /// S4, the warped envelope.
 pub const warped_envelope = @import("warped_envelope.zig");
 /// Which point of a converged step a run publishes.
@@ -95,9 +89,7 @@ test {
     _ = defect;
     _ = elements;
     _ = policy;
-    _ = trajectory;
     _ = step_machine;
-    _ = adjoint_noise;
     _ = warped_envelope;
     _ = published;
 }

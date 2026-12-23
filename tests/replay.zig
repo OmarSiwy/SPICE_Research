@@ -390,6 +390,19 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+    // A noise analysis is linear about the run's points, and no run with replay was compared with a refined one as it reads them (TN1).
+    const read = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = rows[0..1], .tnoise = &.{.{ .output = .from(1), .instants = &.{1e-9} }} },
+        .machine = &machine,
+        .contract = contract,
+    });
+    try testing.expectEqual(null, read.refusal);
+    for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {
+        try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
+        try testing.expectEqual(plan.Reason.replay_not_judged, row.plan.reasonOf(.bypass));
+    };
 }
 
 test "a lane that replays beside others has the bytes it has alone" {
