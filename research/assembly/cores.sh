@@ -10,7 +10,7 @@ pairs=$1 old=$2 regions=$3; shift 3
 cases=() pins=(); for word in "$@"; do case $word in *=*) pins+=("$word") ;; *) cases+=("$word") ;; esac; done; set -- "${cases[@]}"
 lscpu | grep -E "Model name|^CPU\(s\)|Thread|L2|L3"
 driver() {
-  (cd "$1/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease -Dprobe=true --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  (cd "$1" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dprobe --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 }
 git -C "$root" cat-file -e "$old" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$old"
 mkdir -p /tmp/old; git -C "$root" archive "$old" | tar -x -C /tmp/old
@@ -34,7 +34,7 @@ taskset -c "$cores" python3 "$here/regions.py" "$pairs" "$(seq -s, 1 "$count")" 
 # over the step's charges. The old tree is timed by the new one's driver.
 cp "$here"/*.zig "$here"/build.zig.zon /tmp/old/research/assembly/
 for tree in /tmp/old "$root"; do
-  (cd "$tree/research/assembly" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Doptimize=ReleaseFast --prefix /tmp/alone) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; continue; }
+  (cd "$tree" && python3 -m ziglang build assembly-driver -Doptimize=ReleaseFast --prefix /tmp/alone) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; continue; }
   echo "$tree"
   for round in 1 2 3; do for workers in $(seq 1 "$count"); do
     taskset -c "$cores" /tmp/alone/bin/assembly-driver "${decks[@]}" rounds=41 "workers=$workers" 2>&1 | grep " reduced:"

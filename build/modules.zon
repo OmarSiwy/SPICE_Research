@@ -1,12 +1,10 @@
-// The build graph as data. `build.zig` reads this file and nothing in it
-// needs editing to add a module, a test suite or a compile-fail case: append
-// an entry here.
+// The build graph as data. `build.zig` reads this file and is not edited to
+// add a module, a suite, a case or a check: append an entry here.
 //
 // An import is a module name, or `alias=module` to import a module under
-// another name. Besides the entries below, `build.zig` itself makes
-// `gompute`, `vera_abi` (the model library's ABI), `production` (the models
-// `-Dmodels` chose), `probe_options`,
-// `probe_options_on`, `probe_options_off` and `bench_options` (the `-Dcase` name).
+// another name. Besides the modules below `build.zig` makes `gompute`,
+// `vera_abi` (the model library's ABI), `production` (the names of the
+// models `-Dmodels` chose) and `probe_options`.
 .{
     // The module DAG, leaves first. An entry may import only entries above
     // it; an import of one below panics the build. An entry is a source
@@ -15,8 +13,6 @@
     .modules = .{
         .{ .name = "core", .path = "src/core/root.zig" },
         .{ .name = "probe", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options" } },
-        .{ .name = "probe_on", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_on" }, .tested = false },
-        .{ .name = "probe_off", .path = "src/probe/root.zig", .imports = .{ "core", "probe_options=probe_options_off" }, .tested = false },
         // Gompute loads the GPU drivers with dlopen, so `exec` links libc.
         .{ .name = "exec", .path = "src/exec/root.zig", .imports = .{ "core", "gompute" }, .link_libc = true },
         // Committed device state, breakpoints, located events and their scope: what the time loop does between solves.
@@ -32,7 +28,6 @@
         .{ .name = "kernel", .path = "src/kernel/root.zig", .imports = .{ "core", "exec", "device", "solver" } },
         // The device stage of the spine: where the device kernels are driven and their regions open.
         .{ .name = "assembly", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe", "exec", "events", "device", "kernel", "solver" } },
-        .{ .name = "assembly_on", .path = "src/device/assembly/root.zig", .imports = .{ "core", "probe=probe_on", "exec", "events", "device", "kernel", "solver" }, .tested = false },
         .{ .name = "registry", .path = "src/registry/root.zig", .imports = .{ "core", "probe", "exec", "solver", "assembly" } },
         // The operating point of a lane batch: Newton with limiting and the continuation ladder, as op and dc run it.
         .{ .name = "operating_point", .path = "src/operating_point/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly" } },
@@ -74,6 +69,9 @@
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
         .{ .name = "bottleneck", .path = "src/bench/root.zig", .imports = .{ "core", "probe", "exec", "device", "registry", "plan", "run", "analyses" } },
 
+        // The time windows' circuits, which tests/window.zig and research/window share.
+        .{ .name = "fixture", .path = "tests/fixtures/time_window.zig", .imports = .{ "core", "device", "exec", "probe", "solver", "assembly", "events", "techniques", "analyses", "run" }, .tested = false },
+
         // Registries over tests/registry/: two that conform and three that must not compile.
         .{ .name = "fixture_techniques", .glob = "tests/registry/techniques", .contract = "technique", .imports = .{ "core", "exec", "assembly" } },
         .{ .name = "fixture_analyses", .glob = "tests/registry/analyses", .contract = "analysis", .linked = "fixture_techniques", .imports = .{ "core", "registry", "fixture_techniques" } },
@@ -86,107 +84,128 @@
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
     },
 
-    // The program `zig build bench` runs. It may import any module above.
-    .bench = .{ .name = "bench", .path = "tools/bench.zig", .imports = .{ "probe", "exec", "plan", "cases", "bottleneck", "bench_options" } },
-    // The program `zig build calibrate` runs: the machine file of this host and its first CUDA card.
-    .calibrate = .{ .name = "calibrate_tool", .path = "tools/calibrate.zig", .imports = .{ "plan", "calibrate" } },
-    // The program `zig build hotpath` runs under its gate: what a run of each analysis costs the machine.
-    // `circuit-core`: the example front end (estimate, run, calibrate).
-    .command = .{ .name = "command_tool", .path = "tools/circuit_core.zig", .imports = .{ "advise", "description", "exec", "forecast", "probe", "run" } },
-    .hotpath = .{ .name = "hotpath_tool", .path = "tools/hotpath/main.zig", .imports = .{ "core", "probe", "exec", "run", "circuits", "bench_cards", "bottleneck" } },
+    // The programs, one compilation of the core for all four: tools/programs.zig runs the one its name says.
+    .programs = .{ "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath" },
 
-    // The codegen probe and the assertion cases: each is built for a fixed
-    // target or mode of its own, with these imports made from the source
-    // modules above, as the build makes them.
-    .codegen = .{ .name = "codegen", .path = "tests/codegen.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver" } },
-    .asserts = .{ .name = "asserts", .path = "tests/asserts.zig", .imports = .{"core"} },
-    // The model library against a second copy of the same sources compiled
-    // in the test, one root per model of the default set (build.zig makes
-    // its imports: `vera_abi`, `model_link_options`, `inline_copy`).
-    .model_link = .{ .name = "model_link", .path = "tests/model_link.zig" },
+    // The programs under research/ that time and compare the core, each a step that installs it, built as `-Doptimize` and
+    // `-Dprobe` say. `check` type-checks them all, so that a rename in the core cannot break one unseen.
+    .drivers = .{
+        .{ .name = "vs-driver", .path = "research/vs-ngspice/driver.zig" },
+        .{ .name = "vs-planes", .path = "research/vs-ngspice/planes.zig" },
+        .{ .name = "assembly-driver", .path = "research/assembly/driver.zig" },
+        .{ .name = "factor-driver", .path = "research/factor/driver.zig" },
+        .{ .name = "lanes-driver", .path = "research/factor/lanes.zig" },
+        .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
+        .{ .name = "window-added", .path = "research/window/added.zig" },
+        .{ .name = "window-memory", .path = "research/window/memory.zig" },
+    },
 
-    // Suites under tests/: each is a test root of its own.
+    // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
+    // unless it says `in`, `out` or `both`.
     .suites = .{
-        .{ .name = "kernels", .path = "tests/kernels.zig", .imports = .{ "core", "exec", "kernel" } },
-        .{ .name = "probe_counts", .path = "tests/probe_counts.zig", .imports = .{ "core", "exec", "probe=probe_on" } },
-        .{ .name = "probe_off", .path = "tests/probe_off.zig", .imports = .{ "core", "probe=probe_off" } },
-        .{ .name = "registry_lists", .path = "tests/registry/lists.zig", .imports = .{ "core", "fixture_techniques", "fixture_analyses" } },
-        .{ .name = "devices", .path = "tests/devices.zig", .imports = .{ "core", "exec", "device", "kernel" } },
+        .{ .path = "kernels.zig" },
+        .{ .path = "probe_counts.zig", .probe = .in },
+        .{ .path = "probe_off.zig", .probe = .out },
+        .{ .path = "registry/lists.zig" },
+        .{ .path = "devices.zig" },
         // Every exported GPU entry against the host's width-1 run, bit for bit, one test per entry: the oracle of a card.
-        .{ .name = "gpu_oracle", .path = "tests/gpu_oracle.zig", .imports = .{ "core", "exec", "device", "kernel", "solver" } },
-        .{ .name = "assembly", .path = "tests/assembly.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on" } },
-        .{ .name = "output_round_trip", .path = "tests/output_round_trip.zig", .imports = .{ "core", "output" } },
-        .{ .name = "schedule", .path = "tests/schedule.zig", .imports = .{ "core", "exec", "sched" } },
+        .{ .path = "gpu_oracle.zig" },
+        .{ .path = "assembly.zig", .probe = .in },
+        .{ .path = "output_round_trip.zig" },
+        .{ .path = "schedule.zig" },
         // What a front end asks before it runs: the plan foretold, the pick, the record that teaches the next answer.
-        .{ .name = "advise_suite", .path = "tests/advise.zig", .imports = .{ "advise", "bench_cards", "circuits", "core", "exec", "forecast", "plan", "probe", "run" }, .probed = true },
-        .{ .name = "placement", .path = "tests/placement/root.zig", .imports = .{ "exec", "plan" } },
-        // `probed`: also run against the graph with the probe set the other way.
-        .{ .name = "spine", .probed = true, .path = "tests/spine.zig", .imports = .{ "core", "exec", "probe", "device", "output", "sched", "plan", "techniques", "analyses", "run" } },
+        .{ .path = "advise.zig", .probe = .both },
+        .{ .path = "placement/root.zig" },
+        .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.
-        .{ .name = "kept_memory", .path = "tests/kept_memory.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
-        .{ .name = "slice", .path = "tests/slice.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run" } },
+        .{ .path = "kept_memory.zig" },
+        .{ .path = "slice.zig" },
         // The registered items' files against the planner's own table of them.
-        .{ .name = "registered", .path = "tests/registered.zig", .imports = .{ "core", "solver", "estimate", "plan" } },
+        .{ .path = "registered.zig" },
         // The known-gap table: every check expected to fail as its row says, and docs/TESTING.md listing exactly the rows.
-        .{ .name = "known_gaps", .path = "tests/known_gaps.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "cases", "bottleneck", "documents" } },
-        .{ .name = "bench_cases", .probed = true, .path = "tests/bench.zig", .imports = .{ "core", "exec", "probe", "sched", "run", "cases", "bottleneck" } },
+        .{ .path = "known_gaps.zig" },
+        .{ .path = "bench.zig", .probe = .both },
         // The transient: closed forms, the collection's hand-worked run, order, charge, breakpoints, lanes and workers.
-        .{ .name = "transient", .path = "tests/transient.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        .{ .path = "transient.zig" },
         // The transient against ngspice 45.2: three decks, each a fixture with its own tolerance.
-        .{ .name = "ngspice_transient", .path = "tests/ngspice_transient.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "registry", "analyses", "run" } },
+        .{ .path = "ngspice_transient.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
-        .{ .name = "device_noise", .path = "tests/device_noise.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
+        .{ .path = "device_noise.zig" },
         // Derivatives by the devices' parameters against the circuit solved with each moved, and the parameters that have none, refused.
-        .{ .name = "device_sensitivity", .path = "tests/device_sensitivity.zig", .imports = .{ "core", "exec", "probe", "device", "small_signal", "sched", "plan", "analyses", "run" } },
+        .{ .path = "device_sensitivity.zig" },
         // What an operating point and a sweep are off by, against ngspice's own distance from the solved answer.
-        .{ .name = "ngspice_static", .path = "tests/ngspice_static.zig", .imports = .{ "core", "exec", "probe", "device", "sched", "plan", "analyses", "run" } },
+        .{ .path = "ngspice_static.zig" },
         // Which iterations limiting refuses: a branch voltage a limiter moved, on rails no source holds too.
-        .{ .name = "limits", .path = "tests/limits.zig", .imports = .{ "core", "exec", "probe", "device", "assembly", "plan", "run", "circuits", "bench_cards" } },
+        .{ .path = "limits.zig" },
         // The matrix without the nodes ideal sources fix, against the same run with the whole one, source by source and analysis by analysis.
-        .{ .name = "reduced", .path = "tests/reduced.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
+        .{ .path = "reduced.zig" },
         // Transients behind a held factor against exact ones: steps, answers, windows, lanes, refusals.
-        .{ .name = "held", .path = "tests/held.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "registry", "run", "analyses", "circuits", "bench_cards" } },
+        .{ .path = "held.zig" },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
-        .{ .name = "step_machine", .path = "tests/step_machine.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "registry", "analyses", "run" } },
+        .{ .path = "step_machine.zig" },
         // The small-signal analyses on the shared example against the collection's scripts.
-        .{ .name = "small_signal_suite", .path = "tests/small_signal.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        .{ .path = "small_signal.zig" },
         // The periodic steady state: shooting and harmonic balance against the collection, against each other and the transient.
-        .{ .name = "steady", .path = "tests/steady.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "sched", "plan", "analyses", "run" } },
+        .{ .path = "steady.zig" },
         // How far both periodic solvers are from the truth at the default tolerances.
-        .{ .name = "periodic_truth", .path = "tests/periodic_truth.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "plan", "analyses", "run" } },
+        .{ .path = "periodic_truth.zig" },
         // The digital primitives in the transient: a ripple counter against an event-driven model, a gate.
-        .{ .name = "digital", .path = "tests/digital.zig", .imports = .{ "core", "exec", "probe", "device", "plan", "run", "analyses", "circuits" } },
+        .{ .path = "digital.zig" },
         // A6, adjoint sampled noise, on round 1's trajectory against its own result and a noise Monte Carlo.
-        .{ .name = "adjoint_noise", .path = "tests/adjoint_noise.zig", .imports = .{ "core", "exec", "solver" } },
+        .{ .path = "adjoint_noise.zig" },
         // The symbolic step's counts under both orderings on the bench's generators and a real block, against a dense elimination.
-        .{ .name = "orderings", .path = "tests/orderings.zig", .imports = .{ "core", "solver", "device", "assembly", "techniques", "circuits" } },
+        .{ .path = "orderings.zig" },
         // The sparse factor under 100 random numberings of a mesh and an RC chain: the same cost, the same answer.
-        .{ .name = "numberings", .path = "tests/numberings.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "analyses", "techniques", "circuits", "bench_cards" } },
+        .{ .path = "numberings.zig" },
         // The Newton system pulled at the slots devices touch, against plain sums over every slot.
-        .{ .name = "assemble", .path = "tests/assemble.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "techniques", "circuits" } },
+        .{ .path = "assemble.zig" },
         // N2 and the solve forms through the spine on the bench's SRAM array: mesh blocks, N2 against direct, lanes, forms against replay.
-        .{ .name = "torn", .path = "tests/torn.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "analyses", "circuits" } },
+        .{ .path = "torn.zig" },
         // The operating point's continuation ladder, MOS limiting and nodesets, against ngspice and closed forms.
-        .{ .name = "continuation", .probed = true, .path = "tests/continuation.zig", .imports = .{ "core", "exec", "probe", "device", "solver", "assembly", "registry", "plan", "techniques", "analyses", "run", "sched", "circuits", "cases", "bottleneck" } },
+        .{ .path = "continuation.zig", .probe = .both },
         // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
-        .{ .name = "model_kernels", .path = "tests/model_kernels.zig", .imports = .{ "core", "device" } },
+        .{ .path = "model_kernels.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
-        .{ .name = "models", .path = "tests/models.zig", .imports = .{ "core", "exec", "probe", "events", "solver", "device", "kernel", "assembly", "plan", "run", "analyses" } },
-        // The slow tier (`zig build test-slow`): checks a Debug build takes seconds to run.
-        .{ .name = "bypass_stage", .path = "tests/bypass/stage.zig", .imports = .{ "core", "exec", "probe=probe_on", "device", "assembly=assembly_on", "bench_cards" } },
-        .{ .name = "bypass_spine", .path = "tests/bypass/spine.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "circuits", "bench_cards" } },
-        .{ .name = "static_pattern", .path = "tests/static_pattern.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "assembly", "techniques", "circuits", "bench_cards" } },
-        .{ .name = "wave_lanes", .path = "tests/wave_lanes.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "operating_point", "circuits", "bench_cards" } },
-        .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
+        .{ .path = "models.zig" },
+        .{ .path = "bypass/stage.zig", .probe = .in },
+        .{ .path = "bypass/spine.zig" },
+        .{ .path = "static_pattern.zig" },
+        .{ .path = "wave_lanes.zig" },
+        .{ .path = "wave_order.zig" },
         // A window of time steps: one lane against the loop, workers, each step certified, what it refuses.
-        .{ .name = "time_window", .path = "tests/window.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "registry", "plan", "sched", "run", "analyses", "techniques", "circuits", "bench_cards", "window" } },
+        .{ .path = "window.zig" },
         // Replay on a budget: a kept linear model read at another point, the loop with it, what is refused.
-        .{ .name = "replay", .path = "tests/replay.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "plan", "run", "analyses", "techniques", "circuits", "bench_cards" } },
-        .{ .name = "shared_factor", .path = "tests/shared_factor.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "estimate", "analyses", "techniques", "circuits" } },
+        .{ .path = "replay.zig" },
+        .{ .path = "shared_factor.zig" },
         // The quick calibration of this host for forecasts, whole reference runs and its text form.
-        .{ .name = "slow_calibration", .path = "tests/slow/calibration.zig", .imports = .{ "advise", "bench_cards", "circuits", "core", "forecast", "probe", "run" }, .probed = true, .slow = true },
-        .{ .name = "transient_counts", .slow = true, .path = "tests/slow/transient_counts.zig", .imports = .{ "core", "exec", "probe=probe_on", "sched", "run", "cases", "bottleneck" } },
-        .{ .name = "adjoint_monte_carlo", .slow = true, .path = "tests/slow/adjoint_monte_carlo.zig", .imports = .{ "core", "exec", "solver" } },
+        .{ .path = "slow/calibration.zig", .probe = .both },
+        .{ .path = "slow/transient_counts.zig", .probe = .in },
+        .{ .path = "slow/adjoint_monte_carlo.zig" },
+    },
+
+    // The aborting runs of tests/asserts.zig.
+    .assert_cases = .{ "handle_none_index", "handle_from_sentinel", "table_over_capacity" },
+
+    // The pairs `gen_<name>` and `hand_<name>` of tests/codegen.zig and the verdict of tools/asm_probe.py each must keep. It is
+    // pinned because a side with more instructions but some packed ones is called NEGATIVE, and a real residue can be such a side.
+    .codegen_pairs = .{
+        "handle_index=IDENTICAL",       "lanes_select=FOLDED",       "lane_index=IDENTICAL",
+        "probe_off=FOLDED",             "rt_residual=EQUIVALENT",    "rt_residual_w4=IDENTICAL",
+        "exponential_w4=IDENTICAL",     "sum3_w4=IDENTICAL",         "multiply_w4=IDENTICAL",
+        "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
+    },
+
+    // What the kernels' PTX must hold: every entry src/kernel/root.zig exports, so that one that stops being exported fails the
+    // build, and a 64-bit divide (tests/gpu_oracle.zig covers the same entries on a card).
+    .ptx = .{
+        "div.rn.f64",              ".entry sample_exponential(", ".entry gather(",           ".entry reduce(",
+        ".entry rt_linearize(",     ".entry rt_residual(",        ".entry lrs_linearize(",    ".entry lrs_residual(",
+        ".entry sql_linearize(",    ".entry sql_residual(",       ".entry cnl_linearize(",    ".entry cnl_residual(",
+        ".entry em1_linearize(",    ".entry em1_residual(",       ".entry cubic_linearize(",  ".entry cubic_residual(",
+        ".entry toggle_linearize(", ".entry toggle_residual(",    ".entry nand_linearize(",   ".entry nand_residual(",
+        ".entry em1_limit(",        ".entry em1_shift(",          ".entry sql_limit(",        ".entry sql_shift(",
+        ".entry sum2(",             ".entry sum3(",               ".entry apply_matrix(",     ".entry lu_factor(",
+        ".entry lu_solve(",         ".entry lu_replay(",          ".entry lu_replay_solve(",  ".entry newton_update(",
     },
 
     // Files that must fail to compile. The case passes only when one error
@@ -195,79 +214,72 @@
         .{
             .name = "launch_wrong_column",
             .path = "tests/compile_fail/launch_wrong_column.zig",
-            .imports = .{ "core", "exec", "kernel" },
             .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
         },
         .{
             .name = "kernel_entry_mismatch",
             .path = "tests/compile_fail/kernel_entry_mismatch.zig",
-            .imports = .{ "core", "exec" },
             .message = "kernel 'mismatched': entry parameter 1 is [*]f32, its declaration needs [*]f64",
         },
         .{
             .name = "requirement_unmet",
             .path = "tests/compile_fail/requirement_unmet.zig",
-            .imports = .{"core"},
             .message = "pss on tableau: requires R5 (adjoint_solves) R9 (matrix_free), which the combination does not provide",
         },
         .{
             .name = "technique_missing",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_technique_missing"},
+            .under_test = "fixture_technique_missing",
             .message = "tests/registry/technique_missing/loop.zig: missing declaration `pub const provides: core.requirements.Set`",
         },
         .{
             .name = "analysis_wrong",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_analysis_wrong"},
+            .under_test = "fixture_analysis_wrong",
             .message = "tests/registry/analysis_wrong/noise.zig: declaration `requires` has type `[]const u8`, expected `pub const requires: core.requirements.Set`",
         },
         .{
             .name = "analysis_signature",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_analysis_signature"},
+            .under_test = "fixture_analysis_signature",
             .message = "tests/registry/analysis_signature/dc.zig: declaration `depends` has type `fn () analysis.Prerequisites`, expected `pub fn depends(params: Params) registry.analysis.Prerequisites`",
         },
         .{
             .name = "analysis_unlinked",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_analysis_unlinked"},
+            .under_test = "fixture_analysis_unlinked",
             .message = "tests/registry/analysis_unlinked/tran.zig: declaration `default_technique` names `tableau`, which is no file of the linked registry",
         },
         .{
             .name = "case_missing",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_case_missing"},
+            .under_test = "fixture_case_missing",
             .message = "tests/registry/case_missing/ring.zig: missing declaration `pub const status: registry.case.Status`",
         },
         .{
             .name = "case_signature",
             .path = "tests/compile_fail/registry_entries.zig",
-            .imports = .{"registry_under_test=fixture_case_signature"},
+            .under_test = "fixture_case_signature",
             .message = "tests/registry/case_signature/ring.zig: declaration `build` has type `fn (mem.Allocator, u32) error{OutOfMemory}!circuit.Circuit`, expected `pub fn build(gpa: Allocator, size: Size) Allocator.Error!core.circuit.Circuit`",
         },
         .{
             .name = "device_missing_eval",
             .path = "tests/compile_fail/device_missing_eval.zig",
-            .imports = .{ "core", "device" },
             .message = "device 'broken': missing declaration `pub inline fn eval(comptime S: type, x: [unknown_count]S.V, model: Model, instance: contract.Lanes(Instance, S.V)) contract.Rows(@This(), S)`",
         },
         .{
             .name = "device_unknown_declaration",
             .path = "tests/compile_fail/device_unknown_declaration.zig",
-            .imports = .{ "core", "device" },
             .message = "device 'typo': unknown public declaration `noise_generator`; the contract's names are in docs/DEVICE_INTERFACE.md",
         },
         .{
             .name = "device_pattern_mismatch",
             .path = "tests/compile_fail/device_pattern_mismatch.zig",
-            .imports = .{ "core", "device" },
             .message = "device 'leaky': row 'p' depends on {p, n}, but jac_pattern declares {p}",
         },
         .{
             .name = "stage_commits",
             .path = "tests/compile_fail/stage_commits.zig",
-            .imports = .{"solver"},
             .message = "error: cannot assign to constant",
         },
     },

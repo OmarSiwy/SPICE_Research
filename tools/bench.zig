@@ -1,7 +1,7 @@
 //! The bench entry: the registered cases in; one TSV row per region of each
 //! case on standard output, for a script to diff between commits, and a
-//! table per case on standard error, for a person. `-Dcase=<name>` runs one
-//! case. `build.zig` builds this program from the graph's bench instance,
+//! table per case on standard error, for a person. Arguments name
+//! the cases to run. `build.zig` builds this program from the graph's bench instance,
 //! always `ReleaseFast` with the probe in; the comptime block below fails
 //! the build of any other wiring. A runnable case with a lane that does not
 //! complete fails the run with `error.IncompleteCase`, after every case has
@@ -9,7 +9,7 @@
 //! Cites: build brief 4.11 ("One command"); docs/BENCH.md.
 //!
 //! Contents:
-//! - `pub fn main(init: std.process.Init) !void`: `zig build bench [-Dcase=<name>] [-- <case>... workers=<n> width=<w> machine=<file>]`.
+//! - `pub fn main(init: std.process.Init) !void`: `zig build bench [-- <case>... workers=<n> width=<w> machine=<file>]`.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -18,7 +18,6 @@ const exec = @import("exec");
 const plan = @import("plan");
 const cases = @import("cases");
 const bottleneck = @import("bottleneck");
-const options = @import("bench_options");
 
 /// Where the two texts go.
 const Writers = struct { tsv: *std.Io.Writer, table: *std.Io.Writer };
@@ -29,8 +28,8 @@ comptime {
     std.debug.assert(builtin.mode == .fast);
 }
 
-/// Runs every case, or the one `-Dcase` names, and writes the TSV and the table.
-/// Errors: `UnknownCase` when `-Dcase` or an argument names no case;
+/// Runs every case, or those the arguments name, and writes the TSV and the table.
+/// Errors: `UnknownCase` when an argument names no case;
 /// `InvalidWorkers` when `workers=` is not a positive integer; `InvalidWidth`
 /// when `width=` names no `exec.Width`; `InvalidPin` when a pin names no
 /// value of its plan field; `IncompleteCase`
@@ -68,7 +67,6 @@ pub fn main(init: std.process.Init) !void {
             try chosen.append(init.arena.allocator(), argument);
         } else return unknown(argument);
     }
-    if (options.case) |wanted| if (!registered(wanted)) return unknown(wanted);
 
     var single: exec.Pool = try .init(gpa, io, 1);
     defer single.deinit(gpa);
@@ -93,8 +91,7 @@ pub fn main(init: std.process.Init) !void {
     var incomplete: u32 = 0;
     inline for (comptime std.enums.values(cases.Tag)) |tag| {
         const name = cases.entries[@backingInt(tag)].name;
-        const built = if (options.case) |only| std.mem.eql(u8, only, name) else true;
-        const wanted = built and (chosen.items.len == 0 or named(chosen.items, name));
+        const wanted = chosen.items.len == 0 or named(chosen.items, name);
         if (wanted and !try runCase(tag, gpa, io, pools, writers, machine, overrides)) {
             std.debug.print("bench: case '{s}' is runnable and a lane did not complete\n", .{name});
             incomplete += 1;
