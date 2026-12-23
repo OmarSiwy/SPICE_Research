@@ -1712,7 +1712,8 @@ The contract's noise is one density per generator with no frequency, so
 thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
 flicker and table generators are left out, and a generator whose term is
 correlated or has a flicker part reads NaN (V18). Alternative: a
-frequency argument, which changes the contract.
+frequency argument, which changes the contract. What is left out is named in
+every noise run's report (NO1).
 
 **M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
 The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
@@ -1998,7 +1999,6 @@ the worst frequency and its operating point 5.6e-16 V from ngspice's, and
 the tolerance is 6e-11, about ten times that (T13). Seen red: a
 production model's capacitance stamps entered unsigned fail it (and the
 BSIM4 transient deck of ML8).
-
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
@@ -2628,8 +2628,8 @@ the core shoots on all of `x`: the fixed point is the same (it is
 consistent, so the algebraic rows hold), the algebraic columns of `M` are
 harmless (`M - I` has `-1` there), and nothing needs a state selection. The
 derivative of the discrete map is the same recursion on the sensitivity
-columns with each step's own factor: Newton's acceptance keeps the point it
-linearised at, so the last factor of a step is at the converged point
+columns with each step's own factor: the last factor of a step is at the point
+Newton accepted, its last update before the one published (SC10)
 (A08: "the factorisations are those already computed"). An oscillator adds
 the period's column, the weight's own derivative `dw/dT = -w/T`, exact for
 the discrete map, and the phase row `x(0)[entry] = level` (A08's
@@ -3593,9 +3593,8 @@ off to ngspice's 0.11.
 *What else it moved.* The step machine's comparison (T11). A deck that settles
 carries its start's error, so a transient's figures below 1e-3 V taken before
 this may hold some of it.
-*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
-`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
-converge on. ngspice has no case beside them here, and no error was measured.
+*The same in harmonic balance and shooting:* SC10. docs/ARCHITECTURE.md 7.1
+lists every publisher and its point.
 
 **SC9. Which lanes a limiter moved is asked in the chunk that limited them.**
 `limitedLanes` walked every unknown of every limiting transistor, one at a
@@ -3635,6 +3634,77 @@ Alternative: the limit hook saying it itself. It knows, but the generated
 one returns points and no mask, and the hand-written one's mask is dropped
 by `Limit`; that is a change to VerA and to the library's ABI for what is
 left, one comparison an unknown.
+
+**SC10. A periodic solve keeps its last updates.** (Line written before anything was measured.)
+Harmonic balance (`src/periodic/balance.zig`) and shooting's outer loop
+(`src/analysis/pss.zig`) stop at the iterate they linearised at, and so does
+every time step of shooting's period (`src/periodic/flow.zig`): SC8's cause.
+*The line.* On every case of `tests/periodic_truth.zig`, for both solvers: no
+further from the truth than the code before it, worst over the unknowns and
+the period, but for the truth's own doubt; and as many iterations of either
+loop as before. The truth is harmonic balance with more harmonics solved
+fully, checked against the long transient settled at a tight tolerance and
+extrapolated to a step of zero. One case over it and this is not the fix.
+*Result, at the default tolerances, the same iterations of either loop in all ten rows* (volts, the worst node):
+
+| Case | Solver | From the truth, before; now | From its own grid solved fully, before; now |
+|---|---|---|---|
+| `driven` | balance | 1.2e-5; 7.8e-6 | 4.0e-6; 1.7e-9 |
+| | shooting | 1.25e-3; 3.35e-4 | 1.2e-3; 3.5e-7 |
+| `diode` | balance | 7.9e-5; 5.3e-7 | 7.9e-5; 7.5e-8 |
+| | shooting | 1.03e-4; 1.5e-5 | 1.2e-4; 1.0e-9 |
+| `rectifier` | balance | 1.3e-3; 1.3e-3 | 1.5e-12; 2e-15 |
+| | shooting | 4.626e-4; **4.656e-4** | 6.3e-6; 8.4e-11 |
+| `clipper` | balance | 5.6e-3; 5.6e-3 | 1.7e-7; 1.4e-10 |
+| | shooting | 1.07e-3; **1.27e-3** | 9.3e-4; 1.3e-7 |
+| `oscillator` | balance | 5.86e-4; 5.82e-4 | 5.87e-4; 5.82e-4 |
+| | shooting | 8.5e-5; 2.7e-6 | 8.6e-5; 2.2e-11 |
+
+*The line is missed on one row and not decided on another.* The rectifier's
+shooting is 3 uV further from the truth, where the truth is sure to 0.28 uV.
+The clipper's is 0.2 mV further, inside a truth sure only to 0.33 mV. On both,
+Newton's error had the other sign than the steps' and hid part of it: what is
+left is the grid's own error, to 1e-10 and 1e-7 V. Kept all the same: an error
+that depends on where Newton happens to stop is no accuracy to keep, and eight
+rows are nearer or equal. The test allows 1% for it.
+*How.* Harmonic balance adds the step it accepts, and the frequency's. A time
+step of shooting moves its point and its charges as a transient does
+(`T.moveTo`). Shooting's last step moves the start, so it moves the whole
+orbit, one of two ways (`steady.shooting.Moved`), counted before anything is
+allocated. While every step's sensitivities take at most 8 MB a lane
+(`8 n (n + 1) (steps + 1)` bytes: 101 unknowns at 100 steps), `Flow` keeps
+them and nothing is evaluated. Above that one more period is run from the
+moved start without sensitivities: no memory, and two to three Newton
+iterations a step, which `n` solves a step outweigh there, on a card too. At
+1,000 unknowns the kept ones would be 0.8 GB, for a run that needed 24 MB. The
+count is a lane's, never the batch's: a lane's bits do not depend on its
+neighbours; 8 MB and not more, because a batch multiplies it. The row reports
+the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
+*The oscillator's balance kept 0.58 mV:* not Newton's stop but its phase row, SC11.
+
+**SC11. Harmonic balance gives the phase row its residual.**
+Since SC10 the oscillator's balance was the one case still far off, 0.58 mV
+from its own harmonics solved fully. A stop of GMRES 1,000 times tighter took
+it to 0.004 uV, so the stop was blamed.
+*The line* (written before anything was built): on every case of
+`tests/periodic_truth.zig` within 1 uV of what that tighter stop gives, and at
+most 1.1 times the present GMRES iterations (39, 27, 215, 87, 30).
+*What it was.* Two stops, loose for a step that cannot be the last and tight
+for one that passes Newton's test, as the held solver has them (HF3), were
+built first and did nothing: 0.58 mV at every tight stop, and 66 mV with a
+looser loose one, under a test that passed. The error had the shape of the
+orbit's own slope: the orbit was right and late. The phase row's right-hand
+side was written as zero, as if `x_0[entry]` still stood at its level; GMRES
+leaves a share of the residual in that row, each step adds its own, and nothing
+saw it or took it back. The row now has its residual, `level - x_0[entry]`.
+*Result.* The line holds: 582 uV to 0.015 for the same 4 Newton and 30 GMRES
+iterations; the driven cases have no such row and are as they were.
+*Its price.* The drift now counts in Newton's test: at 12 and 24 harmonics a
+fifth iteration is run, 39 of GMRES to 30, for 0.9 and 1.7 mV down to 1e-6 uV.
+*Alternative:* turn the finished orbit in time until its pin stands at the
+level, an exact symmetry of a circuit with no clock: never an iteration more,
+0.05 to 0.35 uV left, 40 lines, and Newton's test as blind as before.
+*For any error left after a tight last step:* look at its shape first.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
@@ -3951,6 +4021,16 @@ point used. One routine moves the point in the loop and in the window
 device with committed state sends back to the loop publishes the same point.
 The step machine publishes its own stages' point alone.
 
+**TW11. A window's lane asks for as much memory wherever that memory lies.**
+Its planes start on cache lines inside an arena whose nodes started
+where the allocator put them, so the padding before a plane, and at some sizes
+the number of nodes, followed the address: 46 or 49 requests for one run of
+three lanes, by the place in the line. A run given `run.Memory` (KM1) could
+then make a new request in its second run, and the test that fails each request in turn
+saw two counts. The nodes start on a line now. `tests/window.zig` counts the
+requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
+known size a lane, which would save the requests as well.
+
 ## How long a run will take (the owner's request, 22 December)
 
 **FC1. A transient's least steps come from the step rule itself.**
@@ -4111,6 +4191,59 @@ eliminating sources inside the ordering (a pivot of 1 on the branch row does
 the same arithmetic, but the long rows are still scattered into the factor);
 a matrix per analysis (two symbolic steps and two factors to save one pull).
 
+**GA1. The assembly sums eight slots of one shape side by side.**
+Each slot of the matrix and each row of the residual sums a list of 1 to 18
+staged cells. Walked one after another, the end of nearly every list is a missed
+branch. `kernel.grouping` sorts the slots of a chunk (some 1,500) by the
+lengths of their lists, once per topology, and lays eight neighbours' lists
+side by side; `kernel.pull` then forms eight sums at once. It replaces
+A1's two passes and the product `J_step x`, whose rows are now part of the
+same lists.
+*Bits.* Every list keeps its order. A list shorter than its group's longest ends
+in a cell that holds zero (`Stage.padded`). In round-to-nearest a sum that
+begins at +0 is never -0: x + (-x) is +0, and +0 + -0 is +0. So adding +0 to it
+changes no bit, a NaN or an infinity included. The bytes are the old
+ones at every width, lane count and worker count (`src/kernel/pull.zig`,
+`tests/assemble.zig`).
+*Neighbours.* Within one shape the slots are sorted by the first cell they
+read. Where a circuit repeats, the eight cells of a term then lie side by
+side: one word names them and one load reads them. That is every row on
+`tran_chain_10k`, four in five on `sram_10k`, none on `logic_10k`.
+*Several lanes.* A row is decoded once for its eight slots, each summed on
+vectors of its own lanes.
+*One owner.* A chunk is one worker's. The matrix's and the residual's chunks go out in
+one run of the team, cut at equal work, not at equal slots; a table never
+depends on the workers.
+*The long sums* of a rail's row keep their order: its current and its charge are
+summed together, so the row costs the longer of the two waits.
+*Tried and dropped:* running those two sums beside the groups (no gain: the
+processor's additions were not what was idle), prefetching the cells ahead
+(1.1 to 1.3 times slower), huge pages (no gain), hardware gathers (0.87 to
+0.95 of the time, but only as inline assembly for one processor family).
+*On a card.* One work item a slot, launched in the order of this table: the items of a
+group end together. The padding is not needed there. Not built.
+
+**GA2. The step's bound divides only where a charge may set it.**
+`policy.bounds` wants the smallest of one bound a charge, at eight divisions
+each. The products with the steps' inverses say, with room for 32 roundings
+where 12 happen, which charges cannot be the smallest; the others are divided as
+before. So the result has the old bits, and a NaN or an infinity takes the
+divided path. One lane's rows are split over the team, and so are the
+charges themselves (`StepCharges.read`: every column of a stretch before the next
+stretch), the prediction and the convergence test, which at one lane now goes
+through vectors of its unknowns.
+
+**GA3. A session builds the tables it pulls by, and no others.**
+Where the matrix is reduced (AS1) nothing pulls the whole one, so
+`systemOf` builds no table of it; the waves' probe, the one reader of
+the whole matrix there, sums its slots from the pull maps (`restingJacobian`).
+A held column is pulled only while its source moves, and a sum of 256
+terms or more finds no seven like it: both are read from the pull maps where
+they lie, neither copied nor sorted. The rest repays its sorting after 6 to 15
+iterations. So a session whose rows expect fewer than 40 (an operating point,
+a DC sweep) gets tables that only list the slots, which costs next to nothing
+and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
+
 ## The held factor (candidate A's linear part)
 
 **HF1. One factor steers many solves; the assembled matrix is what is solved.**
@@ -4188,8 +4321,11 @@ would pay for and every reader would have to choose between.
 The matrix is pulled from every transistor's own cells at each iteration.
 Nothing is summed ahead over those that replay (the owner's rule O-BA).
 
-**RB2. Test, evaluation and carry go block by block, packs in whole vectors.**
-A block is 1,024 transistors, some 340 bytes each. The awake are copied
+**RB2. One parallel run over blocks of every replaying batch, packs in whole vectors.**
+A block is at most 256 transistors of one batch: gathered, tested, evaluated
+where awake, carried. All batches' blocks go in one run, since a layout has a
+batch a card and a card some hundred transistors: with a run a batch and
+blocks of 1,024, two workers gained nothing on `caravel_clocking`. The awake are copied
 together 128 at a time, since a kernel at full width costs a fifth of one
 at a time, and the last vector is filled with copies of the last one. The
 curvature table is turned eight by eight between the transistors' order and
@@ -4211,6 +4347,7 @@ same answer as before. Those evaluated report through `kernel.moved`, and a
 safety build walks all of them and compares.
 A model with memory from step to step does not replay: BSIM4 has none (VK10).
 
+
 **TW11. A window's lane asks for as much memory wherever that memory lies.**
 Its planes start on cache lines inside an arena whose nodes started
 where the allocator put them, so the padding before a plane, and at some sizes
@@ -4220,3 +4357,21 @@ then make a new request in its second run, and the test that fails each request 
 saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
+
+## The gaps to the original plan (branch `analyses-gaps`)
+
+**NO1. A noise run names every noise source it leaves out.**
+The mapping drops flicker and tabled generators (M10), and until now a run
+said nothing. On one BSIM4 amplifier (`tests/omitted_noise.zig`) the core's
+noise is ngspice's without its flicker part to 1e-3, so 34 times too low at
+1 kHz and 1,000 at 1 Hz. The library's layout record now lists the names
+(`abi.Layout.omitted`, ABI version 3; no entry and no device changes); `run.Report`
+has them per query (`omitted_noise`: model, batch, how many devices, source),
+and `advise` prints them before anything else and has them in its JSON. Which
+analyses read noise is what they already declare (`noise_definitions`), so
+`pnoise` is covered with `noise`.
+*A source is named because its model has it*, on or off: MOS1's is off unless
+its card sets KF, and the record is read before any card. Too many names, never
+too few. *Not named:* a source the model file itself does not have, as
+`diode.va` has no KF. A correlated white source needs no name: it reads NaN
+(M10), and so does the sum. *It goes* when flicker is carried (V18).

@@ -12,6 +12,7 @@
 //!     - `pub inline fn perLane(column: []const f64, lane: usize) F.V`
 //! - `pub const Axis = enum`: what the elements of a vector are.
 //! - `pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void`
+//! - `pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void`: `run` in longer chunks.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -43,6 +44,14 @@ pub fn Group(comptime W: usize, comptime axis: Axis) type {
 /// and the pass walks entries `first .. end` by `G.step`. It may write only
 /// those. Allocates nothing. Asserts at least one lane.
 pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void {
+    runIn(exec.chunk_len, pool, width, lane_count, entry_count, context, pass);
+}
+
+/// `run` with `chunk_len` entries of a lone lane in a chunk, for a pass so
+/// short that the usual chunk is over before another worker has begun.
+/// Asserts whole vectors a chunk at every width.
+pub fn runIn(comptime chunk_len: u32, pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: usize, context: anytype, comptime pass: anytype) void {
+    comptime assert(chunk_len % exec.chunk_len == 0);
     assert(lane_count >= 1);
     if (entry_count == 0) return;
     const Shared = struct { context: @TypeOf(context), entry_count: usize };
@@ -53,11 +62,11 @@ pub fn run(pool: *exec.Pool, width: exec.Width, lane_count: u32, entry_count: us
         }
     }.group);
     switch (width) {
-        inline else => |w| pool.run(@intCast(@divCeil(entry_count, exec.chunk_len)), &shared, struct {
+        inline else => |w| pool.run(@intCast(@divCeil(entry_count, chunk_len)), &shared, struct {
             fn chunk(of: *const Shared, index: u32, _: u32) void {
                 const W = comptime w.lanes();
-                const first = @as(usize, index) * exec.chunk_len;
-                const end = @min(of.entry_count, first + exec.chunk_len);
+                const first = @as(usize, index) * chunk_len;
+                const end = @min(of.entry_count, first + chunk_len);
                 const wide_end = first + (end - first) / W * W;
                 pass(Group(W, .entries), of.context, 0, first, wide_end);
                 pass(Group(1, .entries), of.context, 0, wide_end, end);

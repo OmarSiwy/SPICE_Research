@@ -17,6 +17,7 @@
 //! - `pub const Stage = struct`: the planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
+//!     - `pub fn padded(stage: Stage) []f64`
 //!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
@@ -226,8 +227,10 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const cells = try gpa.alloc(f64, @as(usize, layout.cell_count) * lane_count);
-        errdefer gpa.free(cells);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1) * lane_count);
+        errdefer gpa.free(every_cell);
+        const cells = every_cell[0 .. every_cell.len - lane_count];
+        @memset(every_cell[cells.len..], 0);
         const limited = try gpa.alloc(f64, unknowns.len);
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
@@ -265,7 +268,7 @@ pub const Stage = struct {
     pub fn deinit(stage: *Stage, gpa: Allocator) void {
         gpa.free(stage.unknowns);
         gpa.free(stage.fields);
-        gpa.free(stage.cells);
+        gpa.free(stage.padded());
         gpa.free(stage.limited);
         gpa.free(stage.columns);
         gpa.free(stage.junction_lanes);
@@ -274,6 +277,12 @@ pub const Stage = struct {
         if (stage.bypass) |*remembered| remembered.deinit(gpa);
         if (stage.kept) |*kept| kept.deinit(gpa);
         stage.* = undefined;
+    }
+
+    /// `cells` and one cell more, number `Layout.cell_count`, which holds
+    /// zero in every lane: what a list of terms is padded with.
+    pub fn padded(stage: Stage) []f64 {
+        return stage.cells.ptr[0 .. stage.cells.len + stage.lane_count];
     }
 
     /// From here on `linearize` evaluates only the transistors that `rule`
