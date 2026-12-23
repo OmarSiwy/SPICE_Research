@@ -1,5 +1,5 @@
 //! The Newton system's pull, one run of the team: a step-size plane, the
-//! staged device cells and the tables of `pull_table.zig` in; the Newton
+//! staged device cells and the tables of `grouping.zig` in; the Newton
 //! matrix, the residual and the devices' charges out. A matrix entry is its
 //! step-size value plus its conductance terms and, in a transient, plus the
 //! lane's weight times its capacitance terms; an entry no iteration device
@@ -31,15 +31,18 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const exec = @import("exec");
+const grouping = @import("grouping.zig");
 const reduce = @import("reduce.zig");
-const tables = @import("pull_table.zig");
 const Term = @import("device").staging.Term;
-const Table = tables.Table;
-const Order = tables.Order;
-const Run = tables.Run;
+
+/// The lists the pull walks, eight of one shape side by side, built once per topology.
+pub const table = @import("pull/table.zig");
+const Table = grouping.Table;
+const Order = grouping.Order;
+const Run = grouping.Run;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
-const group = tables.group;
+const group = grouping.group;
 
 /// Which system is pulled: a point at rest, without charges; a transient
 /// step; or a step whose past is not known yet, its charges written but
@@ -56,6 +59,9 @@ pub const Residual = struct { table: *const Table, values: []const f64, x: []con
 /// The devices' charges: the step-size devices' at zero in, all devices'
 /// out, and the past's part of `dq/dt`, read in a step alone.
 pub const Charges = struct { offset: []const f64, history: []const f64, out: []f64 };
+
+/// Which plane a destination belongs to.
+const Plane = enum { matrix, residual };
 
 /// What every worker is given.
 const Context = struct {
@@ -87,7 +93,7 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
     if (order.refs.len == 0) return;
     // A worker for each chunk's worth of work, at most.
     const work = order.work[order.refs.len] - order.work[0];
-    const active: u32 = @intCast(@min(pool.workerCount(), @max(1, work / tables.work_per_chunk)));
+    const active: u32 = @intCast(@min(pool.workerCount(), @max(1, work / grouping.work_per_chunk)));
     const context: Context = .{ .order = order, .stage = stage, .weights = weights, .matrix = matrix, .residual = residual, .lane_count = lane_count, .active = active };
     switch (dynamics) {
         inline else => |d| switch (width) {
@@ -97,9 +103,6 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
 }
 
 // ---- private ----
-
-/// Which plane a destination belongs to.
-const Plane = enum { matrix, residual };
 
 /// `system` at width `W`.
 fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, context: *const Context) void {
@@ -131,38 +134,38 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups and then one at a time.
 fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
-    const table = if (plane == .matrix) shared.matrix.table else shared.residual.?.table;
+    const lists = if (plane == .matrix) shared.matrix.table else shared.residual.?.table;
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
-    const part = table.chunks[index];
-    if (plane == .matrix) for (table.bare[part.bare[0]..part.bare[1]]) |stretch| {
+    const part = lists.chunks[index];
+    if (plane == .matrix) for (lists.bare[part.bare[0]..part.bare[1]]) |stretch| {
         plusZero(W, shared.matrix.base, @as(usize, stretch.from) * lanes, shared.matrix.out, @as(usize, stretch.to) * lanes, @as(usize, stretch.count) * lanes);
     };
-    for (table.runs[part.runs[0]..part.runs[1]]) |run| {
+    for (lists.runs[part.runs[0]..part.runs[1]]) |run| {
         const size = run.wordCount();
         const grouped = run.count / group * group;
         var first: usize = 0;
         while (first < grouped) : (first += group) {
-            const words = table.words[run.word + first * size ..][0 .. group * size];
+            const words = lists.words[run.word + first * size ..][0 .. group * size];
             var member: usize = 0;
             if (W > 1 and lanes == 1) {
-                while (member < group) : (member += W) destination(W, true, dynamics, plane, group, shared, table, run, words, member, run.first + first + member, 0);
+                while (member < group) : (member += W) destination(W, true, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, 0);
             } else while (member < group) : (member += 1) {
                 var lane: usize = 0;
-                while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, group, shared, table, run, words, member, run.first + first + member, lane);
-                while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, group, shared, table, run, words, member, run.first + first + member, lane);
+                while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, lane);
+                while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, lane);
             }
         }
         while (first < run.count) : (first += 1) {
-            const words = table.words[run.word + first * size ..][0..size];
+            const words = lists.words[run.word + first * size ..][0..size];
             var lane: usize = 0;
-            while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, 1, shared, table, run, words, 0, run.first + first, lane);
-            while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, 1, shared, table, run, words, 0, run.first + first, lane);
+            while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, 1, shared, lists, run, words, 0, run.first + first, lane);
+            while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, 1, shared, lists, run, words, 0, run.first + first, lane);
         }
     }
 }
 
-/// Destination `at` of `table` at lanes `lane .. lane + W`, or, `gathered`,
+/// Destination `at` of `lists` at lanes `lane .. lane + W`, or, `gathered`,
 /// destinations `at .. at + W` at their one lane. Word `w` of a
 /// destination is `words[w * stride + member]`.
 inline fn destination(
@@ -172,7 +175,7 @@ inline fn destination(
     comptime plane: Plane,
     comptime stride: usize,
     shared: *const Context,
-    table: *const Table,
+    lists: *const Table,
     run: Run,
     words: []const u32,
     member: usize,
@@ -181,8 +184,8 @@ inline fn destination(
 ) void {
     const F = Lanes(f64, W);
     const each: Access(W, gathered) = .{ .lane = lane, .lanes = shared.lane_count };
-    const from = table.from[at..];
-    const to = table.to[at..];
+    const from = lists.from[at..];
+    const to = lists.to[at..];
     var word = member;
     var product = F.splat(0);
     if (plane == .residual) for (0..run.counts[0]) |_| {

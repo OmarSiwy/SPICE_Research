@@ -79,8 +79,8 @@ const none = contributed.none;
 const Reduced = @import("mna/reduced.zig").Reduced;
 const reducedOf = @import("mna/reduced.zig").of;
 const pulled = @import("mna/pulled.zig");
-const Table = kernel.pull_table.Table;
-const Order = kernel.pull_table.Order;
+const Table = kernel.grouping.Table;
+const Order = kernel.grouping.Order;
 
 /// The registry's name of this technique.
 pub const name = "charge_flux_mna";
@@ -517,7 +517,7 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration);
     const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount());
-    const order = try kernel.pull_table.inOrder(memory, whole, rows);
+    const order = try kernel.grouping.inOrder(memory, whole, rows);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,

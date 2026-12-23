@@ -24,9 +24,9 @@ const kernel = @import("kernel");
 const solver = @import("solver");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
-const pull_table = kernel.pull_table;
-const Table = pull_table.Table;
-const Order = pull_table.Order;
+const grouping = kernel.grouping;
+const Table = grouping.Table;
+const Order = grouping.Order;
 const pulled = @import("pulled.zig");
 const Jacobian = pulled.Jacobian;
 const Reduction = solver.linear.reduction.Reduction;
@@ -80,7 +80,7 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     return .{
         .split = split,
         .table = table,
-        .order = try pull_table.inOrder(memory, table, rows),
+        .order = try grouping.inOrder(memory, table, rows),
         .always = @intCast(table.chunk_ends[0] + rows.chunks.len),
     };
 }

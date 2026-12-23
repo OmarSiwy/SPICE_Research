@@ -17,11 +17,11 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
-const pull_table = @import("kernel").pull_table;
+const grouping = @import("kernel").grouping;
 const Subset = core.pattern.Subset;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
-const Table = pull_table.Table;
+const Table = grouping.Table;
 const none = @import("contributions.zig").none;
 
 /// The iteration plane's terms in the Newton matrix, over the slots they
@@ -80,9 +80,9 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
 pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32) Allocator.Error!Table {
     const segment_of = try gpa.alloc(u32, slot_count);
     defer gpa.free(segment_of);
-    @memset(segment_of, pull_table.Lists.none);
+    @memset(segment_of, grouping.Lists.none);
     for (pull.slots, 0..) |slot, segment| segment_of[slot] = @intCast(segment);
-    return pull_table.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance }, cuts);
+    return grouping.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance }, cuts);
 }
 
 /// `matrixTable` of the whole pattern, each entry its own slot.
@@ -96,11 +96,11 @@ pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count:
 /// the slots of `stepped`, then its terms of `currents` and of `charges`.
 pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap) Allocator.Error!Table {
     assert(currents.slotCount() == stepped.pattern.unknownCount());
-    var products: pull_table.Products = try .init(gpa, stepped);
+    var products: grouping.Products = try .init(gpa, stepped);
     defer products.deinit(gpa);
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
-    return pull_table.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products }, &.{currents.slotCount()});
+    return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products }, &.{currents.slotCount()});
 }
 
 /// The terms of slot `slot` of `map`.
