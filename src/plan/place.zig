@@ -217,7 +217,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try registeredOr(planning.Bypass, overrides.bypass, .none, .bit_equal, .bit_equal_bypass, features, contract));
+    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides.bypass));
 
     at.* = .estimator;
     set(&combined, .estimator, if (features.samples == 1)
@@ -378,6 +378,18 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     assert(core.precision.allowed(.preconditioner, precision_choice.value));
     set(&located, .preconditioner, precision_choice);
     return located;
+}
+
+/// Which transistors an iteration evaluates: the pin where it applies and the
+/// contract allows its class; else replay on a budget, else bit-equal
+/// bypass, each where it is admitted and proven. The step machine publishes
+/// the point of its own stages, which a replay's budget was not judged with.
+fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?planning.Bypass) Error!Choice(planning.Bypass) {
+    const applies = features.family == .transient and integrator == .trapezoid_gear2;
+    if (pin == .budget and !applies) return error.PinNotApplicable;
+    const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
+    if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
+    return registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
 }
 
 /// How many time steps are iterated together: the pin where the contract

@@ -1,4 +1,4 @@
-//! Suite: the nine registered items of build brief 2.5 against the
+//! Suite: the registered items, the nine of build brief 2.5 and replay on a budget, against the
 //! planner's table of them (`plan.Item`). Each item's file declares the
 //! planner's tag (`item`), its class (`class`) and the requirement codes it
 //! needs (`requires`); the planner owns the class and the features that
@@ -25,6 +25,7 @@ const files = .{
     estimate.multilevel,
     solver.linear.torn_krylov,
     solver.nonlinear.bypass,
+    solver.nonlinear.budget,
     solver.nonlinear.wave_order,
     solver.integrate.warped_envelope,
 };

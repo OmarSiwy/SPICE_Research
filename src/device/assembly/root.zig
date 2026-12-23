@@ -15,7 +15,9 @@
 //! (`kernel.limit`); the limited point is kept in the stage for the next
 //! iteration. A stage that runs with bit-equal bypass (`Stage.init`'s `bypass`)
 //! evaluates only the instances whose inputs changed, each distinct state
-//! once, and stages the same bits (`bypass.zig`). A stateful model reads its
+//! once, and stages the same bits (`bypass.zig`). One that replays
+//! (`Stage.replay`) evaluates only the transistors that left their budget and
+//! reads the others off their last linear models (`replay.zig`). A stateful model reads its
 //! committed state plane while it is evaluated; `accept` writes the pending
 //! plane from a point, and the caller commits, snapshots and restores
 //! through `Stage.state` (`events.state.Planes`).
@@ -30,7 +32,7 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
@@ -41,6 +43,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -56,6 +59,7 @@ const planes = @import("stage.zig");
 const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
+const replay = @import("replay.zig");
 const step_charges = @import("step_charges.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
@@ -93,6 +97,8 @@ pub const Stage = planes.Stage;
 pub const Bypass = planes.Bypass;
 /// What bit-equal bypass keeps for one lane batch.
 pub const Remembered = planes.Remembered;
+/// What replay on a budget keeps for one lane batch (`Stage.replay`).
+pub const Kept = replay.Kept;
 /// The committed state fields of one instance of a batch.
 pub const stateCount = planes.stateCount;
 
@@ -190,6 +196,7 @@ pub fn linearize(
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
+    if (stage.kept) |*kept| @memset(kept.limited_lanes, false);
     // Limiting batches stamp the iteration plane: its pass spends the start.
     const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
     const alone = std.mem.allEqual(bool, stage.junction_lanes, true);
@@ -201,7 +208,9 @@ pub fn linearize(
         const cold = starting and record.limits;
         const own = layout.widthOf(index, width);
         const all: run.Range = .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count };
-        const items: u64 = if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
+        const replays = if (stage.kept) |kept| kept.replays(index) else false;
+        if (replays) assert(!cold);
+        const items: u64 = if (replays) replay.linearize(&stage.kept.?, index, batch, offsets, stage, pool, own) else if (stage.bypass != null and !cold) bypass.linearize(&stage.bypass.?, index, batch, offsets, layout.entries, stage, pool, own) else every: {
             // Beside lanes under way, their points first: then every lane at its own.
             if (!cold or !alone) run.linearize(batch, offsets, stage, all, pool, own);
             if (cold) {
@@ -252,15 +261,31 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const record = device.layoutOf(device.kindOf(batch));
         if (!record.limits) continue;
+        if (stage.kept) |kept| if (kept.replays(offsets.batch)) {
+            for (limited, kept.limited_lanes) |*flag, moved| flag.* = flag.* or moved;
+            continue;
+        };
         const first = @as(usize, offsets.first_unknown) * lane_count;
         const entries = @as(usize, record.unknown_count) * offsets.instance_count;
         for (0..entries) |entry| {
             const at = first + entry * lane_count;
             for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count], at..) |*flag, iterate, point, element| {
-                if (iterate != point and !flag.*) flag.* = !rebuilt(stage, first, @as(usize, offsets.instance_count) * lane_count, record.unknown_count, element - first);
+                if (iterate != point and !flag.*) flag.* = !planes.rebuilt(stage, first, @as(usize, offsets.instance_count) * lane_count, record.unknown_count, element - first);
             }
         }
     }
+}
+
+/// The device instances that `iterations` calls of `linearize` evaluated:
+/// all of them each time, but in a batch that replays (`kept`) those its
+/// budget woke since `kept.evaluations` was last set to zero.
+pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64 {
+    var count: u64 = if (kept) |replaying| replaying.evaluations else 0;
+    for (circuit.batches, 0..) |batch, index| {
+        const replays = if (kept) |replaying| replaying.replays(index) else false;
+        if (!replays) count += @as(u64, iterations) * batch.instance_count;
+    }
+    return count;
 }
 
 /// Pulls one destination plane out of the staged cells: every slot of
@@ -335,25 +360,6 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
     }
 }
 
-/// Whether element `element` of a batch's unknown columns (`stride` apart
-/// from `first`) was evaluated away from its iterate by rounding alone. A
-/// limit hook may write a terminal as another plus the branch voltage
-/// between them; where it moved neither, that gives `base + (iterate -
-/// base)`, whose two roundings need not give the iterate back. So the exact
-/// value of that expression, over a terminal that kept its bits, is no move.
-fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool {
-    assert(element < stride * unknown_count);
-    const iterate = stage.unknowns[first + element];
-    const point = stage.limited[first + element];
-    assert(iterate != point);
-    for (0..unknown_count) |unknown| {
-        const at = first + unknown * stride + element % stride;
-        const base = stage.unknowns[at];
-        if (stage.limited[at] == base and point == base + (iterate - base)) return true;
-    }
-    return false;
-}
-
 // ---- tests ----
 
 test {
@@ -362,4 +368,5 @@ test {
     _ = bypass;
     _ = step_charges;
     _ = moved_charges;
+    _ = replay;
 }

@@ -72,6 +72,9 @@ pub const Item = enum(u8) {
     torn_krylov,
     /// P1 and P2, bypass at bit-equal keys. Exact. Admitted by any duplicate device state.
     bit_equal_bypass,
+    /// `ce-budget`: a transistor keeps its linear model while its terminals
+    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
+    replay_budget,
     /// P4, the wave-order operating-point initialiser. Mode. Admitted by an
     /// operating point whose devices are dear to evaluate (`dearEvaluation`).
     wave_order_start,
@@ -84,7 +87,7 @@ pub const Item = enum(u8) {
     pub fn class(item: Item) Class {
         return switch (item) {
             .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
-            .torn_krylov => .tolerance,
+            .torn_krylov, .replay_budget => .tolerance,
             .step_machine, .wave_order_start => .mode,
             .adjoint_sampled_noise, .warped_envelope => .analysis,
             .multilevel_monte_carlo => .estimator,
@@ -101,6 +104,7 @@ pub const Item = enum(u8) {
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
+            .replay_budget => features.family == .transient and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
@@ -180,6 +184,14 @@ fn dearEvaluation(features: *const Features) bool {
     return instances > 0 and outputs >= wave_order_outputs_min * instances;
 }
 
+/// Whether some transistor is of the model the replay budget was judged for.
+fn judgedForReplay(features: *const Features) bool {
+    for (features.models) |model| {
+        if (model.instances > 0 and std.mem.startsWith(u8, model.kernel, "bsim4va")) return true;
+    }
+    return false;
+}
+
 /// ESpice's rule for an iterative path: it pays when one refactor costs
 /// more than the g iterations that replace it, each of which walks the
 /// factors twice, plus the set-up: pairs over nnz(L+U) above 2g + 4.
@@ -195,7 +207,7 @@ fn iterativePays(features: *const Features) bool {
 }
 
 comptime {
-    assert(@typeInfo(Item).@"enum".field_names.len == 9);
+    assert(@typeInfo(Item).@"enum".field_names.len == 10);
 }
 
 // ---- tests ----
@@ -221,6 +233,7 @@ test "Item.class is the class the brief registers each item under" {
         .{ .multilevel_monte_carlo, .estimator },
         .{ .torn_krylov, .tolerance },
         .{ .bit_equal_bypass, .exact },
+        .{ .replay_budget, .tolerance },
         .{ .wave_order_start, .mode },
         .{ .warped_envelope, .analysis },
         .{ .host_ceiling_gate, .exact },
@@ -253,6 +266,9 @@ test "Item.admits follows the features each item is registered for" {
     var dear = cheap;
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
+    var stepped = dear;
+    stepped.family = .transient;
+
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
         .{ .features = thick, .item = .nested_dissection, .expected = false },
@@ -268,6 +284,9 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
         .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
         .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
+        .{ .features = mixed, .item = .replay_budget, .expected = false },
+        .{ .features = dear, .item = .replay_budget, .expected = false },
+        .{ .features = stepped, .item = .replay_budget, .expected = true },
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },

@@ -8,7 +8,8 @@
 //!
 //! Usage: `window-added <description> [points=<folder>] [tight=<k>] <run>...`.
 //! A run is a width, `1u`, or `1nu`: `1u` factored in nested dissection's
-//! order, which moves nothing but rounding. Runs after `tight` have Newton's
+//! order, which moves nothing but rounding; an `r` after the width replays
+//! linear models on a budget. Runs after `tight` have Newton's
 //! tolerances `k` times tighter and the same truncation rule. One line a run,
 //! and its points into `<folder>/<run>`: a point's time and voltages as
 //! doubles, after their two counts.
@@ -55,9 +56,10 @@ pub fn main(init: std.process.Init) !void {
             accuracy.trtol *= factor;
             continue;
         }
+        const replays = std.mem.endsWith(u8, argument, "r");
         const updated = std.mem.endsWith(u8, argument, "u");
         const dissected = std.mem.endsWith(u8, argument, "nu");
-        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated) - @intFromBool(dissected)], 10);
+        const width = try std.fmt.parseInt(u32, argument[0 .. argument.len - @intFromBool(updated) - @intFromBool(dissected) - @intFromBool(replays)], 10);
         var asked_row = row;
         if (updated) asked_row.published = .updated;
         var results: std.heap.ArenaAllocator = .init(gpa);
@@ -72,13 +74,13 @@ pub fn main(init: std.process.Init) !void {
             .parameters = .{ .op = &.{.{ .nodesets = parsed.nodesets }}, .tran = &.{asked_row} },
             .machine = &bottleneck.machine,
             .accuracy = accuracy,
-            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null },
+            .overrides = .{ .window = width, .ordering = if (dissected) .nested_dissection else null, .bypass = if (replays) .budget else null },
         });
         if (report.statuses[0] != .complete) return error.RunFailed;
         const steps = report.steps[0];
         const found = try fixture.certify(gpa, io, &circuit, row, report.results[0].data, .distance_only);
-        try out.interface.print("run {s} accepted {d} rejected {d} iterations {d} rounds {d} published {t} worst {e} rms {e} at {s} time {e}\n", .{
-            argument, steps.accepted, steps.rejected, steps.iterations, steps.rounds, report.published[0].?, found.added, found.rms, report.results[0].varnames[1 + found.unknown], found.time,
+        try out.interface.print("run {s} accepted {d} rejected {d} iterations {d} rounds {d} evaluations {d} published {t} worst {e} rms {e} at {s} time {e}\n", .{
+            argument, steps.accepted, steps.rejected, steps.iterations, steps.rounds, steps.evaluations, report.published[0].?, found.added, found.rms, report.results[0].varnames[1 + found.unknown], found.time,
         });
         try out.interface.flush();
         if (folder) |path| try writePoints(io, try std.fs.path.join(results.allocator(), &.{ path, argument }), report.results[0].data, circuit.unknown_count, circuit.nodeCount());
