@@ -28,7 +28,7 @@
 //!     - `pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, bounds: ?*integrate.policy.Alone, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn ruleOf(kind: device.Kind) Rule`
 //!
 //! `AddScaled` is an `exec.map` kernel, whose `pub` members the map reads:
@@ -148,9 +148,10 @@ pub const StepCharges = struct {
 
     /// The new point's charges and their rates by the companion that made
     /// the step: `weights` on what `Past.reads` gives and `current` on the
-    /// new charge, as the rows' own. Allocates nothing.
+    /// new charge, as the rows' own; and into `bounds`, if given, the step's
+    /// bound by them, each stretch of charges while it is at hand. Allocates nothing.
     /// Asserts one weight a lane and the plane's length.
-    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, bounds: ?*integrate.policy.Alone, pool: *exec.Pool, width: exec.Width) void {
         assert(current.len == stage.lane_count);
         const taking: Taking = .{
             .weights = weights,
@@ -158,8 +159,10 @@ pub const StepCharges = struct {
             .past = charges.past.reads(),
             .rates = charges.past.rates[0],
             .stages = !std.mem.allEqual(f64, weights[3], 0),
+            .bounds = bounds,
         };
         charges.readThen(circuit, stage, x, charges.past.at[0], &taking, pool, width);
+        if (bounds) |alone| alone.finish();
     }
 
     /// Moves the end of lane `lane`'s step to the point `stage` was last
@@ -193,12 +196,21 @@ pub const StepCharges = struct {
         const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .x = x, .out = out, .lanes = lanes, .taking = taking };
         const count = out.len / lanes;
         switch (width) {
-            inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch())), &reading, struct {
+            inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch() * reading.together())), &reading, struct {
                 fn chunk(of: *const Reading, index: u32, _: u32) void {
-                    const first = index * of.stretch();
-                    const end = @min(of.out.len / of.lanes, first + of.stretch());
-                    of.read(comptime w.lanes(), first, end);
-                    if (of.taking) |of_taking| of_taking.rate(comptime w.lanes(), of.out, first, end);
+                    const W = comptime w.lanes();
+                    const charges_in_all = of.out.len / of.lanes;
+                    var first = index * of.stretch() * of.together();
+                    for (0..of.together()) |_| {
+                        const end = @min(charges_in_all, first + of.stretch());
+                        if (first >= end) return;
+                        of.read(W, first, end);
+                        if (of.taking) |also| {
+                            also.rate(W, of.out, first, end);
+                            if (also.bounds) |alone| alone.over(W, index, first, end);
+                        }
+                        first = end;
+                    }
                 }
             }.chunk),
         }
@@ -240,6 +252,11 @@ const Reading = struct {
     /// Charges in a stretch, whatever the worker count.
     fn stretch(of: Reading) usize {
         return @max(1, 1024 / of.lanes);
+    }
+
+    /// Stretches in a chunk: so many that a bound keeps its chunks apart.
+    fn together(of: Reading) usize {
+        return @divCeil(of.out.len / of.lanes, of.stretch() * integrate.policy.stretches_max);
     }
 
     /// Writes the charges `first .. end`: the devices' columns `W` at a time.
@@ -295,6 +312,7 @@ const Taking = struct {
     rates: []f64,
     /// Whether any lane weighs its stage point, the last of the past.
     stages: bool,
+    bounds: ?*integrate.policy.Alone,
 
     /// Writes the rates of the charges `first .. end` of `charges`, whose every lane is there.
     fn rate(of: *const Taking, comptime W: usize, charges: []const f64, first: usize, end: usize) void {

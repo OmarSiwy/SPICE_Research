@@ -10,7 +10,6 @@
 //!     - `pub fn count(lanes: Lanes) u32`, `pub fn parameterRow(lanes: Lanes, lane: usize) u32`
 //!     - `pub fn prerequisite(lanes: Lanes, lane: usize, index: usize) core.QueryId`
 //! - `pub const Waveform = struct`: the points a row publishes over time.
-//!     - `pub fn expect(waveform: *Waveform, gpa: std.mem.Allocator, points: f64, entries: usize) std.mem.Allocator.Error!void`
 //!     - `pub fn append(waveform: *Waveform, gpa: std.mem.Allocator, time: f64, values: []const f64, lane: usize, lane_count: usize) std.mem.Allocator.Error!void`
 //! - `pub const Steps = struct`: what a row's time loop did.
 //! - `pub const Outcome = struct`: the session's tables a lane batch writes its results into.
@@ -85,16 +84,6 @@ pub const Waveform = struct {
     /// settled (a step cut there, or landed on), in order; grown and freed
     /// the same way.
     events: std.ArrayList(f64) = .empty,
-
-    /// Makes room for `points` points of `entries` values, the fewest the row
-    /// will publish: a long run's points are then written once and not
-    /// copied into a larger block again and again. Errors: `OutOfMemory`.
-    pub fn expect(waveform: *Waveform, gpa: std.mem.Allocator, points: f64, entries: usize) std.mem.Allocator.Error!void {
-        assert(points >= 0);
-        const values = points * @as(f64, @floatFromInt(entries + 1));
-        if (values >= std.math.maxInt(u48)) return error.OutOfMemory;
-        try waveform.points.ensureTotalCapacityPrecise(gpa, @trunc(values));
-    }
 
     /// Appends one point: `time`, then lane `lane`'s value of every entry
     /// of `values` (entries of `lane_count` lanes, adjacent). Errors:

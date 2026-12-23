@@ -26,6 +26,11 @@
 //! - `pub const Verdict = struct`: one lane's outcome of a converged step.
 //! - `pub const Grid = struct`: the run's constants of ngspice's grid.
 //!     - `pub fn of(step_max: f64) Grid`
+//! - `pub const stretches_max`: the stretches `Alone` keeps apart.
+//! - `pub const Asked = struct`: what a bound is asked.
+//! - `pub const Alone = struct`: one lane's bounds, taken a stretch at a time.
+//!     - `pub fn over(alone: *Alone, comptime W: usize, stretch: usize, first: usize, end: usize) void`
+//!     - `pub fn finish(alone: *const Alone) void`
 //! - `pub fn bounds(method: coefficients.Method, orders: []const u8, history: History, accuracy: core.Accuracy, out: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn judge(order: u8, step: f64, bound: f64, promoted: f64, first: bool) Verdict`
 //! - `pub fn afterFailure(step: f64) Verdict`
@@ -89,20 +94,49 @@ pub const Grid = struct {
 };
 
 /// Stretches that one lane's rows are bounded in, at most.
-const stretches_max = 64;
-
-/// What `boundGroup` allows its products for their roundings, of what they
-/// were formed from: 32 units in the last place of one.
-const slack = 32 * std.math.floatEps(f64) / 2;
+pub const stretches_max = 64;
 
 /// What `bounds` is asked, as its bodies read it.
-const Asked = struct {
+pub const Asked = struct {
     method: coefficients.Method,
     orders: []const u8,
     history: History,
     accuracy: core.Accuracy,
     out: []f64,
 };
+
+/// The bounds of one lane, one or two orders of it, found stretch by
+/// stretch by whoever has the rows at hand. The smallest bound is that of
+/// the smallest of every stretch and vector, in any order, so a stretch may
+/// be any rows, and its number any below `stretches_max` that no other thread uses.
+pub const Alone = struct {
+    asked: [2]Asked,
+    count: usize,
+    found: [stretches_max][2][2]f64 = @splat(@splat(.{ std.math.inf(f64), 0 })),
+
+    /// Takes the rows `first .. end` into stretch `stretch`, `W` at a time.
+    pub fn over(alone: *Alone, comptime W: usize, stretch: usize, first: usize, end: usize) void {
+        const wide_end = first + (end - first) / W * W;
+        for (alone.asked[0..alone.count], alone.found[stretch][0..alone.count]) |asked, *found| {
+            const wide = boundGroup(elements.Group(W, .entries), asked, 0, first, wide_end, found.*);
+            const smallest, const poison = if (W == 1) wide else .{ @reduce(.Min, wide[0]), @reduce(.Add, wide[1]) };
+            found.* = boundGroup(elements.Group(1, .entries), asked, 0, wide_end, end, .{ smallest, poison });
+        }
+    }
+
+    /// Writes the bounds, once every row was taken.
+    pub fn finish(alone: *const Alone) void {
+        for (alone.asked[0..alone.count], 0..) |asked, k| {
+            var found: [2]f64 = .{ std.math.inf(f64), 0 };
+            for (alone.found) |one| found = .{ @min(found[0], one[k][0]), found[1] + one[k][1] };
+            finishLanes(Lanes(f64, 1), asked, 0, found);
+        }
+    }
+};
+
+/// What `boundGroup` allows its products for their roundings, of what they
+/// were formed from: 32 units in the last place of one.
+const slack = 32 * std.math.floatEps(f64) / 2;
 
 /// Writes into `out` each lane's bound on its next step: ngspice's
 /// `CKTterr` per entry of `history`, the smallest over them, at the lane's order
@@ -129,7 +163,7 @@ pub fn bounds(method: coefficients.Method, orders: []const u8, history: History,
     if (lanes == 1) return boundsAlone(context, pool, width);
     groups.run(pool, width, lanes, &context, struct {
         fn group(comptime F: type, shared: *const Asked, first: usize) void {
-            finish(F, shared.*, first, boundGroup(elements.Group(F.width, .lanes), shared.*, first, 0, shared.history.charges[0].len / shared.history.lane_count, .{ std.math.inf(f64), 0 }));
+            finishLanes(F, shared.*, first, boundGroup(elements.Group(F.width, .lanes), shared.*, first, 0, shared.history.charges[0].len / shared.history.lane_count, .{ std.math.inf(f64), 0 }));
         }
     }.group);
 }
@@ -212,30 +246,21 @@ pub fn floor(step: f64, last: f64, grid: Grid) ?f64 {
 // ---- private ----
 
 /// `bounds` of a batch of one lane: its rows go through whole vectors, and
-/// in stretches across the pool. The smallest bound is that of the smallest
-/// of every stretch and vector, in any order.
+/// in stretches across the pool.
 fn boundsAlone(asked: Asked, pool: *exec.Pool, width: exec.Width) void {
     const rows = asked.history.charges[0].len;
-    const Context = struct { asked: Asked, stretch: usize, found: [stretches_max][2]f64 };
-    var context: Context = .{ .asked = asked, .stretch = @max(exec.chunk_len, std.mem.alignForward(usize, @divCeil(rows, stretches_max), exec.chunk_len)), .found = undefined };
-    const count: u32 = @intCast(@divCeil(rows, context.stretch));
-    assert(count <= stretches_max);
+    var alone: Alone = .{ .asked = .{ asked, undefined }, .count = 1 };
+    const Context = struct { alone: *Alone, rows: usize, stretch: usize };
+    const context: Context = .{ .alone = &alone, .rows = rows, .stretch = @max(exec.chunk_len, std.mem.alignForward(usize, @divCeil(rows, stretches_max), exec.chunk_len)) };
     switch (width) {
-        inline else => |w| pool.run(count, &context, struct {
-            fn chunk(shared: *Context, index: u32, _: u32) void {
-                const W = comptime w.lanes();
+        inline else => |w| pool.run(@intCast(@divCeil(rows, context.stretch)), &context, struct {
+            fn chunk(shared: *const Context, index: u32, _: u32) void {
                 const first = index * shared.stretch;
-                const end = @min(shared.asked.history.charges[0].len, first + shared.stretch);
-                const wide_end = first + (end - first) / W * W;
-                const wide = boundGroup(elements.Group(W, .entries), shared.asked, 0, first, wide_end, .{ std.math.inf(f64), 0 });
-                const smallest, const poison = if (W == 1) wide else .{ @reduce(.Min, wide[0]), @reduce(.Add, wide[1]) };
-                shared.found[index] = boundGroup(elements.Group(1, .entries), shared.asked, 0, wide_end, end, .{ smallest, poison });
+                shared.alone.over(comptime w.lanes(), index, first, @min(shared.rows, first + shared.stretch));
             }
         }.chunk),
     }
-    var found: [2]f64 = .{ std.math.inf(f64), 0 };
-    for (context.found[0..count]) |one| found = .{ @min(found[0], one[0]), found[1] + one[1] };
-    finish(Lanes(f64, 1), asked, 0, found);
+    alone.finish();
 }
 
 /// The smallest `del` of `bounds` before its root over the rows `from ..
@@ -314,7 +339,7 @@ fn boundGroup(comptime G: type, asked: Asked, first: usize, from: usize, to: usi
 }
 
 /// Writes each lane's bound: `found`'s smallest, its root at order 2, or NaN.
-fn finish(comptime F: type, asked: Asked, first: usize, found: [2]F.V) void {
+fn finishLanes(comptime F: type, asked: Asked, first: usize, found: [2]F.V) void {
     const second = secondOrder(elements.Group(F.width, .lanes), asked.orders, first);
     const rooted = F.select(second, @sqrt(found[0]), found[0]);
     F.store(asked.out, first, F.select(F.cmp(.eq, found[1], found[1]), rooted, F.splat(std.math.nan(f64))));

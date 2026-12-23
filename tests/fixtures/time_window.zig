@@ -232,7 +232,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         if (checks == .each_step) try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
         technique.charges(&bench.system, &system.planes, x[0..n], rows.at[0], pool, .w4);
         rows.rate(&weight, history, pool, .w4);
-        bounding.measure(circuit, system.stage, x, columns, &weight, pool, .w4);
+        bounding.measure(circuit, system.stage, x, columns, &weight, null, pool, .w4);
         var bound: [2][1]f64 = undefined;
         for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
             .charges = .{ bounding.past.at[0], bounding.past.at[1], bounding.past.at[2], bounding.past.at[3] },

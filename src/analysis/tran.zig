@@ -219,8 +219,6 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
-    // No step is longer than its lane's longest: at least so many points, and the start.
-    for (lanes.rows, batch.lanes) |row, lane| try outcome.waveforms[row.index()].expect(gpa, 1 + @floor(lane.end / lane.grid.step_max), n);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -581,8 +579,6 @@ fn Batch(comptime T: type) type {
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
-            const own = context.integrator != .step_machine;
-            self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
@@ -590,11 +586,14 @@ fn Batch(comptime T: type) type {
         }
 
         /// The rates of the new point's charges and unknowns and, for the
-        /// bound of a step, the devices' own charges and theirs: B5 bounds a
+        /// bound of a step, the devices' own charges and theirs, with that bound: B5 bounds a
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
             for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
-            if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
+            if (context.integrator == .step_machine) return self.clock.bounds(&self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            var alone = self.clock.alone(&self.bounding.past, context.accuracy, self.orders, self.bounds);
+            self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], if (alone) |*asked| asked else null, context.pool, context.width);
+            if (alone == null) self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
         }
 
         /// Moves the new point of every running lane that converged, and
