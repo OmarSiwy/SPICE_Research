@@ -163,9 +163,6 @@ const none = std.math.maxInt(u32);
 const block_len = 256;
 /// Elements evaluated together: whole vectors of the widest width, their columns in the first two caches.
 const pack = 128;
-/// All blocks of a range are formed where one element in this many was evaluated: a block written alone,
-/// sixteen numbers to as many lines, takes some 17 ns, one of eight side by side 5 (BENCH 37).
-const whole_from = 4;
 
 /// The columns of `Kept.hot`: the terminals' voltages against the reference
 /// where the element was evaluated, the weight and the travel of each
@@ -301,9 +298,6 @@ const Task = struct {
         const found = switch (task.width) {
             inline else => |width| task.testAt(comptime width.lanes(), from, end, awake),
         };
-        // The block of an element evaluated is written with it, but where all are formed anew, and where
-        // so many woke that forming them all in vectors costs less.
-        const whole = task.reforms or (task.told and whole_from * found >= end - from);
         var first: usize = 0;
         while (first < found) : (first += pack) {
             // Whole vectors: the last one filled with copies of the last element, which is computed alone all the same.
@@ -312,13 +306,12 @@ const Task = struct {
             const padded = std.mem.alignForward(usize, count, task.width.lanes());
             @memcpy(elements[0..count], awake[first..][0..count]);
             @memset(elements[count..padded], elements[count - 1]);
-            task.evaluate(elements[0..padded], points[first..][0..count], worker, task.told and !whole);
+            task.evaluate(elements[0..padded], points[first..][0..count], worker);
         }
         task.carry(from, end, .all);
         // The partials were read a moment ago.
-        const weights = if (task.reforms) task.stage.expected_weights else task.stage.block_weights;
-        if (whole) blocks.formRange(task.stage, task.blocked, from, end, weights, task.width);
-        if (task.told) blocks.formRows(task.stage, task.blocked, from, end, weights, task.width);
+        if (task.reforms) blocks.formRange(task.stage, task.blocked, from, end, task.stage.expected_weights, task.width);
+        if (task.told) blocks.formRows(task.stage, task.blocked, from, end, task.stage.expected_weights, task.width);
         task.place(awake[0..found], points[0..found]);
         return found;
     }
@@ -403,8 +396,8 @@ const Task = struct {
 
     /// Limits and evaluates `elements`, whole vectors of them, in the columns
     /// of `worker`; keeps what they show, their partials and the lines of
-    /// their currents and charges, with `keeps_blocks` their blocks too, and writes the points of the first `points.len`.
-    fn evaluate(task: *const Task, elements: []const u32, points: [][rows]f64, worker: u32, keeps_blocks: bool) void {
+    /// their currents and charges, their blocks where the others' stand, and writes the points of the first `points.len`.
+    fn evaluate(task: *const Task, elements: []const u32, points: [][rows]f64, worker: u32) void {
         // `Made.keep` is unrolled over its lanes and rows at each of four widths.
         @setEvalBranchQuota(50_000);
         const kept = task.kept;
@@ -429,7 +422,7 @@ const Task = struct {
         for (0..rows) |at| for (points, pointers[rows + at]) |*point, volts| {
             point[at] = volts;
         };
-        const made: Made = .{ .task = task, .point = pointers[rows..][0..rows], .outputs = pointers[outputs..], .keeps_blocks = keeps_blocks };
+        const made: Made = .{ .task = task, .point = pointers[rows..][0..rows], .outputs = pointers[outputs..] };
         switch (task.width) {
             inline else => |lanes| {
                 const W = comptime lanes.lanes();
@@ -480,7 +473,6 @@ const Made = struct {
     task: *const Task,
     point: []const [*]f64,
     outputs: []const [*]f64,
-    keeps_blocks: bool,
 
     /// Learns from `elements`, which lie at `at ..` of the pack, and writes them back.
     inline fn keep(made: Made, comptime W: usize, at: usize, elements: *const [W]u32) void {
@@ -522,7 +514,7 @@ const Made = struct {
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
         }
-        if (made.keeps_blocks) task.keepBlock(F, elements, now);
+        if (task.told and !task.reforms) task.keepBlock(F, elements, now);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);

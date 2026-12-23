@@ -157,7 +157,7 @@ pub const System = struct {
     /// What an assembly pulls the residual and the whole Newton matrix by; of a reduced system no matrix.
     whole: Tables,
     /// What a step of a stage that replays is pulled by, where the session
-    /// may have one and it is less work: each transistor's block and row entries in place of its partials
+    /// may have one and it is less work (`Blocks`): each transistor's block and row entries in place of its partials
     /// and its currents and charges (`assembly.Blocked`). The charges of
     /// the transistors are then not summed by rows: such a stage reads them at the point it publishes (`moveTo`).
     replayed: ?Tables = null,
@@ -242,7 +242,8 @@ pub const Form = enum { whole, reduced, reduced_with_columns };
 pub const Laying = kernel.grouping.Laying;
 
 /// When a step of a stage that replays reads blocks: never, as where no stage
-/// does; where the tables say it is less work; or always.
+/// does; where the slots' cells are scattered, so that a third of the terms
+/// saves more than some 6 ns a transistor that forming them costs an iteration (BENCH 37); or always.
 pub const Blocks = enum { never, where_less, always };
 
 /// What a session asks of its system: whether it reads charges, whether the
@@ -264,10 +265,6 @@ pub const Companion = struct {
     /// Per unknown and lane, the part of `dq/dt` the step's past gives.
     history: []const f64,
 };
-
-/// What forming a transistor's block and row entries costs an iteration, in
-/// the work of `kernel.grouping`: some 6 ns on the reference machine (BENCH 37).
-const block_work = 20;
 
 /// Builds the system of `circuit` on the device layout `layout`: the
 /// unknown table, both patterns and every pull map. Allocates into the
@@ -327,9 +324,6 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
-    // Before `subset` renames the slots of `C`'s contributions.
-    const replays = wanted.blocks != .never and wanted.charges and layout.blocked.len > 0;
-    const blocked = if (replays) try pulled.blockedOf(memory, gpa, layout, both.pattern.slotCount(), both.slots, g_list, c_list) else null;
     const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
     const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
     const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
@@ -344,15 +338,13 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
-    const replayed: ?Tables = if (blocked) |terms| made: {
-        const slot_count = both.pattern.slotCount();
+    const partials = if (reduced) |*part| &part.tables else &whole;
+    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
+        const terms = try pulled.blockedOf(memory, gpa, layout, both.pattern.slotCount(), both.slots[0..g_count], both.slots[g_count..], inner.outer_slots, g_list, c_list);
         const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, f_list, q_list);
-        const matrix_table = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, slot_count, layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, slot_count, layout.cell_count, wanted.laying);
-        const tables: Tables = try .init(memory, matrix_table, try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying));
-        var transistors: u64 = 0;
-        for (layout.blocked) |each| transistors += each.instance_count;
-        const partials = if (reduced) |*part| part.tables.work() else whole.work();
-        break :made if (wanted.blocks == .always or tables.work() + block_work * transistors < partials) tables else null;
+        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
+        const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
+        break :made try .init(memory, block_matrix, block_rows);
     } else null;
     const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
     // Last: the arena is copied into the result, so nothing may allocate after it.

@@ -161,7 +161,7 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
     var transistors: u64 = 0;
     for (layout.blocked) |each| transistors += each.instance_count;
     const both = [2]*const @TypeOf(system.whole){ if (system.reduced) |*reduced| &reduced.tables else &system.whole, &system.replayed.? };
-    std.debug.print("{s} workers {d}: {d} transistors with a block, {d} products; work with partials {d}, with blocks {d}\n", .{ name, workers, transistors, system.stepped.outer_slots.len, both[0].work(), both[1].work() });
+    std.debug.print("{s} workers {d}: {d} transistors with a block, {d} products; matrix words over terms {d:.2} from partials, {d:.2} from blocks, {s}\n", .{ name, workers, transistors, system.stepped.outer_slots.len, wordsOver(both[0].matrix), wordsOver(both[1].matrix), if (both[0].scattered()) "scattered" else "neighbours" });
     var figures: [5][rounds_max]f64 = undefined;
     var orders: [4]kernel.grouping.Order = undefined;
     for (both, 0..) |tables, k| orders[2 * k ..][0..2].* = .{ try kernel.grouping.inOrder(arena, tables.matrix, .empty), try kernel.grouping.inOrder(arena, .empty, tables.rows) };
@@ -189,6 +189,11 @@ fn timeParts(init: std.process.Init, name: []const u8, circuit: *const Circuit, 
         std.sort.pdq(f64, row[0..rounds], {}, std.sort.asc(f64));
         std.debug.print("  {s}: {d:.0} ns ({d:.0} to {d:.0})\n", .{ part, row[rounds / 2], row[0], row[rounds - 1] });
     }
+}
+
+/// The words of `table` over the terms it sums.
+fn wordsOver(table: kernel.grouping.Table) f64 {
+    return @as(f64, @floatFromInt(table.words.len)) / @as(f64, @floatFromInt(table.first.terms.len + table.second.terms.len));
 }
 
 /// Times the passes that a step's bound takes on the devices' charges.

@@ -10,10 +10,10 @@
 //!     - `pub fn init(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Tables`
 //!     - `pub fn main(tables: *const Tables) grouping.Order`
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
-//!     - `pub fn work(tables: *const Tables) u64`
+//!     - `pub fn scattered(tables: *const Tables) bool`
 //! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
-//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
+//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, g_slots: []const u32, c_slots: []const u32, outer_slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
 //! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, f_list: Contributions, q_list: Contributions) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
@@ -71,10 +71,10 @@ pub const Tables = struct {
         return tables.order.stretch(past + ends[k], past + ends[k + 1]);
     }
 
-    /// The work of `main`, about a cycle a unit.
-    pub fn work(tables: *const Tables) u64 {
-        const order = tables.main();
-        return order.work[order.refs.len] - order.work[0];
+    /// Whether most of the cells the matrix's groups read lie apart, each a word of its own. A
+    /// circuit that repeats itself has neighbours there, eight to a word.
+    pub fn scattered(tables: *const Tables) bool {
+        return 2 * tables.matrix.words.len > tables.matrix.first.terms.len + tables.matrix.second.terms.len;
     }
 };
 
@@ -128,16 +128,15 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
 /// What the matrix's table of a stage that replays is built from: as `jacobianOf`, but
 /// an instance that has a block (`assembly.Blocked`) gives a slot its one
 /// entry there, `G + w C` already, in the conductance's segment, and no
-/// partial in either. `slots` holds the slot of each contribution of
-/// `g_list`, then of `c_list`, in a pattern of `slot_count`.
-pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian {
-    assert(slots.len == g_list.rows.len + c_list.rows.len);
+/// partial in either. `g_slots` holds the slot of each contribution of
+/// `g_list` in a pattern of `slot_count`, `c_slots` that of `c_list` in
+/// `C`'s, whose slots lie at `outer_slots`.
+pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, g_slots: []const u32, c_slots: []const u32, outer_slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian {
+    assert(g_slots.len == g_list.rows.len and c_slots.len == c_list.rows.len);
     var made: [2]Entries = @splat(.empty);
     defer for (&made) |*entries| entries.deinit(gpa);
     // Where each batch's outputs begin in the two lists: they were written batch by batch,
     // output by output, instance by instance, place by place.
-    const conductances = slots[0..g_list.rows.len];
-    const capacitances = slots[g_list.rows.len..];
     const charges = c_list.rows.len > 0;
     var next: [2]usize = .{ 0, 0 };
     for (layout.staged, layout.offsets, layout.blocked_of) |staged, offsets, place| {
@@ -154,9 +153,9 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slo
             next[which] += count * staged.place_counts[index];
         }
         if (place == assembly.Layout.unblocked) {
-            for (&made, [2]Contributions{ g_list, c_list }, [2][]const u32{ conductances, capacitances }, first, next) |*entries, list, slots_, from, end| {
-                for (list.kinds[from..end], list.terms[from..end], slots_[from..end]) |kind, term, slot| {
-                    if (kind == .iteration and slot != none) try entries.append(gpa, .{ .slot = slot, .term = term });
+            for (&made, [2]Contributions{ g_list, c_list }, [2][]const u32{ g_slots, c_slots }, first, next, 0..) |*entries, list, slots, from, end, which| {
+                for (list.kinds[from..end], list.terms[from..end], slots[from..end]) |kind, term, slot| {
+                    if (kind == .iteration and slot != none) try entries.append(gpa, .{ .slot = if (which == 0) slot else outer_slots[slot], .term = term });
                 }
             }
             continue;
@@ -164,12 +163,13 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slo
         const blocked = &layout.blocked[place];
         for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
             const source = blocked.shape.sourceOf(row, column, charges) orelse continue;
-            const list = if (staged.outputs[source.output].plane == .g) conductances else capacitances;
+            const conducts = staged.outputs[source.output].plane == .g;
+            const slots = if (conducts) g_slots else c_slots;
             const places: usize = staged.place_counts[source.output];
             try made[0].ensureUnusedCapacity(gpa, count);
             for (0..count) |instance| {
-                const slot = list[firsts[source.output] + instance * places + source.place];
-                if (slot != none) made[0].appendAssumeCapacity(.{ .slot = slot, .term = .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) } });
+                const slot = slots[firsts[source.output] + instance * places + source.place];
+                if (slot != none) made[0].appendAssumeCapacity(.{ .slot = if (conducts) slot else outer_slots[slot], .term = .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) } });
             }
         };
     }
