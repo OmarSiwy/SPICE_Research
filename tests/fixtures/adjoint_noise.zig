@@ -1,7 +1,7 @@
 //! A6's fixture as helpers: round 1's tone trajectory of the shared example
 //! (`adjoint_noise.zon`, written by `adjoint_noise.py`) in; its pattern, its
 //! dense `G` and `C` per point, a dense solve and the backward sweep on it
-//! out. Shared by `tests/adjoint_noise.zig` and the slow tier's Monte Carlo
+//! out. Shared by `tests/adjoint_noise.zig` and its Monte Carlo
 //! (`tests/slow/adjoint_monte_carlo.zig`).
 //! Cites: round 1 `e1_noise_mc.py` (A2) through the fixture.
 //!

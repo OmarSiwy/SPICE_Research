@@ -7,7 +7,7 @@ set -eEuo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); decks=/tmp/decks; old=$1; shift
 program() {
   mkdir -p "$1/zig-pkg"
-  (cd "$1/research/window" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Doptimize=ReleaseFast --prefix "$2")
+  (cd "$1" && python3 -m ziglang build window-added window-memory -Doptimize=ReleaseFast --prefix "$2")
 }
 prepare() {
   mkdir -p "$decks" /tmp/old /tmp/new

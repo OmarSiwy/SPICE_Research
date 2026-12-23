@@ -1,7 +1,7 @@
 //! One bench case run through the spine without the runner's code: the
 //! case's circuit and session in; its report and the calls and items of
 //! every region, summed over queries and workers, out. Shared by
-//! `tests/bench.zig` and the slow tier's count check
+//! `tests/bench.zig` and the transient's count check
 //! (`tests/slow/transient_counts.zig`).
 //! Cites: build brief 4.11 ("Counts are deterministic and are tests").
 //!
