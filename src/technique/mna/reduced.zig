@@ -63,10 +63,9 @@ pub const Reduced = struct {
 };
 
 /// The reduction of `whole`, the pattern of `circuit`'s Newton matrix whose
-/// iteration devices `pull` gives and whose residual's rows are `rows`, `zero`
-/// a staged cell that holds zero, or null
-/// where no source qualifies or nothing would remain. The tables live in
-/// `memory`, scratch in `gpa`; caller owns the result and must `deinit` it.
+/// iteration devices `pull` gives and whose residual's rows are `rows`, or
+/// null where no source qualifies or nothing would remain. `zero` is a staged
+/// cell that holds zero. The table lives in `memory`, scratch in `gpa`; caller owns the result and must `deinit` it.
 pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32) Allocator.Error!?Reduced {
     const sources = try heldBy(gpa, circuit);
     defer gpa.free(sources);

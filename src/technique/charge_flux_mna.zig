@@ -42,14 +42,17 @@
 //!     - `pub fn deinit(planes: *Planes, gpa: Allocator) void`
 //! - `pub const Form = enum`: whether an assembly writes the whole matrix or the reduced one.
 //! - `pub const Companion = struct`: what a transient step adds to the Newton system.
+//! - `pub const Wanted = struct`: what a session asks of its system.
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool`
+//! - `pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleTransient(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
@@ -228,6 +231,10 @@ pub const Planes = struct {
 /// after it (the continuation ladder).
 pub const Form = enum { whole, reduced, reduced_with_columns };
 
+/// What a session asks of its system: whether it reads charges, and whether
+/// the nodes that ideal sources fix may leave the matrix.
+pub const Wanted = struct { charges: bool = true, reduced: bool = false };
+
 /// What a transient step adds to the Newton system of its lanes. Views
 /// into the caller's planes, valid for one assembly.
 pub const Companion = struct {
@@ -244,7 +251,7 @@ pub const Companion = struct {
 /// system's own arena, with scratch from `gpa` freed before it returns.
 /// Caller owns the result and must `deinit` it.
 pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
-    return build(gpa, circuit, layout, true);
+    return systemOf(gpa, circuit, layout, .{});
 }
 
 /// The system of `circuit` with no charge in it, for a session that solves
@@ -253,7 +260,7 @@ pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
 /// whose wires couple through capacitors factors at a fraction of its work.
 /// Only `assemble` and `stampLinear` may run on it. Otherwise as `unknowns`.
 pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System {
-    return build(gpa, circuit, layout, false);
+    return systemOf(gpa, circuit, layout, .{ .charges = false });
 }
 
 /// Builds the Newton matrix of `system`, the one `unknowns` made of
@@ -266,6 +273,72 @@ pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocato
     assert(system.reduced == null);
     system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell);
     return system.reduced != null;
+}
+
+/// `unknowns`, `staticUnknowns` and `reduce` in one, with only the tables
+/// the session pulls by: a reduced system has none of the whole matrix, so
+/// no planes of it may ask for that form (`restingJacobian` reads it without).
+/// Whether it was reduced says `System.reduced`. Caller owns the result and must `deinit` it.
+pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!System {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    errdefer arena.deinit();
+    const memory = arena.allocator();
+    const n = circuit.unknown_count;
+    const voltage = try memory.alloc(bool, n);
+    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
+    const sources = circuit.voltage_sources;
+    const source_rows = try memory.alloc(u32, sources.volts.len);
+    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
+
+    var g_list = try contributed.of(gpa, circuit, layout, .g);
+    defer g_list.deinit(gpa);
+    var c_list: Contributions = if (wanted.charges) try contributed.of(gpa, circuit, layout, .c) else .empty;
+    defer c_list.deinit(gpa);
+    // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
+    const g_count = g_list.rows.len;
+    const both = try unionSlots(memory, gpa, n, g_list, c_list);
+    defer gpa.free(both.slots);
+    // `jacobianOf` reads the iteration plane of `G` and nothing keeps it.
+    var scratch: std.heap.ArenaAllocator = .init(gpa);
+    defer scratch.deinit();
+    const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
+    const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
+    const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
+    const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
+    const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance.matrix, null }, .{ capacitance_matrix.matrix, inner.outer_slots } });
+    var f_list = try contributed.of(gpa, circuit, layout, .f);
+    defer f_list.deinit(gpa);
+    const currents = try rowPulls(memory, gpa, n, f_list);
+    var q_list: Contributions = if (wanted.charges) try contributed.of(gpa, circuit, layout, .q) else .empty;
+    defer q_list.deinit(gpa);
+    const charge_pulls = try rowPulls(memory, gpa, n, q_list);
+    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count);
+    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count) else null;
+    errdefer if (reduced) |*made| made.deinit();
+    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count) else .empty;
+    const order = try kernel.grouping.inOrder(memory, whole, rows);
+    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}));
+    // Last: the arena is copied into the result, so nothing may allocate after it.
+    return .{
+        .arena = arena,
+        .unknown_count = n,
+        .voltage = voltage,
+        .conductance = conductance.matrix,
+        .capacitance = capacitance_matrix.matrix,
+        .capacitance_slots = inner.outer_slots,
+        .capacitance_iteration = capacitance_matrix.iteration,
+        .jacobian = jacobian,
+        .currents = currents,
+        .charges = charge_pulls,
+        .source_rows = source_rows,
+        .stepped = stepped,
+        .zero_cell = layout.cell_count,
+        .rows = rows,
+        .whole = whole,
+        .order = order,
+        .step_charges = step_charges,
+        .reduced = reduced,
+    };
 }
 
 /// The stamp-linear stage: fills the step-size planes of one lane batch
@@ -324,6 +397,21 @@ pub fn assemble(
     pull(system, stage, planes, x, .rest, .{ .weights = &.{}, .jacobian_step = planes.conductance_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
+}
+
+/// The whole Newton matrix at rest at the point `stage` was linearised at,
+/// one lane, into `planes.jacobian`: `assemble`'s bits, slot by slot from the
+/// pull maps, for a reader that wants the held rows and columns of a reduced
+/// system once or twice. Allocates nothing. Asserts one lane.
+pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void {
+    assert(planes.lane_count == 1 and stage.lane_count == 1);
+    assert(system.jacobian.slots.len <= planes.jacobian.len);
+    for (planes.jacobian, planes.conductance_step) |*value, step| value.* = step + 0;
+    for (system.jacobian.slots, 0..) |slot, k| {
+        var sum: f64 = 0;
+        for (pulled.segmentOf(system.jacobian.conductance, k)) |term| sum += kernel.reduce.signed(core.lanes.Lanes(f64, 1), stage.cells[term.cell], term.negate);
+        planes.jacobian[slot] = planes.conductance_step[slot] + sum;
+    }
 }
 
 /// Moves every lane by `step` along the linear models of its last
@@ -464,6 +552,7 @@ comptime {
 fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
+    assert(reduced != null or system.whole.to.len + system.whole.bare.len > 0);
     const matrix_part: kernel.pull.Matrix = .{ .table = if (reduced) |part| &part.table else &system.whole, .base = step.jacobian_step, .out = planes.jacobian };
     const residual: kernel.pull.Residual = .{
         .table = &system.rows,
@@ -484,66 +573,6 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
         }
         if (moves) kernel.pull.system(pool, width, dynamics, part.columnOf(k), stage.padded(), step.weights, matrix_part, null, lane_count);
     }
-}
-
-/// `unknowns` and `staticUnknowns`: with charges, or without.
-fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charged: bool) Allocator.Error!System {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const memory = arena.allocator();
-    const n = circuit.unknown_count;
-    const voltage = try memory.alloc(bool, n);
-    for (voltage, 0..) |*is_voltage, unknown| is_voltage.* = unknown < circuit.nodeCount();
-    const sources = circuit.voltage_sources;
-    const source_rows = try memory.alloc(u32, sources.volts.len);
-    for (source_rows, 0..) |*row, k| row.* = @intCast(sources.first_branch.index() + k);
-
-    var g_list = try contributed.of(gpa, circuit, layout, .g);
-    defer g_list.deinit(gpa);
-    var c_list: Contributions = if (charged) try contributed.of(gpa, circuit, layout, .c) else .empty;
-    defer c_list.deinit(gpa);
-    // `G`'s pattern holds `C`'s: one build gives every contribution its slot of `G`.
-    const g_count = g_list.rows.len;
-    const both = try unionSlots(memory, gpa, n, g_list, c_list);
-    defer gpa.free(both.slots);
-    // `jacobianOf` reads the iteration plane of `G` and nothing keeps it.
-    var scratch: std.heap.ArenaAllocator = .init(gpa);
-    defer scratch.deinit();
-    const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
-    const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
-    const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
-    const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
-    const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance.matrix, null }, .{ capacitance_matrix.matrix, inner.outer_slots } });
-    var f_list = try contributed.of(gpa, circuit, layout, .f);
-    defer f_list.deinit(gpa);
-    const currents = try rowPulls(memory, gpa, n, f_list);
-    var q_list: Contributions = if (charged) try contributed.of(gpa, circuit, layout, .q) else .empty;
-    defer q_list.deinit(gpa);
-    const charge_pulls = try rowPulls(memory, gpa, n, q_list);
-    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count);
-    const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count);
-    const order = try kernel.grouping.inOrder(memory, whole, rows);
-    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}));
-    // Last: the arena is copied into the result, so nothing may allocate after it.
-    return .{
-        .arena = arena,
-        .unknown_count = n,
-        .voltage = voltage,
-        .conductance = conductance.matrix,
-        .capacitance = capacitance_matrix.matrix,
-        .capacitance_slots = inner.outer_slots,
-        .capacitance_iteration = capacitance_matrix.iteration,
-        .jacobian = jacobian,
-        .currents = currents,
-        .charges = charge_pulls,
-        .source_rows = source_rows,
-        .stepped = stepped,
-        .zero_cell = layout.cell_count,
-        .rows = rows,
-        .whole = whole,
-        .order = order,
-        .step_charges = step_charges,
-    };
 }
 
 /// The slots of `pattern` that the step-size planes of `matrices` stamp,

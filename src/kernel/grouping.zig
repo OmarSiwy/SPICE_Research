@@ -29,7 +29,7 @@
 //! - `pub const Row = enum(u8)`: how a group's eight values of one plane are named.
 //!     - `pub inline fn words(row: Row) usize`
 //! - `pub const Run = struct`: neighbours in a chunk of one shape.
-//!     - `pub const alone`: marks destinations summed one at a time.
+//!     - `pub const mixed`: marks destinations of any shape, summed one at a time.
 //!     - `pub inline fn rowCount(run: Run) usize`
 //! - `pub const Stretch = struct`: entries no list belongs to, copied from slots side by side too.
 //! - `pub const Chunk = struct`: runs and stretches one worker pulls.
@@ -79,8 +79,9 @@ pub const Row = enum(u8) {
 /// lengths `counts`: products, then the first and the second list's terms.
 /// A product is a row of slots and one of columns, a term a row of cells.
 /// A run of groups has a `Row` for each, from `rows` on, and `size` words a
-/// group; a run without (`rows` is `alone`) sums one destination at a time,
-/// `size` words each. A word of one cell is a `staging.Term`.
+/// group. A run whose `rows` is `mixed` holds destinations of any shape, one
+/// after another, each its own three lengths and then its words, a term a
+/// `staging.Term`; `counts` and `size` say nothing there.
 pub const Run = struct {
     counts: [3]u32,
     first: u32,
@@ -89,10 +90,10 @@ pub const Run = struct {
     size: u32,
     rows: u32,
 
-    /// Marks destinations summed one at a time.
-    pub const alone = std.math.maxInt(u32);
+    /// Marks destinations of any shape, summed one at a time.
+    pub const mixed = std.math.maxInt(u32);
 
-    /// Rows of one destination or group.
+    /// Rows of a group.
     pub inline fn rowCount(run: Run) usize {
         return 2 * @as(usize, run.counts[0]) + run.counts[1] + run.counts[2];
     }
@@ -161,13 +162,10 @@ pub const Lists = struct {
         return terms;
     }
 
-    fn countsOf(lists: Lists, slot: u32) [3]u32 {
-        const segment = lists.segment_of[slot];
-        return .{
-            if (lists.products) |products| products.starts[slot + 1] - products.starts[slot] else 0,
-            if (segment == none) 0 else lists.first.segment_starts[segment + 1] - lists.first.segment_starts[segment],
-            if (segment == none) 0 else lists.second.segment_starts[segment + 1] - lists.second.segment_starts[segment],
-        };
+    /// The products of row `row`.
+    fn productCount(lists: Lists, row: u32) u32 {
+        const products = lists.products orelse return 0;
+        return products.starts[row + 1] - products.starts[row];
     }
 };
 
@@ -248,7 +246,7 @@ const Maker = struct {
     }
 
     /// Adds the destinations `entries`, in the order of `keys`, as runs of
-    /// groups, those that make no group alone; returns their work.
+    /// groups, those that make no group in a mixed run; returns their work.
     fn addDestinations(maker: *Maker, keys: []u64, entries: []const u32) Allocator.Error!u64 {
         std.sort.pdq(u64, keys, {}, std.sort.asc(u64));
         const first_run = maker.runs.items.len;
@@ -258,104 +256,103 @@ const Maker = struct {
             var members: [group]u32 = undefined;
             const taken = @min(group, keys.len - next);
             for (members[0..taken], keys[next..][0..taken]) |*entry, key| entry.* = entries[key % places_max];
-            if (maker.shapeOf(members[0..taken])) |shape| {
-                work += try maker.addGroup(members, shape, first_run);
-                next += group;
-            } else {
-                work += try maker.addAlone(members[0], first_run);
-                next += 1;
-            }
+            const grouped = taken == group and try maker.addGroup(members, first_run, &work);
+            if (!grouped) work += try maker.addMixed(members[0], first_run);
+            next += if (grouped) group else 1;
         }
         return work;
     }
 
-    /// The lengths that hold the lists of all of `entries`, or null where
-    /// they make no group: fewer than eight, a long one, or unlike products.
-    fn shapeOf(maker: *const Maker, entries: []const u32) ?[3]u32 {
-        if (entries.len < group) return null;
-        var shape = maker.lists.countsOf(maker.lists.from[entries[0]]);
-        for (entries) |entry| {
-            const counts = maker.lists.countsOf(maker.lists.from[entry]);
-            if (isLong(counts) or counts[0] != shape[0]) return null;
-            shape = .{ shape[0], @max(shape[1], counts[1]), @max(shape[2], counts[2]) };
-        }
-        return shape;
-    }
-
-    fn addGroup(maker: *Maker, entries: [group]u32, shape: [3]u32, first_run: usize) Allocator.Error!u64 {
+    /// Adds `entries` as one group and its work to `work`, or, where one is
+    /// long or their products are unlike, does nothing and says so.
+    fn addGroup(maker: *Maker, entries: [group]u32, first_run: usize, work: *u64) Allocator.Error!bool {
         const lists = maker.lists;
+        var slots: [group]u32 = undefined;
+        var terms: [group][2][]const Term = undefined;
+        for (&slots, &terms, entries) |*slot, *own, entry| {
+            slot.* = lists.from[entry];
+            own.* = lists.termsOf(slot.*);
+        }
+        const products = lists.productCount(slots[0]);
+        var shape: [3]u32 = .{ products, 0, 0 };
+        for (slots, terms) |slot, own| {
+            if (lists.productCount(slot) != products or @max(own[0].len, own[1].len) >= long_from) return false;
+            shape = .{ products, @max(shape[1], @as(u32, @intCast(own[0].len))), @max(shape[2], @as(u32, @intCast(own[1].len))) };
+        }
         const word = maker.words.items.len;
         const first_row = maker.rows.items.len;
-        var slots: [group]u32 = undefined;
-        for (&slots, entries) |*slot, entry| slot.* = lists.from[entry];
+        const row_count = 2 * @as(usize, shape[0]) + shape[1] + shape[2];
+        try maker.words.ensureUnusedCapacity(maker.gpa, row_count * Row.words(.scattered));
+        try maker.rows.ensureUnusedCapacity(maker.gpa, row_count);
         var row: [group]Term = undefined;
-        if (lists.products) |products| for (0..shape[0]) |k| for ([2][]const u32{ products.slots, products.columns }) |names| {
-            for (&row, slots) |*name, slot| name.* = .{ .cell = @intCast(names[products.starts[slot] + k]) };
-            try maker.addRow(row);
+        for (0..products) |k| for ([2][]const u32{ lists.products.?.slots, lists.products.?.columns }) |names| {
+            for (&row, slots) |*name, slot| name.* = .{ .cell = @intCast(names[lists.products.?.starts[slot] + k]) };
+            maker.addRow(row);
         };
-        for (shape[1..], 0..) |length, list| for (0..length) |k| {
-            for (&row, slots) |*name, slot| {
-                const terms = lists.termsOf(slot)[list];
-                name.* = if (k < terms.len) terms[k] else .{ .cell = @intCast(lists.zero) };
-            }
-            try maker.addRow(row);
+        for (0..2) |list| for (0..shape[1 + list]) |k| {
+            for (&row, terms) |*name, own| name.* = if (k < own[list].len) own[list][k] else .{ .cell = @intCast(lists.zero) };
+            maker.addRow(row);
         };
         try maker.to.appendSlice(maker.gpa, &entries);
         try maker.from.appendSlice(maker.gpa, &slots);
         const size: u32 = @intCast(maker.words.items.len - word);
+        // Its eight destinations' loads and stores, and what its rows load.
+        work.* += 24 + row_count + size;
         const rows = maker.rows.items[first_row..];
         // A run goes on while the rows are named alike.
         if (maker.runs.items.len > first_run) {
             const last = &maker.runs.items[maker.runs.items.len - 1];
-            if (last.rows != Run.alone and std.meta.eql(last.counts, shape) and std.mem.eql(Row, maker.rows.items[last.rows..][0..rows.len], rows)) {
+            if (last.rows != Run.mixed and std.meta.eql(last.counts, shape) and std.mem.eql(Row, maker.rows.items[last.rows..][0..rows.len], rows)) {
                 maker.rows.shrinkRetainingCapacity(first_row);
                 last.count += group;
-                return groupWork(size, rows.len);
+                return true;
             }
         }
         try maker.runs.append(maker.gpa, .{ .counts = shape, .first = @intCast(maker.to.items.len - group), .count = group, .word = @intCast(word), .size = size, .rows = @intCast(first_row) });
-        return groupWork(size, rows.len);
+        return true;
     }
 
     /// Adds a row of a group: straight where its cells are neighbours of one sign.
-    fn addRow(maker: *Maker, row: [group]Term) Allocator.Error!void {
+    fn addRow(maker: *Maker, row: [group]Term) void {
         var straight = true;
         var signs: u32 = 0;
         for (row, 0..) |term, member| {
             straight = straight and term.negate == row[0].negate and term.cell == @as(u64, row[0].cell) + member;
             signs |= @as(u32, @intFromBool(term.negate)) << @intCast(member);
         }
-        try maker.rows.append(maker.gpa, if (straight) .straight else .scattered);
-        if (straight) return maker.words.append(maker.gpa, @bitCast(row[0]));
-        for (row) |term| try maker.words.append(maker.gpa, term.cell);
-        try maker.words.append(maker.gpa, signs);
+        maker.rows.appendAssumeCapacity(if (straight) .straight else .scattered);
+        if (straight) return maker.words.appendAssumeCapacity(@bitCast(row[0]));
+        for (maker.words.addManyAsArrayAssumeCapacity(group), row) |*word, term| word.* = term.cell;
+        maker.words.appendAssumeCapacity(signs);
     }
 
-    fn addAlone(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
-        const slot = maker.lists.from[entry];
-        const counts = maker.lists.countsOf(slot);
-        const word = maker.words.items.len;
-        if (maker.lists.products) |products| for (products.starts[slot]..products.starts[slot + 1]) |k| {
-            try maker.words.appendSlice(maker.gpa, &.{ products.slots[k], products.columns[k] });
+    /// Adds `entry` to the chunk's last run, if that is a mixed one, or to a new one; returns its work.
+    fn addMixed(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
+        const lists = maker.lists;
+        const slot = lists.from[entry];
+        const terms = lists.termsOf(slot);
+        const products = lists.productCount(slot);
+        const size = 3 + 2 * @as(usize, products) + terms[0].len + terms[1].len;
+        const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == Run.mixed;
+        if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = Run.mixed });
+        maker.runs.items[maker.runs.items.len - 1].count += 1;
+        const words = try maker.words.addManyAsSlice(maker.gpa, size);
+        words[0..3].* = .{ products, @intCast(terms[0].len), @intCast(terms[1].len) };
+        if (products > 0) for (0..products, lists.products.?.starts[slot]..) |k, at| {
+            words[3 + 2 * k ..][0..2].* = .{ lists.products.?.slots[at], lists.products.?.columns[at] };
         };
-        for (maker.lists.termsOf(slot)) |terms| try maker.words.appendSlice(maker.gpa, @ptrCast(terms));
+        const first = 3 + 2 * @as(usize, products);
+        @memcpy(words[first..][0..terms[0].len], @as([]const u32, @ptrCast(terms[0])));
+        @memcpy(words[first + terms[0].len ..], @as([]const u32, @ptrCast(terms[1])));
         try maker.to.append(maker.gpa, entry);
         try maker.from.append(maker.gpa, slot);
-        const work = if (isLong(counts)) 4 * @as(u64, @max(counts[1], counts[2])) else 8 + 2 * (maker.words.items.len - word);
-        if (maker.runs.items.len > first_run) {
-            const last = &maker.runs.items[maker.runs.items.len - 1];
-            if (last.rows == Run.alone and std.meta.eql(last.counts, counts)) {
-                last.count += 1;
-                return work;
-            }
-        }
-        try maker.runs.append(maker.gpa, .{ .counts = counts, .first = @intCast(maker.to.items.len - 1), .count = 1, .word = @intCast(word), .size = @intCast(maker.words.items.len - word), .rows = Run.alone });
-        return work;
+        const longest = @max(terms[0].len, terms[1].len);
+        return if (longest >= long_from) 4 * longest else 8 + 2 * (size - 3);
     }
 };
 
-/// The table of the plane `lists` describes, in `memory`, scratch in `gpa`.
-/// No chunk holds entries of both sides of a cut; `cuts` ascend and end
+/// The table of the plane `lists` describes, in `memory`, scratch
+/// in `gpa`. No chunk holds entries of both sides of a cut; `cuts` ascend and end
 /// with the entry count. Asserts that the lists' sizes agree.
 pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table {
     assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
@@ -383,11 +380,12 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
                     copied += 1;
                     continue;
                 }
-                const counts = lists.countsOf(slot);
+                const terms = lists.termsOf(slot);
+                const products = lists.productCount(slot);
+                expected += 4 + 2 * @as(u64, products) + terms[0].len + terms[1].len;
                 scratch[places] = entry;
-                keys[places] = keyOf(lists, slot, counts, places);
+                keys[places] = keyOf(products, terms, places);
                 places += 1;
-                expected += 4 + 2 * @as(u64, counts[0]) + counts[1] + counts[2];
             }
             const work = try maker.addDestinations(keys[0..places], scratch[0..places]);
             try maker.chunks.append(gpa, .{
@@ -455,24 +453,12 @@ comptime {
 
 // ---- private ----
 
-/// Whether a destination is a long one.
-fn isLong(counts: [3]u32) bool {
-    return @max(counts[1], counts[2]) >= long_from;
-}
-
-/// The work of a group of `size` words in `rows` rows: its eight
-/// destinations' loads and stores, and what its rows load.
-fn groupWork(size: usize, rows: usize) u64 {
-    return 24 + rows + size;
-}
-
-/// The sort key of the destination at `place` of its chunk, over `slot`: the
-/// long ones last, then by lengths, by the first cell read, and by place.
-fn keyOf(lists: Lists, slot: u32, counts: [3]u32, place: u32) u64 {
+/// The sort key of the destination at `place` of its chunk: the long ones
+/// last, then by lengths, by the first cell read, and by place.
+fn keyOf(products: u32, terms: [2][]const Term, place: u32) u64 {
     assert(place < places_max);
-    var key: u64 = @intFromBool(isLong(counts));
-    for (counts) |count| key = key << 8 | @min(count, 255);
-    const terms = lists.termsOf(slot);
+    var key: u64 = @intFromBool(@max(terms[0].len, terms[1].len) >= long_from);
+    for ([3]usize{ products, terms[0].len, terms[1].len }) |count| key = key << 8 | @min(count, 255);
     const cell: u64 = if (terms[0].len > 0) terms[0][0].cell else if (terms[1].len > 0) terms[1][0].cell else 0;
     // Its low bits: the order is for neighbours and binds nothing.
     return (key << 27 | cell % (1 << 27)) << 12 | place;

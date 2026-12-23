@@ -356,8 +356,9 @@ fn probed(comptime T: type, gpa: Allocator, pass: Pass(T), supplies: *Supplies, 
         assembly.seedLimits(pass.circuit, pass.layout, pass.stage, point, pass.pool);
         assembly.linearize(.iteration, pass.circuit, pass.layout, pass.stage, point, pass.pool, pass.width, pass.site);
         // Read whole, the held nodes' rows and columns too.
-        pass.planes.form = .whole;
-        T.assemble(pass.system, pass.stage.*, pass.planes, point[0..n], pass.pool, pass.width, pass.site);
+        const pulled = probe.begin(pass.site.io);
+        T.restingJacobian(pass.system, pass.stage.*, pass.planes);
+        probe.end(pulled, pass.site.io, pass.site.ledger, pass.site.worker, pass.site.query, .assemble, pass.planes.jacobian.len);
         for (dc, pass.planes.jacobian) |*flag, value| flag.* = flag.* or value != 0;
         for (pass.system.currents.iteration.terms, live) |term, *flag| flag.* = flag.* or pass.stage.cells[term.cell] != 0;
         supplies.release(pass.system.conductance.pattern, pass.planes.jacobian);

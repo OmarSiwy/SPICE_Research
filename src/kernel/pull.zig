@@ -156,12 +156,15 @@ fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, 
         var at: usize = run.first;
         var word: usize = run.word;
         const end = at + run.count;
-        if (run.rows == Run.alone) {
+        if (run.rows == Run.mixed) {
             while (at < end) : (at += 1) {
+                const counts = lists.words[word..][0..3].*;
+                const size = 2 * @as(usize, counts[0]) + counts[1] + counts[2];
+                const words = lists.words[word + 3 ..][0..size];
                 var lane: usize = 0;
-                while (lane < wide_end) : (lane += W) alone(W, dynamics, plane, shared, lists, run, word, at, lane);
-                while (lane < lanes) : (lane += 1) alone(1, dynamics, plane, shared, lists, run, word, at, lane);
-                word += run.size;
+                while (lane < wide_end) : (lane += W) alone(W, dynamics, plane, shared, lists, counts, words, at, lane);
+                while (lane < lanes) : (lane += 1) alone(1, dynamics, plane, shared, lists, counts, words, at, lane);
+                word += 3 + size;
             }
         } else while (at < end) : (at += group) {
             if (lanes == 1) {
@@ -236,18 +239,17 @@ inline fn eight(comptime W: usize, comptime across: Across, plane: []const f64, 
 }
 
 /// Destination `at` of `lists`, summed by itself at lanes `lane .. lane +
-/// W`, its words from `first_word` on: both lists together, then what the
-/// longer has left.
-inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, run: Run, first_word: usize, at: usize, lane: usize) void {
+/// W`, from its three lengths and its words: both lists together, then what
+/// the longer has left.
+inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, counts: [3]u32, words: []const u32, at: usize, lane: usize) void {
     const F = Lanes(f64, W);
     const lanes = shared.lane_count;
-    const words = lists.words[first_word..][0..run.size];
-    const products = words[0 .. 2 * run.counts[0]];
+    const products = words[0 .. 2 * @as(usize, counts[0])];
     var product = F.splat(0);
-    if (plane == .residual) for (0..run.counts[0]) |k| {
+    if (plane == .residual) for (0..counts[0]) |k| {
         product += F.load(shared.residual.?.values, laneIndex(products[2 * k], lane, lanes)) * F.load(shared.residual.?.x, laneIndex(products[2 * k + 1], lane, lanes));
     };
-    const first: []const Term = @ptrCast(words[products.len..][0..run.counts[1]]);
+    const first: []const Term = @ptrCast(words[products.len..][0..counts[1]]);
     const second: []const Term = @ptrCast(words[products.len + first.len ..]);
     const both = @min(first.len, second.len);
     var sums: [2]F.V = @splat(F.splat(0));
@@ -342,7 +344,6 @@ test cutAt {
             const share = work[cutAt(&work, @intCast(index + 1), @intCast(active))] - work[cutAt(&work, @intCast(index), @intCast(active))];
             try std.testing.expect(share <= whole / active + 49);
         }
-    }
 }
 
 /// A random pull map of `count` segments of up to eighteen terms, one of `long`, over `cells` cells.
@@ -413,59 +414,60 @@ test "eight lists side by side give the bits of each list summed alone, whatever
     for (own, 0..) |*row, k| row.* = @intCast(k);
 
     const cut = 8200;
-    const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1], .zero = cells }, &.{ cut, slots });
-    const row_table = try grouping.build(memory, std.testing.allocator, .{ .from = own, .segment_of = own, .first = maps[2], .second = maps[3], .products = .{ .starts = starts, .slots = product_slots, .columns = product_columns }, .zero = cells }, &.{rows});
-    const order = try grouping.inOrder(memory, matrix_table, row_table);
-    const always = matrix_table.chunk_ends[0] + row_table.chunks.len;
-    try std.testing.expect(matrix_table.chunk_ends[0] >= 3 and row_table.chunks.len >= 3);
+        const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1], .zero = cells }, &.{ cut, slots });
+        const row_table = try grouping.build(memory, std.testing.allocator, .{ .from = own, .segment_of = own, .first = maps[2], .second = maps[3], .products = .{ .starts = starts, .slots = product_slots, .columns = product_columns }, .zero = cells }, &.{rows});
+        const order = try grouping.inOrder(memory, matrix_table, row_table);
+        const always = matrix_table.chunk_ends[0] + row_table.chunks.len;
+        try std.testing.expect(matrix_table.chunk_ends[0] >= 3 and row_table.chunks.len >= 3);
 
-    for ([_]u32{ 1, 3, 8 }) |lanes| {
-        const stage = try drawn(memory, random, (cells + 1) * lanes);
-        @memset(stage[cells * lanes ..], 0);
-        const base = try drawn(memory, random, slots * lanes);
-        const weights = try drawn(memory, random, lanes);
-        var planes: [4][]f64 = undefined;
-        for (&planes) |*plane| plane.* = try drawn(memory, random, rows * lanes);
-        const x, const offset, const charge_offset, const history = planes;
-        for (std.enums.values(Dynamics)) |dynamics| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
-            var pool: exec.Pool = try .init(std.testing.allocator, std.testing.io, workers);
-            defer pool.deinit(std.testing.allocator);
-            var out: [3][]f64 = undefined;
-            for (&out, [3]u32{ slots, rows, rows }) |*plane, count| {
-                plane.* = try memory.alloc(f64, count * lanes);
-                @memset(plane.*, std.math.nan(f64));
-            }
-            const matrix: Matrix = .{ .table = &matrix_table, .base = base, .out = out[0] };
-            const residual: Residual = .{ .table = &row_table, .values = base, .x = x, .offset = offset, .charges = if (dynamics == .rest) null else .{ .offset = charge_offset, .history = history, .out = out[2] }, .out = out[1] };
-            const given = if (dynamics == .rest) &.{} else weights;
-            for ([_]bool{ false, true }) |past| {
-                if (past) {
-                    system(&pool, width, dynamics, order.stretch(always, order.refs.len), stage, given, matrix, null, lanes);
-                } else system(&pool, width, dynamics, order.stretch(0, always), stage, given, matrix, residual, lanes);
-                for (from, 0..) |slot, entry| for (0..lanes) |lane| {
-                    const got = out[0][laneIndex(entry, lane, lanes)];
-                    if (entry >= cut and !past) {
-                        try std.testing.expect(std.math.isNan(got));
-                        continue;
-                    }
-                    const segment = segment_of[slot];
-                    var want = base[laneIndex(slot, lane, lanes)] + if (segment == none) 0 else summed(maps[0], segment, stage, lane, lanes);
-                    if (dynamics != .rest and segment != none) want = want + weights[lane] * summed(maps[1], segment, stage, lane, lanes);
-                    try std.testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(got)));
-                };
-            }
-            for (0..rows) |row| for (0..lanes) |lane| {
-                const at = laneIndex(row, lane, lanes);
-                var product: f64 = 0;
-                for (pairs[starts[row]..starts[row + 1]]) |pair| product += base[laneIndex(pair[0], lane, lanes)] * x[laneIndex(pair[1], lane, lanes)];
-                var want = (product + offset[at]) + summed(maps[2], @intCast(row), stage, lane, lanes);
-                if (dynamics != .rest) {
-                    const charge = charge_offset[at] + summed(maps[3], @intCast(row), stage, lane, lanes);
-                    try std.testing.expectEqual(@as(u64, @bitCast(charge)), @as(u64, @bitCast(out[2][at])));
-                    if (dynamics == .step) want = want + (weights[lane] * charge + history[at]);
+        for ([_]u32{ 1, 3, 8 }) |lanes| {
+            const stage = try drawn(memory, random, (cells + 1) * lanes);
+            @memset(stage[cells * lanes ..], 0);
+            const base = try drawn(memory, random, slots * lanes);
+            const weights = try drawn(memory, random, lanes);
+            var planes: [4][]f64 = undefined;
+            for (&planes) |*plane| plane.* = try drawn(memory, random, rows * lanes);
+            const x, const offset, const charge_offset, const history = planes;
+            for (std.enums.values(Dynamics)) |dynamics| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+                var pool: exec.Pool = try .init(std.testing.allocator, std.testing.io, workers);
+                defer pool.deinit(std.testing.allocator);
+                var out: [3][]f64 = undefined;
+                for (&out, [3]u32{ slots, rows, rows }) |*plane, count| {
+                    plane.* = try memory.alloc(f64, count * lanes);
+                    @memset(plane.*, std.math.nan(f64));
                 }
-                try std.testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(out[1][at])));
+                const matrix: Matrix = .{ .table = &matrix_table, .base = base, .out = out[0] };
+                const residual: Residual = .{ .table = &row_table, .values = base, .x = x, .offset = offset, .charges = if (dynamics == .rest) null else .{ .offset = charge_offset, .history = history, .out = out[2] }, .out = out[1] };
+                const given = if (dynamics == .rest) &.{} else weights;
+                for ([_]bool{ false, true }) |past| {
+                    if (past) {
+                        system(&pool, width, dynamics, order.stretch(always, order.refs.len), stage, given, matrix, null, lanes);
+                    } else system(&pool, width, dynamics, order.stretch(0, always), stage, given, matrix, residual, lanes);
+                    for (from, 0..) |slot, entry| for (0..lanes) |lane| {
+                        const got = out[0][laneIndex(entry, lane, lanes)];
+                        if (entry >= cut and !past) {
+                            try std.testing.expect(std.math.isNan(got));
+                            continue;
+                        }
+                        const segment = segment_of[slot];
+                        var want = base[laneIndex(slot, lane, lanes)] + if (segment == none) 0 else summed(maps[0], segment, stage, lane, lanes);
+                        if (dynamics != .rest and segment != none) want = want + weights[lane] * summed(maps[1], segment, stage, lane, lanes);
+                        try std.testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(got)));
+                    };
+                }
+                for (0..rows) |row| for (0..lanes) |lane| {
+                    const at = laneIndex(row, lane, lanes);
+                    var product: f64 = 0;
+                    for (pairs[starts[row]..starts[row + 1]]) |pair| product += base[laneIndex(pair[0], lane, lanes)] * x[laneIndex(pair[1], lane, lanes)];
+                    var want = (product + offset[at]) + summed(maps[2], @intCast(row), stage, lane, lanes);
+                    if (dynamics != .rest) {
+                        const charge = charge_offset[at] + summed(maps[3], @intCast(row), stage, lane, lanes);
+                        try std.testing.expectEqual(@as(u64, @bitCast(charge)), @as(u64, @bitCast(out[2][at])));
+                        if (dynamics == .step) want = want + (weights[lane] * charge + history[at]);
+                    }
+                    try std.testing.expectEqual(@as(u64, @bitCast(want)), @as(u64, @bitCast(out[1][at])));
+                };
             };
-        };
+        }
     }
 }
