@@ -34,6 +34,8 @@ const bits = tables.bits;
 
 /// VerA's DC operating point: every evaluation's `SimState` (docs/DECISIONS.md M6).
 const sim: vera.SimState = .{};
+/// A density's: a model may take its slopes in a noise analysis alone (BSIM4's `tnoimod` 1 does).
+const noise_sim: vera.SimState = .{ .kind = .noise };
 
 /// Elements an evaluation holds before it writes them: sixteen `f64` fill
 /// two cache lines of each output column (eight measured 4% slower on
@@ -135,7 +137,7 @@ pub fn Evaluation(comptime V: type) type {
             for (chunk.first..chunk.end) |element| {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
-                const terms = V.noisePsd(Plain, pointAt(chunk.inputs, element), model, &instance, sim);
+                const terms = V.noisePsd(Plain, pointAt(chunk.inputs, element), model, &instance, noise_sim);
                 inline for (T.generator_list, 0..) |index, k| {
                     const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
                     chunk.outputs[k][element] = given.density;

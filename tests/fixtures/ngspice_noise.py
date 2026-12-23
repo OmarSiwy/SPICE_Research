@@ -22,8 +22,8 @@ thermal parts a tenth of the whole or more and its corner inside the band:
 
 4. `bsim3`, `bsim3_charge`: BSIM3v3.3 (level 49), an nMOS with noimod 1 and a
    pMOS with noimod 2, which takes the channel's thermal noise from its charge
-   and its flicker from the oxide's traps; both in saturation, where the
-   charges the core's file has not are under 1 fF at the output.
+   and its flicker from the oxide's traps; both in saturation and
+   without overlap or junction charge, for the core's file has none.
 5. `soi_dd`, `soi_fd`: BSIM3SOI's levels 56 and 55, the body floating.
 6. `vdmos`: a power MOS in saturation.
 7. `resistor`: 1 kohm over another, with KF on a 10 um by 2 um body.
@@ -54,9 +54,9 @@ CIRCUITS = {
     "diode": (["vin in 0 dc 1 ac 1", "r1 in out 1k", "c1 out 0 1p", "d1 out 0 dm", ".model dm d is=1e-14 rs=10 cjo=1p tt=1n kf=1e-14 af=1.2"], "vin", "onoise_d1_1overf"),
     "mirror": (["vdd vdd 0 dc 1.2 ac 1", "r1 vdd ref 20k", "r2 vdd out 5k", f"m1 ref ref 0 0 nch w=0.4u {WIDE}", f"m2 out ref 0 0 nch w=0.8u {WIDE}"], "vdd", "onoise.m1.1overf"),
     "bsim3": (["vdd vdd 0 3", "vg g 0 dc 1.2 ac 1", "rl vdd out 5k", "m1 out g 0 0 mn w=2u l=0.5u nrd=1 nrs=1",
-               ".model mn nmos level=49 version=3.3.0 tox=7n vth0=0.6 u0=400 rsh=150 kf=2e-28 af=1.1 ef=0.95"], "vg", "onoise.m1.1overf"),
+               ".model mn nmos level=49 version=3.3.0 tox=7n vth0=0.6 u0=400 rsh=150 kf=2e-28 af=1.1 ef=0.95 cgso=0 cgdo=0 cgbo=0 cj=0 cjsw=0 cjswg=0"], "vg", "onoise.m1.1overf"),
     "bsim3_charge": (["vdd vdd 0 3", "vg g 0 dc 1.7 ac 1", "rl out 0 10k", "m1 out g vdd vdd mp w=4u l=0.5u nrd=1 nrs=1",
-                      ".model mp pmos level=49 version=3.3.0 tox=7n vth0=-0.6 u0=150 rsh=300 rdsw=500 noimod=2 ef=0.9"], "vg", "onoise.m1.1overf"),
+                      ".model mp pmos level=49 version=3.3.0 tox=7n vth0=-0.6 u0=150 rsh=300 rdsw=500 noimod=2 ef=0.9 cgso=0 cgdo=0 cgbo=0 cj=0 cjsw=0 cjswg=0"], "vg", "onoise.m1.1overf"),
     "soi_dd": (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 2k", "m1 out g 0 0 md w=4u l=0.4u nrd=1 nrs=1",
                 ".model md nmos level=56 tox=5n tsi=1e-7 tbox=1e-7 vth0=0.4 u0=400 rsh=200 noimod=3 noif=2"], "vg", "onoise.m1.1overf"),
     "soi_fd": (["vdd vdd 0 1.5", "vg g 0 dc 0.8 ac 1", "rl vdd out 2k", "m1 out g 0 0 mf w=4u l=0.4u nrd=1 nrs=1",
