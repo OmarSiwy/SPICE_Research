@@ -4840,3 +4840,8 @@ the body has no operating point.
 *What it is.* `strained.zig` and `digits.zig`; `own.zig` is code that stood in
 `sparse_lu/root.zig`. `Report.small_pivots` names the unknown per query.
 A factor that `pivtol` refuses costs a second one and a solve before it is refused.
+*Time* (Ryzen 9 3950X, one core, pairs, against the branch it stands on): 12 decks 0.90 to
+1.007. `tran_chain_10k` reads 1.014 to 1.022 in three runs of pairs and 0.98 in four plain
+runs beside each other; no factor of it is refused, and its instructions are the same to 1 in
+80,000, so the rule itself is not in it. The cause was not found.
+`tran_post_2k` gains its 10% by a third fewer page faults, which is no merit of the rule either.
