@@ -219,6 +219,8 @@ pub fn run(
     probe.end(gathered, site.io, site.ledger, site.worker, site.query, .schedule, count);
 
     batch.start(context, lanes, table, outcome);
+    // No step is longer than its lane's longest: at least so many points, and the start.
+    for (lanes.rows, batch.lanes) |row, lane| try outcome.waveforms[row.index()].expect(gpa, 1 + @floor(lane.end / lane.grid.step_max), n);
     try batch.record(gpa, lanes, outcome, &.{}, site);
     // Every attempt moves a lane forward or shrinks its step; ngspice's
     // floor ends a lane after a bounded number of shrinks, so the bound is
@@ -479,7 +481,6 @@ fn Batch(comptime T: type) type {
         /// One attempt of every running lane, through the spine's stages.
         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const site = context.site;
-            const count = self.lane_count;
             const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4], .predict = self.weights[5] };
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
@@ -506,7 +507,7 @@ fn Batch(comptime T: type) type {
             const read: [4][]const f64 = .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] };
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
             integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
-            probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
+            probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * self.lane_count);
 
             try self.solve(gpa, context);
             self.measure(context);
