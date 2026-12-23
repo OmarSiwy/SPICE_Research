@@ -170,6 +170,8 @@
         .{ .name = "wave_order", .path = "tests/wave_order.zig", .imports = .{ "core", "exec", "probe", "plan", "run", "solver", "assembly", "device", "analyses", "techniques", "circuits", "bench_cards" } },
         // A window of time steps: one lane against the loop, workers, each step certified, what it refuses.
         .{ .name = "time_window", .path = "tests/window.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "registry", "plan", "sched", "run", "analyses", "techniques", "circuits", "bench_cards", "window" } },
+        // Replay on a budget: a kept linear model read at another point, the loop with it, what is refused.
+        .{ .name = "replay", .path = "tests/replay.zig", .imports = .{ "core", "exec", "events", "probe", "solver", "assembly", "plan", "run", "analyses", "techniques", "circuits", "bench_cards" } },
         .{ .name = "shared_factor", .path = "tests/shared_factor.zig", .imports = .{ "core", "exec", "probe", "solver", "assembly", "estimate", "analyses", "techniques", "circuits" } },
         // The quick calibration of this host for forecasts, whole reference runs and its text form.
         .{ .name = "slow_calibration", .path = "tests/slow/calibration.zig", .imports = .{ "advise", "bench_cards", "circuits", "core", "forecast", "probe", "run" }, .probed = true, .slow = true },
