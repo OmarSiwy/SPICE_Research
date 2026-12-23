@@ -2354,6 +2354,56 @@ hold, one misses, one is out of the line's reach.*
   nine; the tool makes one. On a host whose clock moves, take the least of
   several; on a steady one the question does not arise. No other host was tried.
 
+**KR6. How many workers a region wakes is tried in the run, not priced.** (Proposed 23 Dec 2026 by `kernel` with the solver agent; the line below is committed before the code.)
+KR5 (branch `few-workers`, not landed) priced it by counts and held its line,
+yet was wrong on half the processors: near 1,000 transistors main's second
+worker costs 7 to 12% on a Xeon 6975P-C (six of ten circuits) and gains up to
+18% on EPYCs 7763, 9V45; with replay pinned it gains 7 to 23% on that same
+Xeon (nine of ten); the held solve gains 1.56 on an EPYC and 1.00 on a Xeon.
+No count says which. A clock may, because the choice moves no bit: every
+region gives the same bytes on every number of workers (R1), and what does
+move bits (steps, tolerances, orderings, forms) reads no clock, here as before.
+*What is tried.* Where the plan has no measured row for threads and none is
+pinned, and the pool has more than one worker, a transient tries each region
+at one worker and at the whole pool. Regions: evaluation, assembly (stamps
+and charges), held solve, step control. A region gets its workers as a view
+of the pool (`Pool.first`), so no region's code knows of the trial.
+*How.* `exec.Trial`, over whole steps, since the iterations of one step differ:
+1. The first 2 steps are not timed (page faults, the pool's first wake).
+2. A round is four steps: one, all, all, one. Every region is summed by itself,
+   and the whole step too, each over its passes. A second round follows only
+   when a region's two times are within a fifth of each other; so a circuit of
+   10,000 transistors pays for two steps on one worker, and a small one for
+   eight steps in all.
+3. A region wakes the pool if that took less than 0.97 of one worker's time.
+4. If the regions disagree, one more round of four puts their mixture against
+   the better of the two uniform ways, by the whole step: a region alone does
+   not see what it leaves in the other core's cache. The mixture stays only if
+   it is not slower.
+5. After that no clock is read. A new trial starts when a region's counted
+   work a pass (devices evaluated, entries swept), over 16 steps, is over
+   twice or under half of what it was tried at; at most one in 64 steps.
+*What it says.* The plan's `threads` line reads "no measured row; tried in
+the run"; the report lists each trial: the region, both times, the choice,
+the step. `threads=` pins every region, and a measured row decides as before.
+*Left out, on purpose.* Counts between one and all (a host with more than two
+cores wants them; measure first), the operating point (too few passes), and
+the analyses whose lanes are the parallel region.
+*The line.* On GitHub's runners with two real cores, at least one EPYC and one
+Xeon of the kind that loses (6975P-C), in turns in one job, whole runs, medians
+of at least 7 rounds (15 near 1,000 transistors, 3 in use), every transient of
+`fastest.py`'s table and those of BENCH's held-factor table, by default and
+with `bypass=budget published=updated`:
+- untouched on two cores, no case over 1.03 times the better of `threads=1`
+  and `threads=2`, and over all the cases of a processor at most 1.01
+  (geometric mean);
+- the same bytes, steps and iterations tried, at `threads=1`, at `threads=2`,
+  and with every choice of the trial forced at random (a test);
+- on one worker no clock is read, and instructions stay within 0.1% of main's;
+- on the Xeon, by default, none of KR5's six cases slower on two cores than
+  on one by over 3%.
+A case beyond it is written down, and the mechanism does not become the default.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
