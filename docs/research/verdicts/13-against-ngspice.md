@@ -78,12 +78,14 @@
 
 - **What it is.** When a step does not reach the next breakpoint but would leave less than nine tenths of itself, ngspice takes half of what is left, since release 46 (`dctran.c`: `time + 1.9 * delta > break`). An edge of 20 ps goes 1 2 4 6.5 6.5 and not 1 2 4 8 5.
 - **Reasoning.** The trapezoid's error goes with the cube of the step, so 8 and 5 make 637 where 6.5 twice makes 549, and the long step falls where the ramp has just turned the gates on. The measured gain is larger than those two numbers say; why was not looked into.
-- **Result.** In the core: 0.70 of the rms error on the geometric mean of 19 decks (`ring_100` 0.887 to 0.400 mV, `logic_1k` 0.901 to 0.578, `sram_10k` 0.854 to 0.560, `digital_pll` 0.287 to 0.230, `digital_pll_use` 0.124 to 0.123), none worse. Points the same within one on 18 of 21 decks, 3 to 6 more on the others. Time 1.003 on one worker, 1.001 on four; `logic_10k` 1.04.
+- **Result.** By 60 pairs in the testbed, ngspice's plain algorithm with and without it: 0.84 of the rms error on the geometric mean of 57 cases. The 44 driven ones 0.82 (logic 0.52 to 0.97, SRAM 0.60 to 0.73, meshes and chains 0.90 to 1.00, four up to 1.035). `ring_100`, `ring_1k` and `ring_10k` 0.45, but the ten other oscillators 1.11: `w_ring_0v9` 1.85, `v_ring_0v8` 1.82, `v_ring_long` 1.28, `u_ring_600` 1.15. The worst error of `w_logic_wires_1v0` 1.80. Time in the core 1.003 on one worker, 1.001 on four; `logic_10k` 1.04.
+- **Why rings differ.** Not looked into. A guess: a free oscillator keeps the phase error its start gives it, so the sign of that error decides.
+- **The first report was wrong.** One run each on 19 decks read 0.70 and none worse. The only rings there were `ring_100`, `ring_1k` and `ring_10k`, which answer alike. *Do:* before "none worse", run circuits the change was not found on.
 - **Where not.** On a fixed grid the steps are the user's. The periodic suite extrapolates from 400 and 800 equal steps and fell at once when two of them were not.
 - **How it was found.** The `rivals` helper read ngspice's head and undid the rule alone in a build of it: the old digits came back.
-- **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while its authors had halved its error. *Do:* read the rival's changes when it makes a release.
+- **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
 - **On a card.** The same steps, the same launches.
-- **Best number.** 0.45 of the rms error (`ring_100`, one run). **Where:** `src/events/breakpoints.zig`; [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
+- **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
 
 ### NG-Currents Newton goes on until every device's own current has settled: OPEN
 
