@@ -141,8 +141,8 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         }
 
         /// Inputs: unknowns, multiplier, latches. Outputs: one density per
-        /// generator, VerA's `noisePsd` with every merged unknown at its
-        /// kernel unknown's potential (`evaluate.density`).
+        /// generator, then one exponent, VerA's `noisePsd` with every merged
+        /// unknown at its kernel unknown's potential (`evaluate.density`).
         pub fn noise(chunk: *const abi.Chunk) callconv(.c) void {
             if (comptime T.generator_list.len == 0) return;
             for (chunk.first..chunk.end) |element| {
@@ -151,7 +151,11 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
                 var instance: V.Instance = .{ .mfactor = chunk.inputs[n][element] };
                 inline for (K.latches, n + 1..) |latch, column| @field(instance, latch) = tables.fromWord(@FieldType(V.Instance, latch), chunk.inputs[column][element]);
                 const terms = V.noisePsd(Bare, x, modelOf(chunk.card), &instance, sim);
-                inline for (T.generator_list, 0..) |generator, k| chunk.outputs[k][element] = evaluate.density(V, instance, terms[generator]);
+                inline for (T.generator_list, 0..) |generator, k| {
+                    const given = evaluate.density(V, instance, V.noise_gens[generator].kind == .flicker, terms[generator]);
+                    chunk.outputs[k][element] = given.density;
+                    chunk.outputs[T.generator_list.len + k][element] = given.exponent;
+                }
             }
         }
 

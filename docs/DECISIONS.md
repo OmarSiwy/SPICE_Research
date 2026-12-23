@@ -1493,18 +1493,15 @@ shift-and-invert Arnoldi is what larger circuits need. The port's dense
 factor first swapped whole rows while its solve applied swaps one column at
 a time, and a test with eigenvalues hidden by a similarity caught it.
 
-**SS9. Noise is white: thermal and shot, no flicker.**
+**SS9. Noise: thermal and shot, and since NO2 flicker.**
 Device sources are the contract's `noise_generators` and `noise` at the
-operating point; the contract's `noise` takes no frequency, so no model can
-declare flicker noise, and the five models declare thermal (RT, LRS's `rs`,
+operating point; the five models declare thermal (RT, LRS's `rs`,
 SQL's channel) and shot (EM1's two junctions). Linear resistors add
 `4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
 the models' cards default to 300 K). A row holds the output and
 input-referred densities, their running trapezoid integrals from the first
 frequency (the last row's are the totals) and each source's contribution.
-The production models: the VerA mapping provides thermal and shot only
-(brief 4.4); which model declares which is the model library's to list
-(request 34).
+Which production model has which: docs/ARCHITECTURE.md 18.1.
 
 **SS10. Sensitivities: only the linear elements' values have derivatives.**
 The device contract declares no parameter derivative (DEVICE_INTERFACE
@@ -1707,13 +1704,11 @@ instance field `mfactor` is the core's, so the library multiplies what it
 returns. A mirror with m = 2 matches ngspice's `m=2` (tested; it failed
 before the scaling). Alternative: an instance field VerA ignores.
 
-**M10. Noise maps the white generators only.**
-The contract's noise is one density per generator with no frequency, so
-thermal and shot generators map (`coeff^2 * white`, times `mfactor`);
-flicker and table generators are left out, and a generator whose term is
-correlated or has a flicker part reads NaN (V18). Alternative: a
-frequency argument, which changes the contract. What is left out is named in
-every noise run's report (NO1).
+**M10. Noise maps the white and flicker generators, not tables.**
+Thermal and shot generators map as `coeff^2 * white`, times `mfactor`;
+flicker ones, since NO2, as their density at 1 Hz and an exponent. A table is
+left out, and a generator whose term is correlated reads NaN (V18). What is
+left out is named in every noise run's report (NO1).
 
 **M11. The operating-point oracle is ngspice loading the same source through OSDI, and ngspice's own BSIM4.**
 The ngspice 45.2 of round 4 was configured with `--disable-osdi`; the same
@@ -4229,7 +4224,7 @@ known size a lane, which would save the requests as well.
 
 **NO1. A noise run names every noise source it leaves out.**
 The mapping drops flicker and tabled generators (M10), and until now a run
-said nothing. On one BSIM4 amplifier (`tests/omitted_noise.zig`) the core's
+said nothing. On one BSIM4 amplifier (`tests/device_noise.zig`) the core's
 noise is ngspice's without its flicker part to 1e-3, so 34 times too low at
 1 kHz and 1,000 at 1 Hz. The library's layout record now lists the names
 (`abi.Layout.omitted`, ABI version 3; no entry and no device changes); `run.Report`
@@ -4239,9 +4234,11 @@ analyses read noise is what they already declare (`noise_definitions`), so
 `pnoise` is covered with `noise`.
 *A source is named because its model has it*, on or off: MOS1's is off unless
 its card sets KF, and the record is read before any card. Too many names, never
-too few. *Not named:* a source the model file itself does not have, as
-`diode.va` has no KF. A correlated white source needs no name: it reads NaN
-(M10), and so does the sum. *It goes* when flicker is carried (V18).
+too few. *A source the model file itself does not have* no record can say, so
+those are listed by hand against ngspice's own noise code (`device.lackingIn`):
+BSIM3, two SOI models and VDMOS write no noise at all. A correlated white source needs no name: it reads NaN
+(M10), and so does the sum. *Since NO2* flicker is carried by `noise` and named
+by `pnoise` alone.
 
 **NO2. A noise generator declares its kind, and a flicker one its exponent.** (Line written before it was built.)
 The owner allowed this one addition to the device interface on 23 December: a
@@ -4254,4 +4251,26 @@ point where both have the same generators, and the integrated noise within
 not slower. One miss and it does not go in as it is.
 *Between two points the 1/f part is integrated exactly*, not by the trapezoid,
 which on a decade sweep overstates it.
+*Result: the line holds* (`tests/device_noise.zig`): every decade from 1 Hz to
+1 GHz and the integral of all three circuits within 0.1% of ngspice's, the
+flicker of one device by itself too. Without flicker a run's columns, total and
+integral are the same formula on the same numbers, checked bit for bit. The
+evaluation of every BSIM4, PSP and MOS1 entry and kernel is instruction for
+instruction what it was, with everything it calls; the diode's differs, its card
+having two parameters more.
+*What it is.* `NoiseGenerator.kind`, `.white` unless said, and an optional
+`noise_exponents`; no hand-written device changed. In the library's ABI
+`Generator.kind`, and `noise` writes an exponent after every density.
+*An older library is refused*, not accepted: its `noise` would leave the
+exponents unwritten and they would be read. The version (4) is part of every
+symbol, so it does not link, and a record of another version is refused before
+the first card.
+*VerA needed no change*: it gives each flicker source as a generator with its
+power and exponent. PSP signs that power by the direction of its current; a
+density has none, so its size is taken.
+*Between two points* the transfer is a line, as the trapezoid has it, and
+`f^-e` is exact (`small_signal/flicker.zig`).
+*`models/diode.va` has KF and AF*, ngspice's, 0 and 1 by default.
+*Left:* `pnoise` folds white sources alone and names the rest; a flicker source
+there needs its own sum over sidebands. Tables and correlation (V18).
 

@@ -74,7 +74,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         var list: [T.generator_list.len]abi.Generator = undefined;
         for (&list, T.generator_list) |*generator, index| {
             const given = V.noise_gens[index];
-            generator.* = .{ .name = std.fmt.comptimePrint("{s}", .{given.name}), .row = @intCast(given.row), .return_row = @intCast(given.col) };
+            generator.* = .{ .name = std.fmt.comptimePrint("{s}", .{given.name}), .row = @intCast(given.row), .return_row = @intCast(given.col), .kind = if (given.kind == .flicker) .flicker else .white };
         }
         break :list list;
     };
@@ -202,11 +202,11 @@ fn defaults(comptime V: type, comptime field_names: []const []const u8) [field_n
 }
 
 /// The positions in `V.noise_gens` of the generators the core can hold:
-/// white ones, thermal or shot.
+/// white ones, thermal or shot, and flicker ones; not a table.
 fn mappedGenerators(comptime V: type) []const usize {
     var list: []const usize = &.{};
     for (if (@hasDecl(V, "noise_gens")) V.noise_gens else .{}, 0..) |generator, index| {
-        if (generator.kind == .thermal or generator.kind == .shot) list = list ++ .{index};
+        if (generator.kind != .table) list = list ++ .{index};
     }
     return list;
 }

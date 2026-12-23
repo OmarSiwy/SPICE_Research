@@ -22,7 +22,7 @@
 //!     - `pub fn noise(chunk: *const abi.Chunk) callconv(.c) void`
 //! - `pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance`: VerA's instance at the core's values.
 //! - `pub fn multiplier(comptime V: type, instance: V.Instance) f64`: the instance's `$mfactor`.
-//! - `pub fn density(comptime V: type, instance: V.Instance, term: vera.PsdTerm) f64`: one noise generator's density.
+//! - `pub fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 }`: one noise generator's.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -125,8 +125,8 @@ pub fn Evaluation(comptime V: type) type {
         }
 
         /// Inputs: unknowns, instance fields, state. Outputs: per mapped
-        /// generator `coeff^2 * white * $mfactor`; NaN for a generator whose
-        /// term is correlated or has a flicker part (docs/DECISIONS.md M10).
+        /// generator its density times `$mfactor`, then per generator its
+        /// exponent (`density`; docs/DECISIONS.md M10, NO2).
         pub fn noise(chunk: *const abi.Chunk) callconv(.c) void {
             if (comptime T.generator_list.len == 0) return;
             const model = modelOf(chunk.card);
@@ -135,7 +135,11 @@ pub fn Evaluation(comptime V: type) type {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
                 const terms = V.noisePsd(Bare, pointAt(chunk.inputs, element), model, &instance, sim);
-                inline for (T.generator_list, 0..) |index, k| chunk.outputs[k][element] = density(V, instance, terms[index]);
+                inline for (T.generator_list, 0..) |index, k| {
+                    const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
+                    chunk.outputs[k][element] = given.density;
+                    chunk.outputs[T.generator_list.len + k][element] = given.exponent;
+                }
             }
         }
 
@@ -272,11 +276,15 @@ pub fn multiplier(comptime V: type, instance: V.Instance) f64 {
     return if (@hasField(V.Instance, "mfactor")) instance.mfactor else 1;
 }
 
-/// The density of one generator, `coeff^2 * white` times the multiplier;
-/// NaN for a correlated or flicker term (docs/DECISIONS.md M10).
-pub fn density(comptime V: type, instance: V.Instance, term: vera.PsdTerm) f64 {
-    const white = term.corr_with == null and term.flicker == 0;
-    return if (white) multiplier(V, instance) * term.coeff * term.coeff * term.white else std.math.nan(f64);
+/// One generator's density, `coeff^2` times its power times the multiplier,
+/// at 1 Hz for a flicker one, and its exponent. A flicker power may be
+/// negative, which is the sign of its contribution (LRM 4.6.4.2) and not of a
+/// density. NaN for a correlated term, or one of both shapes (M10, NO2).
+pub fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 } {
+    const scale = multiplier(V, instance) * term.coeff * term.coeff;
+    const held = term.corr_with == null and (if (is_flicker) term.white else term.flicker) == 0;
+    const power = if (!held) std.math.nan(f64) else if (is_flicker) @abs(term.flicker) else term.white;
+    return .{ .density = scale * power, .exponent = if (is_flicker) term.ef else 0 };
 }
 
 // ---- private ----
