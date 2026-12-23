@@ -17,7 +17,7 @@ build)
 compile)
   $Z build-exe -OReleaseFast --dep core --dep symbolic "-Mroot=$here/ordering.zig" -Mcore=src/core/root.zig --dep core -Msymbolic=src/solver/linear/sparse_lu/symbolic.zig -femit-bin=/tmp/ordering ;;
 parts) shift; cd research/vs-ngspice; python3 "$here/setup.py" out/bin/vs-driver "$@" ;;
-ordering) for r in 1 2; do taskset -c 0 /tmp/ordering; taskset -c 0 /tmp/ordering reduced; done ;;
+ordering) for r in 1 2; do taskset -c 0 /tmp/ordering; taskset -c 0 /tmp/ordering reduced; taskset -c 0 /tmp/ordering rail; done ;;
 lanes)      # set-up of 8,192 lanes beside their run (R4-LANESET): the bench's own regions
   sed -i 's/samples = 1024/samples = 8192/' bench/ensemble_op.zig
   $Z build bench -Drelease -Dcase=ensemble_op 2>&1 | tail -40; git checkout -q bench ;;
