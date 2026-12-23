@@ -129,8 +129,8 @@ pub fn main(init: std.process.Init) !void {
     };
     if (answer[0] != answer[1]) return error.OtherBits;
     var totals: [2]f64 = undefined;
-    for (&times, [_][]const u8{ "one worker", "two workers" }, &totals) |*parts, name, *total| {
-        const factor, const step = .{ median(&parts[0]), median(&parts[1]) };
+    for (&times, [_][]const u8{ "one worker", "two workers" }, &totals) |*own, name, *total| {
+        const factor, const step = .{ median(&own[0]), median(&own[1]) };
         total.* = factor + step;
         std.debug.print("  {s:<12} factor {d:.1} us, step {d:.1}, both {d:.1}\n", .{ name, factor, step, total.* });
     }
