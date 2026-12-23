@@ -260,6 +260,8 @@ So solving all steps at once halves the linear part here, unlike on the layouts,
 
 The last row is nought by construction: a device keeps its conductances and charges apart, and no test forces an evaluation. **Floor**, a transistor once a step while its own gate or drain swings: 140,370; 116,533; 83,958 (0.19, 0.20, 0.24 of today's), 14, 12 and 8 ms at 100 ns each, 35, 29 and 21 at the 250 ns our own Xeon takes. With swings counted from a twentieth or a fifth of the supply: 0.24 and 0.15 on `digital_pll`. So evaluations do not forbid 50x on one core there (65 ms): what is left for everything else is about 50 ms, and everything else takes about 300 now.
 
+**Corrected on 23 Dec: these floors, and the shares of own switching, were too high.** A swing had been counted from the turning point before an edge, so that a small undershoot made the whole quiet stretch a swing. With the usual rise time (10 to 90%, voltages read between the rails) the floors are 89,974, 67,076 and 38,083 evaluations: 0.12, 0.12 and 0.11 of today's, 9, 7 and 4 ms at 100 ns; own switching, first and later iterations, is 17, 20 and 17% in place of 26, 30 and 33, and coupling 45, 52 and 55%. What is said below stands: the floor is no obstacle, all else is.
+
 **What sends them out is the budget, in places that need none.** 81% of the wakings on `digital_pll` break nothing but the replay budget, and three quarters move under 1 mV. Where it breaks (share of all wakings):
 
 | The row that broke it is at | `digital_pll` | `caravel_clocking` | `logic_10k` |
@@ -347,3 +349,37 @@ Summed 0.65 of today's (line 0.85), each deck 1.17 to 1.76x by the median of its
 
 One side effect, found on the ordinary cases and repaired: waiting twelve solves before choosing had kept small circuits on the held solver too long (`opamp_loop`, 5% more iterations). It now waits only at a length where such a factor was used.
 
+
+## The two layouts as the chip uses them (23 Dec; branch `rest`)
+
+All 35 and 13 inputs of the old decks toggle all the time; those decks stay, under their names, as the hard case. `digital_pll_use` and `caravel_clocking_use` have the same wires, cells and transistor cards and drive each port as the chip does. Sources: efabless/caravel at the commit the layouts come from (RTL, constraints, the pll's own test program) and its `digital_locked_loop.txt`; `in_use.py --table` prints this list.
+
+| `digital_pll_use`, 10 ns | Value | Known or guessed |
+|---|---|---|
+| `resetb`, `enable` | high; reset once, before the deck begins | known, RTL |
+| `dco` | low: the loop closed | known to be a mode in use (the test program's); after power-up it is 1, with the ring off |
+| `div` | 9 | known: the documentation's example, 10 MHz to 90 MHz |
+| `ext_trim` | all ones but bit 12 | known: the register's default; the ring ignores it while `dco` is low |
+| `osc` | 10 MHz, one rising edge in the middle | frequency known (the board's). That an edge falls into the 10 ns: guess, one window in five has one |
+| start | the ring free, trim at its fastest, as just after a reset | guess: a locked loop would have trim bits set and a slower ring |
+
+| `caravel_clocking_use`, 13.3 ns | Value | Known or guessed |
+|---|---|---|
+| `porb`, `resetb`, `ext_reset` | high, high, low; reset once, before | known, RTL |
+| `ext_clk_sel` | low: the pll's clock in use | a known mode; after power-up it is high |
+| `pll_clk`, `pll_clk90` | 150 MHz, a quarter apart, edges of 150 ps | known, constraint file; which of the two leads: guess |
+| `sel`, `sel2` | 2: divide by two | known, the registers' defaults |
+| `ext_clk` | 10 MHz, one rising edge in the middle | as `osc` |
+
+Guessed for both: the length, and steps of at most 10 ps as in the old decks. Not sky130's: the transistors, as before. The ring still comes out at about 165 MHz (its nets change every 3 ns), where the sources give 90 to 214.
+
+**What it changes** (`logs/rest-wakings.txt`):
+
+| | Steps | Evaluations a transistor and step | Transistors switching in a step | Floor over today's evaluations |
+|---|---|---|---|---|
+| `digital_pll`, old | 164 | 1.04 | 13% | 0.12 |
+| `digital_pll_use` | 1,013 | 0.61 | 5% | 0.09 |
+| `caravel_clocking`, old | 164 | 0.76 | 9% | 0.12 |
+| `caravel_clocking_use` | 1,397 | 0.48 | 4% | 0.08 |
+
+In use, two and a half times fewer transistors switch, but the program evaluates only 1.6 to 1.7 times fewer: coupling alone is 56 and 58% of the evaluations, ripple 13 and 7%, a later iteration under one of Newton's tests 18 and 22%. A quiet chip hardly rests in our program.
