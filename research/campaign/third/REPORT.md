@@ -51,6 +51,9 @@ Read beside it, no line: the same steps as today with third order on (`stretch =
 - **Behind a corner** a transistor whose nets are soft (stiffness up to 1) takes the trapezoid in the first step, not first order: its current does not jump, only ngspice's charge current does. Little is gained (`soft`).
 - **The first iterate** is on the parabola through three points in place of the line, except behind a corner (`ahead`). It changes no answer beyond Newton's stop, and saves 5 to 10% of the evaluations.
 - **`digital_pll_use` was looked at while tuning**, error and time: at a stretch of 1.75 it was over, so what `stretch` may be rests on it too. `caravel_clocking_use` and the other judged ones were not run.
+- **Candidate A takes two equal steps before a corner** (23 December, the lead's decision; DECISIONS SC13): ngspice's rule since release 46, now in the core and in the testbed's own step control (`engine/baseline.cpp`), which A and
+  `third` both ask for their steps. What `third` must beat is the A we ship. In the core the rule left 0.70 of the rms error on the geometric mean of 19 decks at the same steps, so there is less to win; `third`'s own errors were most where a ramp turns the first gate on, near the same place.
+  This page said earlier that A would stay as it was; that is withdrawn. No number of the line changes. The fine tables stay those made with 45.2: a step of zero has no last two steps.
 - **Error is judged by pairs.** Our grid differs from A's on every deck, and there one run says little: the matrix batch found the exact solver's error on `digital_pll@30` to move by 6% when all tolerances move by 0.1% ([its rule](../matrix/REPORT.md)). So: 60 pairs at scales from 0.999 to 1.001, of each of the four errors the mean of ours over the mean of A's, its standard error from twenty blocks (`judge.py`). Met: under 1.005 by two standard errors in all four. Over: over it by two in any. Open: 240 pairs; still open counts as not met. The single run at scale 1 is printed beside it.
 
 ## How the setting is chosen (23 December, before the tuning was read again)
@@ -62,11 +65,3 @@ If none stands that stretches, the line's third part cannot be met and the idea 
 
 Machine: Ryzen 9 3950X. Candidate A chooses held or exact by its own clock, so near the break-even (`logic_1k`) its bits differ from run to run, on `main` too;
 on `ring_1k`, `sram_1k`, `mesh_600` and `digital_pll` this branch with the option off has main's bits.
-
-## A baseline that may move (23 December, before the judged run)
-
-The `rivals` helper found that ngspice from version 46 on takes two equal steps before a source's corner, and measured, one run a circuit, 0.45 to 0.93 of 45.2's rms error on seven small circuits at
-the same number of steps (branch `rivals`, c5031da9). Neither candidate A nor our core has the rule. **The judged run does not change:** its line names A as it is, and A stays as it is.
-
-If the lead takes the rule into ngspice's grid, this must be read before the core's own line is written (SC12 asks for an error no greater than that of ngspice's own steps, which would then be the smaller one):
-both sides with the rule, by pairs, on the cases of this line. I expect the two gains to overlap, since the tuning found most of our error too where a ramp turns the first gate on; not measured.
