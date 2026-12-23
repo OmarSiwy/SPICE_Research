@@ -275,11 +275,11 @@ pub const Side = struct {
     }
 };
 
-/// The rows a slice of a sweep may have, and what one costs in cycles, about: its rows' own entries read and
-/// written, and every entry of its longest row. The narrow ones wait for the subtraction before.
+/// The rows a slice of a sweep may have, and what one costs in half cycles of a Zen 2, measured (docs/DECISIONS.md HF12):
+/// its rows' own entries, each read and written alone, and every entry of its longest row.
 const sweep_widths = [_]comptime_int{ lanes_wide, 8, 4, 1 };
-const slice_cycles = [_]u32{ 24, 14, 8, 6 };
-const entry_cycles = [_]u32{ 11, 6, 3, 3 };
+const slice_price = [_]u32{ 82, 48, 30, 14 };
+const entry_price = [_]u32{ 22, 11, 6, 3 };
 
 /// The rows a matrix's slices are sorted within.
 const window = 64;
@@ -344,7 +344,7 @@ fn cheapest(order: []const u32, starts: []const u32, ends: []const u32, widths: 
             at -= 1;
             const length = starts[order[at] + 1] - starts[order[at]];
             cost[at] = std.math.maxInt(u32);
-            inline for (sweep_widths, slice_cycles, entry_cycles) |width, own, entry| if (at + width <= end) {
+            inline for (sweep_widths, slice_price, entry_price) |width, own, entry| if (at + width <= end) {
                 const whole = own + entry * length + cost[at + width];
                 if (whole < cost[at]) {
                     cost[at] = whole;
