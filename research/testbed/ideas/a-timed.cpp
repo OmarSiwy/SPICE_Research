@@ -13,7 +13,7 @@
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, thin (engine/thin.hpp), or none: thin where it is, else the
 //          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
-//          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries; amd, nd);
+//          order=auto (minimum degree, or the core's nested dissection where the sweeps' longest path is a fifth shorter for at most 5% more entries (a thin exact factor: whatever it adds, since its steps go by eights only where there are branches); amd, nd);
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp), a power of two; 0: one for 200 unknowns, at most 16.
 //          More threads than parts only evaluate. The bits depend on it,
 //          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
@@ -277,7 +277,7 @@ struct Program {
             Parts other;
             if (dissect(U, (const unsigned*)given.start.data(), (const unsigned*)given.column.data(), by.data())) {
                 Ints order_(by.begin(), by.end());
-                if (cut(order_, other, other_path) && (wish == "nd" || (other_path.longest < .8 * path.longest && other_path.entries < 1.05 * path.entries))) { parts = other; order = order_; path = other_path; run.count.notes["dissected"] = 1; }
+                if (cut(order_, other, other_path) && (wish == "nd" || (other_path.longest < .8 * path.longest && (is_thin || other_path.entries < 1.05 * path.entries)))) { parts = other; order = order_; path = other_path; run.count.notes["dissected"] = 1; }
             }
         }
         run.count.notes["path"] = path.longest / std::max(1., path.all);
