@@ -1,0 +1,553 @@
+run a-gather for combined 83298af at 22:23:44 | completed success
+--- job data: success
+--- job 6: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp && lscpu | grep -E 'Model name|Thread|Core' && REPEATS=5 NGSPICE_THREADS=2,4 python3 ../campaign/combined/time.py logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking a-timed / a-timed threads=2 / a-timed threads=4
+Model name:                              AMD EPYC 9V45 96-Core Processor
+Thread(s) per core:                      2
+Core(s) per socket:                      2
+AMD EPYC 9V45 96-Core Processor; 4 processors on 2 cores; load 2.85
+logic_10k
+  ngspice KLU                                     8095.0 ms (7971.9 to 8130.9)
+  ngspice KLU, OpenMP, 2 threads                  6932.0 ms (6911.0 to 7099.6)  1.2x
+  ngspice KLU, OpenMP, 4 threads                  7122.3 ms (7059.6 to 7211.4)  1.1x
+  a-timed                                          282.8 ms (280.0 to 292.5)  28.6x
+    parts: assemble_s 0.05014, bound_s 0.02443, evaluate_s 0.06774, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2527, held 1, held_counted_us 871.6, held_factor_s 0.0268, held_s 0.09533, loop_s 0.2838, publish_s 0.006694, setup_s 0.05537, test_s 0.03514
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165601336e-06, 'rms': 2.07630788237e-08}
+  a-timed threads=2                                193.2 ms (186.9 to 286.2)  41.9x
+    parts: assemble_s 0.03797, bound_s 0.0123, evaluate_s 0.03465, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2771, held 1, held_counted_us 871.6, held_factor_s 0.03126, held_s 0.07884, loop_s 0.1918, publish_s 0.003811, setup_s 0.05855, test_s 0.02028
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165314321e-06, 'rms': 2.07630715716e-08}
+  a-timed threads=4                                190.6 ms (188.4 to 194.1)  42.5x
+    parts: assemble_s 0.03486, bound_s 0.01269, evaluate_s 0.02741, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3481, held 1, held_counted_us 871.6, held_factor_s 0.03761, held_s 0.09127, loop_s 0.1924, publish_s 0.003339, setup_s 0.07108, test_s 0.01794
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1672; added error {'worst': 1.31165602579e-06, 'rms': 2.07630809451e-08}
+sram_10k
+  ngspice KLU                                     4319.2 ms (4210.9 to 4488.3)
+  ngspice KLU, OpenMP, 2 threads                  3035.9 ms (2966.9 to 3055.2)  1.4x
+  ngspice KLU, OpenMP, 4 threads                  2655.6 ms (2589.2 to 2699.8)  1.6x
+  a-timed                                          458.3 ms (450.3 to 465.7)  9.4x
+    parts: assemble_s 0.05948, bound_s 0.03523, evaluate_s 0.2672, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 0, exact_s 0, exact_timed_us 188.1, held 1, held_counted_us 566.5, held_factor_s 0.01271, held_s 0.04679, loop_s 0.4612, publish_s 0.009302, setup_s 0.02385, test_s 0.03828
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 17, solves 1281; added error {'worst': 1.40936684323e-07, 'rms': 2.78669141107e-09}
+  a-timed threads=2                                278.3 ms (269.0 to 295.7)  15.5x
+    parts: assemble_s 0.04201, bound_s 0.01784, evaluate_s 0.136, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 0, exact_s 0, exact_timed_us 152.7, held 1, held_counted_us 566.5, held_factor_s 0.01399, held_s 0.04368, loop_s 0.2734, publish_s 0.005623, setup_s 0.0239, test_s 0.02386
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 17, solves 1281; added error {'worst': 1.40936734949e-07, 'rms': 2.78662054374e-09}
+  a-timed threads=4                                241.8 ms (237.8 to 252.1)  17.9x
+    parts: assemble_s 0.03899, bound_s 0.01937, evaluate_s 0.1077, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 301.6, exact_s 0, exact_timed_us 177.6, held 0.9941, held_counted_us 566.5, held_factor_s 0.01694, held_s 0.0488, loop_s 0.2487, publish_s 0.004358, setup_s 0.02935, test_s 0.02432
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 19, solves 1270; added error {'worst': 1.40935725756e-07, 'rms': 2.78654388936e-09}
+ring_10k
+  ngspice KLU                                     2825.0 ms (2712.0 to 2885.9)
+  ngspice KLU, OpenMP, 2 threads                  1954.8 ms (1917.8 to 2132.2)  1.4x
+  ngspice KLU, OpenMP, 4 threads                  1750.4 ms (1708.6 to 1804.7)  1.6x
+  a-timed                                          269.2 ms (262.5 to 271.0)  10.5x
+    parts: assemble_s 0.04314, bound_s 0.02617, evaluate_s 0.1447, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.007939, exact_timed_us 28.24, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.2625, publish_s 0.007728, setup_s 0.01131, test_s 0.02841
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+  a-timed threads=2                                155.5 ms (151.0 to 157.4)  18.2x
+    parts: assemble_s 0.02936, bound_s 0.01324, evaluate_s 0.07378, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.007683, exact_timed_us 28.97, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.1494, publish_s 0.004326, setup_s 0.01403, test_s 0.01704
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679312504e-08, 'rms': 1.99084688964e-09}
+  a-timed threads=4                                134.2 ms (129.8 to 140.9)  21.0x
+    parts: assemble_s 0.02598, bound_s 0.01357, evaluate_s 0.05735, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.008899, exact_timed_us 33.5, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.1309, publish_s 0.003537, setup_s 0.01659, test_s 0.0171
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679310283e-08, 'rms': 1.99084688928e-09}
+tran_chain_10k
+  ngspice KLU                                     5545.0 ms (5409.3 to 5586.0)
+  ngspice KLU, OpenMP, 2 threads                  3822.7 ms (3790.0 to 3974.0)  1.5x
+  ngspice KLU, OpenMP, 4 threads                  3457.9 ms (3410.3 to 3627.2)  1.6x
+  a-timed                                          231.9 ms (226.8 to 234.4)  23.9x
+    parts: assemble_s 0.09459, bound_s 0.05313, evaluate_s 0.003317, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.018, exact_timed_us 30.11, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.225, publish_s 0.01584, setup_s 0.01252, test_s 0.03122
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+  a-timed threads=2                                150.5 ms (148.4 to 153.9)  36.8x
+    parts: assemble_s 0.06539, bound_s 0.0275, evaluate_s 0.002231, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.01855, exact_timed_us 31.75, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.153, publish_s 0.009067, setup_s 0.01407, test_s 0.02116
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997542582e-08, 'rms': 1.83837695761e-10}
+  a-timed threads=4                                145.0 ms (139.3 to 146.7)  38.3x
+    parts: assemble_s 0.06419, bound_s 0.03136, evaluate_s 0.006278, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.02273, exact_timed_us 33.96, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.1696, publish_s 0.008184, setup_s 0.01727, test_s 0.02522
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997542582e-08, 'rms': 1.83837695761e-10}
+tran_post_2k
+  ngspice KLU                                     1081.0 ms (1013.6 to 1126.5)
+  ngspice KLU, OpenMP, 2 threads                   807.1 ms (771.6 to 889.1)  1.3x
+  ngspice KLU, OpenMP, 4 threads                   853.4 ms (826.9 to 944.8)  1.3x
+  a-timed                                          137.8 ms (137.5 to 146.0)  7.8x
+    parts: assemble_s 0.04154, bound_s 0.02927, evaluate_s 0.001608, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03225, exact_timed_us 71.15, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1411, publish_s 0.01195, setup_s 0.0211, test_s 0.01029
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+  a-timed threads=2                                121.3 ms (120.2 to 124.9)  8.9x
+    parts: assemble_s 0.04484, bound_s 0.01504, evaluate_s 0.001152, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03302, exact_timed_us 71.78, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1252, publish_s 0.007629, setup_s 0.02673, test_s 0.008775
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882712806e-10}
+  a-timed threads=4                                124.9 ms (121.5 to 129.5)  8.7x
+    parts: assemble_s 0.04073, bound_s 0.01521, evaluate_s 0.001418, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03711, exact_timed_us 83.2, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1265, publish_s 0.005832, setup_s 0.04327, test_s 0.009727
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882712806e-10}
+digital_pll
+  ngspice KLU                                     4932.0 ms (4641.0 to 5136.4)
+  ngspice KLU, OpenMP, 2 threads                  3999.0 ms (3825.2 to 4197.8)  1.2x
+  ngspice KLU, OpenMP, 4 threads                  4326.5 ms (4287.1 to 4476.1)  1.1x
+  a-timed                                          496.4 ms (488.4 to 519.6)  9.9x
+    parts: assemble_s 0.05223, bound_s 0.0238, evaluate_s 0.1401, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1324, held 1, held_counted_us 1064, held_factor_s 0.0297, held_s 0.2007, loop_s 0.4766, publish_s 0.005546, setup_s 0.04241, test_s 0.05038
+    steps 164, rejected 0, iterations 487, evaluations 733306, factors 13, solves 4246; added error {'worst': 1.06784397214e-06, 'rms': 1.40166528446e-08}
+  a-timed threads=2                                358.2 ms (348.4 to 366.4)  13.8x
+    parts: assemble_s 0.04305, bound_s 0.01237, evaluate_s 0.07483, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1344, held 1, held_counted_us 1064, held_factor_s 0.03444, held_s 0.1844, loop_s 0.3515, publish_s 0.003455, setup_s 0.05266, test_s 0.02918
+    steps 164, rejected 0, iterations 487, evaluations 733308, factors 13, solves 4246; added error {'worst': 1.06784012632e-06, 'rms': 1.40166055333e-08}
+  a-timed threads=4                                333.5 ms (325.4 to 343.7)  14.8x
+    parts: assemble_s 0.04353, bound_s 0.01234, evaluate_s 0.05704, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1599, held 1, held_counted_us 1064, held_factor_s 0.03972, held_s 0.1861, loop_s 0.3271, publish_s 0.003122, setup_s 0.05588, test_s 0.02009
+    steps 164, rejected 0, iterations 487, evaluations 733309, factors 13, solves 4246; added error {'worst': 1.06783677989e-06, 'rms': 1.40162262291e-08}
+caravel_clocking
+  ngspice KLU                                     3951.1 ms (3874.2 to 4083.9)
+  ngspice KLU, OpenMP, 2 threads                  3193.6 ms (3133.0 to 3324.9)  1.2x
+  ngspice KLU, OpenMP, 4 threads                  3550.1 ms (3436.5 to 3687.2)  1.1x
+  a-timed                                          464.8 ms (461.7 to 483.0)  8.5x
+    parts: assemble_s 0.05776, bound_s 0.02737, evaluate_s 0.1202, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1493, held 1, held_counted_us 1278, held_factor_s 0.03805, held_s 0.2252, loop_s 0.4941, publish_s 0.006759, setup_s 0.05349, test_s 0.05163
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3274; added error {'worst': 2.0988929017e-07, 'rms': 4.31796962334e-09}
+  a-timed threads=2                                300.6 ms (295.7 to 312.1)  13.1x
+    parts: assemble_s 0.04595, bound_s 0.01329, evaluate_s 0.05994, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1477, held 1, held_counted_us 1278, held_factor_s 0.04259, held_s 0.1563, loop_s 0.3116, publish_s 0.003888, setup_s 0.06319, test_s 0.02758
+    steps 164, rejected 0, iterations 453, evaluations 574672, factors 13, solves 3267; added error {'worst': 2.09889310376e-07, 'rms': 4.31795830011e-09}
+  a-timed threads=4                                300.1 ms (291.8 to 302.5)  13.2x
+    parts: assemble_s 0.04529, bound_s 0.01319, evaluate_s 0.04502, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1585, held 1, held_counted_us 1278, held_factor_s 0.04789, held_s 0.1656, loop_s 0.297, publish_s 0.003462, setup_s 0.06324, test_s 0.01903
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3270; added error {'worst': 2.09889342129e-07, 'rms': 4.31797410821e-09}
+=== exit 0
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts && python3 ../campaign/combined/combined.py --rows A-program,A-program-held,A-program-4 --cases logic_1k,tran_post_2k,opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,mesh_100,pulse_train,logic_10k,sram_10k,ring_10k,tran_chain_10k,digital_pll,caravel_clocking
+logic_1k: 1046 transistors, 523 unknowns; ngspice with KLU at least 1101, 69, 34 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             416        5     1180  1234280        0     1180     1180 |  1.000 |    305.0     61.7     54.5     76.8 |    3.6    1.1    0.6 | 
+  A-program           416        5     1180   351501        0       40     7652 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held      416        5     1180   351503        0       24     7743 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         416        5     1157   351342        0     1128     1328 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 23
+tran_post_2k: 2000 transistors, 10990 unknowns; ngspice with KLU at least 849, 53, 27 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             231        0      476   952000        0      476      476 |  1.000 |    489.2    105.1     92.4     60.6 |    1.7    0.5    0.3 | 
+  A-program           231        0      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+  A-program-held      231        0      476     4047        0       13     1772 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         231        0      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+opamp_loop: 7 transistors, 5 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      847     5929        0      847      847 |  1.000 |      1.5      1.5      1.5     29.3 |    3.4    0.2    0.1 | 
+  A-program           419        0      602     3016        0      603      602 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 245
+  A-program-held      419        0      847     3016        0       13     1887 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         419        0      602     3016        0      603      602 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 245
+opamp_open: 7 transistors, 4 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      853     5971        0      853      853 |  1.000 |      1.5      1.5      1.5     29.5 |    3.6    0.2    0.1 | 
+  A-program           419        0      654     2673        0      655      654 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 199
+  A-program-held      419        0      853     2673        0       13     2293 |  0.098 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         419        0      656     2673        0      655      656 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 197
+chain_analog: 16 transistors, 8 unknowns; ngspice with KLU at least 13, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        0      911    14576        0      911      911 |  0.718 |      3.3      2.0      2.0     31.5 |    4.0    0.4    0.2 | 
+  A-program           419        0      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+  A-program-held      419        0      911     6357        0       13     4971 |  0.003 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         419        0      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+sleeper: 16 transistors, 8 unknowns; ngspice with KLU at least 16, 1, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             543        0     1150    18400        0     1150     1150 |  1.000 |      4.1      2.6      2.6     39.8 |    4.0    0.4    0.2 | 
+  A-program           543        0      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+  A-program-held      543        0     1150    10106        0       19     2560 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         543        0      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+latch: 12 transistors, 4 unknowns; ngspice with KLU at least 9, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             413        0      828     9936        0      828      828 |  1.000 |      2.6      1.7      1.7     28.6 |    3.3    0.3    0.2 | 
+  A-program           413        0      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 151
+  A-program-held      413        0      828     5128        0       13     1862 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         413        0      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 151
+crossing: 6 transistors, 9 unknowns; ngspice with KLU at least 6, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             511        0     1043     6258        0     1043     1043 |  1.000 |      2.0      2.0      2.0     36.1 |    2.7    0.2    0.1 | 
+  A-program           511        0      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+  A-program-held      511        0     1043     5196        0       14     4475 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         511        0      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+snap: 12 transistors, 6 unknowns; ngspice with KLU at least 4, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             172        0      406     4872        0      406      406 |  1.000 |      1.3      0.8      0.8     14.0 |    3.3    0.3    0.2 | 
+  A-program           172        0      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+  A-program-held      172        0      406     3500        0       20     1565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         172        0      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+crowd: 840 transistors, 421 unknowns; ngspice with KLU at least 689, 43, 22 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             343        0      920   772800        0      920      920 |  1.000 |    172.1     19.1     14.9     35.4 |    4.0    2.3    1.4 | 
+  A-program           343        0      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-held      343        0      920   106646        0       13     3974 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         343        0      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+logic_100: 98 transistors, 49 unknowns; ngspice with KLU at least 97, 6, 3 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             419        1     1110   108780        0     1110     1110 |  1.000 |     25.4      5.1      5.1     39.1 |    3.8    1.2    0.6 | 
+  A-program           419        1     1078    64957        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+  A-program-held      419        1     1109    64980        0       23     6655 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         419        1     1078    64957        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+mesh_100: 128 transistors, 414 unknowns; ngspice with KLU at least 30, 2, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             119        0      267    34176        0      267      267 |  1.000 |     28.6     17.6     17.6     24.6 |    1.1    0.1    0.1 | 
+  A-program           119        0      264    21875        0       53     1142 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+  A-program-held      119        0      267    21875        0       13     1347 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         119        0      258    21875        0      180      498 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 9
+pulse_train: 2 transistors, 2 unknowns; ngspice with KLU at least 3, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             463       65     1576     3152        0     1576     1576 |  0.507 |      2.0      2.0      2.0     54.4 |    1.4    0.1    0.0 | 
+  A-program           463       65     1495     2888        0     1476     1541 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 81
+  A-program-held      463       65     1576     2888        0       21     4215 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         463       65     1495     2888        0     1476     1541 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 81
+logic_10k: 10444 transistors, 5222 unknowns; ngspice with KLU 7207, 4658, 4573 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             101        0      286  2986984        0      286      286 |  0.513 |   2019.4    696.0    676.3    651.5 |    3.6    6.7    6.8 | 
+  A-program           101        0      286   351993        0       14     1670 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held      101        0      286   351993        0       14     1670 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         101        0      286   351993        0       14     1672 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+sram_10k: 10216 transistors, 3444 unknowns; ngspice with KLU at least 3107, 194, 97 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             141        3      341  3483656        0      341      341 |  0.256 |    807.0    119.7     96.9     70.7 |    3.9    1.6    1.0 | 
+  A-program           141        3      340  1428009        0       47     1197 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 1
+  A-program-held      141        3      341  1428009        0       17     1281 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         141        3      297  1428035        0      288      324 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 44
+ring_10k: 10044 transistors, 5022 unknowns; ngspice with KLU at least 2401, 150, 75 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             113        0      268  2691792        0      268      268 |  1.000 |    607.5     66.5     48.6     28.8 |    4.0    2.3    1.5 | 
+  A-program           113        0      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+  A-program-held      113        0      268   799335        0       13     1395 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         113        0      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+tran_chain_10k: 10000 transistors, 5000 unknowns; ngspice with KLU at least 5254, 328, 164 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             231        0      589  5890000        0      589      589 |  1.000 |   1311.1    130.6     91.5     48.6 |    4.0    2.5    1.8 | 
+  A-program           231        0      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+  A-program-held      231        0      589    12463        0       13     2766 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         231        0      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+digital_pll: 4343 transistors, 4091 unknowns; ngspice with KLU 3259, 1931, 1886 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             164        0      487  2115041        0      487      487 |  0.592 |   1125.2    353.9    338.0    317.6 |    2.9    5.5    5.6 | 
+  A-program           164        0      487   733308        0       16     4223 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held      164        0      487   733306        0       13     4246 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         164        0      483   733305        0      456      743 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+caravel_clocking: 4624 transistors, 5138 unknowns; ngspice with KLU 2897, 1574, 1530 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                    steps      rej   rounds    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice             164        0      452  2090048        0      452      452 |  1.000 |   1060.0    325.1    309.1    285.2 |    2.7    4.8    4.9 | 
+  A-program           164        0      453   574674        0       16     3255 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held      164        0      453   574674        0       13     3274 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-4         164        0      449   574674        0      448      462 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+class, by the worst case
+  A-program      no worse: 0.100 of the limit on opamp_open
+  A-program-held no worse: 0.098 of the limit on opamp_open
+  A-program-4    no worse: 0.100 of the limit on opamp_open
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking && REPEATS=5 python3 ../campaign/combined/time.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking a-timed / a-timed plain=1
+AMD EPYC 9V45 96-Core Processor
+logic_1k         held    159.2  exact    152.7 (lanes, 5.52e+04)  choice    158.1 -> 45% held | counted: held 83 us, exact 49, timed 27 | 24 lengths of step | set-up 5 ms | sweeps 7743 in 1180 | holds
+logic_10k        held    272.2  exact    874.6 (tiles, dissection, 2.37e+07)  choice    273.1 -> 100% held | counted: held 872 us, exact 6839, timed 2754 | 0 lengths of step | set-up 55 ms | sweeps 1670 in 286 | holds
+sram_10k         held    443.4  exact    438.6 (lanes, 2.76e+05)  choice    441.1 -> 100% held | counted: held 566 us, exact 251, timed 165 | 17 lengths of step | set-up 22 ms | sweeps 1281 in 341 | holds
+ring_10k         held    292.0  exact    255.6 (lanes, 1.43e+04)  choice    255.8 -> 0% held | counted: held 462 us, exact 57, timed 29 | 0 lengths of step | set-up 11 ms | sweeps 1395 in 268 | holds
+tran_chain_10k   held    354.0  exact    216.7 (lanes, 1.6e+04)  choice    222.5 -> 0% held | counted: held 438 us, exact 58, timed 29 | 0 lengths of step | set-up 12 ms | sweeps 2766 in 589 | holds
+tran_post_2k     held    318.0  exact    135.9 (lanes, 3.37e+04)  choice    134.9 -> 0% held | counted: held 963 us, exact 126, timed 86 | 0 lengths of step | set-up 20 ms | sweeps 1772 in 476 | holds
+digital_pll      held    477.6  exact    911.8 (tiles, dissection, 5.51e+06)  choice    474.0 -> 100% held | counted: held 1064 us, exact 1891, timed 1273 | 12 lengths of step | set-up 43 ms | sweeps 4246 in 487 | holds
+caravel_clocking held    455.0  exact    830.0 (tiles, dissection, 4.64e+06)  choice    451.6 -> 100% held | counted: held 1278 us, exact 1705, timed 1361 | 12 lengths of step | set-up 49 ms | sweeps 3274 in 453 | holds
+the line holds
+AMD EPYC 9V45 96-Core Processor; 4 processors on 2 cores; load 1.16
+logic_1k
+  ngspice KLU                                      882.6 ms (864.1 to 894.9)
+  a-timed                                          156.0 ms (152.5 to 158.8)  5.7x
+    parts: assemble_s 0.0198, bound_s 0.0102, evaluate_s 0.06527, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 26.95, exact_s 0, exact_timed_us 27.39, held 0.4571, held_counted_us 82.88, held_factor_s 0.003673, held_s 0.03419, loop_s 0.1565, publish_s 0.002716, setup_s 0.004593, test_s 0.02233
+    steps 416, rejected 5, iterations 1177, evaluations 351377, factors 663, solves 3750; added error {'worst': 1.13071905017e-06, 'rms': 2.39125140285e-08}
+  a-timed plain=1                                  156.4 ms (149.0 to 162.7)  5.6x
+    parts: assemble_s 0.01954, bound_s 0.01006, evaluate_s 0.0646, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 26.53, exact_s 0, exact_timed_us 28.23, held 0.1482, held_counted_us 82.88, held_factor_s 0.001862, held_s 0.0325, loop_s 0.1535, publish_s 0.002681, setup_s 0.00455, test_s 0.02216
+    steps 416, rejected 5, iterations 1167, evaluations 351344, factors 1018, solves 1899; added error {'worst': 1.13042117267e-06, 'rms': 2.38980623399e-08}
+logic_10k
+  ngspice KLU                                     7364.3 ms (7302.0 to 7666.5)
+  a-timed                                          276.2 ms (263.8 to 280.7)  26.7x
+    parts: assemble_s 0.04714, bound_s 0.02317, evaluate_s 0.06154, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2459, held 1, held_counted_us 871.6, held_factor_s 0.02498, held_s 0.08929, loop_s 0.2622, publish_s 0.006259, setup_s 0.05167, test_s 0.03152
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165601336e-06, 'rms': 2.07630788237e-08}
+  a-timed plain=1                                  294.5 ms (283.1 to 297.2)  25.0x
+    parts: assemble_s 0.04741, bound_s 0.02333, evaluate_s 0.06193, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2428, held 1, held_counted_us 871.6, held_factor_s 0.01455, held_s 0.1067, loop_s 0.2818, publish_s 0.006533, setup_s 0.05108, test_s 0.03234
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165595096e-06, 'rms': 2.0763078246e-08}
+sram_10k
+  ngspice KLU                                     3550.9 ms (3252.4 to 3855.8)
+  a-timed                                          435.9 ms (430.5 to 443.7)  8.1x
+    parts: assemble_s 0.05672, bound_s 0.03398, evaluate_s 0.2578, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 294.9, exact_s 0, exact_timed_us 153, held 0.9912, held_counted_us 566.5, held_factor_s 0.01148, held_s 0.04435, loop_s 0.4419, publish_s 0.008893, setup_s 0.02201, test_s 0.03615
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 20, solves 1265; added error {'worst': 1.40936684323e-07, 'rms': 2.78663849864e-09}
+  a-timed plain=1                                  446.5 ms (432.6 to 473.3)  8.0x
+    parts: assemble_s 0.05587, bound_s 0.03349, evaluate_s 0.254, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 242.8, exact_s 0, exact_timed_us 140, held 0.9882, held_counted_us 566.5, held_factor_s 0.007323, held_s 0.05381, loop_s 0.4456, publish_s 0.008617, setup_s 0.02058, test_s 0.03599
+    steps 141, rejected 3, iterations 340, evaluations 1428035, factors 21, solves 1268; added error {'worst': 1.40934127923e-07, 'rms': 2.78658761042e-09}
+ring_10k
+  ngspice KLU                                     2481.6 ms (2444.9 to 2558.5)
+  a-timed                                          254.2 ms (251.9 to 264.0)  9.8x
+    parts: assemble_s 0.04178, bound_s 0.02558, evaluate_s 0.141, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.007549, exact_timed_us 28.82, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.2552, publish_s 0.007622, setup_s 0.01149, test_s 0.0276
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+  a-timed plain=1                                  254.7 ms (249.4 to 258.8)  9.7x
+    parts: assemble_s 0.04335, bound_s 0.02623, evaluate_s 0.1456, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.00767, exact_timed_us 29.08, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.2643, publish_s 0.008117, setup_s 0.01102, test_s 0.02916
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+tran_chain_10k
+  ngspice KLU                                     5160.3 ms (4853.4 to 5531.6)
+  a-timed                                          220.8 ms (211.5 to 226.0)  23.4x
+    parts: assemble_s 0.0935, bound_s 0.05253, evaluate_s 0.003402, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.01774, exact_timed_us 30.16, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.2217, publish_s 0.01557, setup_s 0.01273, test_s 0.0306
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+  a-timed plain=1                                  221.0 ms (217.7 to 222.9)  23.3x
+    parts: assemble_s 0.0933, bound_s 0.05217, evaluate_s 0.003308, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.01756, exact_timed_us 29.7, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.2207, publish_s 0.01549, setup_s 0.01197, test_s 0.03042
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+tran_post_2k
+  ngspice KLU                                      898.2 ms (883.7 to 946.5)
+  a-timed                                          136.4 ms (135.7 to 146.2)  6.6x
+    parts: assemble_s 0.03952, bound_s 0.02806, evaluate_s 0.001541, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03157, exact_timed_us 74.28, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1358, publish_s 0.0114, setup_s 0.01972, test_s 0.01003
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+  a-timed plain=1                                  135.4 ms (134.8 to 138.1)  6.6x
+    parts: assemble_s 0.04028, bound_s 0.02834, evaluate_s 0.001589, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03152, exact_timed_us 70.23, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1371, publish_s 0.01149, setup_s 0.01897, test_s 0.01001
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+digital_pll
+  ngspice KLU                                     3620.9 ms (3529.2 to 3984.0)
+  a-timed                                          484.3 ms (477.7 to 491.3)  7.5x
+    parts: assemble_s 0.0527, bound_s 0.02407, evaluate_s 0.1407, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1284, held 1, held_counted_us 1064, held_factor_s 0.02916, held_s 0.2008, loop_s 0.4776, publish_s 0.005621, setup_s 0.04276, test_s 0.05042
+    steps 164, rejected 0, iterations 487, evaluations 733306, factors 13, solves 4246; added error {'worst': 1.06784397214e-06, 'rms': 1.40166528446e-08}
+  a-timed plain=1                                  531.8 ms (522.4 to 535.7)  6.8x
+    parts: assemble_s 0.05313, bound_s 0.02434, evaluate_s 0.1425, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1345, held 1, held_counted_us 1064, held_factor_s 0.01911, held_s 0.2468, loop_s 0.5279, publish_s 0.005594, setup_s 0.04117, test_s 0.05202
+    steps 164, rejected 0, iterations 488, evaluations 733315, factors 13, solves 4250; added error {'worst': 1.06783796583e-06, 'rms': 1.40157020705e-08}
+caravel_clocking
+  ngspice KLU                                     3184.7 ms (3037.8 to 3385.1)
+  a-timed                                          460.6 ms (451.9 to 470.1)  6.9x
+    parts: assemble_s 0.05252, bound_s 0.02529, evaluate_s 0.1098, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1333, held 1, held_counted_us 1278, held_factor_s 0.03319, held_s 0.2057, loop_s 0.4514, publish_s 0.006427, setup_s 0.04865, test_s 0.04754
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3274; added error {'worst': 2.0988929017e-07, 'rms': 4.31796962334e-09}
+  a-timed plain=1                                  498.0 ms (492.3 to 513.8)  6.4x
+    parts: assemble_s 0.05185, bound_s 0.02486, evaluate_s 0.1083, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1294, held 1, held_counted_us 1278, held_factor_s 0.02067, held_s 0.2486, loop_s 0.4917, publish_s 0.006363, setup_s 0.04597, test_s 0.04732
+    steps 164, rejected 0, iterations 453, evaluations 574678, factors 13, solves 3269; added error {'worst': 2.09889305269e-07, 'rms': 4.31799452149e-09}
+=== exit 0
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking && REPEATS=5 python3 ../campaign/combined/time.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking a-timed / a-timed plain=1
+AMD EPYC 9V74 80-Core Processor
+logic_1k         held    218.4  exact    210.3 (lanes, 5.52e+04)  choice    215.8 -> 47% held | counted: held 83 us, exact 49, timed 38 | 24 lengths of step | set-up 5 ms | sweeps 7743 in 1180 | holds
+logic_10k        held    386.0  exact   1276.7 (tiles, dissection, 2.37e+07)  choice    385.9 -> 100% held | counted: held 872 us, exact 6839, timed 3627 | 0 lengths of step | set-up 67 ms | sweeps 1670 in 286 | holds
+sram_10k         held    604.2  exact    594.9 (lanes, 2.76e+05)  choice    604.7 -> 99% held | counted: held 566 us, exact 251, timed 205 | 17 lengths of step | set-up 27 ms | sweeps 1281 in 341 | holds
+ring_10k         held    401.2  exact    350.8 (lanes, 1.43e+04)  choice    350.4 -> 0% held | counted: held 462 us, exact 57, timed 43 | 0 lengths of step | set-up 15 ms | sweeps 1395 in 268 | holds
+tran_chain_10k   held    473.1  exact    309.3 (lanes, 1.6e+04)  choice    309.9 -> 0% held | counted: held 438 us, exact 58, timed 44 | 0 lengths of step | set-up 16 ms | sweeps 2766 in 589 | holds
+tran_post_2k     held    410.6  exact    186.3 (lanes, 3.37e+04)  choice    186.1 -> 0% held | counted: held 963 us, exact 126, timed 101 | 0 lengths of step | set-up 26 ms | sweeps 1772 in 476 | holds
+digital_pll      held    661.7  exact   1258.2 (tiles, dissection, 5.51e+06)  choice    663.2 -> 100% held | counted: held 1064 us, exact 1891, timed 1680 | 12 lengths of step | set-up 50 ms | sweeps 4246 in 487 | holds
+caravel_clocking held    628.8  exact   1131.1 (tiles, dissection, 4.64e+06)  choice    626.5 -> 100% held | counted: held 1278 us, exact 1705, timed 1735 | 12 lengths of step | set-up 57 ms | sweeps 3274 in 453 | holds
+the line holds
+AMD EPYC 9V74 80-Core Processor; 4 processors on 2 cores; load 1.19
+logic_1k
+  ngspice KLU                                     1150.6 ms (1142.1 to 1163.0)
+  a-timed                                          216.7 ms (215.8 to 222.5)  5.3x
+    parts: assemble_s 0.02897, bound_s 0.01406, evaluate_s 0.08885, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 38.39, exact_s 0, exact_timed_us 38.33, held 0.4698, held_counted_us 82.88, held_factor_s 0.004618, held_s 0.04893, loop_s 0.216, publish_s 0.004237, setup_s 0.005415, test_s 0.02821
+    steps 416, rejected 5, iterations 1177, evaluations 351379, factors 648, solves 3835; added error {'worst': 1.13071730556e-06, 'rms': 2.39123345464e-08}
+  a-timed plain=1                                  214.2 ms (213.5 to 215.3)  5.4x
+    parts: assemble_s 0.02888, bound_s 0.014, evaluate_s 0.08902, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 37.48, exact_s 0, exact_timed_us 38.26, held 0.3721, held_counted_us 82.88, held_factor_s 0.002201, held_s 0.04884, loop_s 0.2163, publish_s 0.004212, setup_s 0.005817, test_s 0.02859
+    steps 416, rejected 5, iterations 1177, evaluations 351370, factors 763, solves 3333; added error {'worst': 1.13062621021e-06, 'rms': 2.39047916501e-08}
+logic_10k
+  ngspice KLU                                    11021.4 ms (10851.5 to 11114.2)
+  a-timed                                          389.7 ms (387.7 to 395.2)  28.3x
+    parts: assemble_s 0.0731, bound_s 0.0333, evaluate_s 0.08996, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3577, held 1, held_counted_us 871.6, held_factor_s 0.03181, held_s 0.1295, loop_s 0.385, publish_s 0.01016, setup_s 0.06616, test_s 0.04399
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165601336e-06, 'rms': 2.07630788237e-08}
+  a-timed plain=1                                  412.1 ms (410.0 to 418.6)  26.7x
+    parts: assemble_s 0.07308, bound_s 0.03342, evaluate_s 0.09144, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3622, held 1, held_counted_us 871.6, held_factor_s 0.01851, held_s 0.1517, loop_s 0.4107, publish_s 0.01016, setup_s 0.06481, test_s 0.04523
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165595096e-06, 'rms': 2.0763078246e-08}
+sram_10k
+  ngspice KLU                                     5582.2 ms (5196.0 to 5686.1)
+  a-timed                                          612.6 ms (605.4 to 643.6)  9.1x
+    parts: assemble_s 0.08165, bound_s 0.04628, evaluate_s 0.3481, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 319.5, exact_s 0, exact_timed_us 211.8, held 0.9912, held_counted_us 566.5, held_factor_s 0.01486, held_s 0.06403, loop_s 0.6097, publish_s 0.01373, setup_s 0.02817, test_s 0.04989
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 20, solves 1267; added error {'worst': 1.40936684323e-07, 'rms': 2.78667216968e-09}
+  a-timed plain=1                                  638.2 ms (622.1 to 648.4)  8.7x
+    parts: assemble_s 0.08147, bound_s 0.04645, evaluate_s 0.347, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 288.4, exact_s 0, exact_timed_us 209, held 0.9619, held_counted_us 566.5, held_factor_s 0.009552, held_s 0.08057, loop_s 0.6254, publish_s 0.01396, setup_s 0.02765, test_s 0.04981
+    steps 141, rejected 3, iterations 341, evaluations 1428035, factors 30, solves 1221; added error {'worst': 1.40934120152e-07, 'rms': 2.78652216274e-09}
+ring_10k
+  ngspice KLU                                     3436.7 ms (3386.2 to 3494.9)
+  a-timed                                          367.1 ms (361.1 to 383.5)  9.4x
+    parts: assemble_s 0.05938, bound_s 0.03554, evaluate_s 0.2006, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.01258, exact_timed_us 43, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.3626, publish_s 0.0119, setup_s 0.0151, test_s 0.0367
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+  a-timed plain=1                                  368.0 ms (359.4 to 371.2)  9.3x
+    parts: assemble_s 0.05996, bound_s 0.03577, evaluate_s 0.201, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.01251, exact_timed_us 42.37, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.3644, publish_s 0.01184, setup_s 0.01424, test_s 0.03726
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+tran_chain_10k
+  ngspice KLU                                     6908.4 ms (6495.2 to 6958.4)
+  a-timed                                          310.7 ms (310.0 to 313.2)  22.2x
+    parts: assemble_s 0.1295, bound_s 0.07189, evaluate_s 0.003926, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.02649, exact_timed_us 45.29, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.3107, publish_s 0.02378, setup_s 0.01654, test_s 0.04319
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+  a-timed plain=1                                  311.3 ms (310.7 to 322.4)  22.2x
+    parts: assemble_s 0.1287, bound_s 0.07191, evaluate_s 0.003883, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.02666, exact_timed_us 43.98, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.3098, publish_s 0.02369, setup_s 0.01597, test_s 0.04317
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+tran_post_2k
+  ngspice KLU                                     1558.0 ms (1499.0 to 1614.0)
+  a-timed                                          187.9 ms (186.3 to 189.0)  8.3x
+    parts: assemble_s 0.0553, bound_s 0.03974, evaluate_s 0.001818, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.05015, exact_timed_us 100.6, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1967, publish_s 0.01578, setup_s 0.02608, test_s 0.01414
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+  a-timed plain=1                                  187.5 ms (187.0 to 187.8)  8.3x
+    parts: assemble_s 0.0521, bound_s 0.03832, evaluate_s 0.001576, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.0474, exact_timed_us 101.8, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1864, publish_s 0.01526, setup_s 0.02512, test_s 0.01348
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+digital_pll
+  ngspice KLU                                     5974.9 ms (5565.8 to 6212.4)
+  a-timed                                          664.2 ms (660.3 to 675.0)  9.0x
+    parts: assemble_s 0.07735, bound_s 0.03317, evaluate_s 0.1949, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1684, held 1, held_counted_us 1064, held_factor_s 0.03596, held_s 0.2803, loop_s 0.6638, publish_s 0.008686, setup_s 0.04963, test_s 0.06365
+    steps 164, rejected 0, iterations 487, evaluations 733306, factors 13, solves 4246; added error {'worst': 1.06784397214e-06, 'rms': 1.40166528446e-08}
+  a-timed plain=1                                  728.3 ms (723.8 to 743.6)  8.2x
+    parts: assemble_s 0.07748, bound_s 0.03298, evaluate_s 0.1953, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1793, held 1, held_counted_us 1064, held_factor_s 0.02271, held_s 0.3414, loop_s 0.7262, publish_s 0.008618, setup_s 0.04822, test_s 0.06458
+    steps 164, rejected 0, iterations 488, evaluations 733315, factors 13, solves 4250; added error {'worst': 1.06783796583e-06, 'rms': 1.40157020705e-08}
+caravel_clocking
+  ngspice KLU                                     5181.8 ms (5048.8 to 5504.7)
+  a-timed                                          640.6 ms (632.5 to 646.8)  8.1x
+    parts: assemble_s 0.07775, bound_s 0.03482, evaluate_s 0.1557, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1734, held 1, held_counted_us 1278, held_factor_s 0.04158, held_s 0.2887, loop_s 0.6329, publish_s 0.009245, setup_s 0.05776, test_s 0.05992
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3274; added error {'worst': 2.0988929017e-07, 'rms': 4.31796962334e-09}
+  a-timed plain=1                                  684.6 ms (681.0 to 700.5)  7.6x
+    parts: assemble_s 0.07859, bound_s 0.03487, evaluate_s 0.1591, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1729, held 1, held_counted_us 1278, held_factor_s 0.02576, held_s 0.3338, loop_s 0.6829, publish_s 0.0092, setup_s 0.05668, test_s 0.06019
+    steps 164, rejected 0, iterations 453, evaluations 574678, factors 13, solves 3269; added error {'worst': 2.09889305269e-07, 'rms': 4.31799452149e-09}
+=== exit 0
+--- job 3: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking && REPEATS=5 python3 ../campaign/combined/time.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking a-timed / a-timed plain=1
+AMD EPYC 9V45 96-Core Processor
+logic_1k         held    159.6  exact    152.1 (lanes, 5.52e+04)  choice    156.6 -> 46% held | counted: held 83 us, exact 49, timed 27 | 24 lengths of step | set-up 5 ms | sweeps 7743 in 1180 | holds
+logic_10k        held    279.8  exact    878.9 (tiles, dissection, 2.37e+07)  choice    275.9 -> 100% held | counted: held 872 us, exact 6839, timed 2760 | 0 lengths of step | set-up 55 ms | sweeps 1670 in 286 | holds
+sram_10k         held    436.1  exact    427.5 (lanes, 2.76e+05)  choice    439.2 -> 100% held | counted: held 566 us, exact 251, timed 158 | 17 lengths of step | set-up 21 ms | sweeps 1281 in 341 | holds
+ring_10k         held    288.2  exact    254.7 (lanes, 1.43e+04)  choice    258.9 -> 0% held | counted: held 462 us, exact 57, timed 29 | 0 lengths of step | set-up 12 ms | sweeps 1395 in 268 | holds
+tran_chain_10k   held    356.2  exact    225.5 (lanes, 1.6e+04)  choice    224.2 -> 0% held | counted: held 438 us, exact 58, timed 30 | 0 lengths of step | set-up 13 ms | sweeps 2766 in 589 | holds
+tran_post_2k     held    330.3  exact    137.0 (lanes, 3.37e+04)  choice    137.3 -> 0% held | counted: held 963 us, exact 126, timed 74 | 0 lengths of step | set-up 20 ms | sweeps 1772 in 476 | holds
+digital_pll      held    490.3  exact    935.6 (tiles, dissection, 5.51e+06)  choice    493.9 -> 100% held | counted: held 1064 us, exact 1891, timed 1326 | 12 lengths of step | set-up 44 ms | sweeps 4246 in 487 | holds
+caravel_clocking held    473.9  exact    863.0 (tiles, dissection, 4.64e+06)  choice    480.5 -> 100% held | counted: held 1278 us, exact 1705, timed 1408 | 12 lengths of step | set-up 51 ms | sweeps 3274 in 453 | holds
+the line holds
+AMD EPYC 9V45 96-Core Processor; 4 processors on 2 cores; load 1.14
+logic_1k
+  ngspice KLU                                      894.2 ms (889.8 to 902.6)
+  a-timed                                          161.4 ms (158.8 to 163.5)  5.5x
+    parts: assemble_s 0.02034, bound_s 0.01054, evaluate_s 0.06716, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 26.89, exact_s 0, exact_timed_us 28.87, held 0.4486, held_counted_us 82.88, held_factor_s 0.003841, held_s 0.03505, loop_s 0.1608, publish_s 0.002789, setup_s 0.004876, test_s 0.0229
+    steps 416, rejected 5, iterations 1177, evaluations 351377, factors 673, solves 3695; added error {'worst': 1.13072274166e-06, 'rms': 2.39128071391e-08}
+  a-timed plain=1                                  159.9 ms (158.3 to 160.5)  5.6x
+    parts: assemble_s 0.02431, bound_s 0.01244, evaluate_s 0.08036, exact lanes 5.525e+04, exact_counted_us 48.91, exact_run_us 85.24, exact_s 0, exact_timed_us 30.84, held 0.9941, held_counted_us 82.88, held_factor_s 0.001893, held_s 0.04705, loop_s 0.1973, publish_s 0.003352, setup_s 0.004795, test_s 0.0267
+    steps 416, rejected 5, iterations 1180, evaluations 351502, factors 31, solves 7706; added error {'worst': 1.13067238239e-06, 'rms': 2.39144957081e-08}
+logic_10k
+  ngspice KLU                                     8000.8 ms (7366.0 to 8177.1)
+  a-timed                                          286.3 ms (282.4 to 293.7)  27.9x
+    parts: assemble_s 0.05083, bound_s 0.02515, evaluate_s 0.06771, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2578, held 1, held_counted_us 871.6, held_factor_s 0.02643, held_s 0.09602, loop_s 0.2859, publish_s 0.007005, setup_s 0.05477, test_s 0.03503
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165601336e-06, 'rms': 2.07630788237e-08}
+  a-timed plain=1                                  302.4 ms (301.8 to 305.8)  26.5x
+    parts: assemble_s 0.05086, bound_s 0.02497, evaluate_s 0.06781, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 2583, held 1, held_counted_us 871.6, held_factor_s 0.01587, held_s 0.1147, loop_s 0.3044, publish_s 0.00692, setup_s 0.0543, test_s 0.03517
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165595096e-06, 'rms': 2.0763078246e-08}
+sram_10k
+  ngspice KLU                                     3832.6 ms (3796.5 to 4373.9)
+  a-timed                                          447.1 ms (445.8 to 448.2)  8.6x
+    parts: assemble_s 0.05719, bound_s 0.0344, evaluate_s 0.2606, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 0, exact_s 0, exact_timed_us 164.5, held 1, held_counted_us 566.5, held_factor_s 0.01193, held_s 0.04496, loop_s 0.4473, publish_s 0.009029, setup_s 0.02267, test_s 0.03705
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 17, solves 1281; added error {'worst': 1.40936684323e-07, 'rms': 2.78669141107e-09}
+  a-timed plain=1                                  456.0 ms (454.6 to 463.3)  8.4x
+    parts: assemble_s 0.05719, bound_s 0.03417, evaluate_s 0.2592, exact lanes 2.755e+05, exact_counted_us 251.4, exact_run_us 269.6, exact_s 0, exact_timed_us 150.3, held 0.9912, held_counted_us 566.5, held_factor_s 0.00795, held_s 0.05528, loop_s 0.4559, publish_s 0.008972, setup_s 0.02201, test_s 0.03687
+    steps 141, rejected 3, iterations 340, evaluations 1428035, factors 20, solves 1272; added error {'worst': 1.40934127923e-07, 'rms': 2.78670338196e-09}
+ring_10k
+  ngspice KLU                                     2533.2 ms (2464.2 to 2632.7)
+  a-timed                                          257.7 ms (253.1 to 266.8)  9.8x
+    parts: assemble_s 0.04251, bound_s 0.02596, evaluate_s 0.1409, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.007556, exact_timed_us 28.29, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.2564, publish_s 0.00765, setup_s 0.01155, test_s 0.02785
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+  a-timed plain=1                                  262.0 ms (257.0 to 274.6)  9.7x
+    parts: assemble_s 0.04234, bound_s 0.02582, evaluate_s 0.1391, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.007566, exact_timed_us 28.04, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.2542, publish_s 0.008019, setup_s 0.0108, test_s 0.02754
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+tran_chain_10k
+  ngspice KLU                                     5146.3 ms (4958.8 to 5303.5)
+  a-timed                                          223.4 ms (211.2 to 224.5)  23.0x
+    parts: assemble_s 0.09114, bound_s 0.0517, evaluate_s 0.003323, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.01761, exact_timed_us 29.57, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.2177, publish_s 0.0154, setup_s 0.0123, test_s 0.0302
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+  a-timed plain=1                                  219.8 ms (218.1 to 222.4)  23.4x
+    parts: assemble_s 0.08993, bound_s 0.05088, evaluate_s 0.003242, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.01716, exact_timed_us 29.98, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.2144, publish_s 0.0152, setup_s 0.01166, test_s 0.02963
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+tran_post_2k
+  ngspice KLU                                      916.1 ms (890.6 to 955.2)
+  a-timed                                          134.3 ms (129.8 to 140.5)  6.8x
+    parts: assemble_s 0.03939, bound_s 0.02779, evaluate_s 0.001563, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03089, exact_timed_us 78.76, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1344, publish_s 0.01129, setup_s 0.02091, test_s 0.009808
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+  a-timed plain=1                                  135.6 ms (129.7 to 138.7)  6.8x
+    parts: assemble_s 0.03819, bound_s 0.02695, evaluate_s 0.001536, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.03002, exact_timed_us 68.03, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1305, publish_s 0.01104, setup_s 0.01812, test_s 0.009524
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+digital_pll
+  ngspice KLU                                     3541.2 ms (3298.6 to 3672.2)
+  a-timed                                          484.7 ms (470.1 to 494.1)  7.3x
+    parts: assemble_s 0.05291, bound_s 0.02416, evaluate_s 0.1415, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1267, held 1, held_counted_us 1064, held_factor_s 0.02984, held_s 0.2024, loop_s 0.4813, publish_s 0.005588, setup_s 0.0422, test_s 0.05104
+    steps 164, rejected 0, iterations 487, evaluations 733306, factors 13, solves 4246; added error {'worst': 1.06784397214e-06, 'rms': 1.40166528446e-08}
+  a-timed plain=1                                  521.7 ms (509.4 to 530.9)  6.8x
+    parts: assemble_s 0.05373, bound_s 0.02455, evaluate_s 0.1449, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1343, held 1, held_counted_us 1064, held_factor_s 0.01905, held_s 0.2483, loop_s 0.5349, publish_s 0.006116, setup_s 0.04119, test_s 0.05271
+    steps 164, rejected 0, iterations 488, evaluations 733315, factors 13, solves 4250; added error {'worst': 1.06783796583e-06, 'rms': 1.40157020705e-08}
+caravel_clocking
+  ngspice KLU                                     3375.7 ms (3138.8 to 3498.2)
+  a-timed                                          463.9 ms (456.7 to 468.7)  7.3x
+    parts: assemble_s 0.05964, bound_s 0.02793, evaluate_s 0.1201, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1375, held 1, held_counted_us 1278, held_factor_s 0.03452, held_s 0.2278, loop_s 0.5001, publish_s 0.0073, setup_s 0.04964, test_s 0.05209
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3274; added error {'worst': 2.0988929017e-07, 'rms': 4.31796962334e-09}
+  a-timed plain=1                                  528.8 ms (506.7 to 563.7)  6.4x
+    parts: assemble_s 0.05428, bound_s 0.02602, evaluate_s 0.113, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1349, held 1, held_counted_us 1278, held_factor_s 0.02182, held_s 0.2593, loop_s 0.5129, publish_s 0.006328, setup_s 0.0481, test_s 0.0495
+    steps 164, rejected 0, iterations 453, evaluations 574678, factors 13, solves 3269; added error {'worst': 2.09889305269e-07, 'rms': 4.31799452149e-09}
+=== exit 0
+--- job 5: success
+=== command: bash ../campaign/combined/prepare.sh layouts openmp && lscpu | grep -E 'Model name|Thread|Core' && REPEATS=5 NGSPICE_THREADS=2,4 python3 ../campaign/combined/time.py logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking a-timed / a-timed threads=2 / a-timed threads=4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+Core(s) per socket:                      2
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 2.84
+logic_10k
+  ngspice KLU                                     8667.9 ms (8551.4 to 9057.8)
+  ngspice KLU, OpenMP, 2 threads                  7675.0 ms (7617.6 to 7852.9)  1.1x
+  ngspice KLU, OpenMP, 4 threads                  7825.2 ms (7533.2 to 8011.4)  1.1x
+  a-timed                                          327.2 ms (325.9 to 328.2)  26.5x
+    parts: assemble_s 0.0593, bound_s 0.02708, evaluate_s 0.07914, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3142, held 1, held_counted_us 871.6, held_factor_s 0.02961, held_s 0.1094, loop_s 0.3314, publish_s 0.00843, setup_s 0.06163, test_s 0.04249
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165601336e-06, 'rms': 2.07630788237e-08}
+  a-timed threads=2                                254.4 ms (253.6 to 255.8)  34.1x
+    parts: assemble_s 0.04998, bound_s 0.01376, evaluate_s 0.04308, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3302, held 1, held_counted_us 871.6, held_factor_s 0.03497, held_s 0.1128, loop_s 0.26, publish_s 0.005858, setup_s 0.06654, test_s 0.0287
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165314321e-06, 'rms': 2.07630715716e-08}
+  a-timed threads=4                                241.3 ms (238.4 to 242.4)  35.9x
+    parts: assemble_s 0.04807, bound_s 0.01386, evaluate_s 0.03612, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_run_us 0, exact_s 0, exact_timed_us 3784, held 1, held_counted_us 871.6, held_factor_s 0.03894, held_s 0.1143, loop_s 0.2463, publish_s 0.004525, setup_s 0.07332, test_s 0.02304
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1672; added error {'worst': 1.31165602579e-06, 'rms': 2.07630809451e-08}
+sram_10k
+  ngspice KLU                                     2814.6 ms (2786.3 to 2863.8)
+  ngspice KLU, OpenMP, 2 threads                  1986.5 ms (1957.8 to 2004.4)  1.4x
+  ngspice KLU, OpenMP, 4 threads                  1872.4 ms (1842.4 to 1905.8)  1.5x
+  a-timed                                          512.2 ms (509.2 to 524.8)  5.5x
+    parts: assemble_s 0.06709, bound_s 0.03763, evaluate_s 0.2904, exact tiles, minimum degree 2.486e+05, exact_counted_us 153.8, exact_run_us 0, exact_s 0, exact_timed_us 192, held 1, held_counted_us 566.5, held_factor_s 0.01243, held_s 0.05287, loop_s 0.5115, publish_s 0.0111, setup_s 0.02332, test_s 0.04703
+    steps 141, rejected 3, iterations 341, evaluations 1428009, factors 17, solves 1281; added error {'worst': 1.40936684323e-07, 'rms': 2.78669141107e-09}
+  a-timed threads=2                                339.6 ms (336.7 to 340.7)  8.3x
+    parts: assemble_s 0.05339, bound_s 0.01907, evaluate_s 0.1566, exact tiles, minimum degree 2.486e+05, exact_counted_us 153.8, exact_run_us 253.6, exact_s 0, exact_timed_us 177.7, held 0.9882, held_counted_us 566.5, held_factor_s 0.01441, held_s 0.06657, loop_s 0.3383, publish_s 0.006218, setup_s 0.02401, test_s 0.0307
+    steps 141, rejected 3, iterations 340, evaluations 1428009, factors 21, solves 1259; added error {'worst': 1.40936006421e-07, 'rms': 2.7865820605e-09}
+  a-timed threads=4                                316.6 ms (311.9 to 319.4)  8.9x
+    parts: assemble_s 0.0515, bound_s 0.01936, evaluate_s 0.1348, exact tiles, minimum degree 2.486e+05, exact_counted_us 153.8, exact_run_us 226.7, exact_s 0, exact_timed_us 191.4, held 0.7177, held_counted_us 566.5, held_factor_s 0.01766, held_s 0.07178, loop_s 0.3167, publish_s 0.00548, setup_s 0.02723, test_s 0.02806
+    steps 141, rejected 3, iterations 333, evaluations 1428009, factors 111, solves 868; added error {'worst': 1.40962412853e-07, 'rms': 2.78756228889e-09}
+ring_10k
+  ngspice KLU                                     1993.3 ms (1988.7 to 1997.5)
+  ngspice KLU, OpenMP, 2 threads                  1329.2 ms (1311.9 to 1340.5)  1.5x
+  ngspice KLU, OpenMP, 4 threads                  1213.3 ms (1209.5 to 1224.8)  1.6x
+  a-timed                                          304.1 ms (303.4 to 311.1)  6.6x
+    parts: assemble_s 0.04836, bound_s 0.02887, evaluate_s 0.1668, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.01119, exact_timed_us 36.93, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.3046, publish_s 0.008983, setup_s 0.0117, test_s 0.03504
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679314724e-08, 'rms': 1.99084690543e-09}
+  a-timed threads=2                                187.9 ms (187.2 to 188.9)  10.6x
+    parts: assemble_s 0.03762, bound_s 0.01457, evaluate_s 0.08993, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.01141, exact_timed_us 37.04, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.1883, publish_s 0.005374, setup_s 0.01336, test_s 0.02372
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679312504e-08, 'rms': 1.99084688964e-09}
+  a-timed threads=4                                169.1 ms (168.3 to 170.7)  11.8x
+    parts: assemble_s 0.03455, bound_s 0.0148, evaluate_s 0.07487, exact lanes 1.428e+04, exact_counted_us 56.62, exact_run_us 0, exact_s 0.01348, exact_timed_us 42.43, held 0, held_counted_us 462, held_factor_s 0, held_s 0, loop_s 0.1706, publish_s 0.006022, setup_s 0.01564, test_s 0.02091
+    steps 113, rejected 0, iterations 255, evaluations 799335, factors 256, solves 255; added error {'worst': 3.53679310283e-08, 'rms': 1.99084688928e-09}
+tran_chain_10k
+  ngspice KLU                                     4134.4 ms (4113.7 to 4183.6)
+  ngspice KLU, OpenMP, 2 threads                  2758.3 ms (2728.4 to 2851.3)  1.5x
+  ngspice KLU, OpenMP, 4 threads                  2543.5 ms (2506.3 to 2650.1)  1.6x
+  a-timed                                          271.3 ms (270.8 to 271.9)  15.2x
+    parts: assemble_s 0.1054, bound_s 0.05848, evaluate_s 0.005833, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.0269, exact_timed_us 39.27, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.269, publish_s 0.01817, setup_s 0.01451, test_s 0.04217
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997540361e-08, 'rms': 1.83837718236e-10}
+  a-timed threads=2                                189.9 ms (189.7 to 190.9)  21.8x
+    parts: assemble_s 0.07791, bound_s 0.02944, evaluate_s 0.0045, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.02646, exact_timed_us 40.71, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.1906, publish_s 0.0103, setup_s 0.01521, test_s 0.02949
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997542582e-08, 'rms': 1.83837695761e-10}
+  a-timed threads=4                                189.8 ms (188.8 to 190.4)  21.8x
+    parts: assemble_s 0.0736, bound_s 0.02991, evaluate_s 0.005062, exact lanes 1.602e+04, exact_counted_us 57.82, exact_run_us 0, exact_s 0.03156, exact_timed_us 45.45, held 0, held_counted_us 438, held_factor_s 0, held_s 0, loop_s 0.1904, publish_s 0.009001, setup_s 0.01704, test_s 0.02762
+    steps 231, rejected 0, iterations 565, evaluations 12463, factors 566, solves 565; added error {'worst': 5.70997542582e-08, 'rms': 1.83837695761e-10}
+tran_post_2k
+  ngspice KLU                                     1110.7 ms (1108.7 to 1111.4)
+  ngspice KLU, OpenMP, 2 threads                   883.9 ms (871.4 to 888.7)  1.3x
+  ngspice KLU, OpenMP, 4 threads                   903.7 ms (887.0 to 906.3)  1.2x
+  a-timed                                          173.0 ms (172.7 to 173.1)  6.4x
+    parts: assemble_s 0.04575, bound_s 0.03137, evaluate_s 0.003422, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.04427, exact_timed_us 91.16, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1737, publish_s 0.01135, setup_s 0.02226, test_s 0.01751
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882711428e-10}
+  a-timed threads=2                                168.0 ms (167.8 to 168.7)  6.6x
+    parts: assemble_s 0.05638, bound_s 0.01587, evaluate_s 0.002996, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.04557, exact_timed_us 102, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1692, publish_s 0.00922, setup_s 0.02604, test_s 0.01714
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882712806e-10}
+  a-timed threads=4                                179.1 ms (177.9 to 179.7)  6.2x
+    parts: assemble_s 0.06112, bound_s 0.0159, evaluate_s 0.003035, exact lanes 3.366e+04, exact_counted_us 125.8, exact_run_us 0, exact_s 0.0541, exact_timed_us 102.7, held 0, held_counted_us 962.7, held_factor_s 0, held_s 0, loop_s 0.1818, publish_s 0.008448, setup_s 0.0393, test_s 0.01621
+    steps 231, rejected 0, iterations 448, evaluations 4047, factors 449, solves 448; added error {'worst': 2.78528469178e-08, 'rms': 1.28882712806e-10}
+digital_pll
+  ngspice KLU                                     4089.1 ms (4070.3 to 4143.6)
+  ngspice KLU, OpenMP, 2 threads                  3573.5 ms (3505.5 to 3607.7)  1.1x
+  ngspice KLU, OpenMP, 4 threads                  3763.7 ms (3721.0 to 3845.8)  1.1x
+  a-timed                                          547.8 ms (547.1 to 552.4)  7.5x
+    parts: assemble_s 0.06702, bound_s 0.02697, evaluate_s 0.1614, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1573, held 1, held_counted_us 1064, held_factor_s 0.03102, held_s 0.2161, loop_s 0.5444, publish_s 0.007537, setup_s 0.04648, test_s 0.05921
+    steps 164, rejected 0, iterations 487, evaluations 733306, factors 13, solves 4246; added error {'worst': 1.06784397214e-06, 'rms': 1.40166528446e-08}
+  a-timed threads=2                                441.1 ms (439.6 to 445.4)  9.3x
+    parts: assemble_s 0.06391, bound_s 0.01374, evaluate_s 0.09046, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1628, held 1, held_counted_us 1064, held_factor_s 0.036, held_s 0.2243, loop_s 0.4423, publish_s 0.005276, setup_s 0.05112, test_s 0.03799
+    steps 164, rejected 0, iterations 487, evaluations 733308, factors 13, solves 4246; added error {'worst': 1.06784012632e-06, 'rms': 1.40166055333e-08}
+  a-timed threads=4                                416.4 ms (415.2 to 422.0)  9.8x
+    parts: assemble_s 0.06263, bound_s 0.01374, evaluate_s 0.07739, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_run_us 0, exact_s 0, exact_timed_us 1811, held 1, held_counted_us 1064, held_factor_s 0.03857, held_s 0.2249, loop_s 0.419, publish_s 0.004528, setup_s 0.056, test_s 0.02918
+    steps 164, rejected 0, iterations 487, evaluations 733309, factors 13, solves 4246; added error {'worst': 1.06783677989e-06, 'rms': 1.40162262291e-08}
+caravel_clocking
+  ngspice KLU                                     3590.0 ms (3577.7 to 3650.5)
+  ngspice KLU, OpenMP, 2 threads                  3062.6 ms (3045.4 to 3104.8)  1.2x
+  ngspice KLU, OpenMP, 4 threads                  3232.6 ms (3207.2 to 3235.8)  1.1x
+  a-timed                                          524.5 ms (523.1 to 527.7)  6.8x
+    parts: assemble_s 0.0678, bound_s 0.02842, evaluate_s 0.1286, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1616, held 1, held_counted_us 1278, held_factor_s 0.03538, held_s 0.2263, loop_s 0.5234, publish_s 0.008133, setup_s 0.05295, test_s 0.0572
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3274; added error {'worst': 2.0988929017e-07, 'rms': 4.31796962334e-09}
+  a-timed threads=2                                406.3 ms (406.0 to 410.1)  8.8x
+    parts: assemble_s 0.06709, bound_s 0.01435, evaluate_s 0.07065, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1648, held 1, held_counted_us 1278, held_factor_s 0.04217, held_s 0.2081, loop_s 0.4105, publish_s 0.005915, setup_s 0.05974, test_s 0.03662
+    steps 164, rejected 0, iterations 453, evaluations 574672, factors 13, solves 3267; added error {'worst': 2.09889310376e-07, 'rms': 4.31795830011e-09}
+  a-timed threads=4                                386.5 ms (385.4 to 389.3)  9.3x
+    parts: assemble_s 0.06888, bound_s 0.01451, evaluate_s 0.06156, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_run_us 0, exact_s 0, exact_timed_us 1833, held 1, held_counted_us 1278, held_factor_s 0.04612, held_s 0.2079, loop_s 0.3937, publish_s 0.005416, setup_s 0.06411, test_s 0.0279
+    steps 164, rejected 0, iterations 453, evaluations 574674, factors 13, solves 3270; added error {'worst': 2.09889342129e-07, 'rms': 4.31797410821e-09}
+=== exit 0

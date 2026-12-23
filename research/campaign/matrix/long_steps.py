@@ -16,6 +16,8 @@ import judge
 import numpy as np
 
 DATA = judge.DATA
+REFERENCE = os.environ.get("REFERENCE", "fronts,ce-publish").split()          # what solves the reference: exact, or a held factor to 1e-12 V
+LEAST = float(os.environ.get("LEAST_STEP", "0.01"))      # the reference is halved until its longest step is under this share
 
 
 def deck(name):
@@ -80,17 +82,17 @@ def main():
         stock = judge.simulate(case, "fronts", [], wave["ngspice"])
         exact = judge.simulate(case, "fronts,ce-publish", [], wave["exact"])
         quarter = 0.25
-        fine = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", f"longest_step_scale={quarter}"], wave["fine"])
+        fine = judge.simulate(case, REFERENCE[0], [*REFERENCE[1:], "scale=0.1", "most_rounds=2000000", f"longest_step_scale={quarter}"], wave["fine"])
         while True:
             quarter /= 2
-            finer = judge.simulate(case, "fronts,ce-publish", ["scale=0.1", f"longest_step_scale={quarter}"], wave["finer"])
+            finer = judge.simulate(case, REFERENCE[0], [*REFERENCE[1:], "scale=0.1", "most_rounds=2000000", f"longest_step_scale={quarter}"], wave["finer"])
             refused = [d["refused"] for d in (stock, exact, fine, finer) if "refused" in d]
             if refused:
                 print(json.dumps({"case": case, "refused": refused}), flush=True)
                 break
             own, moved = apart(wave["ngspice"], wave["finer"]), apart(wave["fine"], wave["finer"])
             resolution = max(moved[0] / own[0], moved[1] / own[1])
-            if resolution < 0.005 or quarter < 0.01:
+            if resolution < 0.005 or quarter < LEAST:
                 break
             os.replace(wave["finer"], wave["fine"])
         if refused:

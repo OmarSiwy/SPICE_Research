@@ -1,0 +1,17 @@
+Intel(R) Xeon(R) Processor @ 2.30GHz; load 2.32
+digital_pll
+  ngspice KLU                                     7025.1 ms (6083.1 to 8046.7)
+  a-timed                                         1008.4 ms (935.3 to 1105.9)  7.0x
+    parts: assemble_s 0.109, bound_s 0.03519, evaluate_s 0.2338, exact tiles, dissection 5.513e+06, exact_counted_us 1891, exact_s 0, exact_timed_us 2286, held 1, held_counted_us 1064, held_factor_s 0.0251, held_s 0.7413, loop_s 1.229, publish_s 0.01262, setup_s 0.05618, test_s 0.08573
+    steps 164, rejected 0, iterations 488, evaluations 733315, factors 13, solves 4250; added error {'worst': 1.06783796627e-06, 'rms': 1.40157023648e-08}
+caravel_clocking
+  ngspice KLU                                     5085.4 ms (3918.2 to 6955.1)
+  a-timed                                          918.8 ms (838.0 to 1254.1)  5.5x
+    parts: assemble_s 0.129, bound_s 0.03447, evaluate_s 0.2071, exact tiles, dissection 4.642e+06, exact_counted_us 1705, exact_s 0, exact_timed_us 2807, held 1, held_counted_us 1278, held_factor_s 0.03527, held_s 0.7235, loop_s 1.214, publish_s 0.01906, setup_s 0.07495, test_s 0.08438
+    steps 164, rejected 0, iterations 453, evaluations 574678, factors 13, solves 3269; added error {'worst': 2.09889298608e-07, 'rms': 4.31799481748e-09}
+logic_10k
+  ngspice KLU                                    12584.1 ms (11927.4 to 15266.8)
+  a-timed                                          560.8 ms (496.0 to 593.1)  22.4x
+    parts: assemble_s 0.1017, bound_s 0.05402, evaluate_s 0.124, exact tiles, dissection 2.367e+07, exact_counted_us 6839, exact_s 0, exact_timed_us 5996, held 1, held_counted_us 871.6, held_factor_s 0.02551, held_s 0.3018, loop_s 0.6698, publish_s 0.01384, setup_s 0.07643, test_s 0.06588
+    steps 101, rejected 0, iterations 286, evaluations 351993, factors 14, solves 1670; added error {'worst': 1.31165595096e-06, 'rms': 2.0763078246e-08}
+ALONE: others used 13% of a core over 207 s

@@ -8,12 +8,13 @@
 // hooks: the linear solver
 // term: solve_entries
 // kill: research/campaign/matrix/REPORT.md, "Line for long steps"
-// options: whole=1.5, whole_ratio=25, incomplete=1e-3, and those of Y5c
+// options: whole=1, renew=25 (a solve that has spent so many sweeps makes such a factor of its own matrix), whole_ratio=25, incomplete=1e-3, and those of Y5c
 #include "../engine/device_free.hpp"
 
 IDEA(whole, "mx-whole") {
     StaleOptions o = StaleOptions::device_free();
-    o.whole = 1.5;
+    o.whole = 1;
+    o.renew = 25;
     o.incomplete = 1e-3;
     run.install_solver(idea, std::make_shared<DeviceFree>(run, StaleOptions::from(run, o)));
 }

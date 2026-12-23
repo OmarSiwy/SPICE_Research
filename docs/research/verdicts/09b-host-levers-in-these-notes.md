@@ -144,7 +144,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### ES-N2 FMA in the LU kernels: pointer to ES-N2
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-N2](06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-open). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; rounding class; breaks host and card bit equality; best number 2x arithmetic at most (argued).
+**Settled 2026-12-22.** One idea, one verdict: [ES-N2](06a-linear-solver-factor.md#es-n2-fused-multiply-add-in-the-lu-kernels-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; rounding class; breaks host and card bit equality; best number 2x arithmetic at most (argued).
 
 **What it is.** Fused multiply-add in the factor's kernels.
 

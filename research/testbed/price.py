@@ -38,6 +38,7 @@ class Prices:
         self.split_sweep = {k: {int(t): v for t, v in value(name).items()} for k, name in ((1, "sweep_split_single"), (2, "sweep_split_sparse"))}
         self.product, self.vector = value("product_entry") * on("krylov"), value("vector_entry") * on("krylov")
         self.form = value("form_entry") * on("assembly")
+        self.converge = value("converge") * on("step")
         self.carry = value("carry_entry") * on("carry")
         self.charge = value("step_charge") * on("step")
         self.barriers = {int(k): v * on("barrier") for k, v in value("barrier").items()}
@@ -63,8 +64,8 @@ def evaluate(p, lane, team):
 
 
 def form(p, lane, size, team):
-    """A = G + aC and the right side, from the summed stamps."""
-    return size["entries"] * p.form / team if lane[3] else 0.0
+    """A = G + aC and the right side, from the summed stamps; then the convergence test over the unknowns."""
+    return (size["entries"] * p.form + size["unknowns"] * p.converge) / team if lane[3] else 0.0
 
 
 def factor(p, lane, team):

@@ -234,13 +234,15 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Next: two-sided rational Krylov on a round 4 pattern, error against direct solves at 1,000 points. Kill if more than 100 shifts are needed for 1e-6.
 - **Evidence.** [r5 solver §1](../sources/r5/solver/REPORT.md#1-candidates)
 
-### lin-recycle Krylov subspace recycling (GCRO-DR) and block GMRES: OPEN
+### lin-recycle Krylov subspace recycling (GCRO-DR) and block GMRES: DISCARDED
 
 - **What it is.** Carry a few harmonic Ritz vectors from one linear solve to the next, or solve several right-hand sides in one space.
 - **Reasoning.** ESpice's `main` has `gcrodr.zig`, 638 lines, and no report says what it measured. The teaching collection quotes up to 40x from recycling across frequencies for periodic AC. N2 needs 17 to 42 vectors a solve on real designs and solves nearly the same system several times a step.
 - **Lesson.** A working module nobody asked about.
 - **What would improve or reopen it.** Next: N2 on two consecutive iterates of RAM128, 10 recycled vectors. Kill under 1.3x fewer iterations.
 - **Evidence.** [r3 sources §3](../sources/r3/sources/REPORT.md#3-porting-map), [r4 bigdesigns §4.3](../sources/r4/bigdesigns/REPORT.md#43-n2-and-b1-against-round-3s-kill-thresholds), [collection A09](../sources/collection/analyses/09-periodic-small-signal-pac-pnoise.md)
+
+**2026-12-22, campaign.** First run by a program with a fault (void). Repaired and right on a dense case known by hand (5 sweeps to 2), then on two layouts with the thinned held factor: 4,252 sweeps become 3,628, 3,530, 3,498 and 3,486 with 2, 4, 6 and 8 directions kept, 3,315 become 3,226 to 3,190. A kept direction costs a product and its place in the orthogonalisation, 0.35 of a whole one, so the best case is 0.93 of the cost on one layout and 1.07 on the other, against a line of 0.9 on both. The hard directions move with the devices that switch. Choosing them costs vector work besides, not charged here. [report](../../../research/campaign/matrix/REPORT.md).
 
 ### ES-jfnk Jacobian-free Newton-Krylov: DISCARDED
 

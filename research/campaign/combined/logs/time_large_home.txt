@@ -1,0 +1,29 @@
+Intel(R) Xeon(R) Processor @ 2.30GHz; load 3.38
+sram_10k: ci-relax-timed refused: a block of 130 unknowns: this program takes up to 8
+sram_10k
+  ngspice KLU                                     5754.3 ms (5648.4 to 6680.0)
+  a-timed                                          770.5 ms (767.1 to 883.0)  7.5x
+    parts: assemble_s 0.07945, bound_s 0.02114, evaluate_s 0.298, factor_s 0.007039, krylov_s 0.07616, linear_s 0.1042, loop_s 1.038, orthogonal_s 0.00612, product_s 0.01461, publish_s 0.02776, setup_s 0.004773, sweep_s 0.02829, test_s 0.05911
+    steps 141, rejected 3, iterations 341, evaluations 1428035, factors 17, solves 1279; added error {'worst': 1.40934124149e-07, 'rms': 2.78671623495e-09}
+ring_10k
+  ngspice KLU                                     4350.4 ms (2746.6 to 5108.5)
+  a-timed                                          505.5 ms (475.3 to 689.2)  8.6x
+    parts: assemble_s 0.06812, bound_s 0.01553, evaluate_s 0.1979, factor_s 0.001807, krylov_s 0.1023, linear_s 0.1158, loop_s 0.4969, orthogonal_s 0.01152, product_s 0.0147, publish_s 0.0241, setup_s 0.005039, sweep_s 0.03725, test_s 0.04803
+    steps 113, rejected 0, iterations 268, evaluations 799335, factors 12, solves 1394; added error {'worst': 3.53576417034e-08, 'rms': 1.98500220581e-09}
+  ci-relax-timed                                  2014.4 ms (1621.1 to 2531.7)  2.2x
+    parts: bound_ms 275, evaluate_ms 988.4, gather_ms 308.9, loop_ms 2610, solve_ms 967.4, step_ms 9.734
+    steps 113, rejected 0, iterations 1040, evaluations 3021415, factors 0, solves 0; added error {'worst': 9.32563423817e-07, 'rms': 1.31896252067e-07}
+tran_chain_10k
+  ngspice KLU                                     6795.9 ms (6103.6 to 7008.9)
+  a-timed                                          535.0 ms (520.2 to 728.1)  12.7x
+    parts: assemble_s 0.1797, bound_s 0.03294, evaluate_s 0.00633, factor_s 0.001995, krylov_s 0.2584, linear_s 0.2697, loop_s 0.6344, orthogonal_s 0.02525, product_s 0.04077, publish_s 0.04191, setup_s 0.004448, sweep_s 0.1118, test_s 0.06305
+    steps 231, rejected 0, iterations 589, evaluations 12463, factors 12, solves 2766; added error {'worst': 5.7189014635e-08, 'rms': 1.90375417489e-10}
+  ci-relax-timed                                   470.1 ms (335.5 to 470.3)  14.5x
+    parts: bound_ms 136.3, evaluate_ms 78.38, gather_ms 88.76, loop_ms 591.6, solve_ms 187.5, step_ms 14.43
+    steps 231, rejected 0, iterations 2040, evaluations 49242, factors 0, solves 0; added error {'worst': 1.2912790095e-06, 'rms': 1.18912989391e-08}
+tran_post_2k: ci-relax-timed refused: a block of 11 unknowns: this program takes up to 8
+tran_post_2k
+  ngspice KLU                                     1837.2 ms (1384.9 to 2095.3)
+  a-timed                                          497.0 ms (466.5 to 671.5)  3.7x
+    parts: assemble_s 0.0665, bound_s 0.01695, evaluate_s 0.003805, factor_s 0.004096, krylov_s 0.3064, linear_s 0.3144, loop_s 0.486, orthogonal_s 0.02532, product_s 0.02968, publish_s 0.02759, setup_s 0.00217, sweep_s 0.1361, test_s 0.01872
+    steps 231, rejected 0, iterations 476, evaluations 4047, factors 12, solves 1770; added error {'worst': 2.84760646174e-08, 'rms': 2.39973130241e-10}

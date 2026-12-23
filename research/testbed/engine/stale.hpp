@@ -9,6 +9,8 @@
 #include "sparse_factor.hpp"
 #include <memory>
 
+extern bool stale_parts;       // read the clock around each part of a solve (factor_s, sweep_s ...); a timed program turns it off
+
 struct StaleOptions {
     bool single = true;         // the held factor in f32
     // Where the linear solve stops. By default at rounding: when the next direction z = P^-1 r, which estimates the error of
@@ -33,6 +35,7 @@ struct StaleOptions {
     // sweep, one for each factor of two of the coefficient, and renewed as any factor that tires. 0: always; under 0: never.
     double whole = -1;
     double whole_ratio = 25;    // what such a factor costs, in sweeps
+    int renew = 0;                  // sweeps after which a solve makes a thinned factor of its own matrix; 0: never
     double inverted = 0;        // with incomplete: the sweeps become products with L^-1, entries under this left out
     // What the sweeps read of an exactly made factor, tried by counting before any kernel is written for it:
     double cut = 0;             // entries of L under this are zero
@@ -80,7 +83,7 @@ protected:
     struct State;
     std::unique_ptr<State> state;
     void renew(const Lane* lane, const Vec& values, Counts& count, int place);
-    int choose_whole(const Lane* lane, const Vec& values, Counts& count);   // a place on the shelf of whole ones, or -1
+    int choose_whole(const Lane* lane, const Vec& values, Counts& count, bool now = false);   // a place on the shelf of whole ones, or -1
     long left_of = -1;          // the lane whose system `left` belongs to: the residual, unscaled, and its rows' diagonals
     int left_place = 0;         // ... the held factor it was solved with,
     Vec left, last;             // ... and the direction added after it, whose product with the matrix nobody made
