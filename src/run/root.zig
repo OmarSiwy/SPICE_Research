@@ -200,14 +200,15 @@ const Spine = struct {
     /// system, the sparse LU's symbolic step under minimum degree, under
     /// nested dissection too where its counts repay it or the ordering is
     /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
-    /// region with the Jacobian's slots as items; then, where N2 is torn
-    /// but not pinned, its trial solve (DECISIONS OR4), whose evaluation and
-    /// assembly are their own regions.
+    /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
+    /// region what they leave to build (`Topology.extend`); then, where N2 is torn
+    /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
+    /// assemblies of both are their own regions.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, spine.session, if (whole_pool) |whole| whole.workerCount() else 1) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, whole_pool orelse &spine.solo[worker], spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -217,11 +218,10 @@ const Spine = struct {
                 return;
             },
         };
-        spine.topology.?.extend(spine.gpa, spine.session) catch |err| switch (err) {
-            error.StructurallySingular => spine.structurally_singular = true,
-            error.OutOfMemory => spine.out_of_memory = true,
-        };
         const topology = &spine.topology.?;
+        topology.hold(spine.gpa, spine.session) catch {
+            spine.out_of_memory = true;
+        };
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
@@ -229,6 +229,12 @@ const Spine = struct {
             spine.out_of_memory = true;
             break :blk null;
         };
+        const extended = probe.begin(spine.io);
+        topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
+            error.StructurallySingular => spine.structurally_singular = true,
+            error.OutOfMemory => spine.out_of_memory = true,
+        };
+        probe.end(extended, spine.io, spine.ledger, worker, .from(0), .symbolic, 0);
         const torn = if (topology.torn) |*built| built else return;
         if (spine.session.overrides.linear == .torn_krylov) return;
         topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
@@ -284,8 +290,7 @@ const Spine = struct {
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
                     .rows_in_lanes = topology.lanes != null,
-                    .lane_operations = if (topology.lanes) |*laid| laid.whole.counts.operations else 0,
-                    .lane_longest = if (topology.lanes) |*laid| if (laid.shared.len > 0) laid.shared[laid.shared.len - 1].counts.longest else 0 else 0,
+                    .lane_operations = if (topology.lanes) |*laid| laid.counts.operations else 0,
                     .held_entries = if (topology.held) |*held| held.entries else null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
@@ -338,8 +343,7 @@ const Spine = struct {
                     },
                     .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                     .schedule = if (form_schedule.*) |*built| built else null,
-                    // A pin of shared on one worker, or on a matrix too small to cut, finds no layout and is one worker's.
-                    .lanes = if (placed.where.ordering == .independent_sets) .{ .whole = &topology.lanes.?.whole, .shared = if (placed.where.thin_factor == .shared) topology.lanes.?.shared else &.{} } else null,
+                    .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
                 };
                 const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },

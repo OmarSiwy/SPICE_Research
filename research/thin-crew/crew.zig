@@ -60,7 +60,7 @@ const Sharing = struct {
 /// One number of workers: its plan, its factor and what it took.
 const Way = struct {
     workers: u32,
-    plan: [1]Plan,
+    plan: Plan,
     member: direct.Symbolic,
     numeric: direct.Numeric,
     factor: [block_count]f64 = undefined,
@@ -83,18 +83,15 @@ pub fn main(init: std.process.Init) !void {
     const n = pattern.unknownCount();
     const symbolic: sparse_lu.Symbolic = try .init(arena, pattern, .minimum_degree);
     const order: lanes.Order = try .init(arena, pattern);
-    const whole: Plan = try .of(arena, &order, 1);
-    std.debug.print("{s}: {d} unknowns, {d} operations\n", .{ std.fs.path.stem(arguments[1]), n, whole.counts.operations });
+    std.debug.print("{s}: {d} unknowns, {d} operations\n", .{ std.fs.path.stem(arguments[1]), n, order.operations });
 
     const ways = try arena.alloc(Way, arguments.len - 1);
     var most: u32 = 1;
     for (ways, 0..) |*way, index| {
         const workers = if (index == 0) 1 else try std.fmt.parseInt(u32, arguments[1 + index], 10);
         most = @max(most, workers);
-        way.* = .{ .workers = workers, .plan = undefined, .member = undefined, .numeric = undefined };
-        const units = sparse_lu.lane_cut.unitsOf(workers, n);
-        if (units > 1) way.plan[0] = try .of(arena, &order, units);
-        way.member = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = .{ .whole = &whole, .shared = way.plan[0..@intFromBool(units > 1)] } } }, .split = split };
+        way.* = .{ .workers = workers, .plan = try .of(arena, &order, std.math.floorPowerOfTwo(u32, workers)), .member = undefined, .numeric = undefined };
+        way.member = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &way.plan } }, .split = split };
         way.numeric = try .init(gpa, way.member, 1);
     }
 
@@ -139,8 +136,7 @@ pub fn main(init: std.process.Init) !void {
     for (ways, 0..) |*way, index| {
         const factor, const step = .{ median(&way.factor), median(&way.step) };
         if (index == 0) alone = factor + step;
-        const longest = if (way.member.member.sparse_lu.lanes.?.shared.len > 0) way.plan[0].counts.longest else whole.counts.operations;
-        std.debug.print("  {d:>2} worker(s): factor {d:.1} us, step {d:.1}, both {d:.1}; one over it {d:.3}; the longest way {d}; {s}\n", .{ way.workers, factor, step, factor + step, alone / (factor + step), longest, if (way.answer == ways[0].answer) "same bits" else "BITS DIFFER" });
+        std.debug.print("  {d:>2} worker(s): factor {d:.1} us, step {d:.1}, both {d:.1}; one over it {d:.3}; the longest way {d}; {s}\n", .{ way.workers, factor, step, factor + step, alone / (factor + step), way.plan.counts.longest, if (way.answer == ways[0].answer) "same bits" else "BITS DIFFER" });
     }
 }
 

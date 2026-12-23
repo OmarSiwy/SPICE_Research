@@ -300,31 +300,6 @@ test "rows laid out in lanes order a thin circuit's factor by its analysis, neve
     try expectRefused(.ordering, error.PinNotApplicable, &machines.laptop, &point, .{}, pin);
 }
 
-test "a thin factor is shared by its counts, where one lane steps alone, and a pin overrides them" {
-    // Oracle: docs/DECISIONS.md SO9 by hand. 16,000 operations against 9,000 on the longest
-    // way and 4,000 for the meetings: shared. 12,500 on it: not. Nothing cut, several
-    // lanes, or a window: alone, whatever it costs.
-    var features = lanesOf(.transient, 1);
-    features.rows_in_lanes = true;
-    features.lane_operations = 16_000;
-    try testing.expectEqual(plan.Reason.not_applicable, (try plan.place(&machines.laptop, &features, .{}, .{})).reasonOf(.thin_factor));
-    features.lane_longest = 9_000;
-    const placed = try plan.place(&machines.laptop, &features, .{}, .{});
-    try testing.expectEqual(plan.ThinFactor.shared, placed.where.thin_factor);
-    try testing.expectEqual(plan.Class.exact, placed.classOf(.thin_factor));
-    try testing.expectEqual(plan.ThinFactor.alone, (try plan.place(&machines.laptop, &features, .{}, .{ .thin_factor = .alone })).where.thin_factor);
-    features.lane_longest = 12_500;
-    try testing.expectEqual(plan.Reason.features_do_not_admit, (try plan.place(&machines.laptop, &features, .{}, .{})).reasonOf(.thin_factor));
-    const pin: plan.Overrides = .{ .thin_factor = .shared };
-    try testing.expectEqual(plan.ThinFactor.shared, (try plan.place(&machines.laptop, &features, .{}, pin)).where.thin_factor);
-    features.lane_longest = 9_000;
-    features.lanes = 8;
-    try testing.expectEqual(plan.ThinFactor.alone, (try plan.place(&machines.laptop, &features, .{}, .{})).where.thin_factor);
-    try expectRefused(.thin_factor, error.PinNotApplicable, &machines.laptop, &features, .{}, pin);
-    features.lanes = 1;
-    try testing.expectEqual(plan.ThinFactor.alone, (try plan.place(&machines.laptop, &features, .{}, .{ .window = 4 })).where.thin_factor);
-}
-
 test "a thick deck on the laptop: the factor is priced from the host's pair row and the threads from BSIM4's gain" {
     // Oracle: hand arithmetic on the brief's laptop numbers. 3,000 refactors of 146M pairs
     // at 0.4 ns are 175.2 s; 3,000 solves of 1.46M pairs are 1.752 s. No row times BSIM4,

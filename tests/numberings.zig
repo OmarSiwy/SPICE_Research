@@ -129,13 +129,13 @@ fn solved(gpa: Allocator, system: System, x: []f64) !u64 {
 /// returns its operations.
 fn solvedInLanes(gpa: Allocator, system: System, x: []f64) !u64 {
     var plan_made: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
-    defer plan_made.deinit(gpa);
+    defer plan_made.deinit();
     var numeric: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &plan_made);
     defer numeric.deinit(gpa);
     const accuracy: core.Accuracy = .{};
-    try testing.expect(numeric.factor(&plan_made, system.values, accuracy.pivtol));
+    try testing.expect(numeric.factor(&plan_made, system.values, accuracy.pivtol, null));
     @memcpy(x, system.rhs);
-    numeric.solve(&plan_made, x);
+    numeric.solve(&plan_made, x, null);
     return plan_made.counts.operations;
 }
 
@@ -336,14 +336,8 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
     var symbolic: sparse_lu.Symbolic = try .init(gpa, system.pattern, .minimum_degree);
     defer symbolic.deinit(gpa);
     var laid: sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = try .init(gpa, system.pattern);
-    defer laid.deinit(gpa);
-    var order: sparse_lu.row_lanes.Order = try .init(gpa, system.pattern);
-    defer order.deinit();
-    // One lane alone takes the layout for its workers, a batch the whole plan.
-    var shared: [2]sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width) = undefined;
-    for (&shared, [_]u32{ 2, 3 }) |*one, units| one.* = try .of(gpa, &order, units);
-    defer for (&shared) |*one| one.deinit(gpa);
-    const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = .{ .whole = &laid, .shared = &shared } } } };
+    defer laid.deinit();
+    const member: direct.Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic, .lanes = &laid } } };
     const accuracy: core.Accuracy = .{};
 
     var trial: sparse_lu.row_lanes.Numeric(sparse_lu.row_lanes.host_width) = try .init(gpa, &laid);
@@ -354,7 +348,7 @@ test "a lane of a batch on the matrix of RC wires has the bits of its run alone,
             if (system.pattern.row_of[slot].index() == column) break slot;
         } else continue;
         holed[slot] = 0;
-        if (!trial.factor(&laid, holed, accuracy.pivtol)) break slot;
+        if (!trial.factor(&laid, holed, accuracy.pivtol, null)) break slot;
         holed[slot] = system.values[slot];
     } else return error.NothingRefused;
 

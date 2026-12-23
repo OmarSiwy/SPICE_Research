@@ -17,9 +17,8 @@
 //! - `pub fn Elimination(comptime Wide: type) type`: the pass that factors.
 //!     - `pub fn join(pass: *Self, other: Self) void`
 //!     - `pub inline fn eliminate(pass: *Self, at: anytype, shape: Shape, tape: [*]const u32, values: [*]const f64, plane: [*]const f64, stored: [*]f64, buffer: [*]f64) [*]const u32`
-//! - `pub const Right = struct`: where a solve's right-hand side lies.
 //! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void`
-//! - `pub fn Reader(comptime placed: bool, comptime negated: bool) type`: a right-hand side as a sweep reads it.
+//! - `pub const Residual = struct`: a right-hand side that is less the residual of a longer vector.
 //! - `pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
 
 const std = @import("std");
@@ -39,10 +38,6 @@ pub const Shape = struct {
     lower: u32,
     upper: u32,
 };
-
-/// The right-hand side of one circuit's solve: row `r`'s is `values[r]`, or
-/// `values[places[r]]` where the system is part of a longer vector, or less that.
-pub const Right = struct { values: []const f64, places: ?[]const u32 = null, negated: bool = false };
 
 /// The least share of a diagonal entry its pivot may be, or of a pivot its
 /// diagonal entry: under it the subtraction left fewer than four of a
@@ -69,12 +64,6 @@ pub fn AlikeRows(comptime F: type) type {
 
         inline fn input(_: At, values: [*]const f64, reads: [*]const u32) F.V {
             return gather(F, values, reads);
-        }
-
-        inline fn inputAt(_: At, values: [*]const f64, places: [*]const u32, reads: [*]const u32) F.V {
-            var found: [F.width]u32 = undefined;
-            inline for (&found, 0..) |*index, lane| index.* = places[reads[lane]];
-            return gather(F, values, &found);
         }
 
         inline fn read(_: At, plane: [*]const f64, reads: [*]const u32) F.V {
@@ -107,27 +96,15 @@ pub fn Points(comptime F: type, comptime rows: comptime_int) type {
             return F.load(values, laneIndex(reads[at.row], at.lane, at.lane_count));
         }
 
-        /// A batch's right-hand sides lie by row.
-        inline fn inputAt(_: At, _: [*]const f64, _: [*]const u32, _: [*]const u32) F.V {
-            unreachable;
-        }
-
         inline fn read(at: At, plane: [*]const f64, reads: [*]const u32) F.V {
             return F.load(plane, laneIndex(reads[at.row], at.lane % block_lanes, block_lanes));
         }
     };
 }
 
-/// A right-hand side as a sweep reads it, its form known to the compiler.
-pub fn Reader(comptime placed: bool, comptime negated: bool) type {
-    return struct {
-        values: [*]const f64,
-        places: if (placed) [*]const u32 else void,
-
-        const in_places = placed;
-        const is_negated = negated;
-    };
-}
+/// The right-hand side of Newton's step where the matrix is part of a larger
+/// system: row `r`'s is less `values[places[r]]`.
+pub const Residual = struct { values: [*]const f64, places: [*]const u32 };
 
 /// The factor's pass over the rows and what it gathers on the way, a value
 /// for every lane of `Wide`.
@@ -220,12 +197,15 @@ pub fn Elimination(comptime Wide: type) type {
 }
 
 /// One row a lane of the forward sweep: its right-hand side less what its L
-/// entries read, times the pivot's inverse. `right` is a `Reader`.
+/// entries read, times the pivot's inverse. `right` holds it by row, or is a `Residual`.
 pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, right: anytype, unknowns: [*]const f64, own: [*]f64) void {
     const At = @TypeOf(at);
     const F = At.Family;
-    const input = if (@TypeOf(right).in_places) at.inputAt(right.values, right.places, reads) else at.input(right.values, reads);
-    var sum = if (@TypeOf(right).is_negated) -input else input;
+    var sum = if (@TypeOf(right) == Residual) placed: {
+        var indices: [F.width]u32 = undefined;
+        inline for (&indices, 0..) |*index, lane| index.* = right.places[reads[lane]];
+        break :placed -gather(F, right.values, &indices);
+    } else at.input(right, reads);
     for (0..shape.lower) |term| sum -= F.load(stored, term * At.stride) * at.read(unknowns, reads + (1 + term) * At.indices);
     F.store(own, 0, sum * F.load(stored, shape.lower * At.stride));
 }

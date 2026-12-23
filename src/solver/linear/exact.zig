@@ -6,15 +6,13 @@
 //! Cites: docs/DECISIONS.md SO5 (the lane plan) and HF1.
 //!
 //! Contents:
-//! - `pub const Right`: where a larger system's right-hand side lies.
 //! - `pub const Exact = struct`: the symbolic step and the form its solves take.
 //! - `pub const Numeric = struct`: the factors of one lane batch.
 //!     - `pub fn init(gpa: Allocator, part: Exact, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn refactor(numeric: *Numeric, part: Exact, plane: []const f64, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn solve(numeric: *Numeric, part: Exact, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn solvesAt(numeric: *const Numeric) bool`
-//!     - `pub fn solveAt(numeric: *Numeric, part: Exact, right: Right, x: []f64, pool: *exec.Pool) void`
+//!     - `pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -24,9 +22,6 @@ const exec = @import("exec");
 const sparse_lu = @import("sparse_lu/root.zig");
 const thin = @import("thin.zig");
 const solve_forms = sparse_lu.solve_forms;
-
-/// Where a larger system's right-hand side lies.
-pub const Right = thin.Right;
 
 /// The sparse factor's symbolic step and the form its solves take. A
 /// rounding-class form needs its schedule, built once for this symbolic
@@ -39,7 +34,7 @@ pub const Exact = struct {
     /// The thin factor's rows laid out in lanes: how a batch is then
     /// factored and solved, `symbolic` the fallback of a lane whose pivot
     /// fails there. Only under replay.
-    lanes: ?thin.Layouts = null,
+    lanes: ?*const thin.Plan = null,
 };
 
 /// The factors of one lane batch and, under a rounding-class form, the
@@ -60,7 +55,7 @@ pub const Numeric = struct {
         var numeric: sparse_lu.Numeric = try .init(gpa, lane_count);
         errdefer numeric.deinit(gpa);
         if (part.form == .replay) {
-            return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |layouts| try .init(gpa, layouts, lane_count) else null };
+            return .{ .factor = numeric, .form = .replay, .lanes = if (part.lanes) |plan| try .init(gpa, plan, lane_count) else null };
         }
         assert(part.lanes == null);
         // The form runs on the order's own structure alone: a lane that has it must find it there.
@@ -112,14 +107,12 @@ pub const Numeric = struct {
         if (numeric.lanes) |*own| own.solve(part.lanes.?, rhs, pool, width) else sparse_lu.solveApplied(&numeric.factor, numeric.form, rhs, pool, width);
     }
 
-    /// Whether the last factor's system may be solved where it lies in a longer vector (`thin.Numeric.solvesAt`).
-    pub fn solvesAt(numeric: *const Numeric) bool {
-        return if (numeric.lanes) |*own| own.solvesAt() else false;
-    }
-
-    /// Solves the system as part of a larger one: its right-hand side as
-    /// `right` says, unknown `k` into `x[right.places[k]]`. Allocates nothing. Asserts `solvesAt`.
-    pub fn solveAt(numeric: *Numeric, part: Exact, right: Right, x: []f64, pool: *exec.Pool) void {
-        numeric.lanes.?.solveAt(part.lanes.?, right, x, pool);
+    /// Solves the step of a larger system where it lies (`thin.Numeric.solveStep`), or says that the last factor
+    /// cannot and does nothing. Allocates nothing.
+    pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool {
+        const own = if (numeric.lanes) |*made| made else return false;
+        if (!own.solvesStep()) return false;
+        own.solveStep(part.lanes.?, residual, places, x, pool);
+        return true;
     }
 };

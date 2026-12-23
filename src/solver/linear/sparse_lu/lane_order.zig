@@ -20,13 +20,13 @@
 //!     - `pub fn same(shapes: *const Shapes, a: u32, b: u32) bool`
 //! - `pub const Levels = struct`: which rows may run at once.
 //!     - `pub fn init(arena: Allocator, structure: *const Symbolic) Allocator.Error!Levels`
-//!     - `pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error!Cut.Work`
-//!     - `pub fn bySet(levels: *const Levels, arena: Allocator, cut: *const Cut) Allocator.Error![]u32`
 //! - `pub const ByShape = struct`: the order within a level.
 //!     - `pub fn before(by: ByShape, a: u32, b: u32) bool`
-//! - `pub const Order = struct`: the three of one pattern.
+//! - `pub const Order = struct`: the three of one pattern, and what its rows cost.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Order`
 //!     - `pub fn deinit(order: *Order) void`
+//!     - `pub fn setsOf(order: *const Order, arena: Allocator, units: u32) Allocator.Error![]u32`
+//!     - `pub fn bySet(order: *const Order, arena: Allocator, set_of: []const u32, sets: usize) Allocator.Error![]u32`
 //! - `pub fn groupEnd(shapes: *const Shapes, level: []const u32, at: usize, rows_max: usize) usize`
 
 const std = @import("std");
@@ -34,7 +34,6 @@ const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const Pattern = core.pattern.Pattern;
-const Cut = @import("lane_cut.zig").Cut;
 const symbolic_step = @import("symbolic.zig");
 const Symbolic = symbolic_step.Symbolic;
 
@@ -213,44 +212,6 @@ pub const Levels = struct {
         }
         return .{ .starts = starts, .steps = steps, .level = level };
     }
-
-    /// Per step what it costs where up to `counted_rows` alike rows of its
-    /// level share an operation, and what it costs alone. Sorts the steps of a level by shape.
-    pub fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error!Cut.Work {
-        const work = try arena.alloc(f64, levels.steps.len);
-        const alone = try arena.alloc(f64, levels.steps.len);
-        const same = try arena.alloc(u32, levels.steps.len);
-        @memset(same, 0);
-        for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
-            const level = levels.steps[from..to];
-            std.mem.sortUnstable(u32, level, ByShape{ .hashes = shapes.hashes, .first_source = same }, ByShape.before);
-            var at: usize = 0;
-            while (at < level.len) {
-                const end = groupEnd(shapes, level, at, counted_rows);
-                const operations: f64 = @floatFromInt(shapes.operationsOf(level[at]));
-                for (level[at..end]) |step| {
-                    work[step] = operations / @as(f64, @floatFromInt(end - at));
-                    alone[step] = operations;
-                }
-                at = end;
-            }
-        }
-        return .{ .among = work, .alone = alone };
-    }
-
-    /// The steps set by set as `cut` has them, by level within one.
-    pub fn bySet(levels: *const Levels, arena: Allocator, cut: *const Cut) Allocator.Error![]u32 {
-        const filled = try arena.alloc(u32, cut.shares.sets.len + 1);
-        @memset(filled, 0);
-        for (cut.set_of) |set| filled[set + 1] += 1;
-        for (1..filled.len) |at| filled[at] += filled[at - 1];
-        const steps = try arena.alloc(u32, levels.steps.len);
-        for (levels.steps) |step| {
-            steps[filled[cut.set_of[step]]] = step;
-            filled[cut.set_of[step]] += 1;
-        }
-        return steps;
-    }
 };
 
 /// Rows of one level by shape, then by where the first row they read lies,
@@ -274,22 +235,108 @@ pub const Order = struct {
     rows: Rows,
     shapes: Shapes,
     levels: Levels,
+    /// Per step its operations, shared with up to `counted_rows` alike rows of its level.
+    work: []const f64,
+    /// All of them, counted by groups: the same for every width and every number of workers, so what is
+    /// admitted on it is too.
+    operations: u64,
 
     /// Orders `pattern`. Caller owns the result and must `deinit` it.
     /// Errors: `OutOfMemory`, `StructurallySingular`.
     pub fn init(gpa: Allocator, pattern: Pattern) Error!Order {
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        errdefer arena.deinit();
-        const rows: Rows = try .init(arena.allocator(), pattern);
-        const shapes: Shapes = try .init(arena.allocator(), &rows);
-        const levels: Levels = try .init(arena.allocator(), &rows.structure);
-        return .{ .arena = arena, .rows = rows, .shapes = shapes, .levels = levels };
+        var held: std.heap.ArenaAllocator = .init(gpa);
+        errdefer held.deinit();
+        const arena = held.allocator();
+        const rows: Rows = try .init(arena, pattern);
+        const shapes: Shapes = try .init(arena, &rows);
+        const levels: Levels = try .init(arena, &rows.structure);
+        const work = try arena.alloc(f64, rows.structure.n);
+        const same = try arena.alloc(u32, rows.structure.n);
+        @memset(same, 0);
+        var operations: u64 = 0;
+        for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
+            const level = levels.steps[from..to];
+            std.mem.sortUnstable(u32, level, ByShape{ .hashes = shapes.hashes, .first_source = same }, ByShape.before);
+            var at: usize = 0;
+            while (at < level.len) {
+                const end = groupEnd(&shapes, level, at, counted_rows);
+                const own = shapes.operationsOf(level[at]);
+                operations += own;
+                for (level[at..end]) |step| work[step] = @as(f64, @floatFromInt(own)) / @as(f64, @floatFromInt(end - at));
+                at = end;
+            }
+        }
+        // Last: the arena is copied into the result.
+        return .{ .arena = held, .rows = rows, .shapes = shapes, .levels = levels, .work = work, .operations = operations };
     }
 
     /// Frees it; the plans made of it stand.
     pub fn deinit(order: *Order) void {
         order.arena.deinit();
         order.* = undefined;
+    }
+
+    /// Per step its set, of a tree over `units` stretches of the matrix of
+    /// even work: the lowest over every stretch that the rows it reads, and
+    /// those they read, lie in. So a set reads itself and what is under it, a
+    /// worker eliminates the rows it assembled, and rows numbered along a wire leave
+    /// few to the sets above. Set `u` is stretch `u`, the ones above follow by height, the top is the last.
+    /// Lives in `arena`. Asserts a power of two.
+    pub fn setsOf(order: *const Order, arena: Allocator, units: u32) Allocator.Error![]u32 {
+        assert(std.math.isPowerOfTwo(units));
+        const rows = &order.rows;
+        const n = rows.structure.n;
+        const by_row = try arena.alloc(f64, n);
+        var all: f64 = 0;
+        for (rows.row_of_step, order.work) |row, own| {
+            by_row[row] = own;
+            all += own;
+        }
+        const stretch = try arena.alloc(u32, n);
+        const share = all / @as(f64, @floatFromInt(units));
+        var before: f64 = 0;
+        for (stretch, by_row) |*to, own| {
+            to.* = @min(units - 1, @as(u32, @intFromFloat((before + own / 2) / share)));
+            before += own;
+        }
+        // The first and the last stretch under each step; a step is reached once all it reads are.
+        const first = try arena.alloc(u32, n);
+        const last = try arena.alloc(u32, n);
+        for (first, last, rows.row_of_step) |*low, *high, row| {
+            low.* = stretch[row];
+            high.* = stretch[row];
+        }
+        for (0..n) |step_index| {
+            const step: u32 = @intCast(step_index);
+            for (rows.lowerOf(step)) |earlier| {
+                first[step] = @min(first[step], first[earlier]);
+                last[step] = @max(last[step], last[earlier]);
+            }
+            for (rows.upperOf(step)) |later| {
+                first[later] = @min(first[later], first[step]);
+                last[later] = @max(last[later], last[step]);
+            }
+        }
+        for (first, last) |*set, high| {
+            // Half as many sets a height, the stretches at height 0.
+            const height: u5 = @intCast(32 - @clz(set.* ^ high));
+            set.* = 2 * units - (2 * units >> height) + (set.* >> height);
+        }
+        return first;
+    }
+
+    /// The steps set by set, by level within one. Lives in `arena`.
+    pub fn bySet(order: *const Order, arena: Allocator, set_of: []const u32, sets: usize) Allocator.Error![]u32 {
+        const filled = try arena.alloc(u32, sets + 1);
+        @memset(filled, 0);
+        for (set_of) |set| filled[set + 1] += 1;
+        for (1..filled.len) |at| filled[at] += filled[at - 1];
+        const steps = try arena.alloc(u32, set_of.len);
+        for (order.levels.steps) |step| {
+            steps[filled[set_of[step]]] = step;
+            filled[set_of[step]] += 1;
+        }
+        return steps;
     }
 };
 

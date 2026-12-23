@@ -139,14 +139,13 @@ pub fn Numeric(comptime plan_width: comptime_int) type {
                     var stored = plane + within;
                     var mine = unknowns + within;
                     var reads: [*]const u32 = job.plan.forward_tape.ptr;
-                    const right: kernel.Reader(false, false) = .{ .values = job.rhs.ptr, .places = {} };
                     for (job.plan.groups) |rows| {
                         if (rows.lanes == 1) {
                             const at: kernel.Points(F, 1) = .{ .row = 0, .lane = first, .lane_count = own.lane_count };
-                            kernel.forward(at, rows.shape, reads, stored, right, unknowns, mine);
+                            kernel.forward(at, rows.shape, reads, stored, job.rhs.ptr, unknowns, mine);
                         } else for (0..rows.rows) |row| {
                             const at: kernel.Points(F, plan_width) = .{ .row = row, .lane = first, .lane_count = own.lane_count };
-                            kernel.forward(at, rows.shape, reads, stored + row * block_lanes, right, unknowns, mine + row * block_lanes);
+                            kernel.forward(at, rows.shape, reads, stored + row * block_lanes, job.rhs.ptr, unknowns, mine + row * block_lanes);
                         }
                         reads += (1 + rows.shape.lower) * rows.lanes;
                         stored += rows.valueCount(plan_width) * block_lanes;

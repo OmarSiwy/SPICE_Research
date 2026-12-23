@@ -181,18 +181,13 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     }
 }
 
-/// Newton's step: solves `A x = -residual` for every lane into `x`. The
-/// same bits as `solve` of the negated residual; one lane's thin factor
-/// reads the residual itself where no source moves, each worker its own rows. Otherwise as `solve`.
+/// Newton's step: solves `A x = -residual` for every lane into `x`, as `solve` does of the negated
+/// residual and with its bits. One lane's thin factor reads the residual where it lies while no source
+/// moves, each worker its own rows: nothing is copied (SO9).
 pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(residual.len == x.len);
-    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt() and !split.anyMoves(residual)) {
-        for (split.sources) |source| {
-            x[source.node] = -residual[source.node];
-            x[source.branch] = -residual[source.branch];
-        }
-        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = residual, .places = split.unknowns, .negated = true }, x, pool);
-        return split.leaveInPlace(numeric.entries, x, numeric.inner, pool);
+    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
+        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) return split.leaveStep(numeric.entries, residual, x);
     };
     for (x, residual) |*entry, right| entry.* = -right;
     return solve(symbolic, numeric, x, gpa, pool, width);
@@ -204,12 +199,6 @@ pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f
 /// Asserts that `numeric` belongs to the member `symbolic` names.
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(std.meta.activeTag(symbolic.member) == std.meta.activeTag(numeric.member));
-    // One lane's thin factor reads and writes the whole vector itself: nothing is copied (SO9).
-    if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.member.sparse_lu.solvesAt()) {
-        split.enterInPlace(numeric.entries, rhs);
-        numeric.member.sparse_lu.solveAt(symbolic.member.sparse_lu, .{ .values = rhs, .places = split.unknowns }, rhs, pool);
-        return split.leaveInPlace(numeric.entries, rhs, numeric.inner, pool);
-    };
     const right = if (symbolic.split != null) numeric.inner else rhs;
     if (symbolic.split) |split| split.enter(numeric.entries, rhs, right, pool, width);
     switch (numeric.member) {

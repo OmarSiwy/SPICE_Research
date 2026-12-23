@@ -15,10 +15,8 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub const Laid = struct`: that plan, and those that workers share.
-//!     - `pub fn deinit(laid: *Laid, gpa: Allocator) void`
-//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid`
-//! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
+//! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
@@ -28,7 +26,8 @@
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
-//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
@@ -51,25 +50,6 @@ const Circuit = core.circuit.Circuit;
 
 /// The thin factor's rows laid out in lanes for this host.
 pub const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
-
-/// The thin factor's plan, and the same rows laid out for two workers and
-/// more, up to the session's, where one lane's transient may have them.
-pub const Laid = struct {
-    whole: LanePlan,
-    /// By ascending count of workers, each with a shorter longest way than the one before.
-    shared: []const LanePlan = &.{},
-
-    /// Frees all with the `gpa` that built them.
-    pub fn deinit(laid: *Laid, gpa: Allocator) void {
-        for (laid.shared) |plan_of| {
-            var shared = plan_of;
-            shared.deinit(gpa);
-        }
-        gpa.free(laid.shared);
-        laid.whole.deinit(gpa);
-        laid.* = undefined;
-    }
-};
 
 /// What N2's trial solve measured on one topology.
 pub const Trial = struct {
@@ -99,6 +79,13 @@ const lane_pairs_max = 8;
 /// incumbent takes 1.5 ns a unit at 54 unknowns and at 1,094 (BENCH 27.2),
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
+
+/// The most workers a thin factor is shared by: cores with one L3.
+const crew_max = 4;
+
+/// What sharing costs an iteration beside the longest way, in
+/// `Counts.operations`: two runs of the pool and the waits at the sets above.
+const crew_operations = 4_000;
 
 /// The weight of `C` in a trapezoidal step of 1 ps.
 const trial_weight = 2e12;
@@ -217,9 +204,10 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
 /// contract without rounding class, on a factor too thick for the order
 /// (`incumbent`, minimum degree's counts), where no query refactors often, or
 /// where too few rows are alike. A pin of the order builds it on any pattern.
-/// Beside it the layouts for up to `workers` workers, where they may share it. Allocates
-/// from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
-pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid {
+/// One transient alone has its rows shared out to as many of `workers` as repay their meetings by the counts;
+/// the workers at hand may decide that, for the bits are the same for any number (docs/DECISIONS.md SO9).
+/// Allocates the plan from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned) {
         if (overrides.ordering != null or !contract.allows(.rounding)) return null;
@@ -230,15 +218,20 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
     }
     var order: sparse_lu.row_lanes.Order = try .init(gpa, pattern);
     defer order.deinit();
-    var made: Laid = .{ .whole = try .of(gpa, &order, 1) };
-    errdefer made.deinit(gpa);
-    if (!pinned and !lanesPay(pattern.unknownCount(), incumbent, made.whole.counts)) {
-        made.deinit(gpa);
-        return null;
+    const operations = order.operations;
+    if (!pinned and !lanesPay(pattern.unknownCount(), incumbent, operations)) return null;
+    var transients: usize = 0;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
+    };
+    var units = if (transients == 1) std.math.floorPowerOfTwo(u32, @min(workers, crew_max)) else 1;
+    while (units > 1) : (units /= 2) {
+        if (operations / units + crew_operations >= operations) continue;
+        var shared: LanePlan = try .of(gpa, &order, units);
+        if (shared.counts.longest + crew_operations < operations) return shared;
+        shared.deinit();
     }
-    const most = sparse_lu.lane_cut.unitsOf(workers, pattern.unknownCount());
-    if (most > 1 and mayShare(made.whole.counts.operations, most, overrides, queries)) made.shared = try sharedOf(gpa, &order, made.whole.counts.operations, most, overrides.thin_factor == .shared);
-    return made;
+    return try .of(gpa, &order, 1);
 }
 
 /// Whether laying the rows out in lanes could repay itself, before it is
@@ -251,9 +244,9 @@ pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool {
 
 /// Whether the plan made is the cheaper: its vector operations against the
 /// incumbent's scalar ones, a pair, an entry and a column each at its cost.
-pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool {
+pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool {
     const columns = lane_column_operations * @as(u64, unknowns);
-    return lanes.operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
+    return operations < incumbent.pairs + 2 * incumbent.nonzeros + columns;
 }
 
 /// Whether N2 could pay on this topology at the fewest Krylov steps: a
@@ -317,22 +310,21 @@ pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: pla
     return false;
 }
 
-/// Whether the exact factors counted leave a held one a chance at no entries of its own.
-pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
-    return plan.holding.mayPay(&.{
-        .family = .transient,
-        .unknowns = pattern.unknownCount(),
-        .devices = 0,
-        .jacobian_nonzeros = pattern.slotCount(),
-        .newton_iterations = 1,
-        .factor_pairs = incumbent.pairs,
-        .factor_nonzeros = incumbent.nonzeros,
-        .critical_path_depth = incumbent.depth,
-        .widest_front = incumbent.widest_front,
-        .dissected = if (dissected) |other| .{ .nonzeros = other.nonzeros, .pairs = other.pairs, .depth = other.depth, .widest_front = other.widest_front, .wide_front_share = 0 } else null,
-        .rows_in_lanes = lanes != null,
-        .lane_operations = if (lanes) |laid| laid.operations else 0,
-    });
+/// Whether the exact factor counted leaves a held one a chance at no entries
+/// of its own. No other order's counts enter: one that would close the case is not made yet.
+pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
+    return plan.holding.mayPay(&holdingFeatures(pattern, incumbent, lanes, null));
+}
+
+/// Whether every query of the session is a transient that will run behind
+/// the held factor of `entries` entries, whatever nested dissection would
+/// save the exact one. That one is then a fallback and keeps minimum
+/// degree's order, and no other is made. Asserts what `mayHold` says of the session.
+pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool {
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
+    };
+    return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(pattern, incumbent, lanes, entries));
 }
 
 /// The entries of a held factor of this circuit: the devices linearised at
@@ -363,38 +355,22 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
 
 // ---- private ----
 
-/// Whether the workers may come to share a thin factor of `operations`: one
-/// transient alone, solved a step at a time, and work enough for `units` of
-/// them were it even. The count of transients may decide here, for the
-/// bits are the same shared or not (docs/DECISIONS.md SO9).
-fn mayShare(operations: u64, units: u32, overrides: plan.Overrides, queries: []const core.Query) bool {
-    var transients: usize = 0;
-    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
+/// What the choice of a held factor reads of a transient's features, `entries` its own where they are known.
+fn holdingFeatures(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: ?u64) plan.Features {
+    return .{
+        .family = .transient,
+        .unknowns = pattern.unknownCount(),
+        .devices = 0,
+        .jacobian_nonzeros = pattern.slotCount(),
+        .newton_iterations = 1,
+        .factor_pairs = incumbent.pairs,
+        .factor_nonzeros = incumbent.nonzeros,
+        .critical_path_depth = incumbent.depth,
+        .widest_front = incumbent.widest_front,
+        .rows_in_lanes = lanes != null,
+        .lane_operations = if (lanes) |laid| laid.operations else 0,
+        .held_entries = entries,
     };
-    if (transients != 1 or (overrides.window orelse 1) != 1) return false;
-    if (overrides.thin_factor) |pin| return pin == .shared;
-    return plan.sharingPays(operations, operations / units);
-}
-
-/// The rows of `order` laid out for 2, 4, 8 ... and `most` workers: those
-/// that repay their meetings against all `operations` on one worker, and are shorter than
-/// the ones for fewer; under a pin the shorter ones whatever they repay. Caller owns the list and each of it.
-fn sharedOf(gpa: Allocator, order: *const sparse_lu.row_lanes.Order, operations: u64, most: u32, pinned: bool) Allocator.Error![]const LanePlan {
-    assert(most >= 2);
-    var list: std.ArrayList(LanePlan) = .empty;
-    errdefer {
-        for (list.items) |*made| made.deinit(gpa);
-        list.deinit(gpa);
-    }
-    var units: u32 = 2;
-    while (true) : (units = @min(most, 2 * units)) {
-        try list.ensureUnusedCapacity(gpa, 1);
-        var made: LanePlan = try .of(gpa, order, units);
-        const shorter = if (list.getLastOrNull()) |before| made.counts.longest < before.counts.longest else true;
-        if (shorter and (pinned or plan.sharingPays(operations, made.counts.longest))) list.appendAssumeCapacity(made) else made.deinit(gpa);
-        if (units == most) return list.toOwnedSlice(gpa);
-    }
 }
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
@@ -445,8 +421,8 @@ test "the lane order is chosen alike at every vector width" {
         var chosen: ?bool = null;
         inline for (.{ 1, 2, 4, 8 }) |width| {
             var laid: sparse_lu.row_lanes.Plan(width) = try .init(gpa, pattern);
-            defer laid.deinit(gpa);
-            const pays = lanesPay(n, incumbent.counts, laid.counts);
+            defer laid.deinit();
+            const pays = lanesPay(n, incumbent.counts, laid.counts.operations);
             try testing.expectEqual(chosen orelse pays, pays);
             chosen = pays;
         }

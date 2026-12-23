@@ -93,7 +93,6 @@ pub fn order(gpa: Allocator, column_starts: []const u32, rows: []const u32, elim
 
 // ---- private ----
 
-
 /// One run of the ordering in a slab `room` times the first size, and the
 /// pairs of its factor. Returns null, with `elimination` partly written, when the quotient graph
 /// outgrew it.
@@ -224,6 +223,7 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
         by_degree.insert(degree[variable], @intCast(variable));
     }
 
+    const bucket_mask = std.math.floorPowerOfTwo(u32, n) - 1;
     var smallest_degree: u32 = 0;
     var step: u32 = 0;
     var pairs: u64 = 0;
@@ -243,18 +243,16 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
         mark[pivot] = epoch;
         var member_count: u32 = 0;
         for (adjacency[adjacency_start[pivot]..][0..adjacency_len[pivot]]) |variable| {
-            if (weight[variable] == 0 or mark[variable] == epoch) continue;
-            mark[variable] = epoch;
             members[member_count] = variable;
-            member_count += 1;
+            member_count += isNew(weight, mark, epoch, variable);
+            mark[variable] = epoch;
         }
         for (elements[element_start[pivot]..][0..element_len[pivot]]) |element| {
             if (live[element] == 0) continue;
             for (adjacency[adjacency_start[element]..][0..adjacency_len[element]]) |variable| {
-                if (weight[variable] == 0 or mark[variable] == epoch) continue;
-                mark[variable] = epoch;
                 members[member_count] = variable;
-                member_count += 1;
+                member_count += isNew(weight, mark, epoch, variable);
+                mark[variable] = epoch;
             }
             live[element] = 0;
         }
@@ -273,11 +271,13 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
         @memcpy(adjacency[adjacency_top..][0..member_count], members[0..member_count]);
         adjacency_top += member_count;
         var pivot_size: u32 = 0;
-        for (members[0..member_count]) |variable| pivot_size += weight[variable];
+        for (members[0..member_count]) |variable| {
+            pivot_size += weight[variable];
+            by_degree.remove(degree[variable], variable);
+        }
         element_size[pivot] = pivot_size;
         // The front's columns, each with the members and the pivot's later columns below it.
         for (0..pivot_weight) |later| pairs += (@as(u64, pivot_size) + later) * (pivot_size + later);
-        for (members[0..member_count]) |variable| by_degree.remove(degree[variable], variable);
 
         // Each element touching a member: its weight outside the new element,
         // in one scan of the members' element lists.
@@ -285,14 +285,12 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
         var touched_count: u32 = 0;
         for (members[0..member_count]) |variable| {
             for (elements[element_start[variable]..][0..element_len[variable]]) |element| {
-                if (live[element] == 0) continue;
-                if (outside_mark[element] != outside_epoch) {
-                    outside_mark[element] = outside_epoch;
-                    outside[element] = element_size[element];
-                    touched[touched_count] = element;
-                    touched_count += 1;
-                }
-                outside[element] -= @min(outside[element], weight[variable]);
+                // What this writes of an element no longer live nobody reads.
+                touched[touched_count] = element;
+                touched_count += isNew(live, outside_mark, outside_epoch, element);
+                const left = if (outside_mark[element] == outside_epoch) outside[element] else element_size[element];
+                outside[element] = left -| weight[variable];
+                outside_mark[element] = outside_epoch;
             }
         }
         // Aggressive absorption: an element inside the new one is redundant.
@@ -300,15 +298,17 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
             if (outside[element] == 0) live[element] = 0;
         }
 
-        // Per member: prune its lists, add the new element, and bound its degree.
+        // Per member: prune its lists, add the new element, bound its degree, and sum what is left as its key.
         for (members[0..member_count]) |variable| {
             var element_sum: u32 = 0;
             var kept: u32 = 0;
+            var key: u32 = pivot;
             for (elements[element_start[variable]..][0..element_len[variable]]) |element| {
-                if (live[element] == 0 or element == pivot) continue;
                 elements[element_start[variable] + kept] = element;
-                kept += 1;
-                element_sum += outside[element];
+                const stays = live[element];
+                kept += stays;
+                element_sum += stays * outside[element];
+                key +%= stays *% element;
             }
             if (kept < element_room[variable]) {
                 elements[element_start[variable] + kept] = pivot;
@@ -333,25 +333,22 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
             var variables_kept: u32 = 0;
             const start = adjacency_start[variable];
             for (adjacency[start..][0..adjacency_len[variable]]) |neighbour| {
-                if (weight[neighbour] == 0 or mark[neighbour] == epoch) continue;
                 adjacency[start + variables_kept] = neighbour;
-                variables_kept += 1;
-                variable_sum += weight[neighbour];
+                const stays = isNew(weight, mark, epoch, neighbour);
+                variables_kept += stays;
+                variable_sum += stays * weight[neighbour];
+                key +%= stays *% neighbour;
             }
             adjacency_len[variable] = variables_kept;
+            hash_key[variable] = key;
             const ceiling: u32 = sparse_count - step - pivot_weight;
             degree[variable] = @min(variable_sum + (pivot_size - weight[variable]) + element_sum, ceiling);
         }
 
-        // Supervariables: hash each member's lists, then compare within a bucket.
+        // Supervariables: members of one key lie in one bucket, and those alone are compared.
         var used_count: u32 = 0;
         for (members[0..member_count]) |variable| {
-            if (weight[variable] == 0) continue;
-            var key: u32 = 0;
-            for (adjacency[adjacency_start[variable]..][0..adjacency_len[variable]]) |neighbour| key +%= neighbour;
-            for (elements[element_start[variable]..][0..element_len[variable]]) |element| key +%= element;
-            hash_key[variable] = key;
-            const bucket = key % n;
+            const bucket = hash_key[variable] & bucket_mask;
             if (bucket_head[bucket] == none) {
                 buckets_used[used_count] = bucket;
                 used_count += 1;
@@ -399,6 +396,11 @@ fn orderInSlab(gpa: Allocator, column_starts: []const u32, rows: []const u32, el
     assert(step == sparse_count);
     @memcpy(elimination[step..][0..dense_count], members[sparse_count..][0..dense_count]);
     return pairs;
+}
+
+/// 1 where `variable` is live and not marked yet.
+inline fn isNew(live: []const u32, mark: []const u32, epoch: u32, variable: u32) u32 {
+    return @intFromBool(live[variable] != 0) & @intFromBool(mark[variable] != epoch);
 }
 
 /// Slides every live span of `words` below `top` to the front, keeping
