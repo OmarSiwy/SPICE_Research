@@ -4099,6 +4099,12 @@ through vectors of its unknowns.
 Where the matrix is reduced (AS1) nothing pulls the whole one, so
 `systemOf` builds no table of it; the waves' probe, the one reader of
 the whole matrix there, sums its slots from the pull maps (`restingJacobian`).
+A held column is pulled only while its source moves, and a sum of 256
+terms or more finds no seven like it: both are read from the pull maps where
+they lie, neither copied nor sorted. The rest repays its sorting after 6 to 15
+iterations. So a session whose rows expect fewer than 40 (an operating point,
+a DC sweep) gets tables that only list the slots, which costs next to nothing
+and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
 
 ## The held factor (candidate A's linear part)
 

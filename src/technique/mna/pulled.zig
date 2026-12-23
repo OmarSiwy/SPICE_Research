@@ -8,10 +8,10 @@
 //! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
 //! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
-//! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32) Allocator.Error!Table`
-//! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32) Allocator.Error!Table`
-//! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32) Allocator.Error!Table`
-//! - `pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset) Allocator.Error!Product`
+//! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Laying) Allocator.Error!Product`
 //! - `pub fn segmentOf(map: PullMap, slot: usize) []const Term`
 
 const std = @import("std");
@@ -24,6 +24,7 @@ const Subset = core.pattern.Subset;
 const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
 const Table = grouping.Table;
+const Laying = grouping.Laying;
 const none = @import("contributions.zig").none;
 
 /// The iteration plane's terms in the Newton matrix, over the slots they
@@ -82,35 +83,35 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
 
 /// The table of a plane whose entry `e` stands for slot `from[e]` of a
 /// pattern of `slot_count` slots that `pull` adds to, with the cuts `cuts`.
-pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32) Allocator.Error!Table {
+pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table {
     const segment_of = try gpa.alloc(u32, slot_count);
     defer gpa.free(segment_of);
     @memset(segment_of, grouping.Lists.none);
     for (pull.slots, 0..) |slot, segment| segment_of[slot] = @intCast(segment);
-    return grouping.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance, .zero = zero }, cuts);
+    return grouping.build(memory, gpa, .{ .from = from, .segment_of = segment_of, .first = pull.conductance, .second = pull.capacitance, .zero = zero }, laying, cuts);
 }
 
 /// `matrixTable` of the whole pattern, each entry its own slot.
-pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32) Allocator.Error!Table {
+pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table {
     const own = try counted(gpa, slot_count);
     defer gpa.free(own);
-    return matrixTable(memory, gpa, pull, slot_count, own, &.{slot_count}, zero);
+    return matrixTable(memory, gpa, pull, slot_count, own, &.{slot_count}, zero, laying);
 }
 
 /// The residual's table: each row its product with the step-size plane on
 /// the slots of `stepped`, then its terms of `currents` and of `charges`.
-pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32) Allocator.Error!Table {
+pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table {
     assert(currents.slotCount() == stepped.pattern.unknownCount());
     var products: grouping.Products = try .init(gpa, stepped);
     defer products.deinit(gpa);
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
-    return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products, .zero = zero }, &.{currents.slotCount()});
+    return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products, .zero = zero }, laying, &.{currents.slotCount()});
 }
 
 /// The rows of the product of a plane that is zero but on the slots of
 /// `stepped` with a vector, and their order, for `kernel.pull` at rest.
-pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset) Allocator.Error!Product {
+pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset, laying: Laying) Allocator.Error!Product {
     const count = stepped.pattern.unknownCount();
     var products: grouping.Products = try .init(gpa, stepped);
     defer products.deinit(gpa);
@@ -120,7 +121,7 @@ pub fn productOf(memory: Allocator, gpa: Allocator, stepped: Subset) Allocator.E
     defer gpa.free(segment_of);
     @memset(segment_of, none);
     const nothing: PullMap = .{ .segment_starts = &.{0}, .terms = &.{} };
-    const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = segment_of, .first = nothing, .second = nothing, .products = products, .zero = 0 }, &.{count});
+    const table = try grouping.build(memory, gpa, .{ .from = own, .segment_of = segment_of, .first = nothing, .second = nothing, .products = products, .zero = 0 }, laying, &.{count});
     return .{ .table = table, .order = try grouping.inOrder(memory, .empty, table) };
 }
 

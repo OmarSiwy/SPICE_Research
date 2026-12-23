@@ -21,6 +21,7 @@
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
+//! - `pub fn layingOf(queries: []const core.Query) Technique.Laying`
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
@@ -55,6 +56,11 @@ pub const Trial = struct {
     /// The mesh factor's scaled-condition estimate; null without a mesh block.
     condition: ?f64,
 };
+
+/// The iterations from which the assembly's tables are grouped. They repay
+/// what they cost after 6 to 15, by circuit (BENCH, the assembly by groups);
+/// an operating point is expected to take 11, a transient 300.
+const grouped_iterations_min = 40;
 
 /// The fewest unknowns for the lane factor to be tried. At 54 a factor and
 /// solve saves 0.54 us and the plan costs 77 to 121 (BENCH 27.2); under
@@ -136,6 +142,13 @@ pub fn expectedRefactors(queries: []const core.Query) u64 {
         inline else => |tag| refactors = @max(refactors, analyses.Module(tag).iterations_estimate),
     };
     return refactors;
+}
+
+/// How the assembly's tables are laid for the session of `queries`:
+/// grouped where a row is expected to take the iterations that repay the
+/// sorting (docs/DECISIONS.md GA3). The bytes are the same either way.
+pub fn layingOf(queries: []const core.Query) Technique.Laying {
+    return if (expectedRefactors(queries) >= grouped_iterations_min) .grouped else .listed;
 }
 
 /// Nested dissection's pivot sequence for `pattern`, which the caller owns,

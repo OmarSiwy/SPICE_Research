@@ -39,12 +39,13 @@
 //! - `pub const Order = struct`: the chunks of one assembly.
 //!     - `pub const Ref = packed struct(u32)`: a chunk of either table.
 //!     - `pub fn stretch(order: Order, first: usize, end: usize) Order`
+//! - `pub const Laying = enum`: whether a table's destinations are grouped.
 //! - `pub const Lists = struct`: what a plane is built from.
 //!     - `pub const none`: no segment.
 //! - `pub const Products = struct`: a matrix by rows.
 //!     - `pub fn init(gpa: Allocator, subset: Subset) Allocator.Error!Products`
 //!     - `pub fn deinit(products: *Products, gpa: Allocator) void`
-//! - `pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table`
+//! - `pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cuts: []const u32) Allocator.Error!Table`
 //! - `pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Order`
 
 const std = @import("std");
@@ -147,6 +148,10 @@ pub const Order = struct {
         return .{ .refs = order.refs[first..end], .work = order.work[first .. end + 1] };
     }
 };
+
+/// Whether a table's destinations are grouped, or only listed: summed one at
+/// a time from the pull maps, which costs next to nothing to build and two to three times as much to pull.
+pub const Laying = enum { grouped, listed };
 
 /// What a plane is built from. Entry `e` stands over slot `from[e]`; the
 /// segments of its lists in `first` and `second` are `segment_of[from[e]]`,
@@ -387,8 +392,8 @@ const Maker = struct {
 /// in `gpa`. No chunk holds entries of both sides of a cut; `cuts` ascend and end
 /// with the entry count. What lies past the first cut is read seldom (a held
 /// column, while its source moves), so it is not grouped: its destinations
-/// are listed. Asserts that the lists' sizes agree.
-pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32) Allocator.Error!Table {
+/// are listed whatever `laying` says of the others. Asserts that the lists' sizes agree.
+pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cuts: []const u32) Allocator.Error!Table {
     assert(cuts.len >= 1 and cuts[cuts.len - 1] == lists.from.len);
     assert(lists.first.slotCount() == lists.second.slotCount());
     const chunk_ends = try memory.alloc(u32, cuts.len);
@@ -398,7 +403,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
     // Every entry may have a list; a scattered row takes nine words for eight, and some are padded.
     try maker.to.ensureTotalCapacityPrecise(memory, lists.from.len);
     try maker.from.ensureTotalCapacityPrecise(memory, lists.from.len);
-    try maker.words.ensureTotalCapacityPrecise(memory, (product_words + lists.first.terms.len + lists.second.terms.len) / 4 * 5);
+    if (laying == .grouped) try maker.words.ensureTotalCapacityPrecise(memory, (product_words + lists.first.terms.len + lists.second.terms.len) / 4 * 5);
     const scratch = try gpa.alloc(u32, places_max);
     defer gpa.free(scratch);
     const keys = try gpa.alloc(u64, places_max);
@@ -423,8 +428,8 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
                 const terms = lists.termsOf(slot);
                 const products = lists.productCount(slot);
                 expected += 4 + 2 * @as(u64, products) + terms[0].len + terms[1].len;
-                if (stretch > 0) {
-                    work += try maker.addListed(entry, first_run);
+                if (stretch > 0 or laying == .listed) {
+                    work += if (lists.products == null) try maker.addListed(entry, first_run) else try maker.addAlone(entry, first_run);
                     continue;
                 }
                 scratch[places] = entry;

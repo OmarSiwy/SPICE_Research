@@ -43,6 +43,7 @@
 //! - `pub const Form = enum`: whether an assembly writes the whole matrix or the reduced one.
 //! - `pub const Linearised`: a linearised batch, asked for the matrix without the devices' state (`mna/passive.zig`).
 //! - `pub const Companion = struct`: what a transient step adds to the Newton system.
+//! - `pub const Laying = enum`: how the assembly's tables are laid.
 //! - `pub const Wanted = struct`: what a session asks of its system.
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
@@ -232,9 +233,12 @@ pub const Planes = struct {
 /// after it (the continuation ladder).
 pub const Form = enum { whole, reduced, reduced_with_columns };
 
-/// What a session asks of its system: whether it reads charges, and whether
-/// the nodes that ideal sources fix may leave the matrix.
-pub const Wanted = struct { charges: bool = true, reduced: bool = false };
+/// How the tables an assembly pulls by are laid.
+pub const Laying = kernel.grouping.Laying;
+
+/// What a session asks of its system: whether it reads charges, whether the
+/// nodes that ideal sources fix may leave the matrix, and how its tables are laid.
+pub const Wanted = struct { charges: bool = true, reduced: bool = false, laying: Laying = .grouped };
 
 /// A lane batch linearised at its iterates, as a solver asks it for the
 /// matrix that no device's state enters.
@@ -276,7 +280,7 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     assert(system.reduced == null);
-    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell);
+    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell, .grouped);
     return system.reduced != null;
 }
 
@@ -317,12 +321,12 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     var q_list: Contributions = if (wanted.charges) try contributed.of(gpa, circuit, layout, .q) else .empty;
     defer q_list.deinit(gpa);
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
-    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count);
-    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count) else null;
+    const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
+    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
-    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count) else .empty;
+    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty;
     const order = try kernel.grouping.inOrder(memory, whole, rows);
-    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}));
+    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,

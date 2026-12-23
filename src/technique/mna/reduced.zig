@@ -14,7 +14,7 @@
 //!     - `pub fn deinit(reduced: *Reduced) void`
 //!     - `pub fn main(reduced: *const Reduced) Order`
 //!     - `pub fn columnOf(reduced: *const Reduced, k: usize) Order`
-//! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32) Allocator.Error!?Reduced`
+//! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -27,6 +27,7 @@ const Pattern = core.pattern.Pattern;
 const grouping = kernel.grouping;
 const Table = grouping.Table;
 const Order = grouping.Order;
+const Laying = grouping.Laying;
 const pulled = @import("pulled.zig");
 const Jacobian = pulled.Jacobian;
 const Reduction = solver.linear.reduction.Reduction;
@@ -66,7 +67,7 @@ pub const Reduced = struct {
 /// iteration devices `pull` gives and whose residual's rows are `rows`, or
 /// null where no source qualifies or nothing would remain. `zero` is a staged
 /// cell that holds zero. The table lives in `memory`, scratch in `gpa`; caller owns the result and must `deinit` it.
-pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32) Allocator.Error!?Reduced {
+pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced {
     const sources = try heldBy(gpa, circuit);
     defer gpa.free(sources);
     if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
@@ -76,7 +77,7 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pat
     defer gpa.free(cuts);
     cuts[0] = split.columnOf(0)[0];
     for (cuts[1..], 0..) |*cut, k| cut.* = split.columnOf(k)[1];
-    const table = try pulled.matrixTable(memory, gpa, pull, whole.slotCount(), split.from, cuts, zero);
+    const table = try pulled.matrixTable(memory, gpa, pull, whole.slotCount(), split.from, cuts, zero, laying);
     return .{
         .split = split,
         .table = table,
