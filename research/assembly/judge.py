@@ -7,7 +7,8 @@ the line in README.md).
 `tight` divides reltol, abstol and vntol. A case is a description in <decks> or the testbed's own. Steps and rejections must be equal,
 iterations within 1%, and the new program's added error, worst and root mean square, at most the campaign's limit: the larger of
 ngspice's own distance from the same grid solved to convergence and 1% of ngspice's total error (`cases.json`, where the case has one),
-and never under a microvolt, about what a published digit is worth. Exit 1 where one fails.
+and never under a microvolt, about what a published digit is worth. The two programs' errors are compared in all their digits: a
+case in which none differs was not judged, since another order of sums that ran must show there. Exit 1 where one fails.
 """
 import json
 import os
@@ -45,7 +46,7 @@ def main():
     tight = [word for word in rest if word.startswith("tight=")]
     record = json.load(open(os.path.join(HERE, "..", "testbed", "cases.json")))
     broken = []
-    print(f"{' '.join(tight) or 'default tolerances'}\n\n| Case | Steps; rejected; iterations; evaluations, main | Blocks | Limit, worst; rms uV | Added, main | Blocks | Share |\n|---|---|---|---|---|---|---|")
+    print(f"{' '.join(tight) or 'default tolerances'}\n\n| Case | Steps; rejected; iterations; evaluations, main | Blocks | Limit, worst; rms uV | Added, main | Blocks | Share | The two errors apart, uV |\n|---|---|---|---|---|---|---|---|")
     for case in [word for word in rest if "=" not in word]:
         try:
             path = deck(decks, case)
@@ -64,12 +65,14 @@ def main():
             broken.append(case + " steps")
         if apart > NEAR:
             broken.append(f"{case} iterations {apart:.3f}")
+        if all(before[key] == after[key] for key in ("worst", "rms", "time")):
+            broken.append(case + " the same digits: not judged")
         if share > 1:
             broken.append(case + " error")
         counts = lambda row: f"{row['accepted']}; {row['rejected']}; {row['iterations']}; {int(row['evaluations']):,}"
         volts = lambda pair: f"{pair[0] * 1e6:.3g}; {pair[1] * 1e6:.3g}"
         error = lambda row: volts([float(row[key]) for key in ("worst", "rms")])
-        print(f"| `{case}` | {counts(before)} | {counts(after)} | {volts(limit)} | {error(before)} | {error(after)} | {share:.2g} |", flush=True)
+        print(f"| `{case}` | {counts(before)} | {counts(after)} | {volts(limit)} | {error(before)} | {error(after)} | {share:.2g} | {abs(float(after['worst']) - float(before['worst'])) * 1e6:.1g} |", flush=True)
     print("parts 4 and 5: " + ("hold" if not broken else "FAIL on " + ", ".join(broken)))
     return 1 if broken else 0
 
