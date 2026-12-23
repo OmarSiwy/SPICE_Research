@@ -1,0 +1,6 @@
+# one pool, 16 workers allowed, no affinity set: the deck alone; after: logic_1k solved first, before every run; moved: the caller forced to the next L3 and let go before every run. Medians of 4 runs a process, 13 processes, a throwaway driver on KR8
+logic_10k                 172.47 ms  after 1.011 (0.903-1.087)  aftermoved 1.034 (0.967-1.085)  moved 1.013 (0.951-1.053)
+ring_10k                  111.33 ms  after 0.997 (0.882-1.090)  aftermoved 1.023 (0.921-1.146)  moved 1.009 (0.938-1.042)
+sram_10k                  202.69 ms  after 1.021 (0.945-1.095)  aftermoved 1.003 (0.937-1.150)  moved 0.994 (0.950-1.079)
+geometric mean                      after 1.010  aftermoved 1.020  moved 1.005 {'cpus': '0-15', 'workers': '16', 'runs': '13', 'repeats': '4'}
+ALONE on 0-15 (others: 6% of a core)

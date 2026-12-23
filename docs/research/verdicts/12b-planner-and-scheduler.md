@@ -72,6 +72,8 @@
 
 ### D-P6 Thread count from measured scaling rows: OPEN: re-judge
 
+**2026-12-23.** Still empty of rows. Until a row is there, a transient's count comes from r5-place and es-cap8, so a missing row now means four that follow or eight, not everyone.
+
 - **What it is.** Cheapest of 1 and the measured counts.
 - **Reasoning.** The planner takes the cheapest of one thread and the thread counts a scaling row measured. No machine file has such a row, so the choice never happens and the caller's pool decides. It was recorded as "complete" in the fidelity audit with that remark.
 - **Lesson.** A rule whose input nothing writes is not built. The same fault held B5 (`digital_share`) and N2 (`krylov_iterations`) off until an audit looked for features nobody filled.
