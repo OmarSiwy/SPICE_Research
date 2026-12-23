@@ -13,8 +13,9 @@
 //          least=8 (no step under 1/8 of ngspice's longest for an edge's sake); settle=1e-3 (V, Newton's last update); damp=2; grip=1 (0: a resting net is taken as held by
 //          nothing); cut=0.001 (of the thinned factor); ramp=16 (ticks from corner to corner of a moving
 //          source, at least); unit=64 (nodes of a
-//          net that steps as one); fit=1 (wires by the damped rule; 2: channels too over a rest
-//          and calm=2 visits after it; 0: the trapezoid throughout);
+//          net that steps as one); fit=1 (damped rule for stiff wires; 2: for channels too;
+//          0: none); damping=0.0625; third=3 (stiffness up to
+//          which currents are integrated to third order; 0: the trapezoid);
 //          linear=1e-5 (of the largest update, where a tick's solve stops); doubt=0 (share of the last miss that a smaller one cannot undo); mesh_tau=1 (of tau, for the curves of a supply mesh); mesh=1 (0: every node of a supply mesh on its own step); held=1 (0: evaluate before the first solve
 //          of a tick); forecast=2 (1: without their own capacitance; 0: a mesh visits its
 //          transistors);
@@ -38,14 +39,14 @@ struct Knot { double t, x; bool corner; double d1 = 0, d2 = 0, t1 = 0; int order
 struct Clocks {
     Run& run;
     const Circuit& c;
-    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear;
-    const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds, calm;
+    const double tau, longest, wake, foresee, reject, settle, grip, cut, edge, floor_length, least_length, repay, mesh_tau, doubt, linear, third, damping;
+    const int damp, ramp, most_unit, fit, whole_mesh, first_held, forecast, rounds;
     static const int fine = 1024;                       // ticks in ngspice's longest step
 
     // An element is a transistor, a resistor or a capacitor. Of each terminal: the static charge that went through it up to
     // `seen`, the static current then, and what its node expects of it from the node's last solve on.
     struct Leg { double through = 0, current = 0, through0 = 0, current0 = 0, older = 0, older0 = 0, base = 0, rate = 0, beyond = 0, from = 0, self = 0; };
-    struct Element { double seen = 0, seen0 = 0, step = 0, step0 = 0; int damped = 0, roused = 0; int legs = 0; int first = 0; };
+    struct Element { double seen = 0, seen0 = 0, step = 0, step0 = 0; int damped = 0; int legs = 0; int first = 0; };
     std::vector<Element> element;
     std::vector<Leg> leg;
     Ints node_of_leg;
@@ -80,8 +81,8 @@ struct Clocks {
     long sweeps = 0, factors = 0, unsettled = 0;
 
     explicit Clocks(Run& r) : run(r), c(r.circuit), tau(r.option("tau", 3e-4)), longest(r.option("longest", 8)), wake(r.option("wake", 1)),
-        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)),
-        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), calm(r.option("calm", 2)), rule(ReplayBudget::of(r)) {}
+        foresee(r.option("foresee", 2)), reject(r.option("reject", 3)), settle(r.option("settle", 1e-3)), grip(r.option("grip", 1)), cut(r.option("cut", .001)), edge(r.option("edge", 2e-2)), floor_length(r.longest_step / r.option("floor", 1)), least_length(r.longest_step / r.option("least", 8)), repay(r.option("repay", 1)), mesh_tau(r.option("mesh_tau", 1)), doubt(r.option("doubt", 0)), linear(r.option("linear", 1e-5)), third(r.option("third", 3)), damping(r.option("damping", 1. / 16)),
+        damp(r.option("damp", 2)), ramp(r.option("ramp", 16)), most_unit(r.option("unit", 64)), fit(r.option("fit", 1)), whole_mesh(r.option("mesh", 1)), first_held(r.option("held", 1)), forecast(r.option("forecast", 2)), rounds(r.option("rounds_of_wakes", 2)), rule(ReplayBudget::of(r)) {}
 
     // ---- time ----
     double time_of(Tick k) const {
@@ -161,29 +162,35 @@ struct Clocks {
         const double y = e < devices + resistors ? weight * conductance(e) : farads(e);
         return r == k ? y : -y;
     }
-    // The charge that passed in h: h (w i(t) + (1 - w) i(t - h)) - h bend (i(t - h) - i(before)). A transistor's is the trapezoid,
-    // w = 1/2. A wire's two ends relax onto each other far faster than any step, where the trapezoid swings for ever: the
-    // new current alone, less what it rose by in half a step as told by the step before. That is of second order too, and
-    // what it leaves shrinks by .7 a step at least at any stiffness (z^2 (1 + s) = z (1 + s / 2) - s / 2).
-    struct Rule { double w, bend; };
+    // The charge that passed in h: h (w i(t) + old i(t - h) + older i(before that)).
+    // Over an edge the parabola through the three currents (Adams and Moulton's third order), which costs no more than the
+    // trapezoid and leaves out its error, h^3 / 12 i''. It is stable to s = 6 (s: h times conductance over capacitance), so it is
+    // used up to s = `third`. A wire's two ends relax onto each other far faster than any step, and so does a node that a
+    // strong channel holds; there the trapezoid swings for ever. 9/16, 3/8 and 1/16 of the three currents (Ascher, Ruuth and
+    // Wetton's MCNAB) are of second order too and leave a third of a swing after a step.
+    struct Rule { double w, old, older; };
+    Vec net_c, net_g;                                   // by unit: capacitance, and what its transistors conduct
+    double stiffness(int e, double h) const {
+        double s = 0;
+        if (e < devices) { for (int r : {0, 2}) { const int n = node(e, r); if (!known(n)) s = std::max(s, h * net_g[unit_of[n]] / std::max(net_c[unit_of[n]], 1e-19)); } }    // of the net: its wires move it as one
+        else for (int r = 0; r < 2; r++) { const int n = node(e, r); if (!known(n)) s += h * conductance(e) / std::max(held_c[n], 1e-19); }
+        return s;
+    }
     Rule rule_of(int e, double h, bool twice = false) const {
         const Element& s = element[e];
-        if (s.damped > 0) return {1, 0};
-        const double before = twice ? s.step0 : s.step;
-        const Rule bent{1, before > 0 ? std::min(.5 * h / before, .5) : 0};
-        if (e >= devices) {
-            if (!fit || e >= devices + resistors) return {.5, 0};
-            double stiff = 0;
-            for (int r = 0; r < 2; r++) { const int n = node(e, r); if (!known(n)) stiff += h * conductance(e) / std::max(held_c[n], 1e-19); }
-            return stiff > 2 ? bent : Rule{.5, 0};      // under 2 the trapezoid does not swing over
+        if (e >= devices + resistors) return {.5, .5, 0};
+        if (s.damped > 0) return {1, 0, 0};
+        const double before = twice ? s.step0 : s.step, stiff = stiffness(e, h);
+        if (before > 0 && (e >= devices ? fit && stiff > 2 : fit > 1 && stiff > third)) {
+            const double b = std::min(damping, .25 * before / h);
+            return {.5 + b, .5 - b * (1 + h / before), b * h / before};
         }
-        const bool rest = s.roused > 0 || h > floor_length * (1 + 1e-9);
-        return fit > 1 && rest ? bent : Rule{.5, 0};
+        if (stiff < third && before > 0 && h <= 2.01 * before && before <= 4.01 * h) return {.5 - h / (6 * (h + before)), .5 + h / (6 * before), -h * h / (6 * before * (h + before))};
+        return {.5, .5, 0};
     }
     // What does not wait for the new current.
     static double old_part(const Rule& k, const Leg& l, double h, bool twice) {
-        const double now = twice ? l.current0 : l.current, before = twice ? l.older0 : l.older;
-        return (twice ? l.through0 : l.through) + h * ((1 - k.w) * now - k.bend * (now - before));
+        return (twice ? l.through0 : l.through) + h * (k.old * (twice ? l.current0 : l.current) + k.older * (twice ? l.older0 : l.older));
     }
 
     // The transistors of `list` stand at lane.x from now on: replayed where the budget allows. `limit` false: no limiting.
@@ -281,6 +288,7 @@ struct Clocks {
             values(e, v, i, q);
             for (int r = 0; r < element[e].legs; r++) { leg[element[e].first + r].current = i[r]; start_charge[node(e, r)] += q[r]; }
         }
+        net_c.assign(unit.size(), 0); net_g.assign(unit.size(), 0);
         for (int n = 1; n < c.nodes; n++) if (!known(n)) expect(n, 0);
         for (int e = 0; e < devices; e++) leave_word(e, 0);
         for (int n = 0; n < c.nodes; n++) off0[n] = off1[n] = 0;
@@ -288,7 +296,10 @@ struct Clocks {
 
     // After a solve of node n at t: what each element will bring it if everything goes on as it goes now.
     void expect(int n, double t) {
-        since[n] = t; imbalance[n] = 0; held_c[n] = held_g[n] = held_w[n] = 0;
+        since[n] = t; imbalance[n] = 0;
+        const int u = unit_of[n];
+        net_c[u] -= held_c[n]; net_g[u] -= held_g[n];
+        held_c[n] = held_g[n] = held_w[n] = 0;
         for (int e : reads[n]) {
             const int legs = element[e].legs;
             double v[4], i[4], q[4], move[4];
@@ -305,6 +316,7 @@ struct Clocks {
                 }
             }
         }
+        net_c[u] += held_c[n]; net_g[u] += held_g[n];
     }
 
     // A transistor visited at t tells the meshes it hangs on what it will bring them.
@@ -424,7 +436,6 @@ struct Clocks {
         }
         if (!first) return;
         if (s.damped > 0) s.damped--;
-        if (h > floor_length * (1 + 1e-9)) s.roused = calm; else if (s.roused > 0) s.roused--;
     }
     double left_owing(int n) const {
         const double most = repay * tau * (held_c[n] + .5 * (now - knots[n].back().t) * (held_g[n] + held_w[n]));
