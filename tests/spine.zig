@@ -51,7 +51,7 @@ fn runQueries(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *cons
         .queries = queries,
         .parameters = .{ .op = points },
         .machine = &machine,
-        .overrides = overrides.onAll(pool.workerCount()),
+        .overrides = if (pool.workerCount() > 1) overrides.onAll(pool.workerCount()) else overrides,
         .destination = destination,
     });
 }
