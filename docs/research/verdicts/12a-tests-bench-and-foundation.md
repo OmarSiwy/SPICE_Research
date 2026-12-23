@@ -45,6 +45,16 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** `error.CountsMoved`. Best number: no number. [DECISIONS B8](../../DECISIONS.md#the-bench). Code: `src/bench/measure.zig`.
 
+### mach-copies A timed program is copied afresh every turn: TAKEN
+
+- **What it is.** `research/audit/ab.py` copies both programs to new files before every turn of a pair.
+- **Reasoning.** A change of nine lines read 1.25 to 1.36 times slower on three decks and 1.05 and 1.08 on two, in every pair, with ranges of a percent or two. Its driver copied with `cp` was not slower at all: 2.38 G cycles against 3.31 on `ring_1k`, the same instructions. The file kept its speed for as long as it stayed in the page cache; dropped from it and read again it ran at 2.54.
+- **What it is not.** Not the L2, which was the first suspicion (16 page colours): on a copy that was 1.16 times slower in nine pairs of nine, code missed the L2 3.6 M times against 3.4 M. Not the TLB, not the op cache: equal. Instruction fetch missed the L1 18.4 M times against 0.32 M, so lines came from the L2 late and not ahead of time. The models' kernels are 50 to 110 KB of straight code, past the 32 KB of the L1.
+- **Not known.** Why one file and not another. That it is the physical pages is inferred from the page cache's part in it. One slow copy among 51 in one hunt; in another two that were slow for a second and never again, which was something else on the core.
+- **Lesson.** Pairs protect against a machine that drifts, not against two files that differ. *Do:* a surprising ratio with a tight range is copied and read once more.
+- **What would improve or reopen it.** Kernels under 32 KB, or a program's text on huge pages.
+- **Best number.** 1.39x between two files of the same bytes (measured, Zen 2). **Where:** [research/rest](../../../research/rest/README.md), [zen2-slow-copy.txt](../../../research/rest/logs/zen2-slow-copy.txt).
+
 ### D-B4 Weakest region: share times distance from ceiling: TAKEN
 
 - **What it is.** Names where to work next instead of the largest region.

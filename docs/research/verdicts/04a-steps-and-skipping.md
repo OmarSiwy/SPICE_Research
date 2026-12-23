@@ -339,6 +339,27 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Why it is out.** The class: worse on seven of eight. The restart that it removes is what keeps ngspice accurate behind an edge, because ngspice's truncation test hardly acts (`chgtol` is ten times a gate's charge).
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
+### r7-third A transistor's current integrated to third order from its last three values: OPEN
+
+- **What it is.** The charge that flowed through a transistor in a step is taken from a parabola through its last three currents, not from a line through two. The weights belong to the transistor, so charge is conserved whatever its neighbours do; one whose channel nets are too stiff for the step keeps the trapezoid. No solve and no evaluation more. Found in round 7, built as `third=` in candidate A of the testbed.
+- **Reasoning.** The error falls to an eighth on ngspice's own steps. That buys no time. Time comes from a longest step stretched past ngspice's while the sources rest, with points in between drawn by a cubic: a grid of our own. DECISIONS SC12: ngspice's steps stay the default, and this may become a second value of `grid`, off unless asked for, if it earns it.
+- **How much there is to win.** What holds the core's accepted steps today, and the steps left if every longest one were 1.75 times as long (an upper bound: it is stretched only while the sources rest):
+
+| Deck | Steps at the longest length | Steps left, at best |
+|---|---|---|
+| `digital_pll_use`, `caravel_clocking_use` | 98%, 93% | 0.58, 0.60 |
+| `ring_1k`, `ring_10k`, `tran_chain_10k`, `tran_post_2k`, `mesh_600` | 76 to 91% | 0.61 to 0.68 |
+| `sram_1k`, `sram_10k` | 55% | 0.77 |
+| `digital_pll`, `caravel_clocking`, `logic_10k`, `logic_1k` | 22 to 37% | 0.84 to 0.91 |
+
+- **Four ways it can fail in the core that the testbed does not show.**
+  1. *Replay.* The rule needs a transistor's current at the last two accepted points. A resting one has only its kept linear model, so replay's error enters three times, and longer steps wake more transistors: time falls less than the steps.
+  2. *Corners.* 38 to 45% of the steps of the short logic and layout decks double. At a doubled step the rule is stable to half the stiffness only, and many transistors fall back to the trapezoid.
+  3. *Blocks.* A kept block of a transistor is formed for one weight a step (GA4). Here each transistor has its own weight on its conductances, and it moves with the step.
+  4. *Oscillators.* The rule feeds a lossless oscillation, 1.0010 a period at 40 steps. The testbed has no inductor; the core must keep ngspice's steps where a circuit has one, and say so.
+- **What would close it.** Any part of the campaign's line, committed before its run: error by 60 pairs no greater than candidate A's on every case, period and swing of the oscillators, the loop at most 0.75 of A's on both use decks and 0.9 on the mean. Then the core's own, SC12.
+- **Best number.** 0.119 to 0.014 mV rms on `digital_pll_use` (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
+
 ### c-volts The step held by its error in volts: DISCARDED
 
 - **What it is.** A truncation test that acts, in place of ngspice's.
