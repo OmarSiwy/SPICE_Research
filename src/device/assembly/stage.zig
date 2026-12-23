@@ -41,6 +41,8 @@ const exec = @import("exec");
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
+const blocks = @import("blocks.zig");
+const Blocked = blocks.Blocked;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -65,6 +67,13 @@ pub const Layout = struct {
     entry_count: u32,
     /// What each batch stages, in batch order; the lists it made live in `arena`.
     staged: []const Staged,
+    /// The batches whose instances' blocks an assembly reads in place of their partials (`blocks.zig`),
+    /// their entries numbered on from cell `cell_count + 1`; in `arena`.
+    blocked: []const Blocked,
+    /// Per batch its place in `blocked`, or `unblocked`; in `arena`.
+    blocked_of: []const u32,
+    /// The entries of all blocks together.
+    block_cell_count: u32,
     /// The SIMD width each batch is evaluated at, in batch order, where a
     /// plan gives them; empty, and every batch takes the width of the call.
     /// The cells do not depend on it.
@@ -76,6 +85,9 @@ pub const Layout = struct {
     state_count: u32,
     /// Staging cells of all batches together.
     cell_count: u32,
+
+    /// A batch without blocks.
+    pub const unblocked = std.math.maxInt(u32);
 
     /// Lays out `circuit`: unknown `u` reads plane entry `u`, as the
     /// circuit numbers its unknowns. Caller owns the layout and must
@@ -106,6 +118,20 @@ pub const Layout = struct {
             cells += @as(u64, stages.outputs.len) * batch.instance_count;
             assert(cells <= staging.cell_max);
         }
+        const blocked_of = try arena.allocator().alloc(u32, circuit.batches.len);
+        @memset(blocked_of, unblocked);
+        var blocked: std.ArrayList(Blocked) = .empty;
+        // The cell past the last holds zero.
+        var block_cells = cells + 1;
+        for (circuit.batches, offsets, blocked_of, 0..) |batch, row, *place, index| {
+            if (batch.plane != .iteration) continue;
+            const shape = blocks.Shape.of(batch) orelse continue;
+            place.* = @intCast(blocked.items.len);
+            const own: Blocked = .init(shape, @intCast(index), row.first_cell, @intCast(block_cells), batch.instance_count);
+            try blocked.append(arena.allocator(), own);
+            block_cells += @as(u64, own.column_count) * batch.instance_count;
+            assert(block_cells <= staging.cell_max);
+        }
 
         const entries = try gpa.alloc(u32, @intCast(unknowns));
         errdefer gpa.free(entries);
@@ -132,6 +158,9 @@ pub const Layout = struct {
             .entries = entries,
             .entry_count = circuit.unknown_count + 1,
             .staged = staged,
+            .blocked = blocked.items,
+            .blocked_of = blocked_of,
+            .block_cell_count = @intCast(block_cells - cells - 1),
             .arena = arena,
             .field_count = @intCast(fields),
             .state_count = @intCast(states),
@@ -178,6 +207,13 @@ pub const Stage = struct {
     fields: []f64,
     /// The staged outputs: what the evaluation kernels write and the pull maps read.
     cells: []f64,
+    /// `cells`, one that holds zero, then the blocks: what `padded` returns.
+    pulled: []f64,
+    /// The layout's `blocked`, which outlives the stage; the blocks cut for the workers; and
+    /// each lane's weight in them, a NaN where they do not stand (`blocks.form`).
+    blocked: []const Blocked,
+    block_parts: []blocks.Part,
+    block_weights: []f64,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
     /// `unknowns`; the columns of a batch that does not limit are never
@@ -227,10 +263,16 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1) * lane_count);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + layout.block_cell_count) * lane_count);
         errdefer gpa.free(every_cell);
-        const cells = every_cell[0 .. every_cell.len - lane_count];
-        @memset(every_cell[cells.len..], 0);
+        const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
+        @memset(every_cell[cells.len..][0..lane_count], 0);
+        const block_parts = try gpa.alloc(blocks.Part, blocks.partCount(layout.blocked, lane_count));
+        errdefer gpa.free(block_parts);
+        blocks.cut(layout.blocked, lane_count, block_parts);
+        const block_weights = try gpa.alloc(f64, lane_count);
+        errdefer gpa.free(block_weights);
+        @memset(block_weights, std.math.nan(f64));
         const limited = try gpa.alloc(f64, unknowns.len);
         errdefer gpa.free(limited);
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
@@ -253,7 +295,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_parts = block_parts, .block_weights = block_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -268,7 +310,9 @@ pub const Stage = struct {
     pub fn deinit(stage: *Stage, gpa: Allocator) void {
         gpa.free(stage.unknowns);
         gpa.free(stage.fields);
-        gpa.free(stage.padded());
+        gpa.free(stage.pulled);
+        gpa.free(stage.block_parts);
+        gpa.free(stage.block_weights);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
         gpa.free(stage.junction_lanes);
@@ -279,10 +323,10 @@ pub const Stage = struct {
         stage.* = undefined;
     }
 
-    /// `cells` and one cell more, number `Layout.cell_count`, which holds
-    /// zero in every lane: what a list of terms is padded with.
+    /// `cells`; one more, number `Layout.cell_count`, which holds zero in
+    /// every lane: what a list of terms is padded with; then the blocks.
     pub fn padded(stage: Stage) []f64 {
-        return stage.cells.ptr[0 .. stage.cells.len + stage.lane_count];
+        return stage.pulled;
     }
 
     /// From here on `linearize` evaluates only the transistors that `rule`

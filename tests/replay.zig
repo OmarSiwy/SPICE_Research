@@ -19,6 +19,8 @@ const plan = @import("plan");
 const run = @import("run");
 const circuits = @import("circuits");
 const cards = @import("bench_cards");
+const technique = @import("techniques").Module(.charge_flux_mna);
+const laneIndex = core.lanes.laneIndex;
 const tran = @import("analyses").Module(.tran);
 const fixture = @import("fixtures/time_window.zig");
 const Circuit = core.circuit.Circuit;
@@ -178,6 +180,88 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     } else return error.NeverSettled;
     assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
     try testing.expect(!limited[1][0]);
+}
+
+/// Every slot of the Newton matrix `planes` holds against the sum of its transistors' partials, term by term: to a
+/// few roundings of the largest number summed.
+fn expectPartialsSummed(bench: *fixture.Bench, stage: assembly.Stage, planes: technique.Planes, weights: []const f64) !void {
+    const lanes = weights.len;
+    const system = &bench.system;
+    for (0..system.conductance.pattern.slotCount()) |slot| for (0..lanes) |lane| {
+        var sum: f64 = planes.conductance_step[laneIndex(slot, lane, lanes)];
+        var largest = @abs(sum);
+        const segment = std.mem.findScalar(u32, system.jacobian.slots, @intCast(slot));
+        if (segment) |at| for ([2]@TypeOf(system.jacobian.conductance){ system.jacobian.conductance, system.jacobian.capacitance }, [2]f64{ 1, weights[lane] }) |map, weight| {
+            for (map.terms[map.segment_starts[at]..map.segment_starts[at + 1]]) |term| {
+                const value = weight * stage.cells[laneIndex(term.cell, lane, lanes)];
+                sum += if (term.negate) -value else value;
+                largest = @max(largest, @abs(value));
+            }
+        };
+        try testing.expectApproxEqAbs(sum, planes.jacobian[laneIndex(slot, lane, lanes)], 1e-14 * largest);
+    };
+}
+
+test "a transistor's own block is its partials' sum, whoever formed it, at every width, worker count and lane count" {
+    // Oracle: the pull maps of the partials themselves, summed one term at a time. Along a walk in
+    // which some transistors wake and some do not, the weight kept from one iterate to the next and
+    // then moved, the blocks that stood are, bit for bit, those formed afresh from the partials.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var bench: fixture.Bench = try .init(gpa, testing.io, &circuit);
+    defer bench.deinit(gpa);
+    try testing.expectEqual(circuit.batches.len, bench.layout.blocked.len);
+    try testing.expect(3 * bench.system.newton.conductance.terms.len < bench.system.jacobian.conductance.terms.len + bench.system.jacobian.capacitance.terms.len);
+    try testing.expectEqual(0, bench.system.newton.capacitance.terms.len);
+    const n: usize = circuit.unknown_count;
+    const site: assembly.Site = .{ .io = testing.io, .ledger = &bench.ledger, .worker = 0, .query = .from(0) };
+    for ([_]u32{ 1, 3 }) |lanes| {
+        const x = try gpa.alloc(f64, (n + 1) * lanes);
+        defer gpa.free(x);
+        const history = try gpa.alloc(f64, n * lanes);
+        defer gpa.free(history);
+        @memset(history, 0);
+        var first: ?[]f64 = null;
+        defer if (first) |values| gpa.free(values);
+        for (std.enums.values(exec.Width)) |width| for ([_]u32{ 1, 3 }) |workers| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            var stage: assembly.Stage = try .init(gpa, &circuit, bench.layout, lanes, .budget);
+            defer stage.deinit(gpa);
+            try stage.replay(gpa, &circuit, bench.layout, .of(.{}, params.end), workers);
+            var planes: technique.Planes = try .init(gpa, &bench.system, lanes);
+            defer planes.deinit(gpa);
+            @memset(planes.memory, 0);
+            const again = try gpa.alloc(f64, planes.jacobian.len);
+            defer gpa.free(again);
+            var random_state: std.Random.DefaultPrng = .init(11);
+            const random = random_state.random();
+            for (x) |*value| value.* = 1.1 * random.float(f64);
+            @memset(x[n * lanes ..], 0);
+            assembly.seedLimits(&circuit, bench.layout, &stage, x, &pool);
+            var weights = [3]f64{ 1e10, 3e10, 2e11 };
+            for (0..6) |round| {
+                if (round == 3) weights[lanes - 1] *= 1.5;
+                if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
+                stage.kept.?.evaluations = 0;
+                assembly.linearize(.iteration, &circuit, bench.layout, &stage, x, &pool, width, site);
+                if (round > 0) try testing.expect(stage.kept.?.evaluations < 2 * shape.stages * lanes);
+                const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history };
+                technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                try expectPartialsSummed(&bench, stage, planes, weights[0..lanes]);
+                @memcpy(again, planes.jacobian);
+                @memset(stage.block_weights, std.math.nan(f64));
+                technique.assembleTransient(&bench.system, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
+            }
+            if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.jacobian)) else first = try gpa.dupe(f64, planes.jacobian);
+            // At rest no charge enters.
+            const resting = [3]f64{ 0, 0, 0 };
+            technique.assemble(&bench.system, stage, &planes, x[0 .. n * lanes], &pool, width, site);
+            try expectPartialsSummed(&bench, stage, planes, resting[0..lanes]);
+        };
+    }
 }
 
 test "a chain with replay takes the loop's steps with fewer evaluations, inside the accuracy rule, on any workers" {

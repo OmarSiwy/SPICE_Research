@@ -41,6 +41,8 @@ const kernel = @import("kernel");
 const solver = @import("solver");
 const planes = @import("stage.zig");
 const budget = solver.nonlinear.budget;
+const blocks = @import("blocks.zig");
+const Shape = blocks.Shape;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
@@ -96,7 +98,7 @@ pub const Kept = struct {
         kept.columns_max = 0;
         for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
             first.* = none;
-            shape.* = Shape.of(batch) orelse continue;
+            shape.* = shapeOf(batch) orelse continue;
             first.* = count;
             const elements = batch.instance_count * lane_count;
             count += elements;
@@ -198,55 +200,15 @@ const Block = struct { batch: u32, from: u32, end: u32 };
 /// at a time cost as much as the evaluation.
 const Shown = [directions]@Vector(2 * rows, f32);
 
-/// Where a replaying model's outputs sit among its staged ones: per
-/// direction its unknown; per row its current, its charge and their
-/// partials, `absent` for one the card makes zero.
-const Shape = struct {
-    /// The unknown of each direction, then the reference.
-    unknown: [rows]u8,
-    current: [directions]u8,
-    charge: [directions]u8,
-    conductance: [directions][directions]u8,
-    capacitance: [directions][directions]u8,
-
-    const absent = std.math.maxInt(u8);
-
-    /// The shape of `batch`, or null where the rule was not judged for its model.
-    fn of(batch: Batch) ?Shape {
-        const kind = device.kindOf(batch);
-        if (device.handWrittenOf(kind) != null) return null;
-        const record = device.layoutOf(kind);
-        if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
-        if (!record.limits or record.state_count != 0 or record.unknown_count != rows or record.terminal_count != rows or record.floating != (1 << rows) - 1) return null;
-        for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
-        var shape: Shape = .{ .unknown = undefined, .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
-        shape.unknown[directions] = record.reference;
-        var next: usize = 0;
-        for (0..rows) |unknown| if (unknown != record.reference) {
-            shape.unknown[next] = @intCast(unknown);
-            next += 1;
-        };
-        for (record.outputs[0..record.linearize_count], 0..) |output, at| {
-            // A charge's row is the one its site is stamped into; it returns to the reference.
-            const row = if (output.plane == .q or output.plane == .c) for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and !stamp.minus) break stamp.row;
-            } else return null else output.row;
-            const r = shape.directionOf(row) orelse return null;
-            const place: u8 = @intCast(at);
-            switch (output.plane) {
-                .f => shape.current[r] = place,
-                .q => shape.charge[r] = place,
-                .g => shape.conductance[r][shape.directionOf(output.column) orelse return null] = place,
-                .c => shape.capacitance[r][shape.directionOf(output.column) orelse return null] = place,
-            }
-        }
-        return shape;
-    }
-
-    fn directionOf(shape: Shape, unknown: u8) ?usize {
-        return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
-    }
-};
+/// The shape of `batch`, or null where the rule was not judged for its model.
+fn shapeOf(batch: Batch) ?Shape {
+    const kind = device.kindOf(batch);
+    if (device.handWrittenOf(kind) != null) return null;
+    const record = device.layoutOf(kind);
+    if (!std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va")) return null;
+    if (!record.limits or record.state_count != 0) return null;
+    return Shape.of(batch);
+}
 
 /// One pass over every block, shared by the workers: of `linearize`, whose
 /// `plane` is the iterate, or of `moveCharges`, whose `plane` is the step.
@@ -263,6 +225,7 @@ const Pass = struct {
         return .{
             .kept = pass.kept,
             .shape = &pass.kept.shapes[index],
+            .blocked = &pass.layout.blocked[pass.layout.blocked_of[index]],
             .rule = pass.kept.rule.?,
             .first = pass.kept.first[index],
             .elements = @as(usize, offsets.instance_count) * pass.stage.lane_count,
@@ -305,6 +268,7 @@ const Pass = struct {
 const Task = struct {
     kept: *Kept,
     shape: *const Shape,
+    blocked: *const blocks.Blocked,
     rule: budget.Rule,
     /// Where the batch's elements start in the kept planes, and how many they are.
     first: usize,
@@ -485,6 +449,20 @@ const Task = struct {
         }
     }
 
+    /// Writes the blocks of `elements` from their partials, at the weights the others' stand at.
+    inline fn keepBlock(task: *const Task, comptime F: type, elements: *const [F.width]u32, now: budget.Partials(F.V)) void {
+        const stage = task.stage;
+        const lanes: usize = stage.lane_count;
+        var weights: [F.width]f64 = undefined;
+        inline for (&weights, elements) |*weight, element| weight.* = stage.block_weights[element % lanes];
+        const block = blocks.of(F, now.g, now.c, F.load(&weights, 0));
+        const entries = stage.pulled[task.blocked.first_entry * lanes ..];
+        inline for (0..rows) |r| inline for (0..rows) |k| {
+            const column = task.blocked.column[r][k];
+            if (column != Shape.absent) scatter(F, entries[column * task.elements ..][0..task.elements], elements, block[r][k]);
+        };
+    }
+
     fn take(into: [*]f64, column: []const f64, elements: []const u32) void {
         for (into[0..elements.len], elements) |*value, element| value.* = column[element];
     }
@@ -536,6 +514,7 @@ const Made = struct {
             scatter(F, task.own(.of("current", r)), elements, current);
             scatter(F, task.own(.of("charge", r)), elements, charge);
         }
+        task.keepBlock(F, elements, now);
         const weight = budget.learn(F, task.rule, &known, move, volts, now, before);
         for (0..directions) |k| {
             scatter(F, task.own(.of("weight", k)), elements, weight[k]);

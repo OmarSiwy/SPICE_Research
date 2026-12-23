@@ -8,6 +8,7 @@
 //! - `pub const Jacobian = struct`: the iteration plane's terms over the slots they touch.
 //! - `pub const Product = struct`: a product with a vector alone, by rows.
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
+//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
@@ -25,6 +26,8 @@ const Term = device.staging.Term;
 const PullMap = device.staging.PullMap;
 const Table = grouping.Table;
 const Laying = grouping.Laying;
+const assembly = @import("assembly");
+const Contributions = @import("contributions.zig").Contributions;
 const none = @import("contributions.zig").none;
 
 /// The iteration plane's terms in the Newton matrix, over the slots they
@@ -81,6 +84,64 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
     };
 }
 
+/// What the tables of the Newton matrix are built from: as `jacobianOf`, but
+/// an instance that has a block (`assembly.Blocked`) gives a slot its one
+/// entry there, `G + w C` already, in the conductance's segment, and no
+/// partial in either. `slots` holds the slot of each contribution of
+/// `g_list`, then of `c_list`, in a pattern of `slot_count`.
+pub fn blockedOf(memory: Allocator, gpa: Allocator, layout: assembly.Layout, slot_count: u32, slots: []const u32, g_list: Contributions, c_list: Contributions) Allocator.Error!Jacobian {
+    assert(slots.len == g_list.rows.len + c_list.rows.len);
+    var made: [2]Entries = @splat(.empty);
+    defer for (&made) |*entries| entries.deinit(gpa);
+    // Where each batch's outputs begin in the two lists: they were written batch by batch,
+    // output by output, instance by instance, place by place.
+    const conductances = slots[0..g_list.rows.len];
+    const capacitances = slots[g_list.rows.len..];
+    const charges = c_list.rows.len > 0;
+    var next: [2]usize = .{ 0, 0 };
+    for (layout.staged, layout.offsets, layout.blocked_of) |staged, offsets, place| {
+        const count: usize = offsets.instance_count;
+        const first = next;
+        var firsts: [256]u32 = undefined;
+        for (staged.outputs, 0..) |output, index| {
+            const which: usize = switch (output.plane) {
+                .g => 0,
+                .c => if (charges) 1 else continue,
+                .f, .q => continue,
+            };
+            if (place != assembly.Layout.unblocked) firsts[index] = @intCast(next[which]);
+            next[which] += count * staged.place_counts[index];
+        }
+        if (place == assembly.Layout.unblocked) {
+            for (&made, [2]Contributions{ g_list, c_list }, [2][]const u32{ conductances, capacitances }, first, next) |*entries, list, slots_, from, end| {
+                for (list.kinds[from..end], list.terms[from..end], slots_[from..end]) |kind, term, slot| {
+                    if (kind == .iteration and slot != none) try entries.append(gpa, .{ .slot = slot, .term = term });
+                }
+            }
+            continue;
+        }
+        const blocked = &layout.blocked[place];
+        for (blocked.column, 0..) |columns, row| for (columns, 0..) |_, column| {
+            const source = blocked.shape.sourceOf(row, column, charges) orelse continue;
+            const list = if (staged.outputs[source.output].plane == .g) conductances else capacitances;
+            const places: usize = staged.place_counts[source.output];
+            try made[0].ensureUnusedCapacity(gpa, count);
+            for (0..count) |instance| {
+                const slot = list[firsts[source.output] + instance * places + source.place];
+                if (slot != none) made[0].appendAssumeCapacity(.{ .slot = slot, .term = .{ .cell = @intCast(blocked.cell(row, column, @intCast(instance))) } });
+            }
+        };
+    }
+    const maps = [2]PullMap{ try mapOf(gpa, gpa, slot_count, made[0].items), try mapOf(gpa, gpa, slot_count, made[1].items) };
+    defer for (maps) |map| {
+        gpa.free(map.segment_starts);
+        gpa.free(map.terms);
+    };
+    const own = try counted(gpa, slot_count);
+    defer gpa.free(own);
+    return jacobianOf(memory, gpa, maps[0], maps[1], own);
+}
+
 /// The table of a plane whose entry `e` stands for slot `from[e]` of a
 /// pattern of `slot_count` slots that `pull` adds to, with the cuts `cuts`.
 pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table {
@@ -131,6 +192,26 @@ pub fn segmentOf(map: PullMap, slot: usize) []const Term {
 }
 
 // ---- private ----
+
+/// Terms and the slots they are summed into.
+const Entries = std.ArrayList(struct { slot: u32, term: Term });
+
+/// The map of `entries` over `slot_count` slots, a slot's terms in their order.
+fn mapOf(memory: Allocator, gpa: Allocator, slot_count: u32, entries: anytype) Allocator.Error!PullMap {
+    const starts = try memory.alloc(u32, @as(usize, slot_count) + 1);
+    errdefer memory.free(starts);
+    @memset(starts, 0);
+    for (entries) |entry| starts[entry.slot + 1] += 1;
+    for (starts[1..], starts[0..slot_count]) |*end, start| end.* += start;
+    const cursors = try gpa.dupe(u32, starts[0..slot_count]);
+    defer gpa.free(cursors);
+    const terms = try memory.alloc(Term, entries.len);
+    for (entries) |entry| {
+        terms[cursors[entry.slot]] = entry.term;
+        cursors[entry.slot] += 1;
+    }
+    return .{ .segment_starts = starts, .terms = terms };
+}
 
 /// The numbers below `count`, from `gpa`.
 fn counted(gpa: Allocator, count: u32) Allocator.Error![]u32 {

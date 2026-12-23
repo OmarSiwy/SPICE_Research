@@ -142,6 +142,8 @@ pub const System = struct {
     /// `conductance.pattern` an iteration device's `G` or `C` term lies at,
     /// with those terms.
     jacobian: pulled.Jacobian,
+    /// The same plane as the tables below pull it: a transistor's entry of its own block for its partials (`assembly.Blocked`).
+    newton: pulled.Jacobian,
     /// `f`, one slot per unknown.
     currents: Pulls,
     /// `q`, one slot per unknown: each row's charge from the devices.
@@ -280,7 +282,7 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit) Allocator.Error!bool {
     assert(system.reduced == null);
-    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.jacobian, system.rows, system.zero_cell, .grouped);
+    system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, system.conductance.pattern, system.newton, system.rows, system.zero_cell, .grouped);
     return system.reduced != null;
 }
 
@@ -311,9 +313,12 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
     const conductance = try matrix(memory, scratch.allocator(), gpa, both.pattern, both.slots[0..g_count], g_list);
+    // Before `subset` renames the slots of `C`'s contributions.
+    const blocked = if (layout.blocked.len > 0) try pulled.blockedOf(memory, gpa, layout, both.pattern.slotCount(), both.slots, g_list, c_list) else null;
     const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
     const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
     const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
+    const newton = blocked orelse jacobian;
     const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance.matrix, null }, .{ capacitance_matrix.matrix, inner.outer_slots } });
     var f_list = try contributed.of(gpa, circuit, layout, .f);
     defer f_list.deinit(gpa);
@@ -322,9 +327,9 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
     defer q_list.deinit(gpa);
     const charge_pulls = try rowPulls(memory, gpa, n, q_list);
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying);
-    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, jacobian, rows, layout.cell_count, wanted.laying) else null;
+    var reduced = if (wanted.reduced) try reducedOf(memory, gpa, circuit, both.pattern, newton, rows, layout.cell_count, wanted.laying) else null;
     errdefer if (reduced) |*made| made.deinit();
-    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty;
+    const whole: Table = if (reduced == null) try pulled.wholeTable(memory, gpa, newton, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty;
     const order = try kernel.grouping.inOrder(memory, whole, rows);
     const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}), wanted.laying);
     // Last: the arena is copied into the result, so nothing may allocate after it.
@@ -337,6 +342,7 @@ pub fn systemOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout
         .capacitance_slots = inner.outer_slots,
         .capacitance_iteration = capacitance_matrix.iteration,
         .jacobian = jacobian,
+        .newton = newton,
         .currents = currents,
         .charges = charge_pulls,
         .source_rows = source_rows,
@@ -570,6 +576,7 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
     const lane_count = planes.lane_count;
     const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
     assert(reduced != null or system.whole.to.len + system.whole.bare.len > 0);
+    assembly.formBlocks(stage, if (dynamics == .rest) &.{} else step.weights, pool, width);
     const matrix_part: kernel.pull.Matrix = .{ .table = if (reduced) |part| &part.table else &system.whole, .base = step.jacobian_step, .out = planes.jacobian };
     const residual: kernel.pull.Residual = .{
         .table = &system.rows,
