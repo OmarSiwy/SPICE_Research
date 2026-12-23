@@ -13,8 +13,12 @@ Usage (from this directory; `runner.sh fastest` prepares a runner of GitHub's):
 its serial build and, on more than one core, from its OpenMP build with that
 many threads too. The gain is over the fastest of them all, named; a serial
 build stays in the race on two cores, since a user may always choose it.
-After the first round one that took over twice the fastest of its cores is
-not run again: it cannot be the fastest (marked *).
+One that took over twice the fastest of its cores is not run again: it cannot
+be the fastest (marked *). Sparse 1.3 runs once on one core first; where that
+is over twice KLU's it runs no more, and on the decks of WITHOUT_SPARSE never.
+*The core*, twice: "default", as the planner runs it at this commit, and
+"replay", the same with a transistor's model kept while its terminals stay in
+their budget, pinned (`bypass=budget published=updated`).
 *Times.* Transient: ngspice's `Transient analysis time`; the core's run less
 its operating point and its planning, scheduling and symbolic step, from the
 build with the probe in, whose clock reads it pays for. Whole: ngspice's
@@ -53,6 +57,8 @@ ORACLE = "/home/claude/work/r4/oracle"
 BUILDS = {"stock": ("ng", "ng-omp"), "native": ("ng-native", "ng-omp-native")}
 SOLVERS = {"Sparse 1.3": "", "KLU": "klu"}
 LAYOUTS = ("digital_pll", "digital_pll_use", "caravel_clocking", "caravel_clocking_use")
+WITHOUT_SPARSE = ("digital_pll_use", "caravel_clocking_use")
+CORES = {"default": (), "replay": ("bypass=budget", "published=updated")}
 WATCHED = 64
 DROPPED_BEYOND = 2.0
 SLOW_ROUND_SECONDS = 120.0
@@ -133,13 +139,13 @@ def real_cores():
     return first
 
 
-def configurations(cores, builds):
-    """Every (label, program, folder of ngspice, solver, OpenMP threads or 0, cores)."""
+def configurations(cores, builds, solvers):
+    """Every (label, program, the core's pins or ngspice's folder, solver, OpenMP threads or 0, cores)."""
     rows = []
     for n in cores:
-        rows.append((f"core {n}", "core", None, None, 0, n))
+        rows += [(f"core {name} {n}", "core", pins, None, 0, n) for name, pins in CORES.items()]
         for build in builds:
-            for solver in SOLVERS:
+            for solver in solvers:
                 rows.append((f"{build} {solver} serial {n}", "ngspice", BUILDS[build][0], solver, 0, n))
                 if n > 1:
                     rows.append((f"{build} {solver} OpenMP {n}", "ngspice", BUILDS[build][1], solver, n, n))
@@ -154,11 +160,11 @@ def held_to(cores, words, work):
     return done.stdout + "\n" + done.stderr, time.perf_counter() - began
 
 
-def run_core(circuit, cores, work, variant):
+def run_core(circuit, cores, work, variant, pins):
     path, answers = os.path.join(work, circuit.name + ".txt"), os.path.join(work, "answers")
     if not os.path.exists(path):
         open(path, "w").write(circuit.core)
-    held_to(cores, [c.DRIVER[variant], path, answers, f"workers={len(cores)}", "repeats=1"], work)
+    held_to(cores, [c.DRIVER[variant], path, answers, f"workers={len(cores)}", "repeats=1", *pins], work)
     text = open(answers).read()
     out = c.parse_core(text)
     if out["status"] != "complete":
@@ -167,9 +173,9 @@ def run_core(circuit, cores, work, variant):
     return out
 
 
-def seconds_of_core(circuit, cores, work):
+def seconds_of_core(circuit, cores, work, pins):
     """The transient alone and the whole, in seconds, and the release run."""
-    release, probed = run_core(circuit, cores, work, "release"), run_core(circuit, cores, work, "release_probe")
+    release, probed = run_core(circuit, cores, work, "release", pins), run_core(circuit, cores, work, "release_probe", pins)
     ahead = sum(probed["ledger"].get(k, 0) for k in probed["ledger"] if k > 0) + sum(probed["regions"].get(r, [0, 0, 0])[2] for r in SETUP)
     return {"transient": (probed["run_ns"][0] - ahead) * 1e-9, "whole": (release["build_ns"] + release["run_ns"][0]) * 1e-9}, release
 
@@ -210,9 +216,16 @@ def measure(name, cores, builds, runs, slow):
     places = real_cores()
     if len(places) < max(cores):
         raise SystemExit(f"{len(places)} real cores here, {max(cores)} asked")
-    rows = configurations(cores, builds)
+    rows = configurations(cores, builds, ["KLU"] if name in WITHOUT_SPARSE else list(SOLVERS))
     times, last, dropped, done = {row[0]: [] for row in rows}, {}, set(), 0
     with tempfile.TemporaryDirectory() as work:
+        for build in builds if name not in WITHOUT_SPARSE else ():
+            # Before the rounds: one run of each solver on one core says whether Sparse is worth the others.
+            first = {row[3]: (row, *seconds_of_ngspice(circuit, row, places[:1], work)) for row in rows if row[0] in (f"{build} KLU serial {cores[0]}", f"{build} Sparse 1.3 serial {cores[0]}")}
+            row, seconds, answers = first["Sparse 1.3"]
+            if cores[0] == 1 and seconds["transient"] > DROPPED_BEYOND * first["KLU"][1]["transient"]:
+                times[row[0]], last[row[0]] = [seconds], answers
+                dropped |= {r[0] for r in rows if r[3] == "Sparse 1.3" and r[0].startswith(build + " ")}
         while done < runs:
             began = time.perf_counter()
             for step in range(len(rows)):
@@ -220,36 +233,39 @@ def measure(name, cores, builds, runs, slow):
                 if row[0] in dropped:
                     continue
                 at = places[:row[5]]
-                seconds, last[row[0]] = seconds_of_core(circuit, at, work) if row[1] == "core" else seconds_of_ngspice(circuit, row, at, work)
+                seconds, last[row[0]] = seconds_of_core(circuit, at, work, row[2]) if row[1] == "core" else seconds_of_ngspice(circuit, row, at, work)
                 times[row[0]].append(seconds)
             if not done:
                 for n in cores:
-                    group = [r[0] for r in rows if r[1] == "ngspice" and r[5] == n]
+                    group = [r[0] for r in rows if r[1] == "ngspice" and r[5] == n and times[r[0]]]
                     best = min(times[k][0]["transient"] for k in group)
                     dropped |= {k for k in group if times[k][0]["transient"] > DROPPED_BEYOND * best}
             done += 1
             if time.perf_counter() - began > SLOW_ROUND_SECONDS:
                 runs = min(runs, slow)
     record = {"case": name, "transistors": circuit.transistors, "nodes": len(circuit.nodes), "machine": c.machine(), "real_cores": len(places), "load": c.load(),
-              "times": {k: {w: middle([t[w] for t in v]) for w in ("transient", "whole")} | {"dropped": k in dropped} for k, v in times.items()}}
-    ours, theirs = last[f"core {cores[0]}"], next(last[r[0]] for r in rows if r[1] == "ngspice")
-    record["core"] = {"steps": ours["steps"], "plan": ours["plan"], "evaluations": ours["evaluations"], "error": errors(circuit, ours["rows"]),
-                      "same_bits": all(last[f"core {n}"]["rows"] == ours["rows"] for n in cores)}
+              "times": {k: {w: middle([t[w] for t in v]) for w in ("transient", "whole")} | {"dropped": k in dropped} for k, v in times.items() if v}}
+    theirs = last[f"{builds[0]} KLU serial {cores[0]}"]
     record["ngspice"] = {k: theirs[k] for k in ("accepted", "rejected", "iterations")} | {"error": errors(circuit, theirs["rows"])}
-    a, b = np.asarray(ours["rows"]), theirs["rows"]
-    record["apart"] = float(np.abs(a[:, 1:] - b[:, 1:]).max()) if a.shape == b.shape else None
+    record["core"] = {}
+    for variant in CORES:
+        ours = last[f"core {variant} {cores[0]}"]
+        a, b = np.asarray(ours["rows"]), theirs["rows"]
+        record["core"][variant] = {"steps": ours["steps"], "plan": ours["plan"], "evaluations": ours["evaluations"], "error": errors(circuit, ours["rows"]),
+                                   "same_bits": all(last[f"core {variant} {n}"]["rows"] == ours["rows"] for n in cores),
+                                   "apart": float(np.abs(a[:, 1:] - b[:, 1:]).max()) if a.shape == b.shape else None}
     return record
 
 
 def gains(record, what):
-    """Per number of cores: the core's times, the fastest ngspice by name and its times, the ratio of the medians."""
+    """Per variant of the core and number of cores: the core's times, the fastest ngspice by name and its times, the ratio of the medians."""
     out = {}
     for label, own in record["times"].items():
         if not label.startswith("core "):
             continue
-        n = label.split()[1]
+        _, variant, n = label.split()
         name, best = min(((k, v) for k, v in record["times"].items() if not k.startswith("core ") and k.endswith(" " + n)), key=lambda kv: kv[1][what]["median"])
-        out[n] = (own[what], name.rsplit(" ", 1)[0], best[what], best[what]["median"] / own[what]["median"])
+        out[variant, n] = (own[what], name.rsplit(" ", 1)[0], best[what], best[what]["median"] / own[what]["median"])
     return out
 
 
@@ -263,17 +279,18 @@ def table(records):
         print(f"\n**{cpu}**, {mine[0]['real_cores']} real cores, a shared machine; ms, median (least to most).")
         for what in ("transient", "whole"):
             print(f"\n{'Transient analysis' if what == 'transient' else 'Whole run: set-up, operating point and transient'}:\n")
-            print("| Case | Transistors | Cores | Core | Fastest ngspice | Its time | Gain |\n|---|---|---|---|---|---|---|")
+            print("| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |\n|---|---|---|---|---|---|---|---|")
             for r in mine:
-                for n, (own, name, best, gain) in gains(r, what).items():
-                    print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** |")
-        print("\nAccuracy, both at their defaults:\n\n| Case | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 9)
+                for (variant, n), (own, name, best, gain) in gains(r, what).items():
+                    print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {variant} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** |")
+        print("\nAccuracy, both at their defaults:\n\n| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 10)
         for r in mine:
-            s, g, e, f = r["core"]["steps"], r["ngspice"], r["core"]["error"], r["ngspice"]["error"]
-            cells = [f"{e[0] * 1e3:.4g}, {f[0] * 1e3:.4g}", f"{e[1] * 1e3:.4g}, {f[1] * 1e3:.4g}", f"{e[0] / f[0]:.3f}, {e[1] / f[1]:.3f}"] if e and f else ["no fine table"] * 3
-            apart = "other points" if r["apart"] is None else f"{r['apart'] * 1e3:.2g}"
-            print(f"| `{r['case']}` | {s['accepted']}, {s['rejected']}, {s['iterations']} | {g['accepted']}, {g['rejected']}, {g['iterations']} | " + " | ".join(cells) +
-                  f" | {apart} | {'equal' if r['core']['same_bits'] else 'DIFFER'} | {c.slow_path(r['core']) or 'none'} |")
+            for variant, own in r["core"].items():
+                s, g, e, f = own["steps"], r["ngspice"], own["error"], r["ngspice"]["error"]
+                cells = [f"{e[0] * 1e3:.4g}, {f[0] * 1e3:.4g}", f"{e[1] * 1e3:.4g}, {f[1] * 1e3:.4g}", f"{e[0] / f[0]:.3f}, {e[1] / f[1]:.3f}"] if e and f else ["no fine table"] * 3
+                apart = "other points" if own["apart"] is None else f"{own['apart'] * 1e3:.2g}"
+                print(f"| `{r['case']}` | {variant} | {s['accepted']}, {s['rejected']}, {s['iterations']} | {g['accepted']}, {g['rejected']}, {g['iterations']} | " + " | ".join(cells) +
+                      f" | {apart} | {'equal' if own['same_bits'] else 'DIFFER'} | {c.slow_path(own) or 'none'} |")
         print("\nEvery configuration of ngspice, transient, median ms (one run where marked *):\n")
         labels = list(dict.fromkeys(k for r in mine for k in r["times"] if not k.startswith("core ")))
         print("| Case | " + " | ".join(labels) + " |\n|" + "---|" * (len(labels) + 1))
@@ -301,8 +318,8 @@ def main():
         with open(os.path.join(logs, f"{name}.{host}.json"), "w") as handle:
             json.dump(record, handle, indent=1)
         for what in ("transient", "whole"):
-            for n, (own, best_name, best, gain) in gains(record, what).items():
-                print(f"{name}, {what}, {n} core(s): core {shown(own)}, ngspice {best_name} {shown(best)} ms, gain {gain:.3g}", flush=True)
+            for (variant, n), (own, best_name, best, gain) in gains(record, what).items():
+                print(f"{name}, {what}, {n} core(s): core, {variant}, {shown(own)}, ngspice {best_name} {shown(best)} ms, gain {gain:.3g}", flush=True)
     return 0
 
 
