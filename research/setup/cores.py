@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """A region's wall time on one worker and on more, in turns, for one or two probe drivers.
-Usage: timed.sh spice-env python3 research/setup/cores.py <driver>... [workers=1,2,4] [first=4] [runs=11] [region=symbolic] <case>...
-Workers are pinned to as many processors from `first` on. The ratio is the median over the rounds: one worker over more, and the first driver over the second."""
+Usage: timed.sh spice-env python3 research/setup/cores.py <driver>... [workers=1,2,4] [runs=11] [region=symbolic] <case>...
+Workers are pinned to as many of the processors that timed.sh gave (`$CPUS`, "a-b"). The ratio is the median over the rounds: one worker over more, and the first driver over the second."""
 import hashlib
+import os
 import re
 import statistics
 import subprocess
 import sys
 
-options = {"workers": "1,2,4", "first": "4", "runs": "11", "region": "symbolic"}
+options = {"workers": "1,2,4", "runs": "11", "region": "symbolic"}
 words = []
 for word in sys.argv[1:]:
     key, equals, value = word.partition("=")
@@ -18,14 +19,15 @@ for word in sys.argv[1:]:
         words.append(word)
 drivers, cases = [w for w in words if "/" in w], [w for w in words if "/" not in w]
 teams = [int(w) for w in options["workers"].split(",")]
-first = int(options["first"])
+first = int(os.environ["CPUS"].split("-")[0])
+out = f"/dev/shm/cores-{first}.out"
 ways = [(d, w) for d in drivers for w in teams]
 for case in cases:
     took, answers = {way: [] for way in ways}, set()
     for turn in range(int(options["runs"])):
         for driver, workers in ways if turn % 2 == 0 else ways[::-1]:
-            subprocess.run(["taskset", "-c", f"{first}-{first + workers - 1}", driver, f"/home/claude/work/decks/{case}.txt", "/dev/shm/cores.out", f"workers={workers}", "repeats=1"], check=True, capture_output=True)
-            text = open("/dev/shm/cores.out").read()
+            subprocess.run(["taskset", "-c", f"{first}-{first + workers - 1}", driver, f"/home/claude/work/decks/{case}.txt", out, f"workers={workers}", "repeats=1"], check=True, capture_output=True)
+            text = open(out).read()
             took[driver, workers].append(int(re.search(rf"^region {options['region']} \d+ \d+ (\d+)$", text, re.M)[1]) / 1e6)
             answers.add(hashlib.sha1("\n".join(line for line in text.split("\n") if line.startswith(("steps", "row"))).encode()).hexdigest())
     print(f"{case}: {options['region']}, {'the same bytes' if len(answers) == 1 else 'BYTES DIFFER'}")
