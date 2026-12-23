@@ -100,6 +100,8 @@ pub const Bypass = planes.Bypass;
 pub const Remembered = planes.Remembered;
 /// What replay on a budget keeps for one lane batch (`Stage.replay`).
 pub const Kept = replay.Kept;
+/// Whether replay on a budget takes a batch.
+pub const canReplay = replay.canReplay;
 /// The committed state fields of one instance of a batch.
 pub const stateCount = planes.stateCount;
 
@@ -277,9 +279,6 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     if (std.debug.runtime_safety) walkedLanes(circuit, layout, stage, stage.moved_lanes);
     if (std.debug.runtime_safety) assert(std.mem.eql(bool, limited, stage.moved_lanes));
 }
-
-/// Whether replay on a budget takes a batch.
-pub const canReplay = replay.canReplay;
 
 /// The device instances that `iterations` calls of `linearize` evaluated in
 /// lane `lane`: all of them each time, but in a batch that replays (`kept`) those its
