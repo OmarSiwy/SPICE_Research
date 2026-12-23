@@ -2217,7 +2217,11 @@ fixes, but a branch on `$port_connected(t)` stands before it, and the walk back
 from a value passes every earlier branch. That call was missing from the list
 of what a card fixes. The netlist says which ports are connected and nothing
 changes it during a run; VerA's own check of constant expressions already
-counted it so. With it both keep none. The MOS levels 1 to 9 keep 24: real,
+counted it so. With it both keep none. The core builds neither (docs/DEVICE_INTERFACE.md
+section 9), so the generated devices were compared: over 2,000 accepted
+steps at random voltages of every node, both types, the fifth port connected
+and open, the charges differ by at most 2.4e-12 (IMG, 10 sites) and 1.0e-13
+(CMG, 28) of the point's largest, the old running sum's rounding. The MOS levels 1 to 9 keep 24: real,
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.

@@ -413,3 +413,13 @@ models ESpice builds, all generate on Zig 0.17.1 and 50 map; 17 declare
 an array or a 64-bit integer (the delays, Laplace and pole sources,
 switches, S-parameter and W-element lines) and `asmhemt` has more than 64
 charge sites: docs/BENCH.md section 11.
+
+BSIM-IMG and BSIM-CMG have therefore never run in this core: no build of it
+holds either, and nothing measured here speaks of them. What is known of them
+is of the devices VerA generates (docs/DECISIONS.md VK10). A chunk already
+makes each instance anew from its columns, so what `setupInstance` clears is
+clear. Missing is the way out for what the evaluation writes into it
+(`mutable_eval`): a fatal status of the model (six messages in BSIM-IMG, a
+channel length that is not positive among them), after which every row is
+silently zero. `src/vera` would evaluate once when a card is finished, and
+`src/device/vera_map.zig` refuse the card by name; the contract stays.
