@@ -59,10 +59,6 @@ pub fn Crew(comptime width: comptime_int) type {
             if (!tile.pays(tables)) return null;
             var plan: Plan = try .init(gpa, tables, tile.lane_use_min);
             errdefer plan.deinit(gpa);
-            if (plan.tile_count == 0) {
-                plan.deinit(gpa);
-                return null;
-            }
             const chunk_of_step = try gpa.alloc(u16, tables.n);
             errdefer gpa.free(chunk_of_step);
             var starts: std.ArrayList(u32) = .empty;
@@ -98,13 +94,12 @@ pub fn Crew(comptime width: comptime_int) type {
         /// `diagonal`), by as many workers of `pool` as the pairs repay.
         pub fn refactor(crew: *Self, tables: *const Symbolic, values: []const f64, planes: anytype, condition: []f64, growth: []f64, relative: f64, absolute: f64, pool: *exec.Pool) bool {
             const size: u32 = @intCast(std.math.clamp(tables.counts.pairs / pairs_a_worker, 1, @min(pool.workerCount(), workers_most)));
-            const Planes = @TypeOf(planes);
             const Task = struct {
                 const Task = @This();
                 crew: *Self,
                 tables: *const Symbolic,
                 values: []const f64,
-                planes: Planes,
+                planes: @TypeOf(planes),
                 thresholds: [2]f64,
                 pool: *const exec.Pool,
                 next: std.atomic.Value(u32) = .init(0),
