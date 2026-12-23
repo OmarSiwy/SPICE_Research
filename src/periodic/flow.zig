@@ -12,8 +12,8 @@
 //! (zero elsewhere), as the collection's `tran` starts, so the map `x(0) ->
 //! x(T)` is a function of `x(0)` and its fixed point a periodic orbit of
 //! the discrete flow. Its derivative is the same recursion on the
-//! sensitivities, with each step's own factor (the Newton factor at the
-//! converged point, which Newton's acceptance keeps): `(G + wC) X_(k+1) =
+//! sensitivities, with each step's own factor (Newton's last, at the
+//! point before its last step, which the orbit takes: SC9): `(G + wC) X_(k+1) =
 //! w C_k X_k + Q'_k`, `Q'_(k+1) = w C_(k+1) X_(k+1) - w C_k X_k - Q'_k`;
 //! the period's column adds the weight's own derivative, `dw/dT = -w/T`.
 //! The first step is TR-BDF2: the trapezoid to `gamma h`, then Gear-2 to
@@ -51,6 +51,7 @@ const laneIndex = core.lanes.laneIndex;
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
+const published = solver.integrate.published;
 const gamma = solver.integrate.step_machine.gamma;
 const waveform = core.circuit.waveform;
 
@@ -81,6 +82,10 @@ pub fn Flow(comptime T: type) type {
         rate: []f64,
         history: []f64,
         rhs: []f64,
+        /// How far each lane's point moves past the one its last iteration was
+        /// linearised at, with ground, and the charges that moves (`T.moveTo`).
+        update: []f64,
+        moved: []f64,
         /// Per column: the sensitivity `X`, its charges `C X`, and their rate `Q'`.
         sensitivities: []f64,
         weights: []f64,
@@ -89,8 +94,9 @@ pub fn Flow(comptime T: type) type {
         held: []u32,
         /// Newton iterations each lane ran over the period.
         iterations: []u32,
-        /// Lanes a step's Newton solve did not converge in.
+        /// Lanes a step's Newton solve did not converge in, and those the last one did.
         failed: []bool,
+        settled: []bool,
         /// Whether each unknown's row holds a charge (a structural entry of `C`).
         charge_rows: []bool,
         base: []f64,
@@ -119,13 +125,14 @@ pub fn Flow(comptime T: type) type {
             flow.lane_count = lane_count;
             flow.steps = steps;
             flow.columns = columns;
-            const memory = try gpa.alloc(f64, (plane + lane_count) + (@as(usize, steps) + 1) * plane + 6 * plane + 3 * @as(usize, columns) * plane + 3 * @as(usize, lane_count));
+            const memory = try gpa.alloc(f64, 2 * (plane + lane_count) + (@as(usize, steps) + 1) * plane + 7 * plane + 3 * @as(usize, columns) * plane + 3 * @as(usize, lane_count));
             errdefer gpa.free(memory);
             var rest = memory;
             flow.x = take(&rest, plane + lane_count);
+            flow.update = take(&rest, plane + lane_count);
             flow.orbit = take(&rest, (@as(usize, steps) + 1) * plane);
             for (&flow.charges) |*charges| charges.* = take(&rest, plane);
-            inline for (.{ "rate", "history", "rhs", "base" }) |field| @field(flow, field) = take(&rest, plane);
+            inline for (.{ "rate", "history", "rhs", "base", "moved" }) |field| @field(flow, field) = take(&rest, plane);
             flow.sensitivities = take(&rest, 3 * @as(usize, columns) * plane);
             inline for (.{ "weights", "times", "held_volts" }) |field| @field(flow, field) = take(&rest, lane_count);
             assert(rest.len == 0);
@@ -133,10 +140,11 @@ pub fn Flow(comptime T: type) type {
             errdefer gpa.free(counters);
             flow.held = counters[0..lane_count];
             flow.iterations = counters[lane_count..];
-            const flags = try gpa.alloc(bool, lane_count + n);
+            const flags = try gpa.alloc(bool, 2 * @as(usize, lane_count) + n);
             errdefer gpa.free(flags);
             flow.failed = flags[0..lane_count];
-            flow.charge_rows = flags[lane_count..];
+            flow.settled = flags[lane_count..][0..lane_count];
+            flow.charge_rows = flags[2 * @as(usize, lane_count) ..];
             flow.volts = try gpa.alloc(f64, context.circuit.voltage_sources.volts.len * lane_count);
             errdefer gpa.free(flow.volts);
             flow.jacobian_step = try gpa.alloc(f64, @as(usize, system.conductance.pattern.slotCount()) * lane_count);
@@ -172,9 +180,9 @@ pub fn Flow(comptime T: type) type {
             flow.stage.deinit(gpa);
             gpa.free(flow.jacobian_step);
             gpa.free(flow.volts);
-            gpa.free(flow.failed.ptr[0 .. lanes + flow.charge_rows.len]);
+            gpa.free(flow.failed.ptr[0 .. 2 * @as(usize, lanes) + flow.charge_rows.len]);
             gpa.free(flow.held.ptr[0 .. 2 * @as(usize, lanes)]);
-            gpa.free(flow.x.ptr[0 .. flow.x.len + flow.orbit.len + 6 * flow.rate.len + flow.sensitivities.len + 3 * @as(usize, lanes)]);
+            gpa.free(flow.x.ptr[0 .. 2 * flow.x.len + flow.orbit.len + 7 * flow.rate.len + flow.sensitivities.len + 3 * @as(usize, lanes)]);
             flow.* = undefined;
         }
 
@@ -281,8 +289,11 @@ pub fn Flow(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
             const measured = probe.begin(site.io);
-            T.capacitance(system, flow.stage, &flow.planes, context.pool, context.width);
             T.charges(system, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+            // The point after Newton's last step, its charges with it (DECISIONS SC9).
+            for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
+            published.stepsOf(flow.rhs, flow.settled, flow.update);
+            T.moveTo(system, context.circuit, context.layout, &flow.stage, &flow.planes, flow.update, flow.x[0..plane], flow.charges[1], flow.moved, context.pool, context.width);
             switch (move) {
                 .opening => for (flow.rate, flow.charges[1], flow.charges[0], 0..) |*rate, new, old, at| {
                     rate.* = opening_share * flow.weights[at % lanes] * (new - old);
@@ -372,7 +383,7 @@ pub fn Flow(comptime T: type) type {
         }
 
         /// Moves every sensitivity column one step on the step's factor
-        /// (Newton's last, at the converged point) and `C` there; the
+        /// (Newton's last) and `C` where it was linearised; the
         /// derivative of the rate `advance` leaves after the same move.
         fn carry(flow: *Self, gpa: Allocator, context: anytype, periods: []const f64, move: Move) Allocator.Error!void {
             const n: usize = context.system.unknown_count;

@@ -13,7 +13,7 @@
 //! frequency as an unknown, `dR/dw = (D q) / w`, and the phase row
 //! `x_0[p] = level`. Newton's acceptance is SPICE's on every sample (a
 //! limited sample or the first iteration is not accepted, and an accepted
-//! solve keeps the point it was linearised at); GMRES stops at `reltol`
+//! solve takes its last step too, DECISIONS SC9); GMRES stops at `reltol`
 //! times the Newton residual (decision 6.1: derived from the user's
 //! tolerance, DECISIONS P3).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
@@ -186,7 +186,7 @@ pub fn Balance(comptime T: type) type {
         /// samples of one period, `[unknown * S + sample]`) at `period`
         /// seconds: driven when `phase` is null, else autonomous with the
         /// period an unknown and `x_0[entry] = level`. Afterwards
-        /// `solution()` holds the last point Newton linearised at. Errors:
+        /// `solution()` holds the point after Newton's last step. Errors:
         /// `OutOfMemory`. Asserts the guess's size and a positive period.
         pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
             const samples = balance.sample_count;
@@ -231,10 +231,8 @@ pub fn Balance(comptime T: type) type {
                     std.mem.findScalar(bool, balance.limited, true) == null and
                     balance.within(context, step[0..plane]) and
                     @abs(frequency_step) <= context.accuracy.reltol * @abs(omega);
-                if (!settled) {
-                    for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
-                    omega += frequency_step;
-                }
+                for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
+                omega += frequency_step;
                 probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
                 if (!std.math.isFinite(omega) or omega <= 0) break;
@@ -242,7 +240,7 @@ pub fn Balance(comptime T: type) type {
             return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
         }
 
-        /// The samples of the last point Newton linearised at.
+        /// The samples after Newton's last step.
         pub fn solution(balance: *const Self) []const f64 {
             return balance.x[0..balance.derived.len];
         }
