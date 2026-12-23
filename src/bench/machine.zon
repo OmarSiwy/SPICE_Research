@@ -31,10 +31,14 @@
         // One thread, 256 MiB arrays, the faster of copy and triad (research/bottlenecks/stream).
         .stream_gigabytes_per_second = .{ .value = 14.8, .evidence = .measured },
         .factor = .{
-            // One lane, one thread, the thick SRAM array's 147M pairs by supernode
-            // runs (docs/BENCH.md section 15.3: 0.434; the column walk 0.662, the
-            // 32 to 316 meshes of section 8 0.74 to 0.89).
-            .nanoseconds_per_pair = .{ .value = 0.434, .evidence = .measured },
+            // One lane, one thread at the width below: the calibration's grid of side
+            // 64, whose fronts are thin, and its clique of 512, whose fronts are wide
+            // (DECISIONS KR3). The turn with the least time of twelve, the machine
+            // alone, 2026-12-22; the clock has two speeds, and four turns had the
+            // higher: 0.395 to 0.418 and 0.070 to 0.080. The others: 0.55 to 0.69
+            // and 0.095 to 0.130.
+            .nanoseconds_per_pair = .{ .value = 0.395, .evidence = .measured },
+            .nanoseconds_per_wide_pair = .{ .value = 0.073, .evidence = .measured },
             // Width 4 against 1: 3.8x on the 64-lane transient sweep; width 8 adds
             // nothing there and 1.2 to 1.3x on 101 and 1,024 lanes (logs/width_*).
             .width = .{ .value = .w4, .evidence = .measured },
