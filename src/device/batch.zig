@@ -18,11 +18,13 @@
 //! - `pub fn withoutKernel(kind: Kind, words: []f64) void`: a card back to its model's evaluation.
 //! - `pub fn parameterOf(batch: Batch, name: []const u8) CardError!f64`: a parameter of its card.
 //! - `pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) CardError!void`: its card with one moved.
+//! - `pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void`: its card under another `gmin`.
 //! - `pub fn sameCard(batch: Batch, words: []const f64) bool`: whether that card holds the batch's values.
 //! - `pub const ProductionCard = struct`: a batch of a production model being filled.
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
+//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -161,6 +163,13 @@ pub fn changeCard(batch: Batch, words: []f64, name: []const u8, value: f64) Card
     return vera_map.change(models.productionOf(kindOf(batch)).?, words, name, value);
 }
 
+/// Makes `words`, a copy of `batch`'s card, that card where the simulator's
+/// `gmin` is `siemens`. Errors, after which the words are not to be used:
+/// `changeCard`'s of its shape. Asserts a batch of a production model.
+pub fn setGmin(batch: Batch, words: []f64, siemens: f64) CardError!void {
+    return vera_map.setGmin(models.productionOf(kindOf(batch)).?, words, siemens);
+}
+
 /// Whether `words`, a card of `changeCard`, holds the values `batch`'s does.
 /// Asserts a batch of a production model.
 pub fn sameCard(batch: Batch, words: []const f64) bool {
@@ -196,6 +205,16 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
 pub fn kindOf(batch: Batch) Kind {
     assert(batch.kind < std.enums.values(Kind).len);
     return @fromBackingInt(batch.kind);
+}
+
+/// Whether `whole` holds a hand-written model that declares `State`: the
+/// digital primitives, whose bits move along a run.
+pub fn holdsDigitalState(whole: *const circuit.Circuit) bool {
+    for (whole.batches) |batch| {
+        const kind = kindOf(batch);
+        if (models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
+    }
+    return false;
 }
 
 /// The card of `batch` as the hand-written model's own struct.

@@ -26,7 +26,8 @@
 //! - `pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) sparse_lu.Error!?sparse_lu.Pivots`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
-//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
@@ -289,22 +290,21 @@ pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: pla
     return false;
 }
 
-/// Whether the exact factors counted leave a held one a chance at no entries of its own.
-pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
-    return plan.holding.mayPay(&.{
-        .family = .transient,
-        .unknowns = pattern.unknownCount(),
-        .devices = 0,
-        .jacobian_nonzeros = pattern.slotCount(),
-        .newton_iterations = 1,
-        .factor_pairs = incumbent.pairs,
-        .factor_nonzeros = incumbent.nonzeros,
-        .critical_path_depth = incumbent.depth,
-        .widest_front = incumbent.widest_front,
-        .dissected = if (dissected) |other| .{ .nonzeros = other.nonzeros, .pairs = other.pairs, .depth = other.depth, .widest_front = other.widest_front, .wide_front_share = 0 } else null,
-        .rows_in_lanes = lanes != null,
-        .lane_operations = if (lanes) |laid| laid.operations else 0,
-    });
+/// Whether the exact factor counted leaves a held one a chance at no entries
+/// of its own. No other order's counts enter: one that would close the case is not made yet.
+pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
+    return plan.holding.mayPay(&holdingFeatures(pattern, incumbent, lanes, null));
+}
+
+/// Whether every query of the session is a transient that will run behind
+/// the held factor of `entries` entries, whatever nested dissection would
+/// save the exact one. That one is then a fallback and keeps minimum
+/// degree's order, and no other is made. Asserts what `mayHold` says of the session.
+pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool {
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
+    };
+    return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(pattern, incumbent, lanes, entries));
 }
 
 /// The entries of a held factor of this circuit: the devices linearised at
@@ -334,6 +334,24 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
 }
 
 // ---- private ----
+
+/// What the choice of a held factor reads of a transient's features, `entries` its own where they are known.
+fn holdingFeatures(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: ?u64) plan.Features {
+    return .{
+        .family = .transient,
+        .unknowns = pattern.unknownCount(),
+        .devices = 0,
+        .jacobian_nonzeros = pattern.slotCount(),
+        .newton_iterations = 1,
+        .factor_pairs = incumbent.pairs,
+        .factor_nonzeros = incumbent.nonzeros,
+        .critical_path_depth = incumbent.depth,
+        .widest_front = incumbent.widest_front,
+        .rows_in_lanes = lanes != null,
+        .lane_operations = if (lanes) |laid| laid.operations else 0,
+        .held_entries = entries,
+    };
+}
 
 /// Whether `query`'s analysis refactors often enough to repay a plan, which
 /// costs what the lanes save in 31 factors and solves at 1,094 unknowns and

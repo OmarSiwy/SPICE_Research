@@ -18,40 +18,61 @@ struct Product {
 };
 struct Patch { int rows, clusters; const int *row, *step, *cluster, *start, *at; const long long* inverse_at; };       // of one stage: by row its step and cluster; by cluster its rows and inverse
 struct View {
-    int n, W; const int *start, *column; const R *G, *C, *a, *q1, *i1, *scale, *held_C;
-    R *V, *w, *gz, *cz; float *Z, *right, *middle, *left, *inverse;
+    int n, W; const int *start, *column; const float *G, *C, *scale, *held_C; const R *a, *q1, *i1;
+    R *V, *w; float *gz, *cz, *Z, *right, *middle, *left, *inverse;
 };
 
 HD void right_side(const View& s, const float* z, const R* v, int stage, int t) {      // one thread an unknown and step of the stage
-    const int half = (s.W + 1 - stage) / 2, u = t / half, k = 2 * (t % half) + stage; const size_t e = (size_t)u * s.W + k; R r = v[e] / s.scale[e];
-    if (stage) { R q = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) if (s.held_C[p] != 0) q += s.held_C[p] * z[(size_t)s.column[p] * s.W + k - 1]; r -= (s.q1[k] + s.i1[k] * s.a[k - 1]) * q; }
-    s.right[e] = (float)r;
+    const int half = (s.W + 1 - stage) / 2, u = t / half, k = 2 * (t % half) + stage; const size_t e = (size_t)u * s.W + k; float r = (float)v[e] / s.scale[e];
+    if (stage) { float q = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) if (s.held_C[p] != 0) q += s.held_C[p] * z[(size_t)s.column[p] * s.W + k - 1]; r -= (float)(s.q1[k] + s.i1[k] * s.a[k - 1]) * q; }
+    s.right[e] = r;
 }
 HD void patch_residual(const View& s, const Patch& p, const float* z, int i) {
-    const int u = p.row[i], k = p.step[i]; R r = s.right[(size_t)u * s.W + k];
-    for (int e = s.start[u]; e < s.start[u + 1]; e++) { const size_t at = (size_t)e * s.W + k; r -= (s.G[at] + s.a[k] * s.C[at]) * z[(size_t)s.column[e] * s.W + k]; }
-    s.left[i] = (float)r;
+    const int u = p.row[i], k = p.step[i]; const float a = (float)s.a[k]; float r = s.right[(size_t)u * s.W + k];
+    for (int e = s.start[u]; e < s.start[u + 1]; e++) { const size_t at = (size_t)e * s.W + k; r -= (s.G[at] + a * s.C[at]) * z[(size_t)s.column[e] * s.W + k]; }
+    s.left[i] = r;
 }
 HD void patch_apply(const View& s, const Patch& p, float* z, int i) {
     const int c = p.cluster[i], from = p.start[c], m = p.start[c + 1] - from; const float* row = s.inverse + p.inverse_at[c] + (size_t)(i - from) * m; float t = 0;
     for (int j = 0; j < m; j++) t += row[j] * s.left[from + j];
     z[(size_t)p.row[i] * s.W + p.step[i]] += t;
 }
-// One thread a cluster: its rows out of the step's matrix, inverted with exchanges, as every round must do.
-HD void invert(const View& s, const Patch& p, float* to, int c) {
-    const int from = p.start[c], m = p.start[c + 1] - from, k = p.step[from]; R M[SIDE][2 * SIDE];
+HD void product(const View& s, const float* z, int t) { const int u = t / s.W, k = t % s.W; float g = 0, c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const size_t e = (size_t)p * s.W + k; const float x = z[(size_t)s.column[p] * s.W + k]; g += s.G[e] * x; c += s.C[e] * x; } s.gz[t] = g; s.cz[t] = c; }
+HD void through_time(const View& s, int u) { float charge = 0, current = 0; for (int k = 0; k < s.W; k++) { const size_t e = (size_t)u * s.W + k; const float q = s.cz[e], before = (float)s.q1[k] * charge + (float)s.i1[k] * current; current = before + (float)s.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; } }
+
+// Every round inverts its clusters with exchanges, in single, as they are kept. On a card a warp takes a cluster and a thread a row,
+// since most clusters are one row and one thread alone with a large one keeps all the others waiting.
+#ifdef CARD
+__global__ void invert_(View s, Patch p, float* to) {
+    const int i = threadIdx.x % 32, c = (blockIdx.x * PER + threadIdx.x) / 32; if (c >= p.clusters) return;
+    const int from = p.start[c], m = p.start[c + 1] - from, k = p.step[from]; if (i >= m) return;
+    const unsigned all = ~0u >> (32 - m); const int u = p.row[from + i]; float M[2 * SIDE]; int mine = -1; for (int j = 0; j < 2 * m; j++) M[j] = j == m + i;
+    for (int e = s.start[u]; e < s.start[u + 1]; e++) for (int j = 0; j < m; j++) if (s.column[e] == p.row[from + j]) { const size_t at = (size_t)e * s.W + k; M[j] = s.G[at] + (float)s.a[k] * s.C[at]; }
+    for (int c1 = 0; c1 < m; c1++) {
+        float best = mine < 0 ? fabsf(M[c1]) : -1; int at = i;         // the largest among the rows that were no pivot yet, known to all
+        for (int d = 1; d < m; d *= 2) { const float b = __shfl_sync(all, best, (i + d) % m); const int o = __shfl_sync(all, at, (i + d) % m); if (b > best || (b == best && o < at)) { best = b; at = o; } }
+        if (i == at) { mine = c1; const float d = 1 / M[c1]; for (int j = 0; j < 2 * m; j++) M[j] *= d; }
+        const float f = M[c1]; for (int j = 0; j < 2 * m; j++) { const float x = __shfl_sync(all, M[j], at); if (i != at) M[j] -= f * x; }
+    }
+    for (int j = 0; j < m; j++) to[p.inverse_at[c] + (size_t)mine * m + j] = M[m + j];
+}
+static void invert(const View& s, const Patch& p, float* to) { invert_<<<(p.clusters + PER / 32 - 1) / (PER / 32), PER>>>(s, p, to); }
+#else
+static void invert(const View& s, const Patch& p, float* to) {
+  for (int c = 0; c < p.clusters; c++) {
+    const int from = p.start[c], m = p.start[c + 1] - from, k = p.step[from]; float M[SIDE][2 * SIDE];
     for (int i = 0; i < m; i++) { for (int j = 0; j < 2 * m; j++) M[i][j] = j == m + i; const int u = p.row[from + i];
-        for (int e = s.start[u]; e < s.start[u + 1]; e++) for (int j = 0; j < m; j++) if (s.column[e] == p.row[from + j]) { const size_t at = (size_t)e * s.W + k; M[i][j] = s.G[at] + s.a[k] * s.C[at]; } }
+        for (int e = s.start[u]; e < s.start[u + 1]; e++) for (int j = 0; j < m; j++) if (s.column[e] == p.row[from + j]) { const size_t at = (size_t)e * s.W + k; M[i][j] = (float)(s.G[at] + s.a[k] * s.C[at]); } }
     for (int c1 = 0; c1 < m; c1++) {
         int best = c1; for (int i = c1 + 1; i < m; i++) if (fabs(M[i][c1]) > fabs(M[best][c1])) best = i;
-        if (best != c1) for (int j = 0; j < 2 * m; j++) { const R t = M[c1][j]; M[c1][j] = M[best][j]; M[best][j] = t; }
-        const R d = 1 / M[c1][c1]; for (int j = 0; j < 2 * m; j++) M[c1][j] *= d;
-        for (int i = 0; i < m; i++) if (i != c1) { const R f = M[i][c1]; if (f != 0) for (int j = 0; j < 2 * m; j++) M[i][j] -= f * M[c1][j]; }
+        if (best != c1) for (int j = 0; j < 2 * m; j++) { const float t = M[c1][j]; M[c1][j] = M[best][j]; M[best][j] = t; }
+        const float d = 1 / M[c1][c1]; for (int j = 0; j < 2 * m; j++) M[c1][j] *= d;
+        for (int i = 0; i < m; i++) if (i != c1) { const float f = M[i][c1]; if (f != 0) for (int j = 0; j < 2 * m; j++) M[i][j] -= f * M[c1][j]; }
     }
-    for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) to[p.inverse_at[c] + (size_t)i * m + j] = (float)M[i][m + j];
+    for (int i = 0; i < m; i++) for (int j = 0; j < m; j++) to[p.inverse_at[c] + (size_t)i * m + j] = M[i][m + j];
+  }
 }
-HD void product(const View& s, const float* z, int t) { const int u = t / s.W, k = t % s.W; R g = 0, c = 0; for (int p = s.start[u]; p < s.start[u + 1]; p++) { const size_t e = (size_t)p * s.W + k; const R x = z[(size_t)s.column[p] * s.W + k]; g += s.G[e] * x; c += s.C[e] * x; } s.gz[t] = g; s.cz[t] = c; }
-HD void through_time(const View& s, int u) { R charge = 0, current = 0; for (int k = 0; k < s.W; k++) { const size_t e = (size_t)u * s.W + k; const R q = s.cz[e], before = s.q1[k] * charge + s.i1[k] * current; current = before + s.a[k] * q; charge = q; s.w[e] = (s.gz[e] + current) * s.scale[e]; } }
+#endif
 
 #ifdef CARD
 __global__ void dots_(View s, int j, R* out) {                 // w with vectors 0..j and itself, a block for each (vector, part)
@@ -60,10 +81,10 @@ __global__ void dots_(View s, int j, R* out) {                 // w with vectors
     cell[threadIdx.x] = t; for (int d = PER / 2; d; d >>= 1) { __syncthreads(); if (threadIdx.x < d) cell[threadIdx.x] += cell[threadIdx.x + d]; }
     if (threadIdx.x == 0) out[i * PARTS + part] = cell[0];
 }
-__global__ void leave_(View s, int j, const R* parts, int last) {    // w -= sum of h_i V_i; `last`: at length one it is vector j + 1
-    __shared__ R h[PER]; const int i = threadIdx.x; if (i <= j + last) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; } __syncthreads();
+__global__ void leave_(View s, int j, const R* parts) {    // w - sum of h_i V_i, at length one, is vector j + 1
+    __shared__ R h[PER]; const int i = threadIdx.x; if (i <= j + 1) { R t = 0; for (int p = 0; p < PARTS; p++) t += parts[i * PARTS + p]; h[i] = t; } __syncthreads();
     const size_t size = (size_t)s.n * s.W, e = blockIdx.x * PER + threadIdx.x; if (e >= size) return; R t = s.w[e]; for (int k = 0; k <= j; k++) t -= h[k] * s.V[k * size + e];
-    if (last) { R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; s.V[(j + 1) * size + e] = left > 0 ? t / sqrt(left) : 0; } else s.w[e] = t;
+    R left = h[j + 1]; for (int k = 0; k <= j; k++) left -= h[k] * h[k]; s.V[(j + 1) * size + e] = left > 0 ? t / sqrt(left) : 0;
 }
 #endif
 
@@ -117,11 +138,12 @@ int main(int argc, char** argv) {
     }
     Plan down[2] = {by_row[0].plan(), by_row[1].plan()}, up[2] = {by_column[0].plan(), by_column[1].plan()}; Patch patch[2];
     for (int s = 0; s < 2; s++) { Rows& p = patched[s]; patch[s] = {(int)p.row.size(), (int)p.at.size(), put(p.row), put(p.step), put(p.cluster), put(p.start), nullptr, put(p.at)}; }
-    View s{n, W, put(start), put(column), put(G), put(C), put(a), put(q1), put(i1), put(scale), put(held_C), room<R>((MOST + 1) * size), room<R>(size), room<R>(size), room<R>(size), room<float>(MOST * size), room<float>(size), room<float>(size), room<float>(std::max(patched[0].row.size(), patched[1].row.size())), put(inverse_host)};
+    auto single = [](const std::vector<R>& v) { return put(std::vector<float>(v.begin(), v.end())); };
+    View s{n, W, put(start), put(column), single(G), single(C), single(scale), single(held_C), put(a), put(q1), put(i1), room<R>((MOST + 1) * size), room<R>(size), room<float>(size), room<float>(size), room<float>(MOST * size), room<float>(size), room<float>(size), room<float>(std::max(patched[0].row.size(), patched[1].row.size())), put(inverse_host)};
     std::vector<R> r0(size); R first = 0; for (size_t e = 0; e < size; e++) { r0[e] = b[e] * scale[e]; first += r0[e] * r0[e]; } first = std::sqrt(first); for (R& v : r0) v /= first;
     std::printf("== layout on %s: %d unknowns, %d steps, %d entries; %zu held matrices of %d entries, %d and %d blocks a product; patches of %zu and %zu rows; the testbed took %d applications to %g\n", name.c_str(), n, W, entries, held.size(), held[0].start[n], down[0].blocks, up[0].blocks, patched[0].row.size(), patched[1].row.size(), head[3], stop[0]);
 #ifdef CARD
-    R *far1 = room<R>(PARTS * (MOST + 2)), *far2 = room<R>(PARTS * (MOST + 2)), *near1, *near2; ok(cudaHostAlloc(&near1, 8 * PARTS * (MOST + 2), 0)); ok(cudaHostAlloc(&near2, 8 * PARTS * (MOST + 2), 0));
+    R *far = room<R>(PARTS * (MOST + 2)), *near; ok(cudaHostAlloc(&near, 8 * PARTS * (MOST + 2), 0));
     auto groups = [](size_t c) { return (int)((c + PER - 1) / PER); };
 #endif
     auto precondition = [&](int j, bool with) {
@@ -138,13 +160,13 @@ int main(int argc, char** argv) {
         while (std::fabs(t.back()) > stop[0] * first && used < MOST) {
             const int j = used; const float* z = s.Z + j * size; precondition(j, with); EACH(n * W, product(s, z, i)); EACH(n, through_time(s, i)); std::vector<R> c(j + 2);
 #ifdef CARD
-            dots_<<<(j + 1) * PARTS, PER>>>(s, j, far1); leave_<<<groups(size), PER>>>(s, j, far1, 0); dots_<<<(j + 2) * PARTS, PER>>>(s, j, far2); leave_<<<groups(size), PER>>>(s, j, far2, 1);
-            ok(cudaMemcpyAsync(near1, far1, 8 * PARTS * (j + 1), cudaMemcpyDeviceToHost)); ok(cudaMemcpyAsync(near2, far2, 8 * PARTS * (j + 2), cudaMemcpyDeviceToHost)); wait();
-            R left = 0; for (int k = 0; k < PARTS; k++) left += near2[(j + 1) * PARTS + k];
-            for (int i = 0; i <= j; i++) { R p = 0, q = 0; for (int k = 0; k < PARTS; k++) { p += near1[i * PARTS + k]; q += near2[i * PARTS + k]; } c[i] = p + q; left -= q * q; }
+            dots_<<<(j + 2) * PARTS, PER>>>(s, j, far); leave_<<<groups(size), PER>>>(s, j, far);
+            ok(cudaMemcpyAsync(near, far, 8 * PARTS * (j + 2), cudaMemcpyDeviceToHost)); wait();
+            R left = 0; for (int k = 0; k < PARTS; k++) left += near[(j + 1) * PARTS + k];
+            for (int i = 0; i <= j; i++) { for (int k = 0; k < PARTS; k++) c[i] += near[i * PARTS + k]; left -= c[i] * c[i]; }
             c[j + 1] = std::sqrt(std::max(left, 0.));
 #else
-            for (int pass = 0; pass < 2; pass++) for (int i = 0; i <= j; i++) { R d = 0; for (size_t e = 0; e < size; e++) d += s.V[i * size + e] * s.w[e]; c[i] += d; for (size_t e = 0; e < size; e++) s.w[e] -= d * s.V[i * size + e]; }
+            for (int i = 0; i <= j; i++) { R d = 0; for (size_t e = 0; e < size; e++) d += s.V[i * size + e] * s.w[e]; c[i] += d; for (size_t e = 0; e < size; e++) s.w[e] -= d * s.V[i * size + e]; }
             R left = 0; for (size_t e = 0; e < size; e++) left += s.w[e] * s.w[e]; c[j + 1] = std::sqrt(left); for (size_t e = 0; e < size; e++) s.V[(j + 1) * size + e] = s.w[e] / c[j + 1];
 #endif
             for (int i = 0; i < j; i++) { const R p = cosine[i] * c[i] + sine[i] * c[i + 1]; c[i + 1] = cosine[i] * c[i + 1] - sine[i] * c[i]; c[i] = p; }
@@ -176,7 +198,7 @@ int main(int argc, char** argv) {
     }
     if (patches) {
         float* made = room<float>(inverse_host.size()); Times t;
-        for (int r = 0; r < repeats; r++) { wait(); const double began = now(); for (int g2 = 0; g2 < 2; g2++) { const Patch p = patch[g2]; EACH(p.clusters, invert(s, p, made, i)); } wait(); t.add(now() - began); }
+        for (int r = 0; r < repeats; r++) { wait(); const double began = now(); for (int g2 = 0; g2 < 2; g2++) { invert(s, patch[g2], made); } wait(); t.add(now() - began); }
         std::vector<float> got(inverse_host.size()); get(got, made); double off = 0, most = 0; for (size_t i = 0; i < got.size(); i++) { off = std::max(off, (double)std::fabs(got[i] - inverse_host[i])); most = std::max(most, (double)std::fabs(inverse_host[i])); }
         std::printf("INVERT %d clusters: %.1f us, largest difference %.1e of the largest entry\n", patch[0].clusters + patch[1].clusters, t.at(.5), off / most);
     }
@@ -185,7 +207,7 @@ int main(int argc, char** argv) {
     const float* z = s.Z; const R* v = s.V; float* z1 = s.Z; const int j = 6; const Patch p = patch[1];
     each("right side, odd", [&] { EACH(n * (W / 2), right_side(s, z, v, 1, i)); }); each("Y", [&] { team(down[0].blocks, Product{down[0], s.right, s.middle, W, 1}); }); each("Y'", [&] { team(up[0].blocks, Product{up[0], s.middle, z1, W, 1}); });
     if (patches) { each("patch residual", [&] { EACH(p.rows, patch_residual(s, p, z, i)); }); each("patch apply", [&] { EACH(p.rows, patch_apply(s, p, z1, i)); }); }
-    each("product", [&] { EACH(n * W, product(s, z, i)); }); each("through time", [&] { EACH(n, through_time(s, i)); }); each("dots of 7", [&] { dots_<<<(j + 1) * PARTS, PER>>>(s, j, far1); }); each("leave of 7", [&] { leave_<<<groups(size), PER>>>(s, j, far1, 0); });
+    each("product", [&] { EACH(n * W, product(s, z, i)); }); each("through time", [&] { EACH(n, through_time(s, i)); }); each("dots of 7", [&] { dots_<<<(j + 2) * PARTS, PER>>>(s, j, far); }); each("leave of 7", [&] { leave_<<<groups(size), PER>>>(s, j, far); });
 #endif
     return 0;
 }

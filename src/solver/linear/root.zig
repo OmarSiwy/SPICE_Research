@@ -19,6 +19,8 @@
 //! - `pub const direct`: the two behind one closed enum, as a lane batch calls them.
 //! - `pub const cache`: the factor cache of a block whose values depend on its key alone.
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
+//! - `pub const pencil`: those of a sparse one nearest a point, block by block.
+//! - `pub const sparse_eigen`: those of one large block.
 //! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
 //! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
 //! - `pub const exact`: the sparse factor of the matrix itself, in the way the plan has it.
@@ -44,6 +46,10 @@ pub const direct = @import("direct.zig");
 pub const cache = @import("cache.zig");
 /// The finite eigenvalues of a small dense pencil.
 pub const dense_eigen = @import("dense_eigen.zig");
+/// The eigenvalues of a sparse pencil nearest a point, block by block.
+pub const pencil = @import("pencil.zig");
+/// The eigenvalues of a large sparse block nearest a point.
+pub const sparse_eigen = @import("sparse_eigen.zig");
 /// N2, the torn-Krylov solver: registered item 5.
 pub const torn_krylov = @import("torn_krylov/root.zig");
 /// The sparse factor of the matrix itself, as the plan has it factored and solved.

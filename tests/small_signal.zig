@@ -474,37 +474,6 @@ test "the poles are the closed form's pair, the infinite ones dropped, and the t
     }
 }
 
-test "a pole-zero analysis past the dense limit fails its lane and runs nothing in its place" {
-    // Oracle: the rule that the size limit is an error, not a silent fallback: an RC
-    // ladder of `dense_eigen.unknowns_max` nodes and its source's branch is past the
-    // limit once bordered, so its row fails and publishes no pole.
-    const gpa = testing.allocator;
-    const nodes = 200;
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes, .name_bytes = 4 * nodes, .voltage_sources = 1, .resistors = nodes, .capacitors = nodes });
-    errdefer b.deinit();
-    var previous = b.node("n0");
-    b.voltageSource(previous, ground, 1);
-    for (1..nodes) |k| {
-        var label: [8]u8 = undefined;
-        const node = b.node(try std.fmt.bufPrint(&label, "n{d}", .{k}));
-        b.resistor(previous, node, 1e3);
-        b.capacitor(node, ground, 1e-12);
-        previous = node;
-    }
-    var circuit = try b.finish();
-    defer circuit.deinit();
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const rows = [_]pz.Params{.{ .source = .from(0), .output = .from(nodes - 1) }};
-    const queries = [_]core.Query{.{ .analysis = run.tagOf("pz"), .params = 0 }};
-    const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .op = &.{.{}}, .pz = &rows }, .{});
-    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
-    try testing.expectEqual(@as(usize, 0), report.results[0].npoints);
-}
-
 test "Y and S parameters of the gate and the output are the collection's at 1 and 10 kHz" {
     // Oracle: s04_ac.py's `ypar` (y21 with `out` shorted, y22 driving `out` with the gate
     // shorted, each from the reduced system with a row removed) and its S21 and S22 with

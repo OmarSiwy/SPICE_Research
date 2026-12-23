@@ -200,14 +200,15 @@ const Spine = struct {
     /// system, the sparse LU's symbolic step under minimum degree, under
     /// nested dissection too where its counts repay it or the ordering is
     /// pinned, and, when pinned, the dense factor's shape, as one `symbolic`
-    /// region with the Jacobian's slots as items; then, where N2 is torn
-    /// but not pinned, its trial solve (DECISIONS OR4), whose evaluation and
-    /// assembly are their own regions.
+    /// region with the Jacobian's slots as items; the entries of a held factor, and in a second
+    /// region what they leave to build (`Topology.extend`); then, where N2 is torn
+    /// but not pinned, its trial solve (DECISIONS OR4). The evaluations and
+    /// assemblies of both are their own regions.
     fn symbolic(spine: *Spine, pattern: sched.PatternId, worker: u32, whole_pool: ?*exec.Pool) void {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, whole_pool orelse &spine.solo[worker], spine.session) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -217,11 +218,10 @@ const Spine = struct {
                 return;
             },
         };
-        spine.topology.?.extend(spine.gpa, spine.session) catch |err| switch (err) {
-            error.StructurallySingular => spine.structurally_singular = true,
-            error.OutOfMemory => spine.out_of_memory = true,
-        };
         const topology = &spine.topology.?;
+        topology.hold(spine.gpa, spine.session) catch {
+            spine.out_of_memory = true;
+        };
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
@@ -229,6 +229,12 @@ const Spine = struct {
             spine.out_of_memory = true;
             break :blk null;
         };
+        const extended = probe.begin(spine.io);
+        topology.extend(spine.gpa, spine.session) catch |err| switch (err) {
+            error.StructurallySingular => spine.structurally_singular = true,
+            error.OutOfMemory => spine.out_of_memory = true,
+        };
+        probe.end(extended, spine.io, spine.ledger, worker, .from(0), .symbolic, 0);
         const torn = if (topology.torn) |*built| built else return;
         if (spine.session.overrides.linear == .torn_krylov) return;
         topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
@@ -276,7 +282,7 @@ const Spine = struct {
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
-                } else .none else .none;
+                } else if (spine.session.parameters.tnoise.len != 0) .noise_read else .none else .none;
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,

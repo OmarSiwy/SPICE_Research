@@ -39,6 +39,7 @@
 //! - `pub fn value(index: u16, card: []const f64, name: []const u8) CardError!f64`: a prepared card's parameter.
 //! - `pub fn same(index: u16, a: []const f64, b: []const f64) bool`: whether two prepared cards hold the same values.
 //! - `pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void`: a prepared card with one parameter moved.
+//! - `pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void`: a prepared card under another `gmin`.
 //! - `pub fn example(index: u16, card: []f64) CardError!void`: a card a model or kernel evaluates.
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
@@ -264,6 +265,24 @@ pub fn change(index: u16, card: []f64, name: []const u8, to: f64) CardError!void
     try refused(cards[model].set(card.ptr, name.ptr, name.len, to));
     try refused(cards[model].finish(card.ptr));
     if (try value(index, card, name) != to) return error.Overridden;
+    if (!std.mem.eql(u8, before[0..unknowns], merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
+    if (index != model and !try admits(index, card)) return error.ShapeParameter;
+}
+
+/// Has the prepared `card` of model or kernel `index` read `siemens` as the
+/// simulator's `gmin`: written, finished and offered to the same kernel
+/// again. A card given a `gmin` parameter of its own keeps that. Errors, after
+/// which the card is not to be used: `change`'s of its shape.
+/// Asserts that the card is one of that model's or kernel's.
+pub fn setGmin(index: u16, card: []f64, siemens: f64) CardError!void {
+    const model = baseOf(index);
+    assert(card.len == cardWords(model));
+    var before: [64]u8 = undefined;
+    var after: [64]u8 = undefined;
+    const unknowns = layout(model).unknown_count;
+    _ = merges(model, card, before[0..unknowns]);
+    cards[model].set_gmin(card.ptr, siemens);
+    try refused(cards[model].finish(card.ptr));
     if (!std.mem.eql(u8, before[0..unknowns], merges(model, card, after[0..unknowns]))) return error.ShapeParameter;
     if (index != model and !try admits(index, card)) return error.ShapeParameter;
 }
