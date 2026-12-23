@@ -12,7 +12,8 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; ladders=auto (engine/ladders.hpp: from a tenth of the unknowns on; 0, 1); whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; ladders=auto (engine/ladders.hpp: from a tenth of the unknowns on; 0, 1);
+//          whole_matrix=0 (1: a thinned L U of the matrix itself where steps are long, held_linear.hpp), renew=25, many=12; whole=0 (1: no budget at ground, which has no equation; 2: the wires' part of a node's diagonal is shared out too),
 //          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
@@ -251,7 +252,7 @@ struct Program {
             team.run([&](int t) { sum_charges(first.x, q.charge, q.Q, t); });
         }
         previous = first.x;
-        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
+        linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 0); linear.renew = r.option("renew", 25); linear.many = r.option("many", 12); linear.reach_each = r.option("reach_each", 0); linear.plain = r.option("plain", 0);
         linear.analyse(rows);
         linear.device_free = [this](double a, Vec& held) { device_free(a, held); };
         // The counts that the choice starts from: a held factor and an exact one for steps of a tenth of the longest.
@@ -583,7 +584,7 @@ struct Program {
     bool by_held(double a, const Vec& b, Vec& answer) {
         const double from = seconds_now();
         const long made = linear.factors;
-        const HeldLinear::Kept* f = linear.factor_for(a);
+        const HeldLinear::Kept* f = linear.factor_for(a, A.data());
         if (linear.factors != made) held_factor_s += seconds_now() - from;
         if (!f) return false;
         for (int k = 0; k < U; k++) tolerance_of[k] = run.tolerance.rel * std::fabs(x[node_at[k]]) + run.tolerance.volt;
@@ -611,18 +612,19 @@ struct Program {
     void solve_system(double a, const Vec& b, Vec& answer) {
         if (choice.open) {
             Choice::Band& band = choice.band(a);
-            if (band.tried >= 3) band.exact = band.us > choice.exact_now();
+            // A thinned factor of the matrix itself serves some eight solves, and the first of them pays for it.
+            if (band.tried >= (linear.whole > 0 ? 12 : 3)) band.exact = band.us > choice.exact_now();
             if (!band.exact) {
                 const double from = seconds_now(), made = held_factor_s;
                 if (by_held(a, b, answer)) {
                     const double us = 1e6 * (seconds_now() - from - (held_factor_s - made));
-                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, 10) : us;
+                    band.us = band.tried ? band.us + (us - band.us) / std::min(band.tried + 1, linear.whole > 0 ? 24 : 10) : us;
                     band.tried++;
                     choice.by_held++;
                     return;
                 }
                 band.exact = true;                              // it did not converge: never again at this length
-                band.us = 1e300; band.tried = 3;
+                band.us = 1e300; band.tried = 12;
             }
             choice.by_exact++;
             const double from = seconds_now();
@@ -787,6 +789,7 @@ IDEA(program, "a-timed") {
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.ticks, program.linear.ticks + 5, 0ull))); for (int k = 0; k < 5; k++) notes[inside[k]] = program.linear.ticks[k] / all; }
         const char* making[4] = {"making_matrix", "making_L", "making_cut", "making_slices"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
+        if (program.linear.whole_factors) { notes["whole_factors"] = program.linear.whole_factors; notes["whole_solves"] = program.linear.whole_solves; notes["renewed"] = program.linear.renewed; notes["whole_gticks"] = 1e-9 * program.linear.whole_ticks; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
         const char* names[7] = {"test_s", "evaluate_s", "assemble_s", "held_s", "exact_s", "publish_s", "bound_s"};
         if (program.profile) for (int k = 0; k < 7; k++) notes[names[k]] = program.spent[k];

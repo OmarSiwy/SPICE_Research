@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <numeric>
 #include <x86intrin.h>
 
 // L cut by the elimination tree: each thread owns whole subtrees, one does the top (campaign/matrix/split.cpp).
@@ -105,6 +106,18 @@ struct HeldLinear {
     struct Length { double a, spent; };
     std::vector<Length> lengths;
     int leaning = -1, on = -1;              // the length that leans, and the factor in use
+    // Long steps (mx-whole, one thread): where 1% of the rows are further than `whole` of their own diagonal from the
+    // device-free matrix, a thinned L U of the matrix itself, one for each factor of two of `a`, until it tires. A solve that
+    // has taken `renew` directions, a factor's price, makes one of its own matrix. The rows are compared, every eighth, only at
+    // a length whose last solve took `many` directions.
+    double whole = 0;                       // 0: never
+    int renew = 25, many = 12;
+    struct Whole { double a, spent; int solves; bool tired; Sliced sliced; };
+    std::vector<Whole> wholes;
+    struct Seen { double a; int last; Vec free; };
+    std::vector<Seen> seen;
+    int whole_on = -1, at_length = -1;
+    long whole_factors = 0, whole_solves = 0, renewed = 0;
     std::vector<Vec> z, c;
     Vec triangle, part, scale, r, x, held;
     std::vector<float> w;
@@ -141,7 +154,16 @@ if (!plain) {
         }
     }
     // Called by one thread before the team solves: a factor for steps of coefficient `a`.
-    const Kept* factor_for(double a) {
+    double now_a = 0;
+    const Kept* factor_for(double a, const double* values = nullptr) {
+        now_a = a;
+        whole_on = at_length = -1;
+        if (whole > 0 && values && !plain && team.size == 1) {
+            for (size_t k = 0; k < seen.size(); k++) if (std::fabs(std::log(a / seen[k].a)) <= std::log(same_a)) at_length = k;
+            if (at_length < 0) { at_length = seen.size(); seen.push_back({a, 0, {}}); }
+            if (seen[at_length].last >= many && far_from_free(seen[at_length], values)) whole_on = whole_for(a, values, false);
+            if (whole_on >= 0 && !shelf.empty()) { on = 0; leaning = -1; return &shelf[0]; }
+        }
         const Kept* best = nullptr;
         double off = std::log(std::max(same_a, near));
         for (const Kept& k : shelf) if (std::fabs(std::log(a / k.a)) <= off) { off = std::fabs(std::log(a / k.a)); best = &k; }
@@ -177,10 +199,54 @@ if (!plain) {
     }
 
     void learn() {
+        if (at_length >= 0) seen[at_length].last = used + (whole_on >= 0 ? many : 0);       // on a whole one: look again every time
+        if (whole_on >= 0) {
+            Whole& w = wholes[whole_on];
+            w.solves++; w.spent += used;
+            if (used * (double)w.solves > w.spent) w.tired = true;
+            whole_solves++;
+            return;
+        }
         Kept& k = shelf[on];
         if (leaning >= 0) lengths[leaning].spent += std::max(0., used - k.mean);
         else { k.solves++; k.mean += (used - k.mean) / k.solves; }
     }
+
+    Vec off;
+    bool far_from_free(Seen& s, const double* values) {
+        if (s.free.empty()) device_free(s.a, s.free);
+        off.clear();
+        for (int i = 0; i < n; i += 8) {
+            double t = 0;
+            for (int p = rows.start[i]; p < rows.start[i + 1]; p++) t += std::fabs(values[p] - s.free[p]);
+            off.push_back(t / std::fabs(s.free[diagonal[i]]));
+        }
+        std::nth_element(off.begin(), off.begin() + (size_t)(.99 * off.size()), off.end());
+        return off[(size_t)(.99 * off.size())] > whole;
+    }
+    // The place of a thinned L U for steps of `a`: the one there, or a new one of `values` if it is tired or `now`. -1: none.
+    int whole_for(double a, const double* values, bool now) {
+        int place = -1;
+        for (size_t k = 0; k < wholes.size(); k++) if (std::fabs(std::log2(a / wholes[k].a)) <= .5) place = k;
+        if (place >= 0 && !wholes[place].tired && !now) return place;
+        const unsigned long long from = __rdtsc();
+        Ints order(n);
+        std::iota(order.begin(), order.end(), 0);
+        SparseLU lu;
+        if (!lu.factor(rows, values, order, cut)) return -1;
+        for (int i = 0; i < n; i++) for (int p = lu.upper_start[i]; p < lu.upper_start[i + 1]; p++) lu.upper_value[p] *= lu.inverse[i];
+        if (place < 0) { place = wholes.size(); wholes.emplace_back(); }
+        Whole& w = wholes[place];
+        w.a = a; w.spent = renew; w.solves = 0; w.tired = false;
+        w.sliced.n = n; w.sliced.inverse = lu.inverse;
+        w.sliced.down.resize(1); w.sliced.up.resize(1);
+        w.sliced.down[0].build(n, 0, n, lu.lower_start, lu.lower, lu.lower_value, false);
+        w.sliced.up[0].build(n, 0, n, lu.upper_start, lu.upper, lu.upper_value, true);
+        whole_factors++;
+        whole_ticks += __rdtsc() - from;
+        return place;
+    }
+    unsigned long long whole_ticks = 0;
 
     static double dot(const double* a, const double* b, int m) {
         double t[16] = {};
@@ -225,7 +291,7 @@ if (!plain) {
     void solve(const Kept& kept, const double* values, const double* b, const double* test, int t) {
         if (!plain) {
             solve_single(kept, values, b, test, t);
-            if (converged) return;
+            if (converged || whole_on >= 0) return;         // a factor of the matrix itself did not do: the caller's exact one
             if (t == 0) again++;            // f32 did not do: once more in f64
             team.wait(t);
         }
@@ -301,7 +367,7 @@ if (!plain) {
     static void add(float* y, float f, const float* v, int m) { for (int i = 0; i < m; i++) y[i] += f * v[i]; }
 
     void sweep_single(const Kept& kept, float* z_, int t, int lo, int hi) {
-        const Sliced& f = kept.sliced;
+        const Sliced& f = whole_on >= 0 ? wholes[whole_on].sliced : kept.sliced;
         const Ints &from = kept.factor.from, &back = kept.factor.back;
         const int top = team.size;
         if (team.size == 1) {
@@ -364,11 +430,27 @@ if (!plain) {
             for (int i = k - 1; i >= 0; i--) { for (int j = i + 1; j < k; j++) y[i] -= triangle[i * most + j] * y[j]; y[i] /= triangle[i * most + i]; }
         };
         float shrunk[128];
+        int gave_up = 0;
+        bool slow = false;
+        double at_once = 1;                                     // how far the update had come when a factor was given up
         bool good = largest == 0;
         lap(0);
         if (largest > 0 && std::isfinite(largest)) for (; k < most; k++) {
             if (t == 0 && (int)zf[k].size() != n + 1) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); }
             team.wait(t);
+            if ((k == renew || slow) && !gave_up && whole > 0 && team.size == 1) {
+                slow = false;
+                gave_up = k;                                    // what is found stays, the rest is solved on the matrix's own factor
+                const int own = whole_for(now_a, values, true);
+                if (own >= 0) {
+                    combine();
+                    for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x[i] += f * v[i]; }
+                    whole_on = own;
+                    renewed++;
+                    k = 0;
+                    at_once = reach;
+                }
+            }
             float *z_ = zf[k].data(), *c_ = cf[k].data();
             sweep_single(kept, z_, t, lo, hi);
             lap(1);
@@ -394,11 +476,15 @@ if (!plain) {
             for (int i = lo; i < hi; i++) { const float d = std::fabs(z_[i]) * of[i]; worst_ = std::max(worst_, d); wild += !(d < 1e30f); }
             far[1] = wild ? 1e300 : worst_;
             team.most_of(t, far, 2);
-            if (look) reach = far[0];
+            if (look) reach = std::max(at_once, far[0]);
             lap(4);
             if (far[1] <= std::max(share * reach, reach > 3 ? loose : 0.)) { good = true; break; }
             shrunk[k] = float(std::min(far[1], 1e38));
-            if (far[1] > 1e30 || (k >= 12 && shrunk[k] > .5f * shrunk[k - 6])) break;           // rounding is what is left
+            if (far[1] > 1e30) break;
+            if (k >= 12 && shrunk[k] > .5f * shrunk[k - 6]) {   // rounding is what is left, or the factor no longer fits
+                if (whole <= 0 || gave_up || team.size > 1) break;
+                slow = true;
+            }
             matrix.multiply(z_, scale_f.data(), c_, first, last);
             lap(2);
             double own[128] = {};
@@ -418,7 +504,7 @@ if (!plain) {
         combine();
         for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x[i] += f * v[i]; }
         if (good && largest > 0) for (int i = lo; i < hi; i++) x[i] += zf[k][i];
-        if (t == 0) { converged = good; used = k + (good && largest > 0); sweeps += used; solutions++; learn(); }
+        if (t == 0) { converged = good; used = k + (good && largest > 0); sweeps += used; solutions++; learn(); if (gave_up && whole_on >= 0) { sweeps += gave_up; used += gave_up; } }
         team.wait(t);
         lap(4);
     }
