@@ -13,6 +13,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 ### ES-ND-level Level-structure nested dissection: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). `development`'s `nd.zig`, forced: 21.1 M pairs against our 5.5 on `digital_pll`, 19.9 against 4.6, 57.1 against 23.1; 0.54 against 0.61 on `sram_10k`, where minimum degree has 0.25. By its own rule it is never chosen on these decks. In time 0.72 to 1.0 of ours, 1.5 on `sram_10k`. *Why:* a middle level of a breadth-first search is wide in a circuit graph, and its refinement moves one vertex at a time; ours coarsens first, so one move takes a whole neighbourhood.
+
 **2026-12-22, campaign, both paths.** On a card: closed, counted: 116 times the entries where the partitioner has 2.6; a shallow tree is worth entries on a card, but the partitioner's tree is the shallower one too, and no tree is walked there each round.
 
 - **What it is.** Bisect by breadth-first levels from a far node.

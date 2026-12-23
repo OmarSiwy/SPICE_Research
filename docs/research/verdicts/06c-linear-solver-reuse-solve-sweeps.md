@@ -299,7 +299,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-bbd Bordered block diagonal form with block bypass: DISCARDED (the border costs more than the whole factor)
 
-**2026-12-23, by the clock** ([research/espice](../../../research/espice/README.md)). Given the best partition a flat circuit has (blocks to 64, a border to 511), ESpice's engine takes 3.1 to 23 times its own flat factor; it can cut four of eleven decks.
+*Why it loses:* it factors every block dense. A ring of 27 nodes has 83 entries of 729, and `sram_10k` cut at 64 unknowns leaves 364 blocks of up to 53, each made dense with its share of the border. It would need blocks that are dense, which a circuit has not, or many blocks asleep, which replay (RB1) already uses without a border.
+
+**2026-12-23, by the clock** ([research/espice](../../../research/espice/README.md)). Given the best partition a flat circuit has (blocks to 64, a border to 511), ESpice's engine takes 3.1 to 23 times its own flat factor; it can cut four of twelve decks.
 
 **2026-12-22, campaign, both paths.** Counted with METIS's cuts on `gpio_control_block`, `digital_pll`, `caravel_clocking`, two meshes and `RAM128`. The border is 2 to 28% of the unknowns and nearly dense once the blocks are gone: 1.0 to 14 times the pairs of a whole nested-dissection factor, against a line of 0.3. Its good half, skipping blocks that did not change, is what a held factor does with no border at all. [counts](../../../research/campaign/last/logs/blocks.txt).
 
@@ -398,3 +400,18 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Counted** (the same script). 13 directions at 1 ps for 11 to 12 without such nodes, 32 at 10 ps for 38 to 40; 20 to 22 at 1 ps if one mean served widths from 1 to 8.
 - **What it leaves.** Two rows more a transistor in every vector, and no replay of such a transistor (`kept_shape.zig`).
 - **Line proposed.** A BSIM4 block with `rdsmod=1`: factor and solve at most 0.5 of the exact factor's time, at most two directions a solve more than with `rdsmod=0`, iterations within 1%; circuits without internal nodes keep their bytes.
+### ES-same No factor where the matrix is bit for bit the last one: DISCARDED (worth 1% before its cost)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Ours* skips a factor by its key where a block has no device (`core-K15`) and otherwise factors at every iteration, or holds. *Counted in our runs, replay on, to the last repeat of each:* `sram_10k` 70 of 281 matrices, `sram_1k` 71 of 339, `tran_post_2k` 37 of 403, `tran_chain_10k` 33 of 488, `logic_10k` 13 of 200, `digital_pll` 4 of 429. *Why so many:* the second iteration of a quiet step finds every transistor within its budget and evaluates none, so the matrix stands. *Why it pays nothing all the same:* `sram_10k` is held, where a factor is not made anyway; on `sram_1k` it saves 0.6 ms of 57, on `tran_post_2k` 2.7 of 148, and the copy of the values, a write of the whole matrix every iteration, takes back a quarter to nearly all.
+
+**Reopen.** The pull into the matrix reads the old value's line in any case: a flag there costs one OR an entry and no copy.
+
+### ES-zero-skip Skip the columns whose solution is zero: DISCARDED (it costs its owner time)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Ours has no such test. Taken out of ESpice's solve, that solve gets faster on every deck but the smallest: 5.7 to 5.1 us, 28.2 to 26.4, 134 to 127. *Why:* the zeros of the right-hand side (0 to 11%) fill in after a few steps, so the test is nearly always false and buys nothing, and it stands between every column and the next: a compare and a branch a column of one to nine entries, mispredicted where the zeros do lie.
+
+**Reopen.** Sparse right-hand sides, through the reach.
+
+### ES-stacked AC as a real system of twice the size: DISCARDED
+
+**2026-12-23, read, not run** ([research/espice](../../../research/espice/README.md)): the twelve matrices of that day are real. ESpice has both: the doubled real system on the lanes of its real factor, and `lane/clu.zig`, complex, its pivots chosen on a real matrix of the moduli. *Ours* is complex alone (`ComplexNumeric`), pivots from the operating point. *Why complex is better:* a pair is 4 multiplies and one index where the doubled form has 8 and four, and the doubled pattern costs twice the ordering. What the race of 22 December found better in ESpice's AC is its planes, not the form: `sv-ac-planes`, still planned.

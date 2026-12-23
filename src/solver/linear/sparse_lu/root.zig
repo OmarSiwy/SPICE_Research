@@ -49,7 +49,7 @@
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
 //! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks the GPU entries run, the oracle of
-//! - `pub const refactorSupernodes`, `pub const solveSupernodes`: the lane-group bodies the host runs, a supernode's run at a time.
+//! - `pub const refactorSupernodes`: the lane-group body the host runs, a supernode's run at a time.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -126,8 +126,6 @@ pub const refactorLanes = replay.refactorLanes;
 pub const solveLanes = replay.solveLanes;
 /// The replay of one group of lanes a supernode's run at a time, bitwise `refactorLanes`: the host's.
 pub const refactorSupernodes = replay.refactorSupernodes;
-/// The solve of one group of lanes with the forward sweep by supernodes, bitwise `solveLanes`: the host's.
-pub const solveSupernodes = replay.solveSupernodes;
 /// The transposed solve of one group of lanes on a replay's planes.
 pub const solveTransposedLanes = replay.solveTransposedLanes;
 /// What one entry of a factor is: real or complex.
@@ -465,10 +463,7 @@ fn solveWith(comptime orientation: Orientation, numeric: anytype, applied: Appli
     const lanesOf = struct {
         inline fn body(comptime F: type, structure: *const Symbolic, planes: anytype, right_hand_sides: anytype, count: usize, lane_count: usize, first: usize) void {
             switch (orientation) {
-                .direct => if (own_factors.bySupernodes(structure))
-                    @call(.always_inline, replay.solveSupernodes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first })
-                else
-                    @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
+                .direct => @call(.always_inline, replay.solveLanes, .{ F, structure.*, planes, right_hand_sides, count, lane_count, first }),
                 .transposed => replay.solveTransposedLanes(F, structure, planes, right_hand_sides, count, lane_count, first),
             }
         }
@@ -534,6 +529,7 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
             if (!holdsPlaneLane(batch.epoch_of_lane[first..][0..F.width])) return;
             const tables = shared_context.structure;
             const thresholds = shared_context.pivoting;
+            const planes = .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal, .work = batch.work };
             // The replay writes every lane's estimates; a lane off the planes keeps its own.
             const condition = batch.condition[first..][0..F.width].*;
             const growth = batch.growth[first..][0..F.width].*;
@@ -541,10 +537,12 @@ fn replayPlanes(numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: P
                 // One real lane with tiles replays tile by tile (K24). It is one chunk, which the pool's caller runs itself: the workers are free.
                 if (comptime F.width == 1 and element.kindOf(Batch.Plane) == .real) if (batch.tiles) |*tiles| {
                     assert(batch.lane_count == 1);
-                    break :failed tiles.refactor(tables, shared_context.values, .{ .lower = batch.lower, .upper = batch.upper, .diagonal = batch.diagonal }, batch.condition, batch.growth, thresholds.relative, thresholds.absolute, shared_context.pool);
+                    break :failed tiles.refactor(tables, shared_context.values, planes, batch.condition, batch.growth, thresholds.relative, thresholds.absolute, shared_context.pool);
                 };
                 break :failed if (own_factors.bySupernodes(tables))
                     replay.refactorSupernodes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute)
+                else if (F.width == 1 and batch.lane_count == 1)
+                    @call(.always_inline, replay.refactorLanes, .{ F, tables.*, shared_context.values, planes, batch.condition, batch.growth, tables.n, 1, 0, thresholds.relative, thresholds.absolute })
                 else
                     replay.refactorLanes(F, tables, shared_context.values, batch, batch.condition, batch.growth, tables.n, batch.lane_count, first, thresholds.relative, thresholds.absolute);
             };
@@ -1762,11 +1760,11 @@ fn gridValues(gpa: Allocator, random: std.Random, side: u32, lane_count: u32, co
     return .{ .assembly = assembly, .values = values };
 }
 
-test "the supernodal replay and forward sweep are bitwise the column walk's, real and complex, on random systems and grids, at every width" {
+test "the supernodal replay is bitwise the column walk's, real and complex, on random systems and grids, at every width" {
     // Oracle: the column walk, `replay.refactorLanes` and `replay.solveLanes` (the GPU
-    // entries' bodies), each lane at width 1. The supernodal bodies at widths 1, 2, 4 and
-    // 8 must give every L, U and pivot entry, both estimates, the failure mask and the
-    // solution bit for bit. The grids under nested dissection and minimum degree have
+    // entries' bodies), each lane at width 1. The supernodal body and the solve at widths 1,
+    // 2, 4 and 8 must give every L, U and pivot entry, both estimates, the failure mask and
+    // the solution bit for bit. The grids under nested dissection and minimum degree have
     // supernodes as wide as their separators; the random modified nodal systems have
     // few, and voltage-source branches.
     const gpa = testing.allocator;
@@ -1843,7 +1841,7 @@ test "the supernodal replay and forward sweep are bitwise the column walk's, rea
                 inline for (.{ width, 1 }) |W| while (lane + W <= lanes) : (lane += W) {
                     const F = Lanes(f64, W);
                     const failed = replay.refactorSupernodes(F, &symbolic, const_values, planes[0], estimates[0][0..lanes], estimates[0][lanes..], n, lanes, lane, pivoting.relative, pivoting.absolute);
-                    replay.solveSupernodes(F, &symbolic, planes[0], rhs[0], n, lanes, lane);
+                    replay.solveLanes(F, &symbolic, planes[0], rhs[0], n, lanes, lane);
                     var failed_lanes: [W]bool = @splat(false);
                     var mask = F.each(failed);
                     while (mask.next()) |at| failed_lanes[at] = true;
