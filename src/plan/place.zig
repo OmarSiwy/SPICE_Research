@@ -25,6 +25,7 @@
 //! - `pub const Refusal = struct`: the pin that was refused.
 //! - `pub fn place(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) Error!Plan`
 //! - `pub fn refusal(machine: *const Machine, features: *const Features, contract: Contract, overrides: Overrides) ?Refusal`
+//! - `pub fn windowWidth(cores: u32) u32`: the time steps a window would iterate together.
 //! - `pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const ModelCount, widths: []exec.Width) void`
 
 const std = @import("std");
@@ -125,6 +126,13 @@ pub fn modelWidths(plan: *const Plan, machine: *const Machine, models: []const M
     }
 }
 
+/// The steps a window would iterate together on `cores` cores where the
+/// planner's rule admits one: the width it plans once `window_proven`, and
+/// what an option waiting for that proof (`Reason.oracle_pending`) is shown at.
+pub fn windowWidth(cores: u32) u32 {
+    return @max(1, @min(cores, window_planned_max));
+}
+
 // ---- private ----
 
 /// What one of the two decisions returns: the values of `Values`
@@ -159,7 +167,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
         plan.classes[@backingInt(field)] = from.classes[index];
         plan.reasons[@backingInt(field)] = from.reasons[index];
     }
-    plan.estimate_nanoseconds = estimating.nanoseconds(plan.where, machine, &priced);
+    plan.estimate_nanoseconds = estimating.nanoseconds(plan.what.linear, plan.where, machine, &priced);
     plan.evaluate_basis = cost.evaluateBasis(&machine.host, &priced);
 
     const on_a_card = plan.where.evaluate != .cpu or plan.where.factor != .cpu;
@@ -183,8 +191,16 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     // reorders the elimination against replay.
     if (overrides.linear == .dense_lu and !contract.allows(.rounding)) return error.PinForbidden;
     if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
+    // The held factor is a transient's, on the host, on a matrix the trial found one for.
+    const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features) and (overrides.factor orelse .cpu) == .cpu;
+    if (overrides.linear == .held_factor) {
+        if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
+        if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
+    }
     set(&combined, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
+    else if (holds)
+        try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .held_factor, .held_factor, features, contract)
     else
         try registeredOr(planning.Linear, overrides.linear, .sparse_lu, .torn_krylov, .torn_krylov, features, contract));
 
@@ -217,7 +233,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try registeredOr(planning.Bypass, overrides.bypass, .none, .bit_equal, .bit_equal_bypass, features, contract));
+    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides.bypass));
 
     at.* = .estimator;
     set(&combined, .estimator, if (features.samples == 1)
@@ -315,7 +331,10 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const evaluate_card = located.values.card;
 
     at.* = .factor;
-    if (features.lanes > 1) {
+    if (what.linear == .held_factor) {
+        if ((overrides.factor orelse .cpu) != .cpu) return error.PinNotApplicable;
+        set(&located, .factor, Choice(exec.Backend){ .value = .cpu, .reason = if (overrides.factor == null) .not_applicable else .pinned });
+    } else if (features.lanes > 1) {
         if (overrides.factor) |pin| if (pin != located.values.evaluate) return error.PinNotApplicable;
         set(&located, .factor, Choice(exec.Backend){ .value = located.values.evaluate, .class = located.classes[comptime positionIn(planning.Placement, .evaluate)], .reason = .whole_batch });
     } else if (overrides.factor) |pin| {
@@ -348,6 +367,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
         const class: Class = if (pin == .replay) .exact else .rounding;
         if (!contract.allows(class)) return error.PinForbidden;
+        if (pin != .replay and what.linear == .held_factor) return error.PinNotApplicable;
         break :blk .{ .value = pin, .class = class, .reason = .pinned };
     } else solveForm(&machine.host, on_card, features, contract);
     set(&located, .solve_form, form_choice);
@@ -380,6 +400,18 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     return located;
 }
 
+/// Which transistors an iteration evaluates: the pin where it applies and the
+/// contract allows its class; else replay on a budget, else bit-equal
+/// bypass, each where it is admitted and proven. The step machine publishes
+/// the point of its own stages, which a replay's budget was not judged with.
+fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?planning.Bypass) Error!Choice(planning.Bypass) {
+    const applies = features.family == .transient and integrator == .trapezoid_gear2;
+    if (pin == .budget and !applies) return error.PinNotApplicable;
+    const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
+    if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
+    return registeredOr(planning.Bypass, pin, .none, .bit_equal, .bit_equal_bypass, features, contract);
+}
+
 /// How many time steps are iterated together: the pin where the contract
 /// allows its class, else one until the window has passed its kill line on
 /// real cores inside this core (`window_proven`), and from then on one a
@@ -400,7 +432,7 @@ fn window(host: *const Host, features: *const Features, integrator: planning.Int
     if (cores < window_cores_min or instances < window_instances_min) return .{ .value = 1, .reason = .features_do_not_admit };
     if (!contract.allows(.tolerance)) return .{ .value = 1, .reason = .contract_forbids };
     if (!window_proven) return .{ .value = 1, .reason = .oracle_pending };
-    return .{ .value = @min(cores, window_planned_max), .class = .tolerance, .reason = .registered };
+    return .{ .value = windowWidth(cores), .class = .tolerance, .reason = .registered };
 }
 
 /// Writes one choice into the half of the plan it belongs to: its value,

@@ -77,7 +77,7 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     const steps = features.family == .operating_point or features.family == .transient;
     const repeats = features.family == .transient or what.sweep == .warm;
     const replayed = (overrides.solve_form orelse .replay) == .replay and (overrides.factor orelse .cpu) == .cpu;
-    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and what.linear == .sparse_lu;
+    const admitted = features.rows_in_lanes and (repeats or pinned and steps) and replayed and (what.linear == .sparse_lu or what.linear == .held_factor);
     // A session's pin says nothing to its analyses that never step a real factor.
     if (pinned and !steps) return .{ .value = .minimum_degree, .reason = .not_applicable };
     if (pinned and !admitted) return error.PinNotApplicable;

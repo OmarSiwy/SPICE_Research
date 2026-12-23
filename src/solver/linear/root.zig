@@ -13,7 +13,6 @@
 //!
 //! Contents:
 //! - `pub const reduction`: the unknowns ideal sources fix, taken out of the matrix.
-//! - `pub const applyAt`: `apply` over the slots that are not zero.
 //! - `pub const apply`: `y = A x` per lane; `pub const apply_matrix`: its GPU entry; `pub const multiply`: its lane-group body.
 //! - `pub const sparse_lu`: Gilbert-Peierls sparse LU with frozen-pattern replay, the reference.
 //! - `pub const dense_lu`: dense LU with partial pivoting, the pinned stand-in for tiny systems.
@@ -22,12 +21,13 @@
 //! - `pub const dense_eigen`: the finite eigenvalues of a small dense pencil, for pole-zero.
 //! - `pub const nested_dissection`: registered item 1, the symbolic step's ordering for thick blocks.
 //! - `pub const torn_krylov`: registered item 5, the torn-Krylov solver.
+//! - `pub const exact`: the sparse factor of the matrix itself, in the way the plan has it.
+//! - `pub const held`: one factor for many matrices, and GCR on the exact one.
+//! - `pub const system`: what a member reads of a system, and what its solves count.
 //! - `pub const gmres`: flexible GMRES on a lane batch, one Arnoldi step at a time.
 
 /// `y = A x` per lane.
 pub const apply = @import("apply.zig").apply;
-/// `apply` over some slots of the pattern.
-pub const applyAt = @import("apply.zig").applyAt;
 /// The Newton matrix without the unknowns ideal sources fix.
 pub const reduction = @import("reduction.zig");
 /// The GPU entry of `apply`.
@@ -46,6 +46,12 @@ pub const cache = @import("cache.zig");
 pub const dense_eigen = @import("dense_eigen.zig");
 /// N2, the torn-Krylov solver: registered item 5.
 pub const torn_krylov = @import("torn_krylov/root.zig");
+/// The sparse factor of the matrix itself, as the plan has it factored and solved.
+pub const exact = @import("exact.zig");
+/// The held factor.
+pub const held = @import("held/root.zig");
+/// What a member reads and counts.
+pub const system = @import("system.zig");
 /// Flexible GMRES on a lane batch: N2's Krylov space.
 pub const gmres = @import("gmres.zig");
 /// Nested-dissection ordering, registered item 1: one of the symbolic step's orderings.
@@ -63,5 +69,7 @@ test {
     _ = cache;
     _ = dense_eigen;
     _ = torn_krylov;
+    _ = held;
+    _ = exact;
     _ = gmres;
 }

@@ -15,8 +15,11 @@
 //!     - `pub fn cellCount(map: SlotMap) u32`, `pub fn summedCellCount(map: SlotMap) u32`
 //! - `pub const Assembly = struct`: an owned `Pattern` and `SlotMap`.
 //!     - `pub fn deinit(assembly: *Assembly, gpa: Allocator) void`
-//! - `pub fn build(gpa: Allocator, unknown_count: u32, rows: []const UnknownId, columns: []const UnknownId) Allocator.Error!Assembly`
 //! - `pub const Subset = struct`: a pattern made of some slots of another.
+//! - `pub const Ends = struct`: the rows and columns of a list of contributions.
+//! - `pub const Located = struct`: a pattern and the slot of every contribution.
+//! - `pub fn build(gpa: Allocator, unknown_count: u32, rows: []const UnknownId, columns: []const UnknownId) Allocator.Error!Assembly`
+//! - `pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]Ends) Allocator.Error!Located`
 //! - `pub fn subset(memory: Allocator, gpa: Allocator, outer: Pattern, slots: []u32) Allocator.Error!Subset`
 
 const std = @import("std");
@@ -93,6 +96,19 @@ pub const Assembly = struct {
 pub const Subset = struct {
     pattern: Pattern,
     outer_slots: []const u32,
+};
+
+/// The rows and columns of a list of contributions, `none` for ground.
+pub const Ends = struct {
+    rows: []const UnknownId,
+    columns: []const UnknownId,
+};
+
+/// A pattern and the slot of every contribution (`locate`).
+pub const Located = struct {
+    pattern: Pattern,
+    /// One a contribution, `maxInt(u32)` for ground's.
+    slots: []u32,
 };
 
 /// Builds the pattern and slot map of a matrix of `unknown_count` unknowns.
@@ -178,6 +194,93 @@ pub fn build(
         .pattern = .{ .column_starts = column_starts, .row_of = row_of },
         .slot_map = .{ .segment_starts = segment_starts, .cell_of = cell_of },
     };
+}
+
+/// The pattern `build` gives the contributions of `lists` together, and
+/// each one's slot in it, the first list's and then the second's: for a
+/// caller that needs no staging order. Most contributions hit an entry
+/// another has hit, so none of them is sorted: they are dealt to their
+/// columns, a mark a row tells which of its column's rows it is, and only
+/// the rows new to a column are sorted. A third of the time of `build` and
+/// of reading the slots off its map (`research/campaign/last/columns.zig`).
+/// O(contributions + unknowns) time, a column of `m` rows `m log m`.
+/// The pattern lives in `memory`, the slots in `gpa` (the caller frees
+/// them), scratch in `gpa`. Asserts what `build` asserts.
+pub fn locate(memory: Allocator, gpa: Allocator, unknown_count: u32, lists: [2]Ends) Allocator.Error!Located {
+    const none: u32 = std.math.maxInt(u32);
+    const contribution_count = lists[0].rows.len + lists[1].rows.len;
+    assert(contribution_count <= handles.index_max);
+    assert(unknown_count <= handles.index_max);
+    const slots = try gpa.alloc(u32, contribution_count);
+    errdefer gpa.free(slots);
+
+    // The contributions dealt to their columns: each one's row and place in the lists.
+    const Entry = struct { place: u32, row: u32 };
+    const ends = try gpa.alloc(u32, @as(usize, unknown_count) + 1);
+    defer gpa.free(ends);
+    @memset(ends, 0);
+    for (lists) |list| {
+        assert(list.rows.len == list.columns.len);
+        for (list.rows, list.columns) |row, column| {
+            if (row != .none and column != .none) ends[column.index() + 1] += 1;
+        }
+    }
+    for (ends[1..], ends[0..unknown_count]) |*end, start| end.* += start;
+    const dealt = try gpa.alloc(Entry, ends[unknown_count]);
+    defer gpa.free(dealt);
+    var place: u32 = 0;
+    for (lists) |list| for (list.rows, list.columns) |row, column| {
+        if (row == .none or column == .none) {
+            slots[place] = none;
+        } else {
+            assert(row.index() < unknown_count);
+            // Each column's start moves to its end, the next one's start.
+            const at = &ends[column.index()];
+            dealt[at.*] = .{ .place = place, .row = row.index() };
+            at.* += 1;
+        }
+        place += 1;
+    };
+
+    // Per row, the last column that held it and which of that column's rows it was.
+    const Mark = struct { column: u32, local: u32 };
+    const marks = try gpa.alloc(Mark, unknown_count);
+    defer gpa.free(marks);
+    @memset(marks, .{ .column = none, .local = 0 });
+    // A column's rows as they were met, each above its number there, so that one word sorts both.
+    const met = try gpa.alloc(u64, unknown_count);
+    defer gpa.free(met);
+    const slot_of_met = try gpa.alloc(u32, unknown_count);
+    defer gpa.free(slot_of_met);
+    var row_of: std.ArrayList(UnknownId) = .empty;
+    defer row_of.deinit(gpa);
+    const column_starts = try memory.alloc(u32, @as(usize, unknown_count) + 1);
+    errdefer memory.free(column_starts);
+    var start: u32 = 0;
+    for (ends[0..unknown_count], 0..) |end, column| {
+        const first: u32 = @intCast(row_of.items.len);
+        column_starts[column] = first;
+        var count: u32 = 0;
+        for (dealt[start..end]) |*entry| {
+            const mark = &marks[entry.row];
+            if (mark.column != column) {
+                mark.* = .{ .column = @intCast(column), .local = count };
+                met[count] = @as(u64, entry.row) << 32 | count;
+                count += 1;
+            }
+            entry.row = mark.local;
+        }
+        std.sort.pdq(u64, met[0..count], {}, std.sort.asc(u64));
+        try row_of.ensureUnusedCapacity(gpa, count);
+        for (met[0..count], first..) |word, slot| {
+            slot_of_met[@as(u32, @truncate(word))] = @intCast(slot);
+            row_of.appendAssumeCapacity(.from(@as(u32, @intCast(word >> 32))));
+        }
+        for (dealt[start..end]) |entry| slots[entry.place] = slot_of_met[entry.row];
+        start = end;
+    }
+    column_starts[unknown_count] = @intCast(row_of.items.len);
+    return .{ .pattern = .{ .column_starts = column_starts, .row_of = try memory.dupe(UnknownId, row_of.items) }, .slots = slots };
 }
 
 /// The pattern of the slots of `outer` that `slots` names, in `outer`'s
@@ -332,6 +435,58 @@ fn buildAndDeinit(gpa: Allocator) !void {
     const only: UnknownId = .from(0);
     var assembly = try build(gpa, 1, &.{ only, .none, only }, &.{ only, only, only });
     defer assembly.deinit(gpa);
+}
+
+fn locateAndFree(gpa: Allocator) !void {
+    const located = try locate(gpa, gpa, 2, .{ .{ .rows = &.{ .from(1), .from(0) }, .columns = &.{ .from(1), .from(1) } }, .{ .rows = &.{.none}, .columns = &.{.from(0)} } });
+    gpa.free(located.pattern.column_starts);
+    gpa.free(located.pattern.row_of);
+    gpa.free(located.slots);
+}
+
+test "locate gives the pattern of build and the slot whose segment holds each contribution" {
+    // Oracle: `build` on the two lists end to end: the slot of contribution `k` is the one whose
+    // segment holds `cell_of[k]`. Random lists with duplicates and ground, one column long
+    // enough for the sort's other arm, empty columns, and an empty first or second list.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x10ca7e);
+    const random = prng.random();
+    for (0..40) |trial| {
+        const n: u32 = 1 + random.uintLessThan(u32, 90);
+        const count = random.uintLessThan(u32, 700);
+        const rows = try gpa.alloc(UnknownId, count);
+        defer gpa.free(rows);
+        const columns = try gpa.alloc(UnknownId, count);
+        defer gpa.free(columns);
+        for (rows, columns) |*row, *column| {
+            row.* = if (random.uintLessThan(u32, 6) == 0) .none else .from(random.uintLessThan(u32, n));
+            column.* = switch (random.uintLessThan(u32, 6)) {
+                0 => .none,
+                1 => .from(n / 2),
+                else => .from(random.uintLessThan(u32, n)),
+            };
+        }
+        const cut = switch (trial % 4) {
+            0 => 0,
+            1 => count,
+            else => random.uintAtMost(u32, count),
+        };
+        var assembly = try build(gpa, n, rows, columns);
+        defer assembly.deinit(gpa);
+        const located = try locate(gpa, gpa, n, .{ .{ .rows = rows[0..cut], .columns = columns[0..cut] }, .{ .rows = rows[cut..], .columns = columns[cut..] } });
+        defer gpa.free(located.pattern.column_starts);
+        defer gpa.free(located.pattern.row_of);
+        defer gpa.free(located.slots);
+        try testing.expectEqualSlices(u32, assembly.pattern.column_starts, located.pattern.column_starts);
+        try testing.expectEqualSlices(UnknownId, assembly.pattern.row_of, located.pattern.row_of);
+        const starts = assembly.slot_map.segment_starts;
+        for (located.slots, assembly.slot_map.cell_of) |slot, cell| {
+            if (slot == std.math.maxInt(u32)) {
+                try testing.expect(cell.index() >= assembly.slot_map.summedCellCount());
+            } else try testing.expect(starts[slot] <= cell.index() and cell.index() < starts[slot + 1]);
+        }
+    }
+    try testing.checkAllAllocationFailures(gpa, locateAndFree, .{});
 }
 
 test "subset of the slots some contributions hit is the pattern build gives them" {

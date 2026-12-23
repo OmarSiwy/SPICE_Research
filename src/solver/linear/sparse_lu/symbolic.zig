@@ -28,7 +28,11 @@
 //! - `pub const Error`: why a pattern has no symbolic factor.
 //! - `pub const Symbolic = struct`: the frozen structure every lane replays.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Symbolic`
+//!     - `pub fn initOn(gpa: Allocator, pattern: Pattern, pivots: Pivots) Allocator.Error!Symbolic`
 //!     - `pub fn deinit(symbolic: *Symbolic, gpa: Allocator) void`
+//! - `pub const Pivots = struct`: the frozen pivot sequence alone.
+//!     - `pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Pivots`
+//!     - `pub fn deinit(pivots: *Pivots, gpa: Allocator) void`
 //! - `pub fn sequence(gpa: Allocator, pattern: Pattern, ordering: Ordering, column_of_step: []u32, step_of_row: []u32) Error!void`: the frozen pivots.
 //! - `pub fn structureOf(gpa: Allocator, column_starts: []const u32, rows: []const u32, column_of_step: []u32, step_of_row: []u32) Allocator.Error!Symbolic`: L and U under given pivots.
 //! - `pub const Walk = struct`: the column-by-column build both factors share.
@@ -138,14 +142,15 @@ pub const Symbolic = struct {
     /// `StructurallySingular` when no zero-free diagonal exists.
     /// Asserts that the pattern has at least one unknown.
     pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Symbolic {
-        const n = pattern.unknownCount();
-        assert(n >= 1);
-        const column_of_step = try gpa.alloc(u32, n);
-        errdefer gpa.free(column_of_step);
-        const step_of_row = try gpa.alloc(u32, n);
-        errdefer gpa.free(step_of_row);
-        try sequence(gpa, pattern, ordering, column_of_step, step_of_row);
-        return structureOf(gpa, pattern.column_starts, @ptrCast(pattern.row_of), column_of_step, step_of_row);
+        var pivots: Pivots = try .init(gpa, pattern, ordering);
+        errdefer pivots.deinit(gpa);
+        return initOn(gpa, pattern, pivots);
+    }
+
+    /// `init` on the pivot sequence of `pattern` found before, whose tables
+    /// the result then owns; on an error they stay the caller's.
+    pub fn initOn(gpa: Allocator, pattern: Pattern, pivots: Pivots) Allocator.Error!Symbolic {
+        return structureOf(gpa, pattern.column_starts, @ptrCast(pattern.row_of), pivots.column_of_step, pivots.step_of_row);
     }
 
     /// Frees every array with the `gpa` that built it.
@@ -154,6 +159,35 @@ pub const Symbolic = struct {
             gpa.free(@field(symbolic, field));
         }
         symbolic.* = undefined;
+    }
+};
+
+/// The frozen pivot sequence of a pattern alone, before any structure: for
+/// a caller that counts what an order would cost before it builds on it.
+pub const Pivots = struct {
+    /// The column of each step.
+    column_of_step: []u32,
+    /// The step of each row.
+    step_of_row: []u32,
+
+    /// `sequence` into tables of its own. The caller owns them: `deinit`,
+    /// or hand them to `Symbolic.initOn`. Asserts at least one unknown.
+    pub fn init(gpa: Allocator, pattern: Pattern, ordering: Ordering) Error!Pivots {
+        const n = pattern.unknownCount();
+        assert(n >= 1);
+        const column_of_step = try gpa.alloc(u32, n);
+        errdefer gpa.free(column_of_step);
+        const step_of_row = try gpa.alloc(u32, n);
+        errdefer gpa.free(step_of_row);
+        try sequence(gpa, pattern, ordering, column_of_step, step_of_row);
+        return .{ .column_of_step = column_of_step, .step_of_row = step_of_row };
+    }
+
+    /// Frees both tables with the `gpa` that built them.
+    pub fn deinit(pivots: *Pivots, gpa: Allocator) void {
+        gpa.free(pivots.column_of_step);
+        gpa.free(pivots.step_of_row);
+        pivots.* = undefined;
     }
 };
 

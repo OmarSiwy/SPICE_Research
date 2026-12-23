@@ -41,6 +41,9 @@ pub const Analysis = struct {
     sweep: bool = false,
     /// Whether the topology holds the lane factor's plan (`plan.Features.rows_in_lanes`).
     rows_in_lanes: bool = false,
+    /// The lane plan's operations, and the entries of the held factor the trial made (`plan.Features`).
+    lane_operations: u64 = 0,
+    held_entries: ?u64 = null,
     /// What the topology did with the nodes ideal sources fix (`plan.Features.fixed_nodes`).
     fixed_nodes: plan.FixedNodes = .none,
     /// Whether its lanes take a start the planner chooses (`plan.Features.chooses_start`).
@@ -104,6 +107,8 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
             .wide_front_share = wideShare(other),
         } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
+        .lane_operations = analysis.lane_operations,
+        .held_entries = analysis.held_entries,
         .fixed_nodes = analysis.fixed_nodes,
         .models = kernels,
         .krylov_iterations = if (trial) |measured| measured.iterations else null,
@@ -115,16 +120,18 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     return features;
 }
 
-/// The pins of `overrides` that reach a batch of `family`: an integrator
-/// and a window of steps the transients, a steady-state solver the periodic
+/// The pins of `overrides` that reach a batch of `family`: an integrator,
+/// a window of steps, a replay on a budget and a held factor the transients, a steady-state solver the periodic
 /// ones, a start those that choose one (DECISIONS T9, P5, BA3). A session
 /// holds the operating points of the first two and the dependents of the last.
 pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bool) plan.Overrides {
     var pins = overrides;
     if (family != .transient) pins.integrator = null;
     if (family != .transient) pins.window = null;
+    if (family != .transient and pins.bypass == .budget) pins.bypass = null;
     if (family != .periodic) pins.steady = null;
     if (!chooses_start) pins.initialiser = null;
+    if (family != .transient and pins.linear == .held_factor) pins.linear = null;
     return pins;
 }
 

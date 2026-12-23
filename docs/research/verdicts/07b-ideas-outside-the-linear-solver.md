@@ -354,6 +354,8 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 ### lin-contour Contour-integral eigensolvers for pole-zero: OPEN
 
+**2026-12-22, campaign, both paths.** A form of pole-zero, plan step 5 after lin-pz-sparse. The core must offer: the fused AC factor at complex frequencies chosen by the analysis, and a small dense eigenproblem, both of which stand.
+
 - **What it is.** Find the poles inside a region from shifted solves around its edge.
 - **Reasoning.** Named in round 3 and not researched. Its solves are independent complex factors of one pattern, which is our fused AC kernel; it finds *all* poles in a region, which shift-invert does not promise.
 - **What would improve or reopen it.** Next to `lin-pz-sparse`: 16 points around the band of interest on `ac_amp_100`, against the dense path.
@@ -379,7 +381,9 @@ These came from sources only the `linear` writer read (ESpice notes 04, 07, 09 a
 
 **2026-12-22, campaign (machine).** Discard. truth.py answers the need (two refined runs that share no code), and residual checks answer it for one solve. [report](../../../research/campaign/machine/REPORT.md)
 
-### lin-autotune Kernels found by search or a language model: OPEN
+### lin-autotune Kernels found by search or a language model: DISCARDED (what it would tune is 2% of a run)
+
+**2026-12-22, campaign, both paths.** Moot for what it was written for. Register-block shapes and tile thresholds tune the factor, which a held run makes 12 to 24 times: 0.5 to 2.4% of the run. The rest of its sense is in the calibration already: width per machine from measured rows.
 
 - **What it is.** Search kernel variants against an automatic oracle and timer.
 - **Reasoning.** No evidence here, but the condition named for it (an automated evaluator) exists: width 1 is the oracle and `research/factor` the timer.

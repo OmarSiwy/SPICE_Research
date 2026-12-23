@@ -21,40 +21,13 @@ const plan = @import("plan");
 const run = @import("run");
 const analyses = @import("analyses");
 const shared_example = @import("shared_example.zig");
-/// `fixtures/steady.zon`, written by `fixtures/steady.py`.
-const fixture: Fixture = @import("fixtures/steady.zon");
+const bench = @import("fixtures/periodic.zig");
+const fixture = bench.fixture;
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const op = analyses.Module(.op);
 const tran = analyses.Module(.tran);
 const pss = analyses.Module(.pss);
-
-/// The shape of `fixtures/steady.zon`.
-const Fixture = struct {
-    source: []const u8,
-    driven: struct { amplitude: f64, hertz: f64, steps: u32, vo: [4]f64, multipliers: [2]f64, orbit: []const [4]f64 },
-    settled: struct { steps: u32, vo: [4]f64 },
-    oscillator: struct {
-        inductance: f64,
-        capacitance: f64,
-        loss: f64,
-        gain: f64,
-        cubic: f64,
-        guess_volts: f64,
-        guess_period: f64,
-        volts: f64,
-        period: f64,
-        multipliers: [2]f64,
-        harmonics: [2]f64,
-    },
-    diode: struct { resistance: f64, offset: f64, amplitude: f64, hertz: f64, k3: Balanced, k10: Balanced },
-    harmonic_balance: struct { harmonics: u16, iterations: u32, vo: [4]f64, samples: []const [4]f64 },
-    pac: struct { harmonics: u16, hertz: f64, sidebands: [5][2]f64, brute: [5]f64 },
-    pnoise: struct { harmonics: u16, hertz: f64, total: f64, stationary: f64, shares: []const struct { name: []const u8, density: f64 } },
-};
-
-/// One harmonic-balance run of the diode bench.
-const Balanced = struct { samples: []const f64, iterations: u32, harmonics: [4]f64, phase_degrees: f64 };
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -108,47 +81,6 @@ fn time(result: core.Result, point: usize) f64 {
     return result.data[point * result.varnames.len];
 }
 
-/// The shared example driven at its gate by the collection's pump
-/// `1 + A cos(2 pi f t)`, a sine at 90 degrees.
-fn driven(gpa: Allocator) !Circuit {
-    return shared_example.buildDriven(gpa, .reference, .{ .sine = .{ .offset = 1, .amplitude = fixture.driven.amplitude, .frequency = fixture.driven.hertz, .phase = 90 } });
-}
-
-/// The collection's Van der Pol oscillator: `v` to ground through C, the
-/// loss conductance, an LRS coil with no series resistance and the cubic
-/// conductance. Unknowns: `v`, then the coil's current.
-fn oscillator(gpa: Allocator) !Circuit {
-    const o = fixture.oscillator;
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 4, .resistors = 1, .capacitors = 1, .batches = 2 });
-    errdefer b.deinit();
-    const v = b.node("v");
-    b.capacitor(v, ground, o.capacitance);
-    b.resistor(v, ground, 1.0 / o.loss);
-    const coil = try device.card(&b, .lrs, .{}, 1);
-    coil.instance(&b, .{ v, ground }, .{ .l = o.inductance, .rs = 0 });
-    const active = try device.card(&b, .cubic, .{}, 1);
-    active.instance(&b, .{ v, ground }, .{ .g1 = -o.gain, .g3 = o.cubic });
-    return b.finish();
-}
-
-/// The collection's diode bench driven by `1 + 0.5 cos(2 pi f t)`: the
-/// source, R, Q1 diode-connected and C1 at node `a`.
-fn diodeBench(gpa: Allocator) !Circuit {
-    const d = fixture.diode;
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 1, .waveform_values = 6, .batches = 3 });
-    errdefer b.deinit();
-    const in = b.node("in");
-    const a = b.node("a");
-    b.voltageWaveform(in, ground, .{ .sine = .{ .offset = d.offset, .amplitude = d.amplitude, .frequency = d.hertz, .phase = 90 } });
-    const r = try device.card(&b, .rt, .{}, 1);
-    r.instance(&b, .{ in, a }, .{ .r0 = d.resistance });
-    const q1 = try device.card(&b, .em1, .{ .bf = 100, .br = 2 }, 1);
-    q1.instance(&b, .{ a, a, ground }, .{ .is = 1e-14 });
-    const c1 = try device.card(&b, .cnl, .{ .a = 0.1 }, 1);
-    c1.instance(&b, .{ a, ground }, .{ .c0 = 100e-9 });
-    return b.finish();
-}
-
 /// The amplitudes `V0, |V1|, |V2|, |V3|` of `S` equally spaced samples of
 /// unknown `unknown` (points `0 .. S-1` of `result`), by direct sums.
 fn harmonics(result: core.Result, samples: usize, unknown: usize) [4]f64 {
@@ -179,7 +111,7 @@ test "shooting reaches the collection's driven orbit, point by point" {
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .steps = fixture.driven.steps }}, .shooting, tight);
     try testing.expectEqual(.complete, report.statuses[0]);
@@ -207,7 +139,7 @@ test "shooting's orbit is the long transient's settled period, their distance fa
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const period = 1.0 / fixture.driven.hertz;
     var distances: [2]f64 = undefined;
@@ -312,7 +244,7 @@ test "the oscillator's period and amplitude by shooting are the collection's, th
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try oscillator(gpa);
+    var circuit = try bench.oscillator(gpa);
     defer circuit.deinit();
     const o = fixture.oscillator;
     var errors: [2]f64 = undefined;
@@ -344,7 +276,7 @@ test "harmonic balance on the diode bench is the collection's at K = 3 and K = 1
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try diodeBench(gpa);
+    var circuit = try bench.diodeBench(gpa);
     defer circuit.deinit();
     const d = fixture.diode;
     const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{ .{ .period = 1.0 / d.hertz, .harmonics = 3 }, .{ .period = 1.0 / d.hertz, .harmonics = 10 } }, .harmonic_balance, tight);
@@ -368,7 +300,7 @@ test "harmonic balance on the shared circuit is the collection's, and the settle
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const h = fixture.harmonic_balance;
     const report = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = 1.0 / fixture.driven.hertz, .harmonics = h.harmonics }}, .harmonic_balance, tight);
@@ -394,7 +326,7 @@ test "harmonic balance agrees with shooting on the same circuit, driven and auto
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const period = 1.0 / fixture.driven.hertz;
     const shot = try runSteady(gpa, arena.allocator(), &pool, &circuit, &.{.{ .period = period, .steps = 1000 }}, .shooting, tight);
@@ -403,7 +335,7 @@ test "harmonic balance agrees with shooting on the same circuit, driven and auto
     const by_balance = harmonics(balanced.results[0], 25, 4);
     for (by_shooting[0..3], by_balance[0..3]) |a, b| try testing.expectApproxEqAbs(a, b, 1e-5);
 
-    var tank = try oscillator(gpa);
+    var tank = try bench.oscillator(gpa);
     defer tank.deinit();
     const o = fixture.oscillator;
     const row: pss.Params = .{ .period = o.guess_period, .steps = 1000, .harmonics = 12, .start = .{ .initial = &.{ o.guess_volts, 0 } }, .oscillator = .{ .entry = .from(1), .level = 0 } };
@@ -428,7 +360,7 @@ test "lanes of a periodic batch equal their runs alone, and one worker equals th
     defer one.deinit(gpa);
     var three: exec.Pool = try .init(gpa, testing.io, 3);
     defer three.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const period = 1.0 / fixture.driven.hertz;
     const rows = [_]pss.Params{ .{ .period = period, .steps = 50, .harmonics = 4 }, .{ .period = period, .steps = 50, .harmonics = 4, .source = .from(0), .volts = 4.9 } };
@@ -456,7 +388,7 @@ test "lanes of a shooting batch that settle after different iterations equal the
     defer arena.deinit();
     var one: exec.Pool = try .init(gpa, testing.io, 1);
     defer one.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     var rows: [12]pss.Params = undefined;
     for (&rows, 0..) |*row, lane| row.* = .{ .period = 1.0 / fixture.driven.hertz, .steps = 50, .source = .from(0), .volts = 0.3 + 4.7 / 11.0 * @as(f64, @floatFromInt(lane)) };
@@ -499,7 +431,7 @@ test "PAC's sidebands are the collection's on the harmonic-balance orbit, and th
     defer arena.deinit();
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var circuit = try driven(gpa);
+    var circuit = try bench.driven(gpa);
     defer circuit.deinit();
     const p = fixture.pac;
     const queries = [_]core.Query{.{ .analysis = run.tagOf("pac"), .params = 0 }};

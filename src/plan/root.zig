@@ -6,13 +6,15 @@
 //! Contents:
 //! - `pub const machine`: the machine file, its reader and its writer.
 //! - `pub const cost`: the prices a plan is decided on.
+//! - `pub const holding`: what a held factor costs against an exact one.
 //! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
 //! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `FixedNodes`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
-//! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`
+//! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
+//!   `windowWidth`
 
 const features = @import("features.zig");
 const registered = @import("registered.zig");
@@ -23,6 +25,8 @@ const placing = @import("place.zig");
 pub const machine = @import("machine.zig");
 /// The cost model: `margin` and the prices of each part on each side.
 pub const cost = @import("cost.zig");
+/// What a held factor costs against an exact one: `price`, `pays`, `mayPay`.
+pub const holding = @import("holding.zig");
 /// Whether nested dissection's factor structure is worth building: `worthOrdering`, `pays`.
 pub const ordering = @import("ordering.zig");
 
@@ -66,6 +70,7 @@ pub const Refusal = placing.Refusal;
 pub const place = placing.place;
 pub const refusal = placing.refusal;
 pub const modelWidths = placing.modelWidths;
+pub const windowWidth = placing.windowWidth;
 
 // ---- tests ----
 
@@ -73,6 +78,7 @@ test {
     _ = features;
     _ = machine;
     _ = cost;
+    _ = holding;
     _ = ordering;
     _ = registered;
     _ = planning;

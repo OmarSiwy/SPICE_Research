@@ -2121,3 +2121,149 @@ kernel is bound by its slots; the supply's row of the residual, at most
 32,662 terms, still takes up to 77 us and wants a segmented sum of its own,
 another launch or the eight parts above. The elimination is worth more there
 than here: about 230 us of 280 an assembly.
+
+## 33. The held factor (DECISIONS HF1 to HF5)
+
+**The line, written before the first run of the new solver.** In the core, one
+core, one worker, back-to-back pairs of the default against `main`:
+the factor and solve regions together at least 5 times less on `logic_10k`
+and 1.8 times on `digital_pll`; no case of the testbed slower than 1.05 in its
+whole run; accepted and rejected steps equal; iterations within 1%; the added
+error within the campaign's rule on every case, gain and attack included.
+`main` at the time (494a02d), for the line's sense: `logic_10k` 1,140 to 1,300 ms
+in the two regions (section 32), `digital_pll` 1,247, `caravel_clocking` 1,404
+(one counted run each). The campaign's program takes 94 and 211 ms in its
+linear part at home, so the second line is a loose one; it is left as it was given.
+The two layouts start from the campaign's settled state (`start` lines), since
+neither has an operating point from a cold start.
+
+**Every part of the line held.** Commit d9d5e79 against its `main` (caa8524 with
+the `start` lines, cc66ce0); both programs built on GitHub for this processor
+(`program.sh`), one worker, one Intel core, alone on the machine, back-to-back pairs (25; 11 for the
+layouts, `logic_10k` and `tran_post_2k`). Median of old over new, quartiles behind:
+
+| Case | whole run | factor and solve | now, ms, run / regions |
+|---|---|---|---|
+| `logic_10k` | 2.86 (2.37 to 3.27) | 11.4 (7.9 to 12.0) | 950 / 180 |
+| `digital_pll` | 1.64 (1.29 to 1.98) | 3.24 (2.86 to 3.74) | 1,099 / 338 |
+| `caravel_clocking` | 1.87 (1.55 to 2.43) | 3.55 (3.40 to 3.86) | 946 / 354 |
+| `mesh_600` | 1.25 (1.15 to 1.34) | 1.45 (1.21 to 1.52) | 149 / 88 |
+| `mesh_100` (sparse LU, no longer N2) | 1.15 (1.06 to 1.18) | 1.18 (1.10 to 1.24) | 28 / 16 |
+| `sram_10k` | 1.04 (0.93 to 1.23) | the exact solver, as before | 814 |
+| `ring_10k` | 1.01 (0.96 to 1.07) | the same | 520 |
+| `tran_chain_10k` | 0.975 (0.90 to 1.09) | the same | 1,001 |
+| the 31 others | 0.964 to 1.04 | the same | |
+
+The large runs spread by more than 20%, so their second digit is not to be
+trusted; the least times give 2.64, 1.57 and 1.80 for the first three.
+The 34 cases that keep the exact solver come to 0.998 (geometric mean of the
+medians): the count that rejects a held factor costs nothing that shows, since
+only a matrix whose exact factor is dearer than six directions without a
+single entry of L is tried at all.
+*A run that was void:* `logs/times-436ad93-void-base.txt` shows those cases 2
+to 3% slower and `tran_chain_10k` 11%. Its base had SC7 and its candidate had
+not: `converge` read 4 ms against 27 on `ring_10k` and nothing else moved. Both
+sides are now cut from one commit of `main`.
+
+**Counts and answers** (`pairs.py counts`, on GitHub at d9d5e79; the layouts at
+home with the timed program). By default the held factor runs on `mesh_600`,
+`logic_10k` and the two layouts. Accepted and rejected steps equal in all 39 cases;
+iterations equal but on `caravel_clocking`, 454 for 452:
+
+| Case | directions | solves | factors made | added error, of its limit |
+|---|---|---|---|---|
+| `logic_10k` | 1,626 | 286 | 6 | 0.003 |
+| `digital_pll` | 4,242 | 487 | 7 | 0.10 |
+| `caravel_clocking` | 3,305 | 454 | 7 | 0.009 |
+| `mesh_600` | 1,382 | 269, 18 of them exact | 5 | 0.005 |
+
+The limit is 1% of the case's total error, the stricter half of the rule. No
+solve fell back to f64 or to the exact factor.
+
+**Pinned where the planner does not choose it** (`linear=held_factor`, 34
+transients, gain and attack included): steps equal everywhere, iterations
+within 0.33% (`chain_analog` 915 for 912, `logic_100_t50` 931 for 928), every case inside
+its limit, but three use much of it: **0.86 on `logic_100_t50`, 0.73 on
+`logic_100_rc`**, 0.55 on `latch`; the fourth, `chain_analog`, uses 0.07. Two small digital circuits with long
+or loaded steps leave the pin little room, and it is no faster there: a pin for
+tests and for matrices the prices misjudge, not a choice for small circuits.
+
+Raw output in `research/held/logs/`. Not measured: more than one worker (the
+sweeps run on one), another maker's processor, `mgmt_protect`.
+
+## 34. The held factor on several cores (DECISIONS HF6)
+
+**The line, written before the first line of its code.** On two real cores of a
+runner, both programs in one job, back to back: the factor and solve
+regions together at least 1.6 times faster on two workers than on one on
+`logic_10k`, `digital_pll` and `caravel_clocking`; one worker within 3% of
+section 33's program in the same two regions; the answers of one, two and more workers equal bit
+for bit; steps, iterations and added error under section 33's line. The team's
+size may move no bit, so whatever a sum is cut into is fixed by the circuit.
+What is known beforehand: the campaign's program (`ba0ac25`, one top over all parts) goes from 100.3 to
+69.1 ms on `logic_10k` in the same part of its run, 1.45 times, and 1.64
+and 1.63 on the layouts, on an EPYC 9V74. The line on `logic_10k` therefore asks for more than has been seen.
+
+## 35. Replay on a budget (DECISIONS RB1 to RB4)
+
+Pinned, `bypass=budget`; off otherwise. Lines, prices and logs: `research/replay/README.md`.
+
+**Counts and error**, commit 582ec73, on GitHub's runners (`counts.py`), against the testbed's `a-timed`: evaluations equal to
+0.1% on all 25 cases (0.01% at 10,000 transistors), steps and rejections equal to the loop's, the added error at most a tenth of
+its limit (`opamp_open`), gain and attack included. The two layouts, at home: `a-timed`'s evaluations to 0.001%, the loop's steps, 0.011
+and 0.005 of the limit.
+
+**Whole runs**, 582ec73, reference machine, alone, one worker, the third run of a process, loop and replay alternating, medians
+of 11 pairs' ratios (least; most):
+
+| Case | Loop, ms | Replay, ms | Loop over replay | Woken |
+|---|---|---|---|---|
+| `tran_chain_10k` | 1,006 | 509 | 2.08x (1.49; 2.54) | 0.2% |
+| `logic_10k` | 1,036 | 621 | 1.40x (1.26; 2.06) | 12% |
+| `ring_10k` | 486 | 378 | 1.30x (0.93; 1.73) | 30% |
+| `sram_10k` | 722 | 603 | 1.21x (0.85; 1.83) | 41% |
+| `caravel_clocking` | 933 | 850 | 1.10x (0.71; 1.24) | 27% |
+| `digital_pll` | 891 | 895 | 1.03x (0.79; 1.72) | 35% |
+| `ring_1k` | 79 | 59 | 1.45x (0.98; 1.66) | 30% |
+| `logic_1k` | 265 | 200 | 1.28x (0.84; 1.76) | 28% |
+| `sram_1k` | 82 | 80 | 1.19x (1.01; 1.27) | 43% |
+| `sampler_1k` | 114 | 98 | 1.17x (1.07; 1.67) | 51% |
+| `ring_100` | 8.6 | 7.0 | 1.22x (1.19; 1.38) | 35% |
+| `sram_100` | 6.9 | 6.5 | 1.06x (1.02; 1.19) | 48% |
+| `logic_100` | 20.5 | 20.2 | 1.02x (0.98; 1.09) | 60% |
+| `sampler_100` | 12.5 | 12.5 | 1.00x (0.90; 1.04) | 55% |
+
+**What a woken transistor's extra 100 ns were.** The first version (003721c) lost on `logic_100` and gained nothing on `sram_10k`:
+there, by samples on a runner, replay took 424 away from the kernel and the limiter and put 406 elsewhere. 181 were packing and
+learning, most of it the 24 numbers of the curvature table written one at a time; it is turned eight by eight now. Some 145 were
+the updated point, a pull of the whole capacitance matrix and a scalar loop over every transistor once a step; the charges are
+read off the kept lines now. 80 were the test and the carry, which stay. It was not cache misses: blocks alone changed nothing.
+
+**Two real cores**, 559dcf3, a runner's EPYC 9V74, indicative: evaluate one worker over two 1.85x on `logic_10k`, 1.74 on `digital_pll`, 1.66 on
+`caravel_clocking`, whole runs 1.26 to 1.48x, equal bits. Before, with a parallel run a card, two workers gained 1.11, 1.11 and 1.00 there.
+
+**The line fails on one part.** Asked: at least 1.4x on `logic_10k` (1.40: met, with nothing to spare), 1.4x on `digital_pll`
+(1.03: **not met**), 1.5x on the chain and 1.15x on `ring_10k` (met), no case slower than 1.03 (met). On `digital_pll` evaluation is
+some 0.4 of 1.4 s, by a probed run that others disturbed, so 1.4x would have needed it nearly free; and a woken transistor costs
+2.7 plain evaluations at 10,000 transistors (277 ns against 100; 1.25 up to 1,000), so a third woken gives most of the
+saving back. Why it costs more there is not known. The spreads are this machine's: single pairs differ by up to a factor of two.
+
+## 36. The assembly by groups of eight slots (DECISIONS GA1)
+
+**Kill line, written before the first timing.** The assemble region of a whole
+run, one worker, medians of back-to-back pairs against `main` (82c330f): at
+most 0.45 of `main`'s on `tran_chain_10k`, at most 0.55 on `logic_10k` and
+`sram_10k`. Two workers on two real cores: the new assembly at least 1.6 times
+as fast as on one. No case's whole run slower beyond the noise of `mesh_100`.
+The same bytes as `main` in every case and at every worker count; one byte kills it.
+The campaign's loop gave 0.45 to 0.69 for the grouping alone once the
+sources were out (`research/campaign/machine/REPORT.md`), but it had no rail rows.
+
+**The step bound and the convergence test: their own line, written before
+their first timing.** Same runs, same pairs: the `converge` region at most 0.35
+of `main`'s and the `step_control` region at most 0.50 on `logic_10k`, one worker;
+on two real cores each at least 1.5 times as fast as on one; no case's whole
+run slower beyond the noise; the same bytes at every width and worker count.
+Reasons: the test compares some 54,000 pairs of doubles one at a time, and
+eight numbers with eight divisions a vector give each charge's bound where only the
+smallest is wanted.

@@ -180,7 +180,8 @@ pub fn Context(comptime T: type) type {
         width: exec.Width,
         site: assembly.Site,
         integrator: Integrator = .trapezoid_gear2,
-        /// Whether the Newton iterations run bit-equal bypass (registered item 6).
+        /// Whether the Newton iterations run bit-equal bypass (registered item 6)
+        /// or replay linear models on a budget (`ce-budget`).
         bypass: assembly.Bypass = .none,
         /// Consecutive steps iterated together, each on a worker of its own
         /// (`window`); 1 solves one step at a time.
@@ -234,7 +235,7 @@ pub fn run(
         for (outcome.values[row.index() * n ..][0..n], 0..) |*value, unknown| value.* = batch.x[laneIndex(unknown, lane, count)];
         outcome.converged[row.index()] = batch.clock.column(.status)[lane] == .done;
         outcome.iterations[row.index()] = @intCast(@min(batch.iterations[lane], std.math.maxInt(u16)));
-        if (outcome.krylov.len != 0 and batch.numeric == .torn_krylov) outcome.krylov[row.index()] = batch.numeric.torn_krylov.totals;
+        if (outcome.krylov.len != 0) outcome.krylov[row.index()] = batch.numeric.totals();
         outcome.steps[row.index()] = .{
             .accepted = batch.clock.column(.accepted)[lane],
             .rejected = batch.clock.column(.rejected)[lane],
@@ -242,6 +243,7 @@ pub fn run(
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.batches.len == 0) batch.cache.refreshes[lane] else batch.iterations[lane],
             .restamps = batch.cache.restamps[lane],
+            .evaluations = assembly.evaluations(context.circuit, batch.stage.kept, batch.iterations[lane]),
             .events = batch.clock.column(.events)[lane],
             .audit = batch.audit[lane],
         };
@@ -274,7 +276,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
     outcome.iterations[id] = @intCast(@min(totals.iterations, std.math.maxInt(u16)));
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, totals.iterations) };
     return true;
 }
 
@@ -393,6 +395,7 @@ fn Batch(comptime T: type) type {
             const crossing_lists = try own.alloc([]const Crossing, count);
             self.crossings = crossing_lists;
             const runs = try own.alloc(events.breakpoints.Run, count);
+            var longest: f64 = 0;
             for (self.lanes, self.held, self.held_volts, crossing_lists, runs, 0..) |*lane, *held, *held_volts, *watched, *run_of, index| {
                 const row = table[lanes.parameterRow(index)];
                 assert(row.end > 0);
@@ -405,9 +408,10 @@ fn Batch(comptime T: type) type {
                 lane.* = laneOf(row, kind);
                 held.* = heldRow(row);
                 held_volts.* = row.volts;
+                longest = @max(longest, row.end);
                 watched.* = row.crossings;
                 // The spine refused a row that asks for a point the run does not publish.
-                self.published[index] = integrate.published.publishedBy(row.published, context.window, context.integrator == .step_machine).?;
+                self.published[index] = integrate.published.publishedBy(row.published, context.window, context.integrator == .step_machine, context.bypass == .budget).?;
                 run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.* };
             }
             self.watch = try .init(own, crossing_lists);
@@ -419,6 +423,7 @@ fn Batch(comptime T: type) type {
             self.bounding = try .init(own, context.circuit, context.layout, count);
             self.ledger = try .init(own, @intCast(n), count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
+            if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
             self.state = try .init(own, count, context.accuracy.itl4);
             self.cache = try .init(own, count);
@@ -468,6 +473,7 @@ fn Batch(comptime T: type) type {
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
             self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
+            if (self.stage.kept) |*kept| kept.evaluations = 0;
         }
 
         /// One attempt of every running lane, through the spine's stages.
@@ -482,7 +488,7 @@ fn Batch(comptime T: type) type {
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x);
+            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);
@@ -533,15 +539,17 @@ fn Batch(comptime T: type) type {
                 if (status == .running) self.state.restart(lane, context.accuracy.itl4);
             }
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
+            const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
             for (0..context.accuracy.itl4) |_| {
                 if (!self.state.running()) break;
+                for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
                 T.assembleTransient(context.system, self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0] }, context.accuracy, gpa, context.pool, context.width) else 0;
+                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
@@ -567,7 +575,8 @@ fn Batch(comptime T: type) type {
             const n: usize = context.system.unknown_count;
             const site = context.site;
             const measured = probe.begin(site.io);
-            T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            // With replay the update, which every converged lane then takes, reads the charges where it leads.
+            if (self.stage.kept == null) T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
@@ -583,8 +592,7 @@ fn Batch(comptime T: type) type {
         /// bound of a step, the devices' own charges and theirs: B5 bounds a
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
-            self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
-            self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
+            for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
             if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 
@@ -709,11 +717,8 @@ fn Batch(comptime T: type) type {
                 rejected.* = result == .rejected;
                 staged.* = result == .staged;
             }
-            self.charges.accept(self.flags[0]);
-            self.bounding.past.accept(self.flags[0]);
-            self.unknowns.accept(self.flags[0]);
-            self.charges.stage(self.flags[2]);
-            self.unknowns.stage(self.flags[2]);
+            for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
+            for ([_]*Past{ &self.charges, &self.unknowns }) |past| past.stage(self.flags[2]);
             self.unknowns.discard(self.flags[1], self.x);
             var moved: u64 = 0;
             for (self.results) |result| moved += result.planesMoved();

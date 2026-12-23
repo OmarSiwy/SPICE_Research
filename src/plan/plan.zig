@@ -23,6 +23,7 @@
 //! - `pub const Plan = struct`
 //!     - `pub fn classOf(plan: Plan, field: Field) Class`
 //!     - `pub fn reasonOf(plan: Plan, field: Field) Reason`
+//!     - `pub fn workers(plan: Plan, available: u32) u32`
 //!     - `pub fn estimate(plan: Plan, region: probe.Region) ?f64`
 //!     - `pub fn print(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
 //!     - `pub fn write(plan: Plan, writer: *std.Io.Writer) std.Io.Writer.Error!void`
@@ -42,7 +43,7 @@ pub const Nonlinear = enum(u8) { newton_limiting };
 /// or the registered torn-Krylov solver; or dense LU with partial
 /// pivoting, a stand-in for tiny systems that only a pin chooses (rounding
 /// class against replay).
-pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu };
+pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu, held_factor };
 /// The time integrator: trapezoid and Gear-2 with error-based step control,
 /// or the registered step machine. `none` outside the time domain.
 pub const Integrator = enum(u8) { none, trapezoid_gear2, step_machine };
@@ -52,7 +53,7 @@ pub const Steady = enum(u8) { none, shooting, harmonic_balance };
 /// or the registered wave-order pass. `none` for any other family.
 pub const Initialiser = enum(u8) { none, continuation, wave_order };
 /// Whether device evaluations with bit-equal inputs are evaluated once.
-pub const Bypass = enum(u8) { none, bit_equal };
+pub const Bypass = enum(u8) { none, bit_equal, budget };
 /// How an ensemble's samples are combined. `none` for a single run.
 pub const Estimator = enum(u8) { none, independent, multilevel };
 /// How the points of a sweep start: each from zero on the ladder (`cold`,
@@ -328,6 +329,23 @@ pub const Plan = struct {
         return plan.reasons[@backingInt(field)];
     }
 
+    /// How many of the `available` workers of its caller's pool a run of
+    /// this plan wakes. A pinned `threads` is that many; a count a measured
+    /// row chose is too, but never fewer than the window has steps, whose
+    /// lanes are one a worker. A count nobody measured is no reason to leave
+    /// workers asleep: all of them.
+    /// Asserts that there is a worker.
+    pub fn workers(plan: Plan, available: u32) u32 {
+        assert(available >= 1);
+        const wanted = switch (plan.reasonOf(.threads)) {
+            .pinned => plan.where.threads,
+            .measured_row => @max(plan.where.threads, plan.where.window),
+            else => available,
+        };
+        assert(wanted >= 1);
+        return @min(wanted, available);
+    }
+
     /// The estimated nanoseconds of `region`, or null when no row prices it.
     pub fn estimate(plan: Plan, region: probe.Region) ?f64 {
         return plan.estimate_nanoseconds[@backingInt(region)];
@@ -347,7 +365,6 @@ pub const Plan = struct {
             if (field == .factor and plan.where.factor_buy_after > 0) {
                 column += try printCounted(writer, " after {d}", .{plan.where.factor_buy_after});
             }
-            if (field == .threads) column += try printCounted(writer, " as advice", .{});
             try writer.splatByteAll(' ', value_width -| column);
             try writer.print(" {s:<10} {s}\n", .{ @tagName(plan.classOf(field)), plan.reasonOf(field).text() });
         }
@@ -423,7 +440,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\preconditioner double                       exact      the reference path
         \\lane_width     w4                           exact      the reference path
         \\model_width    w8                           exact      the reference path
-        \\threads        8 as advice                  exact      the reference path
+        \\threads        8                            exact      the reference path
         \\window         1                            exact      the reference path
         \\estimate evaluate         2500.000 ms
         \\estimate factor           1.250 ms

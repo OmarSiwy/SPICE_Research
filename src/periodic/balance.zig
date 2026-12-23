@@ -13,7 +13,7 @@
 //! frequency as an unknown, `dR/dw = (D q) / w`, and the phase row
 //! `x_0[p] = level`. Newton's acceptance is SPICE's on every sample (a
 //! limited sample or the first iteration is not accepted, and an accepted
-//! solve keeps the point it was linearised at); GMRES stops at `reltol`
+//! solve takes its last step too, DECISIONS SC10); GMRES stops at `reltol`
 //! times the Newton residual (decision 6.1: derived from the user's
 //! tolerance, DECISIONS P3).
 //! Cites: circuit-sim-by-hand `analyses/07-harmonic-balance.md` sections 1
@@ -186,7 +186,7 @@ pub fn Balance(comptime T: type) type {
         /// samples of one period, `[unknown * S + sample]`) at `period`
         /// seconds: driven when `phase` is null, else autonomous with the
         /// period an unknown and `x_0[entry] = level`. Afterwards
-        /// `solution()` holds the last point Newton linearised at. Errors:
+        /// `solution()` holds the point after Newton's last step. Errors:
         /// `OutOfMemory`. Asserts the guess's size and a positive period.
         pub fn solve(balance: *Self, gpa: Allocator, context: anytype, guess: []const f64, period: f64, phase: ?Phase, hold: Hold) Allocator.Error!Result {
             const samples = balance.sample_count;
@@ -204,7 +204,7 @@ pub fn Balance(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &balance.stage, balance.x, context.pool);
             const site = context.site;
             for (0..context.accuracy.itl1) |iteration| {
-                balance.residualAt(context, omega);
+                balance.residualAt(context, omega, phase);
                 try balance.precondition(gpa, context, omega);
                 const solved = probe.begin(site.io);
                 // GMRES on the system scaled by its tolerance, `reltol` of the
@@ -231,10 +231,8 @@ pub fn Balance(comptime T: type) type {
                     std.mem.findScalar(bool, balance.limited, true) == null and
                     balance.within(context, step[0..plane]) and
                     @abs(frequency_step) <= context.accuracy.reltol * @abs(omega);
-                if (!settled) {
-                    for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
-                    omega += frequency_step;
-                }
+                for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
+                omega += frequency_step;
                 probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
                 if (settled) return .{ .converged = true, .iterations = @intCast(iteration + 1), .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
                 if (!std.math.isFinite(omega) or omega <= 0) break;
@@ -242,7 +240,7 @@ pub fn Balance(comptime T: type) type {
             return .{ .converged = false, .iterations = context.accuracy.itl1, .krylov = krylov_iterations, .period = 2 * std.math.pi / omega };
         }
 
-        /// The samples of the last point Newton linearised at.
+        /// The samples after Newton's last step.
         pub fn solution(balance: *const Self) []const f64 {
             return balance.x[0..balance.derived.len];
         }
@@ -250,8 +248,10 @@ pub fn Balance(comptime T: type) type {
         // ---- private ----
 
         /// The sources at the sample times, the devices at every sample
-        /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`.
-        fn residualAt(balance: *Self, context: anytype, omega: f64) void {
+        /// (`G_n`, `C_n`, the charges), `D q`, and `rhs = -R`, the phase
+        /// row's too: GMRES leaves a share of the residual in that row, and
+        /// each step would add its own (DECISIONS SC11).
+        fn residualAt(balance: *Self, context: anytype, omega: f64, phase: ?Phase) void {
             const system = context.system;
             const samples_count = balance.sample_count;
             const plane = balance.derived.len;
@@ -270,7 +270,7 @@ pub fn Balance(comptime T: type) type {
             @memset(balance.derived, 0);
             plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);
-            if (balance.autonomous) balance.rhs[plane] = 0;
+            if (phase) |pinned| balance.rhs[plane] = pinned.level - balance.x[pinned.entry * samples_count];
             probe.end(assembled, context.site.io, context.site.ledger, context.site.worker, context.site.query, .assemble, plane);
         }
 
@@ -296,7 +296,7 @@ pub fn Balance(comptime T: type) type {
             }, point_of_lane[0..lanes], omegas[0..lanes], balance.admittances);
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
-            balance.order = try .init(gpa, context.linear.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            balance.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
             const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }

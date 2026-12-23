@@ -60,7 +60,7 @@ cases.
 | `events` | `src/events/root.zig` | `core` | committed device state (read-only view, commit, discard, snapshot, restore), breakpoints clipped, crossings located on a cubic and decision 6.12, partitions and event records (section 17) | real |
 | `solver` | `src/solver/root.zig` | `core`, `exec`, `events` | the linear operator (`apply`), sparse LU with frozen-pattern replay (the default; real and complex, solve and transposed solve), the lane-batched dense LU (a pin), the dense generalised eigensolver (pole-zero), Newton's per-lane acceptance; lane kernels with GPU entries; the time-integration purpose (coefficient tables, the companion, the past, ngspice's step control, the lane clock, watched crossings, B5's step machine, dense output, defect ledger, trajectory store); the periodic steady state's dense pieces (`steady`: the spectral transforms and differentiation, shooting's dense update); the registered items' contracts (section 17) | real (sparse and dense LU, the time loop's pieces, B5, A6 under backward Euler); other registered items known gaps |
 | `estimate` | `src/estimate/root.zig` | `core` | point sets with replicates, levels and their allocation, the telescoping combiner, importance weights, the linear surrogate, B4's driver (section 17) | real |
-| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
+| `kernel` | `src/kernel/root.zig` | `core`, `exec`, `device`, `solver` | element functions and their GPU entries: the sample (`exponential`), the evaluation kernel of each hand-written model and mode (a stateful one reading its committed state), `gather`, `reduce`, `grouping` and `pull` (the Newton system by groups of eight, host only), `limit` (`Limit`, `Shift`), `accept`, `sum`; `library`, a production batch's library calls chunk by chunk with the shift; exports the solvers' entries | real |
 | `assembly` | `src/device/assembly/root.zig` | `core`, `probe`, `exec`, `events`, `device`, `kernel`, `solver` | the device stage of the spine: the layout and the stage planes (the committed and pending state among them, `stage.zig`), `evaluate`, `accept` and `assemble` with their regions; a hand-written batch through its kernel, a production batch through its library's entries, one switch per batch, over any element range (`run.zig`); staged charges moved along their partials (`moved_charges.zig`); bit-equal bypass (P1 and P2) when the stage runs with it (`bypass.zig`, DECISIONS RM1 to RM4) | real |
 | `window` | `src/window/root.zig` | `core`, `probe`, `exec`, `events`, `solver`, `device`, `assembly`, `registry` | consecutive time steps iterated together, one lane a step, joined by an exact sweep that walks from worker to worker: a lane's planes and turns (`lane.zig`), the three phases of a round (`enter.zig`, `pass.zig` with `crossing.zig`, `grade.zig`), the guessed grid (`grid.zig`), the sweep's vector loops (`sweep.zig`); `tran` calls it when the plan's `window` is over 1 (DECISIONS TW1 to TW10) | real; a pin until its kill line is run |
 | `registry` | `src/registry/root.zig` | `core`, `probe`, `exec`, `solver`, `assembly` | the contracts of globbed files | real |
@@ -163,6 +163,7 @@ Every table is SoA, sized once from a named capacity, and asserts against it.
 | `Layout` | `device/assembly/stage.zig` | `offsets` per batch, `entries` (the gather tape) | `u32` | per topology; a ground terminal names the plane's last entry, kept at zero |
 | stage planes | `device/assembly/stage.zig` | `unknowns`, `fields`, `cells`, each `[entry * lane_count + lane]` | `f64` | per lane batch; what the kernels walk |
 | bypass memory | `device/assembly/stage.zig` (`Remembered`) | per value plane the unknowns last linearized at; per batch the held inputs (a limiting model's previous point, the committed state) its cells were evaluated at, each element's instance class; scratch sized for the largest batch | `f64`, `u32`, `bool` | per lane batch, only with bypass; about the stage's held planes again |
+| `grouping.Table` | `kernel/grouping.zig` | `to`, `from`, `words`, `rows`, `runs`, `bare`, `chunks` | `u32`; `Row` (`u8`); `Run` (32 B), `Chunk` (20 B) | per topology: what an assembly pulls by (DECISIONS GA1) |
 | `PullMap` | `device/staging.zig` | `segment_starts` (a view of the `SlotMap`), `terms` | `u32`, `Term` (`packed struct(u32)`: a 31-bit cell and a sign) | per topology and destination plane |
 
 Handles are `core.Handle("kind")`: an `enum(u32)` with `none` as the top
@@ -291,6 +292,7 @@ the worker count.
 | `pub fn unknowns(gpa, circuit, layout) Allocator.Error!System` | builds the unknown table, the patterns and the pull maps from the circuit and its device layout |
 | `pub fn stampLinear(system, circuit, stage, planes, volts, pool, width, site) void` | the step-size planes of a lane batch, once per step size |
 | `pub fn assemble(system, stage, planes, x, pool, width, site) void` | the Newton system at an iterate, through the pull maps |
+| `pub fn systemOf(gpa, circuit, layout, wanted) Allocator.Error!System` | `unknowns` with only the tables the session pulls by, reduced or not (DECISIONS GA3) |
 | `pub fn reduce(system, gpa, circuit) Allocator.Error!bool` | builds the matrix without the nodes that ideal sources fix (DECISIONS AS1); false where no source qualifies |
 
 ### 6.4 Bench case (`bench/<name>.zig`)
@@ -349,8 +351,11 @@ fallback is the caller's branch, in the spine.
 
 As built (`src/solver/linear/`): `apply(pattern, values, x, y, ...)` is
 `y = A x` for any values plane of a pattern, the same for every member.
-`direct` puts the two direct members behind one closed enum (`Kind`,
-`Symbolic`, `Numeric`, `factor`, `solve`), one switch per call; a lane's
+`direct` puts the members behind one closed enum (`Kind`,
+`Symbolic`, `Numeric`, `factor`, `solve`), one switch per call, below the split
+that takes the held nodes out (AS1); what an iterative member is given beside
+the matrix is `system.Values`, and the exact factor it falls back on
+`exact.zig`; a lane's
 failure is a per-lane flag, not an `F.Mask`, because a batch holds up to
 16,384 lanes.
 
@@ -461,6 +466,30 @@ every changed line. `boundary.zig` and those six files are the `output`
 builder's. The root's test block names `boundary`, so their tests run in
 the `core` test root.
 
+### 7.1 Which Newton point each analysis publishes
+
+Newton stops at an iterate `x` whose update `dx` passes SPICE's test. `x` is
+off by about `dx`, `x + dx` by its square, and `dx` is there already
+(DECISIONS SC8, SC10). "Before" is `x`, the point the last iteration was
+linearised at; "after" is `x + dx`.
+
+| Publisher | Point | Where |
+|---|---|---|
+| `op`, on every rung of the ladder, and on the shared nominal factor | after | `newton.accept` with `keeps_last_step` (`operating_point/root.zig`) |
+| `dc`, every point | after | the same batch |
+| `ac`, `tf`, `pz`, `sp`, `noise`, `sens` | none of their own: linearised again at `op`'s | `small_signal/linearized.zig` |
+| `tran`, its first point | `op`'s, or the given unknowns, whichever point its steps publish | `tran.zig`, `start`; `window/root.zig`, `start` |
+| `tran`, a step at a time | before, as ngspice does; after with `published = .updated` | `tran.zig`, `update`, by `technique.moveTo` (SC7, TW10) |
+| `tran`, a window of steps | after, the only one it has | `window/pass.zig` |
+| `tran` under the step machine | before, of its last stage, the only one it has | `integrate/published.zig` |
+| `tran`, a step cut at a crossing | the step's dense output there, once one evaluation has passed it (decision 6.12) | `tran.zig` |
+| `pss` by shooting: every step, and the start and period | after; the last move of the start moves the whole orbit | `periodic/flow.zig`, `advance` and `moveBy` |
+| `pss` by harmonic balance: samples and period | after | `periodic/balance.zig`, `solve` |
+| `pac`, `pnoise` | none of their own: linearised again at the `pss` row's points | `periodic/conversion.zig` |
+
+A step moves its charges with its point, along the same linear model, so
+that what the next step reads belongs to what was published.
+
 File names the foundation avoids in `src/core/` so the port cannot collide:
 `ids`, `numerics`, `query`, `result`, `deck`, `intern`, `measure_card`,
 `sss`, `normal`, `freq_sweep`, `validate`, `testing`.
@@ -549,7 +578,7 @@ two to the same bits, under its own step, `zig build test-release`, so
 | graph instance | optimize mode and probe setting a module is built for | the build's, the probe flipped, the bench's | a function over `build/modules.zon` | `build.zig`, `addInstance` |
 | pool task | the function a run executes | every kernel, a window's owner for a whole transient | 7 function pointer, one call per worker per run | `exec/pool.zig` |
 | device model | which physics a batch evaluates | eight hand-written models | 4 closed enum `device.HandWritten`, one `inline else` per batch | `src/device/models.zig`; compile-fail cases |
-| linear solver | which factor a Newton iteration uses | sparse LU, torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
+| linear solver | which factor a Newton iteration uses | sparse LU, a held factor (HF1), torn Krylov (N2), dense LU (a pin) | 4 closed union `direct.Numeric`, one switch per factor and solve | `src/solver/linear/direct.zig` |
 | plane element | real or complex values in the sparse LU | real (operating point, transient), complex (AC, PAC, noise) | 5 comptime `element.Of(F, P)` | `replay_solve_w4` NEGATIVE through `element.Real` |
 | integrator | which step a transient takes | the trapezoid and Gear-2 on ngspice's grid, B5's step machine | 4 closed enum `tran.Integrator`, one choice per batch | `tests/transient.zig`, `tests/step_machine.zig` |
 | steady solver | how a periodic steady state is found | shooting, harmonic balance | 4 closed enum `plan.Steady`, one choice per query | `tests/steady.zig` |
@@ -753,7 +782,7 @@ try placed.write(writer);   // ZON, for a test or the bench
 |---|---|
 | `machine.zig` | the machine file's schema, `parse`, `write`, `flaw` |
 | `features.zig` | `Features`, the planner's whole view of a problem |
-| `registered.zig` | the nine registered items, their classes and the features that admit them; the accuracy contract |
+| `registered.zig` | the ten registered items, their classes and the features that admit them; the accuracy contract |
 | `cost.zig` | prices: measured rows times counts, null where a row is absent |
 | `plan.zig` | the plan's types, `print` and `write` |
 | `place.zig` | `place` and `refusal` |
@@ -805,6 +834,7 @@ incumbent with exact levers only. A pin of a class the ceiling forbids is
 | P1 and P2 bit-equal bypass | exact | duplicate device states | `bypass` |
 | P4 wave-order start | mode | an operating point | `initialiser` |
 | S4 warped envelope | analysis | a transient with an oscillator hint | (an analysis) |
+| Y5c held factor | tolerance | a transient on the host whose matrix has a held factor cheaper than its exact one (`plan/holding.zig`, HF5) | `linear` |
 | H1 host-ceiling gate | exact | always | a rule of `locate` |
 
 **Where a part runs.** A card is considered in this order, and the first
@@ -878,7 +908,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 
 | Table | Owner | Lifetime |
 |---|---|---|
-| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `kernel.pull.Jacobian`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their pull (`linear.reduction`, `kernel.pull.Listed`, DECISIONS AS1) | `src/technique/` | the topology |
+| `charge_flux_mna.System`: union patterns of `G` and `C`, pull maps per value plane (the Newton matrix's iteration plane over the slots devices touch only, `mna/pulled.zig`), linear stamps by slot, source rows, per-unknown voltage flags; once reduced, the pattern without the nodes ideal sources fix, the held rows and columns beside it and their table (`linear.reduction`, `kernel.grouping`, DECISIONS AS1, GA1) | `src/technique/` | the topology |
 | `charge_flux_mna.Planes`: step-size planes, `offset`, `J` (whole, or on the reduction's entries: `form`), `C`, `r` (the product's scratch first) | `src/technique/` | the lane batch |
 | `sparse_lu.Symbolic` (order, frozen structure, levels, counts); `direct.Numeric` (each lane's factor, estimates, epoch) | `src/solver/linear/` | the pattern; the lane batch |
 | `newton.State`: verdict, iteration count, limit and limited flag per lane | `src/solver/nonlinear/` | the lane batch |
@@ -889,7 +919,7 @@ const report = try run.run(gpa, arena, io, &pool, &ledger, .{
 | Seam | Axis | Second case today | Rung |
 |---|---|---|---|
 | analysis of a batch | which analysis a row asks for | the fixture registries (one real analysis) | generated enum, `inline else` once per batch |
-| linear solver | which member of the linear purpose runs | sparse LU (default), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
+| linear solver | which member of the linear purpose runs | sparse LU (default), the held factor (a transient with a thick matrix), dense LU (pin), the torn-Krylov solver (pin, or the planner where g is known; its tearing is built when the session pins it) | closed enum `plan.Linear` mapped to `direct.Kind`, one switch per call in `direct` |
 | solve form | how the sparse factor's L and U are applied | replay (default), inverted blocks and inverse products (rounding class; their schedules are built when the session pins a form) | `direct.Sparse.form`, `sparse_lu.Applied`, one switch per lane group in `solveWith` |
 | technique | which formulation | one registered (`plan.Technique`) | comptime parameter of `op.run`, `Batch(T)` |
 | limiting | whether a model declares `limit` | EM1 (`DEVpnjlim`) and SQL (`DEVfetlim`, `DEVlimvds`) do, the other three do not | comptime `contract.declares`, per batch |
@@ -968,7 +998,8 @@ the same `commit_snapshot` stage when a model declares it (T16).
 | 6 | P1 and P2 bypass | `src/solver/nonlinear/bypass.zig`, `src/device/assembly/bypass.zig` | exact | real, pinned |
 | 7 | P4 wave-order start | `src/solver/nonlinear/wave_order.zig`, `src/operating_point/waves.zig` | mode | real, chosen for dear devices |
 | 8 | S4 warped envelope | `src/solver/integrate/warped_envelope.zig` | analysis | known gap |
-| 9 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
+| 9 | Y5c held factor | `src/solver/linear/held/`, `src/technique/mna/passive.zig` | tolerance | real; proven by default; chosen by counts (DECISIONS HF1 to HF5, BENCH section 33); a pin on a small circuit may use 0.86 of the accuracy limit |
+| 10 | H1 host-ceiling gate | `src/plan/place.zig` | exact | real |
 
 Each file's header carries its contract, codes, class, admitting features
 (the planner's `Item.admits`), fallback, oracle and kill experiment;

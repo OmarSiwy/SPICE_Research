@@ -26,7 +26,7 @@ import cases  # noqa: E402
 PROGRAM = os.environ.get("TESTBED_PROGRAM", os.path.join(cases.DATA, "build", "testbed"))
 NGSPICE = "/home/claude/work/r4/oracle/ng/bin/ngspice"
 OPENMP = "/home/claude/work/r4/oracle/ng-omp/bin/ngspice"
-LAYOUTS = ("digital_pll", "caravel_clocking", "mgmt_protect")
+LAYOUTS = ("digital_pll", "caravel_clocking", "mgmt_protect", "digital_pll_use", "caravel_clocking_use")
 
 
 def deck_of(case, out):

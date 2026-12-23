@@ -12,16 +12,16 @@ const plan = @import("plan");
 /// compile error here until someone says whether the spine runs it.
 /// `continuation` runs the operating point's ladder (plain Newton, gmin
 /// stepping, source stepping; `solver.nonlinear.continuation`).
-/// `independent` runs each sample as its own lane. `bit_equal` bypass and
+/// `independent` runs each sample as its own lane. A bypass and
 /// the `multilevel` estimator's shared factor run in the analyses whose
 /// context carries them and are refused in `runLanes` elsewhere; the
 /// `wave_order` start is planned only for those that carry it.
 pub fn unbuilt(placed: plan.Plan) ?plan.Field {
-    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov => {} }
+    switch (placed.what.linear) { .sparse_lu, .dense_lu, .torn_krylov, .held_factor => {} }
     switch (placed.what.integrator) { .none, .trapezoid_gear2, .step_machine => {} }
     switch (placed.what.steady) { .none, .shooting, .harmonic_balance => {} }
     switch (placed.what.initialiser) { .none, .continuation, .wave_order => {} }
-    switch (placed.what.bypass) { .none, .bit_equal => {} }
+    switch (placed.what.bypass) { .none, .bit_equal, .budget => {} }
     switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
     switch (placed.what.sweep) { .none, .cold, .warm => {} }
     switch (placed.where.evaluate) {

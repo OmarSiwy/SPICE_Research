@@ -126,7 +126,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Only above about 10,000 refactors per topology, or for a card, where index bytes are what binds. Kill if the tape's index loads are under 15% of the time.
 - **Evidence.** [PLAN](../sources/lead/PLAN.md#not-built-and-why), [ESpice 07](../sources/espice/07-prior-work.md#published-numbers)
 
-### ES-C8 Reorder when pivots drift off the diagonal: OPEN: re-judge
+### ES-C8 Reorder when pivots drift off the diagonal: DISCARDED (the disease is mild and the cure is worse)
+
+**2026-12-22, campaign, both paths.** Run with ngspice's solver and two more factors beside every pivoted one. **The disease:** 1.10 to 1.54x of the order's pairs on rings, logic and a mesh, 2.05x on one factor of a shuffled mesh, just over the line of 2; none in any transient. The 14x of ESpice came from a continuation ladder that starts no longer climb. **The cure** permutes the chosen pivots to the diagonal, and that costs the matrix its symmetry: minimum degree on A + A' then sees more than there is, 12 times the pairs on `op_mesh_1k`, 1.7x on `logic_10k`. So its own line let it live and its remedy closed it. [counts](../../../research/campaign/last/logs/pivots.txt).
 
 **Settled 2026-12-22 (check): `never tested`.** Lanes disagreed (linear: closed: argued; gpu: closed: measured). Measured in ESpice (42.2 to 30.3 s on one deck of four), nothing like it in the core. Matching on the diagonal first does not replace it: matching looks at the pattern, this at pivots the operating point's values pushed off.
 
@@ -188,7 +190,9 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 - **What would improve or reopen it.** Decide together with ES-N2: if all fixtures move once for FMA, take the reciprocal in the same step.
 - **Evidence.** [ESpice 07](../sources/espice/07-prior-work.md#closed-in-this-codebase), [ESpice 10 §4](../sources/espice/10-device-lu-chain.md#4-the-bitwise-rule)
 
-### lin-hylu Kernel chosen per supernode from symbolic counts (HYLU): OPEN
+### lin-hylu Kernel chosen per supernode from symbolic counts (HYLU): DISCARDED (a mix is built; more of it touches 2% of a run)
+
+**2026-12-22, campaign, both paths.** The count it asked for: on six real patterns 70 to 74% of the columns stand alone, with 1.4 to 9% of the pairs and 17 to 28% of the entries; supernodes of 8 and more hold 60 to 97% of the pairs. A mix of kernels is therefore right, and is what `tile.pays` with its fall-back to runs does. A finer choice works on the factor's 0.5 to 2.4% of a run. [counts](../../../research/campaign/last/logs/blocks.txt).
 
 - **What it is.** Row by row, supernode by row and supernode by supernode kernels, picked per block.
 - **Reasoning.** We pick one path per factor: tiles when `tile.pays`, else runs or columns. Tiles already fall back to runs outside themselves, so most of this is taken; extracted designs, with half their work in wide fronts and thousands of thin columns, are where a mix would show.

@@ -1,0 +1,10 @@
+Intel(R) Xeon(R) Processor @ 2.30GHz; load 1.04
+tran_post_2k
+  testbed factor=auto ladders=0                linear least   48.8 median   49.5 (factor   0.0), loop least  187.0 median  189.0; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (231, 0, 448, 448, 449)
+  testbed factor=auto                          linear least    8.8 median    9.1 (factor   0.0), loop least  126.2 median  128.1; gain, linear 5.44 (5.19 to 5.62), loop 1.47 (1.42 to 1.49); steps, rejected, iterations, directions, factors (231, 0, 448, 448, 449)
+logic_1k_rc
+  testbed factor=auto ladders=0                linear least   60.8 median   72.2 (factor   2.1), loop least  209.0 median  241.5; gain, linear 1.00 (1.00 to 1.00), loop 1.00 (1.00 to 1.00); steps, rejected, iterations, directions, factors (416, 4, 1194, 4661, 473)
+  testbed factor=auto                          linear least   42.1 median   57.6 (factor   1.7), loop least  189.8 median  241.3; gain, linear 1.37 (1.24 to 1.46), loop 1.07 (0.99 to 1.14); steps, rejected, iterations, directions, factors (416, 4, 1199, 7359, 14)
+load 1.02
+ALONE: others used 4% of a core over 30 s
+exit 0

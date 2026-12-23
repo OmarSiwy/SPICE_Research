@@ -174,6 +174,10 @@ pub fn Lane(comptime T: type) type {
         /// What the other lanes read of this one, on lines of its own.
         turns: [rounds_kept]Turn align(exec.line_pair),
         arena: std.heap.ArenaAllocator align(exec.line_pair),
+        /// Where the arena gets its nodes: each starts on a cache line, as the
+        /// blocks in it do, so that the padding between them, and with it how
+        /// many nodes a lane takes, does not follow the address.
+        nodes: LineAligned,
         /// The step the lane holds.
         step: u64,
         /// Evaluations of the step since it entered, and rounds it led.
@@ -226,7 +230,8 @@ pub fn Lane(comptime T: type) type {
             lane.ready = .{};
             lane.swept = .{};
             lane.graded = .{};
-            lane.arena = .init(gpa);
+            lane.nodes = .{ .child = gpa };
+            lane.arena = .init(lane.nodes.allocator());
             errdefer lane.arena.deinit();
             const lined: LineAligned = .{ .child = lane.arena.allocator() };
             const memory = lined.allocator();
@@ -332,7 +337,8 @@ pub fn Lane(comptime T: type) type {
 
             const factored = probe.begin(site.io);
             lane.singular = true;
-            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &weight }, context.accuracy, gpa, context.pool, context.width);
+            const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
+            const pairs = try direct.factor(context.linear, &lane.numeric, .{ .jacobian = lane.planes.jacobian, .jacobian_step = lane.jacobian_step, .weights = &weight, .iterate = point.x[0..n], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width);
             lane.singular = lane.numeric.singular()[0];
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
             lane.iterates += 1;

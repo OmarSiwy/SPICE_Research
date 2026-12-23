@@ -15,7 +15,9 @@
 //! (`kernel.limit`); the limited point is kept in the stage for the next
 //! iteration. A stage that runs with bit-equal bypass (`Stage.init`'s `bypass`)
 //! evaluates only the instances whose inputs changed, each distinct state
-//! once, and stages the same bits (`bypass.zig`). A stateful model reads its
+//! once, and stages the same bits (`bypass.zig`). One that replays
+//! (`Stage.replay`) evaluates only the transistors that left their budget and
+//! reads the others off their last linear models (`replay.zig`). A stateful model reads its
 //! committed state plane while it is evaluated; `accept` writes the pending
 //! plane from a point, and the caller commits, snapshots and restores
 //! through `Stage.state` (`events.state.Planes`).
@@ -30,7 +32,7 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub const Site = struct`: where a region is recorded.
-//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
+//! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
@@ -41,6 +43,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -56,6 +59,7 @@ const planes = @import("stage.zig");
 const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
+const replay = @import("replay.zig");
 const step_charges = @import("step_charges.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
@@ -93,6 +97,8 @@ pub const Stage = planes.Stage;
 pub const Bypass = planes.Bypass;
 /// What bit-equal bypass keeps for one lane batch.
 pub const Remembered = planes.Remembered;
+/// What replay on a budget keeps for one lane batch (`Stage.replay`).
+pub const Kept = replay.Kept;
 /// The committed state fields of one instance of a batch.
 pub const stateCount = planes.stateCount;
 
@@ -191,7 +197,8 @@ pub fn linearize(
     assert(x.len == @as(usize, layout.entry_count) * lane_count);
     if (std.debug.runtime_safety) for (x[x.len - lane_count ..]) |ground| assert(ground == 0);
     if (stage.bypass) |*remembered| bypass.observe(remembered, plane, x);
-    // Every limiting batch stamps the iteration plane and is evaluated whole below, but for a bypassed one's elements.
+    // Every limiting batch stamps the iteration plane and is evaluated whole below, but for a bypassed one's elements
+    // and a replaying one's: those not evaluated stand at their iterate, on their own line, and have not moved.
     if (plane == .iteration) {
         @memset(stage.moved_lanes, false);
         stage.moved_known = stage.bypass == null;
@@ -199,8 +206,15 @@ pub fn linearize(
     // Limiting batches stamp the iteration plane: its pass spends the start.
     const starting = plane == .iteration and std.mem.findScalar(bool, stage.junction_lanes, true) != null;
     const alone = std.mem.allEqual(bool, stage.junction_lanes, true);
+    // Batches that replay go together, as one region.
+    if (stage.kept != null and plane == .iteration) {
+        assert(!starting);
+        const scope = probe.begin(site.io);
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
+    }
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane) continue;
+        if (stage.kept) |kept| if (kept.replays(index)) continue;
         const scope = probe.begin(site.io);
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
@@ -261,6 +275,18 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     // The walk agrees, in every checked build.
     if (std.debug.runtime_safety) walkedLanes(circuit, layout, stage, stage.moved_lanes);
     if (std.debug.runtime_safety) assert(std.mem.eql(bool, limited, stage.moved_lanes));
+}
+
+/// The device instances that `iterations` calls of `linearize` evaluated:
+/// all of them each time, but in a batch that replays (`kept`) those its
+/// budget woke since `kept.evaluations` was last set to zero.
+pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64 {
+    var count: u64 = if (kept) |replaying| replaying.evaluations else 0;
+    for (circuit.batches, 0..) |batch, index| {
+        const replays = if (kept) |replaying| replaying.replays(index) else false;
+        if (!replays) count += @as(u64, iterations) * batch.instance_count;
+    }
+    return count;
 }
 
 /// Pulls one destination plane out of the staged cells: every slot of
@@ -361,4 +387,5 @@ test {
     _ = bypass;
     _ = step_charges;
     _ = moved_charges;
+    _ = replay;
 }

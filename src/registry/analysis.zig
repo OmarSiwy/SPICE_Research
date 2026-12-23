@@ -115,11 +115,16 @@ pub const Steps = struct {
     factors: u32 = 0,
     /// Attempts whose own step weight changed, so its companion was restamped.
     restamps: u32 = 0,
+    /// Transistors and other device instances evaluated by those iterations: all
+    /// of them at each, or those a replay woke (`plan.Bypass.budget`).
+    evaluations: u64 = 0,
     /// Events located on the dense output and settled.
     events: u32 = 0,
     /// The largest defect of the run's dense output (B5's audit), in
     /// amperes on a node row; NaN where no audit ran.
     audit: f64 = std.math.nan(f64),
+    /// How a shooting row's orbit followed the last step of its start; null elsewhere.
+    moved: ?solver.steady.shooting.Moved = null,
 };
 
 /// The session's tables a lane batch writes its results into, one entry

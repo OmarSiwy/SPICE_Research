@@ -65,7 +65,7 @@ Whole transients, linear part alone, one EPYC 9654 core, **one host, one contain
 | Idea | Bound |
 |---|---|
 | Lanes of like-shaped rows (D-SO5) in the thinned sweep | the sweep is half to two thirds of an application; 2x there is 1.4x |
-| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc`, `mesh_600`, `mgmt_protect` (counts; not built) |
+| Wire ladders condensed exactly, once a step (r5s-S7) | linear part up to 4.6x less on `tran_post_2k`, about 3x with one pass over the wires a step, 1.4x on `logic_1k_rc` (counts; not built). Only our own generated wiring looks like this: ladder interiors are 3 to 7% of the nodes of the three layouts. The 1.4x once given for `mesh_600` and `mgmt_protect` is withdrawn (it moved coupling capacitors approximately) |
 
 ## 6. What we distrust
 
@@ -243,3 +243,182 @@ The `card` batch's counts (`by=block`, stop 1e-3, no worse): 32 steps at once, 2
 
 So solving all steps at once halves the linear part here, unlike on the layouts, whose blocks hold hundreds of unknowns. The window's extra evaluations then eat what it saves: about 57 and 51 ms against 61, no more than these prices can tell apart. It would pay where evaluations in a window cost little: most of them are of devices that hardly moved, and the replay was not counted together with it.
 
+**Where the program is (23 Dec).** What follows was measured in `a-timed` on branch `wires`. That file went on in another direction (several cores), so this form is kept as the idea `a-wires` with its own headers in `engine/wires/`; `held_rows.py`, `pairs.py` and `wakings.py` run it.
+
+## Why 733,000 evaluations (22 Dec, 19:50; branch `wires`)
+
+`digital_pll`, 4,343 transistors, 164 steps, 485 iterations: one evaluation a transistor and step. Every waking recorded (`census=`, `wakings.py`, `logs/wakings-before.txt`). A net swings while it goes from 2 to 98% of a move of at least a tenth of the supply.
+
+| Cause | `digital_pll` | `caravel_clocking` | `logic_10k` |
+|---|---|---|---|
+| its own switching, first iteration of the step | 21% | 21% | 24% |
+| its own switching, a later iteration | 5% | 9% | 9% |
+| a later iteration, moved less than one of Newton's tests | 29% | 24% | 29% |
+| moved by coupling alone | 36% | 41% | 38% |
+| moved by the supply's ripple | 9% | 5% | 0 |
+| the step's length or order; the convergence test | 0; 0 | 0; 0 | 0; 0 |
+
+The last row is nought by construction: a device keeps its conductances and charges apart, and no test forces an evaluation. **Floor**, a transistor once a step while its own gate or drain swings: 140,370; 116,533; 83,958 (0.19, 0.20, 0.24 of today's), 14, 12 and 8 ms at 100 ns each, 35, 29 and 21 at the 250 ns our own Xeon takes. With swings counted from a twentieth or a fifth of the supply: 0.24 and 0.15 on `digital_pll`. So evaluations do not forbid 50x on one core there (65 ms): what is left for everything else is about 50 ms, and everything else takes about 300 now.
+
+**Corrected on 23 Dec: these floors, and the shares of own switching, were too high.** A swing had been counted from the turning point before an edge, so that a small undershoot made the whole quiet stretch a swing. With the usual rise time (10 to 90%, voltages read between the rails) the floors are 89,974, 67,076 and 38,083 evaluations: 0.12, 0.12 and 0.11 of today's, 9, 7 and 4 ms at 100 ns; own switching, first and later iterations, is 17, 20 and 17% in place of 26, 30 and 33, and coupling 45, 52 and 55%. What is said below stands: the floor is no obstacle, all else is.
+
+**What sends them out is the budget, in places that need none.** 81% of the wakings on `digital_pll` break nothing but the replay budget, and three quarters move under 1 mV. Where it breaks (share of all wakings):
+
+| The row that broke it is at | `digital_pll` | `caravel_clocking` | `logic_10k` |
+|---|---|---|---|
+| ground, which has no equation | 0 | 0 | **43%** |
+| a supply net | 30% | 37% | 2% |
+| a signal net, mostly near 0 V | 58% | 46% | 31% |
+
+1. *Ground* cannot be off by a voltage; its budget protects nothing.
+2. *The wires.* The rule holds a node's error under 3% of ngspice's voltage tolerance by giving each device its own part of the node's diagonal. The wires' part of that diagonal was given to nobody. Shared out evenly among the devices at the node, the bound on the node stays word for word the same, and a supply mesh stops being fragile.
+3. *Nets near 0 V.* ngspice's tolerance is 1 uV + a thousandth of the voltage: 1.2 mV at the top, a few uV at the bottom. `low=` takes at least so many volts for the voltage. This loosens the bound; accuracy must decide it.
+
+**Line, before the first run:** (1) and (2) together (`whole=1`), then with `low` = 0.01, 0.1 and 1 V. A setting stands if on every seen case and the layouts steps and rejections do not move, iterations stay within 1%, and the added error stays inside its limit (the rule of all rows), and in no case over 0.2 of it (twice today's worst). The setting with the fewest evaluations that stands is taken, then run once on the twelve unseen circuits. It is worth having if the whole loop gains 1.1x on `digital_pll` or `logic_10k`, by `pairs.py`.
+
+**First result, 21:10 (`logs/wr-budget.txt`): no setting stands.** No step or rejection moves, iterations within 0.4%, all inside the limit; but `opamp_loop` goes to 0.52 of it with the wires shared (0.2 is this line's), `tran_post_2k` to 0.21, and with `low=1` `opamp_open` to 0.88. We had taken (2) for the safe one, since the bound at a node stays the same. It is not: the 3% was found with the wires' part left unused, and that unused part was doing work. It also saves the least: evaluations on `digital_pll` 0.86, with `low=0.1` besides 0.57.
+
+Second try, committed before its run: (1) alone, and with `low` = 0.05, 0.1, 0.2, 0.4 V; (2) dropped. Same line, same cases.
+
+**Second result, 21:35 (`logs/wr-budget2.txt`): `low=0.2` is taken.** Up to 0.2 V every setting stands (at most 0.185 of the limit, `opamp_open`); 0.4 V does not (0.28). No step or rejection moves on 25 circuits, iterations within 0.4%. Evaluations: `digital_pll` and `caravel_clocking` 0.58, `sram_10k` 0.62, `logic_10k` 0.68, `ring_10k` 0.69, `tran_chain_10k` 0.83. Ground alone gives 0.93 on `logic_10k`, not the 43% that broke there: with ground gone, another row of the same device breaks nearly as soon. Next, once, the twelve unseen circuits.
+
+
+**By the clock, of the setting `low=0.2` that was withdrawn later** (25 back-to-back pairs, alone, `logs/wr-pairs.txt`; the machine changed speed much, so the quartiles are wide): the whole loop gains 1.16x on `digital_pll` (1.06 to 1.23), 1.11 on `caravel_clocking` (0.96 to 1.17), 1.10 on `logic_10k` (1.04 to 1.12). The line is met.
+
+**What was left on `digital_pll` with it** (`logs/wakings-after.txt`): 424,656 evaluations, three times the floor in place of five. Own switching in the first iteration 34%, in later ones 8%; coupling 34%, ripple 5%; a later iteration with under one of Newton's tests 20%.
+
+**Can one core reach 50x there?** Not by replay, however good, and not because of the floor: 140,370 evaluations are 14 ms at 100 ns (27 at the 191 ns that `digital_pll` takes an evaluation on an EPYC 9V45). It is everything else. On that machine, from the `combined` batch's profile and the gain of the held solve (a price, not a run), in ms, where 50x allows 72 to 99 by ngspice's 3.6 to 4.9 s there and 65 on the 9655P:
+
+| Linear part | Evaluations | Assembly | Test of every transistor | Step control, publishing | Sum |
+|---|---|---|---|---|---|
+| 200, now about 165 | 140 | 52 | 50 | 30 | about 440 |
+
+With evaluations free, the other four are still about 300. Assembly, test and step control alone (132) are over the budget. So one core needs the linear part, the assembly and the test each three to five times cheaper at once; cores or a card must carry these layouts.
+
+- *Assembly and test touch every transistor in every iteration: 2.1 million visits for 0.42 million evaluations.* Four in five add up a model that has not changed. Blocks that rest whole would save up to four fifths of both, about 80 ms. The owner's rule O-BA (nothing is summed ahead over the devices that keep their model) forbids that for the assembly; it is his to lift, so nothing was built. For the test alone the bound is 40 ms.
+- *The activity is ours.* All 35 inputs toggle all the time, with 50 ps edges and periods of 0.6 to 1.2 ns, in a run of one nanosecond: 810 of 2,893 signal nets swing. How active the block is in its real use is not known here, and it decides what resting is worth.
+
+**Unseen circuits, 22:00: `low=0.2` FAILS and is withdrawn** (`logs/wr-unseen.txt`). Eleven of the twelve pass with at most 0.04 of the limit; `u_ring_0v7`, rings at a 0.7 V supply, goes from 0.012 of the limit to **1.174**. On `digital_pll^100` it also adds 3.7 mV to the rms error where 0.5 is allowed, and the exact control does not move. The gains above (1.10 to 1.16x of the loop) go with it. What misled us: every seen ring runs at 1.1 V, where 0.2 V is a sixth of the supply; an oscillator adds up what each transistor is off by, and at 0.7 V each is off by more for the same volts.
+
+Next, committed before its run: smaller values, 0.02, 0.05 and 0.1 V without the freed ground, and 0.05 with it. The twelve circuits are spent and count as seen from now on. A value stands if it keeps the line (steps, rejections, 1% of iterations, 0.2 of the limit) on all 37 circuits; the one with the fewest evaluations is taken and run **once** on twelve new circuits (`unseen2.py`: supplies of 0.6 to 1.2 V, three kinds of rings, wires). Fails there, and the budget stays as it was.
+
+**The choice, 00:50 (`logs/wr-budget3.txt`): `low=0.02`, without the freed ground.** On 37 circuits no step moves; at most 0.161 of the limit (`opamp_open`), 0.152 on `u_ring_0v7`. 0.05 V reaches 0.36 there, 0.1 V 0.81: both fall by the line. Now once on the twelve new circuits.
+
+**The new circuits and the clock, 23 Dec: `low=0.02` is dropped too.** Once on the twelve (`logs/wr-unseen2.txt`): no step moves and all are inside the limit, but `v_ring_0v6` goes from under 0.04 to 0.52 of it, over this line's 0.2. And it is not worth having: 1.05x on `digital_pll` (0.95 to 1.22), 1.03 on `logic_10k` (`logs/wr-pairs-low.txt`), where 1.1 was asked. **The budget stays as it was; the switches `whole` and `low` are off.**
+
+### What would let the transistors rest: the answer to the question
+
+1. *The budget by terminal* is there already: it breaks at one row of one terminal, and freeing the row that breaks (ground, 43% on `logic_10k`) saves 7%, since the next row breaks nearly as soon.
+2. *The small swings of coupling and ripple* are 45% of the evaluations on `digital_pll`, a later iteration under one of Newton's tests 29%. They are not idle work: letting them rest is what moved the rings at low supply. A rule that knows an oscillator from a settled gate might; one tolerance for all does not. Bound if all of both rested: 74% of the evaluations, some 100 of 440 ms on the 9V45.
+3. *Blocks that settle.* In an iteration 35% of `digital_pll`'s transistors wake, but they sit in channel-connected blocks that hold 54% of all, and in 57% of the program's own groups of eight (`caravel_clocking` 27, 44 and 52%; `logic_10k` 12, 17 and 22%). So whole blocks at rest could spare the test and the assembly at most about half on the layouts, 50 of 440 ms there, and four fifths on `logic_10k`. For the assembly the owner's rule O-BA stands in the way.
+
+All three together, at their bounds, leave `digital_pll` at some 280 ms on one core, where 50x allows 65 to 99. The layouts need cores or a card.
+
+## Wire ladders condensed exactly (r5s-S7) in candidate A: the line (22 Dec, 22:20, before its first run)
+
+A chain of nodes with two resistors each and capacitance to ground only is solved once a length of step (its response to its two ends) and once a step (its history); an iteration sees the ends alone. Every inner voltage is still made in every iteration and put to Newton's test, so the grid and the iterations must be the same. Chosen by structure before the run: used where at least a tenth of the unknowns are such nodes (`ladders=auto`).
+
+Line: the whole loop of `tran_post_2k` at most 0.70 of today's on one core (`pairs.py`), no case slower than 1.03; steps, rejections, iterations equal on every case where it is used, added error inside its limit and at most 1.1 times today's or under 0.01 of the limit. No real layout here would use it: 3 to 7% of their nodes are ladders.
+
+**First timing, void** (another process took 69% of a core): `tran_post_2k` 1.48x (1.47 to 1.49), `logic_1k_rc` 1.11x. To be repeated alone.
+
+**Results.** *Line met, narrowly:* alone, 25 pairs (`wr-pairs-ladders.txt`), the whole loop of `tran_post_2k` 1.47x (1.42 to 1.49), 0.68 of today's (line 0.70), its linear part 5.4x; `logic_1k_rc` 1.07x (0.99 to 1.14). Steps, iterations and added error of `tran_post_2k` do not change in any digit shown (`wr-ladders.txt`): the elimination is exact. No layout uses it, so this is worth having for generated or lightly extracted wiring only.
+
+## `mx-whole` in candidate A: the line (22 Dec, 20:40, before its first run)
+
+As in the testbed (`whole=1 renew=25`): a thinned L U of the matrix itself in place of the device-free factor, chosen before the first sweep, renewed when it tires or when a solve has spent its price. Two changes for the clock: the comparison with the device-free matrix reads every eighth row, and only at a length whose last solve took 12 directions or more. One thread only.
+
+What it must beat is not the held factor but the program as it stands, which goes over to the core's exact factor at a length where that is sooner (`factor=auto`). Decks: `digital_pll` and `caravel_clocking` `@10`, `@30`, `@100`, `^10`, `^100`, and as they are. Line: the whole loop, summed over the ten stretched decks, at most 0.85 of today's (`pairs.py`), no deck over 1.03; steps and rejections equal and iterations within 1% on every deck but `digital_pll@100`, which cannot judge; added error inside its limit on the plain ones.
+
+**First look, 21:10, single runs beside others, no timing** (`wr-long-first.txt`, `wr-long-second.txt`). Forced on, the form took 12 to 27% off the loop of the stretched decks, but the program's own choice dropped it, and up to 309 solves a run went back to f64 on the device-free factor with 100 directions each. Both were our wiring: a solve that converges slowly now makes a factor of its own matrix instead, and the choice waits twelve solves at a length, not three, since the first pays for a factor that serves about eight. After that the loop is 1.4 to 1.8 times shorter on seven stretched decks out of ten looked at.
+
+**(2) is broken on `digital_pll@30`:** 21 rejections for 28, 1,126 iterations for 1,164. The testbed's exact solver, without replay, takes 217 steps and 26 rejections there, today's program 221 and 28. Where the grid moves the class is judged by total error (CAMPAIGN.md). Reading, before the run (`run/wr-long`): all ten decks against the reference made twice, with today's program, the form, the form with the budget of this day (`whole=1 low=0.2`), and as a control today's program with every system solved exactly (`factor=exact`). A deck passes if the total error, worst and rms, is at most today's plus 0.5% of ngspice's own, or if the control itself moves by more than that, in which case the deck cannot judge. The line's word on equal rejections stays failed on `@30` whatever comes out, and is reported so.
+
+**Results (23 Dec, 00:15).** *Time: met.* Alone, five pairs a deck (`wr-pairs-long.txt`), medians of the whole loop, ms:
+
+| | `@10` | `@30` | `@100` | `^10` | `^100` |
+|---|---|---|---|---|---|
+| `digital_pll`, today | 1,513 | 2,994 | 7,720 | 1,835 | 8,848 |
+| with the form | 1,005 | 1,805 | 4,757 | 1,569 | 5,027 |
+| `caravel_clocking`, today | 1,511 | 2,749 | 4,141 | 1,873 | 5,537 |
+| with the form | 1,224 | 1,829 | 2,925 | 1,438 | 3,503 |
+
+Summed 0.65 of today's (line 0.85), each deck 1.17 to 1.76x by the median of its pairs; the plain decks do not use it.
+
+*Accuracy: my line is not met, the project's rule is.* Rejections had to be equal and are not on `digital_pll@30` (21 for 28 at home, 28 for 26 on a runner), where the exact control moves them as much (22). By total error against the reference (`wr-long.jsonl`), nine decks pass, `@30` among them; on `digital_pll@100` the exact control moves by more than the form does (2.7 against 2.2 mV rms), so it cannot judge. The form is on by default on the strength of that rule.
+
+One side effect, found on the ordinary cases and repaired: waiting twelve solves before choosing had kept small circuits on the held solver too long (`opamp_loop`, 5% more iterations). It now waits only at a length where such a factor was used.
+
+
+## The two layouts as the chip uses them (23 Dec; branch `rest`)
+
+All 35 and 13 inputs of the old decks toggle all the time; those decks stay, under their names, as the hard case. `digital_pll_use` and `caravel_clocking_use` have the same wires, cells and transistor cards and drive each port as the chip does. Sources: efabless/caravel at the commit the layouts come from (RTL, constraints, the pll's own test program) and its `digital_locked_loop.txt`; `in_use.py --table` prints this list.
+
+| `digital_pll_use`, 10 ns | Value | Known or guessed |
+|---|---|---|
+| `resetb`, `enable` | high; reset once, before the deck begins | known, RTL |
+| `dco` | low: the loop closed | known to be a mode in use (the test program's); after power-up it is 1, with the ring off |
+| `div` | 9 | known: the documentation's example, 10 MHz to 90 MHz |
+| `ext_trim` | all ones but bit 12 | known: the register's default; the ring ignores it while `dco` is low |
+| `osc` | 10 MHz, one rising edge in the middle | frequency known (the board's). That an edge falls into the 10 ns: guess, one window in five has one |
+| start | the ring free, trim at its fastest, as just after a reset | guess: a locked loop would have trim bits set and a slower ring |
+
+| `caravel_clocking_use`, 13.3 ns | Value | Known or guessed |
+|---|---|---|
+| `porb`, `resetb`, `ext_reset` | high, high, low; reset once, before | known, RTL |
+| `ext_clk_sel` | low: the pll's clock in use | a known mode; after power-up it is high |
+| `pll_clk`, `pll_clk90` | 150 MHz, a quarter apart, edges of 150 ps | known, constraint file; which of the two leads: guess |
+| `sel`, `sel2` | 2: divide by two | known, the registers' defaults |
+| `ext_clk` | 10 MHz, one rising edge in the middle | as `osc` |
+
+Guessed for both: the length, and steps of at most 10 ps as in the old decks. Not sky130's: the transistors, as before. The ring still comes out at about 165 MHz (its nets change every 3 ns), where the sources give 90 to 214.
+
+**What it changes** (`logs/rest-wakings.txt`):
+
+| | Steps | Evaluations a transistor and step | Transistors switching in a step | Floor over today's evaluations |
+|---|---|---|---|---|
+| `digital_pll`, old | 164 | 1.04 | 13% | 0.12 |
+| `digital_pll_use` | 1,013 | 0.61 | 5% | 0.09 |
+| `caravel_clocking`, old | 164 | 0.76 | 9% | 0.12 |
+| `caravel_clocking_use` | 1,397 | 0.48 | 4% | 0.08 |
+
+In use, two and a half times fewer transistors switch, but the program evaluates only 1.6 to 1.7 times fewer: coupling alone is 56 and 58% of the evaluations, ripple 13 and 7%, a later iteration under one of Newton's tests 18 and 22%. A quiet chip hardly rests in our program.
+
+**Against ngspice, one job, one machine** (`logs/rs-use.txt`; EPYC 7763, two cores, medians of three; ngspice 45.2 with KLU, its OpenMP build on two threads; A is `a-timed` of main 21c0fb6):
+
+| | ngspice, 1 thread; 2 | A, 1 core | A, 2 cores | A on 2 over ngspice on 2 |
+|---|---|---|---|---|
+| `digital_pll_use` | 37.0 s; 30.6 | 3.32 s, **11.2x** | 1.89 s, **19.6x** | 16.2x |
+| `caravel_clocking_use` | 45.6 s; 36.5 | 4.55 s, **10.0x** | 2.64 s, **17.3x** | 13.8x |
+| `digital_pll`, old | 5.81 s; 4.86 | 0.69 s, 8.4x | 0.40 s, 14.7x | 12.3x |
+| `caravel_clocking`, old | 5.31 s; 4.24 | 0.62 s, 8.5x | 0.36 s, 14.8x | 11.8x |
+
+(The x of the two columns of A are over ngspice on one thread.) Same steps as ngspice, no rejection, iterations within 3%; added error at most 0.017 of the limit. The chip in use is a better case for A than the toggling one, by a fifth to a third.
+
+### Several kept models a transistor: no
+
+Asked: does a quiet transistor wake again and again between the same few points, so that two to four kept models would answer without a new evaluation? Counted by doing it (`models=` in `a-wires`): a transistor that wakes first tries its older models by the unchanged budget, each with its own weights. Share of the wakings answered:
+
+| Models kept | `digital_pll_use` | `caravel_clocking_use` | `logic_10k` | `digital_pll` | `caravel_clocking` |
+|---|---|---|---|---|---|
+| 2 | 1.4% | 3.1% | 6.3% | 3.6% | 3.1% |
+| 4 | 2.4% | 5.8% | 8.0% | 4.9% | 5.2% |
+| 8 | 3.2% | 7.7% | 8.6% | 5.8% | 6.5% |
+
+A third was asked for a line; none is written. The reason (`drift.py`): **they do not ripple, they drift.** Of the wakings by coupling and ripple on the use decks, 46 and 48% are of voltages that creep one way, some 3 mV in 40 steps, and 11 and 13% come back to where they were. After an edge a net's tail lasts for nanoseconds, and near 0 V the budget is a few uV wide. What would answer a drift is a better model along it (the change of the partials between the last two points, a second order at no evaluation), with a bound on what is then left; not tried.
+
+### The test by blocks: not built, its bound is under the line
+
+The line was a loop of 0.9 at most on `logic_10k` and `digital_pll_use`, same bits. In A's own program, alone on our machine (`logs/rest-pieces.txt`):
+
+| Share of the loop | Test | Step bound | Publishing | Transistors in blocks with none awake |
+|---|---|---|---|---|
+| `logic_10k` | 4.9% | 5.9% | 3.3% | 83% |
+| `digital_pll_use` | 3.5% | 4.3% | 2.7% | 61% |
+| `caravel_clocking_use` | 3.4% | 4.5% | 2.9% | 68% |
+
+(Blocks joined by channels; in an iteration.) A test that costs nothing wherever a whole block rests saves at most 4.1, 2.1 and 2.3% of the loop. The step bound and the publishing cannot be skipped with the same bits: a resting transistor's charges still move with its voltages, and the next step reads its currents. Even all three free on resting blocks would leave 0.88 on `logic_10k` and 0.94 on `digital_pll_use`. The combined batch's own test of eight at once has taken what was here.
+
+### One structure for both factors: the parts cost the whole matrix's factor nothing
+
+For `mx-whole` on several threads: may the parts and tops that `combined` cuts from the thinned device-free L serve a thinned L U of the matrix itself? `crossing.cpp`, on two matrices each of `@30` and `@100` of both layouts, the parts cut once at the plain deck's first length as in a run, 2, 8 and 16 parts: at most 2 of 35,000 entries join two parts, under 1e-5 of the diagonal, and GMRES takes the same 3 to 8 directions with them left out (device-free: 16 to 43). Cut instead at each matrix's own length up to 628 entries cross, some larger than the diagonal, and it still costs at most one direction. So the cut may be kept for the run.

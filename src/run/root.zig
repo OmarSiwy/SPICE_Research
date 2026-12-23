@@ -218,10 +218,14 @@ const Spine = struct {
         const topology = &spine.topology.?;
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
+        const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+            spine.out_of_memory = true;
+            break :blk null;
+        };
         const torn = if (topology.torn) |*built| built else return;
         if (spine.session.overrides.linear == .torn_krylov) return;
-        const site: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], site) catch blk: {
+        topology.trial = admission.trial(spine.gpa, spine.session.circuit, topology.layout, &topology.system, torn, spine.session.accuracy, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -250,7 +254,6 @@ const Spine = struct {
     fn runLanes(spine: *Spine, view: sched.Batch, worker: u32, whole_pool: ?*exec.Pool) ?Refusal {
         assert(view.lanes.len >= 1);
         assert(view.pattern == sched.PatternId.from(0));
-        const kernels_pool = whole_pool orelse &spine.solo[worker];
         const first = view.lanes[0];
         const topology = if (spine.topology) |*built| built else return if (spine.structurally_singular) .structurally_singular else .out_of_memory;
         switch (@as(analyses.Tag, @fromBackingInt(view.analysis))) {
@@ -269,6 +272,8 @@ const Spine = struct {
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
                     .rows_in_lanes = topology.lanes != null,
+                    .lane_operations = if (topology.lanes) |*laid| laid.counts.operations else 0,
+                    .held_entries = if (topology.held) |*held| held.entries else null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                 }, models);
@@ -293,7 +298,7 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine) orelse return .{ .published = asked.? };
+                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
@@ -301,34 +306,39 @@ const Spine = struct {
                 if (unbuilt(placed)) |field| return .{ .not_built = field };
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
+                if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
                 // N2 is torn where the session pins it or its trial ran; a plan that chose it otherwise is refused.
                 if (placed.what.linear == .torn_krylov and topology.torn == null) return .{ .not_built = .linear };
                 const ordered: usize = if (placed.where.ordering == .nested_dissection) 1 else 0;
                 const form_schedule = &topology.schedules[ordered];
                 // A rounding-class form runs where its schedule was built: under a pin.
                 if (placed.where.solve_form != .replay and form_schedule.* == null) return .{ .not_built = .solve_form };
-                const linear: direct.Symbolic = switch (placed.what.linear) {
-                    .sparse_lu => .{ .sparse_lu = .{
-                        .symbolic = switch (placed.where.ordering) {
-                            .minimum_degree, .independent_sets => &topology.sparse,
-                            .nested_dissection => &topology.dissected.?,
-                        },
-                        .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
-                        .schedule = if (form_schedule.*) |*built| built else null,
-                        .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
-                        .split = if (topology.system.reduced) |*reduced| &reduced.split else null,
-                    } },
+                const exact: solver.linear.exact.Exact = .{
+                    .symbolic = switch (placed.where.ordering) {
+                        .minimum_degree, .independent_sets => &topology.sparse,
+                        .nested_dissection => &topology.dissected.?,
+                    },
+                    .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
+                    .schedule = if (form_schedule.*) |*built| built else null,
+                    .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
+                };
+                const member: direct.Member = switch (placed.what.linear) {
+                    .sparse_lu => .{ .sparse_lu = exact },
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
+                    // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
+                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
+                // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
+                var team = if (whole_pool) |whole| whole.first(placed.workers(whole.workerCount())) else spine.solo[worker];
                 var context: Context = .{
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
-                    .linear = linear,
+                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
                     .accuracy = spine.session.accuracy,
-                    .pool = kernels_pool,
+                    .pool = &team,
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
@@ -344,7 +354,7 @@ const Spine = struct {
                     inline else => |steady| @field(@FieldType(@TypeOf(context), "steady"), @tagName(steady)),
                 };
                 // Bypass (op, dc, tran) and B4's shared factor (op, dc) run where a context carries them.
-                if (placed.what.bypass == .bit_equal and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
+                if (placed.what.bypass != .none and !@hasField(@TypeOf(context), "bypass")) return .{ .not_built = .bypass };
                 if (placed.what.estimator == .multilevel and !@hasField(@TypeOf(context), "estimator")) return .{ .not_built = .estimator };
                 inline for (.{ "bypass", "initialiser", "estimator", "sweep" }) |name| if (@hasField(@TypeOf(context), name)) {
                     @field(context, name) = switch (@field(placed.what, name)) { inline else => |choice| @field(@FieldType(@TypeOf(context), name), @tagName(choice)) };
@@ -400,6 +410,8 @@ pub fn tagOf(comptime name: []const u8) u16 {
 /// batches; each batch is planned on its own, from its features, the
 /// machine file, the contract and the pins. Regions are charged to
 /// `ledger`, which must hold the pool's workers and the session's queries.
+/// The pool is the most a run may use: a batch wakes as many of its workers
+/// as its plan names (`plan.Plan.workers`), and a pin of `threads` overrides that.
 /// The bytes of every result do not depend on the pool's worker count.
 /// `gpa` must be safe to call from the pool's workers. Errors: memory, a
 /// dependency cycle, and the output layer's; a lane batch that fails on its
@@ -579,6 +591,12 @@ fn request(requests: *sched.Requests, session: Session, query: core.Query) core.
 fn tagByName(name: []const u8) u16 {
     for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
     unreachable;
+}
+
+/// The held factor's prices of the matrix `problem` counts, as the solver takes them.
+fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
+    const price = plan.holding.price(problem);
+    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = price.vector_entry };
 }
 
 /// Whether analysis `A` on its default technique needs a code that the

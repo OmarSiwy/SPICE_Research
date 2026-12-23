@@ -7,7 +7,6 @@
 //!
 //! Contents:
 //! - `pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn applyAt(subset: Subset, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void`: the part of `A` on some slots.
 //! - `pub fn apply_matrix(...)`: the width-1 GPU entry, one thread per lane.
 //! - `pub fn multiply(comptime F: type, column_starts: anytype, row_of: anytype, values: anytype, x: anytype, y: anytype, lane_count: usize, first: usize) void`: one group of lanes, the body `apply` and the GPU entry share.
 
@@ -18,7 +17,6 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const Pattern = core.pattern.Pattern;
-const Subset = core.pattern.Subset;
 const Lanes = core.lanes.Lanes;
 
 /// Writes `y = A x` for every lane, where `A` is `pattern` with the slot
@@ -36,35 +34,6 @@ pub fn apply(pattern: Pattern, values: []const f64, x: []const f64, y: []f64, la
         fn group(comptime F: type, shared: *const Context, first: usize) void {
             const rows: []const u32 = @ptrCast(shared.pattern.row_of);
             multiply(F, shared.pattern.column_starts, rows, shared.values.ptr, shared.x.ptr, shared.y.ptr, shared.lane_count, first);
-        }
-    }.group);
-}
-
-/// `apply` where only the slots of `subset` are not zero: `values` holds
-/// every slot of the outer pattern, and the bits are `apply`'s for finite
-/// `x`, since a row's sum starts at zero and adding a zero to it changes
-/// nothing. Allocates nothing. Asserts the sizes of `x` and `y`.
-pub fn applyAt(subset: Subset, values: []const f64, x: []const f64, y: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) void {
-    const pattern = subset.pattern;
-    assert(x.len == @as(usize, pattern.unknownCount()) * lane_count);
-    assert(y.len == x.len);
-    const Context = struct { subset: Subset, values: []const f64, x: []const f64, y: []f64, lane_count: u32 };
-    const context: Context = .{ .subset = subset, .values = values, .x = x, .y = y, .lane_count = lane_count };
-    groups.run(pool, width, lane_count, &context, struct {
-        fn group(comptime F: type, shared: *const Context, first: usize) void {
-            const part = shared.subset.pattern;
-            const lanes = shared.lane_count;
-            for (0..part.unknownCount()) |row| F.store(shared.y, laneIndex(row, first, lanes), F.splat(0));
-            for (0..part.unknownCount()) |column| {
-                const begin = part.column_starts[column];
-                const end = part.column_starts[column + 1];
-                if (begin == end) continue;
-                const xj = F.load(shared.x, laneIndex(column, first, lanes));
-                for (part.row_of[begin..end], shared.subset.outer_slots[begin..end]) |row, slot| {
-                    const at = laneIndex(row.index(), first, lanes);
-                    F.store(shared.y, at, F.load(shared.y, at) + F.load(shared.values, laneIndex(slot, first, lanes)) * xj);
-                }
-            }
         }
     }.group);
 }

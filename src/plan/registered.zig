@@ -11,11 +11,12 @@
 //! Contents:
 //! - `pub const Class = enum(u8)`: what kind of choice an item is.
 //!     - `pub fn lever(class: Class) ?core.LeverClass`
-//! - `pub const Item = enum(u8)`: the nine registered items.
+//! - `pub const Item = enum(u8)`: the registered items, the brief's nine first.
 //!     - `pub fn class(item: Item) Class`
 //!     - `pub fn admits(item: Item, features: *const Features) bool`
 //! - `pub const Set = std.EnumSet(Item)`: a set of items.
 //! - `pub const Contract = struct`: which classes and items a plan may hold.
+//! - `pub const replay_instances_min`: the transistors from which replay on a budget is considered.
 //! - `pub const wave_order_outputs_min`: the outputs per instance that admit P4.
 //!     - `pub const reference: Contract`
 //!     - `pub fn allows(contract: Contract, class: Class) bool`
@@ -25,6 +26,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 const Features = @import("features.zig").Features;
+const holding = @import("holding.zig");
 
 /// What kind of choice a plan entry is. The first four are the lever
 /// classes of `core.LeverClass`, by distance from the reference path; the
@@ -77,14 +79,22 @@ pub const Item = enum(u8) {
     wave_order_start,
     /// S4, the warped envelope. An analysis. Admitted by a transient of an autonomous oscillator.
     warped_envelope,
+    /// The held factor: one factor that no device's state enters, thinned,
+    /// kept for a length of step, and GCR on the exact matrix (the campaign's
+    /// Y5c with mx-incomplete). Tolerance. Admitted by a transient whose
+    /// exact factor costs more than the directions that replace it.
+    held_factor,
     /// H1, the host-ceiling gate: a rule of the planner itself. Exact. Always admitted.
     host_ceiling_gate,
+    /// `ce-budget`: a transistor keeps its linear model while its terminals
+    /// stay inside a budget. Tolerance. Admitted by a transient with BSIM4 transistors.
+    replay_budget,
 
     /// The class this item is registered under.
     pub fn class(item: Item) Class {
         return switch (item) {
             .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
-            .torn_krylov => .tolerance,
+            .torn_krylov, .held_factor, .replay_budget => .tolerance,
             .step_machine, .wave_order_start => .mode,
             .adjoint_sampled_noise, .warped_envelope => .analysis,
             .multilevel_monte_carlo => .estimator,
@@ -100,7 +110,9 @@ pub const Item = enum(u8) {
             .adjoint_sampled_noise => features.family == .transient,
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
+            .held_factor => features.family == .transient and holding.pays(features),
             .bit_equal_bypass => features.duplicate_state_fraction > 0,
+            .replay_budget => features.family == .transient and judgedForReplay(features),
             .wave_order_start => features.family == .operating_point and dearEvaluation(features),
             .warped_envelope => features.family == .transient and features.hints.oscillatory,
             .host_ceiling_gate => true,
@@ -130,9 +142,11 @@ pub const Contract = struct {
     /// test; decision RM6), and so is the step machine (`tests/step_machine.zig`:
     /// its error against the closed forms and fewer steps than the incumbent
     /// at matched accuracy, T10, T11; `tests/digital.zig`: the counter's
-    /// crossings; decision OR5); every other item is empty until its builder
+    /// crossings; decision OR5), and so is the held factor (`tests/held.zig`,
+    /// `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md
+    /// section 33: the testbed's counts and added error); every other item is empty until its builder
     /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine }),
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine, .held_factor }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -164,6 +178,12 @@ pub const Contract = struct {
 /// times (docs/BENCH.md section 20).
 pub const wave_order_outputs_min = 64;
 
+/// Transistors from which replay is considered. At 100, 35 to 60% of them
+/// wake at an iteration, and a woken one costs what 1.25 plain evaluations
+/// do and a tested one a fifth of one, so nothing is left; at 1,000, 28 to 51%
+/// and 1.14 to 1.40 times faster (research/replay).
+pub const replay_instances_min = 500;
+
 // ---- private ----
 
 /// Whether the circuit's device instances stage, on average, at least
@@ -178,6 +198,16 @@ fn dearEvaluation(features: *const Features) bool {
     }
     assert(outputs >= instances or instances > 0 or outputs == 0);
     return instances > 0 and outputs >= wave_order_outputs_min * instances;
+}
+
+/// Whether the transistors of the model the replay budget was judged for
+/// are enough of them (`replay_instances_min`).
+fn judgedForReplay(features: *const Features) bool {
+    var instances: u64 = 0;
+    for (features.models) |model| {
+        if (std.mem.startsWith(u8, model.kernel, "bsim4va")) instances += model.instances;
+    }
+    return instances >= replay_instances_min;
 }
 
 /// ESpice's rule for an iterative path: it pays when one refactor costs
@@ -195,7 +225,7 @@ fn iterativePays(features: *const Features) bool {
 }
 
 comptime {
-    assert(@typeInfo(Item).@"enum".field_names.len == 9);
+    assert(@typeInfo(Item).@"enum".field_names.len == 11);
 }
 
 // ---- tests ----
@@ -221,8 +251,10 @@ test "Item.class is the class the brief registers each item under" {
         .{ .multilevel_monte_carlo, .estimator },
         .{ .torn_krylov, .tolerance },
         .{ .bit_equal_bypass, .exact },
+        .{ .replay_budget, .tolerance },
         .{ .wave_order_start, .mode },
         .{ .warped_envelope, .analysis },
+        .{ .held_factor, .tolerance },
         .{ .host_ceiling_gate, .exact },
     };
     for (expected) |pair| try std.testing.expectEqual(pair[1], pair[0].class());
@@ -253,7 +285,22 @@ test "Item.admits follows the features each item is registered for" {
     var dear = cheap;
     dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
+    // The held factor by `holding`'s own table: 500,000 pairs and 10,000 entries cost
+    // 153,000 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 112,800.
+    var held = thick;
+    held.family = .transient;
+    held.held_entries = 2_000;
+    var held_point = held;
+    held_point.family = .operating_point;
+    var stepped = dear;
+    stepped.family = .transient;
+    var large = stepped;
+    large.models = &.{ .{ .kernel = "bsim4va_bench", .instances = 250, .outputs = 19 }, .{ .kernel = "bsim4va", .instances = 250, .outputs = 45 } };
+
     const cases = [_]struct { features: Features, item: Item, expected: bool }{
+        .{ .features = held, .item = .held_factor, .expected = true },
+        .{ .features = held_point, .item = .held_factor, .expected = false },
+        .{ .features = thick, .item = .held_factor, .expected = false },
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
         .{ .features = thick, .item = .nested_dissection, .expected = false },
         .{ .features = counted, .item = .nested_dissection, .expected = true },
@@ -268,6 +315,10 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = ensemble, .item = .multilevel_monte_carlo, .expected = true },
         .{ .features = base_features, .item = .bit_equal_bypass, .expected = false },
         .{ .features = duplicates, .item = .bit_equal_bypass, .expected = true },
+        .{ .features = mixed, .item = .replay_budget, .expected = false },
+        .{ .features = dear, .item = .replay_budget, .expected = false },
+        .{ .features = stepped, .item = .replay_budget, .expected = false },
+        .{ .features = large, .item = .replay_budget, .expected = true },
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },

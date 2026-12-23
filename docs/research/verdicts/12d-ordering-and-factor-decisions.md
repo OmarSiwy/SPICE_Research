@@ -211,7 +211,7 @@
 
 ### ES-C8 Order again for the pivots the operating point chose: pointer to ES-C8
 
-**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-open-re-judge). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s; best number 1.4x of a run (measured, ESpice).
+**Settled 2026-12-22.** One idea, one verdict: [ES-C8](06b-linear-solver-factor-2.md#es-c8-reorder-when-pivots-drift-off-the-diagonal-discarded-the-disease-is-mild-and-the-cure-is-worse). Below is this lane's reading, kept for its numbers. Its ledger row said: status never tested; fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s; best number 1.4x of a run (measured, ESpice).
 
 - **What it is.** A new ordering when off-diagonal pivots have filled the factor.
 - **Reasoning.** At an operating point's strange voltages the pivots leave the diagonal the order was made for, and fill triples. Ordering again for the pivots really used took one thick deck from 42.2 to 30.3 s and changed nothing on three others.

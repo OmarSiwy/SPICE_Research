@@ -1,0 +1,16 @@
+# The disk cache, judged on what is left of set-up: logs/parts-after.txt, parts-once.txt
+== r5s-D10
+status: planned
+cpu: taken in a small form, last in line: keep the two orders, 8 bytes an unknown, never the tables. For a netlist run again it saves about 30 of the 56 ms that set-up takes on `logic_10k`, 5% of a run of 640 ms with a held factor; on chains, SRAM and rings of 10,000 transistors set-up is 1.3 to 3.0% of a run and the order a tenth of that: nothing
+card: the same host time: about 30 ms beside a loop of 16 to 21 ms (priced), so more there, where a kept process is wanted anyway and has the order in memory
+best: about 30 of 56 ms on `logic_10k` for a netlist run again (parts measured, reading not timed); nothing on chains
+head: TAKEN (the order alone, for thick circuits run again)
+reopen: after the operating point and the time loop are at their goal; under 3% of a run on `logic_10k` then, drop it
+note: Judged after the set-up was cut (D-A3s, the supply's walk, one ordering a trial). What is left: 10.6 ms on a chain of 10,000 transistors, 143 at 100,000, 13.5 on SRAM, 56 on logic, 8.7% of its run now that the factor is held. On logic the two orders take 25 ms, counting them about 6, and what is built on them 5. An order is a permutation: a wrong or stale file is seen by a check of 5,000 numbers and can cost time but never an answer, and with the pattern's hash in front the bits are those of the order computed here. Keeping whole tables would save the rest too, but needs a check against the netlist and megabytes. A process that stays keeps all of it already (r5s-D11, `run.Memory`). [parts](../../../research/campaign/last/logs/parts-once.txt).
+== small-D10
+status: planned
+cpu: one idea with r5s-D10; for small circuits nothing: 1.4 ms of 221 on `logic_1k`, 0.6%
+card: one idea with r5s-D10
+best: as r5s-D10
+head: TAKEN with r5s-D10 (never for small circuits)
+note: One idea with r5s-D10. For the small circuits it was written for it is dead: set-up is 0.3 to 1.4 ms at 1,000 transistors, about what opening and checking a file costs.

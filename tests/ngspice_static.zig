@@ -4,8 +4,9 @@
 //! (docs/DECISIONS.md SC8). ngspice is the competitor here and not the
 //! truth: the truth is the same equations solved fully, by two routes of
 //! ngspice's in the fixture and by the core's own tight run in the test.
-//! What linearises at the operating point (AC, noise, sensitivity) is
-//! judged against the same run on a solved point.
+//! What linearises at the operating point (AC, noise, sensitivity, transfer
+//! function, poles and zeros, two-port) is judged against the same run on a
+//! solved point, and a transient starts at that very point.
 //! Cites: `tests/fixtures/ngspice_static.py` (the deck, the truth, the
 //! doubt) through `tests/fixtures/ngspice_static.zon`; docs/research/CAMPAIGN.md.
 //!
@@ -29,6 +30,10 @@ const fixture: Fixture = @import("fixtures/ngspice_static.zon");
 const ac = analyses.Module(.ac);
 const noise = analyses.Module(.noise);
 const sens = analyses.Module(.sens);
+const tf = analyses.Module(.tf);
+const pz = analyses.Module(.pz);
+const sp = analyses.Module(.sp);
+const tran = analyses.Module(.tran);
 
 const stages = 5;
 
@@ -53,6 +58,12 @@ const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12
 
 /// The inputs the linearised analyses are asked at, in volts: about the stages' threshold, where an output moves most.
 const inputs = [_]f64{ 0.5, 0.5125, 0.525, 0.5375, 0.55, 0.5625, 0.575, 0.5875 };
+
+/// An analysis that linearises at the operating point: its name, the reals
+/// that lead a row (its frequency), and how many entries are measured against
+/// the largest among them (0: the whole row), being of one unit.
+const Linearised = struct { name: []const u8, leading: usize = 0, group: usize = 0 };
+const linearisations = [_]Linearised{ .{ .name = "ac", .leading = 2 }, .{ .name = "noise", .leading = 1 }, .{ .name = "sens" }, .{ .name = "tf", .group = 1 }, .{ .name = "pz" }, .{ .name = "sp", .leading = 2, .group = 8 } };
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -119,26 +130,53 @@ fn sweepError(gpa: Allocator, accuracy: core.Accuracy) !Distance {
     return .{ .worst = worst, .rms = @sqrt(squares / @as(f64, @floatFromInt(stages * fixture.solved.len))) };
 }
 
-/// The AC response, the output noise and the sensitivities of the first stage's
-/// output (the later ones sit at a rail, where a slope is nothing but leakage) at every one of `inputs`, linearised at the operating points
-/// `accuracy` gives: one result per query, in `arena`.
+/// Every one of `linearisations` of the first stage's output (the later ones
+/// sit at a rail, where a slope is nothing but leakage) at every one of
+/// `inputs`, at the operating points `accuracy` gives: one result per query, in `arena`.
 fn linearised(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy) ![]const core.Result {
-    const band: ac.Params = .{ .source = .from(input), .sweep = .{ .scale = .decade, .points = 2, .start = 1e6, .stop = 1e10 } };
+    const sweep: @FieldType(ac.Params, "sweep") = .{ .scale = .decade, .points = 2, .start = 1e6, .stop = 1e10 };
+    const source: ac.SourceId = .from(input);
+    const output: core.UnknownId = .from(first_output);
     var points: [inputs.len]analyses.Module(.op).Params = undefined;
     var responses: [inputs.len]ac.Params = undefined;
     var noises: [inputs.len]noise.Params = undefined;
     var slopes: [inputs.len]sens.Params = undefined;
-    var queries: [3 * inputs.len]core.Query = undefined;
+    var gains: [inputs.len]tf.Params = undefined;
+    var poles: [inputs.len]pz.Params = undefined;
+    var ports: [inputs.len]sp.Params = undefined;
+    var queries: [linearisations.len * inputs.len]core.Query = undefined;
     for (inputs, 0..) |volts, index| {
         const row: u32 = @intCast(index);
         points[index] = .{ .source = .from(input), .volts = volts };
-        responses[index] = band;
-        responses[index].operating_point = row;
-        noises[index] = .{ .operating_point = row, .output = .from(first_output), .source = .from(input), .sweep = band.sweep };
-        slopes[index] = .{ .operating_point = row, .output = .from(first_output) };
-        for ([_]u16{ run.tagOf("ac"), run.tagOf("noise"), run.tagOf("sens") }, 0..) |tag, kind| queries[3 * index + kind] = .{ .analysis = tag, .params = row };
+        responses[index] = .{ .operating_point = row, .source = source, .sweep = sweep };
+        noises[index] = .{ .operating_point = row, .output = output, .source = source, .sweep = sweep };
+        slopes[index] = .{ .operating_point = row, .output = output };
+        gains[index] = .{ .operating_point = row, .output = output, .source = source };
+        poles[index] = .{ .operating_point = row, .output = output, .source = source };
+        ports[index] = .{ .operating_point = row, .ports = .{ source, .from(0) }, .sweep = sweep };
+        inline for (linearisations, 0..) |analysis, kind| queries[linearisations.len * index + kind] = .{ .analysis = run.tagOf(analysis.name), .params = row };
     }
-    return session(gpa, arena, circuit, accuracy, &queries, .{ .op = &points, .ac = &responses, .noise = &noises, .sens = &slopes });
+    return session(gpa, arena, circuit, accuracy, &queries, .{ .op = &points, .ac = &responses, .noise = &noises, .sens = &slopes, .tf = &gains, .pz = &poles, .sp = &ports });
+}
+
+/// The largest share of its scale by which `mine` differs from `truth`.
+fn shareApart(mine: core.Result, truth: core.Result, analysis: Linearised) f64 {
+    var worst: f64 = 0;
+    const stride = truth.data.len / truth.npoints;
+    for (0..truth.npoints) |point| {
+        const wanted = truth.data[point * stride ..][analysis.leading..stride];
+        const got = mine.data[point * stride ..][analysis.leading..stride];
+        const group = if (analysis.group == 0) wanted.len else analysis.group;
+        for (wanted, got, 0..) |value, given, index| {
+            if (!std.math.isFinite(value)) continue;
+            var scale: f64 = 0;
+            for (wanted[index / group * group ..][0..group]) |other| if (std.math.isFinite(other)) {
+                scale = @max(scale, @abs(other));
+            };
+            if (scale > 0) worst = @max(worst, @abs(given - value) / scale);
+        }
+    }
+    return worst;
 }
 
 // ---- tests ----
@@ -160,9 +198,9 @@ test "a BSIM4 chain's DC sweep at the default tolerances is no further from the 
     try testing.expect(distance.rms <= fixture.ngspice_rms + fixture.doubt);
 }
 
-test "AC, noise and sensitivities on a default operating point are those on the solved one, to its own tolerance" {
+test "what linearises at a default operating point gives what it gives at the solved one, to its own tolerance" {
     // Oracle: the same analyses on the point solved 1e6 times tighter. The bound is that
-    // run's own relative tolerance; ngspice's default run is within 2e-11 of its solved
+    // run's own relative tolerance; ngspice's default AC is within 2e-11 of its solved
     // one on such a chain (`research/vs-ngspice/logs/accuracy/ac_amp_100.json`).
     const gpa = testing.allocator;
     var circuit = try chain(gpa, 0);
@@ -171,25 +209,31 @@ test "AC, noise and sensitivities on a default operating point are those on the 
     defer arena.deinit();
     const ours = try linearised(gpa, arena.allocator(), &circuit, .{});
     const truths = try linearised(gpa, arena.allocator(), &circuit, solved);
-    var worst: [3]f64 = @splat(0);
+    var worst: [linearisations.len]f64 = @splat(0);
     for (ours, truths, 0..) |mine, truth, query| {
+        const kind = query % linearisations.len;
         try testing.expectEqual(truth.data.len, mine.data.len);
-        // Each entry against the largest of its row: a frequency's phasors, a frequency's densities, the slopes.
-        const stride = truth.data.len / truth.npoints;
-        for (0..truth.npoints) |point| {
-            const wanted = truth.data[point * stride ..][0..stride];
-            const got = mine.data[point * stride ..][0..stride];
-            // The frequency leads a row of the first two, two reals wide in the first.
-            const skipped: usize = if (query % 3 == 0) 2 else if (query % 3 == 1) 1 else 0;
-            var scale: f64 = 0;
-            for (wanted[skipped..]) |value| if (std.math.isFinite(value)) {
-                scale = @max(scale, @abs(value));
-            };
-            for (wanted[skipped..], got[skipped..]) |value, given| if (std.math.isFinite(value)) {
-                worst[query % 3] = @max(worst[query % 3], @abs(given - value) / scale);
-            };
-        }
+        worst[kind] = @max(worst[kind], shareApart(mine, truth, linearisations[kind]));
     }
-    errdefer std.debug.print("shares of the largest: AC {e}, noise {e}, sensitivities {e}\n", .{ worst[0], worst[1], worst[2] });
-    for (worst) |share| try testing.expect(share <= solved.reltol);
+    for (worst, linearisations) |share, analysis| {
+        errdefer std.debug.print("{s}: {e} of its scale\n", .{ analysis.name, share });
+        try testing.expect(share <= solved.reltol);
+    }
+}
+
+test "a transient's first point is the operating point its session publishes, bit for bit, whichever point its steps publish" {
+    // Oracle: the operating point's own row. In ngspice mode the steps keep the point
+    // before Newton's last update, and the start must not (DECISIONS SC8).
+    const gpa = testing.allocator;
+    var circuit = try chain(gpa, 0.55);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const rows = [_]tran.Params{ .{ .end = 1e-10, .print_step = 1e-11, .published = .linearised }, .{ .end = 1e-10, .print_step = 1e-11, .published = .updated } };
+    const queries = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 1 } };
+    const results = try session(gpa, arena.allocator(), &circuit, .{}, &queries, .{ .op = &.{.{}}, .tran = &rows });
+    for (results[1..]) |result| {
+        try testing.expectEqual(@as(f64, 0), result.data[0]);
+        try testing.expectEqualSlices(u64, @ptrCast(results[0].data), @ptrCast(result.data[1..result.varnames.len]));
+    }
 }
