@@ -3271,6 +3271,12 @@ diagonal entry both ways; there is none on U's entries, because a chain's
 gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
+A rail that stays in the matrix (a supply behind a resistor, or one that
+AS1 may not take out) is every stage's neighbour. Its list of neighbours is
+amended when a stage goes, never written again: written again, ordering
+100,000 transistors on one supply took 1,206 ms against 14.8 for 10,000,
+now 6.8 against 0.56, the order the same number for number (one core,
+`research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under
