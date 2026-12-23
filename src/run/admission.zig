@@ -23,6 +23,9 @@
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn dissectionPays(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, refactors: u64) Allocator.Error!bool`
 //! - `pub fn tearingMayPay(blocks: core.classes.Blocks, incumbent: sparse_lu.Counts) bool`
+//! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
+//! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
+//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *const solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
 
@@ -69,6 +72,9 @@ const lane_pairs_max = 8;
 /// and the lanes 1.3 and 1.9.
 const lane_column_operations = 8;
 
+/// The weight of `C` in a trapezoidal step of 1 ps.
+const trial_weight = 2e12;
+
 /// The technique the trial assembles, the operating point's.
 const Technique = techniques.Module(.charge_flux_mna);
 
@@ -76,17 +82,18 @@ const Technique = techniques.Module(.charge_flux_mna);
 /// sources fix: `.taken_out`, or the first reason against it. One matrix
 /// serves the whole session, so every query's analysis must factor through
 /// `linear.direct` and nothing else, as its file declares (`reduces`); the
-/// contract must allow rounding class; and a solver that splits the whole
-/// matrix, or a supply mesh one may tear out of it, keeps it whole.
+/// contract must allow rounding class; and N2, which splits the whole
+/// matrix itself, or a supply mesh one may tear out of it, keeps it whole.
 pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes {
     if (overrides.unknowns == .whole) return .none;
     if (!contract.allows(.rounding)) return .contract_forbids;
-    if (overrides.linear) |pin| if (pin != .sparse_lu) return .other_solver;
+    if (overrides.linear) |pin| if (pin == .torn_krylov) return .other_solver;
     if ((overrides.factor orelse .cpu) != .cpu) return .other_solver;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
-    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class())) {
+    // N2 may tear a mesh out of the whole matrix; a session whose transient may hold a factor has the better of it without.
+    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class()) and !mayHold(circuit, overrides, contract, queries)) {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         if (blocks.count() != 0) return .mesh_may_tear;
@@ -240,6 +247,64 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
     if (numeric.outcomes[0] != .converged) return null;
     assert(numeric.iterations[0] <= torn.iterations_max);
     return .{ .iterations = numeric.iterations[0], .condition = numeric.condition(0) };
+}
+
+/// Whether a session may solve a transient behind a held factor: one it
+/// pins, or one its contract may choose; never without a transient, on a
+/// card, or on a circuit with no device, whose exact factor stands anyway.
+pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool {
+    if ((overrides.factor orelse .cpu) != .cpu or circuit.batches.len == 0) return false;
+    if (!contract.allows(plan.Item.held_factor.class())) return false;
+    if (overrides.linear) |pin| {
+        if (pin != .held_factor) return false;
+    } else if (!contract.proven.contains(.held_factor)) return false;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| if (analyses.Module(tag).family == .transient) return true,
+    };
+    return false;
+}
+
+/// Whether the exact factors counted leave a held one a chance at no entries of its own.
+pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, dissected: ?sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool {
+    return plan.holding.mayPay(&.{
+        .family = .transient,
+        .unknowns = pattern.unknownCount(),
+        .devices = 0,
+        .jacobian_nonzeros = pattern.slotCount(),
+        .newton_iterations = 1,
+        .factor_pairs = incumbent.pairs,
+        .factor_nonzeros = incumbent.nonzeros,
+        .critical_path_depth = incumbent.depth,
+        .widest_front = incumbent.widest_front,
+        .dissected = if (dissected) |other| .{ .nonzeros = other.nonzeros, .pairs = other.pairs, .depth = other.depth, .widest_front = other.widest_front, .wide_front_share = 0 } else null,
+        .rows_in_lanes = lanes != null,
+        .lane_operations = if (lanes) |laid| laid.operations else 0,
+    });
+}
+
+/// The entries of a held factor of this circuit: the devices linearised at
+/// zero, their capacitances at the weight of a step of a picosecond, one
+/// weight for every session so that no lane's solver depends on the rows
+/// beside it. Null where the matrix has no such factor. Records the
+/// evaluation as query `site.query`'s. Scratch from `gpa`, freed before it returns.
+pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *const solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
+    var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
+    defer stage.deinit(gpa);
+    var planes: Technique.Planes = try .init(gpa, system, 1);
+    defer planes.deinit(gpa);
+    const x = try gpa.alloc(f64, @as(usize, system.unknown_count) + 1);
+    defer gpa.free(x);
+    @memset(x, 0);
+    assembly.seedLimits(circuit, layout, &stage, x, pool);
+    assembly.linearize(.step_size, circuit, layout, &stage, x, pool, .w1, site);
+    Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, .w1, site);
+    assembly.linearize(.iteration, circuit, layout, &stage, x, pool, .w1, site);
+    const linearised: Technique.Linearised = .{ .circuit = circuit, .layout = layout, .system = system, .stage = &stage, .planes = &planes };
+    const passive = linearised.passive();
+    const values = try gpa.alloc(f64, structure.slot_count);
+    defer gpa.free(values);
+    try passive.fill(passive.context, gpa, 0, trial_weight, values);
+    return solver.linear.held.entriesOf(gpa, structure, values);
 }
 
 // ---- private ----

@@ -42,7 +42,7 @@ pub const Nonlinear = enum(u8) { newton_limiting };
 /// or the registered torn-Krylov solver; or dense LU with partial
 /// pivoting, a stand-in for tiny systems that only a pin chooses (rounding
 /// class against replay).
-pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu };
+pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu, held_factor };
 /// The time integrator: trapezoid and Gear-2 with error-based step control,
 /// or the registered step machine. `none` outside the time domain.
 pub const Integrator = enum(u8) { none, trapezoid_gear2, step_machine };

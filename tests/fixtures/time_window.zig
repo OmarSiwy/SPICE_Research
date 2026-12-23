@@ -65,7 +65,7 @@ pub const Bench = struct {
             .circuit = circuit,
             .layout = bench.layout,
             .system = &bench.system,
-            .linear = .{ .sparse_lu = .{ .symbolic = &bench.symbolic } },
+            .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &bench.symbolic } } },
             .accuracy = .{},
             .pool = &bench.pool,
             .width = .w4,

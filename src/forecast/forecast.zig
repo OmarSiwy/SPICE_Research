@@ -242,6 +242,15 @@ fn stageOf(asked: Asked, region: Region) ?Price {
     const size = stages_file.sizeOf(region, features) + if (each_wire == null) wires else 0;
     var found = asked.stages.price(asked.extent, region, asked.threads, size) orelse return null;
     if (each_wire) |nanoseconds| found.nanoseconds += nanoseconds * @as(f64, @floatFromInt(wires));
+    if (asked.plan.what.linear == .held_factor) if (features.held_entries) |entries| {
+        // The linear part is the held factor's own, by the prices it was chosen by.
+        const solve = plan.holding.directionsNanoseconds(features, entries);
+        switch (region) {
+            .solve => return .{ .nanoseconds = solve, .basis = .borrowed },
+            .factor => return .{ .nanoseconds = 0, .basis = .borrowed },
+            else => {},
+        }
+    };
     const torn = asked.plan.what.linear == .torn_krylov;
     const beyond = switch (region) {
         .factor => if (torn) return found else 1e3 * (plan.cost.hostFactor(host, features, asked.threads) orelse return null),
