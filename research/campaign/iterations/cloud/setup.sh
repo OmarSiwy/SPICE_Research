@@ -8,8 +8,7 @@ command -v sudo > /dev/null || { printf '#!/bin/bash\nexec env "$@"\n' > /usr/lo
 case $1 in
 ngspice)
   mkdir -p $work/r4/oracle
-  oracle=$work/r4/oracle; source=$(mktemp -d); git clone -q https://github.com/ngspice/ngspice "$source/ngspice-src"; git -C "$source/ngspice-src" checkout -q 724dc77
-  (cd "$source/ngspice-src" && ./autogen.sh) > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
+  oracle=$work/r4/oracle; source=$(mktemp -d); bash "$repo/research/vs-ngspice/source.sh" "$source/ngspice-src" > /tmp/log 2>&1 || { tail -30 /tmp/log; exit 1; }
   # Stock, and the same with OpenMP, as a user of many cores would build it.
   for kind in ng:--disable-openmp ng-omp:--enable-openmp; do
     b="$source/build-${kind%%:*}"; mkdir "$b"

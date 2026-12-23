@@ -65,6 +65,11 @@ static Step propose(Run& run, Clock& c) {
         c.saved_step = c.next_step;
         c.next_step = corner - c.time;
         step.limit = Limit::breakpoint;
+    } else if (!nearly_equal(c.time + c.next_step, corner) && c.time + 1.9 * c.next_step > corner) {
+        // Two equal steps to a corner in place of a whole one and a sliver: ngspice since release 46.
+        c.saved_step = c.next_step;
+        c.next_step = (corner - c.time) / 2;
+        step.limit = Limit::breakpoint;
     }
     step.h = c.next_step;
     step.order = c.order;
