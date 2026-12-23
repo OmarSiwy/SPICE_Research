@@ -114,27 +114,31 @@ pub const Memory = struct {
     fn cut(memory: *Memory, len: usize) ?[*]u8 {
         assert(std.math.isPowerOfTwo(len));
         while (memory.current < memory.block_count) : (memory.current += 1) {
-            const block = memory.blocks[memory.current];
-            // Long pieces side by side would all start alike in a page, and what lies at one place of each compete for
-            // the same few lines of the first cache.
-            const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + @as(usize, if (len >= page) stagger else 0);
-            if (at + len <= block.len) {
-                memory.end = at + len;
-                return block.ptr + at;
-            }
+            if (memory.placed(len)) |piece| return piece;
             if (memory.current + 1 == memory.block_count) break;
             memory.end = 0;
         }
         if (memory.block_count == blocks_max) return null;
-        const longest = std.mem.alignForward(usize, @max(len, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
+        const longest = std.mem.alignForward(usize, @max(len + stagger, lengthOf(memory.blocks[0..memory.block_count])), huge_page);
         const block = memory.system.alignedAlloc(u8, .fromByteUnits(huge_page), longest) catch return null;
         // Whole huge pages, of nobody else's memory. A kernel without them, or one that refuses, leaves it as it was.
         if (builtin.os.tag == .linux) std.posix.madvise(block.ptr, block.len, std.os.linux.MADV.HUGEPAGE) catch {};
         memory.current = memory.block_count;
         memory.blocks[memory.current] = block;
         memory.block_count += 1;
-        memory.end = len;
-        return block.ptr;
+        memory.end = 0;
+        return memory.placed(len).?;
+    }
+
+    /// The next `len` bytes of the current block, if it has them. A long piece starts `stagger` past the end of the one
+    /// before: side by side they would all start alike in a page, and what lies at one place of each
+    /// would compete for the same few lines of the first cache.
+    fn placed(memory: *Memory, len: usize) ?[*]u8 {
+        const block = memory.blocks[memory.current];
+        const at = std.mem.alignForward(usize, memory.end, @min(len, alignment_max)) + @as(usize, if (len >= page) stagger else 0);
+        if (at + len > block.len) return null;
+        memory.end = at + len;
+        return block.ptr + at;
     }
 
     fn resize(_: *anyopaque, bytes: []u8, alignment: Alignment, new_len: usize, _: usize) bool {
