@@ -51,6 +51,7 @@ const gcr = @import("gcr.zig");
 const shelf = @import("shelf.zig");
 const thinned = @import("thinned.zig");
 const laneIndex = core.lanes.laneIndex;
+pub const dump = @import("dump.zig");
 const Values = system.Values;
 const Totals = system.Totals;
 
@@ -284,6 +285,12 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     }
     const asked: gcr.System = .{ .plane = values.jacobian, .lane = index, .lanes = lanes, .rhs = lane.rhs, .tolerance = lane.tolerance };
     if (!lane.space.begin(structure, asked)) return false;
+    if (index == 0) {
+        const own_iterate = try solving.gpa.alloc(f64, structure.n);
+        defer solving.gpa.free(own_iterate);
+        for (own_iterate, 0..) |*value, unknown| value.* = values.iterate[laneIndex(if (values.unknowns) |own| own[unknown] else unknown, index, lanes)];
+        dump.record(1, &.{ &.{values.weights.?[0]}, values.jacobian, solving.rhs, own_iterate });
+    }
     const gpa = solving.gpa;
     const renews = lane.shelf.using == .held and options.renew > 0;
     var ending = try lane.space.advance(gpa, structure, lane.shelf.sweeps(), options.stop, if (renews) options.renew else gcr.directions_max);

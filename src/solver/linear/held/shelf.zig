@@ -172,6 +172,7 @@ pub const Shelf = struct {
         if (shelf.passive.len == 0) shelf.passive = try gpa.alloc(f64, structure.slot_count);
         const passive = values.passive.?;
         try passive.fill(passive.context, gpa, lane, weight, shelf.passive);
+        if (lane == 0) @import("dump.zig").record(0, &.{ &.{weight}, shelf.passive });
         const sweeps_of = try thinned.symmetric(gpa, structure, shelf.passive, options.cut) orelse {
             // No such factor of this matrix: the exact one, at this length for good.
             shelf.lengths.items[shelf.length].exact = true;

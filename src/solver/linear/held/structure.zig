@@ -105,6 +105,12 @@ pub const Structure = struct {
             row.* = pair.row;
             slot.* = pair.slot;
         }
+        const row_words = try gpa.alloc(u32, pattern.slotCount());
+        defer gpa.free(row_words);
+        for (row_words, pattern.row_of) |*word, row| word.* = @intCast(row.index());
+        @import("dump.zig").words(pattern.column_starts);
+        @import("dump.zig").words(row_words);
+        @import("dump.zig").words(unknown_of);
         const matrix: Matrix = try .init(memory, row_starts, columns, slots);
         const kept = try memory.dupe(u32, unknown_of);
         // Last: the arena is copied into the result, so nothing may allocate after it.
