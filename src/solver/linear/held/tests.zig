@@ -104,10 +104,10 @@ const Grid = struct {
     }
 };
 
+// ---- tests ----
+
 /// One step of a run: each lane's weight and drive, and whether it still runs.
 const Step = struct { weights: []const f64, drives: []const f64, running: ?[]const bool = null };
-
-// ---- tests ----
 
 fn slotOf(pattern: Pattern, row: usize, column: usize) usize {
     for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| if (pattern.row_of[slot].index() == row) return slot;
