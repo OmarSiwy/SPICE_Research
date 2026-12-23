@@ -516,3 +516,7 @@ Judged anew, the form without the comparison has 0.03643 V rms of total error on
 
 So thirty runs of each with the held factor, today's (`whole_matrix=0`) and the new one, `share` from 0.8e-5 to 1.2e-5 in equal steps. Reading: the difference of the two means, in rms, with its standard error. **Miss** if it is over 0.5% of ngspice's own error by more than two standard errors; **met** if it is under 0.5% by as much, or under zero; **undecided** between, and then more runs. If today's form alone scatters by more than 0.5%, no single run on this deck judges anything, which is then said of the earlier passes as well.
 
+**Thirty each: undecided.** Mean rms 0.03504 V today, 0.03563 new: 1.70% of ngspice's own more, standard error 0.63%, so 1.9 standard errors over the 0.5% allowed. Worst error 0.30% more, standard error 0.62%. Today's form alone scatters by 3.0% (0.0326 to 0.0366): **no single run on `digital_pll@30` judges anything**, and the passes of `mx-whole` there so far, in this report, were luck.
+
+Second and last lot, fixed before it runs: 90 more of each at other values of `share` in the same span, judged with the first thirty by the same rule; what is then still undecided is reported as such, and no third lot follows. Beside them 60 of the new form at a tenth of `share`: if the solve's own error made the difference, it goes there.
+
