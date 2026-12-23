@@ -2365,34 +2365,37 @@ region gives the same bytes on every number of workers (R1), and what does
 move bits (steps, tolerances, orderings, forms) reads no clock, here as before.
 *What is tried.* Where the plan has no measured row for threads and none is
 pinned, and the pool has more than one worker, a transient tries each region
-at one worker and at the whole pool. Regions: evaluation, assembly (stamps
-and charges), held solve, step control. A region gets its workers as a view
-of the pool (`Pool.first`), so no region's code knows of the trial.
-*How.* `exec.Trial`, over whole steps, since the iterations of one step differ:
+at one worker and at the whole pool. Regions: evaluation; assembly, with the
+update and the test of the iterate; the held solve; step control, with the
+step's history. A region gets its workers as a view of the pool
+(`Pool.first`), so no region's code knows of the trial. Any other linear
+solver keeps the pool untried, as does the start before the first step.
+*How.* `exec.Trial`, by whole steps, since the iterations of one step differ:
 1. The first 2 steps are not timed (page faults, the pool's first wake).
-2. A round is four steps: one, all, all, one. Every region is summed by itself,
-   and the whole step too, each over its own count of work: passes, and for the
-   held solve the entries it swept, since its directions grow with the step's
-   length. Making a factor is not timed and not in the whole step: it falls in 6
-   to 8 steps a run and would swamp them; it gets the solve's view of the pool.
-   A second round follows only
-   when a region's two times are within a fifth of each other; so a circuit of
-   10,000 transistors pays for two steps on one worker, and a small one for
-   eight steps in all.
+2. A round is four steps: one, all, all, one. With the held factor it is one,
+   one, all, all, and the solve's time in the first step after a change of
+   count is dropped: each factor in use then pays about 1 ms for its layout
+   (HF8). A region's sample is one iteration, step control's one step; its
+   time is the mean of the middle half of its samples, so one interruption of
+   the host decides nothing. The held solve's is over the entries it swept,
+   since its directions grow with the step's length. Making a factor is not
+   timed: it falls in 6 to 8 steps a run and would swamp them; it gets the
+   solve's view of the pool. A second round follows only when the two times of
+   a region that is a twentieth of the step or more are within a fifth of each
+   other; so a circuit of 10,000 transistors pays for two steps on one worker,
+   and a small one for four.
 3. A region wakes the pool if that took less than 0.97 of one worker's time.
 4. If the regions disagree, one more round of four puts their mixture against
-   the better of the two uniform ways, by the whole step: a region alone does
-   not see what it leaves in the other core's cache. The mixture stays only if
-   it is faster by the same 3%.
-5. After that no clock is read. A new trial starts when a region's counted
-   work a pass (devices evaluated, entries swept), over 16 steps, is over
-   twice or under half of what it was tried at; at most one in 64 steps.
+   the better of the two uniform ways, by the sum of the regions' times over a
+   mean step's work: a region alone does not see what it leaves in the other
+   core's cache. The mixture stays only if it is faster by the same 3%.
+5. After that no clock is read. A new trial starts when the counted work a
+   sample of evaluation (devices evaluated) or of the held solve, over 16
+   steps, is over twice or under half of what it was tried at; not within 64
+   steps of the last trial, and twice as long each time one chose as before.
 *What it says.* The plan's `threads` line reads "no measured row; tried in
-the run"; the report lists each trial: the region, both times, the choice,
-the step. `threads=` pins every region, and a measured row decides as before.
-*Waits for.* Branch `held-layouts` (the solver agent): today a factor made for
-one worker is walked by one for good. Until it is in, the held solve is not
-tried and keeps the whole pool.
+the run"; the report has, for each transient, how many trials there were and
+the last one's step, both times of each region and the choice. `threads=` pins every region, and a measured row decides as before.
 *Left out, on purpose.* Counts between one and all (a host with more than two
 cores wants them; measure first), the operating point (too few passes), and
 the analyses whose lanes are the parallel region.
