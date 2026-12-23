@@ -279,15 +279,15 @@ Second try, committed before its run: (1) alone, and with `low` = 0.05, 0.1, 0.2
 **Second result, 21:35 (`logs/wr-budget2.txt`): `low=0.2` is taken.** Up to 0.2 V every setting stands (at most 0.185 of the limit, `opamp_open`); 0.4 V does not (0.28). No step or rejection moves on 25 circuits, iterations within 0.4%. Evaluations: `digital_pll` and `caravel_clocking` 0.58, `sram_10k` 0.62, `logic_10k` 0.68, `ring_10k` 0.69, `tran_chain_10k` 0.83. Ground alone gives 0.93 on `logic_10k`, not the 43% that broke there: with ground gone, another row of the same device breaks nearly as soon. Next, once, the twelve unseen circuits.
 
 
-**By the clock** (25 back-to-back pairs, alone, `logs/wr-pairs.txt`; the machine changed speed much, so the quartiles are wide): the whole loop gains 1.16x on `digital_pll` (1.06 to 1.23), 1.11 on `caravel_clocking` (0.96 to 1.17), 1.10 on `logic_10k` (1.04 to 1.12). The line is met.
+**By the clock, of the setting `low=0.2` that was withdrawn later** (25 back-to-back pairs, alone, `logs/wr-pairs.txt`; the machine changed speed much, so the quartiles are wide): the whole loop gains 1.16x on `digital_pll` (1.06 to 1.23), 1.11 on `caravel_clocking` (0.96 to 1.17), 1.10 on `logic_10k` (1.04 to 1.12). The line is met.
 
-**What is left on `digital_pll`** (`logs/wakings-after.txt`): 424,656 evaluations, three times the floor in place of five. Own switching in the first iteration 34%, in later ones 8%; coupling 34%, ripple 5%; a later iteration with under one of Newton's tests 20%.
+**What was left on `digital_pll` with it** (`logs/wakings-after.txt`): 424,656 evaluations, three times the floor in place of five. Own switching in the first iteration 34%, in later ones 8%; coupling 34%, ripple 5%; a later iteration with under one of Newton's tests 20%.
 
-**Can one core reach 50x there?** Not by replay, however good, and not because of the floor: 140,370 evaluations are 14 ms at 100 ns (27 at the 191 ns that `digital_pll` takes an evaluation on an EPYC 9V45). It is everything else. On that machine, from the `combined` batch's profile and the two gains measured here (a price, not a run), in ms, where 50x allows 72 to 99 by ngspice's 3.6 to 4.9 s there and 65 on the 9655P:
+**Can one core reach 50x there?** Not by replay, however good, and not because of the floor: 140,370 evaluations are 14 ms at 100 ns (27 at the 191 ns that `digital_pll` takes an evaluation on an EPYC 9V45). It is everything else. On that machine, from the `combined` batch's profile and the gain of the held solve (a price, not a run), in ms, where 50x allows 72 to 99 by ngspice's 3.6 to 4.9 s there and 65 on the 9655P:
 
 | Linear part | Evaluations | Assembly | Test of every transistor | Step control, publishing | Sum |
 |---|---|---|---|---|---|
-| 200, now about 165 | 140, now about 81 | 52 | 50 | 30 | about 380 |
+| 200, now about 165 | 140 | 52 | 50 | 30 | about 440 |
 
 With evaluations free, the other four are still about 300. Assembly, test and step control alone (132) are over the budget. So one core needs the linear part, the assembly and the test each three to five times cheaper at once; cores or a card must carry these layouts.
 
@@ -299,6 +299,16 @@ With evaluations free, the other four are still about 300. Assembly, test and st
 Next, committed before its run: smaller values, 0.02, 0.05 and 0.1 V without the freed ground, and 0.05 with it. The twelve circuits are spent and count as seen from now on. A value stands if it keeps the line (steps, rejections, 1% of iterations, 0.2 of the limit) on all 37 circuits; the one with the fewest evaluations is taken and run **once** on twelve new circuits (`unseen2.py`: supplies of 0.6 to 1.2 V, three kinds of rings, wires). Fails there, and the budget stays as it was.
 
 **The choice, 00:50 (`logs/wr-budget3.txt`): `low=0.02`, without the freed ground.** On 37 circuits no step moves; at most 0.161 of the limit (`opamp_open`), 0.152 on `u_ring_0v7`. 0.05 V reaches 0.36 there, 0.1 V 0.81: both fall by the line. Now once on the twelve new circuits.
+
+**The new circuits and the clock, 23 Dec: `low=0.02` is dropped too.** Once on the twelve (`logs/wr-unseen2.txt`): no step moves and all are inside the limit, but `v_ring_0v6` goes from under 0.04 to 0.52 of it, over this line's 0.2. And it is not worth having: 1.05x on `digital_pll` (0.95 to 1.22), 1.03 on `logic_10k` (`logs/wr-pairs-low.txt`), where 1.1 was asked. **The budget stays as it was; the switches `whole` and `low` are off.**
+
+### What would let the transistors rest: the answer to the question
+
+1. *The budget by terminal* is there already: it breaks at one row of one terminal, and freeing the row that breaks (ground, 43% on `logic_10k`) saves 7%, since the next row breaks nearly as soon.
+2. *The small swings of coupling and ripple* are 45% of the evaluations on `digital_pll`, a later iteration under one of Newton's tests 29%. They are not idle work: letting them rest is what moved the rings at low supply. A rule that knows an oscillator from a settled gate might; one tolerance for all does not. Bound if all of both rested: 74% of the evaluations, some 100 of 440 ms on the 9V45.
+3. *Blocks that settle.* In an iteration 35% of `digital_pll`'s transistors wake, but they sit in channel-connected blocks that hold 54% of all, and in 57% of the program's own groups of eight (`caravel_clocking` 27, 44 and 52%; `logic_10k` 12, 17 and 22%). So whole blocks at rest could spare the test and the assembly at most about half on the layouts, 50 of 440 ms there, and four fifths on `logic_10k`. For the assembly the owner's rule O-BA stands in the way.
+
+All three together, at their bounds, leave `digital_pll` at some 280 ms on one core, where 50x allows 65 to 99. The layouts need cores or a card.
 
 ## Wire ladders condensed exactly (r5s-S7) in candidate A: the line (22 Dec, 22:20, before its first run)
 
