@@ -79,7 +79,7 @@ Log: `logs/zen2-setup.txt`. Region times: `cores.py`, probe drivers, first run o
 **Point 4 was missed, by a hair.** The first valid run gave `symbolic` on `logic_10k` 29.67 ms on one worker and 22.59 on two: **1.293**
 where 1.3 was asked. Less than on one worker, as asked, and 1.280 at four. Its runs on two workers fell in two heaps (least 20.05 ms). Two later valid
 runs, made to compare programs, gave 1.474 and 1.465; void runs (1.33 and 1.39 among them) are not counted. The line stays as read.
-Points 1 to 3 hold here too: `symbolic` 0.42 of main's time on `logic_10k` and 0.48 on `digital_pll` on one worker, same bytes, no case slower.
+Points 1 to 3 hold here too: `symbolic` 0.42 of main's time on `logic_10k` and 0.48 on `digital_pll` on one worker, same bytes, no case over 1.006.
 
 **After it, four commits on the path itself, same bytes:** contributions are dealt to rows and then to columns, so the pattern is made without a
 sort; a held factor's column comes out of byte flags in order, not out of a sorted list; minimum degree gathers and prunes without a branch (8.4 and 9.7
@@ -87,22 +87,25 @@ mispredictions a thousand instructions for 14.8 and 18.6) and sums its key on th
 
 | `symbolic`, ms | main, 1 worker | branch as merged, 1 / 2 / 4 | after the four, 1 / 2 / 4 |
 |---|---|---|---|
-| `logic_10k` | 72.6 | 30.3 / 20.8 / 21.0 | 29.1 / 18.5 / 18.3 |
-| `digital_pll` | 45.2 | 21.7 / 14.2 / 14.3 | 20.0 / 12.0 / 12.1 |
+| `logic_10k` | 72.9 | 30.3 / 20.8 / 21.0 | 29.6 / 19.1 / 18.5 |
+| `digital_pll` | 45.5 | 21.7 / 14.2 / 14.3 | 20.1 / 12.3 / 12.4 |
 | `caravel_clocking` | 56.5 | 51.0 / 41.8 / 42.0 | 48.8 / 38.9 / 38.8 |
+
+The first and last columns of the first two rows are of the merged program (fresh copies of the programs each run); the rest from the runs before, one file each.
 
 Outside it the `factor` region of `digital_pll` went from 26.3 to 20.9 ms on one worker. `tran_chain_10k` and `ring_10k` gain nothing from a second
 worker (0.96 and 0.98): their order is a millisecond, and the tables are one worker's.
 
-**Whole runs against main**, the last program (geometric means; 15 decks at 1 and 4 workers, four of them at 2, 8 and 16; every one the same bytes):
+**Whole runs against main** 1cde37c0, the last program (`ab.py` with fresh copies every turn; geometric means; 15 decks at 1 and 4 workers,
+four of them at 2, 8 and 16; every one the same bytes). The older script gave the same means to 0.013.
 
 | Workers | All | `logic_10k` | `digital_pll` | Slowest case |
 |---|---|---|---|---|
-| 1 | 0.977 (11 circuits), 0.979 (4 layouts) | 0.913 | 0.951 | 0.997 |
-| 2 | 0.931 | 0.845 | 0.923 | 0.984 |
-| 4 | 0.948, 0.944 | 0.820 | 0.887 | 0.990 |
-| 8 | 0.916 | 0.862 | 0.894 | 0.968 |
-| 16 | 0.928 | 0.868 | 0.883 | 0.985 |
+| 1 | 0.977 (11 circuits), 0.980 (4 layouts) | 0.927 | 0.945 | 1.006 |
+| 2 | 0.918 | 0.836 | 0.922 | 0.975 |
+| 4 | 0.948, 0.940 | 0.799 | 0.893 | 0.991 |
+| 8 | 0.925 | 0.869 | 0.907 | 0.966 |
+| 16 | 0.919 | 0.871 | 0.897 | 0.967 |
 
 **The price, measured.** Before `logic_10k`'s transient the operating point factors under minimum degree: its `factor` region 43.7 ms for main's 36.4 on one worker,
 41.5 after the four commits.

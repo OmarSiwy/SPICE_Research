@@ -15,11 +15,12 @@ const std = @import("std");
 const assert = std.debug.assert;
 
 /// Where the elements of one batch report. Element `e` of its columns is an
-/// element of lane `(offset + e) % lanes.len`.
+/// element of lane `(offset + e) % lanes.len`, or of `elements[e] % lanes.len` where they were taken together.
 pub const Flags = struct {
     /// One flag a lane, only ever set here, so that chunks may share it.
     lanes: []bool,
-    offset: usize,
+    offset: usize = 0,
+    elements: ?[]const u32 = null,
     unknown_count: u8,
 };
 
@@ -51,7 +52,7 @@ pub fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]con
 // ---- private ----
 
 fn markOne(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, element: usize) void {
-    const lane = &flags.lanes[(flags.offset + element) % flags.lanes.len];
+    const lane = &flags.lanes[(if (flags.elements) |taken| taken[element] else flags.offset + element) % flags.lanes.len];
     for (iterate[0..flags.unknown_count], point[0..flags.unknown_count]) |at, evaluated| {
         if (at[element] == evaluated[element]) continue;
         if (rebuilt(flags.unknown_count, iterate, point, at[element], evaluated[element], element)) continue;

@@ -35,7 +35,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
-//! - `pub const Blocked`, `pub const Source`, `pub const formBlocks`: a transistor's own block of the Newton matrix (`blocks.zig`).
+//! - `pub const Blocked`, `pub const Source`: a transistor's own block of the Newton matrix (`blocks.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -43,6 +43,7 @@
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
+//! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
@@ -77,11 +78,10 @@ pub const StepCharges = step_charges.StepCharges;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
 pub const carryCharges = moved_charges.carryCharges;
 pub const moveCharges = moved_charges.moveCharges;
-/// The transistors' own blocks of the Newton matrix: which batches have them, and `G + w C` into them.
+/// The transistors' own blocks of the Newton matrix: which batches have them.
 pub const Blocked = blocks.Blocked;
 /// A staged partial and which of its places an entry of such a block is.
 pub const Source = kept_shape.Source;
-pub const formBlocks = blocks.form;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
@@ -273,6 +273,30 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     @memset(stage.block_weights, std.math.nan(f64));
     if (stage.bypass) |*remembered| remembered.remembered[index] = false;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
+}
+
+/// `linearizeInstances` of all of batch `index`, with one lane, where every
+/// device reads its own unknown `unknown`, and each that its card merges into
+/// it, `by` more than `x` holds, and the rest of its unknowns as they are: the
+/// column a derivative by a device's own unknown needs, for the whole batch.
+/// Allocates nothing. Asserts one lane and an unknown nothing merges away.
+pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void {
+    assert(stage.lane_count == 1);
+    assert(x.len == layout.entry_count);
+    const batch = circuit.batches[index];
+    const offsets = layout.offsets[index];
+    const count: usize = offsets.instance_count;
+    assert(batch.merges.len == 0 or batch.merges[unknown] == unknown);
+    const scope = probe.begin(site.io);
+    gatherInstances(circuit, layout, stage.unknowns, 1, x, index, 0, offsets.instance_count, pool);
+    for (0..batch.terminal_count + batch.internal_count) |own| {
+        if ((if (batch.merges.len == 0) own else batch.merges[own]) != unknown) continue;
+        for (stage.unknowns[offsets.first_unknown + own * count ..][0..count]) |*value| value.* += by;
+    }
+    run.linearize(batch, offsets, stage, .{ .first = 0, .end = count }, .nothing, pool, layout.widthOf(index, width));
+    stage.moved_known = false;
+    if (stage.bypass) |*remembered| remembered.remembered[index] = false;
+    probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, count);
 }
 
 /// Writes into `limited` whether each lane had some instance's branch

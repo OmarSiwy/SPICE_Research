@@ -31,7 +31,8 @@ const TranRow = @typeInfo(@FieldType(run.Parameters, "tran")).pointer.child;
 // ---- private ----
 
 /// A calibration of `hardware` in `arena`: every kernel of `circuit`'s plan
-/// at 1 us a device, every stage at 1 us a round on one thread and 0.6 on two.
+/// at 1 us a device, every stage at 1 ms a round on one thread and 0.6 on two: the
+/// set-up is timed by the clock and is the same for both, and on a loaded host it was longer than a run at 1 us.
 fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, cards: []const plan.machine.Card) !advise.calibration.Calibration {
     const bare: plan.machine.Machine = .{ .host = .{ .name = "bare" } };
     const planned = try run.preview(testing.allocator, arena, testing.io, operatingPoint(circuit, &bare));
@@ -51,7 +52,7 @@ fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit,
         const each: f64 = if (threads == 1) 1 else 0.6;
         const ratio = try arena.dupe(forecast.RatioRow, &.{.{ .size = 1, .ratio = each }});
         try evaluations.append(arena, .{ .kind = kind, .threads = threads, .rows = ratio });
-        const time = try arena.dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = each, .evidence = .measured }});
+        const time = try arena.dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 1000 * each, .evidence = .measured }});
         for (forecast.run_regions) |region| if (region != .evaluate) try rows.append(arena, .{ .kind = kind, .region = region, .threads = threads, .rows = time });
     };
     return .{
@@ -433,7 +434,7 @@ test "a machine never calibrated borrows whole prices, says so, and is offered n
 }
 
 test "a tie is not called the quicker" {
-    // Oracle: by hand: every stage at 1 us on one thread and 0.99 on two, less than a second thread must earn.
+    // Oracle: by hand: every stage at 1 ms on one thread and 0.99 on two, less than a second thread must earn.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -442,7 +443,7 @@ test "a tie is not called the quicker" {
     var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
     const rows = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
     for (rows) |*row| if (row.threads == 2) {
-        row.rows = try arena.allocator().dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 0.99, .evidence = .measured }});
+        row.rows = try arena.allocator().dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 990, .evidence = .measured }});
     };
     const evaluations = try arena.allocator().dupe(forecast.Evaluation, calibration.stages.evaluations);
     for (evaluations) |*evaluation| if (evaluation.threads == 2) {

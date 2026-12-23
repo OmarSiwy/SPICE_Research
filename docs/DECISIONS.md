@@ -1599,17 +1599,18 @@ recorded; where an earlier entry holds it, this names it.
 
 **M1. VerA is a pinned dependency; its package came from a git clone.**
 `build.zig.zon` pins the URL, commit and hash. Until round 5 that was ESpice
-`main`'s pin, 0bc0092; since then 591672b, now 161c9cb (VK10), the head of
+`main`'s pin, 0bc0092; since then 591672b, 161c9cb (VK10), now c77a699 (NO3), the head of
 `claude/straight-line-kernels` at `https://github.com/Scouren/VerA` (VerA's
-home, `OpenFAT` before), 23 commits over it with the core's requests (VK6,
-VK9, VK10). Zig's own fetch fails through this workspace's proxy ("unable to
+home, `OpenFAT` before), 25 commits over it with the core's requests (VK6,
+VK9, VK10, NO3). Zig's own fetch fails through this workspace's proxy ("unable to
 discover remote git server capabilities"), so here the package is put in
 the global cache by `zig fetch` of a `git archive` with no `--prefix`: of a
 tarball whose files sit in a top folder (GitHub's own is one) this Zig
 prints the right hash and caches the folder too, and the next build refuses
 the package as another hash. The hash was taken from two
 downloads of the published commit, GitHub's archive of it and an archive of
-a fresh clone, which agree; the GitHub gate fetches the URL itself.
+a fresh clone, which agree (c77a699: of the local clone it was pushed from,
+its head compared with the published one); the GitHub gate fetches the URL itself.
 The `vera` executable is built for the host at ReleaseFast (VerA's build
 script compiles unchanged on Zig 0.17.1). Ceiling: as V1 for Gompute.
 Since 161c9cb no VerA hash is pinned before the fork's whole `zig build test`
@@ -2009,6 +2010,11 @@ program against 100 s, and for it the options `-Drelease` and `-Dmodel-link`, th
 - The test filter moved from the compiler to the runner, and the suites' tests run in 16 processes.
 Measured on 16 cores: cold build 590 to 87 s; `test` after a core edit 81 s and 34 s for the slow tier to 28 s for both; another
 filter 4.7 to 0.9 s; the build script 662 to 283 lines.
+
+**ML12. A program holds the widths its host can use; tests hold all four.**
+Every body that takes a SIMD width was instantiated at 1, 2, 4 and 8. On a host with 256-bit vectors nobody runs the first two, and
+they were 28% of a release build's compile time (`vs-driver` 112 to 81 s of one core). `exec.Width.built` gives the width as one
+the program holds; a narrower wish runs at 4, since a width changes no result. Same bytes, times 0.990 to 1.004.
 
 ## Straight-line kernels (round-5 plan, item 1A)
 
@@ -4435,7 +4441,16 @@ that settles on one number has one.
 *The line* (the lead's, before the code): any change of the number between
 steps keeps the bits, one worker within 1%.
 
-**HF10. No dissection is made for an exact factor that the held one leaves idle.**
+**HF10. An indexed load is a gather only where gathers are fast, and an index takes two bytes where it can.**
+The sweeps and the product of a held solve took `vgatherdps` on every host with AVX2. AMD's are microcode: on Zen 2 some
+16 cycles for eight `f32`, where eight loads put together in registers take 6. The compiler knows which hosts gather fast
+(`fast_gather`); the others now load. Then the loop stood at 34 loads for 16 entries, two a cycle; indices of up to 65,535 unknowns
+in two bytes (`slices.Places`), four taken in one load, leave 22, and a quarter of the bytes. Longer vectors keep four bytes.
+*Measured* (Ryzen 9 3950X, one worker, same bytes): layouts 0.86 of the time with the first, 0.94 of that with the second; `logic_10k` 0.93
+and 0.96; circuits with an exact factor unmoved. The EPYCs of the earlier tables are AMD's too, so those tables stand too low for the core.
+*On a card* neither says anything about loads, but two-byte indices are two thirds of a kernel's bytes an entry in `f32`, where bandwidth binds.
+
+**HF11. No dissection is made for an exact factor that the held one leaves idle.**
 Nested dissection was over 40% of the symbolic step of `logic_10k`, `digital_pll` and `caravel_clocking`, for an exact factor that no
 transient there ever ran. The held factor is settled first now (`Topology.hold`, its entries counted), and the dissection is left
 out where every query is a transient that would be held at any share of minimum degree's pairs a dissection has given: 0.38, and 0.6
@@ -4541,471 +4556,15 @@ saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
 
-## How long a run will take (the owner's request, 22 December)
-
-**FC1. A transient's least steps come from the step rule itself.**
-`leastSteps` walks ngspice's rule with nothing cutting a step: the first
-step, the doubling, the landings, the restarts. It gives ngspice's own 231
-on `tran_chain` and 213 on `ring_100`. Alternative: the end over the longest
-step, which misses the ramps (200 on `tran_chain`).
-
-**FC2. The high end is what runs did, and it is not a bound.**
-A step may shrink 1e11 times, so no count is safe. Without a log the
-assumption is twice the least and 3.5 iterations a step (the comparison ran at
-1.00 to 1.30 and 2.06 to 2.77, all at one print step); from ten logged
-runs on it is their extreme and a fifth more.
-
-**FC3. Every price is a timed stage of a whole run.**
-Counts times kernel prices came out 6 times too low on `logic_10k` for
-another builder: memory traffic was in no kernel's price. So the calibration
-runs a reference chain and reads each stage from the ledger; the
-evaluation, whose price depends on the model, is the machine file's bare pass
-times what a run made of it. It needs a core built with its probe.
-
-**FC4. A band a basis.** Measured prices may be off 1.3 times either way,
-the planner's own margin; stretched rows 2, borrowed 3, assumed 4. The last
-three are argued, not measured. Alternative: a spread per row; the runs'
-spreads are recorded and are smaller than what separates circuits.
-
-**FC5. The log corrects the price too.** From three runs of a kind here,
-the time taken over the time priced (the pace) replaces the bands. A run of
-the same circuit repeats its counts, so its own record beats all others.
-
-**FC6. A card nobody measured is never picked.** Every row its evaluation
-is priced by must have been measured on a card, on this machine.
-
-**FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
-path: a plan foretold by other code would drift from the plan that runs.
-It costs a run's set-up, which is how that is timed.
-
-**FC8. A calibration names its hardware**: the processor's name, the cores,
-the card by its driver's description. On any other it is borrowed, and said
-to be. Alternative: a file per machine name; two machines share a name often.
-
-**FC9. The time told is `run.run`'s.** Reading the circuit is the front
-end's own. The pick is the least middle time among the ways that run; the
-planner's own thread count is in the JSON too (`advised_threads`); the pick pins its own.
-
-**FC10. A window's time is a model, and says so.** Its rounds are the counts
-measured on 12 circuits (docs/BENCH.md section 29), its prices the loop's one-thread
-stages, a worker for each step it owns; no window was timed on real cores.
-So its basis is `modelled`, its band is 3, no pace is applied to it, and it is never
-picked unless the caller pins it.
-
-**FC11. A sum with a part missing is no estimate.** Where a stage has no
-price the answer says "At least", the low end alone, and names the stage first.
-Alternative: the sum with a note under it, as first built: it read "About
-463 us" for a transient whose evaluation nobody had priced.
-
-**FC12. The range is where runs landed, not a product of worst cases.**
-First built, the range took the most steps times the most iterations times
-the slowest pace seen, which never come together: 18 times from low to high
-with 28 runs logged, on a dry run. Now each logged run gives one number, its
-time over the middle the same habits would have told it, and the range is
-from the least to the most of them. Of n runs in any order the next falls outside
-2 times in n + 1, so from 19 runs the extremes hold it 9 times in 10; a
-shorter record is widened a fifth, and never under the measured band. It
-assumes the next circuit is like the logged ones; nothing can promise that.
-Without a record of this machine the product of worst cases stands.
-
-**FC13. A stage is priced for the work the plan makes, not for the circuit's worst.**
-The first timed acceptance told circuits with thick or torn factors about
-twice too long, and those few set the width for every other transient. Three faults: the
-minimum-degree factor was priced where the plan orders by nested dissection;
-the torn solver was charged a whole factor, 25 times what it took on
-`mesh_600`, and none of its Krylov steps; a wire's node was charged step
-control and convergence as a device's node, 4 times too much on
-`tran_post_2k`. The calibration now runs the chain with wires too.
-
-## A session's memory between its runs (the plan's step 2)
-
-**KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**
-`run.run` takes the allocator it always took and keeps nothing itself, so a
-session that runs once pays nothing and the caller decides how long memory
-lives. `settle` starts the next run at the first block, and a run asks for
-the same pieces in the same order, so an equal run finds each where it was:
-from the second run on, no page fault and no call to the system, on every
-analysis of the hot-path gate. Requests are still made, some 130 to 270 a
-transient, each a lock and a list's head. Alternatives: glibc's own caching,
-which gives the top of its heap back when a run ends and so faults by the
-order in which things were freed; one arena reset between runs, which holds
-every length a growing list passed through and moves all of it to a new
-block at the first reset; a pool inside `run.run`, which would outlive the
-call with no owner.
-
-**KM2. A piece is a power of two long, from 64 bytes, and starts on a page from 4 KiB on.**
-A freed piece then serves any later request of its class, and a list that
-doubles grows in place up to its class. The cost is address space, at most
-twice the bytes asked for, and one page fault in three more in the first
-run; pages nobody writes are never mapped. Blocks double, so there are few.
-
-**KM3. The blocks go back when a run used under a quarter of them.**
-All of them, and the next run asks for what it needs: a rule with one number
-in place of one that picks blocks. The smallest, 1 MiB, always stays.
-`settle` is a call and not a guess at "nothing is in use", which also holds
-in the middle of a caller's own work.
-
-**KM4. A run that fails keeps nothing.**
-`settle` asserts it, and a test refuses every request of a run in turn. That
-found two old faults: the spine's rows were allocated one by one with nothing
-to free the first when a later one was refused, and the technique's set-up
-kept a plane when the next was refused. Both now live in an arena.
-
-## The assembly (round 5, plan step 2)
-
-**AS1. The nodes ideal sources tie to ground leave the matrix that is factored; nothing else moves.**
-A source against ground says `g dx_s = b` in its branch row, and its current
-is what its node's row leaves over. `linear.reduction` splits the pattern
-once per topology: the remaining unknowns' slots, which are factored; the
-held rows, which give the source currents after the solve; the held columns,
-which move a known `dx_s` to the right-hand side before it.
-`linear.direct.solve` takes and gives the whole system's vectors as before,
-so ngspice's convergence test, the published unknowns, the charges and every
-source current are formed where they were, from the same rows.
-*What it saves.* A supply's row and column are the long ones: every device
-on the rail adds to its diagonal, so one slot sums up to 80,000 terms at
-10,000 cells. A held row is still pulled, because the current is wanted; a
-held column only while its source moves, since `dx_s` is exactly zero at a
-source that stands at its value (the predictor extrapolates a constant
-exactly) and on every rung of the continuation ladder, which scales the
-sources after the assembly. The ordering, the factor and the solve see two
-unknowns a source less, and no dense row.
-*Which sources.* One terminal on ground and no other grounded source on the
-node, whichever way round. A source between two nodes stays, also where one
-of them is held. Two sources on a node, and sources in a loop, are singular
-either way and are refused as `structurally_singular`. A swept source, one
-that a lane overrides, one with breakpoints and a clock that a bridge reads
-are held like any other: the value enters by the right-hand side.
-The core has no current-controlled source; when it gets one, the branch
-current it reads is an unknown of the remaining system and `heldBy` must
-leave that source in (its column would otherwise not be empty).
-*Where not.* A session has one matrix. An analysis says that it factors only
-through `linear.direct` (`pub const reduces`): the operating point, the DC
-sweep and the transient, the window included. Any other in the session keeps
-the whole matrix, and the plan says `matrix_read_whole`. So do the contract
-`reference` (`contract_forbids`), a mesh that N2 may tear (`mesh_may_tear`)
-and another solver pinned. `unknowns=whole` is the way back; a pin of
-`reduced` that cannot be met is refused, never ignored.
-*Bits.* The assembled entries keep the whole matrix's bits (the same terms
-in the same order, `tests/assemble.zig`). The factor eliminates in another
-order, so solutions move by rounding: rounding class, and only there. With
-`unknowns=whole` every bit is the one before this change.
-*The long sums* of a rail's own row keep their order. A vector sum of them
-would change bits, so BENCH 32 proposes it with its error; it is not made.
-*Entries no device stamps* are copied in stretches, not summed from an empty
-list each: with the lists, wires made the reduced assembly 1.75 times the
-whole one's (BENCH 32).
-*Rejected:* dropping the held rows and giving up the source currents (the
-bench's figures of the campaign did so, hence their better ratio);
-eliminating sources inside the ordering (a pivot of 1 on the branch row does
-the same arithmetic, but the long rows are still scattered into the factor);
-a matrix per analysis (two symbolic steps and two factors to save one pull).
-
-**GA1. The assembly sums eight slots of one shape side by side.**
-Each slot of the matrix and each row of the residual sums a list of 1 to 18
-staged cells. Walked one after another, the end of nearly every list is a missed
-branch. `kernel.grouping` sorts the slots of a chunk (some 1,500) by the
-lengths of their lists, once per topology, and lays eight neighbours' lists
-side by side; `kernel.pull` then forms eight sums at once. It replaces
-A1's two passes and the product `J_step x`, whose rows are now part of the
-same lists.
-*Bits.* Every list keeps its order. A list shorter than its group's longest ends
-in a cell that holds zero (`Stage.padded`). In round-to-nearest a sum that
-begins at +0 is never -0: x + (-x) is +0, and +0 + -0 is +0. So adding +0 to it
-changes no bit, a NaN or an infinity included. The bytes are the old
-ones at every width, lane count and worker count (`src/kernel/pull.zig`,
-`tests/assemble.zig`).
-*Neighbours.* Within one shape the slots are sorted by the first cell they
-read. Where a circuit repeats, the eight cells of a term then lie side by
-side: one word names them and one load reads them. That is every row on
-`tran_chain_10k`, four in five on `sram_10k`, none on `logic_10k`.
-*Several lanes.* A row is decoded once for its eight slots, each summed on
-vectors of its own lanes.
-*One owner.* A chunk is one worker's. The matrix's and the residual's chunks go out in
-one run of the team, cut at equal work, not at equal slots; a table never
-depends on the workers.
-*The long sums* of a rail's row keep their order: its current and its charge are
-summed together, so the row costs the longer of the two waits.
-*Tried and dropped:* running those two sums beside the groups (no gain: the
-processor's additions were not what was idle), prefetching the cells ahead
-(1.1 to 1.3 times slower), huge pages (no gain), hardware gathers (0.87 to
-0.95 of the time, but only as inline assembly for one processor family).
-*On a card.* One work item a slot, launched in the order of this table: the items of a
-group end together. The padding is not needed there. Not built.
-
-**GA2. The step's bound divides only where a charge may set it.**
-`policy.bounds` wants the smallest of one bound a charge, at eight divisions
-each. The products with the steps' inverses say, with room for 32 roundings
-where 12 happen, which charges cannot be the smallest; the others are divided as
-before. So the result has the old bits, and a NaN or an infinity takes the
-divided path. One lane's rows are split over the team, and so are the
-charges themselves (`StepCharges.read`: every column of a stretch before the next
-stretch), the prediction and the convergence test, which at one lane now goes
-through vectors of its unknowns.
-
-**GA3. A session builds the tables it pulls by, and no others.**
-Where the matrix is reduced (AS1) nothing pulls the whole one, so
-`systemOf` builds no table of it; the waves' probe, the one reader of
-the whole matrix there, sums its slots from the pull maps (`restingJacobian`).
-A held column is pulled only while its source moves, and a sum of 256
-terms or more finds no seven like it: both are read from the pull maps where
-they lie, neither copied nor sorted. The rest repays its sorting after 6 to 15
-iterations. So a session whose rows expect fewer than 40 (an operating point,
-a DC sweep) gets tables that only list the slots, which costs next to nothing
-and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
-
-**GA4. Under replay a transistor's own block is formed before the slots read it.**
-A partial of a transistor enters four slots, so a layout's matrix summed 56
-terms a transistor and its rows 10. Its 4 by 4 of `G + w C` has 16 entries and
-its currents and weighted charges 4: `assembly.Blocked` keeps those 20 numbers behind the
-staged cells, and a second pair of tables names them
-(`System.replayed`). Nothing is summed over transistors ahead of time: a block is one transistor's own, and every
-assembly reads each (O-BA).
-*Where a block is formed.* Not in the kernel: its partials would have to be
-stored all the same, for the line that carries the currents and for the charges. With
-replay most transistors are not evaluated, and their block stands while the
-weight `w` does. So a woken one's is written in the pass that keeps its
-partials, while they are in registers; when `w` has moved, which happens in
-one iteration of three, that same pass forms every one's, just after it read all partials to carry the
-currents (`Stage.expect` tells it the weight ahead); and `f + w q` is formed there every iteration.
-An assembly forms only what does not stand. All ways run one function, so the bytes do
-not depend on which it was. Forming all of them in each assembly cost `logic_10k` 1.4 times the
-assembly, `digital_pll` 1.16.
-*Where not.* Without replay every block would be formed every iteration, from
-partials that have left the near caches: `tran_chain_10k` ran 1.06 times as long, so the loop
-keeps the partials and its bytes. Nor where circuits repeat: eight
-neighbours' partials are one load there, and there is little to win (`ring_10k`
-1.05). `Tables.scattered` reads that off the table already built: more words than half the terms. The nine
-circuits counted lie at 0.07 to 0.24 or at 0.61 and more. A window's steps, which want charges apart, read partials.
-*Bits.* The sums run in another order, so last digits move, under replay alone, whose class
-is tolerance already. Any width, worker and lane count give the same bytes (`tests/replay.zig`).
-*Tried and dropped* (BENCH 37): a transistor's 20 numbers side by side instead of
-in columns, and forming a whole range where a quarter of it woke.
-
-## The held factor (candidate A's linear part)
-
-**HF1. One factor steers many solves; the assembled matrix is what is solved.**
-A transient's exact factor every iteration was half of `logic_10k`'s run. The
-member `held_factor` (`linear/held/`) keeps a sparse factor of another matrix
-for a length of step and solves each Newton system by GCR on the assembled
-Jacobian: the product reads the plane where the assembly left it, reduced or
-whole. Vectors, matrix and factor lie in the factor's elimination order, so a
-sweep permutes nothing. The split of the system (AS1) moved above the union of
-members, so every member but N2 sees the remaining matrix alone.
-`factor` is called every iteration and the member decides what to make: the
-caller's loop stays one loop, the member always has the plane that `solve`
-needs, and a lane of a window owns its own factors as it owns its planes.
-*Alternative:* the matrix given to `solve`, and `factor` called only when the
-member asks. It saves an empty call and makes every caller know when a factor
-is stale.
-
-**HF2. The held matrix has no device's state in it, and is no device's matrix.**
-`technique/mna/passive.zig` with `linear/held/branches.zig`: linear elements as they are; the devices'
-capacitances at the iterate it is asked at, a pair's mean; each conductance
-the mean of its output over its batch's instances, of a pair the smaller
-direction, so that a transconductance leaves nothing and a channel its output
-conductance. That is a matrix of branches, which has a thinned `L D L'`
-whatever is left out. Candidate A builds the same from BSIM4's terminals; this
-reads staged outputs, so any model has it. An unknown that is no node (a
-branch current, a device's internal unknown) has no branch, and a circuit
-that keeps one in its matrix has no held factor: refused by name when pinned.
-*O-BA:* it is never part of a system. Every round assembles every device's
-own cells; this is read ten times a run and only factored.
-*O-NV:* both factors are made in a working row of their own.
-
-**HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
-f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
-every host, no fused multiply-add. A solve whose update reaches past three
-tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
-solved by the exact factor, whose pivot test stands.
-
-**HF4. What a lane learns, it learns from its own counts.**
-Leaning within 2.1 of a length until 40 extra directions are spent; a factor
-of a solve's own matrix after 25; that one kept until a solve costs more than
-its mean, and dropped when the held factor has done as well at the length. A
-batch goes on while one lane iterates, so a lane that has ended is neither
-factored nor solved (`Values.running`): otherwise its next step would know how
-long its neighbours took. The campaign's rule that picks a whole factor ahead
-of the first sweep is not here: after one renewal the length has one anyway.
-
-**HF5. Held or exact is decided by counts and by prices that belong to no host.**
-Candidate A times both and may choose differently from run to run. Here the
-symbolic step makes one held factor at zero bias and 1 ps and counts it; six
-directions of it against an exact factor of the matrix, at constant prices
-(`plan/holding.zig`), choose the solver, and in the run a length whose
-directions come out dearer is exact from its third solve on. The same circuit
-gets the same solver and the same bits on every machine. A pin of the member
-holds whatever it costs; a pin of sparse LU never holds. A session with a
-transient that may be held does not keep its matrix whole for N2.
-*The pin is no advice.* Forced on circuits the prices reject it stays inside the
-accuracy rule, but uses 0.86 of the limit on `logic_100_t50` and 0.73 on
-`logic_100_rc` and saves nothing there (BENCH 33).
-*Alternative:* this host's prices from its machine file: better choices near
-the border, and answers that differ between hosts by the solver's class.
-
-**HF6. The unknowns are cut into parts by the circuit, and the workers share the parts.**
-A held solve is a loop of a hundred microseconds a direction whose sweeps are
-chains, so it gains from a second core only if each worker keeps its own rows
-and meets the others rarely. `linear/held/tree.zig` cuts the elimination tree
-of the first held factor into a power of two of parts (one for 200 unknowns,
-16 at most) that share no entry of L, and above every two of them the few rows both lead to,
-up to one top; the order keeps every node together, so the factor's fill is
-the same. A worker owns whole parts, a share of the rows above them outside the
-sweeps, and some of the nodes above in the sweeps and the factor, where it
-waits for the two branches of a node alone. All meet twice a direction, over its
-size and over its sums (`crew.zig`, on flags as the window's workers wait, one
-run of the pool a solve).
-*The same bits for any number of workers.* The tree is made from the circuit,
-never from the crew. A sum is made part by part in f32, added in the order of
-the parts in f64. A row's sum in a sweep or a product does not depend on the
-slice it lies in, so the slices are laid out for the crew at hand: one worker
-sweeps the whole triangle as if there were no parts. An entry by which a later
-factor (another length of step) would join two branches is left out of it, on
-one worker too.
-*One pass of sums.* The new product's sums against the earlier ones and the
-residual's are taken together, the length follows from them (measured again
-where under a thousandth is left), and what rounding left of the residual along the earlier products goes too.
-*How the cut is found.* The roots of the heaviest subtrees come off until two packed halves
-are even enough; three degrees of evenness are tried at every node of the tree
-and the shortest longest path is kept. The campaign's cut tried tops made of
-the last rows and of heavy columns, one level at a time.
-*Serial still:* a factor of a solve's own matrix and its solves (it may join
-parts), the f64 second try, a batch's lanes, which are one a worker already.
-*Rejected:* parts as many as there are workers (other bits on another
-machine); the pool's own barrier for each meeting (a release and a gather each
-time); sums over fixed runs of rows, which cut across the parts.
-
-**HF7. A node above the parts is solved by its triangle's thinned inverse.**
-Above the parts nearly every row waits for the one before it, so a tenth of
-L's entries took a third of the sweeps' time, on one worker as on many, and on
-two it was the longest thing nobody could share. Such a node now takes what it
-reads of other nodes at once, then the inverse of its own triangle, at once too
-(`sides.zig`). The inverse is made once a factor, a column at a time, without the
-entries under 3e-3; it holds 1.0 to 2.1 times the triangle's entries, and the
-directions a run takes do not move (1,598 for 1,598 on `logic_10k`, 4,259 for
-4,242 on `digital_pll`). The campaign refused the thinned inverse of the *whole*
-factor (`mx-inverse`: slower by the clock); here it stands only where the chain is.
-*Beside it:* a level's last rows go by eight and four, not one by one; a
-factor's columns wait for their rows across nodes, where each node first
-summed all it owed the ones above, and entries are chosen before they are sorted;
-the rows of a part that others read lie at its end.
-*Not taken:* the core's nested dissection as the order (shorter paths, 0.14 of the
-entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
-no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
-clock at 2, 8 or 16 units); waiters that never yield (2% at best).
-*Prices:* a direction is still priced by the entries of L (HF5), though it now
-costs about half of that. New prices would hold more circuits; that is a change of
-its own, with its own counts and times.
-
-**HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
-The sweeps were laid out for the workers there were when a factor was made, and a
-solve took no more than that: a factor made on one worker was swept by one
-for good. A run that tries how many workers a solve is worth (KR6) would
-have compared one with one. A factor now keeps L (`sweeps.zig`), and the first
-solve with another number of workers lays it out for them, as many making it.
-*Alternative:* one layout, for the most workers, walked by any number. It needs
-nothing kept, and costs one worker 5 to 9% of its sweeps, since a set's rows
-fill fewer whole slices. The columns take less than a second layout, and a run
-that settles on one number has one.
-*The line* (the lead's, before the code): any change of the number between
-steps keeps the bits, one worker within 1%.
-
-## Replay on a budget (`ce-budget`; branch `replay`)
-
-**RB1. Replay is a third bypass, and what it keeps has planes of its own.**
-`plan.Bypass.budget` beside `none` and `bit_equal`: a pin, a class
-(tolerance), an item the planner may choose (`Item.replay_budget`). The
-staged cells go on holding what their readers want, currents and charges at
-the iterate and the partials, so the pulls, the step's charges and the
-technique do not know that a transistor was not evaluated. The line of a kept
-model, its currents and charges at zero volts and the point it was made at,
-is written by an evaluation and by nothing else; `moveCharges` moves cells and
-never the line. A run without replay allocates none of it and keeps its
-bytes. Alternative: moved charges in a plane of their own, which every run
-would pay for and every reader would have to choose between.
-The matrix is pulled from every transistor's own cells at each iteration.
-Nothing is summed ahead over those that replay (the owner's rule O-BA).
-
-**RB2. One parallel run over blocks of every replaying batch, packs in whole vectors.**
-A block is at most 256 transistors of one batch: gathered, tested, evaluated
-where awake, carried. All batches' blocks go in one run, since a layout has a
-batch a card and a card some hundred transistors: with a run a batch and
-blocks of 1,024, two workers gained nothing on `caravel_clocking`. The awake are copied
-together 128 at a time, since a kernel at full width costs a fifth of one
-at a time, and the last vector is filled with copies of the last one. The
-curvature table is turned eight by eight between the transistors' order and
-the lanes'.
-
-**RB3. Replay publishes the updated point, and is refused by name where it was not judged.**
-The rule was judged with that point (`ce-publish`); alone it is inside the
-limits only up to a tenth of its share. A row that asks for ngspice's point is
-refused, `Refusal.published`; the step machine, which publishes the point of
-its own stages, is a pin that does not apply. A batch of another model than
-BSIM4 as a kernel is evaluated whole beside those that replay, because the
-corners of other models are unknown to the rule.
-
-**RB4. A transistor that replays has not been moved by a limiter.**
-It stands at its iterate on its own line, whatever point the line was made
-at; what the limiter did then is in the remainder the budget bounds. This is
-not bit-equal bypass, whose skipped element has the same inputs and so the
-same answer as before. Those evaluated report through `kernel.moved`, and a
-safety build walks all of them and compares.
-A model with memory from step to step does not replay: BSIM4 has none (VK10).
-
-**RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
-A run that nobody asked to replay must not fail because it would. So the
-planner leaves replay out, and the plan's reason says it, where a
-batch asks for or holds what it was not judged with: ngspice's own point
-(`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
-watched crossings, the step machine, a pinned window of steps, or a model that
-keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
-`Features.replay_bar`, read from every transient row of the session and not
-from those of one batch, so that no row's point depends on how the rows are
-cut into batches. A pin of replay still runs on another grid, with another
-method or with crossings; beside the step machine or a window over one step it
-is refused (`PinNotApplicable`): the window used to be dropped without a word.
-The planner counts the transistors that replay takes by asking replay
-(`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
-of its own is evaluated whole. Recording for transient noise is not in the list:
-no analysis of the core asks for it yet. Steps report the evaluations of
-their own lane; a batch of several used to report all of them on each.
-It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
-because under it the accuracy of the published point was the worry.
-
-**RB6. Large transients replay by default.**
-From 500 transistors on, on ngspice's grid, the planner chooses `bypass=budget`,
-and such a run saves the updated point of each step, not ngspice's linearised one (RB3).
-*The owner left the choice to the lead agent on 23 December 2026* ("make the decision
-yourself, do what is best"), who took it on these numbers: ten circuits
-of about 1,000 transistors 7.9 times ngspice's speed for 5.5 on one core, 6.4
-for 3.9 on two; the worst error against a fine reference 0.97 to 1.01 of
-ngspice's own; along the waveform at most 5.6 mV from ngspice in nine circuits, where each of the
-two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
-*Whoever needs ngspice's own point* asks for `published = .linearised`, and
-gets no replay; `bypass=none` turns it off by itself.
-What was not judged steps back by name (RB5).
-
-**RB7. What a step forms from the kept charges, it forms while they are at hand.**
-With replay a step is mostly passes over charges that do not fit the near
-caches. Publishing pulls every row's charge once, `C x` and the devices'
-together, eight rows side by side (`kernel.pull`, `Dynamics.charges`; `T.replaying`
-makes the table, so a run without replay does not pay for it). The devices' charges
-are read, their rates formed and the step bounded by them stretch by stretch
-(`policy.Alone`). The bytes are the old ones: a sum keeps its order, and the smallest
-bound does not depend on who finds it. A batch of several lanes keeps the bound apart.
-*The line failed:* a step's own rows take 0.74 to 0.80 of the old time where 0.55 was
-asked; whole runs 1.00 to 1.06x (`research/rest/README.md`).
-
-
-**TW11. A window's lane asks for as much memory wherever that memory lies.**
-Its planes start on cache lines inside an arena whose nodes started
-where the allocator put them, so the padding before a plane, and at some sizes
-the number of nodes, followed the address: 46 or 49 requests for one run of
-three lanes, by the place in the line. A run given `run.Memory` (KM1) could
-then make a new request in its second run, and the test that fails each request in turn
-saw two counts. The nodes start on a line now. `tests/window.zig` counts the
-requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
-known size a lane, which would save the requests as well.
+**RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
+Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
+tests every block and carries every element along its own line; the awake are collected batch by batch and dealt in packs of 64, a first cache of
+columns, and an evaluated one writes its own entries at the iterate. The bytes do not depend on who evaluates. A sleeper's row entries are
+its block's rows times the voltages on top of one number a terminal, the line `i + w q` at zero volts, formed with the block: 12 numbers read
+where the staged current and charge took 30; those now stay behind until a step publishes (`Stage.expect`).
+*Measured* (Ryzen 9 3950X): the dealing, four workers, `digital_pll` 0.94 and `logic_10k` 0.97 of the whole run, evaluation 0.82 and 0.86;
+one worker 0.99 to 1.02. The lines alone gave nothing by the clock (0.99 to 1.005), against what the count of numbers promised; they stay since they are no more code.
+*Bits.* The rows round otherwise: at most 1.6e-9 V over 14 decks, the same steps.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 
@@ -5022,8 +4581,7 @@ analyses read noise is what they already declare (`noise_definitions`), so
 *A source is named because its model has it*, on or off: MOS1's is off unless
 its card sets KF, and the record is read before any card. Too many names, never
 too few. *A source the model file itself does not have* no record can say, so
-those are listed by hand against ngspice's own noise code (`device.lackingIn`):
-BSIM3, two SOI models and VDMOS write no noise at all. A correlated white source needs no name: it reads NaN
+those were listed by hand against ngspice's own noise code until NO3 wrote them. A correlated white source needs no name: it reads NaN
 (M10), and so does the sum. *Since NO2* flicker is carried by `noise` and named
 by `pnoise` alone.
 
@@ -5079,9 +4637,14 @@ hand-written fields (`tests/device_sensitivity.zig`).
 side, a step a ten thousandth of its value, and the five-point difference. For
 DC only the parameter's own devices are evaluated and only their rows read, so
 a circuit's whole list costs four evaluations of it an entry, in no more memory
-than the circuit's. For AC the operating point moves with it, no farther than
-0.1 mV a step, and the whole circuit is evaluated at each of the four points;
-one parameter is held at a time.
+than the circuit's. *For AC* the operating point moves with it, and with that
+every device's admittance, not its own alone. First that was four evaluations
+of the whole circuit a parameter. Now it is one more adjoint: the product `m =
+Y . (G + jwC) X` of a frequency's response and adjoint has a gradient by the
+operating point, got once for all parameters from four evaluations an unknown
+of a device's model (`small_signal/bilinear.zig`); a transposed solve a
+frequency turns it, and each parameter then needs its own devices alone, as at
+DC.
 *Which.* Every instance and card field of a hand-written batch, as before. A
 production card has hundreds of parameters, so a row names those it wants
 (`Params.devices`): a batch, a name, and one device of it or all alike.
@@ -5095,3 +4658,76 @@ was, so that giving it its own value makes another device (`kp` on a MOS1 given
 (ABI version 5, with `set_gmin` for the ladder's next rung). No evaluation
 entry and no line of the device interface changed.
 
+**NO3. The noise the seven quiet model files lack.** (In for five; two do not build.)
+NO1 names them: BSIM3, the two BSIM3SOI models, the power MOS, the resistor's
+flicker and the two switches.
+*The line, written before it was built*, NO2's: every density from 1 Hz to 1
+GHz and the integral within 0.1% of ngspice's own, a deck of its own for each
+model, BSIM3 by both its thermal and both its flicker equations; defaults that
+change no result without noise; and each model's evaluation entries the same
+instructions as before. Where ngspice's noise has a fault the model's own
+equations are followed, and the file says so. One miss and that model's is not in.
+*What it found first: the library gave noise no slopes.* A density may read
+`ddx`, and a model may take it in a noise analysis alone (`analysis("noise")`);
+`src/vera/evaluate.zig` evaluated densities with no derivative lane and as a DC
+point, so both were 0 without a word. BSIM4's channel noise under `tnoimod` 1
+was missing whole; MOS2, MOS3, MOS9, JFET2, BSIM-CMG, the HiSIMs and the MVSG
+read slopes too. Now a density has the lanes its `ddx` reads and is asked for in
+a noise analysis. BSIM4 under `tnoimod` 1, MOS3 and JFET2 have decks.
+*Held against ngspice* (`tests/device_noise.zig`): every deck, every decade from
+1 Hz to 1 GHz and the integral.
+*It found the power MOS's file off ngspice's model:* the body diode stood inside
+RD and RS, and the Miller capacitance had another formula. Both are
+`vdmosset.c`'s and `devsup.c`'s now, which changes that model without noise too.
+Both files loaded by ngspice through OSDI, beside its own model, the greatest
+difference over the greatest value:
+
+| | before | after |
+|---|---|---|
+| DC, `id` over `vds` to 20 V at `vgs` 5 V | 2.2e-7 | 2.2e-7 |
+| DC, `id` over `vgs` to 10 V at `vds` 5 V | 6.0e-7 | 6.0e-7 |
+| DC, body diode to 1.2 V forward | 0.96 | 9.2e-8 |
+| AC gain of the amplifier at 100 MHz | 0.22 | under 1e-12 |
+| transient, a 20 ohm load switched in 5 ns: drain, gate | 0.27, 0.091 | 6.6e-4, 2.0e-4 |
+| transient, body diode's recovery: drain, current | 0.24, 0.24 | 9.7e-5, 7.9e-5 |
+
+*MOS3 is compared in its linear region:* in saturation ngspice's own slope by
+the gate is 4.4% under the difference of its own currents (`mos3load.c` holds
+`vdsat` still in it), in its AC as in its noise. The file has the slope of the current.
+*A floating body needs `pivtol` lowered:* it conducts some 1e-16 S, which the
+core's factor calls singular and ngspice's takes (request 53).
+*The instructions: missed at first, held since VerA leaves noise out.* VerA wrote
+a model's densities into the function every evaluation runs, and what the
+optimiser did not drop stayed: a quarter more code in BSIM3's linearisation,
+and a residual that carried the lanes noise alone reads. The line said such a
+model is not in, so 3e465864 was not merged. The fork's 0236d4b6 and the commit
+after it plan the densities apart and give their slopes a mask of their own
+(request 51). Counted over each entry with all it calls, before the models had
+noise and after:
+
+| | linearisation | residual |
+|---|---|---|
+| resistor | 769, 770 | 301, 301 |
+| power MOS | 2,688, 2,658 | 1,684, 1,679 |
+| BSIM3 | 3,717, 3,712 | 2,811, 2,830 |
+| BSIM3SOI-FD | 4,620, 4,650 | 2,430, 2,452 |
+| BSIM3SOI-DD | 8,458, 8,471 | 4,203, 4,248 |
+| diode | 1,899, 1,899 | 1,852, 1,852 |
+| MOS1 | 2,035, 1,900 | 1,316, 1,278 |
+| BSIM4 | 11,697, 10,904 | 10,340, 8,362 |
+| PSP103 | 27,957, 27,957 | 27,029, 27,029 |
+
+Not the same instructions to the letter: a card with `KF` in it has its fields
+elsewhere and the registers fall otherwise. The arithmetic is the same to two
+operations in each of the five. The power MOS is counted against its corrected
+file without its densities. The powers of the diode and MOS1 also stand behind
+`KF != 0`. BSIM4 had carried noise in every evaluation all along.
+*The switches* are written and do not build into the core, before or after:
+they hold a 64-bit integer across evaluations, which the mapping refuses
+(request 52). Loaded by ngspice through OSDI the voltage-controlled one gives
+`4kT / ron` of its closed resistance to six digits. ngspice's own is not the
+oracle: it takes the state before the operating point's into its small signals,
+so a closed switch is open in AC and noise.
+*Other faults not followed:* under BSIM3's `noimod` 5 and 6 a device turned
+round is up to twice as loud; `M` power MOS in parallel are not `M` times one's
+flicker unless `AF` is 2.

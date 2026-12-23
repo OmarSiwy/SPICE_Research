@@ -9,18 +9,18 @@
 // Parameter names, units and defaults are ngspice's.
 //
 // Topology: D-RD-d', G-RG-g', S-RS-s'; channel d''-s' driven by v(g's'); body
-// diode s'->b' with RB from b' to d'; fixed RDS shunt and GMIN across d'-s'.
+// diode b'->D with RB from S to b', both outside RD and RS as in vdmosset.c,
+// and GMIN across it; fixed RDS shunt across D-S.
 // d'' is the quasi-saturation node: RQ is a bias-dependent series drop
 // R_Q/(1+|v_ds|/V_Q) in the drain path, a real series element with a real
 // node (collapsed when RQ = 0). The channel is the MOS1 three-region core with
 // the power-MOS extensions (mobility degradation THETA, triode shaping
-// MTRIODE, smooth subthreshold KSUBTHRES/SUBSHIFT) plus the tanh Miller
-// capacitance.
+// MTRIODE, smooth subthreshold KSUBTHRES/SUBSHIFT) plus the Miller
+// capacitance of devsup.c's DevCapVDMOS.
 //
 // ponytail: no self-heating node (RTHJC/RTHCA/CTHJ belong to the
-// electro-thermal variant, a second module) and no noise sources (KF/AF);
-// those parameters are still declared so cards carrying them bind. Add when a
-// deck needs either.
+// electro-thermal variant, a second module); those parameters are still
+// declared so cards carrying them bind. Add when a deck needs it.
 //
 // Junction / fetlim limiting and the MODEINITJCT seed are spelled with $limit
 // as in diode.va and mos1.va: $limit stays the identity inside eval, and
@@ -39,7 +39,7 @@ module vdmos(d, g, s);
     branch (d, dp) br_rd;
     branch (g, gp) br_rg;
     branch (s, sp) br_rs;
-    branch (bp, dp) br_rb;
+    branch (s, bp) br_rb;
     branch (dp, dq) br_rq;
 
     // +1 = vdmosn, -1 = vdmosp: ngspice picks the polarity by model name, the
@@ -124,7 +124,8 @@ module vdmos(d, g, s);
     // bias-dependent
     real vgs, vds, vdsi, vgd, vgdi, msign, vdse, vgst, vgste, sarg, betaeff;
     real vknee, idch;
-    real vd, ibd, qbd, arg, argc, qgd, ax, axa, lncosh;
+    real vd, ibd, qbd, arg, argc, qgd, ax, swing;
+    real coxn;
 
     // Resistance temperature curve: quadratic in dT times a (T/Tnom)
     // exponent, floored. ngspice clamps a resistance that the curve drove to
@@ -220,7 +221,7 @@ module vdmos(d, g, s);
             end
         end
 
-        cgdd = 0.5 * (cgdmax - cgdmin);                 // tanh amplitude
+        cgdd = (cgdmax - cgdmin) / (1.0 + 1.5707963267948966); // the swing's scale
 
         // ---- terminal resistances (collapse when the parameter is 0) -------
         // The guard is on the raw parameter: node collapse is a topology
@@ -287,7 +288,7 @@ module vdmos(d, g, s);
         // (vdmosload.c:808).
         I(d, s) <+ (rds > 0.0 ? m / rds : 1e-15) * V(d, s);
 
-        // ---- body diode s'->b' (RB carries it on to d') --------------------
+        // ---- body diode b'->D (RB brings it from S) ------------------------
         // dioload.c, all three regions: Shockley forward, the smooth cubic
         // deep-reverse branch (C1 with the forward branch at -3*Vte, and its
         // conductance does not collapse to gmin while blocking), and the
@@ -295,7 +296,7 @@ module vdmos(d, g, s);
         // vcrit = vte*ln(vte/(sqrt(2)*Is)); limexp is already tangent-
         // continued, so no flat-clamp hazard in either exponential.
         vcritb = vte * ln(vte / (1.4142135623730951 * is_t));
-        vd = ty * $limit(V(sp, bp), "pnjlim", vte, vcritb, tyf);
+        vd = ty * $limit(V(bp, d), "pnjlim", vte, vcritb, tyf);
         if (vd >= -3.0 * vte)
             ibd = is_t * (limexp(vd / vte) - 1.0);
         else if (bv <= 0.0 || vd >= -xbv) begin
@@ -313,17 +314,30 @@ module vdmos(d, g, s);
                   (f3 * (vd - fcvj) + 0.5 * mj / vj_t * (vd * vd - fcvj * fcvj));
         end
         qbd = qbd + tt * ibd;                            // diffusion charge
-        I(sp, bp) <+ ty * ibd + ty * ddt(qbd);
+        I(bp, d) <+ ty * ibd + ty * ddt(qbd);
 
         // ---- gate charges --------------------------------------------------
-        // q_gd = integral of cgdmin + cgdd*(1+tanh(a*vgd)); the tanh integrates
-        // to ln(cosh(a*vgd))/a, written overflow-free as |x|+ln1p(e^-2|x|)-ln2.
+        // q_gd = integral of cgdmax - cgdd + cgdd * tanh(a*vgd), and of atan in
+        // tanh's place below 0. The tanh integrates to ln(cosh(a*vgd))/a,
+        // written overflow-free as |x|+ln1p(e^-2|x|)-ln2.
         ax = a * vgd;
-        axa = abs(ax);
-        lncosh = axa + ln1p(exp(-2.0 * axa)) - 0.6931471805599453;
-        qgd = cgdmin * vgd + cgdd * (vgd + lncosh / a);
+        if (vgd > 0.0) swing = ax + ln1p(exp(-2.0 * ax)) - 0.6931471805599453;
+        else swing = ax * atan(ax) - 0.5 * ln1p(ax * ax);
+        qgd = (cgdmax - cgdd) * vgd + cgdd * swing / a;
 
         I(gp, sp) <+ ty * ddt(m * cgs * vgs);
         I(gp, dp) <+ ty * ddt(m * qgd);
+
+        // ---- noise (vdmosnoi.c) --------------------------------------------
+        // RD/RS thermal; channel 4kT 2/3 |gm|; flicker KF Id^AF / (f Cox'^2),
+        // Cox' of a 1e-7 oxide. RG, RB, RQ and RDS are quiet, as there.
+        // M devices in parallel are M times one's: the C divides the whole
+        // current's power by M, which is that only for AF = 2.
+        if (rd > 0.0) I(br_rd) <+ white_noise(4.0 * 1.38064852e-23 * tk * m / rd_t, "rd");
+        if (rs > 0.0) I(br_rs) <+ white_noise(4.0 * 1.38064852e-23 * tk * m / rs_t, "rs");
+        I(dq, sp) <+ white_noise(4.0 * 1.38064852e-23 * tk * 2.0 / 3.0 * abs(ddx(idch, V(gp))), "id");
+        coxn = 3.9 * 8.854214871e-12 / 1.0e-7;
+        // KF off: no power, which every evaluation would pay for too.
+        I(dq, sp) <+ flicker_noise((kf != 0.0) ? kf * m * pow(max(idch / m, 1.0e-38), af) / (coxn * coxn) : 0.0, 1.0, "1overf");
     end
 endmodule
