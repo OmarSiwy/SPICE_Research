@@ -11,15 +11,15 @@
 //! in its own order, so the bytes are those of the sums written one after
 //! another, whatever the width and the workers.
 //!
-//! With one lane eight destinations of one shape are summed side by side,
-//! each lane of the vector another destination, its terms gathered; with
-//! several, a destination at a time and the lanes of one entry adjacent. In both
-//! a loop runs as long as the one before it. The two lists of a destination are
-//! walked together. A supply's row sums its current and its charge over every
-//! device on the rail, each addition waiting for the last: at one lane those
-//! two chains run beside the groups, a few terms each time, and fill the
-//! processor's idle additions instead of its time. Every slot and row has one owner, and the
-//! workers take shares of equal work. Host only.
+//! With one lane eight destinations are summed side by side, each lane of
+//! the vectors another destination: a row of their terms is one load where
+//! the cells are neighbours, and gathered where they are not. With several
+//! lanes a destination is summed at a time, the lanes of one entry adjacent. In
+//! both a loop runs as long as the one before it. A supply's row sums its
+//! current and its charge over every device on the rail, each addition
+//! waiting for the last; the two are summed together, which takes the time
+//! of one. Every slot and row has one owner, and the workers take shares of equal
+//! work. Host only.
 //! Cites: build brief 4.2 ("Two value planes") and 4.3;
 //! research/campaign/machine/REPORT.md (`cm-groups`); docs/DECISIONS.md A1, GA1.
 //!
@@ -41,6 +41,7 @@ const Term = staging.Term;
 const Table = grouping.Table;
 const Order = grouping.Order;
 const Run = grouping.Run;
+const Row = grouping.Row;
 const Lanes = core.lanes.Lanes;
 const laneIndex = core.lanes.laneIndex;
 const group = grouping.group;
@@ -64,9 +65,11 @@ pub const Charges = struct { offset: []const f64, history: []const f64, out: []f
 /// Which plane a destination belongs to.
 const Plane = enum { matrix, residual };
 
-/// Terms a long sum moves on beside each row of a group's words: two
-/// additions wait as long as eight terms side by side take.
-const pace = 2;
+/// What the lanes of a vector are: destinations at one lane, or lanes of one.
+const Across = enum { members, lanes };
+
+/// Work under which a share is not worth another worker: some barriers'.
+const share_least = 8192;
 
 /// What every worker is given.
 const Context = struct {
@@ -96,9 +99,8 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
         assert(dynamics != .step or rows.charges.?.history.len == rows.out.len);
     }
     if (order.refs.len == 0) return;
-    // A worker for each chunk's worth of work, at most.
     const work = order.work[order.refs.len] - order.work[0];
-    const active: u32 = @intCast(@min(pool.workerCount(), @max(1, work / grouping.work_per_chunk)));
+    const active: u32 = @intCast(@min(pool.workerCount(), @max(1, work / share_least)));
     const context: Context = .{ .order = order, .stage = stage, .weights = weights, .matrix = matrix, .residual = residual, .lane_count = lane_count, .active = active };
     switch (dynamics) {
         inline else => |d| switch (width) {
@@ -115,14 +117,9 @@ fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, co
         fn share(shared: *const Context, index: u32, _: u32) void {
             const end = cutAt(shared.order.work, index + 1, shared.active);
             const refs = shared.order.refs[cutAt(shared.order.work, index, shared.active)..end];
-            var chain: Chain(dynamics) = .{ .shared = shared, .refs = refs };
-            // Several lanes, and the scalar form, sum a long destination in its place.
-            const apart = W > 1 and shared.lane_count == 1;
-            if (apart) chain.open();
             for (refs) |ref| {
-                if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk, apart, &chain) else chunk(W, dynamics, .matrix, shared, ref.chunk, apart, &chain);
+                if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk) else chunk(W, dynamics, .matrix, shared, ref.chunk);
             }
-            while (chain.run != null) chain.advance(std.math.maxInt(u32));
         }
     }.share);
 }
@@ -143,9 +140,8 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 }
 
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
-/// destinations of each in groups and then one at a time; its long ones
-/// only if they are not `apart`. `chain` moves on beside every group.
-fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize, apart: bool, chain: *Chain(dynamics)) void {
+/// destinations of each in groups or one at a time.
+fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
     const lists = if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table;
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
@@ -153,77 +149,150 @@ fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, 
     if (plane == .matrix) for (lists.bare[part.bare[0]..part.bare[1]]) |stretch| {
         plusZero(W, shared.matrix.?.base, @as(usize, stretch.from) * lanes, shared.matrix.?.out, @as(usize, stretch.to) * lanes, @as(usize, stretch.count) * lanes);
     };
-    for (lists.runs[part.runs[0]..part.runs[if (apart) 1 else 2]]) |run| {
-        const size = run.wordCount();
-        const grouped = run.count / group * group;
-        var first: usize = 0;
-        while (first < grouped) : (first += group) {
-            const at = run.first + first;
-            const words = run.word + first * size;
-            var member: usize = 0;
-            if (W > 1 and lanes == 1) {
-                while (member < group) : (member += W) destination(W, true, dynamics, plane, group, shared, lists, run, words, member, at, 0);
-                if (chain.run != null) chain.advance(pace * size);
-            } else while (member < group) : (member += 1) {
+    for (lists.runs[part.runs[0]..part.runs[1]]) |run| {
+        var at: usize = run.first;
+        var word: usize = run.word;
+        const end = at + run.count;
+        if (run.rows == Run.alone) {
+            while (at < end) : (at += 1) {
                 var lane: usize = 0;
-                while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, group, shared, lists, run, words, member, at, lane);
-                while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, group, shared, lists, run, words, member, at, lane);
+                while (lane < wide_end) : (lane += W) alone(W, dynamics, plane, shared, lists, run, word, at, lane);
+                while (lane < lanes) : (lane += 1) alone(1, dynamics, plane, shared, lists, run, word, at, lane);
+                word += run.size;
             }
-        }
-        while (first < run.count) : (first += 1) {
-            const at = run.first + first;
-            const words = run.word + first * size;
-            var lane: usize = 0;
-            while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, 1, shared, lists, run, words, 0, at, lane);
-            while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, 1, shared, lists, run, words, 0, at, lane);
+        } else if (lanes == 1) {
+            while (at < end) : (at += group) {
+                sideBySide(W, dynamics, plane, shared, lists, run, word, at);
+                word += run.size;
+            }
+        } else while (at < end) : (at += group) {
+            for (0..group) |member| {
+                var lane: usize = 0;
+                while (lane < wide_end) : (lane += W) memberOf(W, dynamics, plane, shared, lists, run, word, at, member, lane);
+                while (lane < lanes) : (lane += 1) memberOf(1, dynamics, plane, shared, lists, run, word, at, member, lane);
+            }
+            word += run.size;
         }
     }
 }
 
-/// Destination `first + member` of `lists` at lanes `lane .. lane + W`,
-/// or, `gathered`, the `W` destinations from it at their one lane. Word
-/// `w` of a destination is word `words + w * stride + member` of the table.
-inline fn destination(
-    comptime W: usize,
-    comptime gathered: bool,
-    comptime dynamics: Dynamics,
-    comptime plane: Plane,
-    comptime stride: usize,
-    shared: *const Context,
-    lists: *const Table,
-    run: Run,
-    words: usize,
-    member: usize,
-    first: usize,
-    lane: usize,
-) void {
+/// A group of `lists`, destinations `at ..`, at one lane, its words from
+/// `first_word` on: all rows once, each `W` members a vector.
+inline fn sideBySide(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, run: Run, first_word: usize, at: usize) void {
     const F = Lanes(f64, W);
-    const each: Access(W, gathered) = .{ .lane = lane, .lanes = shared.lane_count };
-    var word = words;
-    var product = F.splat(0);
-    if (plane == .residual) for (0..run.counts[0]) |_| {
-        const rows = &shared.residual.?;
-        product += each.load(rows.values, lists.words[word + member ..]) * each.load(rows.x, lists.words[word + stride + member ..]);
-        word += 2 * stride;
+    const parts = group / W;
+    const rows = lists.rows[run.rows..][0..run.rowCount()];
+    var word = first_word;
+    var sums: [3][parts]F.V = @splat(@splat(F.splat(0)));
+    var next: usize = 0;
+    if (plane == .residual) while (next < 2 * run.counts[0]) : (next += 2) {
+        const slots = eight(W, shared.residual.?.values, lists.words, rows[next], &word);
+        const factors = eight(W, shared.residual.?.x, lists.words, rows[next + 1], &word);
+        inline for (&sums[0], slots, factors) |*sum, slot, factor| sum.* += slot * factor;
     };
-    // The two lists together, then what the longer has left.
-    var sums: [2]F.V = @splat(F.splat(0));
-    const second = word + run.counts[1] * stride;
-    const both = @min(run.counts[1], run.counts[2]);
-    for (0..both) |k| {
-        sums[0] += each.term(stride, shared.stage, lists, word + k * stride, member);
-        sums[1] += each.term(stride, shared.stage, lists, second + k * stride, member);
+    inline for (sums[1..], run.counts[1..]) |*sum, count| {
+        // In registers while the loop runs.
+        var total = sum.*;
+        for (rows[next..][0..count]) |row| {
+            const cells = eight(W, shared.stage, lists.words, row, &word);
+            inline for (&total, cells) |*one, cell| one.* += cell;
+        }
+        sum.* = total;
+        next += count;
     }
-    for (both..@max(both, run.counts[1])) |k| sums[0] += each.term(stride, shared.stage, lists, word + k * stride, member);
-    for (both..@max(both, run.counts[2])) |k| sums[1] += each.term(stride, shared.stage, lists, second + k * stride, member);
-    settle(W, gathered, dynamics, plane, shared, lists, first + member, lane, product, sums);
+    inline for (0..parts) |part| {
+        settle(W, .members, dynamics, plane, shared, lists, at + part * W, 0, sums[0][part], .{ sums[1][part], sums[2][part] });
+    }
 }
 
-/// Writes destination `at` of `lists`, as `destination` counts lanes and
-/// destinations, from its product and the sums of its two lists.
+/// The group's values of one row of words of `plane`, in vectors, a negated
+/// one's sign flipped; `word` moves past the row.
+inline fn eight(comptime W: usize, plane: []const f64, words: []const u32, row: Row, word: *usize) [group / W]Lanes(f64, W).V {
+    const F = Lanes(f64, W);
+    var values: [group / W]F.V = undefined;
+    const first = word.*;
+    word.* = first + row.words();
+    if (row == .straight) {
+        const term: Term = @bitCast(words[first]);
+        inline for (&values, 0..) |*value, part| value.* = reduce.signed(F, F.load(plane, term.cell + part * W), term.negate);
+        return values;
+    }
+    const signs: u8 = @truncate(words[first + group]);
+    inline for (&values, 0..) |*value, part| {
+        var lone: [W]f64 = undefined;
+        for (&lone, words[first + part * W ..][0..W]) |*one, name| one.* = plane[name];
+        const found: F.V = if (W == 1) lone[0] else lone;
+        const negated = signs >> @intCast(part * W);
+        value.* = F.select(if (W == 1) negated & 1 != 0 else @truncate(negated), -found, found);
+    }
+    return values;
+}
+
+/// Member `member` of the group of `lists` whose first destination is `at`
+/// and whose words begin at `first_word`, at lanes `lane .. lane + W`.
+inline fn memberOf(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, run: Run, first_word: usize, at: usize, member: usize, lane: usize) void {
+    const F = Lanes(f64, W);
+    const lanes = shared.lane_count;
+    const rows = lists.rows[run.rows..][0..run.rowCount()];
+    var word = first_word;
+    var sums: [3]F.V = @splat(F.splat(0));
+    var next: usize = 0;
+    if (plane == .residual) while (next < 2 * run.counts[0]) : (next += 2) {
+        const slot = named(lists.words, rows[next], &word, member);
+        const factor = named(lists.words, rows[next + 1], &word, member);
+        sums[0] += F.load(shared.residual.?.values, laneIndex(slot.cell, lane, lanes)) * F.load(shared.residual.?.x, laneIndex(factor.cell, lane, lanes));
+    };
+    inline for (sums[1..], run.counts[1..]) |*sum, count| {
+        var total = sum.*;
+        for (rows[next..][0..count]) |row| {
+            const term = named(lists.words, row, &word, member);
+            total += reduce.signed(F, F.load(shared.stage, laneIndex(term.cell, lane, lanes)), term.negate);
+        }
+        sum.* = total;
+        next += count;
+    }
+    settle(W, .lanes, dynamics, plane, shared, lists, at + member, lane, sums[0], sums[1..].*);
+}
+
+/// Member `member`'s name in one row of words; `word` moves past the row.
+inline fn named(words: []const u32, row: Row, word: *usize, member: usize) Term {
+    const first = word.*;
+    word.* = first + row.words();
+    const own: Term = @bitCast(words[first + if (row == .straight) 0 else member]);
+    if (row == .straight) return .{ .cell = @intCast(own.cell + member), .negate = own.negate };
+    return .{ .cell = own.cell, .negate = words[first + group] >> @intCast(member) & 1 != 0 };
+}
+
+/// Destination `at` of `lists`, summed by itself at lanes `lane .. lane +
+/// W`, its words from `first_word` on: both lists together, then what the
+/// longer has left.
+inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, lists: *const Table, run: Run, first_word: usize, at: usize, lane: usize) void {
+    const F = Lanes(f64, W);
+    const lanes = shared.lane_count;
+    const words = lists.words[first_word..][0..run.size];
+    const products = words[0 .. 2 * run.counts[0]];
+    var product = F.splat(0);
+    if (plane == .residual) for (0..run.counts[0]) |k| {
+        product += F.load(shared.residual.?.values, laneIndex(products[2 * k], lane, lanes)) * F.load(shared.residual.?.x, laneIndex(products[2 * k + 1], lane, lanes));
+    };
+    const first: []const Term = @ptrCast(words[products.len..][0..run.counts[1]]);
+    const second: []const Term = @ptrCast(words[products.len + first.len ..]);
+    const both = @min(first.len, second.len);
+    var sums: [2]F.V = @splat(F.splat(0));
+    for (first[0..both], second[0..both]) |one, other| {
+        sums[0] += reduce.signed(F, F.load(shared.stage, laneIndex(one.cell, lane, lanes)), one.negate);
+        sums[1] += reduce.signed(F, F.load(shared.stage, laneIndex(other.cell, lane, lanes)), other.negate);
+    }
+    for (first[both..]) |one| sums[0] += reduce.signed(F, F.load(shared.stage, laneIndex(one.cell, lane, lanes)), one.negate);
+    for (second[both..]) |other| sums[1] += reduce.signed(F, F.load(shared.stage, laneIndex(other.cell, lane, lanes)), other.negate);
+    settle(W, .lanes, dynamics, plane, shared, lists, at, lane, product, sums);
+}
+
+/// Writes what `W` lanes hold, from `lane` on of destination `at` of
+/// `lists` or at one lane of the destinations from `at` on, given the products and the sums of the two lists.
 inline fn settle(
     comptime W: usize,
-    comptime gathered: bool,
+    comptime across: Across,
     comptime dynamics: Dynamics,
     comptime plane: Plane,
     shared: *const Context,
@@ -234,136 +303,37 @@ inline fn settle(
     sums: [2]Lanes(f64, W).V,
 ) void {
     const F = Lanes(f64, W);
-    const each: Access(W, gathered) = .{ .lane = lane, .lanes = shared.lane_count };
-    const to = lists.to[at..];
-    const weight = if (dynamics == .rest) {} else if (gathered) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
+    const lanes = shared.lane_count;
+    const count = if (across == .members) W else 1;
+    const to = lists.to[at..][0..count];
+    const weight = if (dynamics == .rest) {} else if (across == .members) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
     if (plane == .matrix) {
-        var value = each.load(shared.matrix.?.base, lists.from[at..]) + sums[0];
+        var value = take(W, across, shared.matrix.?.base, lists.from[at..][0..count], lane, lanes) + sums[0];
         if (dynamics != .rest) value = value + weight * sums[1];
-        return each.store(shared.matrix.?.out, to, value);
+        return put(W, across, shared.matrix.?.out, to, lane, lanes, value);
     }
     const rows = &shared.residual.?;
-    var value = (product + each.load(rows.offset, to)) + sums[0];
+    var value = (product + take(W, across, rows.offset, to, lane, lanes)) + sums[0];
     if (dynamics != .rest) {
-        const charge = each.load(rows.charges.?.offset, to) + sums[1];
-        each.store(rows.charges.?.out, to, charge);
-        if (dynamics == .step) value = value + (weight * charge + each.load(rows.charges.?.history, to));
+        const charge = take(W, across, rows.charges.?.offset, to, lane, lanes) + sums[1];
+        put(W, across, rows.charges.?.out, to, lane, lanes, charge);
+        if (dynamics == .step) value = value + (weight * charge + take(W, across, rows.charges.?.history, to, lane, lanes));
     }
-    each.store(rows.out, to, value);
+    put(W, across, rows.out, to, lane, lanes, value);
 }
 
-/// The long destinations of one worker's chunks at one lane, one after
-/// another: a sum that waits for each of its additions, a few of which are
-/// begun beside every group, so that the wait is spent on the groups.
-fn Chain(comptime dynamics: Dynamics) type {
-    return struct {
-        shared: *const Context,
-        /// The chunks whose long destinations are still to come, from run `skip` of the first's on.
-        refs: []const Order.Ref,
-        skip: u32 = 0,
-        /// The destination being summed, null when none is left, and its table.
-        run: ?Run = null,
-        lists: *const Table = undefined,
-        rows: bool = false,
-        product: f64 = 0,
-        /// Terms summed of each list, and their sums.
-        done: u32 = 0,
-        sums: [2]f64 = @splat(0),
-
-        const Each = Access(1, false);
-
-        /// Opens the next long destination, if one is left.
-        fn open(chain: *@This()) void {
-            chain.run = null;
-            while (chain.refs.len > 0) {
-                const ref = chain.refs[0];
-                const lists = if (ref.rows) chain.shared.residual.?.table else chain.shared.matrix.?.table;
-                const runs = lists.chunks[ref.chunk].runs;
-                const next = runs[1] + chain.skip;
-                if (next == runs[2]) {
-                    chain.refs = chain.refs[1..];
-                    chain.skip = 0;
-                    continue;
-                }
-                chain.skip += 1;
-                const run = lists.runs[next];
-                assert(run.count == 1);
-                chain.* = .{ .shared = chain.shared, .refs = chain.refs, .skip = chain.skip, .run = run, .lists = lists, .rows = ref.rows };
-                if (ref.rows) for (0..run.counts[0]) |k| {
-                    const pair = lists.words[run.word + 2 * k ..][0..2];
-                    chain.product += chain.shared.residual.?.values[pair[0]] * chain.shared.residual.?.x[pair[1]];
-                };
-                return;
-            }
-        }
-
-        /// Adds up to `steps` terms to each sum of the open destination; writes it when it has them all.
-        fn advance(chain: *@This(), steps: usize) void {
-            const run = chain.run.?;
-            const each: Each = .{ .lane = 0, .lanes = 1 };
-            const stage = chain.shared.stage;
-            const lists = chain.lists;
-            const first = run.word + 2 * @as(usize, run.counts[0]);
-            const second = first + run.counts[1];
-            const both = @min(run.counts[1], run.counts[2]);
-            const longer = @intFromBool(run.counts[2] > run.counts[1]);
-            var sums = chain.sums;
-            if (chain.done < both) {
-                const end = chain.done + @min(steps, both - chain.done);
-                for (chain.done..end) |k| {
-                    sums[0] += each.term(1, stage, lists, first + k, 0);
-                    sums[1] += each.term(1, stage, lists, second + k, 0);
-                }
-                chain.done = @intCast(end);
-            } else {
-                const end = chain.done + @min(steps, @max(run.counts[1], run.counts[2]) - chain.done);
-                const list = if (longer == 1) second else first;
-                var sum = sums[longer];
-                for (chain.done..end) |k| sum += each.term(1, stage, lists, list + k, 0);
-                sums[longer] = sum;
-                chain.done = @intCast(end);
-            }
-            chain.sums = sums;
-            if (chain.done < @max(run.counts[1], run.counts[2])) return;
-            if (chain.rows) {
-                settle(1, false, dynamics, .residual, chain.shared, lists, run.first, 0, chain.product, sums);
-            } else settle(1, false, dynamics, .matrix, chain.shared, lists, run.first, 0, 0, sums);
-            chain.open();
-        }
-    };
+/// The values of `plane` at `entries`, one a lane of the vector, or lanes `lane ..` of the one entry.
+inline fn take(comptime W: usize, comptime across: Across, plane: []const f64, entries: []const u32, lane: usize, lanes: usize) Lanes(f64, W).V {
+    if (W == 1 or across == .lanes) return Lanes(f64, W).load(plane, laneIndex(entries[0], lane, lanes));
+    var values: [W]f64 = undefined;
+    for (&values, entries[0..W]) |*value, entry| value.* = plane[entry];
+    return values;
 }
 
-/// How `W` values of a plane are reached: the lanes `lane ..` of one
-/// entry, or, `gathered`, one lane of `W` entries.
-fn Access(comptime W: usize, comptime gathered: bool) type {
-    return struct {
-        lane: usize,
-        lanes: u32,
-
-        const F = Lanes(f64, W);
-        const Each = @This();
-
-        inline fn load(each: Each, plane: []const f64, entries: []const u32) F.V {
-            if (!gathered) return F.load(plane, laneIndex(entries[0], each.lane, each.lanes));
-            var values: [W]f64 = undefined;
-            for (&values, entries[0..W]) |*value, entry| value.* = plane[entry];
-            return values;
-        }
-
-        inline fn store(each: Each, plane: []f64, entries: []const u32, values: F.V) void {
-            if (!gathered) return F.store(plane, laneIndex(entries[0], each.lane, each.lanes), values);
-            for (@as([W]f64, values), entries[0..W]) |value, entry| plane[entry] = value;
-        }
-
-        /// The staged cells that the words from `row + member` on name, a
-        /// negated one's sign flipped. A row of a group is a multiple of `group`.
-        inline fn term(each: Each, comptime stride: usize, stage: []const f64, lists: *const Table, row: usize, member: usize) F.V {
-            const values = each.load(stage, lists.words[row + member ..]);
-            const signs = if (stride == group) lists.signs[@divExact(row, group)] >> @intCast(member) else lists.signs[row / group] >> @intCast(row % group);
-            if (!gathered) return reduce.signed(F, values, signs & 1 != 0);
-            return F.select(@truncate(signs), -values, values);
-        }
-    };
+/// Writes what `take` reads.
+inline fn put(comptime W: usize, comptime across: Across, plane: []f64, entries: []const u32, lane: usize, lanes: usize, values: Lanes(f64, W).V) void {
+    if (W == 1 or across == .lanes) return Lanes(f64, W).store(plane, laneIndex(entries[0], lane, lanes), values);
+    for (@as([W]f64, values), entries[0..W]) |value, entry| plane[entry] = value;
 }
 
 /// `out[to ..] = base[from ..] + 0` for `count` elements, `W` at a time
@@ -471,14 +441,15 @@ test "eight lists side by side give the bits of each list summed alone, whatever
     for (own, 0..) |*row, k| row.* = @intCast(k);
 
     const cut = 8200;
-    const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1] }, &.{ cut, slots });
-    const row_table = try grouping.build(memory, std.testing.allocator, .{ .from = own, .segment_of = own, .first = maps[2], .second = maps[3], .products = .{ .starts = starts, .slots = product_slots, .columns = product_columns } }, &.{rows});
+    const matrix_table = try grouping.build(memory, std.testing.allocator, .{ .from = from, .segment_of = segment_of, .first = maps[0], .second = maps[1], .zero = cells }, &.{ cut, slots });
+    const row_table = try grouping.build(memory, std.testing.allocator, .{ .from = own, .segment_of = own, .first = maps[2], .second = maps[3], .products = .{ .starts = starts, .slots = product_slots, .columns = product_columns }, .zero = cells }, &.{rows});
     const order = try grouping.inOrder(memory, matrix_table, row_table);
     const always = matrix_table.chunk_ends[0] + row_table.chunks.len;
     try std.testing.expect(matrix_table.chunk_ends[0] >= 3 and row_table.chunks.len >= 3);
 
     for ([_]u32{ 1, 3, 8 }) |lanes| {
-        const stage = try drawn(memory, random, cells * lanes);
+        const stage = try drawn(memory, random, (cells + 1) * lanes);
+        @memset(stage[cells * lanes ..], 0);
         const base = try drawn(memory, random, slots * lanes);
         const weights = try drawn(memory, random, lanes);
         var planes: [4][]f64 = undefined;
