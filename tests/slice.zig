@@ -123,7 +123,7 @@ fn operatingPoint(gpa: Allocator, arena: Allocator, circuit: *const Circuit, acc
         .parameters = .{ .op = &.{.{}} },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = (plan.Overrides{ .linear = linear }).onAll(pool.workerCount()),
+        .overrides = .{ .linear = linear },
     });
     try testing.expectEqual(@as(?run.Refusal, null), report.refusals[0]);
     try testing.expectEqual(linear orelse .sparse_lu, report.plans[0].?.what.linear);

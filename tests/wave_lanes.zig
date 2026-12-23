@@ -39,7 +39,7 @@ fn solved(gpa: Allocator, arena: Allocator, circuit: *const Circuit, points: []c
         .parameters = .{ .op = points },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = (plan.Overrides{ .initialiser = .wave_order, .lane_width = width }).onAll(pool.workerCount()),
+        .overrides = .{ .initialiser = .wave_order, .lane_width = width },
     });
 }
 

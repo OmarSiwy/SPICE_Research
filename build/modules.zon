@@ -174,8 +174,6 @@
         .{ .path = "wave_order.zig" },
         // A window of time steps: one lane against the loop, workers, each step certified, what it refuses.
         .{ .path = "window.zig" },
-        // The workers a transient tries for each region: whatever is chosen, one worker's bytes.
-        .{ .path = "tried_workers.zig" },
         // Replay on a budget: a kept linear model read at another point, the loop with it, what is refused.
         .{ .path = "replay.zig" },
         .{ .path = "shared_factor.zig" },

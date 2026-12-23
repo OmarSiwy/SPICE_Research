@@ -43,7 +43,7 @@ fn solve(arena: Allocator, circuit: *const Circuit, queries: []const core.Query,
         .parameters = parameters,
         .machine = &machine,
         .contract = contract,
-        .overrides = pins.onAll(pool.workerCount()),
+        .overrides = pins,
     });
 }
 

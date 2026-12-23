@@ -46,7 +46,7 @@ fn session(arena: Allocator, circuit: *const Circuit, asked: tran.Params, pins: 
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = &.{asked} },
         .machine = &machine,
-        .overrides = pins.onAll(pool.workerCount()),
+        .overrides = pins,
     });
 }
 

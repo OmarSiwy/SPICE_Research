@@ -53,7 +53,7 @@ fn runSteady(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const
         .parameters = .{ .op = &.{.{}}, .pss = rows },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = (plan.Overrides{ .steady = steady }).onAll(pool.workerCount()),
+        .overrides = .{ .steady = steady },
     });
 }
 
@@ -68,7 +68,7 @@ fn runSession(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *cons
         .parameters = parameters,
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = (plan.Overrides{ .steady = steady }).onAll(pool.workerCount()),
+        .overrides = .{ .steady = steady },
     });
 }
 
@@ -157,7 +157,6 @@ test "shooting's orbit is the long transient's settled period, their distance fa
             .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = @as(f64, @floatFromInt(periods)) * period, .print_step = period / @as(f64, @floatFromInt(steps)), .grid = .fixed }} },
             .accuracy = tight,
             .machine = &machine,
-            .overrides = (plan.Overrides{}).onAll(pool.workerCount()),
         });
         const settled = marched.results[0];
         try testing.expectEqual(periods * steps + 1, settled.npoints);

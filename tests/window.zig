@@ -92,7 +92,7 @@ fn pinned(gpa: Allocator, arena: Allocator, circuit: *const Circuit, params: tra
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
         .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
         .machine = &machine,
-        .overrides = pins.onAll(pool.workerCount()),
+        .overrides = pins,
     });
     const where = report.plans[0].?.where;
     try testing.expectEqual(pins.window.?, where.window);
@@ -381,7 +381,7 @@ test "a row that asks for ngspice's point is refused a pinned window by name, an
             .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
             .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
             .machine = &machine,
-            .overrides = case.pins.onAll(pool.workerCount()),
+            .overrides = case.pins,
         });
         try testing.expectEqualDeep(case.refusal, report.refusals[0]);
         try testing.expectEqual(case.published, report.published[0]);

@@ -17,17 +17,14 @@ const sched = @import("sched");
 const run = @import("run");
 const bottleneck = @import("bottleneck");
 
-/// One run of `Case` on every worker of `pool` that its machine's file allows a
-/// pin of: the report and the counts of every region,
+/// One run of `Case` on `pool`: the report and the counts of every region,
 /// summed over queries and workers here, without the runner's code.
 pub fn runCase(comptime Case: type, gpa: Allocator, pool: *exec.Pool) !struct { counts: bottleneck.Counts, statuses: []sched.Status, iterations: []u16, arena: std.heap.ArenaAllocator } {
     var circuit = try Case.build(gpa, Case.size);
     defer circuit.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     errdefer arena.deinit();
-    var session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
-    const cores = if (bottleneck.machine.host.cores) |known| known.value else pool.workerCount();
-    session.overrides = session.overrides.onAll(@min(pool.workerCount(), cores));
+    const session = try bottleneck.session(Case, arena.allocator(), &circuit, &bottleneck.machine);
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), bottleneck.ledgerRows(session));
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, pool, &ledger, session);

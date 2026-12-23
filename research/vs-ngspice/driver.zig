@@ -159,14 +159,6 @@ fn writeAnswers(
     const steps = report.steps[0];
     try writer.print("\nsteps accepted {d} rejected {d} iterations {d} factors {d} rounds {d} moves {d}\n", .{ steps.accepted, steps.rejected, steps.iterations, steps.factors, steps.rounds, steps.moves });
     // What the solves of a member that iterates did.
-    const tried = report.workers[0];
-    if (tried.trials != 0) {
-        try writer.print("workers_tried trials={d} step={d} mixture={s}", .{ tried.trials, tried.step, if (tried.mixture_kept) |kept| if (kept) "kept" else "dropped" else "none" });
-        for (std.enums.values(exec.trial.Region), tried.alone, tried.team, tried.chosen) |region, alone, team, chosen| {
-            try writer.print(" {s}={d:.0}/{d:.0}/{s}", .{ @tagName(region), alone, team, if (chosen) "all" else "one" });
-        }
-        try writer.writeByte('\n');
-    }
     if (report.krylov[0].solves != 0) {
         try writer.print("krylov", .{});
         inline for (comptime std.meta.fieldNames(@TypeOf(report.krylov[0]))) |field| try writer.print(" {s}={d}", .{ field, @field(report.krylov[0], field) });

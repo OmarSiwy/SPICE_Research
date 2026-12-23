@@ -42,7 +42,7 @@ fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const C
         .parameters = .{ .op = points },
         .machine = &machine,
         .contract = contract,
-        .overrides = overrides.onAll(pool.workerCount()),
+        .overrides = overrides,
     });
 }
 

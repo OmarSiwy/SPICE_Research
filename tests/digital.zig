@@ -106,7 +106,7 @@ fn runCounter(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *cons
         .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = end, .print_step = tau / 20, .step_max = tau / 20, .crossings = watched }} },
         .accuracy = accuracy,
         .machine = &machine,
-        .overrides = overrides.onAll(pool.workerCount()),
+        .overrides = overrides,
     });
 }
 

@@ -20,7 +20,6 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const exec = @import("exec");
 const solver = @import("solver");
 const conform = @import("conform.zig");
 
@@ -95,6 +94,7 @@ pub const Waveform = struct {
         const entries = values.len / lane_count;
         try waveform.points.ensureUnusedCapacity(gpa, entries + 1);
         waveform.points.appendAssumeCapacity(time);
+        if (lane_count == 1) return waveform.points.appendSliceAssumeCapacity(values);
         for (0..entries) |index| waveform.points.appendAssumeCapacity(values[core.lanes.laneIndex(index, lane, lane_count)]);
     }
 };
@@ -151,9 +151,6 @@ pub const Outcome = struct {
     /// each of its rows), for an analysis that factors with the member the
     /// plan names; zero where N2 did not run.
     krylov: []Krylov = &.{},
-    /// How many workers each region of row `r`'s lane batch was given after a
-    /// trial, for an analysis that tries them (`exec.trial`); zero trials elsewhere.
-    workers: []exec.trial.Record = &.{},
 };
 
 /// What N2's solves of one lane batch did: Krylov steps, solves, direct fallbacks, multiply-adds.

@@ -48,7 +48,7 @@ fn session(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const C
         },
         .accuracy = .{},
         .machine = &machine,
-        .overrides = overrides.onAll(pool.workerCount()),
+        .overrides = overrides,
     });
 }
 

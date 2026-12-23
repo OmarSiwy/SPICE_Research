@@ -6,10 +6,6 @@
 #   runner.sh fastest [fastest.py's arguments]
 #        ngspice with OpenMP too, and both with -O3 -march=native where builds= names them. A runner is a shared machine
 #        of unknown load: its times are indicative, and only side by side
-#   runner.sh workers [workers.py's arguments]
-#        one worker, two, and the run's own trial of them, on two real cores
-#   runner.sh instructions <commit> [name=value ...] <case>...
-#        the instructions of one worker's run, the tree of <commit> (40 digits) against this one
 #   runner.sh tenth [part=10] <layout>...
 #        the accuracy of a layout in use over the first tenth of its run
 set -euo pipefail
@@ -17,9 +13,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 oracle=/home/claude/work/r4/oracle
 
-# driver <tree> <prefix> [build options]: the release driver of a tree.
+# driver <tree> <prefix>: the release driver of a tree.
 driver() {
-  (cd "$1" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$2" "${@:3}") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  (cd "$1" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 }
 
 # ngspice <folder> <configure flags> <compiler flags>: 45.2 with the flags of setup.sh but for these. Empty compiler flags
@@ -63,20 +59,9 @@ fastest)
   done
   python3 -I "$here/fastest.py" run logs=logs/fastest "$@"
   python3 -I "$here/fastest.py" table logs=logs/fastest ;;
-instructions)
-  commit=$1; shift
-  sudo apt-get update -q > /dev/null; sudo apt-get install -y -q valgrind > /dev/null
-  git -C "$root" cat-file -e "$commit" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$commit"
-  mkdir /tmp/before; git -C "$root" archive "$commit" | tar -x -C /tmp/before
-  # valgrind knows no AVX-512, and one target makes the counts the same on every runner.
-  driver /tmp/before /tmp/before/made -Dcpu=x86_64_v3; driver "$root" /tmp/after -Dcpu=x86_64_v3
-  python3 -I "$here/instructions.py" /tmp/before/made/bin/vs-driver /tmp/after/bin/vs-driver "$@" ;;
-workers)
-  driver "$root" "$here/zig-out/release"; layouts "$@"
-  python3 -I "$here/workers.py" "$@" ;;
 tenth)
   driver "$root" "$here/zig-out/release"
   layouts "$@"
   python3 -I "$here/tenth.py" "$@" ;;
-*) sed -n '2,16p' "$0"; exit 2 ;;
+*) sed -n '2,12p' "$0"; exit 2 ;;
 esac

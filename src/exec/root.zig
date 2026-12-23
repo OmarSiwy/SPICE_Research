@@ -7,7 +7,7 @@
 //! sections 2 and 6.1.
 //!
 //! Contents:
-//! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm), `trial` (who chooses a region's workers)
+//! - namespaces: `device` (the GPU vocabulary), `math` (device-safe libm)
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
@@ -24,8 +24,6 @@ pub const device = @import("device.zig");
 /// Transcendental functions that give the same bits on the CPU at every
 /// lane width, on a GPU and at comptime. Each takes a scalar or a vector.
 pub const math = @import("gompute").math;
-/// How many workers a region of a repeated step wakes, tried in the run.
-pub const trial = @import("trial.zig");
 
 pub const Backend = backend.Backend;
 pub const Error = backend.Error;
@@ -59,6 +57,5 @@ test {
     _ = backend;
     _ = pool;
     _ = flag;
-    _ = trial;
     _ = run;
 }
