@@ -94,7 +94,7 @@ pub const Topology = struct {
 
     /// The parts of the topology that borrow its own fields, built once it
     /// has its place and `held` is settled: nested dissection's symbolic step, where a
-    /// held factor put it off and does not make it idle (DECISIONS ST9); the schedules of a pinned rounding-class solve form,
+    /// held factor put it off and does not make it idle (DECISIONS HF10); the schedules of a pinned rounding-class solve form,
     /// and, where the session pins N2 or its contract allows N2's class and a supply
     /// mesh could make it pay (`admission.tearingMayPay`), its tearing (the
     /// supply meshes of at least `plan.mesh_block_unknowns_min` unknowns,

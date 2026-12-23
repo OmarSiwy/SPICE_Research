@@ -1,0 +1,193 @@
+# Point 4, first valid run: main 2db1854a (main-probe), this branch at ccd03e34 (setup-probe)
+logic_10k: symbolic, the same bytes
+  main-probe      1 worker(s)   70.18 ms (least 69.00)
+  main-probe      2 worker(s)   70.10 ms (least 69.20); one over it 0.996
+  main-probe      4 worker(s)   72.81 ms (least 68.95); one over it 0.995
+  setup-probe     1 worker(s)   29.67 ms (least 29.03); main-probe over it 2.352
+  setup-probe     2 worker(s)   22.59 ms (least 20.05); one over it 1.293; main-probe over it 3.408
+  setup-probe     4 worker(s)   22.81 ms (least 20.15); one over it 1.280; main-probe over it 3.391
+digital_pll: symbolic, the same bytes
+  main-probe      1 worker(s)   43.30 ms (least 43.15)
+  main-probe      2 worker(s)   44.85 ms (least 43.00); one over it 0.968
+  main-probe      4 worker(s)   48.11 ms (least 43.54); one over it 0.900
+  setup-probe     1 worker(s)   20.98 ms (least 20.81); main-probe over it 2.072
+  setup-probe     2 worker(s)   16.52 ms (least 13.46); one over it 1.287; main-probe over it 3.075
+  setup-probe     4 worker(s)   16.22 ms (least 13.94); one over it 1.299; main-probe over it 2.997
+ALONE on 0-3 (others: 19% of a core)
+
+# The same with setup2 = rows dealt first, byte flags, branchless minimum degree
+# try 1: spice-env python3 research/setup/cores.py /home/claude/work/bin/main-probe/bin/vs-driver /home/claude/work/bin/setup-probe/bin/vs-driver /home/claude/work/bin/setup2-probe/bin/vs-driver logic
+logic_10k: symbolic, the same bytes
+  main-probe      1 worker(s)   72.57 ms (least 67.47)
+  main-probe      2 worker(s)   72.69 ms (least 71.58); one over it 0.995
+  main-probe      4 worker(s)   72.72 ms (least 71.18); one over it 0.995
+  setup-probe     1 worker(s)   30.78 ms (least 29.31); main-probe over it 2.363
+  setup-probe     2 worker(s)   20.85 ms (least 20.59); one over it 1.474; main-probe over it 3.501
+  setup-probe     4 worker(s)   20.62 ms (least 20.29); one over it 1.494; main-probe over it 3.544
+  setup2-probe    1 worker(s)   29.11 ms (least 28.67); main-probe over it 2.463
+  setup2-probe    2 worker(s)   18.59 ms (least 18.29); one over it 1.564; main-probe over it 3.886
+  setup2-probe    4 worker(s)   18.36 ms (least 17.91); one over it 1.586; main-probe over it 3.978
+digital_pll: symbolic, the same bytes
+  main-probe      1 worker(s)   45.19 ms (least 44.81)
+  main-probe      2 worker(s)   45.32 ms (least 44.80); one over it 0.998
+  main-probe      4 worker(s)   45.58 ms (least 45.21); one over it 0.992
+  setup-probe     1 worker(s)   21.94 ms (least 21.79); main-probe over it 2.067
+  setup-probe     2 worker(s)   14.12 ms (least 13.93); one over it 1.554; main-probe over it 3.218
+  setup-probe     4 worker(s)   14.38 ms (least 14.21); one over it 1.523; main-probe over it 3.173
+  setup2-probe    1 worker(s)   19.87 ms (least 19.51); main-probe over it 2.276
+  setup2-probe    2 worker(s)   12.07 ms (least 11.96); one over it 1.639; main-probe over it 3.764
+  setup2-probe    4 worker(s)   12.24 ms (least 12.09); one over it 1.620; main-probe over it 3.715
+ALONE on 0-3 (others: 19% of a core)
+# try 1: spice-env python3 research/setup/cores.py /home/claude/work/bin/main-probe/bin/vs-driver /home/claude/work/bin/setup-probe/bin/vs-driver /home/claude/work/bin/setup2-probe/bin/vs-driver carav
+caravel_clocking: symbolic, the same bytes
+  main-probe      1 worker(s)   56.45 ms (least 55.59)
+  main-probe      2 worker(s)   56.86 ms (least 55.51); one over it 0.993
+  main-probe      4 worker(s)   57.23 ms (least 55.93); one over it 0.994
+  setup-probe     1 worker(s)   49.95 ms (least 49.39); main-probe over it 1.131
+  setup-probe     2 worker(s)   41.80 ms (least 40.57); one over it 1.217; main-probe over it 1.377
+  setup-probe     4 worker(s)   41.34 ms (least 40.93); one over it 1.207; main-probe over it 1.376
+  setup2-probe    1 worker(s)   47.31 ms (least 47.09); main-probe over it 1.190
+  setup2-probe    2 worker(s)   39.78 ms (least 38.22); one over it 1.184; main-probe over it 1.469
+  setup2-probe    4 worker(s)   39.66 ms (least 38.43); one over it 1.190; main-probe over it 1.469
+tran_chain_10k: symbolic, the same bytes
+  main-probe      1 worker(s)   24.17 ms (least 23.64)
+  main-probe      2 worker(s)   28.16 ms (least 24.36); one over it 0.850
+  main-probe      4 worker(s)   28.46 ms (least 24.21); one over it 0.855
+  setup-probe     1 worker(s)   11.81 ms (least 11.60); main-probe over it 2.044
+  setup-probe     2 worker(s)   12.35 ms (least 11.90); one over it 0.957; main-probe over it 2.303
+  setup-probe     4 worker(s)   13.01 ms (least 12.20); one over it 0.917; main-probe over it 2.222
+  setup2-probe    1 worker(s)   11.83 ms (least 11.63); main-probe over it 2.038
+  setup2-probe    2 worker(s)   12.16 ms (least 11.73); one over it 0.972; main-probe over it 2.289
+  setup2-probe    4 worker(s)   12.95 ms (least 12.31); one over it 0.913; main-probe over it 2.199
+ALONE on 0-3 (others: 11% of a core)
+# try 1: spice-env python3 research/setup/cores.py /home/claude/work/bin/main-probe/bin/vs-driver /home/claude/work/bin/setup-probe/bin/vs-driver /home/claude/work/bin/setup2-probe/bin/vs-driver sram_
+sram_10k: symbolic, the same bytes
+  main-probe      1 worker(s)   26.52 ms (least 26.16)
+  main-probe      2 worker(s)   26.58 ms (least 25.98); one over it 0.992
+  main-probe      4 worker(s)   30.10 ms (least 26.00); one over it 0.879
+  setup-probe     1 worker(s)   13.48 ms (least 13.30); main-probe over it 1.947
+  setup-probe     2 worker(s)   11.35 ms (least 10.73); one over it 1.196; main-probe over it 2.323
+  setup-probe     4 worker(s)   11.85 ms (least 11.25); one over it 1.156; main-probe over it 2.571
+  setup2-probe    1 worker(s)   12.50 ms (least 12.38); main-probe over it 2.114
+  setup2-probe    2 worker(s)   10.86 ms (least 9.48); one over it 1.151; main-probe over it 2.437
+  setup2-probe    4 worker(s)   10.64 ms (least 10.04); one over it 1.198; main-probe over it 2.812
+ring_10k: symbolic, the same bytes
+  main-probe      1 worker(s)   24.67 ms (least 24.39)
+  main-probe      2 worker(s)   27.40 ms (least 24.64); one over it 0.890
+  main-probe      4 worker(s)   29.32 ms (least 24.49); one over it 0.846
+  setup-probe     1 worker(s)   12.85 ms (least 12.66); main-probe over it 1.919
+  setup-probe     2 worker(s)   13.26 ms (least 12.86); one over it 0.977; main-probe over it 2.107
+  setup-probe     4 worker(s)   13.88 ms (least 12.92); one over it 0.934; main-probe over it 2.076
+  setup2-probe    1 worker(s)   12.63 ms (least 12.52); main-probe over it 1.940
+  setup2-probe    2 worker(s)   13.01 ms (least 12.62); one over it 0.977; main-probe over it 2.171
+  setup2-probe    4 worker(s)   13.26 ms (least 12.90); one over it 0.950; main-probe over it 2.171
+ALONE on 0-3 (others: 14% of a core)
+# try 1: spice-env python3 research/setup/cores.py /home/claude/work/bin/main-probe/bin/vs-driver /home/claude/work/bin/setup-probe/bin/vs-driver /home/claude/work/bin/setup2-probe/bin/vs-driver regio
+logic_10k: factor, the same bytes
+  main-probe      1 worker(s)   36.40 ms (least 36.32)
+  main-probe      4 worker(s)   34.21 ms (least 32.43); one over it 1.104
+  setup-probe     1 worker(s)   43.71 ms (least 43.55); main-probe over it 0.833
+  setup-probe     4 worker(s)   42.61 ms (least 39.33); one over it 1.028; main-probe over it 0.820
+  setup2-probe    1 worker(s)   41.52 ms (least 41.32); main-probe over it 0.878
+  setup2-probe    4 worker(s)   38.33 ms (least 37.56); one over it 1.082; main-probe over it 0.867
+digital_pll: factor, the same bytes
+  main-probe      1 worker(s)   25.97 ms (least 25.92)
+  main-probe      4 worker(s)   18.23 ms (least 17.17); one over it 1.423
+  setup-probe     1 worker(s)   26.32 ms (least 26.17); main-probe over it 0.987
+  setup-probe     4 worker(s)   18.50 ms (least 16.75); one over it 1.433; main-probe over it 0.997
+  setup2-probe    1 worker(s)   20.90 ms (least 20.83); main-probe over it 1.245
+  setup2-probe    4 worker(s)   14.47 ms (least 14.34); one over it 1.447; main-probe over it 1.198
+ALONE on 0-3 (others: 7% of a core)
+
+# setup3: and the tree's sorts
+# try 1: spice-env python3 research/setup/cores.py /home/claude/work/bin/setup-probe/bin/vs-driver /home/claude/work/bin/setup3-probe/bin/vs-driver logic_10k digital_pll caravel_clocking
+logic_10k: symbolic, the same bytes
+  setup-probe     1 worker(s)   30.26 ms (least 29.36)
+  setup-probe     2 worker(s)   20.78 ms (least 20.11); one over it 1.465
+  setup-probe     4 worker(s)   21.04 ms (least 20.48); one over it 1.449
+  setup3-probe    1 worker(s)   29.12 ms (least 28.69); setup-probe over it 1.041
+  setup3-probe    2 worker(s)   18.52 ms (least 18.10); one over it 1.576; setup-probe over it 1.116
+  setup3-probe    4 worker(s)   18.28 ms (least 17.92); one over it 1.590; setup-probe over it 1.155
+digital_pll: symbolic, the same bytes
+  setup-probe     1 worker(s)   21.74 ms (least 21.45)
+  setup-probe     2 worker(s)   14.16 ms (least 13.84); one over it 1.546
+  setup-probe     4 worker(s)   14.30 ms (least 13.93); one over it 1.522
+  setup3-probe    1 worker(s)   19.95 ms (least 19.66); setup-probe over it 1.096
+  setup3-probe    2 worker(s)   12.01 ms (least 11.84); one over it 1.653; setup-probe over it 1.177
+  setup3-probe    4 worker(s)   12.09 ms (least 11.89); one over it 1.630; setup-probe over it 1.182
+caravel_clocking: symbolic, the same bytes
+  setup-probe     1 worker(s)   51.04 ms (least 50.29)
+  setup-probe     2 worker(s)   41.80 ms (least 41.07); one over it 1.230
+  setup-probe     4 worker(s)   42.04 ms (least 40.98); one over it 1.224
+  setup3-probe    1 worker(s)   48.75 ms (least 47.47); setup-probe over it 1.066
+  setup3-probe    2 worker(s)   38.93 ms (least 38.16); one over it 1.241; setup-probe over it 1.076
+  setup3-probe    4 worker(s)   38.80 ms (least 38.22); one over it 1.243; setup-probe over it 1.075
+ALONE on 4-7 (others: 17% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=${CPUS%-*} runs=9 repeats=2 logic_1k ring_1k tran_chain
+logic_1k               A    202.37 ms  B    200.84 ms  B/A 0.994 (0.990 to 1.018)  same bytes
+ring_1k                A     60.60 ms  B     59.65 ms  B/A 0.987 (0.968 to 0.997)  same bytes
+tran_chain_1k          A     28.18 ms  B     27.70 ms  B/A 0.986 (0.977 to 1.020)  same bytes
+sram_1k                A     60.33 ms  B     59.76 ms  B/A 0.989 (0.983 to 1.004)  same bytes
+sampler_1k             A    114.63 ms  B    114.14 ms  B/A 0.995 (0.987 to 1.003)  same bytes
+mesh_600               A    125.05 ms  B    122.04 ms  B/A 0.977 (0.968 to 0.999)  same bytes
+logic_10k              A    452.55 ms  B    413.63 ms  B/A 0.913 (0.886 to 0.935)  same bytes
+tran_chain_10k         A    251.92 ms  B    245.61 ms  B/A 0.974 (0.963 to 0.982)  same bytes
+ring_10k               A    335.70 ms  B    329.71 ms  B/A 0.982 (0.968 to 0.993)  same bytes
+sram_10k               A    588.12 ms  B    580.35 ms  B/A 0.985 (0.968 to 0.994)  same bytes
+tran_post_2k           A    208.03 ms  B    201.24 ms  B/A 0.970 (0.957 to 0.977)  same bytes
+geometric mean         B/A 0.977, 1 worker(s) on 4
+ALONE on 4-7 (others: 10% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=$CPUS workers=4 runs=9 repeats=2 logic_1k ring_1k tran_
+logic_1k               A    128.47 ms  B    126.11 ms  B/A 0.982 (0.978 to 0.991)  same bytes
+ring_1k                A     38.60 ms  B     37.71 ms  B/A 0.979 (0.970 to 1.042)  same bytes
+tran_chain_1k          A     20.81 ms  B     19.92 ms  B/A 0.958 (0.939 to 0.972)  same bytes
+sram_1k                A     35.99 ms  B     34.95 ms  B/A 0.971 (0.964 to 0.988)  same bytes
+sampler_1k             A     54.46 ms  B     53.49 ms  B/A 0.982 (0.975 to 0.992)  same bytes
+mesh_600               A     79.58 ms  B     75.87 ms  B/A 0.953 (0.943 to 0.980)  same bytes
+logic_10k              A    251.24 ms  B    211.00 ms  B/A 0.820 (0.748 to 0.852)  same bytes
+tran_chain_10k         A    141.49 ms  B    131.80 ms  B/A 0.932 (0.925 to 1.038)  same bytes
+ring_10k               A    136.20 ms  B    127.97 ms  B/A 0.940 (0.932 to 0.947)  same bytes
+sram_10k               A    316.96 ms  B    308.20 ms  B/A 0.974 (0.966 to 0.987)  same bytes
+tran_post_2k           A    155.71 ms  B    147.63 ms  B/A 0.949 (0.936 to 0.959)  same bytes
+geometric mean         B/A 0.948, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 7% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=${CPUS%-*} runs=5 repeats=1 digital_pll caravel_clockin
+digital_pll            A    704.51 ms  B    670.18 ms  B/A 0.951 (0.950 to 1.000)  same bytes
+caravel_clocking       A    678.99 ms  B    662.32 ms  B/A 0.976 (0.971 to 0.977)  same bytes
+digital_pll_use        A   3335.87 ms  B   3315.75 ms  B/A 0.992 (0.988 to 0.996)  same bytes
+caravel_clocking_use   A   4576.95 ms  B   4573.72 ms  B/A 0.997 (0.989 to 1.003)  same bytes
+geometric mean         B/A 0.979, 1 worker(s) on 0
+ALONE on 0-3 (others: 7% of a core)
+# try 1: spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=$CPUS workers=4 runs=5 repeats=1 digital_pll caravel_cl
+digital_pll            A    347.84 ms  B    308.78 ms  B/A 0.887 (0.748 to 0.894)  same bytes
+caravel_clocking       A    338.19 ms  B    315.84 ms  B/A 0.934 (0.932 to 0.942)  same bytes
+digital_pll_use        A   1480.72 ms  B   1433.56 ms  B/A 0.970 (0.964 to 0.985)  same bytes
+caravel_clocking_use   A   2017.78 ms  B   2000.58 ms  B/A 0.990 (0.987 to 0.994)  same bytes
+geometric mean         B/A 0.944, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 4% of a core)
+# try 1: spice-env bash -c f=${CPUS%-*}; python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=$f-$((f+1)) workers=2 runs=7 repeats=2 lo
+logic_10k              A    596.75 ms  B    560.30 ms  B/A 0.939 (0.924 to 0.956)  same bytes
+digital_pll            A    779.56 ms  B    745.75 ms  B/A 0.959 (0.563 to 1.034)  same bytes
+tran_chain_10k         A    254.52 ms  B    253.16 ms  B/A 0.997 (0.966 to 1.010)  same bytes
+sram_10k               A    605.04 ms  B    586.37 ms  B/A 0.969 (0.713 to 1.012)  same bytes
+geometric mean         B/A 0.966, 2 worker(s) on 4-5
+DISTURBED on 4-7 (others: 97% of a core): void
+# try 2: spice-env bash -c f=${CPUS%-*}; python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=$f-$((f+1)) workers=2 runs=7 repeats=2 lo
+logic_10k              A    300.44 ms  B    252.71 ms  B/A 0.845 (0.834 to 0.849)  same bytes
+digital_pll            A    440.34 ms  B    406.39 ms  B/A 0.923 (0.921 to 0.926)  same bytes
+tran_chain_10k         A    171.76 ms  B    168.92 ms  B/A 0.984 (0.974 to 0.986)  same bytes
+sram_10k               A    423.60 ms  B    414.71 ms  B/A 0.979 (0.958 to 0.985)  same bytes
+geometric mean         B/A 0.931, 2 worker(s) on 4-5
+ALONE on 4-7 (others: 4% of a core)
+# try 1: all spice-env bash -c python3 research/audit/ab.py /home/claude/work/bin/main/bin/vs-driver /home/claude/work/bin/setup3/bin/vs-driver cpus=0-7 workers=8 runs=7 repeats=2 logic_10k digital_pl
+logic_10k              A    275.99 ms  B    238.01 ms  B/A 0.862 (0.764 to 0.890)  same bytes
+digital_pll            A    355.03 ms  B    314.68 ms  B/A 0.894 (0.732 to 1.014)  same bytes
+tran_chain_10k         A    145.86 ms  B    137.72 ms  B/A 0.944 (0.928 to 0.964)  same bytes
+sram_10k               A    287.88 ms  B    278.97 ms  B/A 0.968 (0.942 to 1.001)  same bytes
+geometric mean         B/A 0.916, 8 worker(s) on 0-7
+logic_10k              A    306.40 ms  B    264.44 ms  B/A 0.868 (0.787 to 0.906)  same bytes
+digital_pll            A    441.42 ms  B    389.49 ms  B/A 0.883 (0.825 to 0.968)  same bytes
+tran_chain_10k         A    156.36 ms  B    153.76 ms  B/A 0.981 (0.937 to 1.021)  same bytes
+sram_10k               A    273.83 ms  B    270.75 ms  B/A 0.985 (0.976 to 1.026)  same bytes
+geometric mean         B/A 0.928, 16 worker(s) on 0-15
+ALONE on 0-15 (others: 12% of a core)
