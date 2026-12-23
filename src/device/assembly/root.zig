@@ -43,7 +43,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
-//! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64`
+//! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -277,11 +277,11 @@ pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limit
     if (std.debug.runtime_safety) assert(std.mem.eql(bool, limited, stage.moved_lanes));
 }
 
-/// The device instances that `iterations` calls of `linearize` evaluated:
-/// all of them each time, but in a batch that replays (`kept`) those its
+/// The device instances that `iterations` calls of `linearize` evaluated in
+/// lane `lane`: all of them each time, but in a batch that replays (`kept`) those its
 /// budget woke since `kept.evaluations` was last set to zero.
-pub fn evaluations(circuit: *const Circuit, kept: ?Kept, iterations: u32) u64 {
-    var count: u64 = if (kept) |replaying| replaying.evaluations else 0;
+pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64 {
+    var count: u64 = if (kept) |replaying| replaying.evaluations[lane] else 0;
     for (circuit.batches, 0..) |batch, index| {
         const replays = if (kept) |replaying| replaying.replays(index) else false;
         if (!replays) count += @as(u64, iterations) * batch.instance_count;

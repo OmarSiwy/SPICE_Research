@@ -65,7 +65,7 @@ pub const Kept = struct {
     /// Per element what it has shown of its curvature, read and written only
     /// with its evaluation.
     shown: []Shown,
-    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`.
+    /// The blocks of all replaying batches, in batch order, and the elements each evaluated in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
     /// Per worker, the elements of its block to evaluate, ascending, whole
@@ -76,8 +76,8 @@ pub const Kept = struct {
     scratch: []align(64) f64,
     pointers: [][*]f64,
     columns_max: usize,
-    /// Elements evaluated since the planes were made.
-    evaluations: u64 = 0,
+    /// Per lane, the elements evaluated since its number was last set to zero.
+    evaluations: []u64,
 
     /// Allocates the planes for `circuit` at `lane_count` lanes, no element
     /// evaluated yet. Caller owns them and must `deinit` them with `gpa`.
@@ -86,7 +86,6 @@ pub const Kept = struct {
         assert(worker_count >= 1);
         var kept: Kept = undefined;
         kept.rule = null;
-        kept.evaluations = 0;
         kept.first = try gpa.alloc(u32, circuit.batches.len);
         errdefer gpa.free(kept.first);
         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
@@ -110,8 +109,11 @@ pub const Kept = struct {
         errdefer gpa.free(kept.hot);
         kept.shown = try gpa.alloc(Shown, count);
         errdefer gpa.free(kept.shown);
-        kept.found = try gpa.alloc(u32, block_count);
+        kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
+        kept.evaluations = try gpa.alloc(u64, lane_count);
+        errdefer gpa.free(kept.evaluations);
+        @memset(kept.evaluations, 0);
         kept.blocks = try gpa.alloc(Block, block_count);
         errdefer gpa.free(kept.blocks);
         var next: usize = 0;
@@ -142,7 +144,7 @@ pub const Kept = struct {
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "points", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -277,7 +279,11 @@ const Pass = struct {
         const at = pass.kept.blocks[index];
         const task = pass.taskOf(at.batch);
         pass.gather(&task, at, .set);
-        pass.kept.found[index] = task.linearize(at.from, at.end, worker);
+        const count = task.linearize(at.from, at.end, worker);
+        const lanes = pass.stage.lane_count;
+        const found = pass.kept.found[index * lanes ..][0..lanes];
+        @memset(found, 0);
+        if (lanes == 1) found[0] = count else for (pass.kept.awake[block_len * worker ..][0..count]) |element| found[element % lanes] += 1;
     }
 
     fn moveCharges(pass: *const Pass, index: u32, _: u32) void {
@@ -578,8 +584,10 @@ pub fn linearize(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []co
     assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
     pool.run(@intCast(kept.blocks.len), &(Pass{ .kept = kept, .circuit = circuit, .layout = layout, .stage = stage, .plane = x, .width = width }), Pass.linearize);
     var count: u64 = 0;
-    for (kept.found) |found| count += found;
-    kept.evaluations += count;
+    for (kept.found, 0..) |found, at| {
+        kept.evaluations[at % kept.evaluations.len] += found;
+        count += found;
+    }
     return count;
 }
 

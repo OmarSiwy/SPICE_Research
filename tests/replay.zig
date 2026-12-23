@@ -93,14 +93,14 @@ test "a kept transistor's cells are its last evaluation's linear model at the it
             assembly.seedLimits(&circuit, bench.layout, each, x, &bench.pool);
             linearize(&bench, &circuit, each, x, width);
         }
-        try testing.expectEqual(2 * shape.stages, stage.kept.?.evaluations);
+        try testing.expectEqual(2 * shape.stages, stage.kept.?.evaluations[0]);
         // Under `vntol`, where every kept model serves; the references move too.
         for (step) |*by| by.* = 0.9e-6 * (random.float(f64) - 0.5);
         step[step.len - 1] = 0;
         for (x, step) |*value, by| value.* += by;
-        stage.kept.?.evaluations = 0;
+        stage.kept.?.evaluations[0] = 0;
         linearize(&bench, &circuit, &stage, x, width);
-        try testing.expectEqual(0, stage.kept.?.evaluations);
+        try testing.expectEqual(0, stage.kept.?.evaluations[0]);
         for (circuit.batches, bench.layout.offsets, bench.layout.staged) |batch, offsets, staged| {
             const count = batch.instance_count;
             const entries = bench.layout.entries[offsets.first_unknown..];
@@ -153,9 +153,9 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     };
     try testing.expect(touched > 0 and touched < 2 * shape.stages);
     x[moved] += 1;
-    stage.kept.?.evaluations = 0;
+    stage.kept.?.evaluations[0] = 0;
     for (both) |each| linearize(&bench, &circuit, each, x, .w4);
-    try testing.expectEqual(touched, stage.kept.?.evaluations);
+    try testing.expectEqual(touched, stage.kept.?.evaluations[0]);
     for (plain.limited, stage.limited) |want, got| try testing.expectEqual(want, got);
     for (bench.layout.offsets, bench.layout.staged) |offsets, staged| for (staged.outputs, 0..) |output, at| {
         // A plain stage leaves its charges at the limited point (`carryCharges`).
@@ -172,9 +172,9 @@ test "only the transistors whose terminals left the budget are evaluated, limite
     // The same iterate again and again: the limiter's points walk to it, and once all
     // transistors replay they stand at it, moved by none (the safety build's walk agrees).
     for (0..20) |_| {
-        stage.kept.?.evaluations = 0;
+        stage.kept.?.evaluations[0] = 0;
         linearize(&bench, &circuit, &stage, x, .w4);
-        if (stage.kept.?.evaluations == 0) break;
+        if (stage.kept.?.evaluations[0] == 0) break;
     } else return error.NeverSettled;
     assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
     try testing.expect(!limited[1][0]);
@@ -255,7 +255,9 @@ test "a session's rows say what replay was not judged with, and the planner then
             .contract = contract,
         });
         try testing.expectEqual(null, seen.refusal);
-        const planned = seen.rows[seen.rows.len - 1].plan;
+        const planned = for (seen.rows) |each| {
+            if (each.query.analysis == run.tagOf("tran")) break each.plan;
+        } else return error.NotPlanned;
         try testing.expectEqual(want[0], planned.what.bypass);
         try testing.expectEqual(want[1].?, planned.reasonOf(.bypass));
     }
