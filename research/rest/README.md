@@ -71,3 +71,10 @@ Tried and out again: asking for the output's memory at once. No gain; what a poi
 **What is left of a step** on `digital_pll_use`, cycles of a throwaway build before changes 3 and 4 (branch `rest-probe`, indicative), us of 179: rows' charges 41, devices' charges and rates 41,
 the bound 35, moving the kept charges 31, the limiter's points 8, the update's copy 8, the prediction 5, the rest 10. A wider vector did not help the bound (w4 against w8), which
 suggests memory and not arithmetic: that is why it was joined to the pass before it. No single waste is left to remove; the five rows are now 8 to 9% of a run.
+
+**On main with the transistors' blocks** (54118be against 650dc9c, DECISIONS GA4 on both sides; `logs/merged-54118be.txt`), alone, 7 pairs, replay on, which is the default plan from 500 transistors:
+the five rows 0.75 to 0.81 of the old on the four layout decks and 0.80 to 0.90 on nine others; whole runs 1.03, 1.02, 1.00 and 1.04x on `digital_pll`, `digital_pll_use`,
+`caravel_clocking` and `caravel_clocking_use`, 0.98 to 1.06x on the others. The line fails as before, and no case is slower than 1.03.
+
+**Bytes.** Every unknown of the whole answer, 14 cases with replay and without, on one to three workers and at widths 1 and 8: 84 runs, none differs (18f5bc9 against main 9531c65,
+`logs/bytes-18f5bc9.txt`; `tran_post_200` and `logic_1k_rc` had no deck there and were not run).
