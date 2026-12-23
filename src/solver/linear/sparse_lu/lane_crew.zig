@@ -216,9 +216,9 @@ pub fn Numeric(comptime width: comptime_int) type {
                         if (group.lanes == 1) kernel.backward(alone, group.shape, reads, stored, unknowns, own) else kernel.backward(alike, group.shape, reads, stored, unknowns, own);
                         reads += group.shape.upper * group.lanes;
                     }
-                    const position_of = laid.position_of_column.ptr;
-                    for (laid.columns[laid.column_starts[set]..laid.column_starts[set + 1]]) |column| {
-                        run.x[if (@TypeOf(places) == void) column else run.places[column]] = unknowns[position_of[column]];
+                    const first, const past = laid.column_starts[set..][0..2].*;
+                    for (laid.columns[first..past], laid.positions[first..past]) |column, position| {
+                        run.x[if (@TypeOf(places) == void) column else run.places[column]] = unknowns[position];
                     }
                 }
             };

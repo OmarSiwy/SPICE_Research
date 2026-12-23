@@ -140,15 +140,14 @@ pub fn Plan(comptime width: comptime_int) type {
         forward_tape: []const u32,
         /// Per group from the last to the first: per U entry and lane the position it reads.
         backward_tape: []const u32,
-        /// The position each column's unknown is solved at.
-        position_of_column: []const u32,
         counts: Counts,
         /// The rows in the sets that a crew shares, one for one worker, the groups lying set by set.
         shares: Shares,
         /// Where set `s` begins, and past the last one the end.
         marks: []const Mark,
-        /// The columns whose unknowns set `s` solves: `columns[column_starts[s]..column_starts[s + 1]]`, ascending.
+        /// The columns whose unknowns set `s` solves, ascending, and the position of each: `column_starts[s]..column_starts[s + 1]`.
         columns: []const u32,
+        positions: []const u32,
         column_starts: []const u32,
         /// Holds every table.
         arena: std.heap.ArenaAllocator,
@@ -230,19 +229,20 @@ pub fn Plan(comptime width: comptime_int) type {
             build.counts.levels = @intCast(order.levels.starts.len - 1);
             const backward_tape = try build.backwardTape(memory, marks);
 
-            // Each set's columns, and every column's position.
-            const position_of_column = try memory.alloc(u32, n);
+            // Each set's columns and their positions.
             const columns = try memory.alloc(u32, n);
+            const positions = try memory.alloc(u32, n);
             const column_starts = try memory.alloc(u32, marks.len);
             const filled = try arena.alloc(u32, marks.len);
             @memset(filled, 0);
             for (set_of) |set| filled[set + 1] += 1;
             for (1..filled.len) |set| filled[set] += filled[set - 1];
             @memcpy(column_starts, filled);
-            for (rows.structure.step_of_row, position_of_column, 0..) |step, *position, column| {
-                position.* = build.position_of_step[step];
-                columns[filled[set_of[step]]] = @intCast(column);
-                filled[set_of[step]] += 1;
+            for (rows.structure.step_of_row, 0..) |step, column| {
+                const at = &filled[set_of[step]];
+                columns[at.*] = @intCast(column);
+                positions[at.*] = build.position_of_step[step];
+                at.* += 1;
             }
             const groups = try memory.dupe(Group, build.groups.items);
             const factor_tape = try memory.dupe(u32, build.factor_tape.items);
@@ -255,11 +255,11 @@ pub fn Plan(comptime width: comptime_int) type {
                 .factor_tape = factor_tape,
                 .forward_tape = forward_tape,
                 .backward_tape = backward_tape,
-                .position_of_column = position_of_column,
                 .counts = build.counts,
                 .shares = shares,
                 .marks = marks,
                 .columns = columns,
+                .positions = positions,
                 .column_starts = column_starts,
                 .arena = kept,
             };

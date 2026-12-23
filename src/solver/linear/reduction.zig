@@ -337,11 +337,10 @@ const Context = struct {
             var wide: @Vector(lanes_summed, f64) = @splat(0);
             while (at + lanes_summed <= columns.len) : (at += lanes_summed) {
                 var step: [lanes_summed]f64 = undefined;
+                for (&step, columns[at..][0..lanes_summed]) |*value, column| value.* = context.load(F, context.rhs, column, first);
                 var entries: [lanes_summed]f64 = undefined;
-                for (&step, &entries, columns[at..][0..lanes_summed], from + at..) |*value, *entry, column, k| {
-                    value.* = context.load(F, context.rhs, column, first);
-                    entry.* = context.load(F, context.jacobian, k, first);
-                }
+                // A lone lane's lie side by side.
+                if (context.lanes == 1) entries = context.jacobian[from + at ..][0..lanes_summed].* else for (&entries, from + at..) |*entry, k| entry.* = context.load(F, context.jacobian, k, first);
                 wide += @as(@Vector(lanes_summed, f64), entries) * @as(@Vector(lanes_summed, f64), step);
             }
             sums = wide;
