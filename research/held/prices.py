@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The prices that choose held or exact (`src/plan/holding.zig`): what they are fitted on, the fit, and the choice each makes.
 
-    prices.py decks <folder> fit | unseen      the circuits of the fit, or those the fit never saw, as descriptions; prints their names
+    prices.py decks <folder> fit | unseen | long      the circuits of the fit, those it never saw, layouts stretched, as descriptions; prints their names
     prices.py collect <driver> <out.json> repeats=<n> decks=<folder> <case>...    pinned held and pinned exact, one worker, in turn (timed.sh)
     prices.py judge <driver> <driver before> repeats=<n> decks=<folder> <case>...    each program's own choice, one worker, back to back
     prices.py show <out.json> [<constants>]    the choice of the constants, what they price and what was measured
@@ -27,7 +27,8 @@ HF5 = {"sweep": 1.7, "matrix": 1.4, "vector": .35, "entry": 2.8, "pair": .25, "o
 VECTORS = 20        # vector entries an unknown takes part in, a direction
 
 
-LAYOUTS = {"fit": ["digital_pll", "caravel_clocking"], "unseen": ["gpio_control_block", "mgmt_protect"]}       # made by decks.py
+LAYOUTS = {"fit": ["digital_pll", "caravel_clocking"], "unseen": ["gpio_control_block", "mgmt_protect"],
+           "long": [f"{name}@{times}" for name in ("digital_pll", "caravel_clocking") for times in (10, 30)]}       # made by decks.py
 
 
 def decks(folder, which):
@@ -39,7 +40,7 @@ def decks(folder, which):
     import unseen2
     groups = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges", "big", "gain", "attack")
     seen = [case for group in groups for side in own.cases.GROUPS[group] for case in side]
-    cases = list(dict.fromkeys(seen)) if which == "fit" else [*own.UNSEEN, *unseen2.UNSEEN]
+    cases = {"fit": list(dict.fromkeys(seen)), "unseen": [*own.UNSEEN, *unseen2.UNSEEN], "long": []}[which]
     for case in cases:
         runs.write(case, folder)
     print(*cases, *LAYOUTS[which])

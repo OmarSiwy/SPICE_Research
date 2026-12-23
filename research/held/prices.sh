@@ -1,16 +1,18 @@
 #!/bin/bash
 # prices.py on one of GitHub's runners (build/remote.sh starts it from research/testbed):
-#   ../held/prices.sh collect fit | unseen repeats=<n>      what an exact and a held solver take on each circuit, into ../held/logs
-#   ../held/prices.sh judge fit | unseen repeats=<n> <the whole hash of the commit before>      the two programs' own choices
+#   ../held/prices.sh collect fit | unseen | long repeats=<n>      what an exact and a held solver take on each circuit, into ../held/logs
+#   ../held/prices.sh judge fit | unseen | long repeats=<n> <the whole hash of the commit before>      the two programs' own choices
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 mode=$1 which=$2 repeats=$3; before=${4:-}
 {
   mkdir -p /tmp/decks /tmp/before
   python3 "$here/prices.py" decks /tmp/decks "$which" | tail -1 > /tmp/names
-  for layout in digital_pll caravel_clocking gpio_control_block mgmt_protect; do
-    grep -qw $layout /tmp/names || continue
-    if bash "$root/research/campaign/iterations/layout_cases.sh" $layout; then python3 -I "$here/decks.py" /tmp/decks $layout; else sed -i "s/ $layout//" /tmp/names; echo "no $layout"; fi
+  export MATRIX_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
+  for layout in $(tr ' ' '\n' < /tmp/names | grep -E '^(digital_pll|caravel_clocking|gpio_control_block|mgmt_protect)' || true); do
+    if bash "$root/research/campaign/iterations/layout_cases.sh" "${layout%%@*}" && (cd "$root/research/campaign/matrix" && python3 -c 'import sys, long_steps; long_steps.deck(sys.argv[1])' $layout); then
+      python3 -I "$here/decks.py" /tmp/decks $layout
+    else sed -i "s/ $layout\b//" /tmp/names; echo "no $layout"; fi
   done
   trees=$root
   if [ -n "$before" ]; then
