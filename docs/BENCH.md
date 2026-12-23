@@ -2537,6 +2537,32 @@ pay; at the new prices it would run on `sram_10k` for nothing (some 15 ms). It i
 matrix's entries off the diagonal, the least seen (`sram_100`, 0.76). *Second:* `digital_pll@10`, `digital_pll@30`, `caravel_clocking@10`
 and `caravel_clocking@30` run beside the judged ones, for information: long steps, where a price decides in the run.
 
+**The judged run: the line holds.** 95817354 against the same tree with the old prices (2c183ffd), one
+worker, nine pairs, the program's own choice on both sides (`prices.py judge`; `logs/judge-*.txt`). At home, alone on the
+machine, 13 of 66 circuits move; the other 53 have the same counts and the same bits. Before over now:
+
+| Held anew | whole run, home | factor and solve, home | whole run, @@CPUS@@ |
+|---|---|---|---|
+| `mesh_100` | 1.46 | 2.11 | 1.44, 1.44 |
+| `logic_1k` | 1.03 | 1.19 | 1.03, 1.02 |
+| `logic_1k_t50` | 1.03 | 1.24 | 1.04, 1.03 |
+| *unseen:* `u_wired_mesh` | 1.89 | 3.03 | @@u_wired_mesh@@ |
+| `v_wired_mesh` | 1.70 | 2.67 | @@v_wired_mesh@@ |
+| `u_logic_2k` | 1.26 | 2.32 | @@u_logic_2k@@ |
+| `v_logic_1v2` | 1.05 | 1.30 | @@v_logic_1v2@@ |
+| `v_logic_0v8` | 1.03 | 1.30 | @@v_logic_0v8@@ |
+| `u_logic_1v0` | 1.01 | 1.10 | @@u_logic_1v0@@ |
+
+Geometric means of the whole runs: seen 1.16, unseen 1.28. No case is slower. The two unseen layouts were held before and are now, to the bit.
+*Long steps, for information:* `digital_pll@10` 1.39 and `@30` 1.30, `caravel_clocking@10` 1.71 and `@30` 1.54 (1.34 to 1.58 on two EPYC 9V74), since
+their lengths no longer turn exact; iterations 650 for 648, equal on `caravel_clocking`. `digital_pll@30` takes other
+steps, as it does for any change (below).
+*Not perfect:* in the run a third to two fifths of `logic_1k`'s solves still turn exact (494 of 1,180), and the pinned
+held factor gains 1.35 there where the choice gains 1.19. I read it so: the 7 ns an unknown hold the making of the factors,
+which a length that has its factor no longer pays.
+
+@@ACC@@
+
 **Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
 warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
 ngspice's own rms error more on `digital_pll@30` than the form without one. The core
