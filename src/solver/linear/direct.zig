@@ -24,6 +24,7 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn singular(numeric: *const Numeric) []const bool`
 //!     - `pub fn growth(numeric: *const Numeric) []const f64`
+//!     - `pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32`
 //!     - `pub fn totals(numeric: *const Numeric) system.Totals`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
@@ -35,6 +36,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const dense_lu = @import("dense_lu.zig");
+const digits = @import("digits.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const exact = @import("exact.zig");
 const held = @import("held/root.zig");
@@ -133,6 +135,19 @@ pub const Numeric = struct {
             .torn_krylov => |member| member.cell.growth,
             .held_factor => |member| member.growth,
         };
+    }
+
+    /// The last unknown whose pivot some factor of lane `lane` took under
+    /// `pivtol`, in the whole system's numbers, or null (DECISIONS K26).
+    pub fn smallPivot(numeric: *const Numeric, symbolic: Symbolic, lane: usize) ?u32 {
+        const unknown = switch (numeric.member) {
+            .sparse_lu => |*member| member.smallEver(lane),
+            .dense_lu => |*member| member.small_ever[lane],
+            .torn_krylov => |*member| member.smallEver(lane),
+            .held_factor => |*member| member.smallEver(lane),
+        };
+        if (unknown == digits.none) return null;
+        return if (symbolic.split) |split| split.unknowns[unknown] else unknown;
     }
 
     /// What the solves of a member that iterates did; zero for the others.

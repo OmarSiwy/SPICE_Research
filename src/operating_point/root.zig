@@ -39,6 +39,7 @@
 //!     - `pub fn iterate(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solve(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void`
 //!     - `pub fn solveNext(batch: *Self, gpa: Allocator, context: Context(T), next: Point, last: []const f64) Allocator.Error!void`
+//!     - `pub fn nameSmallPivots(batch: *Self, context: Context(T)) void`
 //!     - `pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph`
 //!     - `pub fn chord(batch: *Self, gpa: Allocator, context: Context(T), nominal: *const Self, chords: *newton.State) Allocator.Error!bool`
 
@@ -356,6 +357,7 @@ pub fn Batch(comptime T: type) type {
                 try batch.iterate(gpa, context);
             }
             try late.climb(T, gpa, context, batch);
+            batch.nameSmallPivots(context);
             assert(!batch.state.running());
         }
 
@@ -407,6 +409,14 @@ pub fn Batch(comptime T: type) type {
                 try batch.startWaves(gpa, context);
             }
             try late.climb(T, gpa, context, batch);
+            batch.nameSmallPivots(context);
+        }
+
+        /// Notes in every lane's record the unknown its factors took under `pivtol`, if any.
+        pub fn nameSmallPivots(batch: *Self, context: Context(T)) void {
+            for (batch.ladder.records, 0..) |*record, lane| {
+                record.small_pivot = batch.numeric.smallPivot(context.linear, lane) orelse record.small_pivot;
+            }
         }
 
         /// Iterates every lane from the converged point of the single-lane

@@ -13,6 +13,7 @@
 //!     - `pub fn init(gpa: Allocator, plan: *const Plan, lane_count: u32) Allocator.Error!Numeric`
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //!     - `pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn solvesStep(numeric: *const Numeric, plan: *const Plan) bool`
 //!     - `pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) void`
@@ -23,6 +24,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const laneIndex = core.lanes.laneIndex;
+const digits = @import("digits.zig");
 const sparse_lu = @import("sparse_lu/root.zig");
 const row_lanes = sparse_lu.row_lanes;
 
@@ -107,6 +109,12 @@ pub const Numeric = struct {
             growth[lane] = general.growth[0];
         }
         return operations;
+    }
+
+    /// The last unknown of lane `lane` that a factor took under `pivtol`, or
+    /// `digits.none`: the general factor's, which alone takes one.
+    pub fn smallEver(numeric: *const Numeric, lane: usize) u32 {
+        return if (numeric.own[lane]) |*general| general.small_ever[0] else digits.none;
     }
 
     /// Solves every lane's `A x = rhs` in place on its last factor,
