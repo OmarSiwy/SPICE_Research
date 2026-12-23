@@ -21,7 +21,7 @@ mode=$1 which=$2 repeats=$3; before=${4:-} without=${5:-without=}
     trees="$root /tmp/before"
   fi
   for tree in $trees; do
-    (cd "$tree/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$tree/.zig-cache" -j4 -Drelease -Dprobe --prefix zig-out/release-probe)
+    (cd "$tree" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dprobe --prefix research/vs-ngspice/zig-out/release-probe)
   done
 } > /tmp/prices.log 2>&1 || { tail -60 /tmp/prices.log; exit 1; }
 grep "^no " /tmp/prices.log || true

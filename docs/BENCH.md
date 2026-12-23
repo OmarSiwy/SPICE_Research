@@ -2291,7 +2291,6 @@ worker at home on `logic_10k` / `digital_pll`, by ticks (one counted run), again
 6. *Alone on one worker:* a factor of a solve's own matrix and its sweeps (long steps), the f64 second
    try, `partsOf`'s bound of 16 parts.
 
-
 *Not measured:* more than two real cores.
 
 ## 35. Replay on a budget (DECISIONS RB1 to RB4)
@@ -2561,7 +2560,19 @@ steps, as it does for any change (below).
 held factor gains 1.35 there where the choice gains 1.19. I read it so: the 7 ns an unknown hold the making of the factors,
 which a length that has its factor no longer pays.
 
-@@ACC@@
+*Point 4 holds* on all nine circuits held anew, with skipping on, the default since (Zen 2, 1f73dcb3; `logs/zen2-added-error.txt`): the exact solver's steps, rejections and
+iterations, no fallback, and at most 0.0095 of the added error allowed (`v_wired_mesh`; the logic circuits 1e-4 and less).
+
+**On a processor with 512 KB of L2 a core** (Ryzen 9 3950X, Zen 2, one worker, skipping on, fresh copies of the programs every turn; `logs/zen2-choice.txt`). The prices were
+fitted where a core has 1 to 2 MB. Both solvers pinned beside the program's choice, on the 15 decks of `research/audit/decks.py`, the other eight above and four more: the choice loses over 3%
+to a pin on **none of the 27**. The nearest are `v_logic_1v2` and `v_logic_0v8`, 0.982 and 0.983 of the time with every solve held; the lower figure of `caravel_clocking_use`, 0.980, is of the same
+bits as the choice, so 2% is what this reading resolves. Old prices' time over the new ones':
+
+| `u_wired_mesh` | `v_wired_mesh` | `mesh_100` | `u_logic_2k` | `v_logic_1v2` | `v_logic_0v8` | `logic_1k_t50` | `logic_1k` | `u_logic_1v0` |
+|---|---|---|---|---|---|---|---|---|
+| 1.87 | 1.69 | 1.45 | 1.40 | 1.09 | 1.06 | 1.04 | 1.03 | 0.995 |
+
+The other pin costs 2.1 to 5.3 times the choice on the large decks that are held (`logic_10k`, `digital_pll`, `caravel_clocking`), 1.2 to 5.6 on `tran_post_2k`, the chains and the rings, which are solved exactly.
 
 **Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
 warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
@@ -2581,9 +2592,18 @@ numbers of mine, which would have passed: held pinned, 120 runs each, -1.46% (st
 choice 0.00% (`logs/renewal-*-ae1eeb1e.jsonl`). They say nothing about error. What they count stands: the old prices solved 1,090 of
 1,156 systems exactly there and took 3.0 s, the pinned held factor 2.2 s with renewal and 4.2 without (16,231 directions a run for 37,734).
 
-**By pairs, at moved tolerances** (written before the run): every tolerance times 0.998 to 0.999 and 1.001 to 1.002, 160 of them, at each
+**By pairs, at moved tolerances** (written before any of its results was read): every tolerance times 0.998 to 0.999 and 1.001 to 1.002, 160 of them, at each
 the core's exact solver, the held factor with `renew=25` and with `renew=0`; `paired.py`, its rule: *met* where the mean difference in rms error
 is under 0.5% of ngspice's own by two standard errors. Held with renewal against exact is what the new prices change on such a deck; against
 `renew=0`, what renewal does.
 
-@@PAIRS@@
+**The reading: met** (Zen 2, 1f73dcb3, skipping on; `logs/pairs-zen2.jsonl`, 160 tolerances, `digital_pll@30`; the reference's last halving moved it by 0.53% of ngspice's
+error, at 1/128 of the longest step). Difference in rms error, in % of ngspice's own, with its standard error:
+
+| | rms | worst | the same steps in |
+|---|---|---|---|
+| held with renewal, less exact | +0.016 (0.030) | -0.130 (0.087) | 146 of 160 |
+| held with renewal, less held without | -0.069 (0.073) | -0.101 (0.078) | 133 of 160 |
+
+The program's own choice there is the held factor in all 160, to the bit. So neither the new prices nor renewal add error on long steps, and
+renewal takes 15,000 directions a run where 38,000 are needed without. (`renew=0` came from a build with the constant of `shelf.zig` changed.)

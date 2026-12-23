@@ -12,6 +12,6 @@ mkdir -p /tmp/decks
     gpio*|mgmt*|digital*|caravel*) bash "$here/../campaign/iterations/layout_cases.sh" "$case"; python3 -I "$here/decks.py" /tmp/decks "$case" ;;
     esac
   done
-  (cd "$root/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease --prefix zig-out/release)
+  (cd "$root" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix research/vs-ngspice/zig-out/release)
 } > /tmp/unseen.log 2>&1 || { tail -60 /tmp/unseen.log; exit 1; }
 python3 "$here/pairs.py" counts "$root/research/vs-ngspice/zig-out/release/bin/vs-driver" decks=/tmp/decks "$@"

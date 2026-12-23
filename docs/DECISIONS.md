@@ -4421,8 +4421,9 @@ one direction times the directions of a solve is the whole price.
 0.75 of the matrix's own entries off the diagonal, the fewest any of the 36 has, or it
 would run on `sram_10k` for nothing.
 *In the run* the same prices say when a length of step turns exact (HF5). A
-direction is cheaper there too, so long steps stay held longer, behind factors of a solve's own matrix (HF4): 120 runs each way
+direction is cheaper there too, so long steps stay held longer, behind factors of a solve's own matrix (HF4): 160 pairs
 on `digital_pll@30` show no error added by them (BENCH 38).
+*On 512 KB of L2* (Zen 2) the choice loses over 3% to a pinned solver on none of 27 circuits.
 *Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
 better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
