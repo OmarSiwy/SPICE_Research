@@ -26,7 +26,7 @@ pub const Price = struct {
     /// An entry of the held factor's sweeps, of the matrix, of a vector.
     sweep_entry: f64 = 0.45,
     matrix_entry: f64 = 0.33,
-    vector_entry: f64 = 0.35,
+    vector_entry: f64 = 0.25,
 };
 
 /// What a held factor costs, in directions, how many factors a transient
@@ -86,24 +86,24 @@ const testing = std.testing;
 
 test "a thick factor is held, a thin one made anew, by their counts" {
     // Oracle: the prices by hand. 5,000 unknowns, 28,000 entries: a direction's product
-    // and vectors take 9,240 + 35,000 ns, six of them 265,440. 24 million pairs and
+    // and vectors take 9,240 + 25,000 ns, six of them 205,440. 24 million pairs and
     // 300,000 entries cost 4,440,000 ns exactly; 40,000 entries of the held sweeps add
-    // 108,000, the 17,250 it is granted unseen 46,575. The same matrix at 1.5 million
-    // pairs and 28,000 entries costs 336,700: worth a trial, and less than the held one.
+    // 108,000, the 17,250 it is granted unseen 46,575. The same matrix at 1.25 million
+    // pairs and 28,000 entries costs 310,450: worth a trial, and less than the held one.
     var features: Features = .{ .family = .transient, .unknowns = 5_000, .devices = 10_000, .jacobian_nonzeros = 28_000, .factor_nonzeros = 300_000, .newton_iterations = 300, .factor_pairs = 24_000_000, .critical_path_depth = 300, .widest_front = 200 };
     try testing.expectApproxEqRel(@as(f64, 4_440_000), price(&features).exact, 1e-12);
-    try testing.expectApproxEqRel(@as(f64, 373_440), directionsNanoseconds(&features, 40_000), 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 313_440), directionsNanoseconds(&features, 40_000), 1e-12);
     try testing.expect(mayPay(&features));
     try testing.expect(!pays(&features));
     features.held_entries = 40_000;
     try testing.expect(pays(&features));
-    features.factor_pairs = 1_500_000;
+    features.factor_pairs = 1_250_000;
     features.factor_nonzeros = 28_000;
-    try testing.expectApproxEqRel(@as(f64, 336_700), price(&features).exact, 1e-12);
+    try testing.expectApproxEqRel(@as(f64, 310_450), price(&features).exact, 1e-12);
     try testing.expect(mayPay(&features));
     try testing.expect(!pays(&features));
-    // Under the 1,264,904 pairs that the 312,015 ns of the grant buy: not worth a trial.
-    features.factor_pairs = 1_250_000;
+    // Under the 693,476 pairs that the 252,015 ns of the grant buy: not worth a trial.
+    features.factor_pairs = 690_000;
     try testing.expect(!mayPay(&features));
     // In lanes: 0.8 ns an operation and 9 an unknown.
     features.rows_in_lanes = true;
