@@ -15,7 +15,7 @@ prepare() {
   esac
 }
 # Not `prepare || ...`: that would switch `set -e` off inside it.
-trap 'tail -60 /tmp/reads.log >&3' ERR; exec 3>&1 4>&2 > /tmp/reads.log 2>&1; prepare; exec >&3 2>&4; trap - ERR
+trap 'tail -60 /tmp/reads.log >&3' ERR; exec 3>&1 4>&2 > /tmp/reads.log 2>&1; prepare "$@"; exec >&3 2>&4; trap - ERR
 lscpu | grep -E "Model name|^CPU\(s\)|Thread|L2|L3"
 status=0
 python3 -B "$here/reads.py" "$here/zig-out/bin/partition-reads" "$decks" "$@" || status=$?
