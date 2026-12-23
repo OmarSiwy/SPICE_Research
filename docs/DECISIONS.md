@@ -2413,12 +2413,19 @@ slower than that; the same bytes in every run; three lines of code. The two layo
 **four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
 0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
 
-**KR8. The first helpers follow the caller from one last-level cache to another.** (The line, the lead's, before the code.)
+**KR8. A transient of up to 8,000 transistors keeps to one last-level cache, and its helpers follow the caller from one to another.**
 KR7's scan says that the place is worth more than the count: four workers on one L3 take 0.79 of the time of sixteen, four that the system places 0.92, KR7's eight 0.91. KR7's first form
-kept the helpers where the caller had been when the pool was made, and the caller wandered off. Here it stays free, and now and then a run looks where it is; the helpers that fit beside it on
-its L3 move themselves there at their next run. Two simulators on one L3 part when the system moves either caller, for only the helpers are held.
+kept the helpers where the caller had been when the pool was made, and the caller wandered off. Here the caller stays free. A pool, or a view of one, of no more workers than an L3 has cores looks every 64 runs where it is
+(one `getcpu`, 122 ns, so 2 ns a run); its helpers move themselves there at their next run. Two simulators on one L3 part when the system moves either caller, for only helpers are held.
 *Its line* (Ryzen 9 3950X, 16 workers allowed, no affinity set, undisturbed, against KR7): (1) at most 0.90 of the time over the 15 decks, no deck over 1.02; (2) two simulators started together, each no slower than two of today's;
 (3) on a host with one L3, and for a caller with an affinity of its own, nothing changes; (4) the same bytes; (5) about 90 lines in `src/`, and at 120 it stops. Beside it: what asking the kernel costs, and whether four or eight is then the count.
+*It holds* (0ef9e63a against f94d8910; `research/multicore/logs-zen2/follow.txt`): (1) the 15 decks 0.87, those to 2,000 transistors 0.74 to 0.88, the layouts 0.78 to 0.90, the four of 10,000 unchanged (0.99 to 1.00; a first reading had 1.00 to 1.02);
+(2) two together 0.65 to 0.74 of the time of two of today's, four together 0.49 to 0.60, `logic_10k` 0.99 to 1.01; (3) confined to processors 0 to 15, 1.00 on the mean of five; (4) the same bytes at 2, 4, 8 and 16 workers;
+(5) 100 lines, and 33 of tests. With 2, 4 and 8 allowed 0.95, 0.90 and 0.88 on five decks. Four that follow reach what `taskset` gives, within 1%.
+*Four or eight?* Four that follow to 8,000 transistors. At 10,000 four gain 7 to 11% on `logic_10k` and `tran_chain_10k` and lose 3 to 5% on `ring_10k`, and at 30,000 and more they lose 7 to 40%: there KR7's eight stay, free.
+Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
+*Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
+batch) and slower than KR7's eight at 30,000, I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
