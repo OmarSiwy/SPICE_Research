@@ -437,6 +437,7 @@ pub const Walk = struct {
             counts.widest_front = @max(counts.widest_front, front);
             if (front >= wide_front) counts.wide_pairs += pairs;
         }
+        std.debug.print("COUNTS n {d} nonzeros {d} pairs {d} depth {d} supernodes {d} widest {d}\n", .{ n, counts.nonzeros, counts.pairs, counts.depth, counts.supernodes, counts.widest_front });
 
         const lower_steps = try walk.lower_rows.toOwnedSlice(gpa);
         const upper_steps = walk.upper_steps.toOwnedSlice(gpa) catch |err| {

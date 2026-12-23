@@ -359,6 +359,7 @@ pub fn Plan(comptime width: comptime_int) type {
                 at = 0;
                 while (at < level.len) : (at = groupEnd(&shapes, level, at, counted_rows)) build.counts.operations += shapes.operationsOf(level[at]);
             }
+            std.debug.print("LANES n {d} operations {d} rows {d}\n", .{ n, build.counts.operations, build.counts.rows_in_lanes });
             return build.finish(gpa, @intCast(levels.starts.len - 1));
         }
 
