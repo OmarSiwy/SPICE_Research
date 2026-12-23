@@ -243,7 +243,7 @@ pub fn run(
             .rounds = batch.iterations[lane],
             .factors = if (context.circuit.batches.len == 0) batch.cache.refreshes[lane] else batch.iterations[lane],
             .restamps = batch.cache.restamps[lane],
-            .evaluations = assembly.evaluations(context.circuit, batch.stage.kept, batch.iterations[lane]),
+            .evaluations = assembly.evaluations(context.circuit, batch.stage.kept, lane, batch.iterations[lane]),
             .events = batch.clock.column(.events)[lane],
             .audit = batch.audit[lane],
         };
@@ -276,7 +276,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
     outcome.iterations[id] = @intCast(@min(totals.iterations, std.math.maxInt(u16)));
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, totals.iterations) };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
 
@@ -473,7 +473,7 @@ fn Batch(comptime T: type) type {
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
             self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
-            if (self.stage.kept) |*kept| kept.evaluations = 0;
+            if (self.stage.kept) |*kept| @memset(kept.evaluations, 0);
         }
 
         /// One attempt of every running lane, through the spine's stages.

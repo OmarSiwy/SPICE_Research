@@ -70,7 +70,7 @@ pub const Structure = struct {
         const words = try gpa.alloc(u32, 2 * n);
         defer gpa.free(words);
         const order = words[0..n];
-        const tree: Tree = try .cut(arena.allocator(), gpa, starts, rows, extra, parts, order);
+        const tree: Tree = try .cut(arena.allocator(), gpa, starts, rows, extra, .{ .starts = structure.row_starts, .columns = structure.columns }, parts, order);
         const unknown_of = words[n..];
         for (unknown_of, order) |*unknown, step| unknown.* = structure.unknown_of[step];
         const made = (try build(&arena, gpa, pattern, unknown_of, tree)).?;
@@ -179,5 +179,5 @@ const Pair = struct {
 const none = std.math.maxInt(u32);
 
 /// What a row costs a direction outside the sweeps, in entries of a sweep: its vectors, and an entry of its own.
-const vector_work = 6;
-const matrix_work = 0.7;
+const vector_work = 3;
+const matrix_work = 0.5;

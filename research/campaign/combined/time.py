@@ -56,14 +56,16 @@ def pin(threads):
     return ["taskset", "-c", ",".join(str(k) for k in (list(cores) + later)[:threads])]
 
 
-def ngspice(case, threads=1):
+def ngspice(case, threads=1, openmp=None):
+    """`openmp`: that build even for one thread; without it, for more than one."""
+    openmp = threads > 1 if openmp is None else openmp
     with tempfile.TemporaryDirectory() as work:
         deck = deck_of(case, os.path.join(work, "out"))
-        if threads > 1:
+        if openmp:
             deck = deck.replace(".control\n", f".control\nset num_threads={threads}\n")
         path = os.path.join(work, "x.cir")
         open(path, "w").write(deck)
-        done = subprocess.run([*pin(threads), OPENMP if threads > 1 else NGSPICE, "-b", path], capture_output=True, text=True, cwd=work, env={**os.environ, "OMP_NUM_THREADS": str(threads)})
+        done = subprocess.run([*pin(threads), OPENMP if openmp else NGSPICE, "-b", path], capture_output=True, text=True, cwd=work, env={**os.environ, "OMP_NUM_THREADS": str(threads)})
     text = done.stdout + done.stderr
     part = lambda name: float(re.search(name + r" = ([0-9.e+-]+)", text)[1])
     return part("Transient analysis time"), int(part("Transient iterations"))

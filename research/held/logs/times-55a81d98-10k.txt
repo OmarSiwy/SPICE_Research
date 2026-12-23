@@ -1,0 +1,37 @@
+load 1.28 1.50 1.77 1/206 17752
+tran_chain_10k run: old 983.48 ms (least 908.65), new 956.39 (898.95), old/new 0.992 (0.964 to 1.053), of the least 1.011
+tran_chain_10k evaluate: old 667.43 ms (least 640.03), new 666.60 (629.11), old/new 1.008 (0.972 to 1.037), of the least 1.017
+tran_chain_10k assemble: old 145.00 ms (least 136.03), new 142.85 (136.62), old/new 1.008 (0.951 to 1.062), of the least 0.996
+tran_chain_10k factor: old 21.22 ms (least 19.65), new 21.36 (20.18), old/new 0.997 (0.941 to 1.034), of the least 0.974
+tran_chain_10k solve: old 15.05 ms (least 13.93), new 15.04 (14.19), old/new 1.007 (0.917 to 1.079), of the least 0.982
+tran_chain_10k converge: old 5.47 ms (least 5.11), new 5.31 (5.05), old/new 1.002 (0.959 to 1.072), of the least 1.011
+tran_chain_10k symbolic: old 16.82 ms (least 16.29), new 16.39 (15.76), old/new 1.006 (0.993 to 1.070), of the least 1.034
+tran_chain_10k factor+solve: old 36.24 ms (least 33.95), new 36.33 (34.80), old/new 1.007 (0.933 to 1.053), of the least 0.976
+load 1.10 1.38 1.70 1/193 18732
+load 1.10 1.38 1.70 1/193 18733
+logic_10k run: old 737.55 ms (least 727.14), new 720.38 (709.73), old/new 1.020 (1.014 to 1.035), of the least 1.025
+logic_10k evaluate: old 340.84 ms (least 330.47), new 344.02 (330.34), old/new 0.997 (0.982 to 1.032), of the least 1.000
+logic_10k assemble: old 135.52 ms (least 132.82), new 134.06 (132.03), old/new 1.013 (0.991 to 1.046), of the least 1.006
+logic_10k factor: old 32.36 ms (least 31.45), new 32.24 (31.70), old/new 1.009 (0.992 to 1.013), of the least 0.992
+logic_10k solve: old 91.49 ms (least 89.24), new 72.31 (68.70), old/new 1.309 (1.267 to 1.318), of the least 1.299
+logic_10k converge: old 2.57 ms (least 2.40), new 2.87 (2.81), old/new 0.897 (0.870 to 0.900), of the least 0.852
+logic_10k symbolic: old 77.24 ms (least 75.40), new 76.76 (75.85), old/new 0.997 (0.959 to 1.013), of the least 0.994
+logic_10k factor+solve: old 123.66 ms (least 120.69), new 105.13 (100.57), old/new 1.202 (1.189 to 1.231), of the least 1.200
+digital_pll run: old 799.80 ms (least 788.67), new 769.32 (761.16), old/new 1.041 (1.010 to 1.043), of the least 1.036
+digital_pll evaluate: old 247.64 ms (least 243.24), new 248.89 (243.48), old/new 0.995 (0.979 to 1.012), of the least 0.999
+digital_pll assemble: old 214.18 ms (least 211.19), new 213.94 (210.61), old/new 1.000 (0.975 to 1.016), of the least 1.003
+digital_pll factor: old 25.05 ms (least 24.49), new 25.93 (25.19), old/new 0.985 (0.921 to 0.999), of the least 0.972
+digital_pll solve: old 221.84 ms (least 216.37), new 185.33 (182.67), old/new 1.197 (1.184 to 1.205), of the least 1.185
+digital_pll converge: old 3.70 ms (least 3.55), new 3.99 (3.83), old/new 0.900 (0.877 to 0.942), of the least 0.927
+digital_pll symbolic: old 35.64 ms (least 35.02), new 35.86 (35.17), old/new 0.993 (0.979 to 1.008), of the least 0.996
+digital_pll factor+solve: old 246.86 ms (least 240.86), new 211.19 (208.08), old/new 1.168 (1.161 to 1.179), of the least 1.158
+caravel_clocking run: old 855.32 ms (least 839.88), new 817.92 (803.84), old/new 1.042 (1.032 to 1.061), of the least 1.045
+caravel_clocking evaluate: old 248.99 ms (least 244.94), new 251.76 (246.59), old/new 0.994 (0.978 to 1.000), of the least 0.993
+caravel_clocking assemble: old 221.72 ms (least 217.24), new 221.29 (219.28), old/new 0.994 (0.978 to 1.015), of the least 0.991
+caravel_clocking factor: old 28.45 ms (least 28.05), new 33.30 (32.75), old/new 0.853 (0.832 to 0.862), of the least 0.857
+caravel_clocking solve: old 217.22 ms (least 213.49), new 182.97 (176.46), old/new 1.191 (1.167 to 1.220), of the least 1.210
+caravel_clocking converge: old 4.11 ms (least 3.95), new 4.72 (4.58), old/new 0.870 (0.840 to 0.889), of the least 0.862
+caravel_clocking symbolic: old 67.01 ms (least 66.42), new 67.96 (66.49), old/new 0.988 (0.970 to 0.990), of the least 0.999
+caravel_clocking factor+solve: old 245.36 ms (least 241.55), new 216.40 (209.43), old/new 1.139 (1.116 to 1.162), of the least 1.153
+load 1.11 1.32 1.64 1/190 19812
+ALONE: others used 9% of a core over 209 s
