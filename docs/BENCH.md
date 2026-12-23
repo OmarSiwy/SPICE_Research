@@ -2190,3 +2190,16 @@ tests and for matrices the prices misjudge, not a choice for small circuits.
 
 Raw output in `research/held/logs/`. Not measured: more than one worker (the
 sweeps run on one), another maker's processor, `mgmt_protect`.
+
+## 34. The held factor on several cores (DECISIONS HF6)
+
+**The line, written before the first line of its code.** On two real cores of a
+runner, both programs in one job, back to back: the factor and solve
+regions together at least 1.6 times faster on two workers than on one on
+`logic_10k`, `digital_pll` and `caravel_clocking`; one worker within 3% of
+section 33's program in the same two regions; the answers of one, two and more workers equal bit
+for bit; steps, iterations and added error under section 33's line. The team's
+size may move no bit, so whatever a sum is cut into is fixed by the circuit.
+What is known beforehand: the campaign's program (`ba0ac25`, one top over all parts) goes from 100.3 to
+69.1 ms on `logic_10k` in the same part of its run, 1.45 times, and 1.64
+and 1.63 on the layouts, on an EPYC 9V74. The line on `logic_10k` therefore asks for more than has been seen.
