@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """The held solve's settings inside candidate A's program, judged as the combined batch judges its rows.
 
-    python3 held_rows.py [--unseen] <combined.py's arguments>
+    python3 held_rows.py [--budget] [--unseen] <combined.py's arguments>
 
 Rows: `was` (every solve to the same share, a factor for every length), `near` (a new length leans on the nearest factor),
 `loose3`, `loose2`, `loose1` (near, and a solve that cannot be the step's last stops at 1e-3, 1e-2, 1e-1 of Newton's test).
+With --budget: `was` is the program as it stands, `whole` shares the whole diagonal of a node among its devices, `low..` reads
+a node's tolerance at so many volts at least besides (REPORT.md, "Why 733,000 evaluations").
 All with the held factor whatever the clock says, so that counts repeat. At the end: steps, rejections and iterations against `was`.
 """
 import os
@@ -18,12 +20,19 @@ import combined  # noqa: E402
 HELD = {"factor": "held", "near": 1, "loose": 0}
 combined.ROWS |= {"was": (("a-timed",), HELD), "near": (("a-timed",), {**HELD, "near": 2.1}),
                   **{f"loose{k}": (("a-timed",), {**HELD, "near": 2.1, "loose": f"1e-{k}"}) for k in (3, 2, 1)}}
+SHOWN = "was,near,loose3,loose2,loose1"
+if "--budget" in sys.argv:
+    sys.argv.remove("--budget")
+    HELD = {"factor": "held"}
+    combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0}), "whole": (("a-timed",), {**HELD, "whole": 1}),
+                      **{f"low{v}": (("a-timed",), {**HELD, "whole": 1, "low": v}) for v in ("0.01", "0.1", "1")}}
+    SHOWN = "was,whole,low0.01,low0.1,low1"
 if "--unseen" in sys.argv:
     sys.argv.remove("--unseen")
     import own
     sys.argv += ["--cases", ",".join(own.UNSEEN)]
 if "--rows" not in sys.argv:
-    sys.argv += ["--rows", "was,near,loose3,loose2,loose1"]
+    sys.argv += ["--rows", SHOWN]
 kept = {}
 one = combined.one
 
@@ -40,7 +49,7 @@ print("\nagainst `was`: worst change of steps, rejections; of iterations (%); al
 for row in dict.fromkeys(r for _, r in kept):
     if row in ("was", "ngspice"):
         continue
-    moved, off, where, sums = [], 0.0, "", [0, 0, 0, 0]
+    moved, off, where, sums = [], 0.0, "", [0] * 6
     for case in dict.fromkeys(c for c, _ in kept):
         a, b = kept[case, "was"], kept.get((case, row))
         if not a or not b:
@@ -51,5 +60,5 @@ for row in dict.fromkeys(r for _, r in kept):
         change = 100 * (b["iterations"] / a["iterations"] - 1)
         if abs(change) > abs(off):
             off, where = change, case
-        sums = [s + v for s, v in zip(sums, (a["solves"], b["solves"], a["factors"], b["factors"]))]
-    print(f"  {row:8s} steps moved: {', '.join(moved) or 'none'}; iterations {off:+.2f}% on {where or '-'}; directions {sums[0]} to {sums[1]}, factors {sums[2]} to {sums[3]}")
+        sums = [s + v for s, v in zip(sums, (a["solves"], b["solves"], a["factors"], b["factors"], a["evaluations"], b["evaluations"]))]
+    print(f"  {row:8s} steps moved: {', '.join(moved) or 'none'}; iterations {off:+.2f}% on {where or '-'}; directions {sums[0]} to {sums[1]}, factors {sums[2]} to {sums[3]}, evaluations {sums[4]} to {sums[5]}")

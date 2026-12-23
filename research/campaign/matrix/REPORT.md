@@ -243,3 +243,32 @@ The `card` batch's counts (`by=block`, stop 1e-3, no worse): 32 steps at once, 2
 
 So solving all steps at once halves the linear part here, unlike on the layouts, whose blocks hold hundreds of unknowns. The window's extra evaluations then eat what it saves: about 57 and 51 ms against 61, no more than these prices can tell apart. It would pay where evaluations in a window cost little: most of them are of devices that hardly moved, and the replay was not counted together with it.
 
+## Why 733,000 evaluations (22 Dec, 19:50; branch `wires`)
+
+`digital_pll`, 4,343 transistors, 164 steps, 485 iterations: one evaluation a transistor and step. Every waking recorded (`census=`, `wakings.py`, `logs/wakings-before.txt`). A net swings while it goes from 2 to 98% of a move of at least a tenth of the supply.
+
+| Cause | `digital_pll` | `caravel_clocking` | `logic_10k` |
+|---|---|---|---|
+| its own switching, first iteration of the step | 21% | 21% | 24% |
+| its own switching, a later iteration | 5% | 9% | 9% |
+| a later iteration, moved less than one of Newton's tests | 29% | 24% | 29% |
+| moved by coupling alone | 36% | 41% | 38% |
+| moved by the supply's ripple | 9% | 5% | 0 |
+| the step's length or order; the convergence test | 0; 0 | 0; 0 | 0; 0 |
+
+The last row is nought by construction: a device keeps its conductances and charges apart, and no test forces an evaluation. **Floor**, a transistor once a step while its own gate or drain swings: 140,370; 116,533; 83,958 (0.19, 0.20, 0.24 of today's), 14, 12 and 8 ms at 100 ns each, 35, 29 and 21 at the 250 ns our own Xeon takes. With swings counted from a twentieth or a fifth of the supply: 0.24 and 0.15 on `digital_pll`. So evaluations do not forbid 50x on one core there (65 ms): what is left for everything else is about 50 ms, and everything else takes about 300 now.
+
+**What sends them out is the budget, in places that need none.** 81% of the wakings on `digital_pll` break nothing but the replay budget, and three quarters move under 1 mV. Where it breaks (share of all wakings):
+
+| The row that broke it is at | `digital_pll` | `caravel_clocking` | `logic_10k` |
+|---|---|---|---|
+| ground, which has no equation | 0 | 0 | **43%** |
+| a supply net | 30% | 37% | 2% |
+| a signal net, mostly near 0 V | 58% | 46% | 31% |
+
+1. *Ground* cannot be off by a voltage; its budget protects nothing.
+2. *The wires.* The rule holds a node's error under 3% of ngspice's voltage tolerance by giving each device its own part of the node's diagonal. The wires' part of that diagonal was given to nobody. Shared out evenly among the devices at the node, the bound on the node stays word for word the same, and a supply mesh stops being fragile.
+3. *Nets near 0 V.* ngspice's tolerance is 1 uV + a thousandth of the voltage: 1.2 mV at the top, a few uV at the bottom. `low=` takes at least so many volts for the voltage. This loosens the bound; accuracy must decide it.
+
+**Line, before the first run:** (1) and (2) together (`whole=1`), then with `low` = 0.01, 0.1 and 1 V. A setting stands if on every seen case and the layouts steps and rejections do not move, iterations stay within 1%, and the added error stays inside its limit (the rule of all rows), and in no case over 0.2 of it (twice today's worst). The setting with the fewest evaluations that stands is taken, then run once on the twelve unseen circuits. It is worth having if the whole loop gains 1.1x on `digital_pll` or `logic_10k`, by `pairs.py`.
+

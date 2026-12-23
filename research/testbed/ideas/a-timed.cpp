@@ -12,7 +12,8 @@
 // term: time_1
 // options, to leave a part out: replay=budget (vntol: r5t-R1's rule; none: every device evaluated), publish=1, certify=1.
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
-//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
+//          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0, plain=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1; census=<file>: every waking noted; whole=0 (1: the wires' part of a node's diagonal is shared out too),
+//          low=0 (volts that the tolerance of a node is read at, at least);
 //          profile=0: 1 notes the seconds of each part
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
@@ -114,6 +115,33 @@ struct Program {
     std::atomic<int> next_chunk{0};
     double spent[8] = {};                       // test, evaluate, assemble, held, exact, publish, bound, factors
     double held_factor_s = 0;
+    // What a device may leave at a node is a part of the node's diagonal: its own, and with `whole` an even share of what the
+    // wires there add (conductance, capacitance), so that the parts of all devices add up to the whole diagonal and no more.
+    // Ground has no equation: whatever is left there moves nothing. By place and row (d g b s).
+    bool whole = false;
+    double low = 0;                             // volts that a node's tolerance is read at, at least
+    std::vector<std::array<float, 4>> wire_g, wire_c;
+    void share_wires() {
+        Vec g(N, 0), q(N, 0), met(N, 0);
+        for (const TwoTerminal& e : c.resistors) { g[e.a] += 1 / e.value; g[e.b] += 1 / e.value; }
+        for (const TwoTerminal& e : c.capacitors) { q[e.a] += e.value; q[e.b] += e.value; }
+        for (const Device& d : c.devices) for (int n : d.node) met[n]++;
+        wire_g.assign(D, {}); wire_c.assign(D, {});
+        if (whole) for (int p = 0; p < D; p++) for (int k = 0; k < 4; k++) {
+            static const int terminal[4] = {0, 1, 3, 2};
+            const int n = c.devices[device_at[p]].node[terminal[k]];
+            wire_g[p][k] = n == 0 ? 1e30f : float(g[n] / met[n]);
+            // A charge that is off by dq is a current off by a dq: the conductance bears dq = g dV / a. At a = 2 / 1 ps, a tenth of
+            // the decks' longest step.
+            wire_c[p][k] = n == 0 ? 1e30f : float((q[n] + g[n] / 2e12) / met[n]);
+        }
+    }
+    // census=<file>: every waking, one record (one thread only; campaign/matrix/wakings.py reads them).
+    struct Waking { double time; int iteration, device; float moved[3], used[3], travelled; int reason; };     // reason, bits: 1 Vds changed sign, 2 over cap, 4 curvature unknown or too old, 8 over the budget; from bit 4, three bits a direction: the worst row, charges from 4
+    FILE* census = nullptr;
+    double census_time = 0;
+    int census_iteration = 0;
+    std::vector<std::array<char, 3>> worst_row;
     int held_iterations = 0;
 
     Program(Run& r) : run(r), c(r.circuit), N(c.nodes), U(c.unknowns), D(c.devices.size()), blocks((D + W - 1) / W), rule(ReplayBudget::of(r)), profile(r.option("profile", 0)), publish(r.option("publish", 1)), certify(r.option("certify", 1)), team(r.option("threads", 1)), linear(team),
@@ -122,6 +150,7 @@ struct Program {
         wanted = text("factor", "auto"); exact_kind = text("exact", "");
         const std::string rule_ = text("replay", "budget");
         replay = rule_ == "vntol" ? 1 : rule_ == "none" ? 2 : 0;
+        if (r.options.count("census")) { census = std::fopen(r.options.at("census").c_str(), "wb"); worst_row.assign(D, {}); if (!census || team.size > 1) refuse("census: a file, and one thread"); }
         data = text("data", ".");
         rule.length = r.end;
         for (Worker& w : workers) { w.wake.resize(c.cards.size()); w.node.resize(N); }
@@ -170,6 +199,8 @@ struct Program {
         A.assign(entries + extra.size(), 0);
         own_a.assign(team.size, A); own_sum.assign(team.size, sum);
         const Point& first = run.history.front();
+        whole = r.option("whole", 0); low = r.option("low", 0);
+        share_wires();
         for (int p = 0; p < D; p++) keep(p, first.device[device_at[p]].model);
         for (Past_& q : past) {
             q.h = first.h; q.x = first.x; q.I.assign(N, 0); q.current.assign(charge.size(), 0);
@@ -261,13 +292,15 @@ struct Program {
         }
         double turn[2][4];
         for (int r = 0; r < 4; r++) {
-            const double volt = rule.theta * (rule.tolerance.rel * std::fabs(point[r == 3 ? 2 : t[r]]) + rule.tolerance.volt);
-            turn[0][r] = rule.safety / (volt * (own[0][r] + (rule.length > 0 ? own[1][r] / rule.length : 0)) + 1e-300);
-            turn[1][r] = rule.length > 0 ? rule.safety / (volt * own[1][r] + 1e-300) : 0;
+            const double volt = rule.theta * (rule.tolerance.rel * std::max(low, std::fabs(point[r == 3 ? 2 : t[r]])) + rule.tolerance.volt);
+            const double g = own[0][r] + wire_g[p][r], q = own[1][r] + wire_c[p][r];
+            turn[0][r] = rule.safety / (volt * (g + (rule.length > 0 ? q / rule.length : 0)) + 1e-300);
+            turn[1][r] = rule.length > 0 ? rule.safety / (volt * q + 1e-300) : 0;
         }
         for (int k = 0; k < 3; k++) {
             double w = 0;
             for (int r = 0; r < 4; r++) w = std::max(w, std::max(known.current[k][r] * turn[0][r], known.charge[k][r] * turn[1][r]));
+            if (census) for (int r = 0; r < 8; r++) if (w == (r < 4 ? known.current[k][r] * turn[0][r] : known.charge[k][r - 4] * turn[1][r - 4])) worst_row[p][k] = char(r);
             known.weight[k] = w;
             a.weight[k][l] = w; a.travelled[k][l] = known.travelled[k];
         }
@@ -325,6 +358,21 @@ struct Program {
             for (int l = 0; l < W; l++) if (awake[l] && b * W + l < D) {
                 const int p = b * W + l, i = device_at[p];
                 const Device& device = c.devices[i];
+                if (census) {
+                    const float moved[3] = {m0[l], m1[l], m2[l]}, widest = std::max({m0[l], m1[l], m2[l]});
+                    Waking w{census_time, census_iteration, i, {}, {}, 0, (d[0][l] >= 0) != (a.at[0][l] >= 0) ? 1 : 0};
+                    float all = 0;
+                    if (!(widest <= cap)) w.reason |= 2;
+                    for (int k = 0; k < 3; k++) {
+                        w.moved[k] = moved[k];
+                        w.used[k] = moved[k] > volt ? a.weight[k][l] * moved[k] * widest : 0;
+                        all += w.used[k];
+                        if (moved[k] > volt) { w.travelled = std::max(w.travelled, a.travelled[k][l]); if (a.travelled[k][l] + widest > cap) w.reason |= 4; }
+                        w.reason |= worst_row[p][k] << (4 + 3 * k);
+                    }
+                    if (!(all <= 1)) w.reason |= 8;
+                    std::fwrite(&w, sizeof w, 1, census);
+                }
                 std::array<double, 4> before, now, point;
                 for (int k = 0; k < 4; k++) { now[k] = x[device.node[k]]; before[k] = was_limited[p] ? limited_at[p][k] : previous[device.node[k]]; }
                 double gate = 0;
@@ -556,8 +604,10 @@ struct Program {
             for (int n = 0; n < N; n++) history[n] = q1 * one.Q[n] + i1 * one.I[n];
             int iterations = 0;
             bool good = false, solved_exactly = false;
+            census_time = time;
             if (profile) clock = seconds_now();
             while (true) {
+                census_iteration = iterations;
                 target = x;
                 for (size_t s = 0; s < c.sources.size(); s++) target[c.sources[s].node] = run.source_at(s, time);
                 // The last system, solved exactly, is this one's too when no device moves off its model: nothing is left to do.
@@ -659,6 +709,7 @@ IDEA(program, "a-timed") {
         Program program(run);
         const double begun = seconds_now();
         program.go();
+        if (program.census) std::fclose(program.census);
         auto& notes = run.count.notes;
         notes["loop_s"] = seconds_now() - begun;
         notes["setup_s"] = begun - from;
