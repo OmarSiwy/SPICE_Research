@@ -3590,16 +3590,32 @@ rows are nearer or equal. The test allows 1% for it.
 *How.* Harmonic balance adds the step it accepts, and the frequency's. A time
 step of shooting moves its point and its charges as a transient does
 (`T.moveTo`). Shooting's last step moves the start, so it moves the whole
-orbit: `Flow` keeps every step's sensitivities, `8 n^2 (steps + 1)` bytes a
-lane (0.8 GB at 1,000 unknowns and 100 steps), and nothing is evaluated.
-Alternative: one more period without sensitivities, no memory and two to three
-Newton iterations a step; the choice for large circuits, on a card too, where
-the sensitivities' solves outweigh it. Not built.
+orbit, one of two ways (`steady.shooting.Moved`), counted before anything is
+allocated. While every step's sensitivities take at most 8 MB a lane
+(`8 n (n + 1) (steps + 1)` bytes: 99 unknowns at 100 steps), `Flow` keeps
+them and nothing is evaluated. Above that one more period is run from the
+moved start without sensitivities: no memory, and two to three Newton
+iterations a step, which `n` solves a step outweigh there, on a card too. At
+1,000 unknowns the kept ones would be 0.8 GB, for a run that needed 24 MB. The
+count is a lane's, never the batch's: a lane's bits do not depend on its
+neighbours; 8 MB and not more, because a batch multiplies it. The row reports
+the way it took (`Steps.moved`), and may ask for one (`pss.Params.moved`).
 *Open: where GMRES stops.* The oscillator's balance keeps 0.58 mV because GMRES
 stops at `reltol` of the residual, which its tank answers with a large move.
 Stopped 1,000 times further it is 0.32 uV off, for 41 GMRES iterations in place
 of 30, and 1.2 to 1.7 times as many on the other four (one Newton iteration
 fewer on two). Not taken here: it is another cost and another line.
+
+**SC11. Harmonic balance solves its last Newton step further than the others.** (Line written before it was built.)
+GMRES stops at `reltol` of the residual (P4) in every iteration, and since
+SC10 the last step is published. On the oscillator that leaves 0.58 mV.
+*The line.* On every case of `tests/periodic_truth.zig`: within 1 uV of what a
+stop 1,000 times tighter in every iteration gives, and at most 1.1 times the
+present GMRES iterations (39, 27, 215, 87, 30). One case over either and this
+is not the fix.
+*What is built.* Two stops, as the held solver's `share` and `loose` (HF3): a
+loose one for a step that cannot be the last, and, when the step it gives
+passes Newton's own test, the same Krylov space carried on to the tight one.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
