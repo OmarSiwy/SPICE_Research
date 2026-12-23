@@ -2831,6 +2831,17 @@ the rest of the step is the sparse LU's symbolic (a third on the ring) and
 the contribution lists themselves. Alternative: sort each column's few
 contributions by row in place of the second counting pass, which needs a
 fallback for a supply node's column of 10,000 entries; not done.
+That build sorted every contribution twice over (by row, then by column),
+though seven of eight hit an entry another has hit and nobody reads the
+order. `core.pattern.locate` deals them to their columns once, marks which
+rows a column already holds and sorts only the new ones: the same pattern
+and the same slots in a third of the time, 1,000 to 100,000 transistors, in
+the circuit's own numbering and in a random one. The pattern was half of the
+symbolic step, which is over half of an operating point's run
+(`research/campaign/last/logs/parts.txt`). `build` stays for callers that
+want the staging order. Tried and refused: one counting pass by column and
+a small sort of each column's contributions, 0.75x, and 1.5x where 100,000
+transistors are numbered at random.
 
 ## The remaining items (plan phase 7)
 
@@ -3291,6 +3302,12 @@ diagonal entry both ways; there is none on U's entries, because a chain's
 gains multiply along it and are the circuit's own. An iteration that fails
 it takes the general factor. Alternative: subtree parallelism, which has
 nothing to run in parallel under minimum degree.
+A rail that stays in the matrix (a supply behind a resistor, or one that
+AS1 may not take out) is every stage's neighbour. Its list of neighbours is
+amended when a stage goes, never written again: written again, ordering
+100,000 transistors on one supply took 1,206 ms against 14.8 for 10,000,
+now 6.8 against 0.56, the order the same number for number (one core,
+`research/campaign/last/ordering.zig`).
 
 **SO6. The lanes are admitted by the topology, the contract and the kind of analysis.**
 At least 32 unknowns (argued, not measured), at most 8 pairs a row under

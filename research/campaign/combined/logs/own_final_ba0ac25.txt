@@ -1,0 +1,451 @@
+run own-4 for combined ba0ac25 at 02:46:59 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/build/testbed --stock
+AMD EPYC 9V74 80-Core Processor; 4 processors on 2 cores; load 1.53; factor=held
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU          10531.3 ms (10523.3 to 11003.5)  1 thread over it 0.03  ngspice over it 1.0
+  before, 1 thread       330.6 ms (326.8 to 343.9)  1 thread over it 0.82  ngspice over it 31.9
+  1 thread               271.1 ms (267.0 to 285.9)  1 thread over it 1.00  ngspice over it 38.8
+  2 threads              160.5 ms (159.7 to 164.2)  1 thread over it 1.69  ngspice over it 65.6
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               30.1        84.8        72.8        96.1        14.0         0.0        10.0        33.3       332.8
+    1 threads            12.1        98.8        36.1       101.4        14.6         0.0         5.1        17.6       272.5
+    2 threads             8.3        55.0        24.3        81.1        10.4         0.0         3.4        11.9       185.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 646: test 12.8/7.8+0.0 387  evaluate 99.7/52.3+0.0 286  assemble 36.2/18.9+0.0 286  held 81.7/43.4+19.8 5966  publish 5.1/2.6+0.0 202  bound 14.9/7.6+3.3 101  step 1.5/0.8+0.0 303 | all 275.0 -> 156.6 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      4 parts, top 694: test 14.1/4.5+0.0 387  evaluate 105.2/30.1+0.0 286  assemble 41.3/11.2+0.0 286  held 80.3/21.7+24.6 5966  publish 5.6/1.5+0.0 202  bound 14.8/3.9+3.0 101  step 1.5/0.5+0.0 303 | all 290.4 -> 101.0 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      8 parts, top 774: test 13.2/2.5+0.0 387  evaluate 104.6/16.9+0.0 286  assemble 39.0/6.2+0.0 286  held 82.6/13.8+26.0 5967  publish 5.4/0.8+0.0 202  bound 14.9/2.1+2.9 101  step 1.5/0.3+0.0 303 | all 290.2 -> 71.5 ms, 7532 meetings; 286 iterations, 1595 directions, 351979 evaluations
+     16 parts, top 822: test 13.5/1.4+0.0 387  evaluate 109.3/10.7+0.0 286  assemble 40.1/3.7+0.0 286  held 90.5/8.7+27.2 5966  publish 5.7/0.5+0.0 202  bound 15.0/1.2+3.0 101  step 1.4/0.2+0.0 303 | all 305.7 -> 56.6 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     32 parts, top 1110: test 14.2/0.8+0.0 387  evaluate 115.6/6.4+0.0 286  assemble 41.7/2.2+0.0 286  held 98.0/5.3+31.2 5966  publish 6.0/0.3+0.0 202  bound 14.9/0.7+2.8 101  step 1.3/0.1+0.0 303 | all 325.8 -> 49.8 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           6512.4 ms (5866.1 to 6615.2)  1 thread over it 0.09  ngspice over it 1.0
+  before, 1 thread       607.5 ms (602.4 to 628.4)  1 thread over it 0.93  ngspice over it 10.7
+  1 thread               566.7 ms (559.2 to 588.5)  1 thread over it 1.00  ngspice over it 11.5
+  2 threads              319.5 ms (313.3 to 321.2)  1 thread over it 1.77  ngspice over it 20.4
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               42.7       184.9        78.1       251.7        23.0         0.0         8.6        33.1       605.2
+    1 threads            13.3       213.7        49.6       260.9        21.7         0.0         7.9        19.8       567.4
+    2 threads             8.0       107.8        26.9       160.9        14.4         0.0         4.3        12.1       322.4
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 251: test 13.7/7.5+0.0 649  evaluate 215.5/112.4+0.0 485  assemble 51.0/26.8+0.0 485  held 229.4/119.4+33.2 14682  publish 8.1/4.3+0.0 328  bound 14.9/7.7+5.1 164  step 2.0/1.1+0.1 492 | all 573.0 -> 317.6 ms, 17285 meetings; 485 iterations, 4232 directions, 733303 evaluations
+      4 parts, top 555: test 15.6/4.6+0.0 649  evaluate 228.8/64.4+0.0 485  assemble 66.8/18.5+0.0 485  held 208.9/57.6+59.9 14679  publish 9.8/3.1+0.0 328  bound 15.1/4.0+5.2 164  step 2.2/0.7+0.1 492 | all 612.5 -> 218.1 ms, 17282 meetings; 485 iterations, 4231 directions, 733299 evaluations
+      8 parts, top 523: test 16.8/2.7+0.0 649  evaluate 237.5/37.3+0.0 485  assemble 70.8/13.5+0.0 485  held 228.4/45.9+58.0 14679  publish 11.2/2.4+0.0 328  bound 15.2/2.6+5.2 164  step 2.1/0.6+0.1 492 | all 645.5 -> 168.3 ms, 17282 meetings; 485 iterations, 4231 directions, 733298 evaluations
+     16 parts, top 779: test 15.0/1.5+0.0 650  evaluate 240.4/22.0+0.0 486  assemble 59.0/5.1+0.0 486  held 230.7/19.7+74.0 14692  publish 11.4/1.2+0.0 328  bound 15.6/1.4+5.2 164  step 1.9/0.3+0.1 492 | all 653.4 -> 130.6 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     32 parts, top 955: test 21.6/1.3+0.0 650  evaluate 277.5/15.0+0.0 486  assemble 95.8/6.2+0.0 486  held 279.9/20.5+84.3 14689  publish 15.6/1.3+0.1 328  bound 15.7/1.0+5.8 164  step 2.1/0.3+0.1 492 | all 798.3 -> 135.9 ms, 17295 meetings; 486 iterations, 4233 directions, 733309 evaluations
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           5261.8 ms (5106.7 to 5929.1)  1 thread over it 0.09  ngspice over it 1.0
+  before, 1 thread       562.1 ms (560.7 to 587.7)  1 thread over it 0.89  ngspice over it 9.4
+  1 thread               498.8 ms (482.7 to 583.1) SPREAD  1 thread over it 1.00  ngspice over it 10.5
+  2 threads              255.3 ms (253.2 to 268.7)  1 thread over it 1.95  ngspice over it 20.6
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               39.1       326.8        80.5        49.2         7.5         0.0        13.4        46.2       560.8
+    1 threads            11.9       352.6        35.4        52.4         6.6         0.0         6.1        23.1       482.6
+    2 threads             5.9       177.8        19.2        33.5         4.1         0.0         3.2        12.7       253.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 52: test 13.2/7.3+0.0 485  evaluate 367.1/187.9+0.0 341  assemble 39.7/22.0+0.0 341  held 48.3/26.3+7.6 5274  publish 6.3/3.4+0.0 288  bound 22.4/11.6+3.0 144  step 1.3/0.7+0.0 432 | all 509.0 -> 270.1 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      4 parts, top 52: test 12.1/3.3+0.0 485  evaluate 354.4/93.2+0.0 341  assemble 36.5/10.1+0.0 341  held 46.3/13.1+7.2 5274  publish 6.2/1.6+0.0 288  bound 20.4/5.3+2.6 144  step 1.1/0.3+0.0 432 | all 486.9 -> 136.8 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      8 parts, top 116: test 12.0/1.8+0.0 485  evaluate 353.7/49.5+0.0 341  assemble 36.1/5.4+0.0 341  held 42.2/6.9+11.8 5274  publish 6.1/0.9+0.0 288  bound 20.6/2.8+2.6 144  step 1.0/0.2+0.0 432 | all 486.2 -> 81.8 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 116: test 12.6/1.1+0.0 485  evaluate 353.2/27.7+0.0 341  assemble 37.9/4.0+0.0 341  held 45.9/5.2+11.9 5274  publish 6.2/0.5+0.0 288  bound 20.5/1.5+2.6 144  step 1.1/0.1+0.0 432 | all 492.0 -> 54.7 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     32 parts, top 372: test 14.3/0.8+0.0 485  evaluate 364.0/16.9+0.0 341  assemble 45.3/4.0+0.0 341  held 51.1/4.5+13.2 5274  publish 7.0/0.4+0.0 288  bound 20.7/0.9+2.9 144  step 1.2/0.1+0.0 432 | all 519.7 -> 43.6 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4785.6 ms (4637.9 to 5266.8)  1 thread over it 0.10  ngspice over it 1.0
+  before, 1 thread       553.7 ms (552.5 to 554.6)  1 thread over it 0.89  ngspice over it 8.6
+  1 thread               494.6 ms (494.0 to 496.1)  1 thread over it 1.00  ngspice over it 9.7
+  2 threads              283.3 ms (283.2 to 284.8)  1 thread over it 1.75  ngspice over it 16.9
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               37.1       141.9        78.0       249.6        23.5         0.0         9.0        34.9       556.7
+    1 threads            11.9       165.3        47.9       240.6        21.9         0.0         6.1        19.6       493.5
+    2 threads             6.6        84.1        25.6       149.1        13.9         0.0         3.5        11.9       283.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 274: test 11.9/6.4+0.0 617  evaluate 165.5/86.7+0.0 453  assemble 47.9/24.5+0.0 453  held 205.9/106.2+34.1 11441  publish 6.2/3.2+0.0 328  bound 15.4/7.9+4.4 164  step 1.9/1.0+0.0 492 | all 493.4 -> 274.5 ms, 13948 meetings; 453 iterations, 3195 directions, 574675 evaluations
+      4 parts, top 450: test 12.3/3.5+0.0 617  evaluate 171.6/48.5+0.0 453  assemble 48.9/13.6+0.0 453  held 212.6/57.6+43.4 11433  publish 6.4/1.8+0.0 328  bound 15.6/4.1+4.3 164  step 2.0/0.6+0.0 492 | all 517.2 -> 177.5 ms, 13940 meetings; 453 iterations, 3192 directions, 574675 evaluations
+      8 parts, top 514: test 12.7/2.0+0.0 617  evaluate 177.4/28.2+0.0 453  assemble 49.6/8.4+0.0 453  held 204.4/35.9+53.2 11435  publish 6.5/1.1+0.0 328  bound 15.5/2.3+4.2 164  step 1.8/0.4+0.0 492 | all 525.4 -> 135.6 ms, 13942 meetings; 453 iterations, 3193 directions, 574675 evaluations
+     16 parts, top 578: test 13.9/1.2+0.0 617  evaluate 190.8/17.5+0.0 453  assemble 52.2/7.4+0.0 453  held 215.0/35.5+55.0 11439  publish 7.1/0.9+0.0 328  bound 15.9/1.6+4.2 164  step 1.8/0.3+0.0 492 | all 555.9 -> 123.7 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     32 parts, top 978: test 14.5/0.8+0.0 617  evaluate 212.2/11.7+0.0 453  assemble 55.9/3.5+0.0 453  held 221.0/15.9+76.7 11438  publish 8.2/0.5+0.0 328  bound 15.9/0.8+4.3 164  step 1.8/0.2+0.0 492 | all 610.7 -> 114.4 ms, 13945 meetings; 453 iterations, 3194 directions, 574675 evaluations
+=== exit 0
+--- job 3: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/build/testbed --stock
+AMD EPYC 9V74 80-Core Processor; 4 processors on 2 cores; load 1.61; factor=held
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU          10731.3 ms (10537.2 to 10839.0)  1 thread over it 0.03  ngspice over it 1.0
+  before, 1 thread       330.2 ms (329.3 to 332.5)  1 thread over it 0.82  ngspice over it 32.5
+  1 thread               270.3 ms (268.3 to 274.1)  1 thread over it 1.00  ngspice over it 39.7
+  2 threads              160.4 ms (159.6 to 162.9)  1 thread over it 1.68  ngspice over it 66.9
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               30.1        84.8        72.8        95.4        13.9         0.0        10.1        33.4       332.4
+    1 threads            12.0        99.8        36.7       100.9        14.3         0.0         5.1        17.8       273.7
+    2 threads             7.3        50.6        20.8        69.0         9.9         0.0         2.7        10.1       162.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 646: test 11.4/7.0+0.0 387  evaluate 97.5/51.2+0.0 286  assemble 36.7/19.1+0.0 286  held 81.1/43.0+19.8 5966  publish 4.7/2.4+0.0 202  bound 14.9/7.6+2.6 101  step 1.2/0.6+0.0 303 | all 270.0 -> 153.3 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      4 parts, top 694: test 11.7/3.9+0.0 387  evaluate 99.2/28.4+0.0 286  assemble 36.4/9.8+0.0 286  held 79.0/21.2+24.6 5966  publish 4.8/1.3+0.0 202  bound 15.0/4.0+2.7 101  step 1.1/0.3+0.0 303 | all 274.7 -> 96.3 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      8 parts, top 774: test 11.8/2.3+0.0 387  evaluate 100.0/16.3+0.0 286  assemble 36.4/5.6+0.0 286  held 81.0/13.4+25.7 5967  publish 4.8/0.7+0.0 202  bound 14.7/1.9+2.6 101  step 1.1/0.2+0.0 303 | all 278.1 -> 68.9 ms, 7532 meetings; 286 iterations, 1595 directions, 351979 evaluations
+     16 parts, top 822: test 12.2/1.3+0.0 387  evaluate 104.9/10.3+0.0 286  assemble 37.3/3.2+0.0 286  held 88.2/8.5+27.0 5966  publish 5.0/0.5+0.0 202  bound 14.8/1.1+2.6 101  step 1.1/0.1+0.0 303 | all 293.3 -> 54.7 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     32 parts, top 1110: test 13.1/0.8+0.0 387  evaluate 111.2/6.2+0.0 286  assemble 39.1/2.0+0.0 286  held 96.6/4.9+31.3 5966  publish 5.5/0.3+0.0 202  bound 14.8/0.6+2.6 101  step 1.1/0.1+0.0 303 | all 315.4 -> 48.9 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4997.2 ms (4847.9 to 5121.8)  1 thread over it 0.11  ngspice over it 1.0
+  before, 1 thread       592.4 ms (591.4 to 592.7)  1 thread over it 0.93  ngspice over it 8.4
+  1 thread               550.6 ms (548.9 to 553.7)  1 thread over it 1.00  ngspice over it 9.1
+  2 threads              310.6 ms (309.9 to 312.1)  1 thread over it 1.77  ngspice over it 16.1
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               41.0       178.4        76.2       249.7        22.3         0.0         8.2        33.1       591.1
+    1 threads            12.2       206.9        47.1       258.4        21.4         0.0         5.9        18.0       550.0
+    2 threads             6.6       104.6        24.8       159.6        14.1         0.0         3.5        11.0       312.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 251: test 12.0/6.4+0.0 649  evaluate 207.1/107.9+0.0 485  assemble 46.8/24.3+0.0 485  held 225.0/117.4+32.6 14682  publish 5.9/3.0+0.0 328  bound 14.5/7.5+3.5 164  step 1.4/0.7+0.1 492 | all 548.8 -> 303.4 ms, 17285 meetings; 485 iterations, 4232 directions, 733303 evaluations
+      4 parts, top 555: test 12.2/3.5+0.0 649  evaluate 211.6/59.2+0.0 485  assemble 47.7/12.8+0.0 485  held 199.1/53.8+58.6 14679  publish 5.9/1.7+0.0 328  bound 14.8/3.9+3.5 164  step 1.5/0.4+0.1 492 | all 555.0 -> 197.5 ms, 17282 meetings; 485 iterations, 4231 directions, 733299 evaluations
+      8 parts, top 523: test 12.9/2.1+0.0 649  evaluate 219.6/34.3+0.0 485  assemble 49.2/9.1+0.0 485  held 218.0/43.8+57.1 14679  publish 6.4/1.2+0.0 328  bound 14.6/2.3+3.6 164  step 1.5/0.4+0.1 492 | all 583.0 -> 154.0 ms, 17282 meetings; 485 iterations, 4231 directions, 733298 evaluations
+     16 parts, top 779: test 12.9/1.2+0.0 650  evaluate 230.3/21.0+0.0 486  assemble 50.9/4.2+0.0 486  held 226.6/19.1+73.1 14692  publish 7.0/0.7+0.0 328  bound 14.9/1.2+3.6 164  step 1.5/0.2+0.1 492 | all 620.9 -> 124.4 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     32 parts, top 955: test 14.2/0.8+0.0 650  evaluate 248.2/13.4+0.0 486  assemble 56.5/3.7+0.0 486  held 255.2/17.9+82.2 14689  publish 8.2/0.6+0.1 328  bound 15.0/0.8+3.7 164  step 1.5/0.2+0.1 492 | all 684.9 -> 123.3 ms, 17295 meetings; 486 iterations, 4233 directions, 733309 evaluations
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4433.6 ms (4423.1 to 4443.5)  1 thread over it 0.11  ngspice over it 1.0
+  before, 1 thread       564.7 ms (558.9 to 572.8)  1 thread over it 0.86  ngspice over it 7.9
+  1 thread               483.6 ms (482.7 to 486.4)  1 thread over it 1.00  ngspice over it 9.2
+  2 threads              253.2 ms (252.6 to 253.7)  1 thread over it 1.91  ngspice over it 17.5
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               38.9       326.1        80.4        49.0         7.5         0.0        13.5        46.3       559.6
+    1 threads            11.9       353.7        36.2        52.2         6.6         0.0         6.1        23.2       484.4
+    2 threads             5.7       177.3        19.3        33.4         4.2         0.0         3.2        12.7       253.1
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 52: test 11.8/6.2+0.0 485  evaluate 356.6/181.5+0.0 341  assemble 36.1/19.0+0.0 341  held 45.5/24.1+7.1 5274  publish 5.9/3.0+0.0 288  bound 20.7/10.5+2.6 144  step 1.0/0.5+0.0 432 | all 487.4 -> 254.6 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      4 parts, top 52: test 12.1/3.4+0.0 485  evaluate 354.5/93.2+0.0 341  assemble 36.3/9.9+0.0 341  held 45.7/12.9+7.2 5274  publish 5.9/1.6+0.0 288  bound 20.5/5.3+2.6 144  step 1.1/0.3+0.0 432 | all 485.9 -> 136.5 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      8 parts, top 116: test 12.3/1.9+0.0 485  evaluate 354.3/49.5+0.0 341  assemble 36.6/5.6+0.0 341  held 42.5/7.0+11.8 5274  publish 5.9/0.9+0.0 288  bound 20.5/2.8+2.6 144  step 1.1/0.2+0.0 432 | all 487.6 -> 82.3 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 116: test 12.6/1.1+0.0 485  evaluate 355.0/27.8+0.0 341  assemble 37.6/3.9+0.0 341  held 45.8/5.4+12.0 5274  publish 6.1/0.5+0.0 288  bound 20.4/1.4+2.6 144  step 1.0/0.1+0.0 432 | all 493.2 -> 54.9 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     32 parts, top 372: test 13.1/0.7+0.0 485  evaluate 359.7/16.7+0.0 341  assemble 40.7/3.6+0.0 341  held 48.8/4.2+13.0 5274  publish 6.3/0.3+0.0 288  bound 20.5/0.8+2.6 144  step 1.1/0.1+0.0 432 | all 505.7 -> 42.1 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4265.1 ms (4240.0 to 4287.5)  1 thread over it 0.12  ngspice over it 1.0
+  before, 1 thread       553.1 ms (551.1 to 555.1)  1 thread over it 0.89  ngspice over it 7.7
+  1 thread               493.1 ms (491.3 to 501.7)  1 thread over it 1.00  ngspice over it 8.6
+  2 threads              282.2 ms (281.5 to 282.9)  1 thread over it 1.75  ngspice over it 15.1
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               36.3       140.3        77.4       247.0        23.0         0.0         8.9        34.9       550.5
+    1 threads            12.0       165.1        47.3       240.2        21.8         0.0         6.1        19.5       492.1
+    2 threads             6.5        84.3        24.9       148.2        13.8         0.0         3.5        11.9       282.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 274: test 11.8/6.3+0.0 617  evaluate 165.2/86.6+0.0 453  assemble 47.8/24.5+0.0 453  held 205.8/106.0+34.2 11441  publish 6.2/3.2+0.0 328  bound 15.3/7.8+4.2 164  step 1.8/0.9+0.0 492 | all 492.3 -> 273.6 ms, 13948 meetings; 453 iterations, 3195 directions, 574675 evaluations
+      4 parts, top 450: test 12.3/3.5+0.0 617  evaluate 169.2/47.8+0.0 453  assemble 48.8/13.8+0.0 453  held 210.4/56.9+43.1 11433  publish 6.4/1.8+0.0 328  bound 15.4/4.0+4.2 164  step 1.8/0.5+0.0 492 | all 511.8 -> 175.7 ms, 13940 meetings; 453 iterations, 3192 directions, 574675 evaluations
+      8 parts, top 514: test 12.9/2.0+0.0 617  evaluate 178.8/28.6+0.0 453  assemble 51.0/8.6+0.0 453  held 205.6/36.6+53.0 11435  publish 7.1/1.3+0.0 328  bound 15.5/2.3+4.5 164  step 2.0/0.4+0.0 492 | all 530.6 -> 137.3 ms, 13942 meetings; 453 iterations, 3193 directions, 574675 evaluations
+     16 parts, top 578: test 14.1/1.3+0.0 617  evaluate 191.9/17.7+0.0 453  assemble 52.9/7.4+0.0 453  held 215.5/35.6+55.2 11439  publish 7.1/0.9+0.0 328  bound 15.9/1.6+4.2 164  step 1.8/0.3+0.0 492 | all 558.8 -> 124.4 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     32 parts, top 978: test 14.6/0.9+0.0 617  evaluate 211.3/11.7+0.0 453  assemble 56.4/3.4+0.0 453  held 222.0/15.8+76.5 11438  publish 8.1/0.5+0.0 328  bound 16.0/0.9+4.2 164  step 1.8/0.2+0.0 492 | all 611.1 -> 114.2 ms, 13945 meetings; 453 iterations, 3194 directions, 574675 evaluations
+=== exit 0
+--- job 6: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py ring_10k,tran_chain_10k,tran_post_2k,logic_1k --factor auto --before /tmp/before/build/testbed --parts 2,16 --stock
+AMD EPYC 7763 64-Core Processor; 4 processors on 2 cores; load 1.80; factor=auto
+ring_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3415.6 ms (3394.2 to 3479.7)  1 thread over it 0.10  ngspice over it 1.0
+  before, 1 thread       417.7 ms (417.0 to 419.4)  1 thread over it 0.85  ngspice over it 8.2
+  1 thread               355.1 ms (354.3 to 358.0)  1 thread over it 1.00  ngspice over it 9.6
+  2 threads              196.8 ms (196.4 to 210.4)  1 thread over it 1.80  ngspice over it 17.4
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               36.6       232.7        70.7         0.0         0.0        17.2        14.5        40.0       417.9
+    1 threads            13.5       251.6        37.4         0.0         0.0        23.5         5.9        19.6       352.9
+    2 threads             7.4       127.0        25.7         0.0         0.0        20.7         4.5        10.7       197.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 14: test 13.6/7.1+0.0 368  evaluate 253.9/130.5+0.0 268  assemble 37.3/19.2+0.0 255  held 6.6/3.4+17.3 765  publish 5.9/3.0+0.0 226  bound 18.2/9.2+1.5 113  step 1.3/0.7+0.0 339 | all 355.6 -> 192.0 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+     16 parts, top 94: test 14.7/1.3+0.0 368  evaluate 257.7/22.2+0.0 268  assemble 37.5/3.1+0.0 255  held 6.7/0.5+17.4 765  publish 6.2/0.6+0.0 226  bound 18.4/1.3+1.6 113  step 1.4/0.1+0.0 339 | all 361.6 -> 48.1 ms, 2334 meetings; 255 iterations, 255 directions, 799335 evaluations
+tran_chain_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           7220.8 ms (7156.1 to 7277.4)  1 thread over it 0.03  ngspice over it 1.0
+  before, 1 thread       359.4 ms (358.5 to 360.3)  1 thread over it 0.60  ngspice over it 20.1
+  1 thread               214.0 ms (212.7 to 214.8)  1 thread over it 1.00  ngspice over it 33.7
+  2 threads              139.4 ms (137.7 to 143.1)  1 thread over it 1.54  ngspice over it 51.8
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               36.5         4.7       155.2         0.0         0.0        38.3        29.5        81.5       358.1
+    1 threads            17.4         5.0        80.5         0.0         0.0        53.8        12.0        40.9       212.3
+    2 threads             9.4         3.2        46.1         0.0         0.0        46.2         8.6        22.6       137.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 4952: test 17.2/8.8+0.0 796  evaluate 5.1/3.9+0.0 589  assemble 80.4/42.0+0.0 565  held 15.0/7.7+38.9 1695  publish 12.1/6.7+0.0 462  bound 37.3/19.0+4.1 231  step 2.7/1.4+0.0 693 | all 212.8 -> 132.6 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+     16 parts, top 5000: test 18.6/1.5+0.0 796  evaluate 13.1/2.1+0.0 589  assemble 79.3/6.5+0.0 565  held 15.1/1.1+39.6 1695  publish 12.7/1.2+0.0 462  bound 38.2/2.9+4.3 231  step 2.8/0.2+0.0 693 | all 223.6 -> 59.4 ms, 5031 meetings; 565 iterations, 565 directions, 12463 evaluations
+tran_post_2k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           1480.9 ms (1473.4 to 1539.1)  1 thread over it 0.12  ngspice over it 1.0
+  before, 1 thread       232.6 ms (229.7 to 234.0)  1 thread over it 0.73  ngspice over it 6.4
+  1 thread               170.5 ms (170.3 to 171.4)  1 thread over it 1.00  ngspice over it 8.7
+  2 threads              145.6 ms (144.5 to 146.7)  1 thread over it 1.17  ngspice over it 10.2
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               14.3         2.0        63.5         0.0         0.0        70.3        17.4        43.5       232.4
+    1 threads             4.0         2.0        39.3         0.0         0.0        80.1         8.1        29.6       169.1
+    2 threads             3.0         1.7        30.1         0.0         0.0        76.5         6.4        23.0       145.6
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 5502: test 3.9/2.2+0.0 679  evaluate 2.1/1.6+0.0 476  assemble 39.7/28.1+0.0 448  held 10.8/8.1+71.1 1344  publish 8.2/5.7+0.0 462  bound 19.7/12.9+10.0 231  step 5.9/4.4+0.0 693 | all 171.5 -> 144.2 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+     16 parts, top 10318: test 4.3/0.4+0.0 679  evaluate 6.7/1.3+0.0 476  assemble 41.8/5.0+0.0 448  held 10.9/1.4+69.3 1344  publish 9.0/1.0+0.0 462  bound 20.3/2.2+10.0 231  step 5.9/0.8+0.0 693 | all 178.3 -> 91.6 ms, 4333 meetings; 448 iterations, 448 directions, 4047 evaluations
+logic_1k; parts=2; bits at 1,2 threads: 8 different answers
+  ngspice KLU           1430.3 ms (1426.9 to 1431.5)  1 thread over it 0.15  ngspice over it 1.0
+  before, 1 thread       239.6 ms (238.6 to 241.1)  1 thread over it 0.91  ngspice over it 6.0
+  1 thread               218.4 ms (217.2 to 220.5)  1 thread over it 1.00  ngspice over it 6.5
+  2 threads              142.4 ms (142.3 to 144.1)  1 thread over it 1.53  ngspice over it 10.0
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               22.9       107.9        35.9        49.4         1.5         0.0         5.3        15.9       240.1
+    1 threads             8.0       124.4        19.3        54.9         1.2         0.0         2.4         8.8       218.5
+    2 threads             5.4        68.0        14.2        46.8         1.6         0.0         1.7         5.1       142.1
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 59: test 7.8/4.5+0.0 1593  evaluate 123.9/71.7+0.0 1180  assemble 18.8/10.2+0.0 1172  held 13.2/7.2+41.2 8594  publish 2.4/1.3+0.0 842  bound 7.3/3.7+1.4 421  step 0.6/0.3+0.0 1263 | all 216.6 -> 141.5 ms, 15065 meetings; 1172 iterations, 2456 directions, 351381 evaluations
+     16 parts, top 251: test 10.0/1.1+0.0 1587  evaluate 158.5/16.4+0.0 1180  assemble 24.3/2.5+0.0 1166  held 7.6/0.8+54.2 4694  publish 3.3/0.3+0.0 842  bound 8.1/0.6+1.4 421  step 0.7/0.1+0.0 1263 | all 268.2 -> 77.7 ms, 11153 meetings; 1166 iterations, 1455 directions, 351369 evaluations
+=== exit 0
+--- job 4: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/build/testbed --stock
+Intel(R) Xeon(R) 6975P-C; 4 processors on 2 cores; load 1.29; factor=held
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           7785.2 ms (7759.5 to 8366.9)  1 thread over it 0.03  ngspice over it 1.0
+  before, 1 thread       277.1 ms (277.0 to 278.7)  1 thread over it 0.93  ngspice over it 28.1
+  1 thread               257.2 ms (256.4 to 257.6)  1 thread over it 1.00  ngspice over it 30.3
+  2 threads              165.9 ms (165.4 to 166.9)  1 thread over it 1.55  ngspice over it 46.9
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               28.4        74.5        58.8        73.7        12.6         0.0         8.0        27.6       276.6
+    1 threads            11.0        87.2        52.4        81.4        13.7         0.0         8.1        15.3       256.7
+    2 threads             7.0        46.3        31.0        66.9         9.5         0.0         4.7         8.8       165.9
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 646: test 10.9/6.3+0.0 387  evaluate 87.5/46.5+0.0 286  assemble 52.5/27.3+0.0 286  held 65.8/35.8+16.2 5966  publish 8.1/4.2+0.0 202  bound 12.5/6.4+2.3 101  step 1.2/0.6+0.0 303 | all 257.1 -> 145.9 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      4 parts, top 694: test 11.0/3.6+0.0 387  evaluate 89.0/26.6+0.0 286  assemble 51.4/15.0+0.0 286  held 62.5/17.9+19.6 5966  publish 8.1/2.2+0.0 202  bound 12.7/3.4+2.3 101  step 1.2/0.4+0.0 303 | all 257.8 -> 91.1 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      8 parts, top 774: test 11.4/2.4+0.0 387  evaluate 90.8/16.1+0.0 286  assemble 51.6/9.1+0.0 286  held 65.6/12.1+20.5 5967  publish 8.2/1.3+0.0 202  bound 12.7/1.9+2.2 101  step 1.2/0.2+0.0 303 | all 264.6 -> 66.0 ms, 7532 meetings; 286 iterations, 1595 directions, 351979 evaluations
+     16 parts, top 822: test 11.5/1.5+0.0 387  evaluate 94.1/10.7+0.0 286  assemble 52.5/5.4+0.0 286  held 72.1/8.4+21.7 5966  publish 8.5/0.8+0.0 202  bound 13.1/1.3+2.3 101  step 1.2/0.2+0.0 303 | all 277.1 -> 52.4 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     32 parts, top 1110: test 12.6/1.0+0.0 387  evaluate 100.2/6.9+0.0 286  assemble 54.5/3.5+0.0 286  held 85.0/6.3+24.5 5966  publish 9.2/0.6+0.0 202  bound 12.8/0.7+2.3 101  step 1.3/0.2+0.0 303 | all 302.6 -> 46.1 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4063.0 ms (4030.0 to 4086.0)  1 thread over it 0.12  ngspice over it 1.0
+  before, 1 thread       489.6 ms (488.2 to 491.4)  1 thread over it 0.97  ngspice over it 8.3
+  1 thread               473.7 ms (473.3 to 477.4)  1 thread over it 1.00  ngspice over it 8.6
+  2 threads              292.0 ms (291.8 to 292.5)  1 thread over it 1.62  ngspice over it 13.9
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               40.8       159.0        66.3       184.9        19.9         0.0         7.3        27.1       490.9
+    1 threads            11.8       182.5        57.1       193.6        19.9         0.0         8.6        15.7       471.0
+    2 threads             6.8        95.6        32.3       143.0        13.0         0.0         4.9         9.9       294.2
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 251: test 11.3/6.1+0.0 649  evaluate 182.9/96.4+0.0 485  assemble 56.9/29.5+0.0 485  held 165.7/87.6+26.3 14682  publish 8.5/4.5+0.0 328  bound 12.6/6.6+3.1 164  step 1.5/0.8+0.1 492 | all 468.9 -> 261.0 ms, 17285 meetings; 485 iterations, 4232 directions, 733303 evaluations
+      4 parts, top 555: test 11.6/3.5+0.0 649  evaluate 189.5/54.8+0.0 485  assemble 57.5/15.8+0.0 485  held 148.5/42.5+46.8 14679  publish 8.8/2.5+0.0 328  bound 12.8/3.5+3.1 164  step 1.5/0.4+0.1 492 | all 480.2 -> 173.1 ms, 17282 meetings; 485 iterations, 4231 directions, 733299 evaluations
+      8 parts, top 523: test 12.2/2.2+0.0 649  evaluate 196.3/32.8+0.0 485  assemble 59.0/11.7+0.0 485  held 166.7/35.3+45.4 14679  publish 9.1/1.8+0.0 328  bound 12.7/2.2+3.1 164  step 1.6/0.3+0.1 492 | all 506.1 -> 134.9 ms, 17282 meetings; 485 iterations, 4231 directions, 733298 evaluations
+     16 parts, top 779: test 12.1/1.4+0.0 650  evaluate 206.6/21.6+0.0 486  assemble 59.6/6.0+0.0 486  held 184.9/18.4+58.3 14692  publish 9.6/0.9+0.0 328  bound 12.9/1.1+3.2 164  step 1.6/0.2+0.1 492 | all 549.0 -> 111.3 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     32 parts, top 955: test 13.7/1.1+0.0 650  evaluate 224.7/15.3+0.0 486  assemble 65.6/5.2+0.0 486  held 234.3/19.7+66.1 14689  publish 10.8/0.8+0.1 328  bound 13.0/0.8+3.2 164  step 1.7/0.2+0.1 492 | all 633.3 -> 112.5 ms, 17295 meetings; 486 iterations, 4233 directions, 733309 evaluations
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           2807.4 ms (2766.7 to 2817.6)  1 thread over it 0.16  ngspice over it 1.0
+  before, 1 thread       486.4 ms (485.4 to 486.9)  1 thread over it 0.94  ngspice over it 5.8
+  1 thread               456.2 ms (454.5 to 457.8)  1 thread over it 1.00  ngspice over it 6.2
+  2 threads              240.4 ms (239.5 to 241.5)  1 thread over it 1.90  ngspice over it 11.7
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               35.9       289.5        66.2        39.2         6.6         0.0        10.8        37.7       484.8
+    1 threads            11.4       315.6        54.2        43.6         6.2         0.0        10.7        19.9       456.7
+    2 threads             6.1       161.5        24.1        31.6         3.8         0.0         5.0        11.1       240.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 52: test 11.4/6.1+0.0 485  evaluate 314.4/161.2+0.0 341  assemble 54.3/28.8+0.0 341  held 37.9/20.4+5.6 5274  publish 10.7/5.5+0.0 288  bound 17.4/9.0+2.1 144  step 1.2/0.6+0.0 432 | all 454.9 -> 239.3 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      4 parts, top 52: test 11.6/3.4+0.0 485  evaluate 316.4/85.2+0.0 341  assemble 54.0/15.3+0.0 341  held 38.4/11.2+5.9 5274  publish 10.8/3.0+0.0 288  bound 17.5/4.6+2.3 144  step 1.1/0.3+0.0 432 | all 458.1 -> 131.3 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      8 parts, top 116: test 12.2/2.1+0.0 485  evaluate 323.7/47.6+0.0 341  assemble 54.4/8.6+0.0 341  held 37.4/6.4+9.3 5274  publish 10.9/1.7+0.0 288  bound 17.5/2.5+2.4 144  step 1.1/0.2+0.0 432 | all 469.0 -> 80.9 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 116: test 12.5/1.3+0.0 485  evaluate 324.9/27.9+0.0 341  assemble 55.4/6.0+0.0 341  held 40.0/4.8+9.5 5274  publish 10.9/1.0+0.0 288  bound 17.7/1.6+2.3 144  step 1.2/0.1+0.0 432 | all 474.4 -> 54.5 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     32 parts, top 372: test 13.6/1.1+0.0 485  evaluate 323.9/17.6+0.0 341  assemble 55.4/4.5+0.0 341  held 44.6/4.0+10.1 5274  publish 11.2/0.7+0.0 288  bound 17.7/1.0+2.4 144  step 1.3/0.1+0.0 432 | all 480.3 -> 41.6 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           3576.3 ms (3547.8 to 3621.9)  1 thread over it 0.12  ngspice over it 1.0
+  before, 1 thread       464.9 ms (463.6 to 466.4)  1 thread over it 0.93  ngspice over it 7.7
+  1 thread               431.9 ms (429.4 to 465.9)  1 thread over it 1.00  ngspice over it 8.3
+  2 threads              266.6 ms (265.7 to 267.2)  1 thread over it 1.62  ngspice over it 13.4
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               37.2       125.8        68.5       187.4        20.7         0.0         8.0        28.5       462.6
+    1 threads            11.0       146.2        60.2       183.8        20.5         0.0         9.1        17.2       429.4
+    2 threads             6.6        78.2        33.2       130.4        13.0         0.0         5.1        10.6       266.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 274: test 11.0/5.9+0.0 617  evaluate 146.8/78.3+0.0 453  assemble 59.8/31.2+0.0 453  held 157.9/83.1+27.5 11441  publish 9.1/4.7+0.0 328  bound 13.3/6.8+3.8 164  step 1.9/1.0+0.1 492 | all 431.0 -> 242.2 ms, 13948 meetings; 453 iterations, 3195 directions, 574675 evaluations
+      4 parts, top 450: test 11.8/3.6+0.0 617  evaluate 151.8/44.7+0.0 453  assemble 61.3/17.8+0.0 453  held 162.3/46.1+35.0 11433  publish 9.3/2.6+0.0 328  bound 13.5/3.7+3.8 164  step 1.9/0.5+0.1 492 | all 450.8 -> 157.9 ms, 13940 meetings; 453 iterations, 3192 directions, 574675 evaluations
+      8 parts, top 514: test 12.0/2.1+0.0 617  evaluate 160.7/27.3+0.0 453  assemble 61.7/11.0+0.0 453  held 162.3/31.5+42.5 11435  publish 9.6/1.6+0.0 328  bound 13.7/2.2+3.7 164  step 1.9/0.4+0.1 492 | all 468.2 -> 122.5 ms, 13942 meetings; 453 iterations, 3193 directions, 574675 evaluations
+     16 parts, top 578: test 13.3/1.5+0.0 617  evaluate 172.3/18.0+0.0 453  assemble 64.7/9.6+0.0 453  held 178.2/32.0+45.0 11439  publish 10.3/1.4+0.0 328  bound 13.6/1.4+3.8 164  step 2.0/0.4+0.0 492 | all 503.3 -> 113.1 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     32 parts, top 978: test 13.9/1.2+0.0 617  evaluate 192.2/13.2+0.0 453  assemble 66.5/5.0+0.0 453  held 208.7/18.2+63.7 11438  publish 11.5/0.9+0.0 328  bound 13.9/0.9+3.8 164  step 2.1/0.3+0.1 492 | all 576.4 -> 107.3 ms, 13945 meetings; 453 iterations, 3194 directions, 574675 evaluations
+=== exit 0
+--- job 5: success
+=== command: bash ../campaign/combined/prepare.sh layouts && python3 ../campaign/combined/combined.py --rows A-program,A-program-held,A-program-exact,A-program-4 --cases logic_1k,tran_post_2k,opamp_loop,opamp_open,chain_analog,sleeper,latch,crossing,snap,crowd,logic_100,mesh_100,pulse_train,logic_10k,sram_10k,ring_10k,tran_chain_10k,digital_pll,caravel_clocking
+logic_1k: 1046 transistors, 523 unknowns; ngspice with KLU at least 1101, 69, 34 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     416        5     1180     1180  1234280        0     1180     1180 |  1.000 |    305.0     61.7     54.5     76.8 |    3.6    1.1    0.6 | 
+  A-program                   416        5     1180     1180   351507        0       15     7440 |  0.003 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              416        5     1180     1180   351512        0       12     7463 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             416        5     1155     1155   351368        0     1155     1155 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 25
+  A-program-4                 416        5     1159     1159   351371        0     1058     1609 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 21
+tran_post_2k: 2000 transistors, 10990 unknowns; ngspice with KLU at least 849, 53, 27 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     231        0      476      476   952000        0      476      476 |  1.000 |    489.2    105.1     92.4     60.6 |    1.7    0.5    0.3 | 
+  A-program                   231        0      448      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+  A-program-held              231        0      476      476     4047        0       10     1764 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             231        0      448      448     4047        0      448      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+  A-program-4                 231        0      448      448     4047        0      449      448 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 28
+opamp_loop: 7 transistors, 5 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      847      847     5929        0      847      847 |  1.000 |      1.5      1.5      1.5     29.3 |    3.4    0.2    0.1 | 
+  A-program                   419        0      604      604     3016        0      603      604 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 243
+  A-program-held              419        0      848      848     3016        0        6     1902 |  0.008 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      602      602     3016        0      602      602 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 245
+  A-program-4                 419        0      604      604     3016        0      603      604 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | certified 243
+opamp_open: 7 transistors, 4 unknowns; ngspice with KLU at least 5, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      853      853     5971        0      853      853 |  1.000 |      1.5      1.5      1.5     29.5 |    3.6    0.2    0.1 | 
+  A-program                   419        0      654      654     2673        0      655      654 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 199
+  A-program-held              419        0      852      852     2673        0        6     2273 |  0.099 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      654      654     2673        0      654      654 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 199
+  A-program-4                 419        0      654      654     2673        0      655      654 |  0.100 |      nan      nan      nan      nan |    nan    nan    nan | certified 199
+chain_analog: 16 transistors, 8 unknowns; ngspice with KLU at least 13, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        0      911      911    14576        0      911      911 |  0.718 |      3.3      2.0      2.0     31.5 |    4.0    0.4    0.2 | 
+  A-program                   419        0      857      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+  A-program-held              419        0      913      913     6357        0        7     5007 |  0.003 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        0      857      857     6353        0      857      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+  A-program-4                 419        0      857      857     6353        0      858      857 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 54
+sleeper: 16 transistors, 8 unknowns; ngspice with KLU at least 16, 1, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     543        0     1150     1150    18400        0     1150     1150 |  1.000 |      4.1      2.6      2.6     39.8 |    4.0    0.4    0.2 | 
+  A-program                   543        0      724      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+  A-program-held              543        0     1150     1150    10106        0        6     2515 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             543        0      724      724    10106        0      724      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+  A-program-4                 543        0      724      724    10106        0      725      724 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 426
+latch: 12 transistors, 4 unknowns; ngspice with KLU at least 9, 1, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     413        0      828      828     9936        0      828      828 |  1.000 |      2.6      1.7      1.7     28.6 |    3.3    0.3    0.2 | 
+  A-program                   413        0      677      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 152
+  A-program-held              413        0      829      829     5128        0        6     1853 |  0.010 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             413        0      677      677     5128        0      677      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 152
+  A-program-4                 413        0      677      677     5128        0      678      677 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 152
+crossing: 6 transistors, 9 unknowns; ngspice with KLU at least 6, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     511        0     1043     1043     6258        0     1043     1043 |  1.000 |      2.0      2.0      2.0     36.1 |    2.7    0.2    0.1 | 
+  A-program                   511        0      998      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+  A-program-held              511        0     1043     1043     5196        0       10     4349 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             511        0      998      998     5196        0      998      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+  A-program-4                 511        0      998      998     5196        0      999      998 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 45
+snap: 12 transistors, 6 unknowns; ngspice with KLU at least 4, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     172        0      406      406     4872        0      406      406 |  1.000 |      1.3      0.8      0.8     14.0 |    3.3    0.3    0.2 | 
+  A-program                   172        0      376      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+  A-program-held              172        0      406      406     3500        0        8     1537 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             172        0      376      376     3500        0      376      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+  A-program-4                 172        0      376      376     3500        0      377      376 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 30
+crowd: 840 transistors, 421 unknowns; ngspice with KLU at least 689, 43, 22 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     343        0      920      920   772800        0      920      920 |  1.000 |    172.1     19.1     14.9     35.4 |    4.0    2.3    1.4 | 
+  A-program                   343        0      874      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-held              343        0      920      920   106647        0       10     3984 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             343        0      874      874   106648        0      874      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-4                 343        0      874      874   106648        0      875      874 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+logic_100: 98 transistors, 49 unknowns; ngspice with KLU at least 97, 6, 3 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     419        1     1110     1110   108780        0     1110     1110 |  1.000 |     25.4      5.1      5.1     39.1 |    3.8    1.2    0.6 | 
+  A-program                   419        1     1078     1078    64970        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+  A-program-held              419        1     1109     1109    64977        0       15     6490 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             419        1     1078     1078    64970        0     1078     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+  A-program-4                 419        1     1078     1078    64970        0     1079     1078 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 31
+mesh_100: 128 transistors, 414 unknowns; ngspice with KLU at least 30, 2, 1 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     119        0      267      267    34176        0      267      267 |  1.000 |     28.6     17.6     17.6     24.6 |    1.1    0.1    0.1 | 
+  A-program                   119        0      268      268    21875        0        9     1352 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              119        0      268      268    21875        0        9     1352 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             119        0      238      238    21875        0      238      238 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 29
+  A-program-4                 119        0      267      267    21875        0        9     1348 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+pulse_train: 2 transistors, 2 unknowns; ngspice with KLU at least 3, 0, 0 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     463       65     1576     1576     3152        0     1576     1576 |  0.507 |      2.0      2.0      2.0     54.4 |    1.4    0.1    0.0 | 
+  A-program                   463       65     1491     1491     2888        0     1492     1491 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 85
+  A-program-held              463       65     1576     1576     2888        0       11     4242 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             463       65     1491     1491     2888        0     1491     1491 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 85
+  A-program-4                 463       65     1491     1491     2888        0     1492     1491 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 85
+logic_10k: 10444 transistors, 5222 unknowns; ngspice with KLU 7207, 4658, 4573 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     101        0      286      286  2986984        0      286      286 |  0.513 |   2019.4    696.0    676.3    651.5 |    3.6    6.7    6.8 | 
+  A-program                   101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             101        0      275      275   351984        0      275      275 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | certified 11
+  A-program-4                 101        0      286      286   351979        0        8     1595 |  0.009 |      nan      nan      nan      nan |    nan    nan    nan | 
+sram_10k: 10216 transistors, 3444 unknowns; ngspice with KLU at least 3107, 194, 97 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     141        3      341      341  3483656        0      341      341 |  0.256 |    807.0    119.7     96.9     70.7 |    3.9    1.6    1.0 | 
+  A-program                   141        3      341      341  1428009        0       10     1287 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              141        3      341      341  1428009        0       10     1287 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             141        3      295      295  1428009        0      295      295 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 46
+  A-program-4                 141        3      332      332  1428009        0      107      854 |  0.001 |      nan      nan      nan      nan |    nan    nan    nan | certified 9
+ring_10k: 10044 transistors, 5022 unknowns; ngspice with KLU at least 2401, 150, 75 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     113        0      268      268  2691792        0      268      268 |  1.000 |    607.5     66.5     48.6     28.8 |    4.0    2.3    1.5 | 
+  A-program                   113        0      255      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+  A-program-held              113        0      268      268   799335        0        6     1391 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             113        0      255      255   799335        0      255      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+  A-program-4                 113        0      255      255   799335        0      256      255 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 13
+tran_chain_10k: 10000 transistors, 5000 unknowns; ngspice with KLU at least 5254, 328, 164 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves; loading alone, priced)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     231        0      589      589  5890000        0      589      589 |  1.000 |   1311.1    130.6     91.5     48.6 |    4.0    2.5    1.8 | 
+  A-program                   231        0      565      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+  A-program-held              231        0      589      589    12463        0       10     2768 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             231        0      565      565    12463        0      565      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+  A-program-4                 231        0      565      565    12463        0      566      565 |  0.000 |      nan      nan      nan      nan |    nan    nan    nan | certified 24
+digital_pll: 4343 transistors, 4091 unknowns; ngspice with KLU 3259, 1931, 1886 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     164        0      487      487  2115041        0      487      487 |  0.592 |   1125.2    353.9    338.0    317.6 |    2.9    5.5    5.6 | 
+  A-program                   164        0      485      485   733303        0       10     4232 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              164        0      485      485   733303        0       10     4232 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             164        0      483      483   733305        0      483      483 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+  A-program-4                 164        0      485      485   733298        0       15     4199 |  0.006 |      nan      nan      nan      nan |    nan    nan    nan | 
+caravel_clocking: 4624 transistors, 5138 unknowns; ngspice with KLU 2897, 1574, 1530 ms on 1, 16, 32 cores (AMD EPYC 9655P; its threads load, one factors and solves)
+                            steps      rej   rounds    lanes    evals   values  factors   sweeps | of limit | ms on 1, 16, 32 cores, card | ngspice over it on 1, 16, 32 | notes
+  ngspice                     164        0      452      452  2090048        0      452      452 |  1.000 |   1060.0    325.1    309.1    285.2 |    2.7    4.8    4.9 | 
+  A-program                   164        0      453      453   574675        0        9     3195 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-held              164        0      453      453   574675        0        9     3195 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | 
+  A-program-exact             164        0      449      449   574674        0      449      449 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+  A-program-4                 164        0      449      449   574674        0      448      462 |  0.002 |      nan      nan      nan      nan |    nan    nan    nan | certified 3
+class, by the worst case
+  A-program              no worse: 0.100 of the limit on opamp_open
+  A-program-held         no worse: 0.099 of the limit on opamp_open
+  A-program-exact        no worse: 0.100 of the limit on opamp_open
+  A-program-4            no worse: 0.100 of the limit on opamp_open
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts before=82c330f290a1330370fb4bee3d0f170a80e083a8 && python3 ../campaign/combined/threads.py logic_10k,digital_pll,sram_10k,caravel_clocking --before /tmp/before/build/testbed --stock
+AMD EPYC 9V74 80-Core Processor; 4 processors on 2 cores; load 1.73; factor=held
+logic_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU          10213.5 ms (10132.4 to 10267.9)  1 thread over it 0.03  ngspice over it 1.0
+  before, 1 thread       328.1 ms (327.1 to 328.2)  1 thread over it 0.82  ngspice over it 31.1
+  1 thread               267.5 ms (266.9 to 269.4)  1 thread over it 1.00  ngspice over it 38.2
+  2 threads              159.6 ms (159.3 to 160.6)  1 thread over it 1.68  ngspice over it 64.0
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               29.2        82.7        72.8        95.4        13.8         0.0        10.0        33.3       328.4
+    1 threads            11.2        96.5        35.5       100.3        14.1         0.0         4.8        17.4       266.8
+    2 threads             7.0        49.4        20.4        69.1         9.8         0.0         2.7         9.8       160.2
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 646: test 11.3/6.8+0.0 387  evaluate 96.5/50.6+0.0 286  assemble 35.9/18.6+0.0 286  held 81.1/43.1+19.4 5966  publish 4.8/2.4+0.0 202  bound 14.8/7.5+2.6 101  step 1.1/0.6+0.0 303 | all 267.4 -> 151.7 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      4 parts, top 694: test 11.4/3.8+0.0 387  evaluate 98.3/28.0+0.0 286  assemble 35.8/9.5+0.0 286  held 78.0/20.8+24.3 5966  publish 4.8/1.3+0.0 202  bound 14.7/3.8+2.6 101  step 1.1/0.3+0.0 303 | all 271.1 -> 94.5 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+      8 parts, top 774: test 11.7/2.3+0.0 387  evaluate 100.0/16.2+0.0 286  assemble 36.0/5.6+0.0 286  held 80.4/13.2+25.8 5967  publish 4.9/0.8+0.0 202  bound 14.8/2.1+2.6 101  step 1.1/0.2+0.0 303 | all 277.4 -> 68.8 ms, 7532 meetings; 286 iterations, 1595 directions, 351979 evaluations
+     16 parts, top 822: test 12.1/1.4+0.0 387  evaluate 104.7/10.4+0.0 286  assemble 37.5/3.7+0.0 286  held 89.1/9.1+27.3 5966  publish 5.1/0.5+0.0 202  bound 15.1/1.2+2.6 101  step 1.1/0.1+0.0 303 | all 294.6 -> 56.3 ms, 7531 meetings; 286 iterations, 1595 directions, 351977 evaluations
+     32 parts, top 1110: test 12.9/0.7+0.0 387  evaluate 111.0/6.2+0.0 286  assemble 38.6/2.0+0.0 286  held 96.4/5.0+30.8 5966  publish 5.5/0.3+0.0 202  bound 14.9/0.7+2.6 101  step 1.1/0.1+0.0 303 | all 314.0 -> 48.4 ms, 7531 meetings; 286 iterations, 1595 directions, 351979 evaluations
+digital_pll; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4811.0 ms (4785.0 to 4926.9)  1 thread over it 0.11  ngspice over it 1.0
+  before, 1 thread       591.8 ms (591.3 to 603.6)  1 thread over it 0.93  ngspice over it 8.1
+  1 thread               549.3 ms (548.7 to 556.8)  1 thread over it 1.00  ngspice over it 8.8
+  2 threads              311.6 ms (310.2 to 323.3)  1 thread over it 1.76  ngspice over it 15.4
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               40.9       178.0        76.8       249.3        22.3         0.0         8.2        33.1       590.9
+    1 threads            12.2       206.2        46.7       259.5        21.1         0.0         5.9        17.9       549.9
+    2 threads             6.5       104.4        25.4       157.8        14.2         0.0         3.5        11.0       310.8
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 251: test 11.8/6.3+0.0 649  evaluate 207.6/108.1+0.0 485  assemble 47.0/24.7+0.0 485  held 225.6/117.7+32.6 14682  publish 5.8/3.0+0.0 328  bound 14.6/7.6+3.4 164  step 1.4/0.7+0.1 492 | all 550.0 -> 304.2 ms, 17285 meetings; 485 iterations, 4232 directions, 733303 evaluations
+      4 parts, top 555: test 12.0/3.3+0.0 649  evaluate 210.6/58.8+0.0 485  assemble 47.2/12.6+0.0 485  held 196.6/53.0+58.2 14679  publish 5.9/1.7+0.0 328  bound 14.7/3.9+3.4 164  step 1.5/0.4+0.1 492 | all 550.2 -> 195.5 ms, 17282 meetings; 485 iterations, 4231 directions, 733299 evaluations
+      8 parts, top 523: test 12.6/1.9+0.0 649  evaluate 218.1/33.8+0.0 485  assemble 48.1/8.8+0.0 485  held 216.6/42.9+56.9 14679  publish 6.1/1.1+0.0 328  bound 14.6/2.3+3.5 164  step 1.4/0.3+0.1 492 | all 578.0 -> 151.7 ms, 17282 meetings; 485 iterations, 4231 directions, 733298 evaluations
+     16 parts, top 779: test 12.9/1.2+0.0 650  evaluate 228.6/20.8+0.0 486  assemble 50.7/4.3+0.0 486  held 226.4/18.4+73.0 14692  publish 6.8/0.6+0.0 328  bound 14.7/1.1+3.5 164  step 1.4/0.2+0.1 492 | all 618.2 -> 123.2 ms, 17298 meetings; 486 iterations, 4234 directions, 733309 evaluations
+     32 parts, top 955: test 13.9/0.7+0.0 650  evaluate 248.1/13.4+0.0 486  assemble 56.0/3.6+0.0 486  held 255.3/17.7+81.6 14689  publish 8.0/0.6+0.1 328  bound 14.9/0.8+3.5 164  step 1.5/0.1+0.1 492 | all 683.0 -> 122.2 ms, 17295 meetings; 486 iterations, 4233 directions, 733309 evaluations
+sram_10k; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4379.9 ms (4359.8 to 4404.7)  1 thread over it 0.11  ngspice over it 1.0
+  before, 1 thread       560.3 ms (559.5 to 564.4)  1 thread over it 0.86  ngspice over it 7.8
+  1 thread               483.2 ms (481.6 to 484.4)  1 thread over it 1.00  ngspice over it 9.1
+  2 threads              253.8 ms (252.9 to 255.1)  1 thread over it 1.90  ngspice over it 17.3
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               39.2       326.2        80.4        49.3         7.4         0.0        13.4        46.3       560.0
+    1 threads            11.8       352.3        35.4        52.0         6.5         0.0         6.0        23.2       481.7
+    2 threads             5.8       177.2        19.3        33.5         4.2         0.0         3.1        12.9       253.3
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 52: test 11.5/6.0+0.0 485  evaluate 352.5/179.2+0.0 341  assemble 35.6/18.7+0.0 341  held 44.9/23.8+7.0 5274  publish 6.1/3.1+0.0 288  bound 20.6/10.4+2.6 144  step 1.0/0.5+0.0 432 | all 481.8 -> 251.4 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      4 parts, top 52: test 11.9/3.3+0.0 485  evaluate 355.8/93.4+0.0 341  assemble 35.7/9.9+0.0 341  held 45.5/12.8+7.1 5274  publish 6.1/1.6+0.0 288  bound 20.5/5.3+2.5 144  step 1.1/0.3+0.0 432 | all 486.2 -> 136.4 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+      8 parts, top 116: test 11.7/1.8+0.0 485  evaluate 353.9/49.4+0.0 341  assemble 36.1/5.4+0.0 341  held 42.3/6.9+11.8 5274  publish 6.2/0.9+0.0 288  bound 20.6/2.8+2.6 144  step 1.0/0.2+0.0 432 | all 486.2 -> 81.8 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     16 parts, top 116: test 12.1/1.0+0.0 485  evaluate 352.7/27.5+0.0 341  assemble 37.6/4.0+0.0 341  held 46.5/5.7+11.9 5274  publish 6.2/0.6+0.0 288  bound 20.5/1.5+2.6 144  step 1.0/0.1+0.0 432 | all 491.3 -> 55.0 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+     32 parts, top 372: test 12.6/0.6+0.0 485  evaluate 360.0/16.7+0.0 341  assemble 40.5/3.5+0.0 341  held 48.6/4.2+13.0 5274  publish 6.5/0.4+0.0 288  bound 20.6/0.9+2.6 144  step 1.0/0.1+0.0 432 | all 505.5 -> 41.9 ms, 7305 meetings; 341 iterations, 1287 directions, 1428009 evaluations
+caravel_clocking; parts=2; bits at 1,2 threads: equal
+  ngspice KLU           4182.0 ms (4176.6 to 4231.6)  1 thread over it 0.12  ngspice over it 1.0
+  before, 1 thread       552.7 ms (551.3 to 554.7)  1 thread over it 0.89  ngspice over it 7.6
+  1 thread               492.0 ms (490.9 to 493.7)  1 thread over it 1.00  ngspice over it 8.5
+  2 threads              282.0 ms (281.3 to 282.6)  1 thread over it 1.74  ngspice over it 14.8
+    ms by part           test    evaluate    assemble        held held_factor       exact     publish       bound        loop
+    before               36.4       140.3        78.4       248.2        22.9         0.0         8.9        35.0       552.9
+    1 threads            11.8       165.0        47.6       240.7        21.9         0.0         6.0        19.5       492.4
+    2 threads             6.5        83.6        25.0       147.8        13.8         0.0         3.5        11.8       281.0
+    trace of 1 thread, ms: all the parts / the longest + one alone, meetings
+      2 parts, top 274: test 11.9/6.3+0.0 617  evaluate 164.6/86.2+0.0 453  assemble 48.0/24.5+0.0 453  held 206.0/106.3+34.1 11441  publish 6.0/3.1+0.0 328  bound 15.3/7.8+4.1 164  step 1.7/0.9+0.0 492 | all 491.8 -> 273.4 ms, 13948 meetings; 453 iterations, 3195 directions, 574675 evaluations
+      4 parts, top 450: test 12.1/3.4+0.0 617  evaluate 169.0/47.8+0.0 453  assemble 48.6/13.6+0.0 453  held 209.3/56.6+43.4 11433  publish 6.1/1.7+0.0 328  bound 15.4/4.0+4.1 164  step 1.8/0.5+0.0 492 | all 509.8 -> 175.1 ms, 13940 meetings; 453 iterations, 3192 directions, 574675 evaluations
+      8 parts, top 514: test 12.7/2.0+0.0 617  evaluate 178.8/28.5+0.0 453  assemble 49.4/8.4+0.0 453  held 204.1/35.7+52.8 11435  publish 6.5/1.1+0.0 328  bound 15.6/2.3+4.2 164  step 1.8/0.4+0.0 492 | all 526.0 -> 135.3 ms, 13942 meetings; 453 iterations, 3193 directions, 574675 evaluations
+     16 parts, top 578: test 13.9/1.2+0.0 617  evaluate 191.0/17.5+0.0 453  assemble 51.7/7.2+0.0 453  held 214.6/35.3+55.2 11439  publish 7.1/0.9+0.0 328  bound 15.7/1.5+4.1 164  step 1.8/0.3+0.0 492 | all 555.2 -> 123.5 ms, 13946 meetings; 453 iterations, 3194 directions, 574675 evaluations
+     32 parts, top 978: test 14.3/0.8+0.0 617  evaluate 211.4/11.7+0.0 453  assemble 55.5/3.3+0.0 453  held 221.1/16.0+76.5 11438  publish 8.1/0.5+0.0 328  bound 16.1/0.9+4.2 164  step 1.8/0.2+0.0 492 | all 609.2 -> 114.2 ms, 13945 meetings; 453 iterations, 3194 directions, 574675 evaluations
+=== exit 0

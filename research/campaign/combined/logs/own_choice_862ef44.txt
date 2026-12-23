@@ -1,0 +1,41 @@
+run own-5 for combined 862ef44 at 03:06:40 | completed success
+--- job data: success
+--- job 1: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking
+AMD EPYC 7763 64-Core Processor
+logic_1k         held    224.7  exact    215.7 (lanes, 5.52e+04)  choice    217.8 -> 26% held | counted: held 83 us, exact 49, timed 47 | 24 lengths of step | set-up 7 ms | sweeps 7463 in 1180 | holds
+logic_10k        held    345.4  exact   2244.1 (tiles, dissection, 2.27e+07)  choice    344.3 -> 100% held | counted: held 872 us, exact 6610, timed 6999 | 0 lengths of step | set-up 99 ms | sweeps 1595 in 286 | holds
+sram_10k         held    626.2  exact    636.4 (lanes, 2.76e+05)  choice    625.0 -> 99% held | counted: held 566 us, exact 251, timed 250 | 17 lengths of step | set-up 39 ms | sweeps 1287 in 341 | holds
+ring_10k         held    398.7  exact    357.7 (lanes, 1.43e+04)  choice    358.6 -> 0% held | counted: held 462 us, exact 57, timed 65 | 0 lengths of step | set-up 25 ms | sweeps 1391 in 268 | holds
+tran_chain_10k   held    371.2  exact    215.3 (lanes, 1.6e+04)  choice    213.4 -> 0% held | counted: held 438 us, exact 58, timed 69 | 0 lengths of step | set-up 27 ms | sweeps 2768 in 589 | holds
+tran_post_2k     held    374.3  exact    171.2 (lanes, 3.37e+04)  choice    170.5 -> 0% held | counted: held 963 us, exact 126, timed 156 | 0 lengths of step | set-up 41 ms | sweeps 1764 in 476 | holds
+digital_pll      held    685.6  exact   1578.3 (tiles, minimum degree, 5.58e+06)  choice    686.8 -> 100% held | counted: held 1064 us, exact 1871, timed 2485 | 12 lengths of step | set-up 72 ms | sweeps 4231 in 486 | holds
+caravel_clocking held    618.9  exact   1511.3 (tiles, dissection, 4.42e+06)  choice    619.7 -> 100% held | counted: held 1278 us, exact 1638, timed 2578 | 12 lengths of step | set-up 82 ms | sweeps 3195 in 453 | holds
+the line holds
+=== exit 0
+--- job 2: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking
+AMD EPYC 9V74 80-Core Processor
+logic_1k         held    176.1  exact    172.2 (lanes, 5.52e+04)  choice    173.6 -> 42% held | counted: held 83 us, exact 49, timed 42 | 24 lengths of step | set-up 7 ms | sweeps 7463 in 1180 | holds
+logic_10k        held    266.4  exact   1306.7 (tiles, dissection, 2.27e+07)  choice    266.0 -> 100% held | counted: held 872 us, exact 6610, timed 3724 | 0 lengths of step | set-up 78 ms | sweeps 1595 in 286 | holds
+sram_10k         held    482.8  exact    492.7 (lanes, 2.76e+05)  choice    481.6 -> 100% held | counted: held 566 us, exact 251, timed 206 | 17 lengths of step | set-up 33 ms | sweeps 1287 in 341 | holds
+ring_10k         held    305.4  exact    270.8 (lanes, 1.43e+04)  choice    270.1 -> 0% held | counted: held 462 us, exact 57, timed 43 | 0 lengths of step | set-up 20 ms | sweeps 1391 in 268 | holds
+tran_chain_10k   held    291.4  exact    150.8 (lanes, 1.6e+04)  choice    151.3 -> 0% held | counted: held 438 us, exact 58, timed 44 | 0 lengths of step | set-up 22 ms | sweeps 2768 in 589 | holds
+tran_post_2k     held    315.3  exact    128.7 (lanes, 3.37e+04)  choice    128.8 -> 0% held | counted: held 963 us, exact 126, timed 105 | 0 lengths of step | set-up 33 ms | sweeps 1764 in 476 | holds
+digital_pll      held    548.0  exact   1050.0 (tiles, minimum degree, 5.58e+06)  choice    548.8 -> 100% held | counted: held 1064 us, exact 1871, timed 1438 | 12 lengths of step | set-up 59 ms | sweeps 4232 in 485 | holds
+caravel_clocking held    491.7  exact   1056.1 (tiles, dissection, 4.42e+06)  choice    492.0 -> 100% held | counted: held 1278 us, exact 1638, timed 1683 | 12 lengths of step | set-up 69 ms | sweeps 3195 in 453 | holds
+the line holds
+=== exit 0
+--- job 3: success
+=== command: bash ../campaign/combined/prepare.sh layouts && REPEATS=5 python3 ../campaign/combined/choice.py logic_1k,logic_10k,sram_10k,ring_10k,tran_chain_10k,tran_post_2k,digital_pll,caravel_clocking
+Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+logic_1k         held    233.4  exact    253.4 (tiles, minimum degree, 4.07e+04)  choice    255.7 -> 66% held | counted: held 83 us, exact 28, timed 51 | 24 lengths of step | set-up 8 ms | sweeps 7463 in 1180 | holds
+logic_10k        held    430.8  exact   2336.3 (tiles, dissection, 2.27e+07)  choice    443.2 -> 100% held | counted: held 872 us, exact 6610, timed 6630 | 0 lengths of step | set-up 102 ms | sweeps 1595 in 286 | holds
+sram_10k         held    701.3  exact    751.4 (tiles, minimum degree, 2.49e+05)  choice    692.3 -> 99% held | counted: held 566 us, exact 154, timed 320 | 17 lengths of step | set-up 39 ms | sweeps 1287 in 341 | holds
+ring_10k         held    483.3  exact    419.6 (lanes, 1.43e+04)  choice    416.4 -> 0% held | counted: held 462 us, exact 57, timed 81 | 0 lengths of step | set-up 24 ms | sweeps 1391 in 268 | holds
+tran_chain_10k   held    408.1  exact    248.1 (lanes, 1.6e+04)  choice    247.4 -> 0% held | counted: held 438 us, exact 58, timed 82 | 0 lengths of step | set-up 26 ms | sweeps 2768 in 589 | holds
+tran_post_2k     held    464.8  exact    215.5 (lanes, 3.37e+04)  choice    216.2 -> 0% held | counted: held 963 us, exact 126, timed 188 | 0 lengths of step | set-up 37 ms | sweeps 1764 in 476 | holds
+digital_pll      held    850.3  exact   1739.1 (tiles, minimum degree, 5.58e+06)  choice    823.8 -> 100% held | counted: held 1064 us, exact 1871, timed 2287 | 12 lengths of step | set-up 72 ms | sweeps 4232 in 485 | holds
+caravel_clocking held    828.3  exact   1784.0 (tiles, dissection, 4.42e+06)  choice    784.2 -> 100% held | counted: held 1278 us, exact 1638, timed 2727 | 12 lengths of step | set-up 84 ms | sweeps 3195 in 453 | holds
+the line holds
+=== exit 0
