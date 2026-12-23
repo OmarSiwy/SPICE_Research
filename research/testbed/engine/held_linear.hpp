@@ -138,7 +138,7 @@ struct HeldLinear {
 
     HeldLinear(Team& t, const Parts& p) : team(t), parts(p) {}
     int first_part(int t) const { return Team::cut(parts.count, t, team.size); }
-    template <class F> void mine(int t, F&& f) const { for (int p = first_part(t); p < first_part(t + 1); p++) f(p); }
+    template <class F> void mine(int t, F&& f) const { for (int p = first_part(t); p < first_part(t + 1); p++) if (team.trace.on) team.trace.part(p, [&] { f(p); }); else f(p); }
     template <class F> void my_rows(int t, F&& f) const { mine(t, [&](int p) { parts.each(p, f); }); }
     int top_owner() const { return team.size - 1; }
 

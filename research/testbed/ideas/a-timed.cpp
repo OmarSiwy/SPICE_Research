@@ -14,7 +14,8 @@
 //          factor=auto (chosen as `Choice` says), held, exact; exact= the first word of a kind in engine/exact.hpp, or none: the
 //          soonest; share=1e-5, loose=1e-3 (0: every solve to `share`), near=2.1 (1: a factor for every length at once), price=40, incomplete=1e-3, reach_each=0 (engine/held_linear.hpp); those of engine/budget.hpp; threads=1;
 //          parts=0: into how many parts the circuit is cut (engine/parts.hpp); 0: two, or as many as threads. The bits depend on it,
-//          and not on the threads; profile=0: 1 notes the seconds of each part
+//          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1 (one thread) notes what the run would
+//          take on a core for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -522,19 +523,23 @@ struct Program {
     void evaluate(int t) {
         Worker& me = workers[t];
         const int P = parts.count, own = linear.first_part(t);
+        unsigned long long all = 0, longest = 0;                // for the trace
         for (int turn = 0; turn < P; turn++) {
             const int from = (own + turn) % P;
             Part& of = part[from];
             if (of.next.load(std::memory_order_relaxed) >= (int)of.chunks.size()) continue;
             for (int at; (at = of.next.fetch_add(1, std::memory_order_relaxed)) < (int)of.chunks.size();) {
+                const unsigned long long begun = team.trace.on ? __rdtsc() : 0;
                 const Chunk& chunk = of.chunks[at];
                 const int count = chunk.to - chunk.from, *where = &of.wake[chunk.card][chunk.from];
                 if ((int)me.made.size() < count) { me.made.resize(count); me.out.resize(count); me.point.resize(count); for (int j = 0; j < count; j++) me.out[j] = me.made[j].data(); }
                 for (int j = 0; j < count; j++) me.point[j] = point_of[where[j]];
                 evaluate_to(c.cards[chunk.card].words, c.cards[chunk.card].kernel, count, (const double(*)[4])me.point.data(), me.out.data());
                 for (int j = 0; j < count; j++) learn(where[j], me.point[j].data(), me.made[j].data());
+                if (team.trace.on) { const unsigned long long took = __rdtsc() - begun; all += took; longest = std::max(longest, took); }
             }
         }
+        if (team.trace.on) team.trace.shared(all, longest, P);
     }
 
     // A = G + a C, and into each node the devices' currents and `a` times their charges at `target`, along their own lines; b is
@@ -729,13 +734,15 @@ struct Program {
     void go() {
         source_current.assign(c.sources.size(), 0); into = source_current;
         now_ = {};
+        team.trace.on = run.option("trace", 0) && team.size == 1;
+        team.trace.phase = 7;
         team.run([&](int t) { while (!now_.done) step(t); });
         run.count.factors += linear.factors;
     }
 
     void step(int t) {
         const Tolerances& tolerance = run.tolerance;
-        const auto lap = [&](int which) { if (profile && t == 0) { const double now = seconds_now(); spent[which] += now - clock; clock = now; } };
+        const auto lap = [&](int which) { if (team.trace.on) { team.trace.meet(); team.trace.phases[team.trace.phase].meetings--; team.trace.phase = which == 6 ? 7 : which == 3 || which == 4 ? 0 : which + 1; } if (profile && t == 0) { const double now = seconds_now(); spent[which] += now - clock; clock = now; } };
         auto& at = now_;
         team.alone(t, 0, [&] {
             at.before = run.clock;
@@ -749,6 +756,7 @@ struct Program {
             my_nodes(t, [&](int lo, int hi) { for (int n = lo; n < hi; n++) { x[n] = one.x[n] + slope * (one.x[n] - two.x[n]); history[n] = at.q1 * one.Q[n] + at.i1 * one.I[n]; } });
         }
         team.wait(t);
+        if (team.trace.on) team.trace.phase = 0;
         if (profile && t == 0) clock = seconds_now();
         while (true) {
             my_nodes(t, [&](int lo, int hi) { std::copy(&x[lo], &x[lo] + (hi - lo), &target[lo]); });
@@ -769,7 +777,7 @@ struct Program {
             team.wait(t);
             lap(1);
             assemble(at.a, t);
-            if (profile) team.wait(t);
+            if (profile && !team.trace.on) team.wait(t);
             lap(2);
             if (t == 0) at.exact_ones = run.count.factors;
             solve_system(at.a, t);
@@ -823,6 +831,7 @@ struct Program {
             return;
         }
         team.wait(t);
+        if (team.trace.on) team.trace.phase = 5;
         if (profile && t == 0) clock = seconds_now();
         if (!publish) { my_nodes(t, [&](int lo, int hi) { std::copy(&previous[lo], &previous[lo] + (hi - lo), &x[lo]); }); team.wait(t); }     // ngspice keeps the point before the last update
         sum_charges(x, t);
@@ -895,6 +904,13 @@ IDEA(program, "a-timed") {
         const char* making[4] = {"making_matrix", "making_parts", "making_top", "making_rest"};
         if (program.profile) { const double all = std::max(1., double(std::accumulate(program.linear.making, program.linear.making + 4, 0ull))); for (int k = 0; k < 4; k++) notes[making[k]] = program.linear.making[k] / all; }
         if (program.linear.again) notes["f64_again"] = program.linear.again;
+        if (program.team.trace.on) {
+            const char* phase[8] = {"test", "evaluate", "assemble", "held", "exact", "publish", "bound", "step"};
+            const auto from = std::chrono::steady_clock::now(); const unsigned long long ticks = __rdtsc();
+            while (seconds_now() - std::chrono::duration<double>(from.time_since_epoch()).count() < .02) {}
+            const double ms = 20. / (__rdtsc() - ticks);
+            for (int k = 0; k < 8; k++) { const Trace::Phase& p = program.team.trace.phases[k]; const std::string n = std::string("trace_") + phase[k]; notes[n + "_parts"] = p.parts * ms; notes[n + "_path"] = p.path * ms; notes[n + "_alone"] = p.alone * ms; notes[n + "_meetings"] = p.meetings; }
+        }
         const char* names[7] = {"test_s", "evaluate_s", "assemble_s", "held_s", "exact_s", "publish_s", "bound_s"};
         if (program.profile) for (int k = 0; k < 7; k++) notes[names[k]] = program.spent[k];
     });

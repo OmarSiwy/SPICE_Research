@@ -1,6 +1,6 @@
 #!/bin/bash
 # On a runner, before a timing: the core's exact factor, and with `layouts` the two small layouts as cases, with `openmp`
-# ngspice's OpenMP build. Quiet but for a failure.
+# ngspice's OpenMP build, with `before=<commit>` a-timed as it was there, as /tmp/before/testbed. Quiet but for a failure.
 set -e
 cd "$(dirname "$0")"
 export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
@@ -8,6 +8,11 @@ export TESTBED_DATA=${TESTBED_DATA:-/home/claude/work/testbed-data}
   bash exact/build.sh
   for what in "$@"; do case $what in
     layouts) bash ../iterations/layout_cases.sh digital_pll caravel_clocking ;;
+    before=*)
+      git fetch -q --depth 1 origin "${what#before=}"; mkdir -p /tmp/before/tree /tmp/before/build
+      git archive "${what#before=}" research/testbed | tar x -C /tmp/before/tree
+      find /tmp/before/tree/research/testbed/ideas -name '*.cpp' ! -name a-timed.cpp -delete
+      make -s -j4 -C /tmp/before/tree/research/testbed BUILD=/tmp/before/build ;;
     openmp)
       oracle=/home/claude/work/r4/oracle; source=$(mktemp -d); mkdir "$source/build"
       git clone -q https://github.com/ngspice/ngspice "$source/src"; git -C "$source/src" checkout -q 724dc77
