@@ -39,7 +39,7 @@
 //! - `pub const Totals = struct`: what the time loop did.
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
-//! - `pub const card = struct`: what the card path's prototype is made of (`research/campaign/card/core/`).
+//! - `pub const card = struct`: `kernels`, `view`, and the rules `guess`, `regrid`, `Trajectory`, `Step`, `band`, for the loop of rounds in `research/campaign/card/core/`.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,

@@ -61,9 +61,14 @@ pub fn main(init: std.process.Init) !void {
         const started = inverses.now(io);
         var asked = session;
         asked.queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }};
-        const report = try run.run(gpa, results.allocator(), io, &pool, &ledger, asked);
-        if (report.statuses[0] != .complete) return error.NoOperatingPoint;
-        const point = report.results[0].data;
+        const point: []const f64 = switch (session.parameters.tran[0].start) {
+            .initial => |given| given[0 .. columns - 1],
+            .operating_point => solved: {
+                const report = try run.run(gpa, results.allocator(), io, &pool, &ledger, asked);
+                if (report.statuses[0] != .complete) return error.NoOperatingPoint;
+                break :solved report.results[0].data;
+            },
+        };
         const standing = inverses.now(io);
         const start = try results.allocator().alloc(f64, columns);
         @memcpy(start[0 .. columns - 1], point[point.len - (columns - 1) ..]);
