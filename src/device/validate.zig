@@ -37,7 +37,7 @@ const required = [_]Required{
 
 /// The optional declarations that are functions; every other one is data.
 const functions = [_]contract.Declaration{
-    .q, .evalQ, .residual, .noise, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched, .seed, .dcPattern,
+    .q, .evalQ, .residual, .noise, .noise_exponents, .accept, .breakpoint, .crossing, .min_response_delay, .limit, .region, .q_unlatched, .seed, .dcPattern,
 };
 
 /// Groups of optional declarations that only make sense together.
@@ -54,6 +54,7 @@ const together = [_][]const contract.Declaration{
 const refines = [_][2]contract.Declaration{
     .{ .site_classes, .q },
     .{ .q_unlatched, .q },
+    .{ .noise_exponents, .noise },
     .{ .region, .batch_lead },
     .{ .seeds, .limit },
 };
@@ -263,6 +264,11 @@ const Everything = struct {
     pub fn residual(comptime F: type, x: [3]F.V, model: Model, instance: Lanes(Instance, F.V), state: Lanes(State, F.V)) contract.Residual(@This(), F) {
         _ = .{ x, model, instance, state };
         unreachable;
+    }
+    pub fn noise_exponents(comptime F: type, model: Model, instance: Lanes(Instance, F.V)) [1]F.V {
+        _ = model;
+        _ = instance;
+        return .{F.splat(1)};
     }
     pub fn noise(comptime S: type, x: [3]S.V, model: Model, instance: Lanes(Instance, S.V), state: Lanes(State, S.V)) [1]S.V {
         _ = .{ x, model, instance, state };

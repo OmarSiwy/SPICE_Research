@@ -9,6 +9,7 @@
 //! - `pub const repeats_max: u32`: the most runs one measurement takes.
 //! - `pub const Timed = struct`: a median and the sample it came from.
 //! - `pub fn time(io: std.Io, repeats: u32, context: anytype, comptime function: anytype) !Timed`
+//! - `pub fn timeAfter(io: std.Io, repeats: u32, between: []f64, context: anytype, comptime function: anytype) !Timed`
 //! - `pub fn summarize(runs: []f64) Timed`
 //! - `pub fn crossover(host: []const TimeRow, card: []const TimeRow) ?f64`
 
@@ -35,11 +36,20 @@ const rows_max = 16;
 /// `function` returns an error union; its error returns at once.
 /// Asserts that `repeats` is between 1 and `repeats_max`.
 pub fn time(io: std.Io, repeats: u32, context: anytype, comptime function: anytype) !Timed {
+    return timeAfter(io, repeats, &.{}, context, function);
+}
+
+/// `time`, with every word of `between` written before each timed run,
+/// outside the clock: what a loop leaves of the near caches to a function
+/// that it calls once an iteration.
+pub fn timeAfter(io: std.Io, repeats: u32, between: []f64, context: anytype, comptime function: anytype) !Timed {
     assert(repeats >= 1);
     assert(repeats <= repeats_max);
     var runs: [repeats_max]f64 = undefined;
     try function(context);
-    for (runs[0..repeats]) |*run| {
+    for (runs[0..repeats], 0..) |*run, index| {
+        @memset(between, @floatFromInt(index));
+        std.mem.doNotOptimizeAway(between.ptr);
         const started: std.Io.Timestamp = .now(io, .awake);
         try function(context);
         run.* = @floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds);

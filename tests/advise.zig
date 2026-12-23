@@ -280,9 +280,9 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     try testing.expectEqual(@as(usize, 2), parsed.value.object.get("options").?.array.items.len);
 }
 
-test "the answer for a noise run says first which noise sources the run leaves out, and another answer says nothing" {
+test "the answer for a periodic noise run says first which noise sources it leaves out, and another answer says nothing" {
     // Oracle: BSIM4 writes one flicker source beside its white ones (`models/bsim4va.va`),
-    // which no density holds; the chain has a batch a polarity, of two transistors each.
+    // which PNOISE does not fold; the chain has a batch a polarity, of two transistors each.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -290,9 +290,10 @@ test "the answer for a noise run says first which noise sources the run leaves o
     defer circuit.deinit();
     const calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
     const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
-    const NoiseRow = @typeInfo(@FieldType(run.Parameters, "noise")).pointer.child;
+    const NoiseRow = @typeInfo(@FieldType(run.Parameters, "pnoise")).pointer.child;
+    const OrbitRow = @typeInfo(@FieldType(run.Parameters, "pss")).pointer.child;
     const rows = [_]NoiseRow{.{ .output = .from(2), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 1e3 } }};
-    const session: run.Session = .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .parameters = .{ .op = &op_rows, .noise = &rows }, .machine = &calibration.machine };
+    const session: run.Session = .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("pnoise"), .params = 0 }}, .parameters = .{ .op = &op_rows, .pss = &[_]OrbitRow{.{ .period = 1e-9 }}, .pnoise = &rows }, .machine = &calibration.machine };
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
     try testing.expectEqual(2, answer.omitted_noise.len);
     var text: std.Io.Writer.Allocating = .init(gpa);

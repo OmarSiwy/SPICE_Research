@@ -164,7 +164,7 @@ test "every chunk entry of the library gives the bits of the copy compiled here"
     try expectSameBits(gpa, "linearize_static", card, values, record.linearize_count, prng.random());
     try expectSameBits(gpa, "seed", card, record.field_count, n, prng.random());
     try expectSameBits(gpa, "residual", card, values, record.residual_count, prng.random());
-    try expectSameBits(gpa, "noise", card, values, record.generator_count, prng.random());
+    try expectSameBits(gpa, "noise", card, values, 2 * @as(usize, record.generator_count), prng.random());
     try expectSameBits(gpa, "accept", card, values, record.state_count, prng.random());
     if (record.limits) try expectSameBits(gpa, "limit", card, 2 * n + record.field_count, n, prng.random());
 }

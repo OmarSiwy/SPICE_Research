@@ -21,7 +21,7 @@
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `ProductionCard`,
 //!   `productionCard`, `kindOf`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
-//! - what noise leaves out (`omitted_noise.zig`): `Omission`, `omittedNoise`
+//! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
 const batch = @import("batch.zig");
@@ -55,7 +55,9 @@ pub const inLanes = models.inLanes;
 pub const modelOfKernel = models.modelOfKernel;
 /// What a model declares, as data.
 pub const layoutOf = models.layoutOf;
-/// A noise source of a circuit's devices that no density holds.
+/// The kinds of noise generator an analysis carries.
+pub const Carried = omitted_noise.Carried;
+/// A noise source of a circuit's devices that a run leaves out.
 pub const Omission = omitted_noise.Omission;
 /// Every one of them.
 pub const omittedNoise = omitted_noise.omittedNoise;

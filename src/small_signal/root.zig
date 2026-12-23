@@ -15,6 +15,7 @@
 //! - `pub const Order`: the pivot order of one operating point, for its frequencies' factors (`order.zig`).
 //! - `pub const Sweep`, `pub const Scale`: frequency sweeps (`sweep.zig`).
 //! - `pub const noise_sources`: the circuit's noise sources and their densities (`noise_sources.zig`).
+//! - `pub const flicker`: the 1/f part of a density, at a frequency and between two (`flicker.zig`).
 //! - `pub const parameters`: the circuit's parameters and the derivatives the core has of them (`parameters.zig`).
 
 /// `G` and `C` at a lane batch of operating points.
@@ -29,6 +30,8 @@ pub const Sweep = @import("sweep.zig").Sweep;
 pub const Scale = @import("sweep.zig").Scale;
 /// The circuit's noise sources.
 pub const noise_sources = @import("noise_sources.zig");
+/// The 1/f part of a noise density.
+pub const flicker = @import("flicker.zig");
 /// The circuit's parameters and their derivatives.
 pub const parameters = @import("parameters.zig");
 
@@ -40,5 +43,6 @@ test {
     _ = @import("order.zig");
     _ = @import("sweep.zig");
     _ = noise_sources;
+    _ = flicker;
     _ = parameters;
 }

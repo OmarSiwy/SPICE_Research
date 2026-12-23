@@ -2267,3 +2267,77 @@ run slower beyond the noise; the same bytes at every width and worker count.
 Reasons: the test compares some 54,000 pairs of doubles one at a time, and
 eight numbers with eight divisions a vector give each charge's bound where only the
 smallest is wanted.
+
+**Result: the first line holds on one core and fails on two; the second fails
+but for its bytes.** `main` ff762ae against a451769, the last without it; both built by `program.sh`, one worker,
+one Intel core, alone on the machine, 11 pairs (25 for the small cases, 6 for the two `_use`); medians of new over
+old, quartiles for the assembly (`regions.py`, `logs/home-ff762ae.txt`). Answers, steps and iterations are the
+same bytes in all 14 cases.
+
+| Case | assemble, ms before, after | assemble | step_control | converge | symbolic | whole run |
+|---|---|---|---|---|---|---|
+| `tran_chain_10k` | 146, 65 | **0.40** (0.37 to 0.48) | 0.78 | 0.39 | 1.06 | 0.91 |
+| `logic_10k` | 149, 77 | **0.52** (0.50 to 0.56) | 0.61 | 0.39 | 1.02 | 0.88 |
+| `sram_10k` | 137, 64 | **0.43** (0.41 to 0.47) | 0.69 | 0.33 | 1.06 | 0.87 |
+| `ring_10k` | 72, 34 | 0.48 (0.47 to 0.50) | 0.70 | 0.38 | 1.04 | 0.90 |
+| `digital_pll` | 363, 213 | 0.56 (0.54 to 0.58) | 0.78 | 0.39 | 1.04 | 0.85 |
+| `caravel_clocking` | 255, 130 | 0.53 (0.45 to 0.72) | 0.65 | 0.34 | 1.06 | 0.88 |
+| `digital_pll_use` | 1,472, 754 | 0.52 (0.50 to 0.55) | 0.66 | 0.37 | 1.03 | 0.79 |
+| `caravel_clocking_use` | 2,377, 1,300 | 0.53 (0.52 to 0.66) | 0.66 | 0.38 | 1.07 | 0.80 |
+| `logic_1k` | 56, 25 | 0.44 (0.40 to 0.46) | 0.59 | 0.36 | 1.10 | 0.87 |
+| `tran_chain_1k` | 13.8, 4.9 | 0.36 (0.34 to 0.38) | 0.54 | 0.33 | 1.07 | 0.86 |
+| `tran_post_2k` | 90, 57 | 0.60 (0.57 to 0.64) | 0.78 | 0.30 | 1.16 | 0.87 |
+| `logic_100` | 3.7, 1.8 | 0.49 (0.48 to 0.50) | 0.65 | 0.56 | 1.18 | 0.89 |
+| `tran_chain_100` | 1.45, 0.64 | 0.44 (0.43 to 0.44) | 0.62 | 0.63 | 1.13 | 0.88 |
+| `op_chain_10k` | 0.56, 0.62 | 1.09 (1.00 to 1.14) | | 0.53 | 1.02 | 1.01 (1.00 to 1.03) |
+
+The clock of this host moves: milliseconds of two cases do not compare, the ratios do. Grouped, as first
+built, the operating point ran 1.02 to 1.03 times as long; its slots are only listed now (GA3).
+
+**With replay** (`bypass=budget`, pinned; at ff762ae the plan still leaves it out, "has not met its oracle"),
+11 pairs, `logs/home-ff762ae-replay.txt`, the same bytes; on `digital_pll` and `logic_10k` also on two workers:
+
+| Case | assemble, ms before, after | ratio | whole run | assembly's share of the run now |
+|---|---|---|---|---|
+| `digital_pll` | 247, 125 | 0.54 | 0.83 | 20% |
+| `caravel_clocking` | 354, 225 | 0.55 | 0.83 | 22% |
+| `logic_10k` | 186, 82 | 0.43 | 0.80 | 16% |
+| `tran_chain_10k` | 169, 78 | 0.45 | 0.77 | 19% |
+
+**What is left against `a-timed`** (79 ms on `digital_pll`, on another day). The core sums 66 terms a transistor there
+(243,208 in the matrix, 43,430 in the rows, 4,343 transistors): each of the 32 partials of G and C and each
+current and charge goes to every slot it stamps by itself. `a-timed` first makes each transistor's own 4 by 4 of G + w C
+and its four row entries, eight transistors at a time, and pulls those: 20 terms. And none of the layouts' rows are neighbours
+(0% of one word, against 100% on the chain). Making a transistor's own block first would cut the terms to a third; it
+changes the order of the sums, so the last digits, and is not built. That it closes the gap is an estimate.
+
+**Two real cores**, GitHub runners, 7 pairs, the same bytes on one worker and two (`cores.sh`,
+`logs/cores-d297d5ee.txt`); one worker over two, before and now; "alone" is the assembly by itself on cells that nobody rewrites:
+
+| Case (processor) | assemble, one worker | in the run | alone | step_control |
+|---|---|---|---|---|
+| `digital_pll` (EPYC 9V74) | 0.45 | 1.41, **1.79** | 1.48, 1.93 | 1.07, 1.48 |
+| `caravel_clocking` (EPYC 9V74) | 0.45 | 1.44, **1.74** | 1.55, 1.86 | 1.05, 1.49 |
+| `tran_post_2k` (Xeon 8573C) | 0.56 | 1.37, **1.73** | 1.29, 1.78 | 1.07, 1.61 |
+| `sram_10k` (Xeon 8573C) | 0.37 | 1.57, 1.56 | 1.67, 1.82 | 1.08, 1.66 |
+| `logic_10k` (Xeon 6975P-C) | 0.45 | 1.57, 1.38 | 1.78, 1.85 | 1.10, 1.73 |
+| `tran_chain_10k` (Xeon 6975P-C) | 0.37 | 1.31, 1.34 | 1.51, 1.56 | 1.10, 1.71 |
+
+The line asked for 1.6: three of six. On an EPYC 7763 at 1e3b01c `logic_10k` gained 1.57 and the chain
+1.55 (`logs/cores-1e3b01c.txt`), so the processor counts too. *What held the second core back before:* the
+product with the step-size plane was split by lanes, so at one lane it ran on one worker (26% of the
+assembly on `tran_post_2k`, under 1% on the MOS cases), and the slots were shared out by number, not by work. Both are
+gone. *What holds it back in the run now is not known.* It is not the split, which gains 1.56 to 1.93 alone. Nor does it follow the
+cells that the other core evaluated: they are 52% on `digital_pll`, which gains most, and 2 and 0% on
+`logic_10k` and the chain (`research/replay/README.md`).
+
+**The step bound and the convergence test: the line fails.** `converge` on `logic_10k` 0.39 for 0.35 (0.31 to 0.33 on
+three runners), and on two cores it is slower than on one: its 2 to 4 us an iteration are not worth a second worker, and it no longer asks for one
+under 16,384 unknowns. `step_control` 0.61 for 0.50. Its passes by themselves, warm, take 0.51 of the time on `logic_10k` (`logs/home-passes-8ac6b4c.txt`:
+the bound 139 to 58 us, the rows' charges 27 to 4), so I read the rest as planes that left the cache since the last step; not
+measured. On two cores it gains 1.48 to 1.73 where it gained 1.05 to 1.10.
+
+**Several lanes** (the assembly alone, d3a14b4, `logs/home-lanes-d3a14b4.txt`): 0.69 to 0.90 of the old one at eight lanes, 0.70 to 0.97 at three.
+
+**The tables** took 0.3 ms on `logic_1k` and 1.3 to 3.1 at 10,000 transistors at 8ac6b4c, which is what 9 to 12
+iterations save; less since the held columns are not copied.
