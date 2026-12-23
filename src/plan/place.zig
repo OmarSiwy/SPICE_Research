@@ -185,7 +185,10 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     if (overrides.linear == .dense_lu and features.unknowns > dense_unknowns_max) return error.PinNotApplicable;
     // The held factor is a transient's, on the host, on a matrix the trial found one for.
     const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features) and (overrides.factor orelse .cpu) == .cpu;
-    if (overrides.linear == .held_factor and (family != .transient or features.held_entries == null)) return error.PinNotApplicable;
+    if (overrides.linear == .held_factor) {
+        if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
+        if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
+    }
     set(&combined, .linear, if (overrides.linear == .dense_lu)
         Choice(planning.Linear){ .value = .dense_lu, .class = .rounding, .reason = .pinned }
     else if (holds)

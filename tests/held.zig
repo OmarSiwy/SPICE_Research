@@ -172,7 +172,7 @@ test "a held factor pinned where there is none is refused by name, and reaches a
     try testing.expectEqual(plan.Linear.sparse_lu, taken.plans[0].?.what.linear);
     try testing.expectEqual(plan.Linear.held_factor, taken.plans[1].?.what.linear);
     const forbidden = try solve(arena.allocator(), &chain, &both, parameters, pins, .reference, 1);
-    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, forbidden.refusals[1].?);
+    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinForbidden } }, forbidden.refusals[1].?);
     const beside_ac = [_]core.Query{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const whole = try solve(arena.allocator(), &chain, &beside_ac, parameters, pins, .{}, 1);
     try testing.expectEqual(null, whole.refusals[0]);
