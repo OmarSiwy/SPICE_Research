@@ -5,7 +5,7 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 ## The answer
 
 1. **Everything small-signal is linear and independent by frequency**: frequencies are lanes of one complex factor on the operating point's pivots ([cA04-ac](verdicts/05a-small-signal-periodic-envelope.md#ca04-ac-ac-as-one-complex-solve-a-frequency-frequencies-as-lanes-taken)); one transposed solve gives every noise source and every sensitivity ([cA05-adj](verdicts/05a-small-signal-periodic-envelope.md#ca05-adj-the-adjoint-one-transposed-solve-for-all-sources-and-parameters-taken)).
-2. **Noise at one instant** of any trajectory is one backward sweep over a stored transient ([r1-A6](verdicts/05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken)), not hundreds of noise lanes.
+2. **Noise at one instant** of any trajectory is one backward sweep over a published transient ([r1-A6](verdicts/05a-small-signal-periodic-envelope.md#r1-a6-noise-at-one-instant-by-an-adjoint-sweep-taken)), not hundreds of noise lanes.
 3. **Periodic steady state**: harmonic balance for smooth waves ([cA07-hb](verdicts/05a-small-signal-periodic-envelope.md#ca07-hb-harmonic-balance-matrix-free-with-the-mean-as-preconditioner-taken-pinned)), shooting for sharp ones ([cA08-shoot](verdicts/05a-small-signal-periodic-envelope.md#ca08-shoot-shooting-on-a-fixed-grid-taken)). Balance has no chain of steps; shooting's chain is the best place to try a window, because its grid is known ([cA08-ms](verdicts/04b-parallel-in-time.md#ca08-ms-multiple-shooting-taken)).
 4. **Slow envelopes**: a warped envelope with the frequency unknown ([r3-S4](verdicts/05a-small-signal-periodic-envelope.md#r3-s4-warped-envelope-for-oscillators-taken)); add phase events for loops with dividers ([r4-D5](verdicts/05a-small-signal-periodic-envelope.md#r4-d5-phase-events-on-a-warped-envelope-open-not-testable-here)).
 5. **Ensembles**: multilevel sampling over chord iterations on one nominal factor ([r2-B4](verdicts/05b-ensembles-and-mixed-signal.md#r2-b4-multilevel-monte-carlo-over-the-iteration-index-discarded-as-a-default)), Sobol points ([r3-X4](verdicts/05b-ensembles-and-mixed-signal.md#r3-x4-scrambled-sobol-points-taken)), shifted sampling for tails ([li-IS](verdicts/05b-ensembles-and-mixed-signal.md#li-is-adaptive-mean-shift-importance-sampling-for-tails-taken-with-a-centre-for-every-region)).
@@ -87,9 +87,9 @@ AC, noise, sensitivity, poles, periodic steady state, envelope, ensembles, mixed
 
 | Piece | Module | State |
 |---|---|---|
-| AC, noise, S-parameters, tf, sens, pz | `src/analysis/`, `src/small_signal/` | built; no flicker, no device parameters, poles to 200 unknowns |
+| AC, noise, S-parameters, tf, sens, pz | `src/analysis/`, `src/small_signal/` | built; flicker not in `pnoise`; past 200 unknowns the poles and zeros nearest a point |
 | Shooting, balance, periodic AC and noise | `src/periodic/`, `src/solver/steady/` | built; balance runs when pinned |
-| Sampled noise | `src/solver/integrate/adjoint_noise.zig`, `trajectory.zig` | body built, nothing records a trajectory: PLAN step 5 |
+| Sampled noise | `src/analysis/tnoise.zig`, `src/small_signal/sampled_noise.zig` | built on the published points, white sources, no events; bars replay for its run (DECISIONS TN1) |
 | Warped envelope | `src/solver/integrate/warped_envelope.zig` | stub: PLAN step 5 |
 | Ensembles | `src/estimate/`, `Batch.chord` | built, pinned; Sobol and shifted sampling: PLAN step 5 |
 | Digital primitives | `src/device/models/toggle.zig`, `nand.zig`, `bridge.zig` | built |
