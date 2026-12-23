@@ -1,0 +1,45 @@
+# Third order from the last three currents: design and line (23 December 2026, before any judged run)
+
+One step for the whole circuit, ngspice's own step control, candidate A (`a-timed`) in everything else. Found in [round 7](../../round7/a/B.md): with a transistor's current integrated by a parabola through its last three values in place of a line through two, the error of `digital_pll_use` on ngspice's own steps fell from 0.119 to 0.014 mV rms. Option `third=` of `a-timed`; off, the program is A bit for bit.
+
+Neighbours. `c-ros3p` is of third order too, by three solves and two evaluations a step; this takes no solve and no evaluation more than A, and needs two older currents. `cA12-exp` and `c-ros3p` say where the gain lies: in the order. `NG-Restart` and `c-corner`: ngspice's restart behind a corner is worth its steps, so it stays.
+
+## The rule
+
+A row says: the charge on the node changed by what flowed in. For each element `e` with static current `i_e` and step `h` after a step `h1`, `r = h / h1`:
+
+    trapezoid     h (i(t) + i(t - h)) / 2
+    third order   h (w i(t) + o i(t - h) + v i(t - h - h1)),   w = 1/2 - r / (6 (1 + r)),  o = 1/2 + r / 6,  v = -r^2 / (6 (1 + r))
+
+(equal steps: 5/12, 8/12, -1/12: Adams and Moulton). Divided by `h / 2` a transistor's lines are scaled by `2 w` in matrix and right side, and `2 o i(t - h) + 2 v i(t - h - h1)` goes to the step's known part. An iterate pays one factor for eight transistors; a step pays the known part and keeps two currents of three terminals for each transistor.
+
+**Charge.** The weights belong to the element, not to the net. What leaves one net through a transistor enters the other with the same number, whatever the rule of its neighbours, and a transistor's four currents sum to zero. So two transistors of different order on one net conserve charge as two of one order do. (Weights by net would not: a current between two nets would be counted twice, differently.) Wires and capacitors: capacitors need no rule, their charge is a function of the voltages; wires stay with the trapezoid.
+
+**Who decides.** The transistor's two channel nets, each a set of nodes joined by wires. `s = h (sum of the net's transistor conductances to itself) / (sum of its capacitances)`, both from the last accepted point, fixed for the step. Third order if `s max(1, r) <= 3` on both; else the trapezoid. A net that hangs on a source by wires (a supply) does not vote: the wires hold it.
+
+**Why 3.** At equal steps the rule is stable on the real axis to 6, at `r` = 1.5 to 4 and at `r` = 2 to 3, that is to `6 / r` from `r = 1` up. The eigenvalues of a network of conductances over capacitances lie in discs around `-s` of radius `s` (Gershgorin), so between 0 and `-2 s`. The largest root over the whole disc, computed on a grid: 1.000 for `s = 3` at `r` up to 1, for `s = 2` at 1.5, for `s = 1.5` at 2; over it as soon as `s r` passes 3 (1.24, 1.20). What this does not cover: a gate's transconductance (its loops are not conductances; a circuit may have them unstable by itself), and conductances that grow in the step. Those are for the test.
+
+**An oscillator.** On the imaginary axis the trapezoid keeps the amplitude exactly and errs in phase (0.74 degrees a period at 40 steps). This rule feeds a lossless oscillation: 1.0010 a period at 40 steps, 1.008 at 20, 1.0001 at 80. A ring of inverters has losses and clips, so it should not show; an LC tank of quality over some thousand at 40 steps a period would grow. The testbed has no inductor. A core that has them must keep the trapezoid for what conducts into a tank, or refuse this rule where a circuit holds an inductor; until that is tried, the second.
+
+**At a corner** ngspice takes one step of first order. It stays so for every element (`w = 1`). The step after it has the corner and the point behind it as its two older currents, both on the new side, since a current is a function of the voltages and does not jump: third order starts there. **After a rejected step** nothing of it is kept; the older currents belong to accepted points, and `r` follows from the new `h`. **At unequal lengths** the weights above hold for any `r`; ngspice lets a step at most double.
+
+**ngspice's truncation bound** is left as it is: it holds the steps on edges as before.
+
+## The longest step
+
+ngspice takes `min(print step, length / 50)` where the deck gives no fourth number on `.tran`. That one is stretched by `stretch`. One that the user gives is kept. The testbed's decks give none, so in every one of them the longest step is ngspice's own; the table of results says what held the steps: that longest one, corners, truncation or doubling.
+
+**Between the points.** Where a step is over ngspice's own longest, points are added to the output at that distance, by the cubic through the four accepted points around (three beside a corner, none taken across one). They are computed after the step behind them and their time is in the loop's.
+
+## Line
+
+Tuning, on circuits that judge nothing: `ring_100`, `logic_100`, `sram_100`, `sampler_100`, `logic_1k`, `sram_1k`, `logic_1k_rc`, `mesh_600`, `tran_chain_100`, `tran_post_200`, `islands`, and round 5's twelve `u_` circuits, spent already. (`digital_pll_use` gave the idea, so it is no stranger; `third = 3` was used there.) What is tuned: `stretch`, and nothing else if it can be helped. Then one run of everything below, at one setting.
+
+Dead if any of these fails:
+
+1. **Error**: against the fine reference, rms and worst, at the run's own points and along lines at the fine run's times, no greater than A's own (the campaign's resolution of 0.5% allowed) on every case: the nine large ones, `gain`, `attack`, `pulse_train`, `ring_1k`, `logic_1k_t50`, `sampler_1k_t50`, `tran_post_200_shuffled`, round 5's `v_` twelve and the new ones.
+2. **Oscillators** (`ring_1k`, `ring_10k`, `v_ring_0v8`, `v_ring_long`, `v_ring_wires` and two of the new ones): over the whole run the error of the period and that of the amplitude, against the fine reference, no greater than A's (or under 1e-5 of either, what the reading resolves).
+3. **Time**, one core, alone, in turn with A, medians of five: at most 0.75 of A's loop on `digital_pll_use` and on `caravel_clocking_use`; the geometric mean over the nine large ones (these two, `logic_10k`, `sram_10k`, `ring_10k`, `tran_chain_10k`, `tran_post_2k`, `digital_pll`, `caravel_clocking`) at most 0.9; none over 1.02.
+4. Eight circuits nobody has run (`new.py`, their seeds fixed in this commit) are in 1 and 2.
+
+Read beside it, no line: the same steps as today with third order on (`stretch = 1`): error over ngspice's, and the loop's time.
