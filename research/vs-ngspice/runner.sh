@@ -41,6 +41,11 @@ fastest)
   ngspice ng-omp --enable-openmp ""
   case " $* " in *native*) ngspice ng-native --disable-openmp "-O3 -march=native"; ngspice ng-omp-native --enable-openmp "-O3 -march=native" ;; esac
   driver "$root" "$here/zig-out/release"
+  (cd "$here" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease -Dprobe=true --prefix zig-out/release-probe) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  # The layouts' decks, settled starts and fine tables, and the two in use, when one is asked for.
+  case " $* " in *digital_pll*|*caravel_clocking*)
+    { bash "$root/research/campaign/iterations/layout_cases.sh" digital_pll caravel_clocking && bash "$root/research/campaign/matrix/in_use_cases.sh"; } > /tmp/layouts.log 2>&1 || { tail -40 /tmp/layouts.log; exit 1; } ;;
+  esac
   python3 -I "$here/fastest.py" run logs=logs/fastest "$@"
   python3 -I "$here/fastest.py" table logs=logs/fastest ;;
 *) sed -n '2,10p' "$0"; exit 2 ;;

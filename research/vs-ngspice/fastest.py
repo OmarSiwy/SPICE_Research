@@ -1,175 +1,284 @@
 #!/usr/bin/env python3
-"""The core against the fastest ngspice there is for each case, on one
-thread and on many: ngspice's two solvers (Sparse 1.3, its default, and KLU)
-from its serial build and from its OpenMP build, and the core at the same
-thread counts, all interleaved on one machine; one JSON record per case and
-the tables out.
+"""The core against the fastest ngspice there is, case by case: both on one
+core, then both on two real cores, in turns on one machine. The table out.
 
-Usage (from this directory, after `./build.sh`; best alone on real cores):
-    python3 -I fastest.py run [threads=1,16,32] [builds=stock] [runs=5] [slow=3] [logs=<folder>] <case>...
+Usage (from this directory; `runner.sh fastest` prepares a runner of GitHub's):
+    python3 -I fastest.py run [cores=1,2] [builds=stock] [runs=5] [slow=3] [logs=<folder>] <case>...
     python3 -I fastest.py table [logs=<folder>]
-    # builds: stock (ngspice's own compiler flags), native (-O3 -march=native), or both by comma;
-    # runs: rounds a case gets, slow: rounds once a round has taken over a minute
+    # cases: those of ../testbed/cases.py, and the layouts (LAYOUTS) from their settled start
+    # builds: stock (ngspice's own compiler flags), native (-O3 -march=native), or both by comma
+    # runs: rounds a case gets, slow: rounds once a round has taken over two minutes
 
-The gain is quoted against the fastest configuration of ngspice, named: on
-one thread against its one-thread runs, on n against any run of up to n
-threads, since a user may always take fewer. A round runs every
-configuration once, starting at another one each time. After the first
-round an ngspice configuration that took over twice the fastest of its
-thread count is not run again: it cannot be the fastest, and its one time
-is marked as such. Both programs report wall time (ngspice's
-`misc_time.c`: `omp_get_wtime` and `CLOCK_MONOTONIC`): its analysis time
-against the core's build plus run, as in `compare.py`, whose circuits,
-decks and agreement this uses. ngspice's OpenMP covers the device loads of
-BSIM4 and not its solvers.
+*ngspice*, 45.2: its two solvers (Sparse 1.3, its default, and KLU), each from
+its serial build and, on more than one core, from its OpenMP build with that
+many threads too. The gain is over the fastest of them all, named; a serial
+build stays in the race on two cores, since a user may always choose it.
+After the first round one that took over twice the fastest of its cores is
+not run again: it cannot be the fastest (marked *).
+*Times.* Transient: ngspice's `Transient analysis time`; the core's run less
+its operating point and its planning, scheduling and symbolic step, from the
+build with the probe in, whose clock reads it pays for. Whole: ngspice's
+`Total analysis time` (set-up, temperature, operating point, transient);
+the core's circuit build and run, from the release build. Neither has the
+reading of the deck or the writing of answers in it. A layout has no
+operating point: both start at the settled state (`uic`).
+*Places.* Every process is held to the cores it may use, each a real one
+(one processor of a pair of siblings). A round runs every configuration
+once, starting at another one each time.
+*Accuracy.* Both at their defaults, against the testbed's fine tables where a
+case has one: the worst error at a program's own points over the watched
+nodes, and its root mean square; the core's over ngspice's.
 """
 import json
 import os
 import re
+import statistics
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # `-I` leaves the script's own folder out
 sys.dont_write_bytecode = True
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "testbed")]  # `-I` leaves the script's own folder out
 import compare as c  # noqa: E402
+import cases as testbed  # noqa: E402
 
+DATA = os.path.join(testbed.DATA, "cases")
 ORACLE = "/home/claude/work/r4/oracle"
-# Per build: ngspice's folder without OpenMP and with it (made as research/testbed/remote/setup.sh makes the first).
+# Per build: ngspice's folder without OpenMP and with it.
 BUILDS = {"stock": ("ng", "ng-omp"), "native": ("ng-native", "ng-omp-native")}
-SOLVERS = {"Sparse 1.3": "", "KLU": ".options klu"}
+SOLVERS = {"Sparse 1.3": "", "KLU": "klu"}
+LAYOUTS = ("digital_pll", "digital_pll_use", "caravel_clocking", "caravel_clocking_use")
+WATCHED = 64
 DROPPED_BEYOND = 2.0
-SLOW_ROUND_SECONDS = 60.0
+SLOW_ROUND_SECONDS = 120.0
+SETUP = ("schedule", "plan", "symbolic")
 
 
-def configurations(threads, builds):
-    """Every (label, binary, solver, threads) of ngspice."""
+class Circuit:
+    """A testbed case for both programs: `core` text, and ngspice's elements, start and transient line."""
+
+    def __init__(self, name):
+        self.name = name
+        d = testbed.describe(name)
+        self.nodes = list(d.nodes)
+        self.watch = d.watch = spread_out(self.nodes)
+        if d.analysis[0] != "tran":
+            raise SystemExit(f"{name} is no transient")
+        self.core = d.core_text()
+        deck = d.ngspice_deck("OUT").splitlines()
+        at = deck.index(".options klu")
+        self.elements, self.tran = deck[:at], next(line for line in deck if line.startswith("tran "))
+        self.transistors = len(d.transistors)
+
+
+class Layout(Circuit):
+    """A layout's campaign case, from its settled start, the first row of ngspice's own table."""
+
+    def __init__(self, name):
+        self.name = name
+        lines = open(os.path.join(DATA, name + ".txt")).read().split("\n")
+        self.nodes = [line.split()[1] for line in lines if line.startswith("node ")]
+        self.watch = spread_out(self.nodes)
+        with open(os.path.join(DATA, name + ".ngspice"), "rb") as table:
+            _, columns = struct.unpack("<2q", table.read(16))
+            start = struct.unpack(f"<{columns + 1}d", table.read(8 * (columns + 1)))[1:]
+        lines = [line for line in lines if line.strip() and not line.startswith("watch")]
+        cut = next(k for k, line in enumerate(lines) if line.startswith("tran"))
+        begun = [f"start {n} {v!r}" for n, v in zip(self.nodes, start)]
+        self.core = "\n".join(lines[:cut] + begun + lines[cut:] + ["watch " + " ".join(self.watch)]) + "\n"
+        self.elements, geometry, made = ["* " + name] + [c.card(k)[0] for k in ("nch", "pch")], {}, 0
+        for line in lines:
+            w = line.split()
+            made += 1
+            if w[0] == "card":
+                geometry[w[1]] = w[1].split("_")[0] + " " + " ".join(w[5:w.index("parameters")])
+            elif w[0] == "vdc":
+                self.elements.append(f"v{made} {w[1]} {w[2]} dc {w[3]}")
+            elif w[0] == "vpulse":
+                self.elements.append(f"v{made} {w[1]} {w[2]} pulse({' '.join(w[3:])})")
+            elif w[0] in ("r", "c"):
+                self.elements.append(f"{w[0]}{made} {w[1]} {w[2]} {w[3]}")
+            elif w[0] == "m":
+                self.elements.append(f"m{made} {w[2]} {w[3]} {w[4]} {w[5]} {geometry[w[1]]}")
+            elif w[0] == "tran":
+                self.tran = " ".join(w) + " uic"
+        self.elements += [f".ic v({n})={v!r}" for n, v in zip(self.nodes, start)]
+        self.transistors = sum(line.startswith("m ") for line in lines)
+
+
+def spread_out(nodes):
+    return nodes if len(nodes) <= WATCHED else [nodes[k * len(nodes) // WATCHED] for k in range(WATCHED)]
+
+
+def deck_of(circuit, out, solver, threads):
+    lines = circuit.elements + [f".options acct {SOLVERS[solver]}".rstrip(), ".control"]
+    lines += [f"set num_threads={threads}"] if threads else []
+    lines += ["set wr_singlescale", "set wr_vecnames", "option numdgt=17", circuit.tran, "rusage all"]
+    return "\n".join(lines + [f"wrdata {out} " + " ".join(f"v({n})" for n in circuit.watch), "quit", ".endc", ".end"]) + "\n"
+
+
+def real_cores():
+    """One processor of each core this process may use, then their siblings."""
+    first, later, seen = [], [], set()
+    for cpu in sorted(os.sched_getaffinity(0)):
+        at = f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list"
+        core = open(at).read().strip() if os.path.exists(at) else str(cpu)
+        (later if core in seen else first).append(cpu)
+        seen.add(core)
+    return first
+
+
+def configurations(cores, builds):
+    """Every (label, program, folder of ngspice, solver, OpenMP threads or 0, cores)."""
     rows = []
-    for n in threads:
+    for n in cores:
+        rows.append((f"core {n}", "core", None, None, 0, n))
         for build in builds:
-            binary = os.path.join(ORACLE, BUILDS[build][n > 1], "bin", "ngspice")
-            rows += [(f"{build}, {solver}, {'OpenMP ' if n > 1 else ''}{n} thread{'s' if n > 1 else ''}", binary, solver, n) for solver in SOLVERS]
+            for solver in SOLVERS:
+                rows.append((f"{build} {solver} serial {n}", "ngspice", BUILDS[build][0], solver, 0, n))
+                if n > 1:
+                    rows.append((f"{build} {solver} OpenMP {n}", "ngspice", BUILDS[build][1], solver, n, n))
     return rows
 
 
-def deck_of(description, out, solver, threads):
-    """`compare.py`'s deck under another solver and thread count."""
-    deck = description.ngspice_deck(out)
-    if deck.count(".options klu\n") != 1 or deck.count("\n.control\n") != 1:
-        raise SystemExit("compare.py's deck has changed: fastest.py cannot set the solver")
-    deck = deck.replace(".options klu\n", SOLVERS[solver] + "\n" if SOLVERS[solver] else "")
-    return deck.replace("\n.control\n", f"\n.control\nset num_threads={threads}\n") if threads > 1 else deck
+def held_to(cores, words, work):
+    began = time.perf_counter()
+    done = subprocess.run(["taskset", "-c", ",".join(map(str, cores)), *words], capture_output=True, text=True, cwd=work, check=False)
+    if done.returncode:
+        raise SystemExit(f"{' '.join(words)}: {done.stdout[-1500:]}\n{done.stderr[-1500:]}")
+    return done.stdout + "\n" + done.stderr, time.perf_counter() - began
 
 
-def check_solver(result, solver):
-    """Refuses a run that took another solver than the one asked for."""
-    if ("Using KLU" in result["log"]) != (solver == "KLU"):
-        raise SystemExit(f"asked ngspice for {solver}, its log says otherwise")
-
-
-def counts(description, result):
-    usage = result["rusage"]
-    if description.analysis[0] != "tran":
-        return {"iterations": usage.get("Total iterations")}
-    return {"iterations": usage.get("Transient iterations"), "accepted": usage.get("Accepted timepoints"),
-            "rejected": usage.get("Rejected timepoints")}
-
-
-def one_run(description, text, row, work, name):
-    """One fresh process of configuration `row`: its seconds and what to keep of it."""
-    kind, _, binary, solver, n = row
-    if kind == "core":
-        result = c.run_core("release", text, work, name, n)
-        return (result["build_ns"] + result["run_ns"][0]) * 1e-9, result
-    out = os.path.join(work, "ng.txt")
-    result = c.run_ngspice(binary, deck_of(description, out, solver, n), work, name)
-    check_solver(result, solver)
-    return c.ngspice_seconds(result)[1], {"answers": c.ngspice_answers(description, result, out),
-                                          "counts": counts(description, result), "ladder": c.rung(result["log"])}
-
-
-def too_slow(rows, times):
-    """The ngspice configurations over `DROPPED_BEYOND` times the fastest of their thread count."""
-    dropped = set()
-    for n in {row[4] for row in rows}:
-        group = [row[1] for row in rows if row[0] == "ngspice" and row[4] == n]
-        best = min(times[label][0] for label in group)
-        dropped |= {label for label in group if times[label][0] > DROPPED_BEYOND * best}
-    return dropped
-
-
-def measure(name, threads, builds, runs, slow):
-    description = c.CASES[name]()
-    record = {"case": name, "size": description.size(), "analysis": list(description.analysis), "threads": threads,
-              "machine": c.machine() | {"lscpu": subprocess.run(["lscpu"], capture_output=True, text=True).stdout},
-              "load_before": c.load(), "ngspice": {}, "core": {}}
-    with tempfile.TemporaryDirectory() as work:
-        c.watch_swinging(description, work, name)
-        text = description.core_text()
-        rows = [("ngspice", *row) for row in configurations(threads, builds)] + [("core", f"core, {n}", None, None, n) for n in threads]
-        times, last, dropped, done = {row[1]: [] for row in rows}, {}, set(), 0
-        while done < runs:
-            started = time.perf_counter()
-            for step in range(len(rows)):
-                row = rows[(step + done) % len(rows)]
-                if row[1] not in dropped:
-                    seconds, last[row[1]] = one_run(description, text, row, work, name)
-                    times[row[1]].append(seconds)
-            dropped = dropped or too_slow(rows, times)
-            done += 1
-            if time.perf_counter() - started > SLOW_ROUND_SECONDS:
-                runs = min(runs, slow)
-        first = last[f"core, {threads[0]}"]
-        for kind, label, _, solver, n in rows:
-            result = last[label]
-            entry = {"threads": n, "seconds": c.median_spread(times[label]), "dropped": label in dropped}
-            if kind == "ngspice":
-                entry |= {"solver": solver, "counts": result["counts"], "ladder": result["ladder"],
-                          "core_agrees": c.compare(description, result["answers"], first)}
-            else:
-                entry |= {"same_bits_as_first": result["rows"] == first["rows"], "steps": result["steps"], "iterations": result["iterations"],
-                          "status": result["status"], "evaluations": result["evaluations"], "plan": result["plan"]}
-            record[kind][label] = entry
-    record["load_after"] = c.load()
-    return record
-
-
-def gains(record):
-    """Per thread count: the core's times, the fastest ngspice of up to that
-    many threads by name with its times, and the ratio of the medians."""
-    out = []
-    for core in record["core"].values():
-        n = core["threads"]
-        name, best = min(((k, v) for k, v in record["ngspice"].items() if v["threads"] <= n), key=lambda kv: kv[1]["seconds"]["median"])
-        out.append((n, core["seconds"], name, best["seconds"], best["seconds"]["median"] / core["seconds"]["median"]))
+def run_core(circuit, cores, work, variant):
+    path, answers = os.path.join(work, circuit.name + ".txt"), os.path.join(work, "answers")
+    if not os.path.exists(path):
+        open(path, "w").write(circuit.core)
+    held_to(cores, [c.DRIVER[variant], path, answers, f"workers={len(cores)}", "repeats=1"], work)
+    text = open(answers).read()
+    out = c.parse_core(text)
+    if out["status"] != "complete":
+        raise SystemExit(f"the core on {circuit.name}: {out['status']}")
+    out["ledger"] = {int(k): int(ns) for k, ns in re.findall(r"^ledger_row (\d+) (\d+)", text, re.M)}
     return out
 
 
-def spread(seconds):
-    return f"{seconds['median'] * 1e3:,.4g} ({seconds['min'] * 1e3:,.4g} to {seconds['max'] * 1e3:,.4g})"
+def seconds_of_core(circuit, cores, work):
+    """The transient alone and the whole, in seconds, and the release run."""
+    release, probed = run_core(circuit, cores, work, "release"), run_core(circuit, cores, work, "release_probe")
+    ahead = sum(probed["ledger"].get(k, 0) for k in probed["ledger"] if k > 0) + sum(probed["regions"].get(r, [0, 0, 0])[2] for r in SETUP)
+    return {"transient": (probed["run_ns"][0] - ahead) * 1e-9, "whole": (release["build_ns"] + release["run_ns"][0]) * 1e-9}, release
+
+
+def seconds_of_ngspice(circuit, row, cores, work):
+    _, _, folder, solver, threads, _ = row
+    path, out = os.path.join(work, "deck.cir"), os.path.join(work, "out.txt")
+    open(path, "w").write(deck_of(circuit, out, solver, threads))
+    log, _ = held_to(cores, [os.path.join(ORACLE, folder, "bin", "ngspice"), "-b", path], work)
+    if ("Using KLU" in log) != (solver == "KLU"):
+        raise SystemExit(f"asked ngspice for {solver}, its log says otherwise")
+    usage = {m[1]: float(m[2]) for m in re.finditer(r"^([A-Za-z][A-Za-z ,\-]+?)(?: \(seconds\))? = ([-+0-9.eE]+)\s*$", log, re.M)}
+    rows = np.loadtxt(out, skiprows=1, ndmin=2)
+    return {"transient": usage["Transient analysis time"], "whole": usage["Total analysis time"]}, {
+        "rows": rows, "accepted": int(usage["Accepted timepoints"]), "rejected": int(usage["Rejected timepoints"]), "iterations": int(usage["Transient iterations"])}
+
+
+def errors(circuit, rows):
+    """The worst error at the rows' own times over the watched nodes, and its root mean square, in volts; None without a fine table."""
+    path = os.path.join(DATA, circuit.name + ".fine")
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as file:
+        points, columns = np.fromfile(file, np.int64, 2)
+        table = np.memmap(path, np.float64, "r", 16, (int(points), int(columns) + 1))
+        time_of = np.array(table[:, 0])
+        rows = np.asarray(rows)
+        away = np.column_stack([rows[:, 1 + k] - np.interp(rows[:, 0], time_of, np.array(table[:, 1 + circuit.nodes.index(n)])) for k, n in enumerate(circuit.watch)])
+    return [float(np.abs(away).max()), float(np.sqrt((away ** 2).mean()))]
+
+
+def middle(values):
+    return {"median": statistics.median(values), "least": min(values), "most": max(values), "runs": len(values)}
+
+
+def measure(name, cores, builds, runs, slow):
+    circuit = Layout(name) if name in LAYOUTS else Circuit(name)
+    places = real_cores()
+    if len(places) < max(cores):
+        raise SystemExit(f"{len(places)} real cores here, {max(cores)} asked")
+    rows = configurations(cores, builds)
+    times, last, dropped, done = {row[0]: [] for row in rows}, {}, set(), 0
+    with tempfile.TemporaryDirectory() as work:
+        while done < runs:
+            began = time.perf_counter()
+            for step in range(len(rows)):
+                row = rows[(step + done) % len(rows)]
+                if row[0] in dropped:
+                    continue
+                at = places[:row[5]]
+                seconds, last[row[0]] = seconds_of_core(circuit, at, work) if row[1] == "core" else seconds_of_ngspice(circuit, row, at, work)
+                times[row[0]].append(seconds)
+            if not done:
+                for n in cores:
+                    group = [r[0] for r in rows if r[1] == "ngspice" and r[5] == n]
+                    best = min(times[k][0]["transient"] for k in group)
+                    dropped |= {k for k in group if times[k][0]["transient"] > DROPPED_BEYOND * best}
+            done += 1
+            if time.perf_counter() - began > SLOW_ROUND_SECONDS:
+                runs = min(runs, slow)
+    record = {"case": name, "transistors": circuit.transistors, "nodes": len(circuit.nodes), "machine": c.machine(), "real_cores": len(places), "load": c.load(),
+              "times": {k: {w: middle([t[w] for t in v]) for w in ("transient", "whole")} | {"dropped": k in dropped} for k, v in times.items()}}
+    ours, theirs = last[f"core {cores[0]}"], next(last[r[0]] for r in rows if r[1] == "ngspice")
+    record["core"] = {"steps": ours["steps"], "plan": ours["plan"], "evaluations": ours["evaluations"], "error": errors(circuit, ours["rows"]),
+                      "same_bits": all(last[f"core {n}"]["rows"] == ours["rows"] for n in cores)}
+    record["ngspice"] = {k: theirs[k] for k in ("accepted", "rejected", "iterations")} | {"error": errors(circuit, theirs["rows"])}
+    a, b = np.asarray(ours["rows"]), theirs["rows"]
+    record["apart"] = float(np.abs(a[:, 1:] - b[:, 1:]).max()) if a.shape == b.shape else None
+    return record
+
+
+def gains(record, what):
+    """Per number of cores: the core's times, the fastest ngspice by name and its times, the ratio of the medians."""
+    out = {}
+    for label, own in record["times"].items():
+        if not label.startswith("core "):
+            continue
+        n = label.split()[1]
+        name, best = min(((k, v) for k, v in record["times"].items() if not k.startswith("core ") and k.endswith(" " + n)), key=lambda kv: kv[1][what]["median"])
+        out[n] = (own[what], name.rsplit(" ", 1)[0], best[what], best[what]["median"] / own[what]["median"])
+    return out
+
+
+def shown(t):
+    return f"{t['median'] * 1e3:,.4g} ({t['least'] * 1e3:,.4g} to {t['most'] * 1e3:,.4g})"
 
 
 def table(records):
     for cpu in sorted({r["machine"]["cpu"] for r in records}):
         mine = [r for r in records if r["machine"]["cpu"] == cpu]
-        print(f"\n**{cpu}**, {mine[0]['machine']['vcpus']} CPUs seen; ms, median (least to most).\n")
-        print("| Case | Threads | Core | Fastest ngspice | Its time | Gain |\n|---|---|---|---|---|---|")
+        print(f"\n**{cpu}**, {mine[0]['real_cores']} real cores, a shared machine; ms, median (least to most).")
+        for what in ("transient", "whole"):
+            print(f"\n{'Transient analysis' if what == 'transient' else 'Whole run: set-up, operating point and transient'}:\n")
+            print("| Case | Transistors | Cores | Core | Fastest ngspice | Its time | Gain |\n|---|---|---|---|---|---|---|")
+            for r in mine:
+                for n, (own, name, best, gain) in gains(r, what).items():
+                    print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** |")
+        print("\nAccuracy, both at their defaults:\n\n| Case | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Apart at equal points, mV | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 9)
         for r in mine:
-            for n, core, name, best, gain in gains(r):
-                print(f"| `{r['case']}` | {n} | {spread(core)} | {name} | {spread(best)} | **{gain:.3g}** |")
-        print("\nEvery configuration of ngspice, median ms (one run where marked *):\n")
-        labels = list(dict.fromkeys(k for r in mine for k in r["ngspice"]))
-        print("| Case | " + " | ".join(labels) + " | Core agrees with each | On VerA's slow path |\n|" + "---|" * (len(labels) + 3))
+            s, g, e, f = r["core"]["steps"], r["ngspice"], r["core"]["error"], r["ngspice"]["error"]
+            cells = [f"{e[0] * 1e3:.4g}, {f[0] * 1e3:.4g}", f"{e[1] * 1e3:.4g}, {f[1] * 1e3:.4g}", f"{e[0] / f[0]:.3f}, {e[1] / f[1]:.3f}"] if e and f else ["no fine table"] * 3
+            apart = "other points" if r["apart"] is None else f"{r['apart'] * 1e3:.2g}"
+            print(f"| `{r['case']}` | {s['accepted']}, {s['rejected']}, {s['iterations']} | {g['accepted']}, {g['rejected']}, {g['iterations']} | " + " | ".join(cells) +
+                  f" | {apart} | {'equal' if r['core']['same_bits'] else 'DIFFER'} | {c.slow_path(r['core']) or 'none'} |")
+        print("\nEvery configuration of ngspice, transient, median ms (one run where marked *):\n")
+        labels = list(dict.fromkeys(k for r in mine for k in r["times"] if not k.startswith("core ")))
+        print("| Case | " + " | ".join(labels) + " |\n|" + "---|" * (len(labels) + 1))
         for r in mine:
-            cells = [f"{r['ngspice'][k]['seconds']['median'] * 1e3:,.4g}{'*' if r['ngspice'][k]['dropped'] else ''}" if k in r["ngspice"] else "-"
-                     for k in labels]
-            agree = all(v["core_agrees"]["agree"] for v in r["ngspice"].values())
-            bits = all(v["same_bits_as_first"] for v in r["core"].values())
-            core = next(iter(r["core"].values()))
-            slow = (c.slow_path(core) or "none") if core["evaluations"] else "UNKNOWN"
-            print(f"| `{r['case']}` | " + " | ".join(cells) + f" | {'yes' if agree else 'NO'}{'' if bits else ', workers DIFFER'} | {slow} |")
+            print(f"| `{r['case']}` | " + " | ".join(f"{r['times'][k]['transient']['median'] * 1e3:,.4g}{'*' if r['times'][k]['dropped'] else ''}" if k in r["times"] else "-" for k in labels) + " |")
 
 
 def main():
@@ -181,20 +290,19 @@ def main():
         table([json.load(open(os.path.join(at, f))) for at, _, files in sorted(os.walk(logs)) for f in sorted(files) if f.endswith(".json")])
         return 0
     builds = settings.get("builds", "stock").split(",")
-    unknown = [n for n in names if n not in c.CASES] + [k for k in settings if k not in ("threads", "builds", "runs", "slow")] + \
-        [b for b in builds if b not in BUILDS]
+    unknown = [k for k in settings if k not in ("cores", "builds", "runs", "slow")] + [b for b in builds if b not in BUILDS]
     if mode != "run" or not names or unknown:
         sys.stderr.write(__doc__ + (f"\nunknown: {' '.join(unknown)}\n" if unknown else ""))
         return 2
-    threads = [int(n) for n in settings.get("threads", "1,16,32").split(",")]
     os.makedirs(logs, exist_ok=True)
     for name in names:
-        record = measure(name, threads, builds, int(settings.get("runs", 5)), int(settings.get("slow", 3)))
+        record = measure(name, [int(n) for n in settings.get("cores", "1,2").split(",")], builds, int(settings.get("runs", 5)), int(settings.get("slow", 3)))
         host = re.sub(r"\W+", "-", record["machine"]["cpu"])
         with open(os.path.join(logs, f"{name}.{host}.json"), "w") as handle:
             json.dump(record, handle, indent=1)
-        for n, core, best_name, best, gain in gains(record):
-            print(f"{name}: {n} threads, core {spread(core)} ms, ngspice {best_name} {spread(best)} ms, gain {gain:.3g}", flush=True)
+        for what in ("transient", "whole"):
+            for n, (own, best_name, best, gain) in gains(record, what).items():
+                print(f"{name}, {what}, {n} core(s): core {shown(own)}, ngspice {best_name} {shown(best)} ms, gain {gain:.3g}", flush=True)
     return 0
 
 
