@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The held solve's settings inside candidate A's program, judged as the combined batch judges its rows.
 
-    python3 held_rows.py [--budget | --budget2] [--unseen | --unseen2] <combined.py's arguments>
+    python3 held_rows.py [--budget | --budget2 | --wires] [--unseen | --unseen2] <combined.py's arguments>
 
 Rows: `was` (every solve to the same share, a factor for every length), `near` (a new length leans on the nearest factor),
 `loose3`, `loose2`, `loose1` (near, and a solve that cannot be the step's last stops at 1e-3, 1e-2, 1e-1 of Newton's test).
@@ -33,6 +33,11 @@ if "--budget2" in sys.argv:
     combined.ROWS |= {"was": (("a-timed",), {**HELD, "whole": 0, "low": 0}), "ground0.05": (("a-timed",), {**HELD, "whole": 1, "low": 0.05}),
                       **{f"low{v}": (("a-timed",), {**HELD, "whole": 0, "low": v}) for v in ("0.02", "0.05", "0.1")}}
     SHOWN = "was,low0.02,low0.05,ground0.05,low0.1"
+if "--wires" in sys.argv:
+    sys.argv.remove("--wires")
+    combined.ROWS |= {"was": (("a-timed",), {"ladders": 0, "whole_matrix": 0}), "ladders": (("a-timed",), {"ladders": "auto", "whole_matrix": 0}),
+                      "both": (("a-timed",), {"ladders": "auto", "whole_matrix": 1}), "both4": (("a-timed",), {"ladders": "auto", "whole_matrix": 1, "threads": 4})}
+    SHOWN = "was,ladders,both,both4"
 if "--unseen2" in sys.argv:
     sys.argv.remove("--unseen2")
     import unseen2
