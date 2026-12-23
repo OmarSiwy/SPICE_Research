@@ -53,3 +53,9 @@ Refreshes a step are reported and priced; they are in no line, so the price deci
 **Read, the other layout, and a change to the program before it is timed.** On `digital_pll_use` the second form alone makes 0.838 of the control's directions in 4.04 rounds a step in place of 3.04: worse than the first form (0.791 in 3.24, without the kept space). It fails on both. So a-one takes the first form's stop (first round of a step, or an update over 3 tests), `certain=1` stays as a switch. Its line is the one above, with this stop; it has been counted with the other one on nine circuits (steps kept, added error at most 0.116 of the limit) and timed nowhere.
 
 **Void.** The first counts of a-one (`run/r7c-8`) are thrown away: its solver and a-timed's had one name for two structs, the linker kept one, and a-timed crashed on every case beside it. The solver now has a namespace of its own, as a-wires' has.
+
+**The program, counted** (`logs/c-one-program.txt`): off, a-one has a-timed's bits on all eleven circuits. On: steps and rejections kept, added error at most 0.099 of the limit, directions 1.56x fewer on `digital_pll_use` and 1.59x on `caravel_clocking_use`; iterations 1.06 and 1.12 of a-timed's, but **1.27 on opamp_open, where 1.2 was allowed: that part fails**.
+
+**The program, timed** (`logs/c-one-pairs.txt`; Xeon at 2.3 GHz, one core, 15 pairs, alone). **It FAILS its line.** Both on: the loop gains 1.09 on `digital_pll_use` (quartiles 1.01 to 1.13; 1.10 asked), 0.95 on `caravel_clocking_use`, 1.01 on logic_10k, 0.99 on sram_10k. **Patches alone: 1.00, 0.94, 0.95, 0.98**: they cost what they save.
+
+**One more, its line before its timed run.** The stop alone (`eta=0.01`, no patches) was in no pair. It is a few lines, so it is worth them at 1.05 of the loop on `digital_pll_use` and nowhere under 0.98; same machine, same way. Counted beside it on a runner: steps kept and the added error inside the limit on the same eleven circuits.
