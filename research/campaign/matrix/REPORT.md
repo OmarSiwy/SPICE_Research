@@ -482,3 +482,31 @@ Files: `engine/held_linear.hpp` (`PartLU`, `prepare`, `make_whole`), `ideas/a-ti
 
 `logic_10k@30` and `gpio_control_block@30`: neither was stretched before, and no setting was chosen on them. Settings frozen (`whole=1 renew=25 many=12`, 25 as the price). Against `a-timed` at 796c9f40 with the clock's choice, one core and two: neither deck over 1.03 of its loop. A gain is hoped for, not asked: `logic_10k` has few wires, and its exact factor is cheap. Accuracy as for the ten: total error at most today's plus 0.5% of ngspice's own, or added error where the grid stays. If either misses, `whole_matrix` goes back to an option.
 
+### What each part is worth, and what the plain decks paid (23 Dec)
+
+The form above lost up to 1.3% on decks that never gain. With the option off, or called and never comparing (`many=1000`), the time is the old one to 0.3%. The rest was the comparison of rows (1,276 times on `digital_pll_use`, 5.6 ms of 1,790) and one or two factors tried there (4.7 ms). `sram_10k` never compared: its 2% on one core came and went with the options on the command line, at equal counts.
+
+Each part was then left out, held factor pinned, three pairs, twelve long decks: the ten and the two nobody tuned on. Loop against the full form:
+
+| left out | one core | two cores | by deck |
+|---|---|---|---|
+| the comparison of rows ahead of the first sweep | 0.975 and 0.982 | 0.976 and 0.978 | 0.96 to 0.99: better without it on every deck |
+| the renewal of a solve that slows down before 25 directions | 1.01 and 1.02 | 1.01 and 1.02 | up to 1.06 (`caravel_clocking@100`) |
+| the team: that factor made and swept by one thread | 1.00 | 1.22 on six decks | 1.14 to 1.26 |
+| twelve solves before the clock may choose the exact factor, three instead | 1.03 and 1.00 | 1.00 | 1.28 on `caravel_clocking@10` (one machine, one core), else 0.99 to 1.02 |
+
+(Two runs of six decks each, on an Intel Xeon 6975P-C and an EPYC 7763. On two threads the Xeon gained only 1.13 over one, so its two were probably one core's; the team's worth is from the EPYC alone.)
+
+So the comparison is gone, with `whole=1` and `many=12`: after one renewal the length has a factor, the next matrix gives another when it tires, and that is all. One meeting decides where two did. In `a-wires` the comparison had been worth it only against renewal without keeping the factor.
+
+### For the core's held member (HF4, HF6 on `held-crew`)
+
+It has the renewal after 25 directions, one such factor for a doubling of the step, the rule that it tires, and the return to the device-free one where that is as cheap. HF4 left the choice ahead of the first sweep out: right, it costs 2 to 3%. What it lacks, by worth:
+
+1. **The team for that factor.** HF6 says it is serial, made and swept. On two cores that costs 1.22 of the loop at long steps, and more on more: every other part of a direction is shared. It fits the tree as it is. `PartLU::make` is one node's elimination, unsymmetric (Crout: column and row j together, from two lists), with what it owes the nodes above on both sides; `nodes.zig` has the same shape for the symmetric one. L goes to the rising sweep and U over its pivots to the falling one, in the same sets. Entries that would join two branches are left out: at most 8 of 34,908 in the exact matrices of both layouts at `@10`, `@30`, `@100`, none over 4e-5 of its diagonal, directions unchanged. A node whose branch failed fails, and the root's flag says so to all. Bits are the same on 1, 2 and 4 threads.
+2. **A solve that slows down renews at once**: from the 12th direction, where the last six did not halve what is left. 1 to 2% of the loop, up to 6%. The member waits for 25.
+3. **Patience before exact for good.** `settle` judges a length after 3 solves (`tried_enough`). A length that has just made its own factor has paid 25 directions and more in its first solve and earns them back over some six. Twelve solves there, three elsewhere. Worth nothing on eleven decks and 1.28 on one, where the wrong choice was kept for the run. The member's prices differ from my clock, so count it there first: which lengths turn exact with 3 and with 12.
+4. **The mean of the device-free factor, by length.** The member compares a tired factor with `Held.mean` of a factor within `same`; a length that leaned has none, so it cannot go back. I keep the mean by length, leaning included. Not priced alone.
+
+Making costs 4.3 million ticks on `digital_pll@10`, some 25 to 40 directions; two sorts of lists whose order the tree fixes were a fifth of it. A higher price than 25 was slower.
+

@@ -7,9 +7,9 @@
 // top of the sweeps, over the correction's size, and over the sums of the orthogonalisation. The sums are made part by part,
 // each part's in f64, so that the bits do not depend on the number of threads.
 #pragma once
-#include "../parts.hpp"
-#include "../sliced.hpp"
-#include "../team.hpp"
+#include "parts.hpp"
+#include "sliced.hpp"
+#include "team.hpp"
 #include "patches.hpp"
 #include <cmath>
 #include <cstring>
