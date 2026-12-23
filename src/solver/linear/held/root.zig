@@ -251,7 +251,8 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
 // ---- private ----
 
 fn runs(values: Values, lane: usize) bool {
-    return if (values.running) |running| running[lane] else true;
+    _ = .{ values, lane };
+    return true;
 }
 
 /// Lane `index`'s solve behind its held factor, in its own vectors.

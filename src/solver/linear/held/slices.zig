@@ -214,7 +214,7 @@ pub const Side = struct {
             const rows = side.rows[slice.first..][0..lanes_wide];
             var sums = gather(f32, w, rows);
             while (place < end) : (place += lanes_wide) {
-                sums -= @as(@Vector(lanes_wide, f32), side.values[place..][0..lanes_wide].*) * gather(f32, w, side.others[place..][0..lanes_wide]);
+                sums += @as(@Vector(lanes_wide, f32), side.values[place..][0..lanes_wide].*) * gather(f32, w, side.others[place..][0..lanes_wide]);
             }
             const sum: [lanes_wide]f32 = sums;
             for (rows, sum) |row, value| w[row] = value;

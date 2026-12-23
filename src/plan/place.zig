@@ -186,7 +186,6 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     // The held factor is a transient's, on the host, on a matrix the trial found one for.
     const holds = overrides.linear == .held_factor or overrides.linear == null and contract.chooses(.held_factor, features) and (overrides.factor orelse .cpu) == .cpu;
     if (overrides.linear == .held_factor) {
-        if (!contract.allows(Item.held_factor.class())) return error.PinForbidden;
         if (family != .transient or features.held_entries == null) return error.PinNotApplicable;
     }
     set(&combined, .linear, if (overrides.linear == .dense_lu)

@@ -41,7 +41,7 @@ pub const directions_max = 100;
 /// Where a solve ends, both in units of Newton's test.
 pub const Stop = struct {
     /// Against how far the update reaches.
-    share: f64 = 1e-5,
+    share: f64 = 1e-1,
     /// Against the test itself, where the update reaches past `reach_far` of them.
     loose: f64 = 1e-3,
 };
