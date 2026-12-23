@@ -11,7 +11,7 @@
 //! Contents:
 //! - `pub const chunk_len: u32`: elements per chunk.
 //! - `pub const Width = enum(u8)`: the SIMD widths a body is instantiated at.
-//!     - `pub fn lanes(width: Width) u8`
+//!     - `pub fn lanes(width: Width) u8`, `pub fn built(width: Width) Built`
 //! - `pub const width_suggested: Width`: the target's preferred width for `f64`.
 //! - `pub fn HostArgs(comptime K: type) type`: the columns and parameters of one run.
 //! - `pub inline fn mapRange(comptime K: type, comptime W: usize, inputs, outputs, params: K.Params, first: usize, end: usize) void`: one chunk of `map`.
@@ -47,6 +47,11 @@ pub const Width = enum(u8) {
     }
 };
 
+/// The width the compile target prefers for `f64`, for callers with no
+/// machine file yet. On an AVX-512 Xeon this is `w4`: LLVM prefers 256-bit
+/// vectors there.
+pub const width_suggested: Width = @fromBackingInt(@min(8, std.simd.suggestVectorLength(f64) orelse 1));
+
 /// The widths a program holds: not those under the vector of a host that has a wider one, which were a fifth of its code and
 /// nobody's choice. Tests hold every width to one lane's bits, so they have them all.
 const Built = if (builtin.is_test or builtin.mode == .debug or @backingInt(width_suggested) < 4) Width else enum(u8) {
@@ -57,11 +62,6 @@ const Built = if (builtin.is_test or builtin.mode == .debug or @backingInt(width
         return @backingInt(width);
     }
 };
-
-/// The width the compile target prefers for `f64`, for callers with no
-/// machine file yet. On an AVX-512 Xeon this is `w4`: LLVM prefers 256-bit
-/// vectors there.
-pub const width_suggested: Width = @fromBackingInt(@min(8, std.simd.suggestVectorLength(f64) orelse 1));
 
 /// The columns and parameters of one run of kernel `K` over host memory.
 /// Every column has the same length. An output column may be the very same
