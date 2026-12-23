@@ -4,7 +4,7 @@
 #   runner.sh against <VerA commit> <package hash> [against.py's arguments]
 #        the tree as it is against the same tree on another VerA
 #   runner.sh fastest [fastest.py's arguments]
-#        ngspice with OpenMP too, and both with -O3 -march=native where builds= names them. A runner is a shared machine
+#        ngspice with OpenMP too, and both with -O3 for this machine and for x86-64-v3 where builds= names them. A runner is a shared machine
 #        of unknown load: its times are indicative, and only side by side
 #   runner.sh tenth [part=10] <layout>...
 #        the accuracy of a layout in use over the first tenth of its run
@@ -13,9 +13,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 oracle=/home/claude/work/r4/oracle
 
-# driver <tree> <prefix>: the release driver of a tree.
+# driver <tree> <prefix> [build options]: the release driver of a tree.
 driver() {
-  (cd "$1/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$1/.zig-cache" -j4 -Drelease --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  (cd "$1/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$1/.zig-cache" -j4 -Drelease --prefix "$2" "${@:3}") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 }
 
 # ngspice <folder> <configure flags> <compiler flags>: 45.2 with the flags of setup.sh but for these. Empty compiler flags
@@ -51,10 +51,12 @@ fastest)
   # The build of ../campaign/combined/prepare.sh, as setup.sh's serial one: CFLAGS not set, so ngspice's own -O2 -s.
   ngspice ng-omp --enable-openmp ""
   case " $* " in *native*) ngspice ng-native --disable-openmp "-O3 -march=native"; ngspice ng-omp-native --enable-openmp "-O3 -march=native" ;; esac
-  driver "$root" "$here/zig-out/release"
-  (cd "$here" && python3 -m ziglang build --cache-dir "$root/.zig-cache" -j4 -Drelease -Dprobe=true --prefix zig-out/release-probe) > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+  case " $* " in *builds=*v3*) ngspice ng-v3 --disable-openmp "-O3 -march=x86-64-v3"; ngspice ng-omp-v3 --enable-openmp "-O3 -march=x86-64-v3" ;; esac
+  # The core with its clock reads (release-probe) and without, for this machine and for any x86-64-v3.
+  driver "$root" "$here/zig-out/release"; driver "$root" "$here/zig-out/release-probe" -Dprobe=true
+  driver "$root" "$here/zig-out/release-v3" -Dcpu=x86_64_v3; driver "$root" "$here/zig-out/release-probe-v3" -Dprobe=true -Dcpu=x86_64_v3
   layouts "$@"
-  for build in ng ng-omp ng-native ng-omp-native; do
+  for build in ng ng-omp ng-native ng-omp-native ng-v3 ng-omp-v3; do
     [ ! -x "$oracle/$build/bin/ngspice" ] || echo "$build: $(cat "$oracle/$build/flags" 2> /dev/null || grep -hE '^CFLAGS = ' "$oracle/build/Makefile" 2> /dev/null || echo "setup.sh's, CFLAGS unset: ngspice's own -O2")"
   done
   python3 -I "$here/fastest.py" run logs=logs/fastest "$@"

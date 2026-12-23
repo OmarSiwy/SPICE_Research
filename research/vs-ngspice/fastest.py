@@ -3,22 +3,24 @@
 core, then both on two real cores, in turns on one machine. The table out.
 
 Usage (from this directory; `runner.sh fastest` prepares a runner of GitHub's):
-    python3 -I fastest.py run [cores=1,2] [builds=stock] [runs=5] [slow=3] [logs=<folder>] <case>...
+    python3 -I fastest.py run [cores=1,2] [builds=stock,native,v3] [runs=5] [slow=3] [logs=<folder>] <case>...
     python3 -I fastest.py table [logs=<folder>]
     # cases: those of ../testbed/cases.py, and the layouts (LAYOUTS) from their settled start
-    # builds: stock (ngspice's own compiler flags), native (-O3 -march=native), or both by comma
+    # builds: ngspice's compiler flags: its own (stock), -O3 -march=native, -O3 -march=x86-64-v3
     # runs: rounds a case gets, slow: rounds once a round has taken over two minutes
 
-*ngspice*, 45.2: its two solvers (Sparse 1.3, its default, and KLU), each from
-its serial build and, on more than one core, from its OpenMP build with that
-many threads too. The gain is over the fastest of them all, named; a serial
-build stays in the race on two cores, since a user may always choose it.
-One that took over twice the fastest of its cores is not run again: it cannot
-be the fastest (marked *). Sparse 1.3 runs once on one core first; where that
-is over twice KLU's it runs no more, and on the decks of WITHOUT_SPARSE never.
-*The core*, twice: "default", as the planner runs it at this commit, and
-"replay", the same with a transistor's model kept while its terminals stay in
-their budget, pinned (`bypass=budget published=updated`).
+*ngspice*, 45.2: KLU, each build of it serial and, on more than one core, with
+OpenMP on that many threads too; and Sparse 1.3, its default solver, in its own
+flags. The gain is over the fastest of them all, named; a serial build stays in
+the race on two cores, since a user may always choose it. One that took over
+twice the fastest of its cores is not run again: it cannot be the fastest
+(marked *). Sparse 1.3 runs once on one core first; where that is over twice
+KLU's it runs no more, and on the decks of WITHOUT_SPARSE never.
+*The core*, three times: "default", as the planner runs it at this commit, and
+"no replay", with every transistor evaluated at every iteration
+(`bypass=none`), both compiled for the machine at hand; and "x86-64-v3", the
+default compiled for any such machine, which races ngspice's builds that are
+not for the machine at hand: equal compiler terms once more.
 *Times.* Transient: ngspice's `Transient analysis time`; the core's run less
 its operating point and its planning, scheduling and symbolic step, from the
 build with the probe in, whose clock reads it pays for. Whole: ngspice's
@@ -29,9 +31,10 @@ operating point: both start at the settled state (`uic`).
 *Places.* Every process is held to the cores it may use, each a real one
 (one processor of a pair of siblings). A round runs every configuration
 once, starting at another one each time.
-*Accuracy.* Both at their defaults, against the testbed's fine tables where a
-case has one: the worst error at a program's own points over the watched
-nodes, and its root mean square; the core's over ngspice's.
+*Accuracy*, beside every speed. Both at their defaults, against the testbed's
+fine tables where a case has one (the decks in use: tenth.py): the worst error
+at a program's own points over the watched nodes, and its root mean square; the
+core's over ngspice's.
 """
 import json
 import os
@@ -54,12 +57,17 @@ import cases as testbed  # noqa: E402
 DATA = os.path.join(testbed.DATA, "cases")
 ORACLE = "/home/claude/work/r4/oracle"
 # Per build: ngspice's folder without OpenMP and with it.
-BUILDS = {"stock": ("ng", "ng-omp"), "native": ("ng-native", "ng-omp-native")}
+BUILDS = {"stock": ("ng", "ng-omp"), "native": ("ng-native", "ng-omp-native"), "v3": ("ng-v3", "ng-omp-v3")}
 SOLVERS = {"Sparse 1.3": "", "KLU": "klu"}
 LAYOUTS = ("digital_pll", "digital_pll_use", "caravel_clocking", "caravel_clocking_use")
 WITHOUT_SPARSE = ("digital_pll_use", "caravel_clocking_use")
-CORES = {"default": (), "replay": ("bypass=budget", "published=updated")}
+# Per row of the core: its pins, and the suffix of the driver's folder.
+CORES = {"default": ((), ""), "no-replay": (("bypass=none",), ""), "x86-64-v3": ((), "-v3")}
 WATCHED = 64
+# Beside compare.py's two builds for the machine at hand, the same for any x86-64-v3 (`runner.sh fastest` makes them).
+c.DRIVER.update({k + "-v3": os.path.join(HERE, "zig-out", k.replace("_", "-") + "-v3", "bin", "vs-driver") for k in ("release", "release_probe")})
+# Volts of ngspice's worst error under which the watched nodes stand still, and an error says nothing.
+IDLE = 1e-9
 DROPPED_BEYOND = 2.0
 SLOW_ROUND_SECONDS = 120.0
 SETUP = ("schedule", "plan", "symbolic")
@@ -143,9 +151,9 @@ def configurations(cores, builds, solvers):
     """Every (label, program, the core's pins or ngspice's folder, solver, OpenMP threads or 0, cores)."""
     rows = []
     for n in cores:
-        rows += [(f"core {name} {n}", "core", pins, None, 0, n) for name, pins in CORES.items()]
+        rows += [(f"core {name} {n}", "core", how, None, 0, n) for name, how in CORES.items()]
         for build in builds:
-            for solver in solvers:
+            for solver in solvers if build == "stock" else ["KLU"]:
                 rows.append((f"{build} {solver} serial {n}", "ngspice", BUILDS[build][0], solver, 0, n))
                 if n > 1:
                     rows.append((f"{build} {solver} OpenMP {n}", "ngspice", BUILDS[build][1], solver, n, n))
@@ -173,9 +181,10 @@ def run_core(circuit, cores, work, variant, pins):
     return out
 
 
-def seconds_of_core(circuit, cores, work, pins):
+def seconds_of_core(circuit, cores, work, how):
     """The transient alone and the whole, in seconds, and the release run."""
-    release, probed = run_core(circuit, cores, work, "release", pins), run_core(circuit, cores, work, "release_probe", pins)
+    pins, target = how
+    release, probed = run_core(circuit, cores, work, "release" + target, pins), run_core(circuit, cores, work, "release_probe" + target, pins)
     ahead = sum(probed["ledger"].get(k, 0) for k in probed["ledger"] if k > 0) + sum(probed["regions"].get(r, [0, 0, 0])[2] for r in SETUP)
     return {"transient": (probed["run_ns"][0] - ahead) * 1e-9, "whole": (release["build_ns"] + release["run_ns"][0]) * 1e-9}, release
 
@@ -229,7 +238,7 @@ def measure(name, cores, builds, runs, slow):
     rows = configurations(cores, builds, ["KLU"] if name in WITHOUT_SPARSE else list(SOLVERS))
     times, last, dropped, done = {row[0]: [] for row in rows}, {}, set(), 0
     with tempfile.TemporaryDirectory() as work:
-        for build in builds if name not in WITHOUT_SPARSE else ():
+        for build in ["stock"] if name not in WITHOUT_SPARSE and "stock" in builds else ():
             # Before the rounds: one run of each solver on one core says whether Sparse is worth the others.
             first = {row[3]: (row, *seconds_of_ngspice(circuit, row, places[:1], work)) for row in rows if row[0] in (f"{build} KLU serial {cores[0]}", f"{build} Sparse 1.3 serial {cores[0]}")}
             row, seconds, answers = first["Sparse 1.3"]
@@ -273,9 +282,17 @@ def gains(record, what):
         if not label.startswith("core "):
             continue
         _, variant, n = label.split()
-        name, best = min(((k, v) for k, v in record["times"].items() if not k.startswith("core ") and k.endswith(" " + n)), key=lambda kv: kv[1][what]["median"])
+        rivals = ((k, v) for k, v in record["times"].items() if not k.startswith("core ") and k.endswith(" " + n) and not (variant == "x86-64-v3" and k.startswith("native ")))
+        name, best = min(rivals, key=lambda kv: kv[1][what]["median"])
         out[variant, n] = (own[what], name.rsplit(" ", 1)[0], best[what], best[what]["median"] / own[what]["median"])
     return out
+
+
+def over(record, variant):
+    e, f = record["core"][variant]["error"], record["ngspice"]["error"]
+    if not e or not f:
+        return "no fine table"
+    return f"{e[0] / f[0]:.3f}, {e[1] / f[1]:.3f}" if f[0] > IDLE else "idle nodes"
 
 
 def shown(t):
@@ -288,10 +305,10 @@ def table(records):
         print(f"\n**{cpu}**, {mine[0]['real_cores']} real cores, a shared machine; ms, median (least to most).")
         for what in ("transient", "whole"):
             print(f"\n{'Transient analysis' if what == 'transient' else 'Whole run: set-up, operating point and transient'}:\n")
-            print("| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain |\n|---|---|---|---|---|---|---|---|")
+            print("| Case | Transistors | Cores | The core | Its time | Fastest ngspice | Its time | Gain | Error over ngspice's: worst, rms |\n|---|---|---|---|---|---|---|---|---|")
             for r in mine:
                 for (variant, n), (own, name, best, gain) in gains(r, what).items():
-                    print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {variant} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** |")
+                    print(f"| `{r['case']}` | {r['transistors']:,} | {n} | {variant} | {shown(own)} | {name} | {shown(best)} | **{gain:.3g}** | {over(r, variant)} |")
         print("\nAccuracy, both at their defaults:\n\n| Case | The core | Steps, rejected, iterations | ngspice's | Worst error, mV: core, ngspice | Rms, mV | Core over ngspice, worst and rms | Core from ngspice along the waveform: worst, where, rms | Bits on every number of cores | On VerA's slow path |\n|" + "---|" * 10)
         for r in mine:
             for variant, own in r["core"].items():

@@ -6,7 +6,7 @@ Usage (from this directory; `runner.sh tenth` prepares a runner of GitHub's):
     python3 -I tenth.py [part=10] <layout>...
 
 *What is judged* is what a user gets: the whole run of each program at its
-defaults (ngspice 45.2 with KLU, the core, the core with replay pinned), cut
+defaults (ngspice 45.2 with KLU, the core as it runs, the core without replay), cut
 at the stop time over `part`. Shortening the run itself would shorten the
 longest step both allow, a fiftieth of the run, and judge another run.
 *The truth* is ngspice over that part alone at steps of at most 1/2 ps, with
@@ -87,7 +87,9 @@ def main():
         with tempfile.TemporaryDirectory() as work:
             _, answers = fastest.seconds_of_ngspice(circuit, (None, None, "ng", "KLU", 0, 1), place, work)
             runs = {"ngspice": np.asarray(answers["rows"])}
-            for variant, pins in fastest.CORES.items():
+            for variant, (pins, target) in fastest.CORES.items():
+                if target:
+                    continue  # another compiler target, the same answers to the last bit or nearly
                 runs[f"core, {variant}"] = np.asarray(fastest.run_core(circuit, place, work, "release", pins)["rows"])
             coarse, truth = (refined_ngspice(circuit, step, end, cap, place, work) for cap in (2 * CAP, CAP))
             own = refined_core(circuit, step, end, CAP, place, work)
