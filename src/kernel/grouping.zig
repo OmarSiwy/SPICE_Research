@@ -7,9 +7,9 @@
 //! end where the last ones did. (Slots of one to eighteen terms in the
 //! matrix's own order end each loop at another place, which the branch
 //! predictor misses about once a slot.) A list shorter than its group's
-//! longest ends in a cell that holds zero. A sum begins at a positive zero, so
-//! it is never a negative one, and adding a zero to it changes no bit; and
-//! every list keeps its order. So every sum keeps its bits.
+//! longest ends in a cell that holds zero. A sum begins at a positive zero, and
+//! in round-to-nearest is then never a negative one (x + (-x) and +0 + -0 are
+//! both +0), so adding that zero to it changes no bit; and every list keeps its order. So every sum keeps its bits.
 //!
 //! Where circuits repeat, the eight cells that a group reads for one term of
 //! its lists lie side by side in the staging plane too: eight neighbours of

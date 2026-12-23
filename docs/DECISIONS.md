@@ -3871,6 +3871,16 @@ point used. One routine moves the point in the loop and in the window
 device with committed state sends back to the loop publishes the same point.
 The step machine publishes its own stages' point alone.
 
+**TW11. A window's lane asks for as much memory wherever that memory lies.**
+Its planes start on cache lines inside an arena whose nodes started
+where the allocator put them, so the padding before a plane, and at some sizes
+the number of nodes, followed the address: 46 or 49 requests for one run of
+three lanes, by the place in the line. A run given `run.Memory` (KM1) could
+then make a new request in its second run, and the test that fails each request in turn
+saw two counts. The nodes start on a line now. `tests/window.zig` counts the
+requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
+known size a lane, which would save the requests as well.
+
 ## How long a run will take (the owner's request, 22 December)
 
 **FC1. A transient's least steps come from the step rule itself.**
@@ -4089,12 +4099,49 @@ transient that may be held does not keep its matrix whole for N2.
 *Alternative:* this host's prices from its machine file: better choices near
 the border, and answers that differ between hosts by the solver's class.
 
-**TW11. A window's lane asks for as much memory wherever that memory lies.**
-Its planes start on cache lines inside an arena whose nodes started
-where the allocator put them, so the padding before a plane, and at some sizes
-the number of nodes, followed the address: 46 or 49 requests for one run of
-three lanes, by the place in the line. A run given `run.Memory` (KM1) could
-then make a new request in its second run, and the test that fails each request in turn
-saw two counts. The nodes start on a line now. `tests/window.zig` counts the
-requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
-known size a lane, which would save the requests as well.
+**GA1. The assembly sums eight slots of one shape side by side.**
+Each slot of the matrix and each row of the residual sums a list of 1 to 18
+staged cells. Walked one after another, the end of nearly every list is a missed
+branch. `kernel.grouping` sorts the slots of a chunk (some 1,500) by the
+lengths of their lists, once per topology, and lays eight neighbours' lists
+side by side; `kernel.pull` then forms eight sums at once. It replaces
+A1's two passes and the product `J_step x`, whose rows are now part of the
+same lists.
+*Bits.* Every list keeps its order. A list shorter than its group's longest ends
+in a cell that holds zero (`Stage.padded`). In round-to-nearest a sum that
+begins at +0 is never -0: x + (-x) is +0, and +0 + -0 is +0. So adding +0 to it
+changes no bit, a NaN or an infinity included. The bytes are the old
+ones at every width, lane count and worker count (`src/kernel/pull.zig`,
+`tests/assemble.zig`).
+*Neighbours.* Within one shape the slots are sorted by the first cell they
+read. Where a circuit repeats, the eight cells of a term then lie side by
+side: one word names them and one load reads them. That is every row on
+`tran_chain_10k`, four in five on `sram_10k`, none on `logic_10k`.
+*Several lanes.* A row is decoded once for its eight slots, each summed on
+vectors of its own lanes.
+*One owner.* A chunk is one worker's. The matrix's and the residual's chunks go out in
+one run of the team, cut at equal work, not at equal slots; a table never
+depends on the workers.
+*The long sums* of a rail's row keep their order: its current and its charge are
+summed together, so the row costs the longer of the two waits.
+*Tried and dropped:* running those two sums beside the groups (no gain: the
+processor's additions were not what was idle), prefetching the cells ahead
+(1.1 to 1.3 times slower), huge pages (no gain), hardware gathers (0.87 to
+0.95 of the time, but only as inline assembly for one processor family).
+*On a card.* One work item a slot, launched in the order of this table: the items of a
+group end together. The padding is not needed there. Not built.
+
+**GA2. The step's bound divides only where a charge may set it.**
+`policy.bounds` wants the smallest of one bound a charge, at eight divisions
+each. The products with the steps' inverses say, with room for 32 roundings
+where 12 happen, which charges cannot be the smallest; the others are divided as
+before. So the result has the old bits, and a NaN or an infinity takes the
+divided path. One lane's rows are split over the team, and so are the
+charges themselves (`StepCharges.read`: every column of a stretch before the next
+stretch), the prediction and the convergence test, which at one lane now goes
+through vectors of its unknowns.
+
+**GA3. A session builds the tables it pulls by, and no others.**
+Where the matrix is reduced (AS1) nothing pulls the whole one, so
+`systemOf` builds no table of it; the waves' probe, the one reader of
+the whole matrix there, sums its slots from the pull maps (`restingJacobian`).
