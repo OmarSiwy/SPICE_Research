@@ -11,6 +11,41 @@
 #include <cstring>
 #include <x86intrin.h>
 
+// The two sweeps over a set's rows in slices, once all nodes of the set and under it are made. `lower` and `upper` give a node's
+// entries under the diagonal by columns and those over it, over their pivots, by rows: of L D L' the same ones.
+struct Triangle { const int *start, *row; const float* value; };
+template <class Lower, class Upper>
+void slice_set(const Parts& parts, const Shares::Set& set, int to_set, Sliced& to, Lower&& lower, Upper&& upper, const std::vector<float>& inverse) {
+    static thread_local Ints rows, place, by_row, index, next, start, row;
+    static thread_local std::vector<float> values, value;
+    rows.clear(); start.assign(1, 0); row.clear(); value.clear();
+    if ((int)place.size() < parts.n) place.resize(parts.n);
+    for (int v : set.nodes) {
+        const Triangle p = upper(v);
+        const int base = row.size(), m = parts.node[v].to - parts.node[v].from;
+        for (int j = 0; j < m; j++) { place[parts.node[v].from + j] = rows.size(); rows.push_back(parts.node[v].from + j); start.push_back(base + p.start[j + 1]); }
+        row.insert(row.end(), p.row, p.row + p.start[m]); value.insert(value.end(), p.value, p.value + p.start[m]);
+    }
+    const int m = rows.size();
+    const auto ours = [&](int r) { for (const Span& s : set.rows) if (r >= s.from && r < s.to) return true; return false; };
+    // By rows: every column of a node of the set or under it.
+    by_row.assign(m + 1, 0);
+    const auto each = [&](auto&& f) {
+        for (size_t v = 0; v < parts.node.size(); v++) if (parts.node[v].lo >= set.lo && parts.node[v].hi <= set.hi && (int)v <= set.nodes.back()) {
+            const Triangle p = lower(v);
+            for (int j = 0; j < parts.node[v].to - parts.node[v].from; j++) for (int q = p.start[j]; q < p.start[j + 1]; q++) if (ours(p.row[q])) f(p.row[q], parts.node[v].from + j, p.value[q]);
+        }
+    };
+    each([&](int r, int, float) { by_row[place[r] + 1]++; });
+    for (int r = 0; r < m; r++) by_row[r + 1] += by_row[r];
+    index.resize(by_row[m]); values.resize(by_row[m]);
+    next.assign(by_row.begin(), by_row.end() - 1);
+    each([&](int r, int j, float v) { const int q = next[place[r]]++; index[q] = j; values[q] = v; });
+    to.down[to_set].build(parts.n, rows, by_row.data(), index.data(), values.data(), false);
+    to.up[to_set].build(parts.n, rows, start.data(), row.data(), value.data(), true);
+    for (int r : rows) to.inverse[r] = inverse[r];
+}
+
 // The thinned L D L' by nodes of the tree: a node's columns take updates from its branches and from its own, and it owes the
 // nodes above the updates of all that is under them. Left-looking, as SparseFactor. `values` holds the entries of `rows`.
 struct PartFactor {
@@ -83,36 +118,120 @@ struct PartFactor {
             me.owed_start.push_back(me.owed_row.size());
         }
     }
-    // The two sweeps over a set's rows in slices, once all nodes of the set and under it are made.
     void slices(const Parts& parts, const Shares::Set& set, int to_set, Sliced& to) const {
-        static thread_local Ints rows, place, by_row, index, next, start, row;
-        static thread_local std::vector<float> values, value;
-        rows.clear(); start.assign(1, 0); row.clear(); value.clear();
-        if ((int)place.size() < parts.n) place.resize(parts.n);
-        for (int v : set.nodes) {
-            const Piece& p = piece[v];
-            const int base = row.size();
-            for (int j = parts.node[v].from; j < parts.node[v].to; j++) { place[j] = rows.size(); rows.push_back(j); start.push_back(base + p.start[j - parts.node[v].from + 1]); }
-            row.insert(row.end(), p.row.begin(), p.row.end()); value.insert(value.end(), p.value.begin(), p.value.end());
-        }
-        const int m = rows.size();
-        const auto ours = [&](int r) { for (const Span& s : set.rows) if (r >= s.from && r < s.to) return true; return false; };
-        // By rows: every column of a node of the set or under it.
-        by_row.assign(m + 1, 0);
-        const auto each = [&](auto&& f) {
-            for (size_t v = 0; v < parts.node.size(); v++) if (parts.node[v].lo >= set.lo && parts.node[v].hi <= set.hi && (int)v <= set.nodes.back()) {
-                const Piece& p = piece[v];
-                for (int j = 0; j + 1 < (int)p.start.size(); j++) for (int q = p.start[j]; q < p.start[j + 1]; q++) if (ours(p.row[q])) f(p.row[q], parts.node[v].from + j, p.value[q]);
-            }
+        const auto of = [&](int v) { const Piece& p = piece[v]; return Triangle{p.start.data(), p.row.data(), p.value.data()}; };
+        slice_set(parts, set, to_set, to, of, of, inverse);
+    }
+};
+
+// The thinned L U of a matrix that is not symmetric, by the same nodes, its pivots on the diagonal: at step j the column under
+// the pivot and the row beside it are made together (Crout), each from the two lists of what stands before them, and each
+// loses what is small beside the pivot. `mirror`: the place of an entry's counterpart across the diagonal.
+struct PartLU {
+    struct Side { Ints start, row; std::vector<float> value; Ints owed_start, owed_row; Vec owed; };
+    struct Piece { Side column, line; std::vector<float> scaled; Vec owed_diagonal; bool good = true; };    // L by columns; U by rows, and that over its pivot
+    std::vector<Piece> piece;               // by node
+    std::vector<float> inverse;
+    void begin(const Parts& parts) { piece.resize(parts.node.size()); inverse.resize(parts.n); }
+    void make(const Parts& parts, const Rows& rows, const Ints& mirror, const double* values, double cut, int v) {
+        const Parts::Node& of = parts.node[v];
+        const int lo = of.from, hi = of.to, n = parts.n;
+        Piece& me = piece[v];
+        for (Side* s : {&me.column, &me.line}) { s->start.assign(1, 0); s->row.clear(); s->value.clear(); s->owed_start.assign(1, 0); s->owed_row.clear(); s->owed.clear(); }
+        me.scaled.clear(); me.owed_diagonal.clear();
+        me.good = true;
+        for (int c : of.child) if (c >= 0 && !piece[c].good) { me.good = false; return; }
+        // For each side: the steps whose next entry stands at a row, their place in it, and the line being made. The order of a
+        // list follows from the tree alone.
+        struct Work {
+            Ints first, next, at, mark, touched; Vec dense;
+            int count = 0, stamp = 0;
+            void begin() { count = 0; stamp++; }
+            void add(int i, double by) { if (mark[i] != stamp) { mark[i] = stamp; dense[i] = by; touched[count++] = i; } else dense[i] += by; }
+            void link(const Side& s, int k, int from, int to) { at[k] = from; if (from < to) { int& head = first[s.row[from]]; next[k] = head; head = k; } }
         };
-        each([&](int r, int, float) { by_row[place[r] + 1]++; });
-        for (int r = 0; r < m; r++) by_row[r + 1] += by_row[r];
-        index.resize(by_row[m]); values.resize(by_row[m]);
-        next.assign(by_row.begin(), by_row.end() - 1);
-        each([&](int r, int j, float v) { const int q = next[place[r]]++; index[q] = j; values[q] = v; });
-        to.down[to_set].build(parts.n, rows, by_row.data(), index.data(), values.data(), false);
-        to.up[to_set].build(parts.n, rows, start.data(), row.data(), value.data(), true);
-        for (int r : rows) to.inverse[r] = inverse[r];
+        static thread_local Work kept[2];
+        Work &C = kept[0], &L = kept[1];
+        for (Work* w : {&C, &L}) {
+            if ((int)w->first.size() < n) { w->first.assign(n, -1); w->next.assign(n, -1); w->at.assign(n, 0); w->mark.assign(n, 0); w->touched.assign(n, 0); w->dense.assign(n, 0); w->stamp = 0; }
+            for (int up = v; up >= 0; up = parts.node[up].parent) std::fill(w->first.begin() + parts.node[up].from, w->first.begin() + parts.node[up].to, -1);
+        }
+        // The updates from this node's own steps to column and row j; what they take from the pivot. A step that has both l(j, k)
+        // and u(k, j) stands in both lists: its place in the other side is past j for what is added, and read before it moves.
+        const auto pulled = [&](int j) {
+            double diagonal = 0;
+            const int *of_column = me.column.start.data() - lo, *of_line = me.line.start.data() - lo;
+            for (int k = C.first[j]; k >= 0; k = C.next[k]) {   // l(j, k) times row k of U
+                const double l = me.column.value[C.at[k]];
+                const int to = of_line[k + 1];
+                int q = L.at[k];
+                if (q < to && me.line.row[q] == j) diagonal -= l * me.line.value[q++];
+                for (; q < to; q++) L.add(me.line.row[q], -l * me.line.value[q]);
+            }
+            for (int k = L.first[j]; k >= 0;) {                 // u(k, j) times column k of L
+                const int after = L.next[k], to = of_column[k + 1];
+                const double u = me.line.value[L.at[k]];
+                int q = C.at[k];
+                if (q < to && me.column.row[q] == j) q++;
+                for (; q < to; q++) C.add(me.column.row[q], -u * me.column.value[q]);
+                L.link(me.line, k, L.at[k] + 1, of_line[k + 1]);
+                k = after;
+            }
+            for (int k = C.first[j]; k >= 0;) { const int after = C.next[k]; C.link(me.column, k, C.at[k] + 1, of_column[k + 1]); k = after; }
+            return diagonal;
+        };
+        const auto from_branches = [&](int place) {
+            double diagonal = 0;
+            for (int c : of.child) if (c >= 0) {
+                const Piece& p = piece[c];
+                diagonal += p.owed_diagonal[place];
+                for (int q = p.column.owed_start[place]; q < p.column.owed_start[place + 1]; q++) C.add(p.column.owed_row[q], p.column.owed[q]);
+                for (int q = p.line.owed_start[place]; q < p.line.owed_start[place + 1]; q++) L.add(p.line.owed_row[q], p.line.owed[q]);
+            }
+            return diagonal;
+        };
+        for (int j = lo; j < hi; j++) {
+            C.begin(); L.begin();
+            double pivot = 0;
+            for (int q = rows.start[j]; q < rows.start[j + 1]; q++) {
+                const int i = rows.column[q];
+                if (i == j) pivot += values[q];
+                else if (i > j && (i < hi || parts.above(parts.node_of[i], v))) { L.add(i, values[q]); C.add(i, values[mirror[q]]); }
+            }
+            pivot += from_branches(j - lo);
+            pivot += pulled(j);
+            const double size = std::fabs(pivot), least = cut * size;
+            double largest = size;
+            // What is small goes first: the rest is sorted.
+            const auto thin = [&](Work& w) { int m = 0; for (int t = 0; t < w.count; t++) { const int i = w.touched[t]; const double a = std::fabs(w.dense[i]); w.touched[m] = i; m += a >= least && a > 0; } std::sort(w.touched.begin(), w.touched.begin() + m); return m; };
+            for (int t = 0; t < L.count; t++) largest = std::max(largest, std::fabs(L.dense[L.touched[t]]));
+            if (!std::isfinite(largest) || !(size > 1e-3 * largest)) { me.good = false; return; }     // ngspice's own bound
+            const double over = 1 / pivot;
+            inverse[j] = float(over);
+            const int down = thin(C), beside = thin(L), from_c = me.column.row.size(), from_l = me.line.row.size();
+            me.column.row.resize(from_c + down); me.column.value.resize(from_c + down);
+            me.line.row.resize(from_l + beside); me.line.value.resize(from_l + beside); me.scaled.resize(from_l + beside);
+            for (int t = 0; t < down; t++) { const int i = C.touched[t]; me.column.row[from_c + t] = i; me.column.value[from_c + t] = float(C.dense[i] * over); }
+            for (int t = 0; t < beside; t++) { const int i = L.touched[t]; me.line.row[from_l + t] = i; me.line.value[from_l + t] = float(L.dense[i]); me.scaled[from_l + t] = float(L.dense[i] * over); }
+            me.column.start.push_back(from_c + down); me.line.start.push_back(from_l + beside);
+            C.link(me.column, j, from_c, from_c + down);
+            L.link(me.line, j, from_l, from_l + beside);
+        }
+        int place = hi - lo;
+        for (int up = of.parent; up >= 0; up = parts.node[up].parent) for (int j = parts.node[up].from; j < parts.node[up].to; j++, place++) {
+            C.begin(); L.begin();
+            double diagonal = from_branches(place);
+            diagonal += pulled(j);
+            me.owed_diagonal.push_back(diagonal);
+            for (auto [s, w] : {std::pair<Side*, Work*>{&me.column, &C}, {&me.line, &L}}) {
+                for (int t = 0; t < w->count; t++) { s->owed_row.push_back(w->touched[t]); s->owed.push_back(w->dense[w->touched[t]]); }
+                s->owed_start.push_back(s->owed_row.size());
+            }
+        }
+    }
+    void slices(const Parts& parts, const Shares::Set& set, int to_set, Sliced& to) const {
+        slice_set(parts, set, to_set, to, [&](int v) { const Side& c = piece[v].column; return Triangle{c.start.data(), c.row.data(), c.value.data()}; },
+            [&](int v) { const Piece& p = piece[v]; return Triangle{p.line.start.data(), p.line.row.data(), p.scaled.data()}; }, inverse);
     }
 };
 
@@ -141,6 +260,23 @@ struct HeldLinear {
     struct Length { double a, spent; };
     std::vector<Length> lengths;
     int leaning = -1, on = -1;              // the length that leans, and the factor in use
+    // Long steps: a solve that has taken `renew` directions, what such a factor costs, or that slows down, makes a thinned L U of
+    // its own matrix and goes on from where it is. That one then serves the steps within a factor of two in `a`, until a solve on it
+    // costs more than its mean, its making included; then the next matrix gives another. A length where it cost no less a solve
+    // than the device-free one keeps the latter. All of it is decided from counts, at a meeting.
+    bool whole = false;
+    int renew = 25;
+    struct Whole { double a = 0, spent = 0; int solves = 0; bool tired = true; Sliced sliced; };
+    std::vector<Whole> wholes;
+    struct Seen { double a, mean = 0; int solves = 0; bool never = false; };      // a length: the mean of its solves on a device-free factor, and whether that is the cheaper
+    std::vector<Seen> seen;
+    PartLU full;
+    Ints mirror;
+    double now_a = 0;
+    int whole_on = -1, at_length = -1;      // the whole one in use, or -1
+    bool build = false;                     // the one in use is to be made anew
+    long whole_factors = 0, whole_solves = 0, renewed = 0, dropped = 0;
+    unsigned long long whole_ticks = 0;
     Vec triangle, part;
     Lines<double> x;
     Vec held;
@@ -152,7 +288,9 @@ struct HeldLinear {
     struct Told { double step, rest; };
     Lines<Told> told;
     alignas(64) double reach = 1, largest = 0, length = 0, along = 0;   // read by all after each meeting: a line of their own
-    enum { go_on, good_end, bad_end } state = go_on;
+    enum { go_on, good_end, bad_end, renewing } state = go_on;
+    int gave_up = 0;                        // directions spent on a factor that this solve gave up
+    double at_once = 1;                     // how far the update had come then
     bool precise = false;
     alignas(64) long sweeps = 0, factors = 0, solutions = 0, again = 0;
     unsigned long long ticks[5] = {};       // the first thread's: before the loop, sweeps, products, orthogonalisation, tests and sums
@@ -201,6 +339,10 @@ struct HeldLinear {
         zf.resize(most); cf.resize(most); told.resize(most);
         room(0);
         shelf.reserve(41);
+        if (whole) {
+            mirror.resize(rows.column.size());
+            for (int i = 0; i < n; i++) for (int q = rows.start[i]; q < rows.start[i + 1]; q++) mirror[q] = std::lower_bound(rows.column.begin() + rows.start[rows.column[q]], rows.column.begin() + rows.start[rows.column[q] + 1], i) - rows.column.begin();
+        }
     }
     void room(int k) { if (k < most && zf[k].empty()) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); } }
 
@@ -246,7 +388,57 @@ struct HeldLinear {
         lap(2);
     }
 
+    // One thread, before `pick`: is there a factor of a whole matrix for this length? Then `whole_on` is its place, else -1; where
+    // `build` is set all threads call `make_whole` next.
+    bool choose(double a) {
+        now_a = a; whole_on = at_length = -1; build = false;
+        if (!whole) return false;
+        for (size_t k = 0; k < seen.size(); k++) if (std::fabs(std::log(a / seen[k].a)) <= std::log(same_a)) at_length = k;
+        if (at_length < 0) { at_length = seen.size(); seen.push_back({a}); }
+        if (shelf.empty() || seen[at_length].never) return false;
+        for (size_t k = 0; k < wholes.size(); k++) if (std::fabs(std::log2(a / wholes[k].a)) <= .5) whole_on = k;
+        if (whole_on < 0) return false;
+        build = wholes[whole_on].tired;
+        on = 0; leaning = -1;                               // no device-free one is asked
+        return true;
+    }
+    void place_whole() {
+        whole_on = -1;
+        for (size_t k = 0; k < wholes.size(); k++) if (std::fabs(std::log2(now_a / wholes[k].a)) <= .5) whole_on = k;
+        if (whole_on < 0) { whole_on = wholes.size(); wholes.emplace_back(); wholes.back().a = now_a; }
+    }
+    // Every thread: a thinned L U of `values` at `whole_on`, which is -1 afterwards if a pivot was small.
+    void make_whole(const double* values, int t) {
+        const unsigned long long from = __rdtsc();
+        team.alone(t, 0, [&] {
+            Sliced& s = wholes[whole_on].sliced;
+            s.n = n; s.down.assign(shares.set.size(), {}); s.up.assign(shares.set.size(), {}); s.inverse.assign(n, 0);
+            full.begin(parts);
+        });
+        Sliced& s = wholes[whole_on].sliced;
+        walk(t, true, [&](int i) {
+            for (int v : shares.set[i].nodes) full.make(parts, rows, mirror, values, cut, v);
+            if (full.piece[shares.set[i].nodes.back()].good) full.slices(parts, shares.set[i], i, s);
+        });
+        team.alone(t, 0, [&] {
+            if (full.piece.back().good) { Whole& w = wholes[whole_on]; w.a = now_a; w.spent = renew; w.solves = 0; w.tired = false; whole_factors++; }
+            else { wholes.erase(wholes.begin() + whole_on); whole_on = -1; }
+            whole_ticks += __rdtsc() - from;
+        });
+    }
+
     void learn() {
+        if (whole_on >= 0) {
+            Whole& w = wholes[whole_on];
+            w.solves++; w.spent += used;
+            if (used * (double)w.solves > w.spent) {
+                w.tired = true;
+                if (at_length >= 0 && seen[at_length].solves && w.spent >= w.solves * seen[at_length].mean) { seen[at_length].never = true; dropped++; }     // it did not pay
+            }
+            whole_solves++;
+            return;
+        }
+        if (at_length >= 0) { Seen& l = seen[at_length]; l.solves++; l.mean += (used - l.mean) / l.solves; }
         Kept& k = shelf[on];
         if (leaning >= 0) lengths[leaning].spent += std::max(0., used - k.mean);
         else { k.solves++; k.mean += (used - k.mean) / k.solves; }
@@ -288,7 +480,7 @@ struct HeldLinear {
 
     // Every thread. A x = b with `values`; `test` is Newton's tolerance of each unknown. x is in `x` afterwards.
     void solve(const double* values, const double* b, const double* test, int t) {
-        const Kept& kept = shelf[on];
+        const Sliced* by = whole_on >= 0 ? &wholes[whole_on].sliced : &shelf[on].sliced;
         unsigned long long at_ = __rdtsc();
         const auto lap = [&](int k_) { if (t) return; const unsigned long long now = __rdtsc(); ticks[k_] += now - at_; at_ = now; };
         mine(t, [&](int u) {
@@ -321,7 +513,7 @@ struct HeldLinear {
         for (;; k++) {
             float *z_ = zf[k].data(), *c_ = cf[k].data();
             lap(k ? 3 : 0);
-            sweep(kept.sliced, z_, t);
+            sweep(*by, z_, t);
             lap(1);
             const bool look = k > 0 && (reach_each || k <= 2);
             mine(t, [&](int unit) {
@@ -347,19 +539,34 @@ struct HeldLinear {
                 sums[unit].v[1] = most_; sums[unit].v[2] = wild ? 1e300 : worst_;
             });
             team.alone(t, 0, [&] {
-                if (k == 0) { reach = 1; converged = false; largest = 0; for (int u = 0; u < shares.units; u++) largest = std::max(largest, sums[u].v[0]); }
+                if (k == 0 && !gave_up) { reach = 1; converged = false; largest = 0; for (int u = 0; u < shares.units; u++) largest = std::max(largest, sums[u].v[0]); }
                 double far = 1, worst = 0;
                 for (int u = 0; u < shares.units; u++) { far = std::max(far, sums[u].v[1]); worst = std::max(worst, sums[u].v[2]); }
-                if (look) reach = far;
+                if (look) reach = std::max(at_once, far);
                 state = go_on;
                 if (largest == 0 || worst <= std::max(share * reach, reach > 3 ? loose : 0.)) state = good_end;
                 else {
                     shrunk[k] = float(std::min(worst, 1e38));
-                    if (largest >= 1e300 || worst > 1e30 || k + 1 == most || (k >= 12 && shrunk[k] > .5f * shrunk[k - 6])) state = bad_end;      // rounding is what is left
+                    const bool slow = k >= 12 && shrunk[k] > .5f * shrunk[k - 6];        // rounding is what is left, or the factor does not fit
+                    if (largest >= 1e300 || worst > 1e30 || k + 1 == most) state = bad_end;
+                    else if (whole && !gave_up && (slow || k == renew)) state = renewing;
+                    else if (slow) state = bad_end;
                 }
                 room(k + 1);
             });
             lap(4);
+            if (state == renewing) {
+                // What is found stays; the rest is solved on a factor of this very matrix.
+                team.alone(t, 0, [&] { combine(k); });
+                my_rows(t, [&](int lo, int hi) { double* x_ = x.data(); for (int j = 0; j < k; j++) { const double f = y[j]; const float* v = zf[j].data(); for (int i = lo; i < hi; i++) x_[i] += f * v[i]; } });
+                team.alone(t, 0, [&] { gave_up = k + 1; at_once = reach; if (at_length >= 0) { Seen& l = seen[at_length]; l.solves++; l.mean += (std::max(gave_up, renew) - l.mean) / l.solves; } place_whole(); renewed++; });
+                make_whole(values, t);
+                if (whole_on < 0) { k = 0; team.alone(t, 0, [&] { state = bad_end; }); break; }
+                by = &wholes[whole_on].sliced;
+                lap(0);
+                k = -1;
+                continue;
+            }
             if (state != go_on) break;
             mine(t, [&](int u) {
                 matrix[u].multiply(z_, scale_f.data(), c_);
@@ -409,8 +616,11 @@ struct HeldLinear {
         });
         team.alone(t, 0, [&] {
             converged = good; used = k + (good && largest > 0);
-            if (!good) { again++; once_more(kept.sliced, values, b, test); }
-            sweeps += used; solutions++; learn();
+            if (!good && whole_on < 0 && !gave_up) { again++; once_more(*by, values, b, test); }       // else the caller's exact one
+            sweeps += used; solutions++;
+            if (converged || whole_on >= 0 || !gave_up) learn();
+            used += gave_up; sweeps += gave_up;
+            gave_up = 0; at_once = 1;
         });
         lap(4);
     }

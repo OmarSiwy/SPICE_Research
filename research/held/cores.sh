@@ -12,7 +12,7 @@ before=$1; shift
   git -C "$root" cat-file -e "$before^{commit}" 2> /dev/null || git -C "$root" fetch -q --depth 1 origin "$before"
   git -C "$root" archive "$before" | tar -x -C /tmp/before
   for tree in "$root" /tmp/before; do
-    (cd "$tree/research/vs-ngspice" && python3 -m ziglang build --cache-dir "$tree/.zig-cache" -j4 -Drelease -Dprobe --prefix zig-out/release-probe)
+    (cd "$tree" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast -Dprobe --prefix research/vs-ngspice/zig-out/release-probe)
   done
 } > /tmp/cores.log 2>&1 || { tail -60 /tmp/cores.log; exit 1; }
 drivers="$root/research/vs-ngspice/zig-out/release-probe/bin/vs-driver /tmp/before/research/vs-ngspice/zig-out/release-probe/bin/vs-driver"

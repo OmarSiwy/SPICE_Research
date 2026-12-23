@@ -20,7 +20,6 @@ runs/ripple/pss          # refused: a digital primitive's bits are not periodic 
 runs/wired/pac           # needs wired/pss
 runs/wired/pnoise        # needs wired/pss
 runs/wired/pss           # shooting not converged after itl1 periods at 40, 80 and 200 steps, where harmonic balance converges; cause not found
-width/dense_eigenvalues  # plan step 4, dense kernels 8 wide
 width/dense_solve        # plan step 4, dense kernels 8 wide
 width/noise_output       # the sum over sources, one frequency at a time; plan step 4, one segment driver
 width/shooting_carry     # weight and period looked up by `at % lanes`; plan step 4, shooting's columns in lanes

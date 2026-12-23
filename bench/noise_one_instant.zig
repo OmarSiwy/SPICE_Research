@@ -24,7 +24,7 @@ const registry = @import("registry");
 const circuits = @import("circuits");
 const noise = @import("analyses").Module(.noise);
 
-/// The name `-Dcase` selects.
+/// The name `bench -- <name>` selects.
 pub const name = "noise_one_instant";
 /// The row of the win table (brief 2.5) the case stands for.
 pub const row = "Noise at one instant";

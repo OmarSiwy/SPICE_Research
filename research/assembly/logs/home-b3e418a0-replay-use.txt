@@ -1,0 +1,17 @@
+load 1.67 1.56 1.40 1/174 27722
+digital_pll_use: OTHER ANSWERS
+  assemble, 1 worker(s): old 946.47, new 495.56 ms; new/old 0.576 (0.575 to 0.584), of the least 0.520
+  evaluate, 1 worker(s): old 804.72, new 801.21 ms; new/old 1.084 (1.053 to 1.086), of the least 1.009
+  assemble+evaluate, 1 worker(s): old 1751.19, new 1296.76 ms; new/old 0.817 (0.792 to 0.818), of the least 0.754
+  symbolic, 1 worker(s): old 40.59, new 42.46 ms; new/old 1.038 (1.002 to 1.045), of the least 1.045
+  step_control, 1 worker(s): old 301.97, new 252.14 ms; new/old 0.954 (0.909 to 0.964), of the least 0.900
+  run, 1 worker(s): old 3487.15, new 2801.54 ms; new/old 0.884 (0.831 to 0.893), of the least 0.827
+caravel_clocking_use: OTHER ANSWERS
+  assemble, 1 worker(s): old 1501.33, new 963.22 ms; new/old 0.642 (0.565 to 0.699), of the least 0.699
+  evaluate, 1 worker(s): old 1098.45, new 1251.93 ms; new/old 1.140 (1.084 to 1.221), of the least 1.218
+  assemble+evaluate, 1 worker(s): old 2599.78, new 2215.15 ms; new/old 0.852 (0.781 to 0.932), of the least 0.932
+  symbolic, 1 worker(s): old 53.29, new 71.99 ms; new/old 1.254 (1.069 to 1.351), of the least 1.254
+  step_control, 1 worker(s): old 503.89, new 484.70 ms; new/old 0.962 (0.945 to 1.074), of the least 1.074
+  run, 1 worker(s): old 5288.45, new 4885.68 ms; new/old 0.924 (0.893 to 1.073), of the least 1.073
+load 1.21 1.43 1.36 1/180 28369
+ALONE: others used 8% of a core over 85 s
