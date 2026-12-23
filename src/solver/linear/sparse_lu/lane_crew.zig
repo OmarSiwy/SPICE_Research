@@ -125,7 +125,7 @@ pub fn Numeric(comptime width: comptime_int) type {
                     const from, const to = laid.marks[set..][0..2].*;
                     // Locals: what a loop that writes doubles reads through a pointer, it reads anew each time.
                     const plane: [*]f64 = own.run.numeric.values.ptr;
-                    const values = own.run.values.ptr;
+                    const slots = own.run.values.ptr;
                     const buffer = own.buffer;
                     var pass = own.pass;
                     var tape = laid.factor_tape.ptr + from.factor;
@@ -133,9 +133,9 @@ pub fn Numeric(comptime width: comptime_int) type {
                     for (laid.groups[from.group..to.group]) |group| {
                         // The group's kind, and nothing of the values, decides the branch.
                         tape = if (group.lanes == 1)
-                            pass.eliminate(alone, group.shape, tape, values, plane, stored, buffer)
+                            pass.eliminate(alone, group.shape, tape, slots, plane, stored, buffer)
                         else
-                            pass.eliminate(alike, group.shape, tape, values, plane, stored, buffer);
+                            pass.eliminate(alike, group.shape, tape, slots, plane, stored, buffer);
                         stored += group.valueCount(width);
                     }
                     assert(tape == laid.factor_tape.ptr + to.factor);
