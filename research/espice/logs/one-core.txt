@@ -1,0 +1,81 @@
+logic_1k          now:minimum_degree               setup 332.4 first 199.4 pivoted 722.6 refactor 36.8 solve 7.0 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+logic_1k          now:lanes                        setup 1351.6 first 45.3 pivoted 40.6 refactor 37.2 solve 4.4 residual 1.2e-15 fill 6.97e+03 pairs 5.84e+04 refused 0
+logic_1k          before:minimum_degree            setup 380.8 first 198.7 pivoted 704.0 refactor 43.6 solve 9.3 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+logic_1k          before:lanes                     setup 1353.5 first 46.4 pivoted 40.6 refactor 37.7 solve 4.5 residual 1.2e-15 fill 6.97e+03 pairs 5.84e+04 refused 0
+logic_1k          ngspice:klu                      setup 169.0 first 182.1 refactor 48.4 solve 6.8 residual 1e-15 fill 6.41e+03 pairs 4.26e+04 blocks 5
+logic_1k          espice:main                      setup 334.9 first 181.5 refactor 35.8 solve 6.0 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          espice:bbd-bbd                   blocks 167 largest 16 border 128 refactor 109.6 solve 12.9 residual 7.4e-15
+logic_1k          development:runs                 setup 343.8 first 216.4 refactor 35.5 solve 5.6 residual 1.3e-15 fill 6.3e+03 pairs 3.8e+04 refused 0
+logic_1k          development:bbd-bbd              blocks 167 largest 16 border 128 refactor 106.4 solve 12.6 residual 7.4e-15
+sram_100          now:minimum_degree               setup 13.4 first 1.5 pivoted 10.5 refactor 1.1 solve 0.3 residual 5.7e-16 fill 244 pairs 353 refused 0
+sram_100          now:lanes                        setup 14.6 first 0.8 pivoted 0.7 refactor 0.5 solve 0.2 residual 3.2e-16 fill 268 pairs 601 refused 0
+sram_100          before:minimum_degree            setup 14.0 first 1.5 pivoted 10.4 refactor 1.1 solve 0.4 residual 5.7e-16 fill 244 pairs 353 refused 0
+sram_100          before:lanes                     setup 14.8 first 0.8 pivoted 0.7 refactor 0.5 solve 0.2 residual 3.2e-16 fill 268 pairs 601 refused 0
+sram_100          ngspice:klu                      setup 6.4 first 4.1 refactor 1.2 solve 0.3 residual 4.6e-16 fill 244 pairs 406 blocks 1
+sram_100          espice:main                      setup 12.5 first 5.4 refactor 0.6 solve 0.3 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_100          development:runs                 setup 11.2 first 4.9 refactor 0.6 solve 0.2 residual 4.9e-16 fill 244 pairs 353 refused 0
+sram_1k           now:minimum_degree               setup 165.8 first 57.2 pivoted 243.7 refactor 14.5 solve 3.3 residual 1.6e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           now:lanes                        setup 192.7 first 9.5 pivoted 9.0 refactor 8.6 solve 1.7 residual 2.4e-15 fill 3.19e+03 pairs 1.21e+04 refused 0
+sram_1k           before:minimum_degree            setup 180.9 first 58.1 pivoted 205.8 refactor 15.7 solve 4.6 residual 1.6e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           before:lanes                     setup 192.1 first 9.5 pivoted 9.1 refactor 8.7 solve 1.7 residual 2.4e-15 fill 3.19e+03 pairs 1.21e+04 refused 0
+sram_1k           ngspice:klu                      setup 91.2 first 67.3 refactor 17.7 solve 3.1 residual 9.4e-16 fill 3.18e+03 pairs 1.03e+04 blocks 1
+sram_1k           espice:main                      setup 202.2 first 62.7 refactor 12.2 solve 3.2 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           espice:bbd-bbd                   blocks 10 largest 34 border 16 refactor 164.8 solve 9.7 residual 7e-16
+sram_1k           development:runs                 setup 199.0 first 58.0 refactor 12.0 solve 2.8 residual 1.3e-15 fill 3.18e+03 pairs 9.57e+03 refused 0
+sram_1k           development:bbd-bbd              blocks 10 largest 34 border 16 refactor 163.0 solve 9.7 residual 7e-16
+mesh_100          now:minimum_degree               setup 373.7 first 227.9 pivoted 935.4 refactor 56.1 solve 8.4 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+mesh_100          before:minimum_degree            setup 429.4 first 224.6 pivoted 909.3 refactor 63.8 solve 10.8 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+mesh_100          before:lanes                     setup 2907.7 first 94.1 pivoted 82.6 refactor 78.9 solve 7.0 residual 9.8e-16 fill 1.09e+04 pairs 1.24e+05 refused 0
+mesh_100          ngspice:klu                      setup 158.3 first 252.6 refactor 80.3 solve 8.3 residual 6.9e-16 fill 9.86e+03 pairs 8.92e+04 blocks 1
+mesh_100          espice:main                      setup 291.4 first 289.9 refactor 74.6 solve 7.5 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+mesh_100          development:runs                 setup 293.5 first 343.4 refactor 74.6 solve 7.9 residual 4.4e-16 fill 1e+04 pairs 9.11e+04 refused 0
+sram_10k          now:minimum_degree               setup 2996.1 first 701.1 pivoted 2662.3 refactor 199.6 solve 32.0 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          now:lanes                        setup 3265.1 first 196.3 pivoted 188.1 refactor 183.3 solve 18.5 residual 5.7e-15 fill 3.28e+04 pairs 2.76e+05 refused 0
+sram_10k          before:minimum_degree            setup 3394.9 first 660.0 pivoted 2534.5 refactor 222.8 solve 47.3 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          before:lanes                     setup 3469.4 first 271.8 pivoted 202.9 refactor 183.6 solve 18.3 residual 5.7e-15 fill 3.28e+04 pairs 2.76e+05 refused 0
+sram_10k          ngspice:klu                      setup 1566.6 first 701.1 refactor 283.8 solve 31.4 residual 4.6e-15 fill 3.27e+04 pairs 2.56e+05 blocks 1
+sram_10k          espice:main                      setup 3138.3 first 614.0 refactor 215.9 solve 28.3 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          espice:bbd-bbd                   blocks 364 largest 53 border 64 refactor 4893.9 solve 124.3 residual 8.2e-15
+sram_10k          development:runs                 setup 3686.9 first 717.8 refactor 212.4 solve 28.3 residual 4.6e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+sram_10k          development:bbd-bbd              blocks 364 largest 53 border 64 refactor 4965.1 solve 127.1 residual 8.2e-15
+ring_10k          now:minimum_degree               setup 940.9 first 98.4 pivoted 796.2 refactor 99.7 solve 47.8 residual 3.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          now:lanes                        setup 2278.1 first 34.3 pivoted 33.6 refactor 33.5 solve 14.6 residual 1e-15 fill 2.41e+04 pairs 1.43e+04 refused 0
+ring_10k          before:minimum_degree            setup 894.2 first 99.3 pivoted 794.9 refactor 99.3 solve 63.2 residual 3.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          before:lanes                     setup 2299.3 first 34.6 pivoted 34.6 refactor 33.7 solve 14.7 residual 1e-15 fill 2.41e+04 pairs 1.43e+04 refused 0
+ring_10k          ngspice:klu                      setup 585.5 first 476.6 refactor 111.7 solve 60.1 residual 4.5e-16 fill 2.4e+04 pairs 2.35e+04 blocks 186
+ring_10k          espice:main                      setup 920.6 first 333.5 refactor 64.5 solve 55.8 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          espice:bbd-bbd                   blocks 186 largest 32 border 0 refactor 388.7 solve 108.2 residual 1.5e-15
+ring_10k          development:runs                 setup 945.1 first 327.3 refactor 63.7 solve 48.8 residual 4.6e-16 fill 2.4e+04 pairs 1.88e+04 refused 0
+ring_10k          development:bbd-bbd              blocks 186 largest 32 border 0 refactor 366.9 solve 107.9 residual 1.5e-15
+tran_chain_10k    now:minimum_degree               setup 668.1 first 69.8 pivoted 415.5 refactor 69.1 solve 53.5 residual 1.9e-16 fill 1.5e+04 pairs 5e+03 refused 0
+tran_chain_10k    now:lanes                        setup 2387.7 first 68.3 pivoted 34.9 refactor 34.1 solve 14.3 residual 3.4e-16 fill 2.52e+04 pairs 1.6e+04 refused 0
+tran_chain_10k    before:minimum_degree            setup 702.8 first 76.9 pivoted 428.1 refactor 73.4 solve 64.1 residual 1.9e-16 fill 1.5e+04 pairs 5e+03 refused 0
+tran_chain_10k    before:lanes                     setup 2322.1 first 67.6 pivoted 34.3 refactor 34.4 solve 14.1 residual 3.4e-16 fill 2.52e+04 pairs 1.6e+04 refused 0
+tran_chain_10k    ngspice:klu                      setup 522.5 first 354.6 refactor 82.1 solve 55.4 residual 1.8e-16 fill 1.5e+04 pairs 7.5e+03 blocks 1
+tran_chain_10k    espice:main-tridiagonal          setup 26.6 first 78.5 refactor 23.4 solve 31.1 residual 1.9e-16
+tran_post_2k      now:minimum_degree               setup 1401.4 first 150.1 pivoted 898.5 refactor 152.5 solve 118.2 residual 2.1e-16 fill 3.3e+04 pairs 1.1e+04 refused 0
+tran_post_2k      now:lanes                        setup 2863.7 first 86.5 pivoted 80.0 refactor 78.8 solve 32.6 residual 4.8e-16 fill 5.52e+04 pairs 3.37e+04 refused 0
+tran_post_2k      before:minimum_degree            setup 1390.8 first 161.8 pivoted 914.6 refactor 162.2 solve 141.0 residual 2.1e-16 fill 3.3e+04 pairs 1.1e+04 refused 0
+tran_post_2k      before:lanes                     setup 2716.3 first 78.1 pivoted 77.7 refactor 77.8 solve 32.2 residual 4.8e-16 fill 5.52e+04 pairs 3.37e+04 refused 0
+tran_post_2k      ngspice:klu                      setup 1192.2 first 816.3 refactor 186.0 solve 121.9 residual 1.7e-16 fill 3.3e+04 pairs 1.65e+04 blocks 1
+tran_post_2k      espice:main-tridiagonal          setup 63.7 first 233.5 refactor 51.5 solve 68.6 residual 1.9e-16
+ALONE on 4-7 (others: 14% of a core)
+digital_pll       now:minimum_degree               setup 7745.3 first 3957.0 pivoted 17558.3 refactor 1569.7 solve 129.9 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+digital_pll       before:minimum_degree            setup 9579.0 first 4891.7 pivoted 18329.9 refactor 2095.2 solve 185.5 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+digital_pll       before:lanes                     setup 214356.2 first 7421.5 pivoted 7288.7 refactor 7455.4 solve 204.8 residual 8.1e-15 fill 1.91e+05 pairs 7.57e+06 refused 0
+digital_pll       ngspice:klu                      setup 2197.1 first 8813.4 refactor 4922.5 solve 150.8 residual 1.6e-15 fill 1.74e+05 pairs 6.15e+06 blocks 1
+digital_pll       espice:main                      setup 4450.7 first 7173.0 refactor 4020.8 solve 132.4 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+digital_pll       development:runs                 setup 4661.8 first 8695.7 refactor 1990.0 solve 136.3 residual 2.2e-15 fill 1.74e+05 pairs 6.11e+06 refused 0
+caravel_clocking  now:minimum_degree               setup 8223.8 first 4190.6 pivoted 17822.5 refactor 1589.0 solve 149.1 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+caravel_clocking  before:minimum_degree            setup 10773.9 first 4991.0 pivoted 19103.5 refactor 1993.0 solve 204.5 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+caravel_clocking  before:lanes                     setup 140771.6 first 5521.9 pivoted 5458.0 refactor 5302.5 solve 202.5 residual 3.3e-14 fill 1.89e+05 pairs 5.72e+06 refused 0
+caravel_clocking  ngspice:klu                      setup 2417.8 first 6565.9 refactor 3753.7 solve 165.8 residual 3.3e-14 fill 1.78e+05 pairs 4.93e+06 blocks 1
+caravel_clocking  espice:main                      setup 4938.8 first 7292.2 refactor 3140.5 solve 141.6 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+caravel_clocking  development:runs                 setup 5328.0 first 8602.7 refactor 1714.7 solve 143.2 residual 1.2e-14 fill 1.75e+05 pairs 4.57e+06 refused 0
+logic_10k         now:minimum_degree               setup 9981.0 first 9428.5 pivoted 46671.2 refactor 5524.7 solve 218.0 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
+logic_10k         before:minimum_degree            setup 10998.7 first 14276.4 pivoted 50538.8 refactor 9824.5 solve 305.1 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
+logic_10k         before:lanes                     setup 795458.4 first 25324.0 pivoted 24866.7 refactor 25961.6 solve 304.9 residual 3.8e-15 fill 3.02e+05 pairs 2.96e+07 refused 0
+logic_10k         ngspice:klu                      setup 2116.7 first 23921.7 refactor 20088.3 solve 282.7 residual 3.6e-15 fill 3.08e+05 pairs 3.16e+07 blocks 16
+logic_10k         espice:main                      setup 4742.4 first 16790.1 refactor 16011.9 solve 233.2 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+logic_10k         development:runs                 setup 4906.5 first 19634.0 refactor 6535.7 solve 247.0 residual 2.4e-15 fill 2.98e+05 pairs 2.88e+07 refused 0
+ALONE on 4-7 (others: 24% of a core)
