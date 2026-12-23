@@ -4407,3 +4407,15 @@ density has none, so its size is taken.
 *Left:* `pnoise` folds white sources alone and names the rest; a flicker source
 there needs its own sum over sidebands. Tables and correlation (V18).
 
+**SN1. A sensitivity to any real parameter of a device, by the difference of its own evaluation.** (Line written before it was built.)
+SS10 left a device's fields without a derivative, for the contract has none and
+does not change. It needs none: the residual, `G` and `C` at the solved point,
+with the card or the instance changed and nothing else, are evaluations the
+core already makes, and the adjoint is already there.
+*The line.* On BSIM4, the diode, MOS1, PSP103 and the hand-written models:
+every derivative of the DC output within 1e-6 of the difference of the solved
+operating point at the moved parameter, extrapolated (its own doubt aside), and
+of the AC output within 1e-5; the linear elements' derivatives keep their
+bytes; and no wrong number: a parameter that cannot be differentiated is
+refused by name, with the reason, before the run. One miss and it is not in.
+
