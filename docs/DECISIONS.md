@@ -3840,3 +3840,61 @@ bench's figures of the campaign did so, hence their better ratio);
 eliminating sources inside the ordering (a pivot of 1 on the branch row does
 the same arithmetic, but the long rows are still scattered into the factor);
 a matrix per analysis (two symbolic steps and two factors to save one pull).
+
+## The held factor (candidate A's linear part)
+
+**HF1. One factor steers many solves; the assembled matrix is what is solved.**
+A transient's exact factor every iteration was half of `logic_10k`'s run. The
+member `held_factor` (`linear/held/`) keeps a sparse factor of another matrix
+for a length of step and solves each Newton system by GCR on the assembled
+Jacobian: the product reads the plane where the assembly left it, reduced or
+whole. Vectors, matrix and factor lie in the factor's elimination order, so a
+sweep permutes nothing. The split of the system (AS1) moved above the union of
+members, so every member but N2 sees the remaining matrix alone.
+`factor` is called every iteration and the member decides what to make: the
+caller's loop stays one loop, the member always has the plane that `solve`
+needs, and a lane of a window owns its own factors as it owns its planes.
+*Alternative:* the matrix given to `solve`, and `factor` called only when the
+member asks. It saves an empty call and makes every caller know when a factor
+is stale.
+
+**HF2. The held matrix has no device's state in it, and is no device's matrix.**
+`technique/mna/passive.zig`: linear elements as they are; the devices'
+capacitances at the iterate it is asked at, a pair's mean; each conductance
+the mean of its output over its batch's instances, of a pair the smaller
+direction, so that a transconductance leaves nothing and a channel its output
+conductance. That is a matrix of branches, which has a thinned `L D L'`
+whatever is left out. Candidate A builds the same from BSIM4's terminals; this
+reads staged outputs, so any model has it. An unknown that is no node (a
+branch current, a device's internal unknown) has no branch, and a circuit
+that keeps one in its matrix has no held factor: refused by name when pinned.
+*O-BA:* it is never part of a system. Every round assembles every device's
+own cells; this is read ten times a run and only factored.
+*O-NV:* both factors are made in a working row of their own.
+
+**HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
+f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
+every host, no fused multiply-add. A solve whose update reaches past three
+tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
+solved by the exact factor, whose pivot test stands.
+
+**HF4. What a lane learns, it learns from its own counts.**
+Leaning within 2.1 of a length until 40 extra directions are spent; a factor
+of a solve's own matrix after 25; that one kept until a solve costs more than
+its mean, and dropped when the held factor has done as well at the length. A
+batch goes on while one lane iterates, so a lane that has ended is neither
+factored nor solved (`Values.running`): otherwise its next step would know how
+long its neighbours took. The campaign's rule that picks a whole factor ahead
+of the first sweep is not here: after one renewal the length has one anyway.
+
+**HF5. Held or exact is decided by counts and by prices that belong to no host.**
+Candidate A times both and may choose differently from run to run. Here the
+symbolic step makes one held factor at zero bias and 1 ps and counts it; six
+directions of it against an exact factor of the matrix, at constant prices
+(`plan/holding.zig`), choose the solver, and in the run a length whose
+directions come out dearer is exact from its third solve on. The same circuit
+gets the same solver and the same bits on every machine. A pin of the member
+holds whatever it costs; a pin of sparse LU never holds. A session with a
+transient that may be held does not keep its matrix whole for N2.
+*Alternative:* this host's prices from its machine file: better choices near
+the border, and answers that differ between hosts by the solver's class.
