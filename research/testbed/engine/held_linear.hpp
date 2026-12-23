@@ -260,25 +260,23 @@ struct HeldLinear {
     struct Length { double a, spent; };
     std::vector<Length> lengths;
     int leaning = -1, on = -1;              // the length that leans, and the factor in use
-    // Long steps: where 1% of the rows are further than `whole` of their own diagonal from the device-free matrix, a thinned L U of the
-    // matrix itself, one for each factor of two of `a`, until it tires. A solve that has taken `renew` directions, what such a factor
-    // costs, or that slows down, makes one of its own matrix and goes on from where it is. The rows are compared, every eighth, only
-    // at a length whose last solve took `many` directions. A length where such a factor, its making included, cost no less a solve
+    // Long steps: a solve that has taken `renew` directions, what such a factor costs, or that slows down, makes a thinned L U of
+    // its own matrix and goes on from where it is. That one then serves the steps within a factor of two in `a`, until a solve on it
+    // costs more than its mean, its making included; then the next matrix gives another. A length where it cost no less a solve
     // than the device-free one keeps the latter. All of it is decided from counts, at a meeting.
-    double whole = 0;                       // 0: never
-    int renew = 25, many = 12;
+    bool whole = false;
+    int renew = 25;
     struct Whole { double a = 0, spent = 0; int solves = 0; bool tired = true; Sliced sliced; };
     std::vector<Whole> wholes;
-    struct Seen { double a; int last; Vec free; double mean = 0; int solves = 0; bool never = false; };      // a length: directions of its last solve, its device-free matrix, the mean on that one's factor, and whether that is the cheaper
+    struct Seen { double a, mean = 0; int solves = 0; bool never = false; };      // a length: the mean of its solves on a device-free factor, and whether that is the cheaper
     std::vector<Seen> seen;
     PartLU full;
     Ints mirror;
-    Vec off;
     double now_a = 0;
     int whole_on = -1, at_length = -1;      // the whole one in use, or -1
-    bool ask = false, fill_free = false, build = false;
-    long whole_factors = 0, whole_solves = 0, renewed = 0, dropped = 0, asked = 0;
-    unsigned long long whole_ticks = 0, asked_ticks = 0;
+    bool build = false;                     // the one in use is to be made anew
+    long whole_factors = 0, whole_solves = 0, renewed = 0, dropped = 0;
+    unsigned long long whole_ticks = 0;
     Vec triangle, part;
     Lines<double> x;
     Vec held;
@@ -341,10 +339,9 @@ struct HeldLinear {
         zf.resize(most); cf.resize(most); told.resize(most);
         room(0);
         shelf.reserve(41);
-        if (whole > 0) {
+        if (whole) {
             mirror.resize(rows.column.size());
             for (int i = 0; i < n; i++) for (int q = rows.start[i]; q < rows.start[i + 1]; q++) mirror[q] = std::lower_bound(rows.column.begin() + rows.start[rows.column[q]], rows.column.begin() + rows.start[rows.column[q] + 1], i) - rows.column.begin();
-            off.assign((n + 7) / 8, 0);
         }
     }
     void room(int k) { if (k < most && zf[k].empty()) { zf[k].assign(n + 1, 0); cf[k].assign(n + 1, 0); } }
@@ -391,37 +388,19 @@ struct HeldLinear {
         lap(2);
     }
 
-    // Every thread, before `pick`: does a factor of the matrix itself serve this solve? Afterwards `whole_on` is its place, or -1.
-    void prepare(double a, const double* values, int t) {
-        team.alone(t, 0, [&] {
-            now_a = a; whole_on = at_length = -1; build = false;
-            for (size_t k = 0; k < seen.size(); k++) if (std::fabs(std::log(a / seen[k].a)) <= std::log(same_a)) at_length = k;
-            if (at_length < 0) { at_length = seen.size(); seen.push_back({a, 0, {}}); }
-            ask = !shelf.empty() && seen[at_length].last >= many && !seen[at_length].never;
-            fill_free = ask && seen[at_length].free.empty();
-            if (fill_free) seen[at_length].free.assign(rows.column.size(), 0);
-        });
-        if (!ask) return;
-        const unsigned long long from = __rdtsc();
-        if (fill_free) { device_free(seen[at_length].a, seen[at_length].free, t); team.wait(t); }
-        const Vec& free = seen[at_length].free;
-        my_rows(t, [&](int lo, int hi) {
-            for (int i = (lo + 7) / 8 * 8; i < hi; i += 8) {
-                double apart = 0;
-                for (int q = rows.start[i]; q < rows.start[i + 1]; q++) apart += std::fabs(values[q] - free[q]);
-                off[i / 8] = apart / std::fabs(free[diagonal[i]]);
-            }
-        });
-        team.alone(t, 0, [&] {
-            const size_t at = (size_t)(.99 * off.size());
-            std::nth_element(off.begin(), off.begin() + at, off.end());
-            asked++; asked_ticks += __rdtsc() - from;
-            if (!(off[at] > whole)) return;
-            place_whole();
-            build = wholes[whole_on].tired;
-            on = 0; leaning = -1;                           // what a failure would fall back on
-        });
-        if (build) make_whole(values, t);
+    // One thread, before `pick`: is there a factor of a whole matrix for this length? Then `whole_on` is its place, else -1; where
+    // `build` is set all threads call `make_whole` next.
+    bool choose(double a) {
+        now_a = a; whole_on = at_length = -1; build = false;
+        if (!whole) return false;
+        for (size_t k = 0; k < seen.size(); k++) if (std::fabs(std::log(a / seen[k].a)) <= std::log(same_a)) at_length = k;
+        if (at_length < 0) { at_length = seen.size(); seen.push_back({a}); }
+        if (shelf.empty() || seen[at_length].never) return false;
+        for (size_t k = 0; k < wholes.size(); k++) if (std::fabs(std::log2(a / wholes[k].a)) <= .5) whole_on = k;
+        if (whole_on < 0) return false;
+        build = wholes[whole_on].tired;
+        on = 0; leaning = -1;                               // no device-free one is asked
+        return true;
     }
     void place_whole() {
         whole_on = -1;
@@ -449,7 +428,6 @@ struct HeldLinear {
     }
 
     void learn() {
-        if (at_length >= 0) seen[at_length].last = used + (whole_on >= 0 ? many : 0);       // on a whole one: compare every time
         if (whole_on >= 0) {
             Whole& w = wholes[whole_on];
             w.solves++; w.spent += used;
@@ -571,7 +549,7 @@ struct HeldLinear {
                     shrunk[k] = float(std::min(worst, 1e38));
                     const bool slow = k >= 12 && shrunk[k] > .5f * shrunk[k - 6];        // rounding is what is left, or the factor does not fit
                     if (largest >= 1e300 || worst > 1e30 || k + 1 == most) state = bad_end;
-                    else if (whole > 0 && !gave_up && (slow || k == renew)) state = renewing;
+                    else if (whole && !gave_up && (slow || k == renew)) state = renewing;
                     else if (slow) state = bad_end;
                 }
                 room(k + 1);
