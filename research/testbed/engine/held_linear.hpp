@@ -126,11 +126,13 @@ struct HeldLinear {
     std::vector<Sums> sums;                 // by part
     std::vector<double> y;                  // the combination of the directions so far
     float shrunk[most];
-    double left[most];                      // the residual along the directions so far
-    double reach = 1, largest = 0, length = 0, along = 0;
+    // What the sums of a direction tell everybody, side by side: its part along each direction before, and the residual's.
+    struct Told { double step, rest; };
+    Lines<Told> told;
+    alignas(64) double reach = 1, largest = 0, length = 0, along = 0;   // read by all after each meeting: a line of their own
     enum { go_on, good_end, bad_end } state = go_on;
     bool precise = false;
-    long sweeps = 0, factors = 0, solutions = 0, again = 0;
+    alignas(64) long sweeps = 0, factors = 0, solutions = 0, again = 0;
     unsigned long long ticks[5] = {};       // the first thread's: before the loop, sweeps, products, orthogonalisation, tests and sums
     unsigned long long making[4] = {};      // of a factor: the held matrix, the parts with their slices, the top
     int used = 0;
@@ -153,7 +155,7 @@ struct HeldLinear {
         for (auto* v : {&rf, &scale_f, &inverse_scale, &test_inverse}) v->assign(n + 1, 0);
         matrix.resize(parts.count);
         for (int p = 0; p < parts.count; p++) { Ints which; parts.each(p, [&](int lo, int hi) { for (int i = lo; i < hi; i++) which.push_back(i); }); matrix[p].build(rows, which, nothing); }
-        zf.resize(most); cf.resize(most);
+        zf.resize(most); cf.resize(most); told.resize(most);
         room(0);
         shelf.reserve(41);
     }
@@ -279,7 +281,6 @@ struct HeldLinear {
         });
         // The first sweep reads this thread's own residual, and the top's owner waits for all: nothing to wait for here.
         int k = 0;
-        double steps[most], rests[most];
         for (;; k++) {
             float *z_ = zf[k].data(), *c_ = cf[k].data();
             lap(k ? 3 : 0);
@@ -344,17 +345,16 @@ struct HeldLinear {
                 for (int j = 0; j < 2 * k + 2; j++) { for (const Sums& s : sums) all[j] += s.v[j]; }
                 const double whole = all[k];
                 double rest = whole, product = all[k + 1];
-                for (int j = 0; j < k; j++) { triangle[j * most + k] = all[j]; rest -= all[j] * all[j]; product -= all[j] * all[k + 2 + j]; left[j] = all[k + 2 + j]; part[j] += left[j]; }
+                for (int j = 0; j < k; j++) { triangle[j * most + k] = all[j]; rest -= all[j] * all[j]; product -= all[j] * all[k + 2 + j]; told[j] = {all[j], all[k + 2 + j]}; part[j] += told[j].rest; }
                 precise = !(rest > 1e-3 * whole);
                 if (!precise) known(k, std::sqrt(rest), product);
             });
-            for (int j = 0; j < k; j++) { steps[j] = triangle[j * most + k]; rests[j] = left[j]; }
             const auto take = [&](int lo, int hi) {
                 const float turn = float(1 / length), step = float(along);
                 float *r_ = rf.data(), *c_ = cf[k].data();
                 for (int at = lo; at < hi; at += 1024) {
                     const int to = std::min(hi, at + 1024);
-                    for (int j = 0; j < k; j++) { const float f = float(steps[j]), g = float(rests[j]), *v = cf[j].data(); for (int i = at; i < to; i++) { c_[i] -= f * v[i]; r_[i] -= g * v[i]; } }
+                    for (int j = 0; j < k; j++) { const float f = float(told[j].step), g = float(told[j].rest), *v = cf[j].data(); for (int i = at; i < to; i++) { c_[i] -= f * v[i]; r_[i] -= g * v[i]; } }
                     if (!precise) for (int i = at; i < to; i++) { c_[i] *= turn; r_[i] -= step * c_[i]; }
                 }
             };

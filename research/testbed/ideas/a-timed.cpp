@@ -137,14 +137,12 @@ struct Program {
     std::vector<Past_> past;                    // newest first, four
     Lines<double> x, target, next_x, history, b, y, charge, current, node_charge, previous, tolerance_of;
     Lines<std::array<double, 4>> limited_at;    // points of devices that did not stand at the iterate
-    Lines<char> was_limited;
+    Lines<int> limited_in;                      // the round in which that was
+    int round = 1;
     struct Chunk { int card, from, to; };
     struct alignas(64) Part {
         std::vector<Ints> wake;                 // by card: places
         std::vector<Chunk> chunks;
-        Ints limited;
-        std::vector<std::array<double, 4>> limited_point;
-        bool junction = false;
         long awake = 0;
         double worst = 0, first[W], second[W];
         Vec into, charge;                       // by source
@@ -152,9 +150,8 @@ struct Program {
         alignas(64) std::atomic<int> next{0};
     };
     std::vector<Part> part;
-    struct alignas(64) Worker { std::vector<std::array<double, 4>> point; std::vector<std::array<double, 40>> made; std::vector<double*> out; };
+    struct alignas(64) Worker { Ints limited; bool junction = false; std::vector<std::array<double, 4>> point; std::vector<std::array<double, 40>> made; std::vector<double*> out; };
     std::vector<Worker> workers;
-    Lines<std::array<double, 4>> point_of;      // by place: the point to be evaluated at
     double spent[8] = {};                       // test, evaluate, assemble, held, exact, publish, bound
     double held_factor_s = 0;
 
@@ -288,7 +285,7 @@ struct Program {
         }
         blocks = block_from.back();
         asked.assign(blocks, Asked{}); cells.assign(blocks, Cells{}); stamp.assign(blocks, Stamp{});
-        curve.assign(device_at.size(), Curve{}); limited_at.resize(device_at.size()); was_limited.assign(device_at.size(), 0); point_of.resize(device_at.size());
+        curve.assign(device_at.size(), Curve{}); limited_at.resize(device_at.size()); limited_in.assign(device_at.size(), -1);
         for (int p = 0; p < (int)device_at.size(); p++) {
             const int i = device_at[p];
             for (int k = 0; k < 4; k++) asked[p / W].node[k][p % W] = i < 0 ? U : place[c.devices[i].node[(int[4]){0, 1, 3, 2}[k]]];
@@ -356,7 +353,6 @@ struct Program {
             lists.clear();
             for (int k : nodes) lists.push_back(into[k]);
             pulled[p].nodes.build(nodes, lists);
-            pulled[p].matrix.loads = pulled[p].nodes.loads = run.option("loads", 0);
             // A source's sum is made by part, from the part's own devices and wires.
             pulled[p].sources.resize(sources);
             for (int s = 0; s < sources; s++) for (int term : into[U + 1 + s]) if (stage_part(term) == p) pulled[p].sources[s].push_back(term);
@@ -476,9 +472,6 @@ struct Program {
     void test(int part_) {
         Part& me = part[part_];
         for (auto& list : me.wake) list.clear();
-        Ints before_ = std::move(me.limited);
-        me.limited.clear(); me.limited_point.clear();
-        me.junction = false;
         const float cap = rule.cap;
         const float volt = run.tolerance.volt;
         for (int b_ = block_from[part_]; b_ < block_from[part_ + 1]; b_++) {
@@ -504,23 +497,8 @@ struct Program {
             }
             const int any = _mm256_movemask_ps((__m256)awake);
             if (!any) continue;
-            for (int l = 0; l < W; l++) if (awake[l] && device_at[b_ * W + l] >= 0) {
-                const int p = b_ * W + l;
-                const Device& device = c.devices[device_at[p]];
-                const int node[4] = {a.node[0][l], a.node[1][l], a.node[3][l], a.node[2][l]};
-                std::array<double, 4> before, now, point;
-                for (int k = 0; k < 4; k++) { now[k] = x[node[k]]; before[k] = was_limited[p] ? limited_at[p][k] : previous[node[k]]; }
-                double gate = 0;
-                for (int k : {0, 2}) gate = std::max(gate, std::fabs((now[1] - now[k]) - (before[1] - before[k])));
-                const Limited limited = limit_point(device.sign, gate > .5 ? threshold_at(c.cards[device.card], before.data()) : 0, now.data(), before.data(), point.data());
-                me.junction |= limited.junction;
-                if (limited.moved) { me.limited.push_back(p); me.limited_point.push_back(point); }
-                me.wake[device.card].push_back(p);
-                point_of[p] = point;
-            }
+            for (int l = 0; l < W; l++) if (awake[l] && device_at[b_ * W + l] >= 0) me.wake[c.devices[device_at[b_ * W + l]].card].push_back(b_ * W + l);
         }
-        for (int p : before_) was_limited[p] = 0;
-        for (size_t j = 0; j < me.limited.size(); j++) { limited_at[me.limited[j]] = me.limited_point[j]; was_limited[me.limited[j]] = 1; }
         me.chunks.clear();
         me.awake = 0;
         for (size_t card = 0; card < me.wake.size(); card++) {
@@ -530,12 +508,27 @@ struct Program {
         }
         me.next.store(0, std::memory_order_relaxed);
     }
-    bool limited_somewhere() const { for (const Part& p : part) if (!p.limited.empty()) return true; return false; }
-    bool junction_somewhere() const { for (const Part& p : part) if (p.junction) return true; return false; }
+    bool junction_somewhere() const { for (const Worker& w : workers) if (w.junction) return true; return false; }
+
+    // ngspice's limiting of a waking device's point, against where it stood in the round before.
+    void place_point(Worker& me, int p, std::array<double, 4>& point) {
+        const Asked& a = asked[p / W];
+        const Device& device = c.devices[device_at[p]];
+        const int l = p % W, node[4] = {a.node[0][l], a.node[1][l], a.node[3][l], a.node[2][l]};
+        const bool was = limited_in[p] == round - 1;
+        std::array<double, 4> before, now;
+        for (int k = 0; k < 4; k++) { now[k] = x[node[k]]; before[k] = was ? limited_at[p][k] : previous[node[k]]; }
+        double gate = 0;
+        for (int k : {0, 2}) gate = std::max(gate, std::fabs((now[1] - now[k]) - (before[1] - before[k])));
+        const Limited limited = limit_point(device.sign, gate > .5 ? threshold_at(c.cards[device.card], before.data()) : 0, now.data(), before.data(), point.data());
+        me.junction |= limited.junction;
+        if (limited.moved) { me.limited.push_back(p); limited_at[p] = point; limited_in[p] = round; }
+    }
 
     // Its own parts' lists first, then what others have not begun.
     void evaluate(int t) {
         Worker& me = workers[t];
+        me.limited.clear(); me.junction = false;
         const int P = parts.count, own = linear.first_part(t);
         unsigned long long all = 0, longest = 0;                // for the trace
         for (int turn = 0; turn < P; turn++) {
@@ -547,7 +540,7 @@ struct Program {
                 const Chunk& chunk = of.chunks[at];
                 const int count = chunk.to - chunk.from, *where = &of.wake[chunk.card][chunk.from];
                 if ((int)me.made.size() < count) { me.made.resize(count); me.out.resize(count); me.point.resize(count); for (int j = 0; j < count; j++) me.out[j] = me.made[j].data(); }
-                for (int j = 0; j < count; j++) me.point[j] = point_of[where[j]];
+                for (int j = 0; j < count; j++) place_point(me, where[j], me.point[j]);
                 evaluate_to(c.cards[chunk.card].words, c.cards[chunk.card].kernel, count, (const double(*)[4])me.point.data(), me.out.data());
                 for (int j = 0; j < count; j++) learn(where[j], me.point[j].data(), me.made[j].data());
                 if (team.trace.on) { const unsigned long long took = __rdtsc() - begun; all += took; longest = std::max(longest, took); }
@@ -668,7 +661,7 @@ struct Program {
     // b4cvtest.c for the devices that do not stand at the iterate.
     bool stand(const Lines<double>& at) const {
         const Tolerances& t = run.tolerance;
-        for (const Part& part_ : part) for (int p : part_.limited) {
+        for (const Worker& w : workers) for (int p : w.limited) {
             const Cells& e = cells[p / W];
             const Asked& a = asked[p / W];
             const int l = p % W, order[4] = {0, 1, 3, 2};
@@ -786,11 +779,11 @@ struct Program {
             mine(t, [&](int p) { test(p); });
             team.alone(t, 0, [&] {
                 long awake = 0;
-                for (const Part& p : part) { awake += p.awake; run.count.limited += p.limited.size(); }
+                for (const Part& p : part) awake += p.awake;
                 run.count.evaluations += awake;
                 run.count.tests += D;
                 // The last system, solved exactly, is this one's too when no device moves off its model: nothing is left to do.
-                at.empty = certify && at.solved_exactly && awake == 0 && !limited_somewhere() && !junction_somewhere();
+                at.empty = certify && at.solved_exactly && awake == 0;
                 if (at.empty) { run.count.notes["certified"]++; at.good = true; }
             });
             lap(0);
@@ -825,6 +818,8 @@ struct Program {
                 at.iterations++;
                 run.count.iterations++;
                 run.count.rounds++;
+                for (const Worker& w : workers) run.count.limited += w.limited.size();
+                round++;
                 double worst = 0;
                 for (const Part& p : part) if (!(p.worst <= worst)) worst = p.worst;
                 bool settled = true;
@@ -867,7 +862,7 @@ struct Program {
             Clock after = at.before;
             at.kept = run.hooks.judge(run, after, at.step, limit);
             run.clock = after;
-            for (Part& p : part) { for (int q : p.limited) was_limited[q] = 0; p.limited.clear(); }
+            round++;                                            // a new step starts from no limited point
             if (!at.kept) {
                 run.count.rejected++;
                 if (after.next_step <= run.least_step) refuse("time step too small");
