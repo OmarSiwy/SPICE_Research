@@ -112,6 +112,8 @@ if (advise.record(&answer, pick, session, known, &report, &ledger, seconds)) |re
 | the machine's calibration, once a machine | `advise.calibration.measure`, `write` (a core built with its probe in) | `advise.calibration.parse`; `advise.borrowed` until there is one |
 | the log of runs, a line a run | `advise.record`, `forecast.history.write` | `forecast.history.parse` |
 
+A front end that runs a session more than once makes one `run.Memory` (`run.Memory.init(gpa, io)`), gives `memory.allocator()` to every run and calls `memory.settle()` between them, its results freed or elsewhere: from the second equal run on, no page is touched for the first time and the system's allocator is not called.
+
 Both are text; where it is kept is the front end's. `advise.print` and `printJson` say an answer in words. `tools/circuit_core.zig` (`zig build command`) is such a front end over a plain dump of a circuit, for tests and tools.
 
 ## The path of a new idea

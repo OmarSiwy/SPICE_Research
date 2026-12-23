@@ -566,6 +566,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const measured = probe.begin(site.io);
             T.charges(context.system, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
             const own = context.integrator != .step_machine;
@@ -573,7 +574,6 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
-            if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
         }
 
@@ -588,13 +588,12 @@ fn Batch(comptime T: type) type {
 
         /// Moves the new point of every running lane that converged, and
         /// publishes the updated one, past Newton's last update, its charges and all rates with it
-        /// (DECISIONS TW10); its bounds stay ngspice's, of the point before.
+        /// (DECISIONS TW10). Its bounds are then of that point too: the leftover of the point before
+        /// depends on how many iterations the step took, and so would the grid.
         fn update(self: *Self, context: Context(T)) void {
-            for (self.flags[0], self.published, self.outcomes, self.clock.column(.status)) |*moves, published, outcome, status| moves.* = published == .updated and outcome.converged and status == .running;
+            for (self.flags[0], self.published, self.state.verdicts, self.clock.column(.status)) |*moves, published, verdict, status| moves.* = published == .updated and verdict == .converged and status == .running;
             integrate.published.stepsOf(self.dx, self.flags[0], self.interpolated);
             T.moveTo(context.system, context.circuit, context.layout, &self.stage, &self.planes, self.interpolated, self.x[0..self.dx.len], self.charges.at[0], self.slope, context.pool, context.width);
-            @memcpy(self.unknowns.at[0], self.x[0..self.dx.len]);
-            self.rate(context);
         }
 
         /// For each lane whose attempt ends a converged step and whose

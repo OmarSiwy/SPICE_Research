@@ -24,6 +24,7 @@
 //! - `pub const Report = struct`: what one run returns, per query.
 //! - `pub const Evaluations`: what evaluated the devices.
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
+//! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
@@ -57,6 +58,7 @@ const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
+pub const Memory = @import("memory.zig").Memory;
 pub const Refusal = @import("refusal.zig").Refusal;
 pub const Planned = @import("planning.zig").Planned;
 pub const Preview = @import("planning.zig").Preview;
@@ -211,20 +213,10 @@ const Spine = struct {
             topology.layout.deinit(gpa);
         }
         for (spine.solo) |*solo| solo.deinit(gpa);
-        gpa.free(spine.solo);
         for (spine.waveforms) |*row| {
             row.points.deinit(gpa);
             row.events.deinit(gpa);
         }
-        gpa.free(spine.waveforms);
-        gpa.free(spine.steps);
-        gpa.free(spine.krylov);
-        gpa.free(spine.converged);
-        gpa.free(spine.iterations);
-        gpa.free(spine.continuation);
-        gpa.free(spine.published);
-        gpa.free(spine.plans);
-        gpa.free(spine.refusals);
     }
 
     /// The symbolic step of the pattern: the device layout, the technique's
@@ -545,6 +537,11 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
     defer schedule.deinit();
 
     const row_count = schedule.queryCount();
+    // The rows' planes live and die together, also when one of them is refused.
+    var planes: std.heap.ArenaAllocator = .init(gpa);
+    defer planes.deinit();
+    const held = planes.allocator();
+    const solo = try held.alloc(exec.Pool, pool.workerCount());
     var spine: Spine = .{
         .planning = planning,
         .session = session,
@@ -553,33 +550,30 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .ledger = ledger,
         .gpa = gpa,
         .solutions = try arena.alloc(f64, row_count * n),
-        .converged = try gpa.alloc(bool, row_count),
-        .iterations = try gpa.alloc(u16, row_count),
-        .continuation = try gpa.alloc(solver.nonlinear.continuation.Record, row_count),
-        .waveforms = try gpa.alloc(registry.analysis.Waveform, row_count),
-        .steps = try gpa.alloc(registry.analysis.Steps, row_count),
-        .krylov = try gpa.alloc(registry.analysis.Krylov, row_count),
-        .published = try gpa.alloc(?publishing.Published, row_count),
-        .plans = try gpa.alloc(?plan.Plan, row_count),
-        .refusals = try gpa.alloc(?Refusal, row_count),
-        .solo = try gpa.alloc(exec.Pool, pool.workerCount()),
+        .converged = try held.alloc(bool, row_count),
+        .iterations = try held.alloc(u16, row_count),
+        .continuation = try held.alloc(solver.nonlinear.continuation.Record, row_count),
+        .waveforms = try held.alloc(registry.analysis.Waveform, row_count),
+        .steps = try held.alloc(registry.analysis.Steps, row_count),
+        .krylov = try held.alloc(registry.analysis.Krylov, row_count),
+        .published = try held.alloc(?publishing.Published, row_count),
+        .plans = try held.alloc(?plan.Plan, row_count),
+        .refusals = try held.alloc(?Refusal, row_count),
+        .solo = solo[0..0],
     };
     defer spine.deinit(gpa);
     // A row no batch writes (a refused batch's) publishes NaN, never memory nothing wrote.
     @memset(spine.solutions, std.math.nan(f64));
     @memset(spine.converged, false);
     @memset(spine.iterations, 0);
-    @memset(spine.continuation, .{});
-    @memset(spine.waveforms, .{});
-    @memset(spine.steps, .{});
-    @memset(spine.krylov, .{});
+    inline for (.{ spine.continuation, spine.waveforms, spine.steps, spine.krylov }) |rows_of| @memset(rows_of, .{});
     spine.schedule = &schedule;
     @memset(spine.published, null);
     @memset(spine.plans, null);
     @memset(spine.refusals, null);
-    for (spine.solo, 0..) |*solo, built| {
-        errdefer for (spine.solo[0..built]) |*earlier| earlier.deinit(gpa);
-        solo.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+    for (solo, 1..) |*one, built| {
+        one.* = exec.Pool.init(gpa, io, 1) catch return error.OutOfMemory;
+        spine.solo = solo[0..built];
     }
     const outcomes = try gpa.alloc(sched.Status, row_count);
     defer gpa.free(outcomes);
@@ -696,5 +690,6 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 
 test {
     _ = admission;
+    _ = Memory;
     _ = @import("evaluations.zig");
 }

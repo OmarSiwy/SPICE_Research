@@ -3485,10 +3485,10 @@ analysis runs in a process of its own: a crash is one fail, not the end.
 Set-up may allocate; a step, point or frequency may not. Twice the length
 may take two more calls, for a list that doubles. Alternative: a probe
 region around the step loop, which each analysis would have to place.
-Faults are judged on the best of runs 2 to 6: a second run read 40 or 105
-for one binary, the allocator still filling its size classes, and settles
-at 0 to 20. The plan's mark for its memory step, 64 faults in the second
-run, stays that step's own to measure.
+Faults were judged on the best of runs 2 to 6 against 64, since a second run
+read 40 or 105 for one binary, the allocator still filling its size classes.
+Since KM1 the runs share one `run.Memory` and none after the first may fault
+a page or ask the system for memory.
 
 **HG3. A loop belongs to every source function on its inline stack.**
 Kernels are inlined into the closure a pool runs, so symbol names find
@@ -3643,7 +3643,13 @@ lane hands on anyway: `x + dx`, `Q + C dx`, and the rate `w (Q + C dx) + H`,
 which holds the current of the moved charge; the devices' own charges, which
 bound the next steps, move along their own partials
 (`assembly.moveCharges`). One product with the capacitances: no evaluation,
-factor or solve. ngspice's verdict still reads the point it evaluated.
+factor or solve. Whether the step converged is still ngspice's question at
+the point it evaluated; how long the next one may be is asked of the moved
+charges, in the window and in the loop. Taken from the charges before the
+move, as first built, the bound held a leftover of first order that depends
+on how many iterations the step got, and the window's steps then differed
+from the loop's by up to half their length on 21 of 63 runs
+(`research/window/method.py`; one of them took a step fewer).
 ESpice published the next iterate with its charges left at the old point and
 lost 9 or 10 decks; the test holds every step, those after a corner
 included, to a hundredth of the loop's added error.
@@ -3713,3 +3719,37 @@ picked unless the caller pins it.
 price the answer says "At least", the low end alone, and names the stage first.
 Alternative: the sum with a note under it, as first built: it read "About
 463 us" for a transient whose evaluation nobody had priced.
+
+## A session's memory between its runs (the plan's step 2)
+
+**KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**
+`run.run` takes the allocator it always took and keeps nothing itself, so a
+session that runs once pays nothing and the caller decides how long memory
+lives. `settle` starts the next run at the first block, and a run asks for
+the same pieces in the same order, so an equal run finds each where it was:
+from the second run on, no page fault and no call to the system, on every
+analysis of the hot-path gate. Requests are still made, some 130 to 270 a
+transient, each a lock and a list's head. Alternatives: glibc's own caching,
+which gives the top of its heap back when a run ends and so faults by the
+order in which things were freed; one arena reset between runs, which holds
+every length a growing list passed through and moves all of it to a new
+block at the first reset; a pool inside `run.run`, which would outlive the
+call with no owner.
+
+**KM2. A piece is a power of two long, from 64 bytes, and starts on a page from 4 KiB on.**
+A freed piece then serves any later request of its class, and a list that
+doubles grows in place up to its class. The cost is address space, at most
+twice the bytes asked for, and one page fault in three more in the first
+run; pages nobody writes are never mapped. Blocks double, so there are few.
+
+**KM3. The blocks go back when a run used under a quarter of them.**
+All of them, and the next run asks for what it needs: a rule with one number
+in place of one that picks blocks. The smallest, 1 MiB, always stays.
+`settle` is a call and not a guess at "nothing is in use", which also holds
+in the middle of a caller's own work.
+
+**KM4. A run that fails keeps nothing.**
+`settle` asserts it, and a test refuses every request of a run in turn. That
+found two old faults: the spine's rows were allocated one by one with nothing
+to free the first when a later one was refused, and the technique's set-up
+kept a plane when the next was refused. Both now live in an arena.

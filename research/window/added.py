@@ -58,7 +58,7 @@ def main():
             moved = (row["accepted"], row["rejected"]) != (rows[0]["accepted"], rows[0]["rejected"])
             text += f" {float(row['worst']) * 1e6:.3g}; {float(row['rms']) * 1e6:.3g}; {share:.2g}{' OVER' if share > 1 else ''}{' MOVED ' + row['accepted'] + ';' + row['rejected'] if moved else ''} |"
             if share > 1 or moved:
-                over.append(f"{case} at {row['width']}")
+                over.append(f"{case} at {row['run']}")
         print(text, flush=True)
     print(f"the line {'holds on every case' if not over else 'FAILS: ' + ', '.join(over)}")
     return 1 if over else 0
