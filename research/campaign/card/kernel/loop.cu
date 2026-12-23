@@ -72,10 +72,11 @@ HD void most(R* cell, R v) {        // of values not below zero; their bits are 
     if (v > *cell) *cell = v;
 #endif
 }
-HD void least(R* cell, R v) {
-    if (v != v) v = 0;
+HD void least(R* cell, R top, R under, int root) {      // of top / under or its root; divides only when it may be the least
+    const R now = *cell; if (top > (root ? now * now : now) * under * (1 + 1e-14)) return;
+    R v = root ? sqrt(top / under) : top / under; if (v != v) v = 0;
 #ifdef __CUDA_ARCH__
-    unsigned long long b; memcpy(&b, &v, 8); if (v < *(volatile R*)cell) atomicMin((unsigned long long*)cell, b);
+    unsigned long long b; memcpy(&b, &v, 8); atomicMin((unsigned long long*)cell, b);
 #else
     if (v < *cell) *cell = v;
 #endif
@@ -94,7 +95,7 @@ HD R smaller(R a, R b) { return a < b ? a : b; }
 struct Op { int kind, slot, count, from[4]; R weight[4]; };                     // 0: clip far out; 1: move; 2: join (from: one, two; weight[0]: slope)
 struct Round {
     int slot[256], one[256], two[256], three[256];
-    R a[256], q1[256], i1[256], h0[256], h1[256], h2[256], solution[MOST];
+    R a[256], q1[256], i1[256], per[6][256], solution[MOST];          // per: 1 over the last three steps, over two and two of them, over all
     int ops; Op op[512];
     int retired, from_step;
 };
@@ -193,13 +194,13 @@ HD void right_side(const View& s, int u, R rel, R volt) {                       
 HD void sites(const View& s, int c, R rel, R amps, R least_q, R factor, int from_lane, int to_lane, int with_bound) {   // one charge, step after step
     const Round& r = *s.r; const R *q = s.site_q + (size_t)c * s.P; R* i = s.site_i + (size_t)c * s.P;
     for (int k = from_lane; k < to_lane; k++) {
-        const R q0 = q[r.slot[k]], qa = q[r.one[k]], qb = q[r.two[k]], qc = q[r.three[k]], h0 = r.h0[k], h1 = r.h1[k], h2 = r.h2[k];
+        const R q0 = q[r.slot[k]], qa = q[r.one[k]], qb = q[r.two[k]], qc = q[r.three[k]];
         const R i0 = r.a[k] * q0 + r.q1[k] * qa + r.i1[k] * i[r.one[k]]; i[r.slot[k]] = i0;
         if (!with_bound) continue;
-        const R tolerance = factor * larger(amps + rel * larger(fabs(i0), fabs(i[r.one[k]])), rel * larger(larger(fabs(q0), fabs(qa)), least_q) / h0);
-        const R d0 = (q0 - qa) / h0, d1 = (qa - qb) / h1, d2 = (qb - qc) / h2, e0 = (d0 - d1) / (h0 + h1), e1 = (d1 - d2) / (h1 + h2);
-        least(s.bound + 2 * k, tolerance / larger(amps, .5 * fabs(e0)));
-        least(s.bound + 2 * k + 1, sqrt(tolerance / larger(amps, .08333333333 * fabs((e0 - e1) / (h0 + h1 + h2)))));
+        const R tolerance = factor * larger(amps + rel * larger(fabs(i0), fabs(i[r.one[k]])), rel * larger(larger(fabs(q0), fabs(qa)), least_q) * r.per[0][k]);
+        const R d0 = (q0 - qa) * r.per[0][k], d1 = (qa - qb) * r.per[1][k], d2 = (qb - qc) * r.per[2][k], e0 = (d0 - d1) * r.per[3][k], e1 = (d1 - d2) * r.per[4][k];
+        least(s.bound + 2 * k, tolerance, larger(amps, .5 * fabs(e0)), 0);
+        least(s.bound + 2 * k + 1, tolerance, larger(amps, .08333333333 * fabs((e0 - e1) * r.per[5][k])), 1);
     }
 }
 // Z_j = P^-1 (V_j / scale), one block of unknowns. Step k gets b from the one before, leaves m (x - b), and hands on A b + g.
@@ -456,7 +457,8 @@ int main(int argc, char** argv) {
         const int w = window.size(); s.w_ = w; rounds++; lanes_in_all += w;
         for (int k = 0; k < w; k++) {
             const Lane& l = window[k]; const R h = l.step.h; auto past = [&](int j) { return j <= k ? std::pair<int, R>{window[k - j].slot, window[k - j].step.h} : std::pair<int, R>{history[j - k - 1].slot, history[j - k - 1].h}; };
-            r->slot[k] = l.slot; r->one[k] = past(1).first; r->two[k] = past(2).first; r->three[k] = past(3).first; r->h0[k] = h; r->h1[k] = past(1).second; r->h2[k] = past(2).second;
+            r->slot[k] = l.slot; r->one[k] = past(1).first; r->two[k] = past(2).first; r->three[k] = past(3).first; 
+            const R h1 = past(1).second, h2 = past(2).second, over[6] = {h, h1, h2, h + h1, h1 + h2, h + h1 + h2}; for (int q = 0; q < 6; q++) r->per[q][k] = 1 / over[q];
             const bool order1 = l.step.order == 1; r->a[k] = (order1 ? 1 : 2) / h; r->q1[k] = -r->a[k]; r->i1[k] = order1 ? 0 : -1;
         }
         up(far, r, 1); if (r->ops) { up(s.source_x, source_x, (size_t)512 * S); const int newest = history.front().slot; EACH(N, move(s, newest, low, high, i)); EACH(4 * D, join_devices(s, i)); }
