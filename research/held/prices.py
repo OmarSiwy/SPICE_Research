@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The prices that choose held or exact (`src/plan/holding.zig`): what they are fitted on, the fit, and the choice each makes.
 
-    prices.py decks <folder> fit | unseen      the circuits of the fit, or those the fit never saw, as descriptions; prints their names
+    prices.py decks <folder> fit | unseen | long      the circuits of the fit, those it never saw, layouts stretched, as descriptions; prints their names
     prices.py collect <driver> <out.json> repeats=<n> decks=<folder> <case>...    pinned held and pinned exact, one worker, in turn (timed.sh)
     prices.py judge <driver> <driver before> repeats=<n> decks=<folder> <case>...    each program's own choice, one worker, back to back
     prices.py show <out.json> [<constants>]    the choice of the constants, what they price and what was measured
@@ -27,7 +27,8 @@ HF5 = {"sweep": 1.7, "matrix": 1.4, "vector": .35, "entry": 2.8, "pair": .25, "o
 VECTORS = 20        # vector entries an unknown takes part in, a direction
 
 
-LAYOUTS = {"fit": ["digital_pll", "caravel_clocking"], "unseen": ["gpio_control_block", "mgmt_protect"]}       # made by decks.py
+LAYOUTS = {"fit": ["digital_pll", "caravel_clocking"], "unseen": ["gpio_control_block", "mgmt_protect"],
+           "long": [f"{name}@{times}" for name in ("digital_pll", "caravel_clocking") for times in (10, 30)]}       # made by decks.py
 
 
 def decks(folder, which):
@@ -39,7 +40,7 @@ def decks(folder, which):
     import unseen2
     groups = ("quiet", "busy", "truncation", "linear", "shuffled", "large", "edges", "big", "gain", "attack")
     seen = [case for group in groups for side in own.cases.GROUPS[group] for case in side]
-    cases = list(dict.fromkeys(seen)) if which == "fit" else [*own.UNSEEN, *unseen2.UNSEEN]
+    cases = {"fit": list(dict.fromkeys(seen)), "unseen": [*own.UNSEEN, *unseen2.UNSEEN], "long": []}[which]
     for case in cases:
         runs.write(case, folder)
     print(*cases, *LAYOUTS[which])
@@ -59,26 +60,41 @@ def once(driver, deck, pin, work):
 def collect(driver, path, options, cases):
     rows = json.load(open(path)) if os.path.exists(path) else {}
     for case in cases:
-        took, row = {side: [] for side in SIDES}, {}
+        took, row, points = {side: [] for side in SIDES}, {}, []
         with tempfile.TemporaryDirectory() as work:
             for k in range(int(options.get("repeats", 3))):
                 for side in list(SIDES)[:: 1 if k % 2 else -1]:
                     out, counts = once(driver, os.path.join(options["decks"], case + ".txt"), SIDES[side], work)
-                    whole, linear, _ = times(out)
-                    took[side].append((linear, whole))
+                    whole, linear, symbolic = measured(out)
+                    took[side].append((linear, whole, symbolic))
+                    if side == "exact":
+                        points.append(before_the_steps(out))
                     if side == "held":
                         row |= {"counts": counts, "krylov": out.get("krylov", ""), "iterations": sum(out["iterations"])}
         for side, times in took.items():
-            row[side] = {"linear": statistics.median(t[0] for t in times), "run": statistics.median(t[1] for t in times),
+            row[side] = {"linear": statistics.median(t[0] for t in times), "run": statistics.median(t[1] for t in times), "symbolic": statistics.median(t[2] for t in times),
                          "spread": max(t[0] for t in times) / min(t[0] for t in times)}
-        rows[case] = row
+        # The operating point is solved exactly on both sides, and is no part of the choice.
+        point = statistics.median(points)
+        for side in SIDES:
+            row[side]["linear"] -= point
+        rows[case] = row | {"point": point}
         json.dump(rows, open(path, "w"), indent=1)
         print(f"{case}: exact over held {row['exact']['linear'] / row['held']['linear']:.2f} in factor and solve, {row['exact']['run'] / row['held']['run']:.2f} whole", flush=True)
 
 
-def times(out):
+def measured(out):
     region = {name: value[2] for name, value in out["regions"].items()}
     return out["run_ns"][0], region.get("factor", 0) + region.get("solve", 0), region.get("symbolic", 0)
+
+
+def before_the_steps(out):
+    """Of a run on the exact solver: what the operating point's factors and solves took, by the region's mean call."""
+    iterations, spent = sum(out["iterations"]), 0.
+    for name in ("factor", "solve"):
+        calls, _, nanoseconds = out["regions"][name]
+        spent += nanoseconds * max(0, calls - iterations) / max(1, calls)
+    return spent
 
 
 def judge(now, before, options, cases):
@@ -95,7 +111,7 @@ def judge(now, before, options, cases):
                     with open(answers) as handle:
                         pair[name] = compare.parse_core(handle.read())
                 a, b = pair["before"], pair["now"]
-                took.append([times(out) for out in (a, b)])
+                took.append([measured(out) for out in (a, b)])
                 if k == 0 and a["rows"] == b["rows"] and a["steps"] == b["steps"] and a.get("krylov") == b.get("krylov"):
                     break
         choices = [next(line.split()[1] for line in out["plan"] if line.split()[0] == "linear") for out in (a, b)]

@@ -2274,7 +2274,23 @@ factor and solve 1.000 on `logic_10k` and 0.996 on `mesh_600`, whole runs 0.999 
 line (within 1%) holds. One over two workers: factor and solve 1.30 and 1.28, whole runs 1.58 and 1.16.
 The solve alone gains 1.42 and 1.31, the factor region 1.10 and 1.19.
 
-@@MORE@@
+**What the core lacks for more than two cores**, by counts, until there are 16. Milliseconds of one
+worker at home on `logic_10k` / `digital_pll`, by ticks (one counted run), against the 74 / 194 of its sweeps, products and sums:
+
+1. *The symbolic step is serial:* 80 / 58, of which nested dissection 37 / 29, the system 26 / 16, minimum
+   degree 15 / 11; the trial of a held factor and its cut 15 / 18 more. At 16 workers this is
+   more than all directions together (20 / 59 by the trace). Where the held factor is chosen, the dissection was for nothing.
+2. *The making of factors gains 1.10 on two* (above): of its 33 / 47 the operating point's exact factor not counted,
+   the matrix of branches is 15 / 18, and of that copying its planes and `branches` (6 / 8) are serial; the
+   elimination by nodes (11 / 19) and the layout (4 / 6) are shared, but wait at the nodes above the parts.
+3. *The path through the nodes above the parts:* the trace's 16 units take 20 / 59 where a sixteenth of the
+   work would be 5 / 12. From 8 to 16 `digital_pll` gains 1.08 and `caravel_clocking` nothing.
+4. *Lines that cross:* at 16 units a product reads 194 / 113 lines of the others' for 20 / 15 of its own. At 0.6 us for 101 lines on an
+   EPYC that is some 1.1 us a direction where the path has 12; on the Xeon 6975P-C, 2.0 us for 101, some 4.
+5. *Two meetings a direction,* each a wait of all for the last: 0.1 to 0.3 us for two workers, unknown for 16.
+6. *Alone on one worker:* a factor of a solve's own matrix and its sweeps (long steps), the f64 second
+   try, `partsOf`'s bound of 16 parts.
+
 
 *Not measured:* more than two real cores.
 
@@ -2420,7 +2436,75 @@ measured. On two cores it gains 1.48 to 1.73 where it gained 1.05 to 1.10.
 **The tables** took 0.3 ms on `logic_1k` and 1.3 to 3.1 at 10,000 transistors at 8ac6b4c, which is what 9 to 12
 iterations save; less since the held columns are not copied.
 
-## 37. New prices for held or exact (DECISIONS HF9)
+## 37. A transistor's own block before the slots read it (DECISIONS GA4)
+
+**The line, committed before the first run** (`research/assembly/README.md`, 210645b8; the lead's words). One worker, at home, alone, with
+replay: assembly on `digital_pll` at most 90 ms (125 before, 79 in `a-timed`); `logic_10k` no worse; no whole run over 1.02; steps and
+rejections equal, iterations within 1%; the added error within the campaign's rule on every case; equal bits for any worker count and lane
+width. And mine: what `evaluate` grows by counts as assembly, since blocks are formed there.
+
+**Result: every part holds as the lead put it; my addition holds in two of four passes.** b3e418a0 against `main` 5d364c18, replay pinned
+(`logs/home-b3e418a0-*.txt`), medians of 11 pairs, 25 for the small ones, 5 for the two `_use`:
+
+| Case | `assemble`, ms before, after | ratio | `evaluate` | both together | whole run |
+|---|---|---|---|---|---|
+| `digital_pll` | 122, 77 | **0.63** | 1.11 | 0.90 | 0.95 |
+| `caravel_clocking` | 151, 100 | 0.62 | 1.09 | 0.86 | 0.91 |
+| `digital_pll_use` | 946, 496 | 0.58 | 1.08 | 0.82 | 0.88 |
+| `caravel_clocking_use` | 1,501, 963 | 0.64 | 1.14 | 0.85 | 0.92 |
+| `logic_10k` | 78, 52 | 0.60 | 1.13 | 0.93 | 0.98 |
+| `logic_1k` | 27.1, 15.4 | 0.57 | 1.07 | 0.96 | 0.97 |
+| `logic_100` | 1.84, 1.18 | 0.63 | 1.05 | 1.01 | 1.015 |
+| `tran_chain_10k`, `sram_10k`, `ring_10k`, `tran_post_2k`, two short chains, `op_chain_10k` | | 0.99 to 1.02 | 0.99 to 1.01 | 0.99 to 1.01 | 0.99 to 1.011 |
+
+The last row reads no blocks and has `main`'s bytes, as has every case without replay (`logs/home-b3e418a0-loop.txt`).
+This host's clock moves, and 90 ms is a number of milliseconds. `digital_pll`, four passes of the same code but for merges:
+
+| `main`'s `assemble` | after | what `evaluate` grew by | together |
+|---|---|---|---|
+| 105 | 62.6 | 12.9 | **75.5** |
+| 104 | 62.7 | 13.4 | **76.1** |
+| 122 | 77.1 | 18.0 | 95.1 |
+| 124 | 77.8 | 18.8 | 96.6 |
+
+So the region is under 90 at either clock, and with the evaluation's share only at the faster one. Against `a-timed`'s 79, whose figure holds its forming, the core is level at the one and
+a fifth behind at the other.
+
+**Counts and error** (`judge.sh`, `judge.py`, `logs/judge-blocks.txt`; runners). There the blocks are forced on in every circuit, and a case whose errors agree with
+`main`'s in every digit counts as not judged. The 21 fast cases with `gain` and `attack`, those again at tolerances ten times tighter and ten times looser, the four of 10,000
+transistors, both layouts and both decks in use: steps and rejections equal, iterations equal but for 3,074 against 3,072 on
+`digital_pll_use`, the added error at most 0.057 of its limit at the default tolerances and 0.79 at the looser ones, both on `opamp_open` and
+both `main`'s own to all digits shown: the two builds' errors are apart by at most 0.0006 uV. All of it ran at dc253a14; at b3e418a0, with `main` merged, fifteen of the fast cases at
+the default, both layouts, both decks in use and `logic_10k` ran again.
+
+**Two real cores** (`cores.sh` with `bypass=budget`, 7 pairs, `logs/cores-blocks-1a3cee67.txt`), one worker over two in the run:
+
+| Case | EPYC 9V74: assemble after over before, one worker | gain of the second core, before, after | Xeon 8573C: the ratio | gain, before, after |
+|---|---|---|---|---|
+| `digital_pll` | 0.55 (93 to 51 ms) | 1.79, 1.78 | 0.59 (116 to 69 ms) | 1.50, 1.44 |
+| `caravel_clocking` | 0.54, 0.55 | 1.75, 1.76 | | |
+| `logic_10k` | 0.61 to 0.63 | 1.73, 1.66 | 0.61 | 1.46, 1.41 |
+| `tran_chain_10k` | 1.00 | 1.55, 1.54 | 1.00 | 1.50, 1.50 |
+| `sram_10k` | 1.01 | 1.78, 1.79 | | |
+
+With the evaluation's growth `digital_pll` takes 58.6 ms on the EPYC and 85.0 on the Xeon. *The question of section 36, what holds the second core back in the
+run*, is mostly answered: the machine. `logic_10k`, 1.38 on a Xeon 6975P-C there, gains 1.73 here on an EPYC and
+1.46 on another Xeon, with one program. That agrees with `research/partition`: whose core wrote a cell costs up to 1.39x on that Xeon and hardly anything on an EPYC. It was tested on the
+layouts alone; no run has shown it for `logic_10k` on a Xeon, whose reads under replay are 50% foreign and 2% in the loop.
+The chain gains 1.50 to 1.55 on either and 1.56 alone: what it lacks is not lost in the run.
+
+**Where a block is formed, measured** (`logs/home-blocks-steps.txt`; each pair back to back):
+
+- *In the assembly, every iteration*: `assemble` 86 and 71 ms on `digital_pll` and `logic_10k`; *with the evaluation of a woken transistor, all of them only when the weight moves*: 74 and 51.
+  Told the weight ahead, the carrying pass forms them all then; row entries `f + w q` there too took `digital_pll` from 0.66 to 0.60 of `main`.
+- *Without replay*, every block every iteration: `tran_chain_10k` 1.06, `ring_10k` 1.06, `sram_10k` 1.04, `logic_10k` 1.03 of the whole run, `digital_pll` 0.97. Not done.
+- *Where slots have neighbours*, under replay: `ring_10k` 1.05. The rule that leaves them out reads the first table.
+- *Dropped*: forming a whole range where a quarter woke (`ring_10k`'s `evaluate` 1.13 for 1.10). A transistor's 20 numbers side by side (`logic_10k`'s `assemble` 0.82 for 0.63, its run 1.03).
+  I had expected both to gain.
+
+**What it costs.** The second pair of tables adds 2.9 ms to `symbolic` on `digital_pll` and 2.6 to 4 on `logic_10k`; 20 numbers a transistor of memory a lane. Neither where none is read.
+
+## 38. New prices for held or exact (DECISIONS HF9)
 
 **The line, written before the first run.** A direction costs about half of what it
 did when HF5's prices were set. Only constants of `plan/holding.zig` may move; no clock and
@@ -2441,6 +2525,44 @@ judged, once, against `main`'s choice on the same tree, back to back:
 
 If (1) or (3) fails, the failure is reported and no other constants are chosen on the unseen circuits.
 
+**The constants, and two amendments, committed before the judged run.** By the fit's own runs (`prices.py`,
+`logs/collect-fit-*.json`: 36 circuits, at home and on a Xeon 6975P-C, which agree to a tenth in the ratio of
+the two solvers): exact, 6.4 ns an entry and 0.105 a pair for 2.8 and 0.25 (within 0.81 to 1.26 of the measured
+times of the thick matrices; the thin factor in lanes keeps its prices); a direction 0.45 ns an entry of the sweeps
+and 0.33 an entry of the matrix for 1.7 and 1.4, the vectors as they were, 7 ns an unknown, which now
+holds the making of the factors as well. Held anew: `mesh_100`, `logic_1k`, `logic_1k_t50`; left exact though the
+held one is a little quicker: `logic_1k_rc` (1.28 in the two regions), `sram_1k` and `sram_10k` (1.05, whole runs level).
+*First amendment:* one constant more. The trial of a held factor ran wherever a factor without a single entry would
+pay; at the new prices it would run on `sram_10k` for nothing (some 15 ms). It is now granted 0.75 of the
+matrix's entries off the diagonal, the least seen (`sram_100`, 0.76). *Second:* `digital_pll@10`, `digital_pll@30`, `caravel_clocking@10`
+and `caravel_clocking@30` run beside the judged ones, for information: long steps, where a price decides in the run.
+
+**The judged run: the line holds.** 95817354 against the same tree with the old prices (2c183ffd), one
+worker, nine pairs, the program's own choice on both sides (`prices.py judge`; `logs/judge-*.txt`). At home, alone on the
+machine, 13 of 66 circuits move; the other 53 have the same counts and the same bits. Before over now:
+
+| Held anew | whole run, home | factor and solve, home | whole run, @@CPUS@@ |
+|---|---|---|---|
+| `mesh_100` | 1.46 | 2.11 | 1.44, 1.44 |
+| `logic_1k` | 1.03 | 1.19 | 1.03, 1.02 |
+| `logic_1k_t50` | 1.03 | 1.24 | 1.04, 1.03 |
+| *unseen:* `u_wired_mesh` | 1.89 | 3.03 | @@u_wired_mesh@@ |
+| `v_wired_mesh` | 1.70 | 2.67 | @@v_wired_mesh@@ |
+| `u_logic_2k` | 1.26 | 2.32 | @@u_logic_2k@@ |
+| `v_logic_1v2` | 1.05 | 1.30 | @@v_logic_1v2@@ |
+| `v_logic_0v8` | 1.03 | 1.30 | @@v_logic_0v8@@ |
+| `u_logic_1v0` | 1.01 | 1.10 | @@u_logic_1v0@@ |
+
+Geometric means of the whole runs: seen 1.16, unseen 1.28. No case is slower. The two unseen layouts were held before and are now, to the bit.
+*Long steps, for information:* `digital_pll@10` 1.39 and `@30` 1.30, `caravel_clocking@10` 1.71 and `@30` 1.54 (1.34 to 1.58 on two EPYC 9V74), since
+their lengths no longer turn exact; iterations 650 for 648, equal on `caravel_clocking`. `digital_pll@30` takes other
+steps, as it does for any change (below).
+*Not perfect:* in the run a third to two fifths of `logic_1k`'s solves still turn exact (494 of 1,180), and the pinned
+held factor gains 1.35 there where the choice gains 1.19. I read it so: the 7 ns an unknown hold the making of the factors,
+which a length that has its factor no longer pays.
+
+@@ACC@@
+
 **Beside it, before HF4 is relied on at long steps** (the lead's, on the matrix agent's
 warning; written before its run). In the research program a factor of a solve's whole matrix leaves 2.0% of
 ngspice's own rms error more on `digital_pll@30` than the form without one. The core
@@ -2452,3 +2574,19 @@ more, by over two standard errors; *met* if it is under 0.5% by as much, or not 
 undecided, and said so. The held factor is pinned, so that no length turns exact and hides the
 question; the same 120 pairs with the program's own choice say what it does today.
 On a miss renewal goes off for long steps until its cause is known.
+
+**Met: with renewal the error is smaller** (480 runs in all, every one complete, `logs/renewal-*.jsonl`; ngspice's own
+rms error there 0.03444 V, the exact solver's in the research program 0.03493; the reference still moved by 0.53%):
+
+| `digital_pll@30`, 120 runs each | mean rms error, V | with renewal, of ngspice's own | directions a run | fallbacks | run, ms |
+|---|---|---|---|---|---|
+| held pinned, `renew=0` | 0.03431 (sd 0.00031) | | 37,734 | 700 | 4,202 |
+| held pinned, `renew=25` | 0.03380 (sd 0.00009) | **-1.46%**, standard error 0.09% | 16,231 | 162 | 2,214 |
+| the program's choice, `renew=0` | 0.03382 | | 1,008 | 8 | 3,005 |
+| the program's choice, `renew=25` | 0.03382 | 0.00%, standard error 0.02% | 1,060 | 8 | 3,006 |
+
+The worst error does not move either (-0.07%, standard error 0.07%). So the research program's
+2.0% is not in the core's form, and renewal stays on. Times are of runners of unlike processors, both sides in each job.
+Two things seen beside it. Today's choice solves 1,090 of 1,156 systems exactly there, and a held factor by the same rules
+takes 0.74 of its time. And 162 of 1,154 solves of the pinned held factor still end in the exact one: what they cost
+before that is lost, and `shelf.settle` does not count it.

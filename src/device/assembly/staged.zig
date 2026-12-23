@@ -33,6 +33,8 @@ pub const Staged = struct {
     places: []const u16,
     /// The same for `residual`, whose staged outputs are the `f` and `q` ones.
     residual_places: []const u16,
+    /// Per staged output how many places it enters (`placesOf`).
+    place_counts: []const u16,
 };
 
 /// One place an output enters a plane: a row, a column for a partial, and
@@ -50,7 +52,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     const merges_none = for (batch.merges, 0..) |root, unknown| {
         if (root != unknown) break false;
     } else true;
-    if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{} };
+    if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{}, .place_counts = try countsOf(arena, record, all) };
     assert(batch.merges.len == record.unknown_count);
     const outputs = try arena.alloc(abi.Output, all.len);
     const places = try arena.alloc(u16, all.len);
@@ -74,7 +76,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
         residuals += 1;
     }
     assert(residuals == record.residual_count);
-    return .{ .outputs = outputs[0..staged], .places = places, .residual_places = residual_places };
+    return .{ .outputs = outputs[0..staged], .places = places, .residual_places = residual_places, .place_counts = try countsOf(arena, record, outputs[0..staged]) };
 }
 
 /// Every place `output` of `record` enters: a current its own row, a charge
@@ -111,6 +113,14 @@ pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_
 }
 
 // ---- private ----
+
+/// The number of places of each of `outputs`.
+fn countsOf(arena: Allocator, record: *const abi.Layout, outputs: []const abi.Output) Allocator.Error![]const u16 {
+    const counts = try arena.alloc(u16, outputs.len);
+    var buffer: [places_max]Place = undefined;
+    for (counts, outputs) |*count, output| count.* = @intCast(placesOf(record, output, &buffer).len);
+    return counts;
+}
 
 /// `output` over the unknowns its own merge into; a charge's row is its site.
 fn merged(merges: []const u8, output: abi.Output) abi.Output {

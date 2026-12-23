@@ -35,6 +35,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const Kept`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
+//! - `pub const Blocked`, `pub const formBlocks`: a transistor's own block of the Newton matrix (`blocks.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -62,6 +63,7 @@ const run = @import("run.zig");
 const bypass = @import("bypass.zig");
 const replay = @import("replay.zig");
 const step_charges = @import("step_charges.zig");
+const blocks = @import("blocks.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
@@ -74,6 +76,9 @@ pub const StepCharges = step_charges.StepCharges;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
 pub const carryCharges = moved_charges.carryCharges;
 pub const moveCharges = moved_charges.moveCharges;
+/// The transistors' own blocks of the Newton matrix: which batches have them, and `G + w C` into them.
+pub const Blocked = blocks.Blocked;
+pub const formBlocks = blocks.form;
 /// `linearize` or `residual`: which planes an evaluation fills.
 pub const Mode = contract.Mode;
 
@@ -134,6 +139,7 @@ pub fn evaluate(
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
     }
     if (stage.bypass) |*remembered| @memset(remembered.remembered, false);
+    @memset(stage.block_weights, std.math.nan(f64));
 }
 
 /// Makes `x` the previous point of every limiting batch, so that the first
@@ -261,6 +267,7 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     gatherInstances(circuit, layout, stage.unknowns, lanes, x, index, first, end, pool);
     run.linearize(batch, offsets, stage, .{ .first = @as(usize, first) * lanes, .end = @as(usize, end) * lanes }, .nothing, pool, layout.widthOf(index, width));
     stage.moved_known = false;
+    @memset(stage.block_weights, std.math.nan(f64));
     if (stage.bypass) |*remembered| remembered.remembered[index] = false;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }

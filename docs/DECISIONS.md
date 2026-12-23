@@ -4239,6 +4239,34 @@ iterations. So a session whose rows expect fewer than 40 (an operating point,
 a DC sweep) gets tables that only list the slots, which costs next to nothing
 and pulls as the assembly did before (`admission.layingOf`). The bytes are the same.
 
+**GA4. Under replay a transistor's own block is formed before the slots read it.**
+A partial of a transistor enters four slots, so a layout's matrix summed 56
+terms a transistor and its rows 10. Its 4 by 4 of `G + w C` has 16 entries and
+its currents and weighted charges 4: `assembly.Blocked` keeps those 20 numbers behind the
+staged cells, and a second pair of tables names them
+(`System.replayed`). Nothing is summed over transistors ahead of time: a block is one transistor's own, and every
+assembly reads each (O-BA).
+*Where a block is formed.* Not in the kernel: its partials would have to be
+stored all the same, for the line that carries the currents and for the charges. With
+replay most transistors are not evaluated, and their block stands while the
+weight `w` does. So a woken one's is written in the pass that keeps its
+partials, while they are in registers; when `w` has moved, which happens in
+one iteration of three, that same pass forms every one's, just after it read all partials to carry the
+currents (`Stage.expect` tells it the weight ahead); and `f + w q` is formed there every iteration.
+An assembly forms only what does not stand. All ways run one function, so the bytes do
+not depend on which it was. Forming all of them in each assembly cost `logic_10k` 1.4 times the
+assembly, `digital_pll` 1.16.
+*Where not.* Without replay every block would be formed every iteration, from
+partials that have left the near caches: `tran_chain_10k` ran 1.06 times as long, so the loop
+keeps the partials and its bytes. Nor where circuits repeat: eight
+neighbours' partials are one load there, and there is little to win (`ring_10k`
+1.05). `Tables.scattered` reads that off the table already built: more words than half the terms. The nine
+circuits counted lie at 0.07 to 0.24 or at 0.61 and more. A window's steps, which want charges apart, read partials.
+*Bits.* The sums run in another order, so last digits move, under replay alone, whose class
+is tolerance already. Any width, worker and lane count give the same bytes (`tests/replay.zig`).
+*Tried and dropped* (BENCH 37): a transistor's 20 numbers side by side instead of
+in columns, and forming a whole range where a quarter of it woke.
+
 ## The held factor (candidate A's linear part)
 
 **HF1. One factor steers many solves; the assembled matrix is what is solved.**
@@ -4350,9 +4378,8 @@ the rows of a part that others read lie at its end.
 entries for 0.21 on `logic_10k`, but 5 to 25% more entries of L, which one worker pays for, and
 no gain at 2 to 16 parts there); shares of the rows above dealt by entries (no gain by the
 clock at 2, 8 or 16 units); waiters that never yield (2% at best).
-*Prices:* a direction is still priced by the entries of L (HF5), though it now
-costs about half of that. New prices would hold more circuits; that is a change of
-its own, with its own counts and times.
+*Prices:* a direction is priced by the entries of L (HF5), whatever form its
+sweeps have; what one costs since then is in HF9.
 
 **HF8. A factor keeps its columns and is laid out for every number of workers it meets.**
 The sweeps were laid out for the workers there were when a factor was made, and a
@@ -4366,6 +4393,23 @@ fill fewer whole slices. The columns take less than a second layout, and a run
 that settles on one number has one.
 *The line* (the lead's, before the code): any change of the number between
 steps keeps the bits, one worker within 1%.
+
+**HF9. The prices of held and exact are those of today's sweeps.**
+HF5's constants were set before HF6 and HF7 and priced a direction at over twice
+what it takes, and an exact factor of a middling matrix too low. They are fitted anew
+on 36 circuits solved both ways (`research/held/prices.py`), still counts and constants,
+no clock and no host: 0.45 ns an entry of the sweeps, 0.33 an entry of the matrix, 7 ns an unknown, six
+directions a solve; exact 6.4 ns an entry of L and U and 0.105 a pair. The 7 ns are more than
+the vectors take: what a solve does once and the making of the factors is in them, so that
+one direction times the directions of a solve is the whole price.
+*The trial* that counts a held factor's entries ran where one of no entries at all would pay. It is granted
+0.75 of the matrix's own entries off the diagonal, the fewest any of the 36 has, or it
+would run on `sram_10k` for nothing.
+*In the run* the same prices say when a length of step turns exact (HF5). A
+direction is cheaper there too, so long steps stay held longer, behind factors of a solve's own matrix (HF4): 120 runs each way
+on `digital_pll@30` show no error added by them (BENCH 38).
+*Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
+better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
