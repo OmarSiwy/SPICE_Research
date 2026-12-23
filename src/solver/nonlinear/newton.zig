@@ -50,6 +50,11 @@ pub const Options = struct {
     /// Every lane's step is multiplied by this before it is taken: the hook
     /// a deflation or damping scheme sets. 1 is plain Newton.
     scale: f64 = 1,
+    /// Whether a lane takes the step it converges on. The step is there, and
+    /// the point after it errs by its square where the point before errs by
+    /// it (DECISIONS SC8). False where the caller moves more than the
+    /// unknowns with it, as a transient does its charges, or wants ngspice's point.
+    keeps_last_step: bool = false,
 
     /// The options of a solve under `accuracy`.
     /// Asserts that the tolerances are positive.
@@ -256,7 +261,7 @@ fn update(
     }
     const eligible = F.both(active, F.not(refused));
     const converged = F.both(eligible, within);
-    const moving = F.both(active, F.not(converged));
+    const moving = if (options.keeps_last_step) active else F.both(active, F.not(converged));
     for (0..voltage.len) |unknown| {
         const index = laneIndex(unknown, first, lane_count);
         const old = F.load(x, index);
