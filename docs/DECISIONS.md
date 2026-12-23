@@ -4259,6 +4259,24 @@ with huge pages asked for, 93.1 and 214.8 with nothing given back.
 3. `tran_chain_1k` on four workers no slower than main before `thin` (861a4156), at most 84 page faults in a repeated run;
 4. the misses of the data TLB counted before and after, so that it is known why;
 5. each part by itself: what trimming alone gives is all that goes in if the rest gives nothing.
+*Read* (`research/memory/logs/zen2.txt`; same bytes in every pair):
+
+| Against main f94d8910 | 4 workers | 1 worker | `tran_chain_10k` on 4 |
+|---|---|---|---|
+| kept memory alone (4 circuits, 2) | 0.971 | 0.973 | 0.950 |
+| and huge pages (the same) | 0.947 | 0.957 | 0.926 |
+| and long pieces staggered in a page (the same) | 0.942 | 0.954 | 0.913 |
+| huge pages, 11 circuits; 4 layouts | 0.948; 0.971 | 0.960; 0.969 | 0.931 |
+
+1. **Missed:** 0.926 on `tran_chain_10k` where 0.86 was asked. glibc's own huge pages, which gave 0.82 on an older main, gave 0.903 on this one.
+2. Holds, and no circuit of the fifteen is slower on one worker or on four; 0.955 on eight and 0.961 on sixteen (four circuits).
+3. Holds: `tran_chain_1k` 0.992 of main before `thin` (with the stagger), 23 page faults in a repeated run where main had 393.
+4. On `tran_chain_10k`, a repeated run on four workers: 4.96 million misses of the first data TLB become 0.63, those that walk the page table 726,000 become 30,000.
+   A first run faults 3,229 times for 10,625. The misses of the first cache stay as they were, 153 million.
+5. The stagger is out: beside huge pages alone it gave 1.012 and 0.988.
+
+*The price:* memory. A piece is a power of two and a page is 2 MiB, so a run holds more: `tran_chain_10k` 73 MB for 43, `logic_10k` 85 for 53, `digital_pll_use` 179 for 91.
+A caller's own allocator works as before. `vs-driver` and `circuit-core` are callers like any other.
 
 ## The assembly (round 5, plan step 2)
 

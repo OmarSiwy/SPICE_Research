@@ -79,7 +79,7 @@ All of it was timed with 142 outputs a device and 900 ns an evaluation, in a cop
 | Gather's solution reads; pull's cells | x1.00 to 1.04 | closed up to 10,000 devices (pf-read) |
 | Sparse factor and solves, nine streams | 0.57 to 1.02x; 1.10x on a 40 MB lane tape | closed under a 504 MB L3 (pf-solver) |
 | Lines another core wrote | reader 10 to 22% slower (real cores) | closed; send a packed copy (pf-cross, mem-pack) |
-| Huge pages | `op_chain_10k` 0.926, `ac_amp_100` 0.906, transients in the noise | taken (mem-pages) |
+| Huge pages | fifteen transients 0.95 to 0.96 with kept memory, page walks 1/24 on `tran_chain_10k`; `op_chain_10k` 0.926 | built (mem-pages) |
 
 **The owner's question, "sometimes the cache grabs stuff we don't want", has no measurement yet** (mem-lines). Counts on layouts alone ([`cache_lines_used.py`](examples/cache_lines_used.py)): picking 24 of 142 outputs from records uses 17% of the bytes, from columns 100%, and a call of 2 instances in columns 25%. Suspects in the core: the operating point's two-instance calls, scattered pending lists, border rows. Streaming stores are named in PLAN step 6 and tested nowhere (mem-stream).
 
@@ -132,7 +132,7 @@ Guests mislead: `lscpu` reported L3 groups that latency contradicts, and vCPUs m
 | Pull assembly | `src/kernel/pull.zig`, `reduce.zig` | built; by owner planned (1B) |
 | History planes rotate | `src/solver/integrate/past.zig` | built |
 | Entry-wise vectors | `src/solver/integrate/` built; `newton.accept`, `limitedLanes` scalar | partly (step 2) |
-| Arenas, alignment, huge pages | none | planned (step 2) |
+| Kept memory on huge pages | `src/run/memory.zig` | built; one arena a lifetime planned |
 | Gate | `tools/hotpath/`, `zig build hotpath` | built, being rewritten on branch `base` |
 | Prefetch | none | step 2, after 1A |
 

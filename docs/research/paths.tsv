@@ -436,3 +436,4 @@ D-HF11	taken: built	the same: a symbolic step runs on the host before the first 
 setup-once	taken: built; its fourth clause, two cores, missed by 0.007	the same: set-up stays on the host
 setup-no-sorts	taken: built	the same: host work. A held inverse made on the card would replace the column's flags
 mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines and three barriers a direction	not judged there as an idea: a card gives every row of such a product its own thread, so its top is shared by nature; what it pays is the launches, one a product
+mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share

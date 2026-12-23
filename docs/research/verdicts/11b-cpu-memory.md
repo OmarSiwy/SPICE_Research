@@ -119,6 +119,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Take. First run of op_chain_100k x0.84, tran_post_2k x0.97, tran_chain_10k x0.99 (timed). For set-up and operating points of 100,000 transistors, by half to three quarters fewer faults. Not for the device stage: x0.99 to 1.00 there at 10,000 and at 100,000. [report](../../../research/campaign/machine/REPORT.md)
 
+**2026-12-23: built.** `run.Memory`'s blocks are whole huge pages, asked for with `madvise`, and `vs-driver` and `circuit-core` run on it. The earlier verdict, "transients within noise", does not hold on a Ryzen 9 3950X: with four workers' planes on 4 KB pages `tran_chain_10k` missed the first data TLB five million times a run, now 0.6 million. Fifteen transients, none slower, 0.95 on four workers and 0.96 on one, half of it from keeping the memory at all (mem-arena) and about 2% from the pages. The line on `tran_chain_10k` (0.86) was missed at 0.926. It costs memory: 73 MB for 43 there. [DECISIONS KM5](../../DECISIONS.md#a-sessions-memory-between-its-runs-the-plans-step-2)
+
 ### mem-arena One arena a lifetime, kept between batches: TAKEN
 
 - **What it is.** Topology, analysis batch, worker scratch and waveform each own one block, reset instead of freed. Topology: one arena a session. Batch: one block sized at `init`, planes on 64 bytes. Worker: a bump arena reset a segment. Waveform: reserved from the step estimate, handed over instead of copied.
@@ -130,6 +132,8 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Best number.** x0.565 on `ac_amp_100` with huge pages (in core copy). **Where:** PLAN step 2; gate in `tools/hotpath/gate.py`.
 
 **2026-12-22, campaign (machine).** Take. Second run in kept memory: op_chain_10k x0.86 to 0.89, transients x0.97 to 1.04 (timed). Pays on operating points; within noise on transients. [report](../../../research/campaign/machine/REPORT.md)
+
+**2026-12-23: built, for a whole run.** A process that runs one circuit again and again on glibc's allocator faults its pages again every time, how often being a matter of luck: `tran_chain_1k` on four workers 84 faults a run before `thin` and 545 after it, for a branch that shares nothing there, and 4% slower for it. In kept memory 30, and 23 with huge pages. Whole transients 0.97 where the campaign had seen noise. [DECISIONS KM5](../../DECISIONS.md#a-sessions-memory-between-its-runs-the-plans-step-2)
 
 ### mem-align Planes on 64 bytes, elements in whole vectors: TAKEN
 
@@ -311,3 +315,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** One symbol name covers every instance of a sort; ask for the caller before choosing what to rewrite. A bit set was tried on paper first and dropped: neighbouring rows would wait for each other's store to the same word, bytes do not.
 - **What would improve or reopen it.** The light subtrees are still sorted at each of a cut's tries, about 120 sorts of all rows on `logic_10k`: sort only the new ones and merge.
 - **Evidence.** [research/setup](../../../research/setup/README.md). Same bytes on 15 circuits.
+
+### mem-stagger Long pieces started at different places of a page: DISCARDED
+
+- **What it is.** Pieces of 4 KiB and more started on a page, so the same index of any two planes lies in the same set of the first cache. Each now started 640 bytes further.
+- **Reasoning.** 32 KB of L1 has 64 sets of eight lines: nine planes read at one index from page starts push each other out. A branch that changed only a record's size had moved a run by 11%.
+- **What it assumed.** That planes are pieces of their own. Most are cut from one allocation, so they never started alike.
+- **Lesson.** The run of a test caught a real fault in it: the first piece of a new block lay at another place than the same piece in the next run, so an equal run asked the system for memory again. A memory that promises the same addresses needs one rule for a piece's place.
+- **What would improve or reopen it.** Conflict misses seen by name.
+- **Evidence.** 1.012 and 0.988 (15 pairs each) beside huge pages alone. [log](../../../research/memory/logs/zen2.txt)
