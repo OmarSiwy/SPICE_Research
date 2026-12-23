@@ -33,6 +33,7 @@
 //! - `pub const Offsets`, `pub const Layout`, `pub const Staged`, `pub const Stage`, `pub const Bypass`, `pub const Remembered`, `pub const stateCount`: the layout and the planes (`stage.zig`).
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
+//! - `pub const limitedLanes`: which lanes a device limited (`limited.zig`).
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -40,7 +41,6 @@
 //! - `pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void`
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
-//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn accept(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, accepted: []const bool, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -56,6 +56,7 @@ const planes = @import("stage.zig");
 const staged = @import("staged.zig");
 const run = @import("run.zig");
 const bypass = @import("bypass.zig");
+const limited = @import("limited.zig");
 const step_charges = @import("step_charges.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
@@ -66,6 +67,8 @@ const PullMap = staging.PullMap;
 
 /// The devices' charges that bound a transient's step, and their past.
 pub const StepCharges = step_charges.StepCharges;
+/// Which lanes a device limited in the last `linearize`.
+pub const limitedLanes = limited.limitedLanes;
 /// The staged charges of limiting batches back at the iterate, and every batch's at a step from it.
 pub const carryCharges = moved_charges.carryCharges;
 pub const moveCharges = moved_charges.moveCharges;
@@ -241,28 +244,6 @@ pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, @as(u64, end - first) * lanes);
 }
 
-/// Writes into `limited` whether each lane had some instance's branch
-/// voltage moved by its limit hook in the last `linearize`, or has a NaN
-/// iterate. A Newton step on such a lane is not accepted. Allocates nothing.
-/// Asserts that `limited` holds one flag per lane.
-pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
-    const lane_count = stage.lane_count;
-    assert(limited.len == lane_count);
-    @memset(limited, false);
-    for (circuit.batches, layout.offsets) |batch, offsets| {
-        const record = device.layoutOf(device.kindOf(batch));
-        if (!record.limits) continue;
-        const first = @as(usize, offsets.first_unknown) * lane_count;
-        const entries = @as(usize, record.unknown_count) * offsets.instance_count;
-        for (0..entries) |entry| {
-            const at = first + entry * lane_count;
-            for (limited, stage.unknowns[at..][0..lane_count], stage.limited[at..][0..lane_count], at..) |*flag, iterate, point, element| {
-                if (iterate != point and !flag.*) flag.* = !rebuilt(stage, first, @as(usize, offsets.instance_count) * lane_count, record.unknown_count, element - first);
-            }
-        }
-    }
-}
-
 /// Pulls one destination plane out of the staged cells: every slot of
 /// `map` becomes the signed sum of its terms, in term order. Opens one
 /// `assemble` region with the slots times lanes as items, as `evaluate`
@@ -335,31 +316,13 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
     }
 }
 
-/// Whether element `element` of a batch's unknown columns (`stride` apart
-/// from `first`) was evaluated away from its iterate by rounding alone. A
-/// limit hook may write a terminal as another plus the branch voltage
-/// between them; where it moved neither, that gives `base + (iterate -
-/// base)`, whose two roundings need not give the iterate back. So the exact
-/// value of that expression, over a terminal that kept its bits, is no move.
-fn rebuilt(stage: Stage, first: usize, stride: usize, unknown_count: usize, element: usize) bool {
-    assert(element < stride * unknown_count);
-    const iterate = stage.unknowns[first + element];
-    const point = stage.limited[first + element];
-    assert(iterate != point);
-    for (0..unknown_count) |unknown| {
-        const at = first + unknown * stride + element % stride;
-        const base = stage.unknowns[at];
-        if (stage.limited[at] == base and point == base + (iterate - base)) return true;
-    }
-    return false;
-}
-
 // ---- tests ----
 
 test {
     _ = planes;
     _ = run;
     _ = bypass;
+    _ = limited;
     _ = step_charges;
     _ = moved_charges;
 }

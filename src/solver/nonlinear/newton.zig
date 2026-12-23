@@ -11,7 +11,8 @@
 //! its own iteration limit, so lanes of one batch may be on different
 //! solves (rungs of the continuation ladder); the first iteration of a solve
 //! is never accepted. Each lane is decided on its own, so a lane's bytes do
-//! not depend on the width, the workers or its neighbours.
+//! not depend on the width, the workers or its neighbours; a lane alone goes
+//! through vectors of its unknowns, split over the workers.
 //! Cites: ngspice `niiter.c` (the first iteration and a limited load force
 //! another iteration) and `niconv.c` (the row test) through the
 //! `spice-engine` skill's NUMERICS.md; ESpice `main` `src/solver/converger.zig`
@@ -39,6 +40,7 @@ const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
+const elements = @import("../integrate/elements.zig");
 const Lanes = core.lanes.Lanes;
 
 /// What one Newton solve is tested with: SPICE's tolerances and the step
@@ -144,6 +146,21 @@ pub const State = struct {
             iterations.* += 1;
         }
     }
+
+    // ---- private ----
+
+    /// Counts the iteration of `lane`, if it is active, and gives its
+    /// verdict: accepted, out of iterations, or active still.
+    fn count(state: *State, lane: usize, converged: bool) void {
+        if (state.verdicts[lane] != .active) return;
+        state.iterations[lane] += 1;
+        assert(state.iterations[lane] <= state.limits[lane]);
+        if (converged) {
+            state.verdicts[lane] = .converged;
+        } else if (state.iterations[lane] == state.limits[lane]) {
+            state.verdicts[lane] = .failed;
+        }
+    }
 };
 
 /// The converge stage of one Newton iteration: decides every active lane
@@ -162,6 +179,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
     assert(options.reltol > 0);
     const Context = struct { state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options };
     const context: Context = .{ .state = state, .x = x, .step = step, .voltage = voltage, .options = options };
+    if (lane_count == 1) return acceptAlone(state, x, step, voltage, options, pool, width);
     groups.run(pool, width, lane_count, &context, struct {
         fn group(comptime F: type, shared: *const Context, first: usize) void {
             const lanes = shared.state.verdicts.len;
@@ -174,18 +192,7 @@ pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool,
                 refused = F.either(refused, maskOf(F, lane, shared.state.limited[at] or shared.state.iterations[at] == 0));
             }
             const converged = update(F, shared.x.ptr, shared.step.ptr, shared.voltage, lanes, first, active, refused, shared.options);
-            for (0..F.width) |lane| {
-                const at = first + lane;
-                const verdict = &shared.state.verdicts[at];
-                if (verdict.* != .active) continue;
-                shared.state.iterations[at] += 1;
-                assert(shared.state.iterations[at] <= shared.state.limits[at]);
-                if (bitOf(F, converged, lane)) {
-                    verdict.* = .converged;
-                } else if (shared.state.iterations[at] == shared.state.limits[at]) {
-                    verdict.* = .failed;
-                }
-            }
+            for (0..F.width) |lane| shared.state.count(first + lane, bitOf(F, converged, lane));
         }
     }.group);
 }
@@ -229,6 +236,41 @@ pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol
 }
 
 // ---- private ----
+
+/// `accept` of a batch of one lane: its unknowns go through whole vectors,
+/// in chunks across the pool. A lane that cannot be accepted is not tested.
+fn acceptAlone(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void {
+    assert(state.verdicts.len == 1);
+    if (state.verdicts[0] != .active) return;
+    const Context = struct { x: []f64, step: []const f64, voltage: []const bool, options: Options, moved: std.atomic.Value(bool) };
+    var context: Context = .{ .x = x, .step = step, .voltage = voltage, .options = options, .moved = .init(state.limited[0] or state.iterations[0] == 0) };
+    if (!context.moved.load(.monotonic)) elements.run(pool, width, 1, x.len, &context, struct {
+        fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
+            const F = G.F;
+            var beyond = F.none;
+            var unknown = first;
+            while (unknown < end) : (unknown += F.width) {
+                const old = F.load(of.x, unknown);
+                const new = old + F.splat(of.options.scale) * F.load(of.step, unknown);
+                const on_volts = if (F.width == 1) of.voltage[unknown] else @as(F.Mask, @bitCast(@as(@Vector(F.width, bool), of.voltage[unknown..][0..F.width].*)));
+                const floor = F.select(on_volts, F.splat(of.options.vntol), F.splat(of.options.abstol));
+                beyond = F.either(beyond, F.not(rowWithin(F, old, new, floor, of.options.reltol)));
+            }
+            // Several workers may raise it; none lowers it.
+            if (F.any(beyond)) of.moved.store(true, .monotonic);
+        }
+    }.pass);
+    const converged = !context.moved.load(.monotonic);
+    if (!converged) elements.run(pool, width, 1, x.len, &context, struct {
+        fn pass(comptime G: type, of: *Context, _: usize, first: usize, end: usize) void {
+            var unknown = first;
+            while (unknown < end) : (unknown += G.step) {
+                G.F.store(of.x, unknown, G.F.load(of.x, unknown) + G.F.splat(of.options.scale) * G.F.load(of.step, unknown));
+            }
+        }
+    }.pass);
+    state.count(0, converged);
+}
 
 /// The test and the update for lanes `first .. first + F.width`. Returns
 /// the lanes that converged; moves the lanes that are active and did not.
@@ -279,4 +321,62 @@ inline fn bitOf(comptime F: type, mask: F.Mask, lane: usize) bool {
 
 comptime {
     assert(@sizeOf(Verdict) == 1);
+}
+
+// ---- tests ----
+
+test "a lane alone gets ngspice's verdict and moves as one unknown after another would" {
+    // Oracle: `niconv.c` written as one scalar loop: every unknown that moved by more than
+    // `reltol max(|new|, |old|) + floor` refuses the lane, a NaN too; a refused lane takes its
+    // step, an accepted one keeps its point. The row that refuses lies in a vector, past the
+    // last vector, in the last chunk, or is only refused by its own floor (a current's).
+    const gpa = std.testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xacc);
+    const random = prng.random();
+    const options: Options = .{ .reltol = 1e-3, .abstol = 1e-12, .vntol = 1e-6 };
+    for ([_]usize{ 1, 9, 2 * exec.chunk_len + 3 }) |count| for (0..7) |case| for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        const memory = try gpa.alloc(f64, 4 * count);
+        defer gpa.free(memory);
+        const x, const step, const want, const got = .{ memory[0..count], memory[count..][0..count], memory[2 * count ..][0..count], memory[3 * count ..][0..count] };
+        const voltage = try gpa.alloc(bool, count);
+        defer gpa.free(voltage);
+        for (x, step, voltage) |*value, *by, *is_voltage| {
+            is_voltage.* = random.boolean();
+            value.* = if (is_voltage.*) random.float(f64) else 0;
+            by.* = if (is_voltage.*) 0.9e-3 * value.* else 0.9e-12;
+        }
+        const odd = random.uintLessThan(usize, count);
+        switch (case) {
+            0 => {},
+            1 => step[odd] = 0.1,
+            2 => step[count - 1] = std.math.nan(f64),
+            3 => {
+                // Within a voltage's floor, not within a current's.
+                voltage[odd] = false;
+                x[odd] = 0;
+                step[odd] = 5e-7;
+            },
+            4 => step[0] = -0.1,
+            else => {},
+        }
+        var state: State = try .init(gpa, 1, 9);
+        defer state.deinit(gpa);
+        state.iterations[0] = if (case == 5) 0 else if (case == 4) 8 else 3;
+        state.limited[0] = case == 6;
+        var within = case != 5 and case != 6;
+        for (x, step, voltage, want) |old, by, is_voltage, *new| {
+            new.* = old + by;
+            within = within and @abs(new.* - old) <= options.reltol * @max(@abs(new.*), @abs(old)) + if (is_voltage) options.vntol else options.abstol;
+        }
+        if (within) @memcpy(want, x);
+        var pool: exec.Pool = try .init(gpa, std.testing.io, workers);
+        defer pool.deinit(gpa);
+        const before = state.iterations[0];
+        @memcpy(got, x);
+        accept(&state, got, step, voltage, options, &pool, width);
+        try std.testing.expectEqual(case == 0, within);
+        try std.testing.expectEqual(@as(Verdict, if (within) .converged else if (case == 4) .failed else .active), state.verdicts[0]);
+        try std.testing.expectEqual(before + 1, state.iterations[0]);
+        try std.testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(got));
+    };
 }

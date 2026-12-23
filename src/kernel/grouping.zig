@@ -22,6 +22,7 @@
 //! - `pub const Stretch = struct`: entries no list belongs to, copied from slots side by side too.
 //! - `pub const Chunk = struct`: runs and stretches one worker pulls.
 //! - `pub const Table = struct`: one plane's destinations and lists.
+//!     - `pub const empty`: the table of no entry.
 //! - `pub const Order = struct`: the chunks of one assembly.
 //!     - `pub const Ref = packed struct(u32)`: a chunk of either table.
 //!     - `pub fn stretch(order: Order, first: usize, end: usize) Order`
@@ -87,6 +88,9 @@ pub const Table = struct {
     chunks: []const Chunk,
     /// The first chunk past each cut the table was built with.
     chunk_ends: []const u32,
+
+    /// The table of no entry, for an order of a residual alone.
+    pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .signs = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .chunk_ends = &.{0} };
 };
 
 /// Chunks in the order a team shares them: a worker takes neighbours.

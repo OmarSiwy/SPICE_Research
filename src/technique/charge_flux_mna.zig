@@ -150,6 +150,8 @@ pub const System = struct {
     rows: Table,
     whole: Table,
     order: Order,
+    /// The rows of `C_step x`.
+    step_charges: pulled.Product,
     /// The Newton matrix without the unknowns ideal sources fix, once `reduce` built it.
     reduced: ?Reduced = null,
 
@@ -441,8 +443,9 @@ pub fn charges(system: *const System, planes: *const Planes, x: []const f64, out
     const lane_count = planes.lane_count;
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     assert(out.len == x.len);
-    solver.linear.apply(system.capacitance.pattern, planes.capacitance_step, x, out, lane_count, pool, width);
-    exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ out, planes.charge }, .outputs = .{out}, .params = .{} });
+    const product = &system.step_charges;
+    const rows: kernel.pull.Residual = .{ .table = &product.table, .values = planes.capacitance_step, .x = x, .offset = planes.charge, .charges = null, .out = out };
+    kernel.pull.system(pool, width, .rest, product.order, planes.capacitance_step[0..0], &.{}, null, rows, lane_count);
 }
 
 comptime {
@@ -508,7 +511,7 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     const inner = try core.pattern.subset(memory, gpa, both.pattern, both.slots[g_count..]);
     const capacitance_matrix = try matrix(memory, memory, gpa, inner.pattern, both.slots[g_count..], c_list);
     const jacobian = try pulled.jacobianOf(memory, gpa, conductance.iteration, capacitance_matrix.iteration, inner.outer_slots);
-    const stepped = try steppedSlots(memory, gpa, both.pattern, .{ conductance.matrix, capacitance_matrix.matrix }, inner.outer_slots);
+    const stepped = try steppedSlots(memory, gpa, both.pattern, &.{ .{ conductance.matrix, null }, .{ capacitance_matrix.matrix, inner.outer_slots } });
     var f_list = try contributed.of(gpa, circuit, layout, .f);
     defer f_list.deinit(gpa);
     const currents = try rowPulls(memory, gpa, n, f_list);
@@ -518,6 +521,7 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
     const rows = try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration);
     const whole = try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount());
     const order = try kernel.grouping.inOrder(memory, whole, rows);
+    const step_charges = try pulled.productOf(memory, gpa, try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix.matrix, null }}));
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = arena,
@@ -535,19 +539,21 @@ fn build(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, charg
         .rows = rows,
         .whole = whole,
         .order = order,
+        .step_charges = step_charges,
     };
 }
 
-/// The slots of `pattern` that either matrix's step-size plane stamps, `C`'s
-/// lying at `capacitance_slots`.
-fn steppedSlots(memory: Allocator, gpa: Allocator, pattern: core.pattern.Pattern, matrices: [2]Matrix, capacitance_slots: []const u32) Allocator.Error!core.pattern.Subset {
+/// The slots of `pattern` that the step-size planes of `matrices` stamp,
+/// each matrix with the slot of `pattern` each of its own lies at, null for the same.
+fn steppedSlots(memory: Allocator, gpa: Allocator, pattern: core.pattern.Pattern, matrices: []const struct { Matrix, ?[]const u32 }) Allocator.Error!core.pattern.Subset {
     var slots: std.ArrayList(u32) = .empty;
     defer slots.deinit(gpa);
-    for (matrices, 0..) |plane, which| {
+    for (matrices) |each| {
+        const plane, const at = each;
         try slots.ensureUnusedCapacity(gpa, plane.linear_slots.len + plane.pattern.slotCount());
-        for (plane.linear_slots) |slot| slots.appendAssumeCapacity(if (which == 0) slot else capacitance_slots[slot]);
+        for (plane.linear_slots) |slot| slots.appendAssumeCapacity(if (at) |outer| outer[slot] else slot);
         for (0..plane.pattern.slotCount()) |slot| {
-            if (pulled.segmentOf(plane.step, slot).len != 0) slots.appendAssumeCapacity(if (which == 0) @intCast(slot) else capacitance_slots[slot]);
+            if (pulled.segmentOf(plane.step, slot).len != 0) slots.appendAssumeCapacity(if (at) |outer| outer[slot] else @intCast(slot));
         }
     }
     return core.pattern.subset(memory, gpa, pattern, slots.items);

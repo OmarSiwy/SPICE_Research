@@ -25,7 +25,7 @@
 //! Contents:
 //! - `pub const Dynamics = enum`: what a step's past has to do with the system.
 //! - `pub const Matrix = struct`, `pub const Residual = struct`, `pub const Charges = struct`: the planes read and written.
-//! - `pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: Matrix, residual: ?Residual, lane_count: u32) void`
+//! - `pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -68,7 +68,7 @@ const Context = struct {
     order: Order,
     stage: []const f64,
     weights: []const f64,
-    matrix: Matrix,
+    matrix: ?Matrix,
     residual: ?Residual,
     lane_count: u32,
     active: u32,
@@ -80,7 +80,7 @@ const Context = struct {
 /// `offset + its terms`. At rest there is no weight term. All planes hold
 /// `lane_count` lanes an entry, adjacent. Allocates nothing. Asserts one
 /// weight a lane, unless at rest, and the planes `order` and `dynamics` need.
-pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: Matrix, residual: ?Residual, lane_count: u32) void {
+pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Order, stage: []const f64, weights: []const f64, matrix: ?Matrix, residual: ?Residual, lane_count: u32) void {
     assert(lane_count >= 1);
     assert(stage.len % lane_count == 0);
     assert(dynamics == .rest or weights.len == lane_count);
@@ -134,12 +134,12 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups and then one at a time.
 fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
-    const lists = if (plane == .matrix) shared.matrix.table else shared.residual.?.table;
+    const lists = if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table;
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
     const part = lists.chunks[index];
     if (plane == .matrix) for (lists.bare[part.bare[0]..part.bare[1]]) |stretch| {
-        plusZero(W, shared.matrix.base, @as(usize, stretch.from) * lanes, shared.matrix.out, @as(usize, stretch.to) * lanes, @as(usize, stretch.count) * lanes);
+        plusZero(W, shared.matrix.?.base, @as(usize, stretch.from) * lanes, shared.matrix.?.out, @as(usize, stretch.to) * lanes, @as(usize, stretch.count) * lanes);
     };
     for (lists.runs[part.runs[0]..part.runs[1]]) |run| {
         const size = run.wordCount();
@@ -204,9 +204,9 @@ inline fn destination(
 
     const weight = if (dynamics == .rest) {} else if (gathered) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
     if (plane == .matrix) {
-        var value = each.load(shared.matrix.base, from) + sums[0];
+        var value = each.load(shared.matrix.?.base, from) + sums[0];
         if (dynamics != .rest) value = value + weight * sums[1];
-        return each.store(shared.matrix.out, to, value);
+        return each.store(shared.matrix.?.out, to, value);
     }
     const rows = shared.residual.?;
     var value = (product + each.load(rows.offset, to)) + sums[0];
