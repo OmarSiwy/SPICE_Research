@@ -2180,6 +2180,18 @@ default, to 8 wherever a BSIM4 is on one of those five shapes, and the
 evaluate estimate from VerA's row (about 1,000 ns an instance) to about 100.
 `lane_width` stays 4 and `threads` 1.
 
+**KR3. A pair has two prices, both at the width a run factors at.**
+`nanoseconds_per_pair` was one lane at width 1 on a grid whose fronts are
+narrow; a run factors at the plan's width, and a wide front fills its
+vectors. The calibration now picks the width first (eight lanes), prices one
+lane's pair at that width on the same grid, and a pair of a wide front
+(`sparse_lu.wide_front`, 256) on a clique of 512 unknowns, less its thin
+steps at the first price. `cost.pairPrice` weighs the two by the circuit's
+`wide_front_share`. A host without the wide row prices every pair as thin,
+as before, and so does a circuit whose share nobody counted. The triangular
+solves keep the thin price: they are one pass over the entries, not a front's
+update. Alternative: a price a front width; two rows are what the share splits.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**

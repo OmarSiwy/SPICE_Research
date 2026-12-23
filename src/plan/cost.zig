@@ -20,6 +20,7 @@
 //! - `pub fn threadGain(rows: []const ScalingRow, threads: u32) f64`
 //! - `pub fn hostEvaluate(host: *const Host, features: *const Features, threads: u32) f64`
 //! - `pub fn evaluateBasis(host: *const Host, features: *const Features) Basis`
+//! - `pub fn pairPrice(host: *const Host, features: *const Features) ?f64`
 //! - `pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64`
 //! - `pub fn hostSolve(host: *const Host, features: *const Features) ?f64`
 //! - `pub const Threads = struct`, `pub fn bestThreads(host: *const Host, features: *const Features) Threads`
@@ -210,13 +211,25 @@ pub fn evaluateBasis(host: *const Host, features: *const Features) Basis {
     return weakest;
 }
 
-/// Host microseconds of one refactor of one lane on `threads` threads.
-/// Null when the host's pair price is unknown.
+/// Nanoseconds of one pair of this circuit's refactor on one host thread:
+/// the wide fronts' share of the pairs at their own price where the host
+/// has one, the rest at the thin fronts'. Null when the host's pair price
+/// is unknown.
+pub fn pairPrice(host: *const Host, features: *const Features) ?f64 {
+    const thin = host.factor.nanoseconds_per_pair orelse return null;
+    assert(thin.value > 0);
+    const wide = host.factor.nanoseconds_per_wide_pair orelse return thin.value;
+    const share = features.wide_front_share orelse 0;
+    assert(share >= 0 and share <= 1);
+    return share * wide.value + (1 - share) * thin.value;
+}
+
+/// Host microseconds of one refactor of one lane on `threads` threads
+/// (`pairPrice`). Null when the host's pair price is unknown.
 pub fn hostFactor(host: *const Host, features: *const Features, threads: u32) ?f64 {
-    const price = host.factor.nanoseconds_per_pair orelse return null;
-    assert(price.value > 0);
+    const price = pairPrice(host, features) orelse return null;
     const pairs: f64 = @floatFromInt(features.factor_pairs);
-    const time = pairs * price.value * 1e-3 / threadGain(host.factor.scaling, threads);
+    const time = pairs * price * 1e-3 / threadGain(host.factor.scaling, threads);
     assert(time >= 0);
     return time;
 }
@@ -509,6 +522,16 @@ test "host prices are rows times counts, and a missing pair price is no price" {
     try std.testing.expectApproxEqRel(@as(f64, 100), hostFactor(&host_fixture, &features_fixture, 1).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 25), hostFactor(&host_fixture, &features_fixture, 8).?, 1e-12);
     try std.testing.expectApproxEqRel(@as(f64, 20), hostSolve(&host_fixture, &features_fixture).?, 1e-12);
+
+    // Three quarters of the pairs in wide fronts at 0.1 ns, the rest at 0.5: 0.2 ns a pair, 40 us;
+    // a circuit whose share nobody counted, and a host without the row, keep 0.5.
+    var host_wide = host_fixture;
+    host_wide.factor.nanoseconds_per_wide_pair = .{ .value = 0.1, .evidence = .measured };
+    var features_wide = features_fixture;
+    features_wide.wide_front_share = 0.75;
+    try std.testing.expectApproxEqRel(@as(f64, 40), hostFactor(&host_wide, &features_wide, 1).?, 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 0.5), pairPrice(&host_wide, &features_fixture).?, 1e-12);
+    try std.testing.expectApproxEqRel(@as(f64, 0.5), pairPrice(&host_fixture, &features_wide).?, 1e-12);
 
     const bare: Host = .{ .name = "bare" };
     try std.testing.expectEqual(@as(?f64, null), hostFactor(&bare, &features_fixture, 1));

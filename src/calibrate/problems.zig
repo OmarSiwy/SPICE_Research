@@ -1,7 +1,8 @@
 //! The problems a calibration times: generated, never read from a file, so
-//! every machine is timed on the same bytes. Sparse matrices of two shapes
-//! (a square grid's five-point stencil, thick under nested dissection, and
-//! a path, where every pivot step waits on the one before) with their slot
+//! every machine is timed on the same bytes. Sparse matrices of three shapes
+//! (a square grid's five-point stencil, thick under nested dissection; a
+//! path, where every pivot step waits on the one before; and a clique, one
+//! wide front) with their slot
 //! values, and circuits holding one batch of one device model.
 //! Cites: build brief 4.9 (LU rows per F/n class; per-model rows at
 //! several instance counts); round 4 `gpu/REPORT.md` (grid Laplacians as
@@ -10,6 +11,7 @@
 //! Contents:
 //! - `pub fn grid(gpa: Allocator, side: u32) Allocator.Error!core.pattern.Assembly`
 //! - `pub fn path(gpa: Allocator, n: u32) Allocator.Error!core.pattern.Assembly`
+//! - `pub fn clique(gpa: Allocator, n: u32) Allocator.Error!core.pattern.Assembly`
 //! - `pub fn values(gpa: Allocator, pattern: core.pattern.Pattern, lane_count: u32, seed: u64) Allocator.Error![]f64`
 //! - `pub fn models(gpa: Allocator, kind: device.Kind, count: u32) (Allocator.Error || device.CardError)!core.circuit.Circuit`
 //! - `pub fn unknownPlane(gpa: Allocator, entries: u32, seed: u64) Allocator.Error![]f64`
@@ -69,10 +71,26 @@ pub fn path(gpa: Allocator, n: u32) Allocator.Error!core.pattern.Assembly {
     return core.pattern.build(gpa, n, rows.items, columns.items);
 }
 
-/// Slot values of `pattern` for `lane_count` lanes, lanes adjacent:
-/// 4 plus a draw in [0, 1) on the diagonal and a draw in [-1, 0) off it, so
-/// every lane is diagonally dominant for any stencil of at most four
-/// neighbours and every frozen pivot passes. Caller owns the result.
+/// `n` unknowns, each coupled to every other: one front. Caller owns the result.
+/// Asserts that there are at least two unknowns.
+pub fn clique(gpa: Allocator, n: u32) Allocator.Error!core.pattern.Assembly {
+    assert(n >= 2);
+    const count = @as(usize, n) * n;
+    const rows = try gpa.alloc(UnknownId, count);
+    defer gpa.free(rows);
+    const columns = try gpa.alloc(UnknownId, count);
+    defer gpa.free(columns);
+    for (rows, columns, 0..) |*row, *column, at| {
+        row.* = .from(@intCast(at % n));
+        column.* = .from(@intCast(at / n));
+    }
+    return core.pattern.build(gpa, n, rows, columns);
+}
+
+/// Slot values of `pattern` for `lane_count` lanes, lanes adjacent: a draw
+/// in [-1, 0) off the diagonal, and on it a draw in [0, 1) over the entries
+/// beside it, or over 4 where they are fewer, so every lane is diagonally
+/// dominant and every frozen pivot passes. Caller owns the result.
 /// Asserts that there is a lane.
 pub fn values(gpa: Allocator, pattern: core.pattern.Pattern, lane_count: u32, seed: u64) Allocator.Error![]f64 {
     assert(lane_count >= 1);
@@ -81,7 +99,8 @@ pub fn values(gpa: Allocator, pattern: core.pattern.Pattern, lane_count: u32, se
     const random = prng.random();
     for (0..pattern.unknownCount()) |column| for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
         const diagonal = pattern.row_of[slot].index() == column;
-        for (plane[slot * lane_count ..][0..lane_count]) |*value| value.* = if (diagonal) 4 + random.float(f64) else -random.float(f64);
+        const beside: f64 = @floatFromInt(@max(4, pattern.column_starts[column + 1] - pattern.column_starts[column] - 1));
+        for (plane[slot * lane_count ..][0..lane_count]) |*value| value.* = if (diagonal) beside + random.float(f64) else -random.float(f64);
     };
     assert(plane.len == @as(usize, pattern.slotCount()) * lane_count);
     return plane;
@@ -160,7 +179,7 @@ const testing = std.testing;
 
 test "grid and path have the stencils' slot counts" {
     // Oracle: counted by hand. A 3 x 3 grid has 9 diagonal slots and 12 edges of two
-    // slots each; a path of 5 has 5 diagonal slots and 4 edges.
+    // slots each; a path of 5 has 5 diagonal slots and 4 edges; 7 unknowns coupled to all have 49.
     const gpa = testing.allocator;
     var square = try grid(gpa, 3);
     defer square.deinit(gpa);
@@ -168,6 +187,9 @@ test "grid and path have the stencils' slot counts" {
     var line = try path(gpa, 5);
     defer line.deinit(gpa);
     try testing.expectEqual(@as(u32, 5 + 2 * 4), line.pattern.slotCount());
+    var front = try clique(gpa, 7);
+    defer front.deinit(gpa);
+    try testing.expectEqual(@as(u32, 49), front.pattern.slotCount());
     const plane = try values(gpa, line.pattern, 3, 1);
     defer gpa.free(plane);
     for (plane) |value| try testing.expect(value >= -1 and value < 5);

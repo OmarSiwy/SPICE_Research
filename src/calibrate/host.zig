@@ -36,8 +36,10 @@ const sparse_lu = solver.linear.sparse_lu;
 pub const Sizes = struct {
     /// Instances per evaluation pass, ascending: one row of each model per count.
     instances: []const u32,
-    /// The side of the grid whose factor sets the pair price.
+    /// The side of the grid whose factor sets the thin fronts' pair price; its fronts are not wide.
     factor_side: u32,
+    /// Unknowns of the clique whose factor sets the wide fronts' pair price: twice `sparse_lu.wide_front`, so that most pairs are wide.
+    factor_front: u32,
     /// Elements of each of the three columns of the stream kernel.
     stream_elements: usize,
     /// Timed runs of each measurement.
@@ -178,10 +180,10 @@ fn stream(gpa: Allocator, io: std.Io, pool: *exec.Pool, sizes: Sizes) !Known(f64
     return .{ .value = 24 * @as(f64, @floatFromInt(n)) / timed.nanoseconds, .evidence = .measured, .sample = timed.sample };
 }
 
-/// The sparse factor on a grid under nested dissection: the price of one
-/// pair from a one-lane replay on one thread at width 1, the width at
-/// which eight lanes replay fastest, and the gain of one lane's replay on
-/// every core.
+/// The sparse factor: on a grid under nested dissection the width at which
+/// eight lanes replay fastest, the price of one pair from a one-lane replay
+/// on one thread at that width, and the gain of that replay on every core;
+/// on a clique the price of a pair in a wide front.
 fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *exec.Pool, sizes: Sizes) !machine.HostFactor {
     var square = try problems.grid(gpa, sizes.factor_side);
     defer square.deinit(gpa);
@@ -189,10 +191,8 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
     defer symbolic.deinit(gpa);
     const pairs: f64 = @floatFromInt(symbolic.counts.pairs);
     assert(pairs > 0);
-    const single = try replayTime(gpa, io, &symbolic, square.pattern, 1, one, .w1, sizes.repeats);
-    var result: machine.HostFactor = .{
-        .nanoseconds_per_pair = .{ .value = single.nanoseconds / pairs, .evidence = .measured, .sample = single.sample },
-    };
+    assert(symbolic.counts.wide_pairs == 0);
+    var result: machine.HostFactor = .{};
     var fastest = std.math.inf(f64);
     for (std.enums.values(exec.Width)) |width| {
         const timed = try replayTime(gpa, io, &symbolic, square.pattern, width_lanes, one, width, sizes.repeats);
@@ -200,11 +200,32 @@ fn factor(gpa: Allocator, arena: Allocator, io: std.Io, one: *exec.Pool, all: *e
         fastest = timed.nanoseconds;
         result.width = .{ .value = width, .evidence = .measured, .sample = timed.sample };
     }
+    const width = result.width.?.value;
+    const single = try replayTime(gpa, io, &symbolic, square.pattern, 1, one, width, sizes.repeats);
+    const thin = single.nanoseconds / pairs;
+    result.nanoseconds_per_pair = .{ .value = thin, .evidence = .measured, .sample = single.sample };
+    result.nanoseconds_per_wide_pair = try widePair(gpa, io, one, width, thin, sizes);
     if (all.workerCount() > 1) {
-        const wide = try replayTime(gpa, io, &symbolic, square.pattern, 1, all, .w1, sizes.repeats);
-        result.scaling = try arena.dupe(machine.ScalingRow, &.{.{ .threads = all.workerCount(), .gain = single.nanoseconds / wide.nanoseconds, .evidence = .measured, .sample = wide.sample }});
+        const shared = try replayTime(gpa, io, &symbolic, square.pattern, 1, all, width, sizes.repeats);
+        result.scaling = try arena.dupe(machine.ScalingRow, &.{.{ .threads = all.workerCount(), .gain = single.nanoseconds / shared.nanoseconds, .evidence = .measured, .sample = shared.sample }});
     }
     return result;
+}
+
+/// The price of a pair in a wide front: one lane's replay of a clique at
+/// `width`, less its thin fronts' pairs at `thin` nanoseconds each. Null
+/// where those are the whole time, as on a disturbed host.
+fn widePair(gpa: Allocator, io: std.Io, one: *exec.Pool, width: exec.Width, thin: f64, sizes: Sizes) !?Known(f64) {
+    var front = try problems.clique(gpa, sizes.factor_front);
+    defer front.deinit(gpa);
+    var symbolic = try sparse_lu.Symbolic.init(gpa, front.pattern, .minimum_degree);
+    defer symbolic.deinit(gpa);
+    assert(symbolic.counts.wide_pairs > 0);
+    const timed = try replayTime(gpa, io, &symbolic, front.pattern, 1, one, width, sizes.repeats);
+    const wide: f64 = @floatFromInt(symbolic.counts.wide_pairs);
+    const rest: f64 = @floatFromInt(symbolic.counts.pairs - symbolic.counts.wide_pairs);
+    const price = (timed.nanoseconds - rest * thin) / wide;
+    return if (price > 0) .{ .value = price, .evidence = .measured, .sample = timed.sample } else null;
 }
 
 /// A replay of `lane_count` lanes of `symbolic` on `pool` at `width`: the

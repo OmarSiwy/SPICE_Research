@@ -183,8 +183,12 @@ pub const SolveFormRow = struct {
 
 /// The sparse factor on the host.
 pub const HostFactor = struct {
-    /// One multiply-add pair of a refactor or a triangular solve, on one thread.
+    /// One multiply-add pair of one lane's refactor or triangular solve, on
+    /// one thread at `width`; where the next row is given, one outside the wide fronts.
     nanoseconds_per_pair: ?Known(f64) = null,
+    /// One pair of a refactor inside a wide front (`sparse_lu.wide_front`), whose
+    /// long columns fill the vectors. Null prices it as any other.
+    nanoseconds_per_wide_pair: ?Known(f64) = null,
     width: ?Known(exec.Width) = null,
     /// Sorted by `threads`, strictly ascending.
     scaling: []const ScalingRow = &.{},
@@ -341,7 +345,9 @@ pub fn flaw(machine: *const Machine) ?Flaw {
     for ([_]?Known(u32){ host.cores, host.sockets, host.memory_channels, host.numa_nodes }) |count| {
         if (count) |known| if (known.value == 0) return .value_not_positive;
     }
-    if (host.factor.nanoseconds_per_pair) |price| if (!positive(price.value)) return .value_not_positive;
+    for ([_]?Known(f64){ host.factor.nanoseconds_per_pair, host.factor.nanoseconds_per_wide_pair }) |price| {
+        if (price) |known| if (!positive(known.value)) return .value_not_positive;
+    }
     if (host.stream_gigabytes_per_second) |rate| if (!positive(rate.value)) return .value_not_positive;
     if (scalingFlaw(host.factor.scaling)) |found| return found;
     for (host.factor.solve_forms, 0..) |row, index| {

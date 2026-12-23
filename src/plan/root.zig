@@ -12,7 +12,8 @@
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
 //!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
-//! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`
+//! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
+//!   `windowWidth`
 
 const features = @import("features.zig");
 const registered = @import("registered.zig");
@@ -66,6 +67,7 @@ pub const Refusal = placing.Refusal;
 pub const place = placing.place;
 pub const refusal = placing.refusal;
 pub const modelWidths = placing.modelWidths;
+pub const windowWidth = placing.windowWidth;
 
 // ---- tests ----
 
