@@ -290,6 +290,9 @@ const Spine = struct {
                     .chooses_start = chooses_start,
                     .replay_bar = replay_bar,
                 }, models);
+                if (problem.family == .transient) std.debug.print("features n={d} nnz={d} lu={d} pairs={d} dlu={d} dpairs={d} lanes={d} ops={d} held={d} devices={d}\n", .{
+                    problem.unknowns, problem.jacobian_nonzeros, problem.factor_nonzeros, problem.factor_pairs, if (problem.dissected) |d| d.nonzeros else 0, if (problem.dissected) |d| d.pairs else 0, @intFromBool(problem.rows_in_lanes), problem.lane_operations, problem.held_entries orelse 0, problem.devices,
+                });
                 var overrides = features.pinsFor(spine.session.overrides, problem.family, chooses_start);
                 // A row that asks for ngspice's point has its steps one at a time, unless the session pins otherwise.
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
