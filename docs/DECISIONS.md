@@ -3456,6 +3456,17 @@ have the same bits for any number of workers, and main's. The pivot tests of a
 reused order stay, with the same verdicts. Admission is by counts; a pin
 overrides it. What misses the line on a case is not admitted there.
 
+**SO10. A held node's current is summed in blocks of eight lanes.** (Line written before the code, 23 December, 06:39.)
+Behind SO9's factor the longest thing left that no second worker takes is one
+sum: the current of the supply, a product for every unknown it touches (5,000
+on `tran_chain_10k`), each waiting for the one before, 5.3 us of a round of 46.
+The sum goes by blocks of 64 entries, eight lanes in each, folded in one order;
+any worker may make a block, and one circuit and a lane of a batch make it alike.
+*The line.* Same bits for any number of workers, lanes and width. Against main
+only the last digits of a source's current may move, so SO9's clause "and
+main's" is given up here for that one row, and for nothing else before this commit.
+The held rows of `tran_chain_10k` take under a third of their time on one worker.
+
 ## Step control on the devices' charges (plan step 0)
 
 **SC1. The step is bounded on each device's own charges, as ngspice bounds it, not on each row's sum.**
