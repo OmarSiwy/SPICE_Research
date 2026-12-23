@@ -547,10 +547,10 @@ missing, which would put build state into a pure function and print a plan
 that names a solver nobody chose. One edit each in `src/plan/plan.zig`
 (the tag) and `src/plan/place.zig` (the pin's class).
 
-**L2. Newton in delta form; the published point is the linearisation point.**
+**L2. Newton in delta form; a transient publishes the linearisation point, an operating point the one after the last update (SC8).**
 `J dx = -r` with `r = G_step x + offset + f_iteration`, so the acceptance
-test reads the step itself. A converged lane keeps the point its last
-accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
+test reads the step itself. In a transient a converged lane keeps the point its
+last accepted iteration was linearised at, as ngspice publishes it (`niiter.c`
 returns before the swap; ESpice `converger.zig`). Alternative: ngspice's
 iterate form `J x_new = rhs`, which needs every device's companion current
 `g x' - f(x')` as a kernel of its own.
@@ -3382,6 +3382,17 @@ this is not the fix.
 *What changes.* `newton.accept` takes the step on the lanes it converges when
 its caller asks; the operating point asks, the transient does not (it
 moves charges with the point, SC7). No iteration, factor or evaluation more.
+*Result: the line holds on all nine static cases* (`research/vs-ngspice/REPORT.md`
+section 11). `dc_sweep_1024`: worst 0.93 mV to 0.0087 (ngspice 0.37), root mean
+square 23 uV to 0.14 (ngspice 6.3), the same 2,144 iterations. `ac_amp_100`: 5.4e-6
+of the magnitude to 1.4e-11 (ngspice 1.5e-11). AC, noise and sensitivities
+linearise again at the point published, so they are right with it: on a BSIM4
+chain within 1e-9 of those on the solved point (`tests/ngspice_static.zig`),
+where the dropped update left 2.5e-9, 7.3e-9 and 2.1e-9, and its sweep 0.75 mV
+off to ngspice's 0.11.
+*The same in harmonic balance and shooting, not changed:* `src/periodic/balance.zig`,
+`src/periodic/flow.zig` and `src/analysis/pss.zig` also drop the update they
+converge on. ngspice has no case beside them here, and no error was measured.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

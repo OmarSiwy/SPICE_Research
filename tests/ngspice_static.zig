@@ -26,6 +26,9 @@ const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 const cards = @import("fixtures/models/circuits.zig").cards;
 const fixture: Fixture = @import("fixtures/ngspice_static.zon");
+const ac = analyses.Module(.ac);
+const noise = analyses.Module(.noise);
+const sens = analyses.Module(.sens);
 
 const stages = 5;
 
@@ -47,6 +50,9 @@ const first_output = 2;
 
 /// Every tolerance 1e6 times tighter than SPICE's, as the fixture's truth has them.
 const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000, .itl2 = 1000 };
+
+/// The inputs the linearised analyses are asked at, in volts: about the stages' threshold, where an output moves most.
+const inputs = [_]f64{ 0.5, 0.5125, 0.525, 0.5375, 0.55, 0.5625, 0.575, 0.5875 };
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -113,6 +119,28 @@ fn sweepError(gpa: Allocator, accuracy: core.Accuracy) !Distance {
     return .{ .worst = worst, .rms = @sqrt(squares / @as(f64, @floatFromInt(stages * fixture.solved.len))) };
 }
 
+/// The AC response, the output noise and the sensitivities of the first stage's
+/// output (the later ones sit at a rail, where a slope is nothing but leakage) at every one of `inputs`, linearised at the operating points
+/// `accuracy` gives: one result per query, in `arena`.
+fn linearised(gpa: Allocator, arena: Allocator, circuit: *const Circuit, accuracy: core.Accuracy) ![]const core.Result {
+    const band: ac.Params = .{ .source = .from(input), .sweep = .{ .scale = .decade, .points = 2, .start = 1e6, .stop = 1e10 } };
+    var points: [inputs.len]analyses.Module(.op).Params = undefined;
+    var responses: [inputs.len]ac.Params = undefined;
+    var noises: [inputs.len]noise.Params = undefined;
+    var slopes: [inputs.len]sens.Params = undefined;
+    var queries: [3 * inputs.len]core.Query = undefined;
+    for (inputs, 0..) |volts, index| {
+        const row: u32 = @intCast(index);
+        points[index] = .{ .source = .from(input), .volts = volts };
+        responses[index] = band;
+        responses[index].operating_point = row;
+        noises[index] = .{ .operating_point = row, .output = .from(first_output), .source = .from(input), .sweep = band.sweep };
+        slopes[index] = .{ .operating_point = row, .output = .from(first_output) };
+        for ([_]u16{ run.tagOf("ac"), run.tagOf("noise"), run.tagOf("sens") }, 0..) |tag, kind| queries[3 * index + kind] = .{ .analysis = tag, .params = row };
+    }
+    return session(gpa, arena, circuit, accuracy, &queries, .{ .op = &points, .ac = &responses, .noise = &noises, .sens = &slopes });
+}
+
 // ---- tests ----
 
 test "a BSIM4 chain's DC sweep solved fully is ngspice's solved fully" {
@@ -130,4 +158,38 @@ test "a BSIM4 chain's DC sweep at the default tolerances is no further from the 
     errdefer std.debug.print("worst {e} V (ngspice {e}), rms {e} V (ngspice {e})\n", .{ distance.worst, fixture.ngspice_worst, distance.rms, fixture.ngspice_rms });
     try testing.expect(distance.worst <= fixture.ngspice_worst + fixture.doubt);
     try testing.expect(distance.rms <= fixture.ngspice_rms + fixture.doubt);
+}
+
+test "AC, noise and sensitivities on a default operating point are those on the solved one, to its own tolerance" {
+    // Oracle: the same analyses on the point solved 1e6 times tighter. The bound is that
+    // run's own relative tolerance; ngspice's default run is within 2e-11 of its solved
+    // one on such a chain (`research/vs-ngspice/logs/accuracy/ac_amp_100.json`).
+    const gpa = testing.allocator;
+    var circuit = try chain(gpa, 0);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const ours = try linearised(gpa, arena.allocator(), &circuit, .{});
+    const truths = try linearised(gpa, arena.allocator(), &circuit, solved);
+    var worst: [3]f64 = @splat(0);
+    for (ours, truths, 0..) |mine, truth, query| {
+        try testing.expectEqual(truth.data.len, mine.data.len);
+        // Each entry against the largest of its row: a frequency's phasors, a frequency's densities, the slopes.
+        const stride = truth.data.len / truth.npoints;
+        for (0..truth.npoints) |point| {
+            const wanted = truth.data[point * stride ..][0..stride];
+            const got = mine.data[point * stride ..][0..stride];
+            // The frequency leads a row of the first two, two reals wide in the first.
+            const skipped: usize = if (query % 3 == 0) 2 else if (query % 3 == 1) 1 else 0;
+            var scale: f64 = 0;
+            for (wanted[skipped..]) |value| if (std.math.isFinite(value)) {
+                scale = @max(scale, @abs(value));
+            };
+            for (wanted[skipped..], got[skipped..]) |value, given| if (std.math.isFinite(value)) {
+                worst[query % 3] = @max(worst[query % 3], @abs(given - value) / scale);
+            };
+        }
+    }
+    errdefer std.debug.print("shares of the largest: AC {e}, noise {e}, sensitivities {e}\n", .{ worst[0], worst[1], worst[2] });
+    for (worst) |share| try testing.expect(share <= solved.reltol);
 }
