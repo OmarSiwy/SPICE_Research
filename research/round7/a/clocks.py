@@ -7,7 +7,8 @@
 Cost of a stretch of 2^j steps: its middle and its end, so 2 points for 2^j; one for a stretch of 2. A row's own step is the
 shortest among itself and the nodes it hangs on, a transistor's the shortest among its terminals. Nodes that sources hold
 are left out. `alone`: every node by itself, no neighbour asked. `tried`: nobody knows the lengths beforehand; the longest is
-tried first, and where it fails its points are paid for and its halves are tried.
+tried first, and where it fails its points are paid for and its halves are tried. `followed`: in each block of 32 steps a row
+or a transistor starts one level above the one it ended the block before with; failed tries are paid for as well.
 """
 import os
 import sys
@@ -79,7 +80,14 @@ def main():
                 if len(joined): np.minimum.at(row.T, joined[:, a], level.T[joined[:, b]])
             share = lambda l: cost[l].mean()
             tried = lambda l: np.select([l == j for j in range(LEVELS + 1)], [cost[j:].sum() for j in range(LEVELS + 1)]).mean()
-            print(f"  tau {1e3 * tau:5.2f} mV: points a node alone {share(alone[:, free]):.3f}; rows {share(row[:, free]):.3f}, transistors {share(device):.3f} of today's; tried from the top {tried(row[:, free]):.3f}, {tried(device):.3f}; "
+            def followed(l):
+                span, n = 1 << LEVELS, len(l) >> LEVELS
+                start = np.minimum(np.vstack([l[:1], l[span - 1:-1:span][:n - 1]]) + 1, LEVELS)       # a block's first try
+                start = np.repeat(start, span, axis=0)
+                below = np.concatenate([[0], np.cumsum(cost)])
+                used = np.minimum(l, start)
+                return (below[start + 1] - below[used]).mean()
+            print(f"  tau {1e3 * tau:5.2f} mV: points a node alone {share(alone[:, free]):.3f}; rows {share(row[:, free]):.3f}, transistors {share(device):.3f} of today's; tried from the top {tried(row[:, free]):.3f}, {tried(device):.3f}; followed {followed(row[:, free]):.3f}, {followed(device):.3f}; "
                   f"in stretches of 1, 2, 4, 8, 16, 32 steps, transistors: " + " ".join(f"{(device == j).mean():.0%}" for j in range(LEVELS + 1)), flush=True)
 
 
