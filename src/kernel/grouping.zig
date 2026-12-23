@@ -52,7 +52,8 @@ pub const work_per_chunk: u64 = 16_384;
 /// `counts`: products, then the first and the second list's terms. The first
 /// `count / group * group` lie in groups, word `w` of each of the eight
 /// adjacent; the rest one after another. A product takes two words, the
-/// slot and the column, a term one.
+/// slot and the column, a term one. A run's words begin at a multiple of
+/// `group`, so eight words side by side have one byte of signs.
 pub const Run = struct {
     counts: [3]u32,
     first: u32,
@@ -76,8 +77,11 @@ pub const Chunk = struct { runs: [2]u32, bare: [2]u32, work: u32 };
 pub const Table = struct {
     to: []const u32,
     from: []const u32,
-    /// Slots, columns and `staging.Term`s, as `Run` lays them.
+    /// Slots, columns and staged cells, as `Run` lays them.
     words: []const u32,
+    /// A bit a word: whether that cell's value enters its sum negated. Apart,
+    /// because eight cells named by whole words load without a mask.
+    signs: []const u8,
     runs: []const Run,
     bare: []const Stretch,
     chunks: []const Chunk,
@@ -178,6 +182,7 @@ const Maker = struct {
     to: std.ArrayList(u32) = .empty,
     from: std.ArrayList(u32) = .empty,
     words: std.ArrayList(u32) = .empty,
+    signs: std.ArrayList(u8) = .empty,
     runs: std.ArrayList(Run) = .empty,
     bare: std.ArrayList(Stretch) = .empty,
     chunks: std.ArrayList(Chunk) = .empty,
@@ -225,7 +230,12 @@ const Maker = struct {
     /// Lays the lists of the destinations over `slots`, all of `run`'s lengths, as `Run` says.
     fn addWords(maker: *Maker, run: Run, slots: []const u32) Allocator.Error!void {
         const size = run.wordCount();
-        const words = try maker.words.addManyAsSlice(maker.gpa, size * slots.len);
+        assert(run.word % group == 0);
+        const taken = size * slots.len;
+        const words = try maker.words.addManyAsSlice(maker.gpa, std.mem.alignForward(usize, taken, group));
+        const signs = try maker.signs.addManyAsSlice(maker.gpa, words.len / group);
+        @memset(words[taken..], 0);
+        @memset(signs, 0);
         const grouped = slots.len / group * group;
         for (slots, 0..) |slot, index| {
             const stride: usize = if (index < grouped) group else 1;
@@ -239,7 +249,8 @@ const Maker = struct {
             if (segment == Lists.none) continue;
             for ([_]PullMap{ maker.lists.first, maker.lists.second }) |map| {
                 for (map.terms[map.segment_starts[segment]..map.segment_starts[segment + 1]]) |term| {
-                    words[at] = @bitCast(term);
+                    words[at] = term.cell;
+                    signs[at / group] |= @as(u8, @intFromBool(term.negate)) << @intCast(at % group);
                     at += stride;
                 }
             }
@@ -247,7 +258,7 @@ const Maker = struct {
     }
 
     fn deinit(maker: *Maker) void {
-        inline for (.{ &maker.to, &maker.from, &maker.words, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
+        inline for (.{ &maker.to, &maker.from, &maker.words, &maker.signs, &maker.runs, &maker.bare, &maker.chunks }) |list| list.deinit(maker.gpa);
     }
 };
 
@@ -290,6 +301,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, cuts: []const u32)
         .to = try memory.dupe(u32, maker.to.items),
         .from = try memory.dupe(u32, maker.from.items),
         .words = try memory.dupe(u32, maker.words.items),
+        .signs = try memory.dupe(u8, maker.signs.items),
         .runs = try memory.dupe(Run, maker.runs.items),
         .bare = try memory.dupe(Stretch, maker.bare.items),
         .chunks = try memory.dupe(Chunk, maker.chunks.items),
@@ -336,7 +348,7 @@ comptime {
     assert(@sizeOf(Run) == 24);
     assert(@sizeOf(Chunk) == 20);
     assert(@sizeOf(Order.Ref) == 4);
-    assert(@sizeOf(staging.Term) == @sizeOf(u32));
+    assert(group == @bitSizeOf(u8));
 }
 
 // ---- private ----

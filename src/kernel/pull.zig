@@ -146,28 +146,28 @@ fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, 
         const grouped = run.count / group * group;
         var first: usize = 0;
         while (first < grouped) : (first += group) {
-            const words = lists.words[run.word + first * size ..][0 .. group * size];
+            const word = run.word + first * size;
             var member: usize = 0;
             if (W > 1 and lanes == 1) {
-                while (member < group) : (member += W) destination(W, true, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, 0);
+                while (member < group) : (member += W) destination(W, true, dynamics, plane, group, shared, lists, run, word + member, run.first + first + member, 0);
             } else while (member < group) : (member += 1) {
                 var lane: usize = 0;
-                while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, lane);
-                while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, group, shared, lists, run, words, member, run.first + first + member, lane);
+                while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, group, shared, lists, run, word + member, run.first + first + member, lane);
+                while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, group, shared, lists, run, word + member, run.first + first + member, lane);
             }
         }
         while (first < run.count) : (first += 1) {
-            const words = lists.words[run.word + first * size ..][0..size];
+            const word = run.word + first * size;
             var lane: usize = 0;
-            while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, 1, shared, lists, run, words, 0, run.first + first, lane);
-            while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, 1, shared, lists, run, words, 0, run.first + first, lane);
+            while (lane < wide_end) : (lane += W) destination(W, false, dynamics, plane, 1, shared, lists, run, word, run.first + first, lane);
+            while (lane < lanes) : (lane += 1) destination(1, false, dynamics, plane, 1, shared, lists, run, word, run.first + first, lane);
         }
     }
 }
 
 /// Destination `at` of `lists` at lanes `lane .. lane + W`, or, `gathered`,
 /// destinations `at .. at + W` at their one lane. Word `w` of a
-/// destination is `words[w * stride + member]`.
+/// destination is word `first_word + w * stride` of the table.
 inline fn destination(
     comptime W: usize,
     comptime gathered: bool,
@@ -177,8 +177,7 @@ inline fn destination(
     shared: *const Context,
     lists: *const Table,
     run: Run,
-    words: []const u32,
-    member: usize,
+    first_word: usize,
     at: usize,
     lane: usize,
 ) void {
@@ -186,10 +185,10 @@ inline fn destination(
     const each: Access(W, gathered) = .{ .lane = lane, .lanes = shared.lane_count };
     const from = lists.from[at..];
     const to = lists.to[at..];
-    var word = member;
+    var word = first_word;
     var product = F.splat(0);
     if (plane == .residual) for (0..run.counts[0]) |_| {
-        product += each.load(shared.residual.?.values, words[word..]) * each.load(shared.residual.?.x, words[word + stride ..]);
+        product += each.load(shared.residual.?.values, lists.words[word..]) * each.load(shared.residual.?.x, lists.words[word + stride ..]);
         word += 2 * stride;
     };
     // The two lists together, then what the longer has left.
@@ -197,11 +196,11 @@ inline fn destination(
     const second = word + run.counts[1] * stride;
     const both = @min(run.counts[1], run.counts[2]);
     for (0..both) |k| {
-        sums[0] += each.term(shared.stage, words[word + k * stride ..]);
-        sums[1] += each.term(shared.stage, words[second + k * stride ..]);
+        sums[0] += each.term(shared.stage, lists, word + k * stride);
+        sums[1] += each.term(shared.stage, lists, second + k * stride);
     }
-    for (both..@max(both, run.counts[1])) |k| sums[0] += each.term(shared.stage, words[word + k * stride ..]);
-    for (both..@max(both, run.counts[2])) |k| sums[1] += each.term(shared.stage, words[second + k * stride ..]);
+    for (both..@max(both, run.counts[1])) |k| sums[0] += each.term(shared.stage, lists, word + k * stride);
+    for (both..@max(both, run.counts[2])) |k| sums[1] += each.term(shared.stage, lists, second + k * stride);
 
     const weight = if (dynamics == .rest) {} else if (gathered) F.splat(shared.weights[0]) else F.load(shared.weights, lane);
     if (plane == .matrix) {
@@ -241,17 +240,12 @@ fn Access(comptime W: usize, comptime gathered: bool) type {
             for (@as([W]f64, values), entries[0..W]) |value, entry| plane[entry] = value;
         }
 
-        /// The staged cells the terms at `words` name, a negated one's sign flipped.
-        inline fn term(each: Each, stage: []const f64, words: []const u32) F.V {
-            if (!gathered) {
-                const only: Term = @bitCast(words[0]);
-                return reduce.signed(F, F.load(stage, laneIndex(only.cell, each.lane, each.lanes)), only.negate);
-            }
-            var values: [W]f64 = undefined;
-            for (&values, words[0..W]) |*value, word| value.* = stage[@as(Term, @bitCast(word)).cell];
-            const wide: @Vector(W, u64) = @as(@Vector(W, u32), words[0..W].*);
-            const signs = (wide >> @splat(31)) << @splat(63);
-            return @bitCast(@as(@Vector(W, u64), @bitCast(values)) ^ signs);
+        /// The staged cells that the words from `word` on name, a negated one's sign flipped.
+        inline fn term(each: Each, stage: []const f64, lists: *const Table, word: usize) F.V {
+            const values = each.load(stage, lists.words[word..]);
+            const signs = lists.signs[word / group] >> @intCast(word % group);
+            if (!gathered) return reduce.signed(F, values, signs & 1 != 0);
+            return F.select(@truncate(signs), -values, values);
         }
     };
 }
@@ -268,7 +262,6 @@ fn plusZero(comptime W: usize, base: []const f64, from: usize, out: []f64, to: u
 }
 
 comptime {
-    assert(@bitOffsetOf(Term, "negate") == 31);
     // A group is a whole number of vectors at every width.
     for (std.enums.values(exec.Width)) |width| assert(group % width.lanes() == 0);
 }
