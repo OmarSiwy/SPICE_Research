@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Price = struct`: an exact solve, and an entry of each part of a direction.
+//! - `pub const vector_entry_alone`: what an entry of a vector costs without that.
 //! - `pub fn price(features: *const Features) Price`
 //! - `pub fn directionsNanoseconds(features: *const Features, sweep_entries: u64) f64`: one iteration's solve behind a held factor.
 //! - `pub fn pays(features: *const Features) bool`
@@ -37,6 +38,9 @@ pub const Price = struct {
 pub const directions_a_factor = 40;
 pub const factors_a_run = 10;
 pub const directions_a_solve = 6;
+
+/// `Price.vector_entry` in the run, where a length of step that has its factor no longer pays for the making.
+pub const vector_entry_alone: f64 = 0.15;
 
 /// The vector entries an unknown takes part in, a direction. Their price
 /// holds what a solve does once and the making of the factors, too.

@@ -28,8 +28,9 @@
 // term: rounds
 //          patch=x (0: off; with by=pencil): behind each step's held solve an exact solve of the few rows on which the step's own
 //          matrix has left the held one by over x of its diagonal, in dense clusters of at most patch_most=64 rows (the
-//          choice of r7c-rate, round 7 c), before the next step of the stretch reads it
-// options: by, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
+//          choice of r7c-rate, round 7 c), before the next step of the stretch reads it. own=1: every row, by its own diagonal
+//          alone: no choice, no cluster, and fewer applications (research/campaign/card/core/README.md)
+// options: by, own=0, mean=1, rail=128, flow=0, mesh=0, chain=0 (all), segment=0 (all), alpha=0 (off), near=0, thin=0, by_energy=0, single=0, cut_feeds=0, stop=1e-3 (share of the first residual, each row over its diagonal and ngspice's tolerance of its
 //          node; never satisfied from the start), floor=0 (or: under this many tolerances, whatever the share), most=400, width of r5w-W
 // kill: a constant-in-time preconditioner (free or window) is dead when, at every width from 16 to 128 on logic_1k, the
 //       dependent rounds (evaluations of the window plus applications of the preconditioner) are over half of the least a
@@ -109,6 +110,7 @@ struct Coupled {
     void choose_patches(double far, size_t most) {
         patch.resize(width);
         auto& notes = run.count.notes;
+        const bool own = run.option("own", 0) > 0;
         Vec A(rows.column.size());
         Ints diagonal(n), at(n);
         for (int i = 0; i < n; i++) for (int q = rows.start[i]; q < rows.start[i + 1]; q++) if (rows.column[q] == i) diagonal[i] = q;
@@ -117,13 +119,13 @@ struct Coupled {
             Patch& p = patch[k];
             std::vector<char> in(n, 0), seen(n, 0);
             for (size_t q = 0; q < A.size(); q++) A[q] = G[k][q] + a * C[k][q];
-            for (int i = 0; i < n; i++) { double off = 0; for (int q = rows.start[i]; q < rows.start[i + 1]; q++) off += std::fabs(A[q] - G0[k][q] - a * C0[k][q]); in[i] = off > far * std::fabs(G0[k][diagonal[i]] + a * C0[k][diagonal[i]]); }
+            if (own) std::fill(in.begin(), in.end(), 1); else for (int i = 0; i < n; i++) { double off = 0; for (int q = rows.start[i]; q < rows.start[i + 1]; q++) off += std::fabs(A[q] - G0[k][q] - a * C0[k][q]); in[i] = off > far * std::fabs(G0[k][diagonal[i]] + a * C0[k][diagonal[i]]); }
             p.start.assign(1, 0);
             for (int s = 0; s < n; s++) {
                 if (!in[s] || seen[s]) continue;
                 const size_t from = p.row.size();
                 p.row.push_back(s); seen[s] = 1;
-                for (size_t w = from; w < p.row.size(); w++) for (int i = p.row[w], q = rows.start[i]; q < rows.start[i + 1] && p.row.size() - from < most; q++) {
+                if (!own) for (size_t w = from; w < p.row.size(); w++) for (int i = p.row[w], q = rows.start[i]; q < rows.start[i + 1] && p.row.size() - from < most; q++) {
                     const int j = rows.column[q];
                     if (j != i && in[j] && !seen[j] && std::fabs(A[q]) > .05 * std::min(std::fabs(A[diagonal[i]]), std::fabs(A[diagonal[j]]))) { seen[j] = 1; p.row.push_back(j); }
                 }

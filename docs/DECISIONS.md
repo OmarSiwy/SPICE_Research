@@ -2385,6 +2385,34 @@ hold, one misses, one is out of the line's reach.*
   nine; the tool makes one. On a host whose clock moves, take the least of
   several; on a steady one the question does not arise. No other host was tried.
 
+**KR6. How many workers a region wakes, tried in the run by the clock: closed.** (Branch `trial`, 7b9be0be; 770 lines; its text with the line and every form is there.)
+A transient timed whole steps of each region on one worker and on all, and kept the quicker way; no bit depends on it. On two cores it
+held its line (1.000 to 1.002 of the better choice on average, worst 1.010; `research/vs-ngspice/logs/trial-*`). On 16 cores it is worth nothing, since the best count is seldom
+one or all: with 16 allowed it takes 1.03 of the time of waking everyone over 13 decks (Ryzen 9 3950X, `research/multicore/logs-zen2/scan.txt`; half of that scan was disturbed).
+*What it would find that KR7 does not:* a region that is better on one worker while the others are not. By the clock of each region (12 decks, `regions.txt`) a trial that chose without
+error and cost nothing would take 0.986 of KR7's time: 0.93 to 0.96 on the five small decks, whose assembly, solve and step control are quicker alone, and 1.00 to 1.02 on the others.
+And a host where a second worker costs: on a Xeon 6975P-C it cost 7 to 12% in six of ten circuits of 1,000 transistors without replay (with it, the default from 500, it gained in nine of ten).
+That is what 770 lines and two to eight steps a trial would buy, so it is closed.
+
+**KR7. Where nobody says how many, a transient wakes at most eight workers.**
+*What was seen* (Ryzen 9 3950X, 16 cores in four groups of four with an L3 each; `research/multicore/logs-zen2/scan.txt`, part of it disturbed): over 13 decks to 10,000 transistors
+four workers confined to one L3 (`taskset`) take 0.86 of the time of all sixteen, and 0.88 of that of four the system places. Up to 4,600 transistors
+no count beats them by more than a few percent; at 10,000 eight are as good or better than sixteen but for `sram_10k`; at 30,000 to 100,000 four lose 6 to 20%.
+*The first form, whose line failed* (3ec562ca, 84 lines; `first-form.txt`): wake the cores of the caller's L3, as many again for every 8,000 transistors, and keep the first helpers on that L3.
+16 allowed: 0.944 of main's time over the 15 decks where 0.92 was asked, 0.953 on six circuits that chose nothing, `sram_10k` 1.055 where 1.05 was; four allowed 0.988 where 0.97 was. Only helpers were kept, the caller
+wanders off, and two workers then ran 1.07 times slower than free ones. Keeping the caller too would come near `taskset`, but two simulators started together may choose the same four cores
+and stay there while twelve idle; a library must not do that. Whoever runs one job at a time gets it with `taskset -c 0-3`.
+*This form* is the other half alone: in the same runs main with eight allowed took 0.952 and 0.951 of main with sixteen. A pin and a measured row decide as before; eight or fewer allowed, nothing changes; no bit moves.
+*Its line, before its run* (undisturbed, 16 allowed on processors 0 to 15, against main): the 15 decks at most 0.97 on the geometric mean, the four layouts at most 0.93, the six others
+at most 0.98, `logic_30k`, `ring_30k` and `tran_chain_100k` at most 1.03, none over 1.10; the same bytes; at most eight lines in `src/`.
+*It holds* (87f2ed93 against 183905d0; `research/multicore/logs-zen2/eight.txt`): the 15 decks 0.92, the layouts 0.86 (0.83 to 0.92), the six others 0.96, 30,000 transistors and more 0.98 to 1.02, none
+slower than that; the same bytes in every run; three lines of code. The two layouts in use and the two largest decks were void twice (others took 65 and 86% of one core) and read a third time, alone.
+*Best count by circuit, free placement, undisturbed* (`regions.txt`; it corrects the scan above): two for `mesh_600`; four for `logic_1k`, `tran_post_2k`, `logic_10k` and `digital_pll`; eight for `ring_1k`, `sampler_1k`, `ring_10k`,
+`sram_10k`, `tran_chain_10k` and `caravel_clocking`; sixteen for `sram_1k`. Eight is within 5% of the best on eight of the twelve and loses 10 to 14% on `mesh_600`, `digital_pll` and `logic_10k`, 22% on `tran_post_2k`.
+*A count for each region* (the lead's: the solve, the assembly and step control on one L3, evaluation on more), bounded by the same clock, time over sixteen's: this rule 0.91; four free 0.92; evaluation on eight and the rest on one L3 0.81;
+**four on one L3, everything, 0.79**. Splitting by region gains 4 to 5% at 10,000 transistors and on layouts and loses 10% below, where evaluation too is slower on eight. So the count is worth little beside the place: on one L3 every region takes
+0.80 to 0.94 of its time on four workers the system places. That is still to be won, by helpers that follow the caller from L3 to L3. *On a card* it says nothing: there is no team there.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
@@ -4502,6 +4530,13 @@ those that move at least 1.02x; there the steps, iterations and added error as s
 *Its first part fails, the rest holds* (BENCH 38): the choice still loses to every solve held on two of 35, `logic_1k` 3.3% and `logic_1k_rc` 8.6%, for the run turns lengths of step
 exact there (271 of 1,180 solves, 747 of 1,199). Nine circuits move, 1.029x on the mean, none slower. The 5 ns stay, being better than 7 everywhere; what is
 left is the rule in the run, whose price should not hold the making of a factor that a length already has.
+*In the run an unknown is 3 ns* (line before the run). By the probe (Zen 2, one worker) a direction behind a made factor takes 0.77 to 0.85 of its price on `logic_1k` and `logic_1k_rc`, and an exact iteration 1.18 to 1.23
+of its own, so a solve there may take 13.1 and 10.3 directions before it is dearer than an exact one; the run gave up at 9.0 and 6.7. At 3 ns (`vector_entry_alone`) it gives up at 11.4 and 8.7.
+The choice before the run keeps 5 ns. *Line* (against 5 ns, one worker, the 35 circuits and `digital_pll` and `caravel_clocking` at 10 and 30 times their length): both within 3% of every solve held; no circuit slower than 3%;
+the mean over those that move at least 1.01x; there steps and rejections equal, iterations within 1%, no fallback more, the added error under its limit.
+*Its first part fails on one circuit, the rest holds* (54b1e8d4 against 0077b012; `research/held/logs/zen2-in-run.txt`): `logic_1k_rc` 0.932 of the time, `logic_1k` 0.961, `u_logic_1v0` 0.980, `logic_1k_t50` 0.995, 1.034x on the mean. The other 21 circuits read, the
+long ones among them, keep their bits and lie within 0.5%; the fourteen that are solved exactly never ask this price and were not timed. `logic_1k` is held throughout now. `logic_1k_rc` still solves 268 of 1,199 systems exactly and loses 4.0% to every solve held (15 pairs): an exact
+iteration there costs 1.18 of its price. Steps, rejections and iterations are the exact solver's, no fallback, at most 2.2e-4 of the added error allowed.
 *Alternative:* a price of its own for an unknown of an exact factor, 23 ns: it fits
 better and would hold `logic_1k_rc` as well; refused, since only constants were to move.
 
@@ -4919,13 +4954,16 @@ the body has no operating point.
 *What it is.* `strained.zig` and `digits.zig`; `own.zig` is code that stood in
 `sparse_lu/root.zig`. `Report.small_pivots` names the unknown per query.
 A factor that `pivtol` refuses costs a second one and a solve before it is refused.
-*Time* (Ryzen 9 3950X, one core, against main 0077b012, a fresh copy of each program a turn).
-As built, 13 decks read 0.993 to 1.021, 1.010 on the mean, and that is where the
-code lies, not the rule: no factor of six decks looked at is refused, and instructions and
-cycles in user space are main's (`logic_1k` 1.0000 and 1.0005, `sram_1k` 1.0000 and 0.995).
-*Every hot function had moved by 32 bytes within its line of 64.* Main with 32 bytes of nothing
-before its code reads 1.021 against itself on `tran_chain_10k`, 1.015 on `tran_chain_1k`,
-1.013 on `mesh_600`; K26 against that main reads 0.998, 1.000, 0.992.
-`logic_1k` and `sram_1k` kept 1.013 in `ab.py` at equal places (main against itself 1.000), and lost
-it when the size of the environment was varied, which moves the stack: 1.005 and 0.996 over
-16 sizes, nine pairs each. What in `ab.py`'s own setting adds the rest is not known.
+*Time* (Ryzen 9 3950X, one core, pairs, against the branch it stands on): 12 decks 0.90 to
+1.007. `tran_chain_10k` reads 1.014 to 1.022 in three runs of pairs and 0.98 in four plain
+runs beside each other; no factor of it is refused, and its instructions are the same to 1 in
+80,000, so the rule itself is not in it. *Settled on today's `main`* (0077b012, fresh copies, the lead): 1.007 to 1.017 on one worker whatever
+the allocator is told, so some 1% there is real, probably where the code lies; `tran_post_2k` 0.995, `logic_1k` 1.006. On four workers it read 0.89 to 0.92,
+which is memory and no merit: with huge pages (`glibc.malloc.hugetlb=1`) both take 87 ms where `main` took 107, and the ratio is 1.017.
+*It is where the code lies* (0077b012, one worker, fresh copies, 21 pairs, alone). In K26 every hot
+function had moved by 32 bytes within its line of 64. That `main` with 32 bytes of nothing before its code
+reads 1.021 against itself on `tran_chain_10k`, 1.015 on `tran_chain_1k`, 1.013 on `mesh_600`;
+K26 against the moved `main` reads 0.998, 1.000, 0.992. `logic_1k` and `sram_1k` kept
+1.013 there in `ab.py` (`main` against itself 1.000) with the instructions and user cycles of `main`,
+and read 1.005 and 0.996 over 16 sizes of the environment, which move the stack. What
+in `ab.py`'s own setting makes the difference is not known.
