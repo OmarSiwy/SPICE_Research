@@ -1,0 +1,17 @@
+logic_1k                  189.73 ms  small 0.989 (0.980-1.108)  publish 0.978 (0.965-1.033)  bound 0.988 (0.945-1.016)  all 0.980 (0.946-1.014)
+ring_1k                    56.41 ms  small 0.986 (0.972-1.144)  publish 0.977 (0.960-1.022)  bound 0.985 (0.961-1.163)  all 0.993 (0.971-1.069)
+tran_chain_1k              27.74 ms  small 0.960 (0.945-0.990)  publish 0.935 (0.907-0.951)  bound 0.959 (0.908-0.989)  all 0.945 (0.905-0.968)
+sram_1k                    56.84 ms  small 0.994 (0.948-1.070)  publish 0.981 (0.931-1.053)  bound 0.992 (0.933-1.186)  all 0.982 (0.940-1.070)
+sampler_1k                108.57 ms  small 0.987 (0.960-1.171)  publish 0.985 (0.973-1.075)  bound 0.984 (0.946-1.062)  all 0.981 (0.940-1.074)
+mesh_600                  115.94 ms  small 0.980 (0.976-1.003)  publish 0.978 (0.976-0.996)  bound 0.983 (0.980-1.030)  all 0.973 (0.970-0.992)
+tran_post_2k              176.06 ms  small 0.875 (0.865-0.899)  publish 0.840 (0.785-0.849)  bound 0.876 (0.807-0.890)  all 0.840 (0.777-0.845)
+geometric mean                      small 0.967  publish 0.952  bound 0.966  all 0.955 {'cpus': '4', 'workers': '1', 'runs': '10', 'repeats': '3'}
+ALONE (others: 37% of a core)
+logic_10k                 430.81 ms  small 0.991 (0.980-1.009)  publish 0.988 (0.978-1.013)  bound 0.984 (0.973-1.019)  all 0.978 (0.934-1.090)
+tran_chain_10k            248.72 ms  small 0.967 (0.940-0.984)  publish 0.943 (0.905-0.979)  bound 0.978 (0.953-0.987)  all 0.969 (0.941-0.982)
+ring_10k                  331.16 ms  small 0.986 (0.980-1.016)  publish 0.979 (0.956-0.994)  bound 0.986 (0.963-1.005)  all 0.978 (0.958-0.990)
+sram_10k                  568.39 ms  small 0.995 (0.972-1.203)  publish 0.991 (0.963-1.105)  bound 0.986 (0.964-1.045)  all 0.986 (0.965-0.995)
+digital_pll               686.71 ms  small 0.986 (0.957-1.018)  publish 0.984 (0.960-1.039)  bound 0.986 (0.958-1.052)  all 0.986 (0.950-1.045)
+caravel_clocking          648.89 ms  small 1.000 (0.988-1.099)  publish 0.992 (0.959-1.050)  bound 0.992 (0.926-1.034)  all 0.977 (0.924-0.987)
+geometric mean                      small 0.988  publish 0.979  bound 0.985  all 0.979 {'cpus': '4', 'workers': '1', 'runs': '10', 'repeats': '1'}
+ALONE (others: 56% of a core)

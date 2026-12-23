@@ -78,3 +78,23 @@ the five rows 0.75 to 0.81 of the old on the four layout decks and 0.80 to 0.90 
 
 **Bytes.** Every unknown of the whole answer, 14 cases with replay and without, on one to three workers and at widths 1 and 8: 84 runs, none differs (18f5bc9 against main 9531c65,
 `logs/bytes-18f5bc9.txt`; `tran_post_200` and `logic_1k_rc` had no deck there and were not run).
+
+## Judged again on Zen 2, 23 December 2026: what carries the gain
+
+`research/audit/decks.py`'s set, main 2db1854a against four builds of this branch, in rotation, fresh copies of every program each turn
+(`logs/zen2-pieces.txt`, `logs/zen2-final.txt`). Time over main's, geometric means:
+
+| Build | lines in `src/` | 7 decks to 2,000 transistors, 1 worker | 6 of 5,000 to 10,000 and layouts, 1 worker | the 13, 4 workers |
+|---|---|---|---|---|
+| *small*: unflagged lanes left alone, one lane copied whole | +9 | 0.967 | 0.985 to 0.988 | 0.956 |
+| *publish*: small, and the grouped pull with its own table and dynamics | +53 | 0.952 to 0.954 | 0.975 to 0.979 | 0.943 |
+| *bound*: small, and the bound stretch by stretch | +125 | 0.966 | 0.985 | not run |
+| all of the branch | +169 | 0.955 | 0.979 | not run |
+| **one, kept**: small, and the grouped pull instead of the two functions before it | **-28** | **0.956** | **0.977** | **0.944** |
+
+The layouts in use, *one* alone: 0.972 and 0.975 on one worker, 0.941 and 0.933 on four. Every run of every build has main's bytes.
+So the bound's pass is dropped: it gains nothing here once the moves are gone. The Xeon's figures above are of the whole branch.
+
+*A trap found on the way:* the first reading said that *small* ran 1.25 to 1.36 times slower, in every pair. The same bytes copied to another
+file did not: 3.31 G cycles against 2.38 on `ring_1k`, with 108 M instruction cache misses against 0.9. A program's file keeps its physical pages while it is cached,
+and some placements make the models' long kernels miss. `ab.py` runs fresh copies every turn since.
