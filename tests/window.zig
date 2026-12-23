@@ -144,8 +144,7 @@ fn expectLoop(gpa: Allocator, circuit: *const Circuit, params: tran.Params, star
     defer arena.deinit();
     var bench: Bench = try .init(gpa, testing.io, circuit);
     defer bench.deinit(gpa);
-    // On the whole matrix, as the bench's: a source's current is summed in another order without its node.
-    const loop = try pinned(gpa, arena.allocator(), circuit, params, .{ .window = 1, .unknowns = .whole }, 1);
+    const loop = try transient(gpa, arena.allocator(), circuit, params, 1, 1);
     var waveform: registry.analysis.Waveform = .{};
     defer waveform.points.deinit(gpa);
     defer waveform.events.deinit(gpa);

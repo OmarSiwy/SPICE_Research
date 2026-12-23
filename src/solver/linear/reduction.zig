@@ -223,8 +223,8 @@ pub const Reduction = struct {
         const context: Context = .init(reduction, jacobian, @constCast(rhs), inner);
         groups.run(pool, width, context.lanes, &context, struct {
             fn group(comptime F: type, shared: *const Context, first: usize) void {
-                for (shared.reduction.stretches) |each| shared.copy(F, shared.rhs, each.whole, shared.inner, each.inner, each.count, first);
                 const split = shared.reduction;
+                for (split.stretches) |each| shared.copy(F, shared.rhs, each.whole, shared.inner, each.inner, each.count, first);
                 for (split.sources, 0..) |source, k| {
                     const step = shared.stepOf(F, source, first);
                     const moves = F.cmp(.neq, step, F.splat(0));
@@ -236,6 +236,19 @@ pub const Reduction = struct {
                         shared.store(F, shared.inner, row, first, F.select(moves, before - shared.load(F, shared.jacobian, entry, first) * step, before));
                     }
                 }
+            }
+        }.group);
+    }
+
+    /// The whole step in place of `rhs`: the remaining unknowns' from
+    /// `inner`, each held node's from its source's row, and each branch
+    /// current's from its node's row of `jacobian`. As `enter` otherwise.
+    pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
+        const context: Context = .init(reduction, jacobian, rhs, inner);
+        groups.run(pool, width, context.lanes, &context, struct {
+            fn group(comptime F: type, shared: *const Context, first: usize) void {
+                for (shared.reduction.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
+                shared.giveHeld(F, first);
             }
         }.group);
     }
@@ -262,30 +275,18 @@ pub const Reduction = struct {
         context.giveHeld(core.lanes.Lanes(f64, 1), 0);
     }
 
-    /// The whole step in place of `rhs`: the remaining unknowns' from
-    /// `inner`, each held node's from its source's row, and each branch
-    /// current's from its node's row of `jacobian`. As `enter` otherwise.
-    pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void {
-        const context: Context = .init(reduction, jacobian, rhs, inner);
-        groups.run(pool, width, context.lanes, &context, struct {
-            fn group(comptime F: type, shared: *const Context, first: usize) void {
-                for (shared.reduction.stretches) |each| shared.copy(F, shared.inner, each.inner, shared.rhs, each.whole, each.count, first);
-                shared.giveHeld(F, first);
-            }
-        }.group);
-    }
-
     // ---- private ----
+
+    fn rowColumns(reduction: *const Reduction, source: usize) []const u32 {
+        const first = reduction.row_starts[0];
+        return reduction.row_columns[reduction.row_starts[source] - first .. reduction.row_starts[source + 1] - first];
+    }
 
     fn columnRows(reduction: *const Reduction, source: usize) []const u32 {
         const first = reduction.column_starts[0];
         return reduction.column_rows[reduction.column_starts[source] - first .. reduction.column_starts[source + 1] - first];
     }
 };
-
-/// Entries of a held row whose products are summed side by side: no host's
-/// width and no number of lanes may move it, or the bits would follow.
-const lanes_summed = 8;
 
 /// No entry of the reduction's plane, or no unknown of the remaining system.
 const none = std.math.maxInt(u32);
@@ -325,36 +326,16 @@ const Context = struct {
         for (0..count) |k| context.store(F, target, to + k, first, context.load(F, source, from + k, first));
     }
 
-    /// The products of `source`'s row with the step, summed in eight lanes that are folded in one order: the same
-    /// operations for a lone lane, whose eight lie side by side in a vector, and for a lane of a batch.
-    inline fn heldSum(context: *const Context, comptime F: type, source: usize, first: usize) F.V {
-        const split = context.reduction;
-        const from = split.row_starts[source];
-        const columns = split.row_columns[from - split.row_starts[0] ..][0 .. split.row_starts[source + 1] - from];
-        var sums: [lanes_summed]F.V = @splat(F.splat(0));
-        var at: usize = 0;
-        if (F.width == 1) {
-            var wide: @Vector(lanes_summed, f64) = @splat(0);
-            while (at + lanes_summed <= columns.len) : (at += lanes_summed) {
-                var step: [lanes_summed]f64 = undefined;
-                for (&step, columns[at..][0..lanes_summed]) |*value, column| value.* = context.load(F, context.rhs, column, first);
-                var entries: [lanes_summed]f64 = undefined;
-                // A lone lane's lie side by side.
-                if (context.lanes == 1) entries = context.jacobian[from + at ..][0..lanes_summed].* else for (&entries, from + at..) |*entry, k| entry.* = context.load(F, context.jacobian, k, first);
-                wide += @as(@Vector(lanes_summed, f64), entries) * @as(@Vector(lanes_summed, f64), step);
-            }
-            sums = wide;
-        }
-        while (at < columns.len) : (at += 1) sums[at % lanes_summed] += context.load(F, context.jacobian, from + at, first) * context.load(F, context.rhs, columns[at], first);
-        return ((sums[0] + sums[4]) + (sums[2] + sums[6])) + ((sums[1] + sums[5]) + (sums[3] + sums[7]));
-    }
-
     /// The held nodes' steps and their sources' currents into `rhs`, where the remaining unknowns' steps are.
     inline fn giveHeld(context: *const Context, comptime F: type, first: usize) void {
         const split = context.reduction;
+        // A row's columns are remaining unknowns, whose steps are in place.
         for (split.sources, 0..) |source, k| {
             const step = context.stepOf(F, source, first);
-            const left = context.load(F, context.rhs, source.node, first) - context.heldSum(F, k, first);
+            var left = context.load(F, context.rhs, source.node, first);
+            for (split.row_starts[k]..split.row_starts[k + 1], split.rowColumns(k)) |entry, column| {
+                left -= context.load(F, context.jacobian, entry, first) * context.load(F, context.rhs, column, first);
+            }
             context.store(F, context.rhs, source.node, first, step);
             context.store(F, context.rhs, source.branch, first, left);
         }
@@ -553,72 +534,5 @@ test "a lane whose source stands keeps its right-hand side's bits beside one who
         reduction.enter(plane, &rhs, &inner, &pool, width);
         try testing.expectEqual(@as(f64, 1), inner[0]);
         try testing.expectEqual(@as(u64, @bitCast(@as(f64, -0.0))), @as(u64, @bitCast(inner[1])));
-    }
-}
-
-test "a held row's sum is the plain one to rounding, with the same bits alone, in the step where it lies and as a lane" {
-    // Oracle: plain summation of the products entry by entry, within what rounding may
-    // move it, n eps times the sum of magnitudes; then the lone lane's bits from the step where it
-    // lies, and each lane's of a batch of five at every width. One source holds node 0, which couples to
-    // 5,001 others, past whole lanes.
-    const gpa = testing.allocator;
-    const n = 5003;
-    const others = n - 2;
-    var rows: std.ArrayList(core.UnknownId) = .empty;
-    defer rows.deinit(gpa);
-    var columns: std.ArrayList(core.UnknownId) = .empty;
-    defer columns.deinit(gpa);
-    for (1..others + 1) |other| {
-        try rows.appendSlice(gpa, &.{ .from(0), .from(other) });
-        try columns.appendSlice(gpa, &.{ .from(other), .from(other) });
-    }
-    try rows.appendSlice(gpa, &.{ .from(0), .from(0), .from(n - 1) });
-    try columns.appendSlice(gpa, &.{ .from(0), .from(n - 1), .from(0) });
-    var whole = try core.pattern.build(gpa, n, rows.items, columns.items);
-    defer whole.deinit(gpa);
-    var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = n - 1, .negative = false }});
-    defer reduction.deinit();
-    const entries = reduction.entryCount();
-    const lanes = 5;
-    const memory = try gpa.alloc(f64, (entries + 3 * n) * (lanes + 1));
-    defer gpa.free(memory);
-    var rest = memory;
-    const plane = core.take(&rest, entries * lanes);
-    const step = core.take(&rest, n * lanes);
-    const before = core.take(&rest, n * lanes);
-    const inner = core.take(&rest, reduction.unknowns.len * lanes);
-    const own_plane = core.take(&rest, entries);
-    const own = core.take(&rest, n);
-    const residual = core.take(&rest, n);
-    var prng: std.Random.DefaultPrng = .init(0x50a);
-    const random = prng.random();
-    for (plane) |*value| value.* = std.math.pow(f64, 10, -6 * random.float(f64)) * (random.float(f64) - 0.5);
-    for (before) |*value| value.* = random.float(f64) - 0.5;
-    for (0..lanes) |lane| before[laneIndex(n - 1, lane, lanes)] = 0;
-    for (reduction.unknowns, 0..) |unknown, at| for (0..lanes) |lane| {
-        inner[laneIndex(at, lane, lanes)] = before[laneIndex(unknown, lane, lanes)];
-    };
-    var pool: exec.Pool = try .init(gpa, testing.io, 2);
-    defer pool.deinit(gpa);
-    for (std.enums.values(exec.Width)) |width| {
-        @memcpy(step, before);
-        reduction.leave(plane, inner, step, &pool, width);
-        for (0..lanes) |lane| {
-            for (own_plane, 0..) |*value, entry| value.* = plane[laneIndex(entry, lane, lanes)];
-            for (own, residual, 0..) |*value, *minus, at| {
-                value.* = before[laneIndex(at, lane, lanes)];
-                minus.* = -value.*;
-            }
-            var plain = own[0];
-            var size = @abs(own[0]);
-            for (0..others) |k| {
-                const product = own_plane[reduction.row_starts[0] + k] * own[1 + k];
-                plain -= product;
-                size += @abs(product);
-            }
-            reduction.leaveStep(own_plane, residual, own);
-            try testing.expectApproxEqAbs(plain, own[n - 1], n * std.math.floatEps(f64) * size);
-            for (own, 0..) |value, at| try testing.expectEqual(@as(u64, @bitCast(value)), @as(u64, @bitCast(step[laneIndex(at, lane, lanes)])));
-        }
     }
 }

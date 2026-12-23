@@ -138,31 +138,9 @@ pub fn main(init: std.process.Init) !void {
         if (index == 0) alone = factor + step;
         std.debug.print("  {d:>2} worker(s): factor {d:.1} us, step {d:.1}, both {d:.1}; one over it {d:.3}; the longest way {d}; {s}\n", .{ way.workers, factor, step, factor + step, alone / (factor + step), way.plan.counts.longest, if (way.answer == ways[0].answer) "same bits" else "BITS DIFFER" });
     }
-    try held(io, split, plane, residual, x);
 }
 
 // ---- private ----
-
-/// The held rows alone (docs/DECISIONS.md SO10), least of many: as the core sums them, and each product waiting for the one before, as it did.
-fn held(io: std.Io, split: *const solver.linear.reduction.Reduction, plane: []const f64, residual: []const f64, x: []f64) !void {
-    var least: [2]i96 = @splat(1 << 60);
-    for (0..100 * rounds) |_| {
-        const start: std.Io.Timestamp = .now(io, .awake);
-        split.leaveStep(plane, residual, x);
-        const lanes_done: std.Io.Timestamp = .now(io, .awake);
-        for (split.sources, 0..) |source, k| {
-            const from = split.row_starts[k];
-            const to = split.row_starts[k + 1];
-            var left = -residual[source.node];
-            for (plane[from..to], split.row_columns[from - split.row_starts[0] ..][0 .. to - from]) |entry, column| left -= entry * x[column];
-            std.mem.doNotOptimizeAway(left);
-        }
-        const chained: std.Io.Timestamp = .now(io, .awake);
-        least[0] = @min(least[0], start.durationTo(lanes_done).nanoseconds);
-        least[1] = @min(least[1], lanes_done.durationTo(chained).nanoseconds);
-    }
-    std.debug.print("  the held rows {d:.2} us, summed one after another {d:.2}\n", .{ micro(least[0] * rounds), micro(least[1] * rounds) });
-}
 
 fn micro(nanoseconds: i96) f64 {
     return @as(f64, @floatFromInt(nanoseconds)) / 1000 / rounds;
