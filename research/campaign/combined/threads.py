@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """a-timed on one thread and on more, each on a real core of its own, and what the same program says of more cores than are here.
 
-    python3 threads.py <case>[,<case>] [--threads 1,2] [--before <program>] [--factor held|auto] [--parts 2,4,8,16,32] [--stock]
+    python3 threads.py <case>[,<case>] [--threads 1,2] [--before <program>] [--factor held|auto] [--parts 2,4,8,16,32] [--stock] [--same 1,2]
 
+--same: the same number of cores for both: ngspice's plain build on one thread and its OpenMP build on each of these, all in
+the same turn, and at each number the faster of what ngspice has (its plain build too) over a-timed.
 Runs are interleaved, REPEATS (5) of each; medians, with least and most. `before`: another build, on one thread.
 The bits are compared at every number of threads, the parts being the same. Then, for each of --parts, one thread's trace
 (engine/team.hpp): the longest part between two meetings and what one thread does alone, added up over the run, are what so
@@ -39,7 +41,11 @@ def main():
     parser.add_argument("--factor", default="held")
     parser.add_argument("--parts", default="2,4,8,16,32")
     parser.add_argument("--stock", action="store_true")
+    parser.add_argument("--same", default="")
     a = parser.parse_args()
+    same = [int(t) for t in a.same.split(",") if t]
+    a.stock = a.stock or bool(same)
+    table = []
     teams = [int(t) for t in a.threads.split(",")]
     model = next(line.split(":", 1)[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
     siblings = [open(f"/sys/devices/system/cpu/cpu{k}/topology/thread_siblings_list").read().strip() for k in range(os.cpu_count())]
@@ -50,6 +56,8 @@ def main():
         for _ in range(int(os.environ.get("REPEATS", "5"))):
             if a.stock:
                 took.setdefault("ngspice KLU", []).append(turns.ngspice(case)[0])
+            for t in same:
+                took.setdefault(f"ngspice OpenMP {t}", []).append(turns.ngspice(case, t, openmp=True)[0])
             if a.before:
                 took.setdefault("before, 1 thread", []).append(run(a.before, case, 1, f"factor={a.factor}")["notes"]["loop_s"])
             for t in teams:
@@ -62,6 +70,13 @@ def main():
             m = statistics.median(v)
             stock = f"  ngspice over it {statistics.median(took['ngspice KLU']) / m:.1f}" if a.stock else ""
             print(f"  {name:18s} {m * 1e3:9.1f} ms ({min(v) * 1e3:.1f} to {max(v) * 1e3:.1f}){' SPREAD' if max(v) > 1.2 * min(v) else ''}  1 thread over it {one / m:.2f}{stock}")
+        for t in same:
+            both = {"KLU": statistics.median(took["ngspice KLU"]), "OpenMP": statistics.median(took[f"ngspice OpenMP {t}"])}
+            best, mine = min(both, key=both.get), took[f"{t} thread{'s' * (t > 1)}"]
+            ends = took["ngspice KLU" if best == "KLU" else f"ngspice OpenMP {t}"]
+            table.append((case, t, both["KLU"], both["OpenMP"], statistics.median(mine), both[best] / statistics.median(mine), min(ends) / max(mine), max(ends) / min(mine)))
+        if not a.parts:
+            continue
         parts = {}
         for t in ([0] if a.before else []) + teams:
             parts[t] = run(a.before if t == 0 else turns.PROGRAM, case, max(t, 1), f"factor={a.factor}", "profile=1", *([fixed] if t else []))["notes"]
@@ -77,6 +92,10 @@ def main():
             whole = [sum(v[k] for v in row.values()) for k in range(4)]
             print(f"    {p:>3s} parts, top {n['top_rows']:.0f}: " + "  ".join(f"{x} {v[0]:.1f}/{v[1]:.1f}+{v[2]:.1f} {v[3]:.0f}" for x, v in row.items())
                   + f" | all {whole[0] + whole[2]:.1f} -> {whole[1] + whole[2]:.1f} ms, {whole[3]:.0f} meetings; {r['counts']['iterations']} iterations, {r['counts']['solves']} directions, {r['counts']['evaluations']} evaluations", flush=True)
+    if table:
+        print("the same cores for both, ms; the faster ngspice over a-timed, and the least and most that single runs give\n  case               cores   plain KLU   OpenMP KLU    a-timed    ratio")
+        for case, t, klu, openmp, mine, ratio, low, high in table:
+            print(f"  {case:18s} {t:5d} {klu * 1e3:11.0f} {openmp * 1e3:12.0f} {mine * 1e3:10.1f} {ratio:8.1f} ({low:.1f} to {high:.1f})")
 
 
 if __name__ == "__main__":
