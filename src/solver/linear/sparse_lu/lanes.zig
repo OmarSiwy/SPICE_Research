@@ -22,7 +22,9 @@
 //! values are stored (`lane_kernel.zig`).
 //!
 //! A batch of circuits on one plan runs the same rows a row at a time and
-//! many circuits a vector, with the same bits (`lane_batch.zig`).
+//! many circuits a vector, with the same bits (`lane_batch.zig`). A plan
+//! for several workers holds the same rows in the sets a crew shares, each
+//! laid out by itself, again with the same bits (`lane_crew.zig`).
 //!
 //! Rounding class: the elimination order is not the reference's. The bits
 //! do not depend on the group width: each lane does its row's operations
@@ -30,22 +32,32 @@
 //! Cites: research round 5, `solver/REPORT.md` S1 (`lanes.h`) as corrected
 //! by `check/REPORT.md` section 2 (`lanes_fixed.h`, `thinbuf.c`); Chen,
 //! Wang and Yang's row-major up-looking factor (CKTSO, arXiv 2411.14082);
-//! docs/DECISIONS.md SO5 and SO6.
+//! docs/DECISIONS.md SO5, SO6 and SO9.
 //!
 //! Contents:
 //! - `pub const Error`: why a pattern has no plan.
 //! - `pub const Group = struct`: the counts of one group's rows.
 //!     - `pub fn valueCount(group: Group, width: u32) u32`
+//! - `pub const Mark = struct`: where a set of rows begins in the planes and tapes.
 //! - `pub const Counts = struct`: what a plan stores and costs.
 //! - `pub const host_width`: the rows a group holds on this target.
+//! - `pub const Order = struct`: a thin structure in its order, before it is laid out.
+//!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Order`
+//!     - `pub fn deinit(order: *Order) void`
 //! - `pub fn Plan(comptime width: comptime_int) type`: a thin structure's groups and index tapes.
 //!     - `pub fn init(gpa: Allocator, pattern: Pattern) Error!Self`
+//!     - `pub fn of(gpa: Allocator, order: *const Order, workers: u32) Allocator.Error!Self`
+//!     - `pub fn whole(plan: *const Self) [2]Mark`
 //!     - `pub fn deinit(plan: *Self, gpa: Allocator) void`
 //! - `pub fn Numeric(comptime width: comptime_int) type`: one circuit's factor on a plan.
 //!     - `pub fn init(gpa: Allocator, plan: *const Plan(width)) Allocator.Error!Self`
 //!     - `pub fn deinit(numeric: *Self, gpa: Allocator) void`
 //!     - `pub fn factor(numeric: *Self, plan: *const Plan(width), values: []const f64, pivot_floor: f64) bool`
+//!     - `pub fn eliminate(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, values: []const f64, pass: *kernel.Elimination(Wide), buffer: [*]f64) void`
+//!     - `pub fn verdict(numeric: *Self, pass: *const kernel.Elimination(Wide)) bool`
 //!     - `pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void`
+//!     - `pub fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64) void`
+//!     - `pub fn backward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -55,6 +67,7 @@ const Lanes = core.lanes.Lanes;
 const Pattern = core.pattern.Pattern;
 const front = @import("front.zig");
 const kernel = @import("lane_kernel.zig");
+const Cut = @import("lane_cut.zig").Cut;
 const symbolic_step = @import("symbolic.zig");
 const Symbolic = symbolic_step.Symbolic;
 
@@ -95,7 +108,14 @@ pub const Counts = struct {
     /// counted as one of them. The same at every width, so that what is
     /// admitted on it, and with it the order, is the same on every host.
     operations: u64 = 0,
+    /// Of them the longest way through the sets of a plan for several workers; all of them on one for one.
+    longest: u64 = 0,
 };
+
+/// Where a set of groups begins: in the groups, in each tape and in the
+/// planes. The backward sweep's tape runs the other way, so there it is
+/// where the groups before this place begin.
+pub const Mark = struct { group: u32 = 0, factor: u32 = 0, forward: u32 = 0, backward: u32 = 0, value: u32 = 0, position: u32 = 0 };
 
 /// Bytes a vector of the factor's planes is aligned to: a cache line, so
 /// that no full-width load straddles two.
@@ -249,6 +269,7 @@ const Shapes = struct {
 const Levels = struct {
     starts: []const u32,
     steps: []u32,
+    level: []const u32,
 
     fn init(arena: Allocator, structure: *const Symbolic) Allocator.Error!Levels {
         const n = structure.n;
@@ -272,7 +293,41 @@ const Levels = struct {
             steps[filled[at]] = @intCast(step);
             filled[at] += 1;
         }
-        return .{ .starts = starts, .steps = steps };
+        return .{ .starts = starts, .steps = steps, .level = level };
+    }
+
+    /// Per step what it costs where up to `counted_rows` alike rows of its
+    /// level share an operation. Sorts the steps of a level by shape.
+    fn workOf(levels: *const Levels, arena: Allocator, shapes: *const Shapes) Allocator.Error![]const f64 {
+        const work = try arena.alloc(f64, levels.steps.len);
+        const same = try arena.alloc(u32, levels.steps.len);
+        @memset(same, 0);
+        for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
+            const level = levels.steps[from..to];
+            std.mem.sortUnstable(u32, level, ByShape{ .hashes = shapes.hashes, .first_source = same }, ByShape.before);
+            var at: usize = 0;
+            while (at < level.len) {
+                const end = groupEnd(shapes, level, at, counted_rows);
+                const operations: f64 = @floatFromInt(shapes.operationsOf(level[at]));
+                for (level[at..end]) |step| work[step] = operations / @as(f64, @floatFromInt(end - at));
+                at = end;
+            }
+        }
+        return work;
+    }
+
+    /// The steps set by set as `cut` has them, by level within one.
+    fn bySet(levels: *const Levels, arena: Allocator, cut: *const Cut) Allocator.Error![]u32 {
+        const filled = try arena.alloc(u32, cut.shares.sets.len + 1);
+        @memset(filled, 0);
+        for (cut.set_of) |set| filled[set + 1] += 1;
+        for (1..filled.len) |at| filled[at] += filled[at - 1];
+        const steps = try arena.alloc(u32, levels.steps.len);
+        for (levels.steps) |step| {
+            steps[filled[cut.set_of[step]]] = step;
+            filled[cut.set_of[step]] += 1;
+        }
+        return steps;
     }
 };
 
@@ -286,6 +341,32 @@ const ByShape = struct {
         if (by.hashes[a] != by.hashes[b]) return by.hashes[a] < by.hashes[b];
         if (by.first_source[a] != by.first_source[b]) return by.first_source[a] < by.first_source[b];
         return a < b;
+    }
+};
+
+/// A thin structure ordered by independent sets, with its rows' levels and
+/// shapes: what every plan of it is laid out from.
+pub const Order = struct {
+    arena: std.heap.ArenaAllocator,
+    rows: Rows,
+    shapes: Shapes,
+    levels: Levels,
+
+    /// Orders `pattern`. Caller owns the result and must `deinit` it.
+    /// Errors: `OutOfMemory`, `StructurallySingular`.
+    pub fn init(gpa: Allocator, pattern: Pattern) Error!Order {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const rows: Rows = try .init(arena.allocator(), pattern);
+        const shapes: Shapes = try .init(arena.allocator(), &rows);
+        const levels: Levels = try .init(arena.allocator(), &rows.structure);
+        return .{ .arena = arena, .rows = rows, .shapes = shapes, .levels = levels };
+    }
+
+    /// Frees it; the plans made of it stand.
+    pub fn deinit(order: *Order) void {
+        order.arena.deinit();
+        order.* = undefined;
     }
 };
 
@@ -314,6 +395,20 @@ pub fn Plan(comptime width: comptime_int) type {
         /// The position each column's unknown is solved at.
         position_of_column: []const u32,
         counts: Counts,
+        /// What a plan for several workers has beside the rest.
+        shared: ?Shared = null,
+
+        /// The rows in sets that a crew shares, the groups lying set by set.
+        pub const Shared = struct {
+            /// Holds the rest.
+            arena: std.heap.ArenaAllocator,
+            cut: Cut,
+            /// Where set `s` begins, and past the last one the end.
+            marks: []const Mark,
+            /// The columns whose unknowns set `s` solves: `columns[column_starts[s]..column_starts[s + 1]]`, ascending.
+            columns: []const u32,
+            column_starts: []const u32,
+        };
 
         const Self = @This();
 
@@ -322,26 +417,55 @@ pub fn Plan(comptime width: comptime_int) type {
         /// the caller owns the result and must `deinit` it with `gpa`.
         /// Errors: `OutOfMemory`, `StructurallySingular`.
         pub fn init(gpa: Allocator, pattern: Pattern) Error!Self {
+            var order: Order = try .init(gpa, pattern);
+            defer order.deinit();
+            return of(gpa, &order, 1);
+        }
+
+        /// The plan of `init` from its order, the rows laid out for `workers`
+        /// workers: the same rows in the same order, with the same bits
+        /// (`lane_crew.zig`). Caller owns the result and must `deinit` it with
+        /// `gpa`. Asserts that `lane_cut.unitsOf` allows that many.
+        pub fn of(gpa: Allocator, order: *const Order, workers: u32) Allocator.Error!Self {
+            assert(workers >= 1);
             var scratch: std.heap.ArenaAllocator = .init(gpa);
             defer scratch.deinit();
             const arena = scratch.allocator();
-            const rows: Rows = try .init(arena, pattern);
+            const rows = &order.rows;
+            const shapes = &order.shapes;
+            const levels = &order.levels;
             const structure = &rows.structure;
             const n = structure.n;
-            const shapes: Shapes = try .init(arena, &rows);
-            const levels: Levels = try .init(arena, structure);
+            var kept: std.heap.ArenaAllocator = .init(gpa);
+            errdefer kept.deinit();
+            const cut: ?Cut = if (workers == 1) null else try .init(kept.allocator(), gpa, structure, try levels.workOf(arena, shapes), workers);
+            const steps = if (cut) |*made| try levels.bySet(arena, made) else levels.steps;
 
             var build: Build = .{
                 .arena = arena,
-                .rows = &rows,
-                .shapes = &shapes,
+                .rows = rows,
+                .shapes = shapes,
                 .value_of_step = try arena.alloc(u32, n),
                 .lanes_of_step = try arena.alloc(u32, n),
                 .position_of_step = try arena.alloc(u32, n),
+                .cut = if (cut) |*made| made else null,
             };
+            const marks = try kept.allocator().alloc(Mark, if (cut) |made| made.shares.sets.len + 1 else 0);
+            const operations = try arena.alloc(u64, marks.len);
+            @memset(operations, 0);
+            var sets: usize = 0;
             const first_source = try arena.alloc(u32, n);
-            for (levels.starts[0 .. levels.starts.len - 1], levels.starts[1..]) |from, to| {
-                const level = levels.steps[from..to];
+            var from: usize = 0;
+            while (from < n) {
+                const set = if (cut) |made| made.set_of[steps[from]] else 0;
+                var to = from + 1;
+                while (to < n and levels.level[steps[to]] == levels.level[steps[from]] and (cut == null or cut.?.set_of[steps[to]] == set)) to += 1;
+                const level = steps[from..to];
+                from = to;
+                if (cut != null) while (sets <= set) : (sets += 1) {
+                    marks[sets] = build.mark();
+                };
+                const before = build.counts.operations;
                 // The rows a level reads have their positions by now: alike
                 // rows that read neighbours go side by side.
                 for (level) |step| {
@@ -352,24 +476,59 @@ pub fn Plan(comptime width: comptime_int) type {
                 std.mem.sortUnstable(u32, level, by, ByShape.before);
                 var at: usize = 0;
                 while (at < level.len) {
-                    const end = groupEnd(&shapes, level, at, width);
+                    const end = groupEnd(shapes, level, at, width);
                     try build.append(level[at..end]);
                     at = end;
                 }
                 at = 0;
-                while (at < level.len) : (at = groupEnd(&shapes, level, at, counted_rows)) build.counts.operations += shapes.operationsOf(level[at]);
+                while (at < level.len) : (at = groupEnd(shapes, level, at, counted_rows)) build.counts.operations += shapes.operationsOf(level[at]);
+                if (cut != null) operations[set] += build.counts.operations - before;
             }
-            return build.finish(gpa, @intCast(levels.starts.len - 1));
+            for (marks[sets..]) |*mark| mark.* = build.mark();
+            build.counts.longest = if (cut) |*made| try made.longest(arena, operations[0 .. marks.len - 1]) else build.counts.operations;
+            var plan = try build.finish(gpa, @intCast(levels.starts.len - 1), marks);
+            errdefer plan.deinit(gpa);
+            if (cut) |made| plan.shared = try sharedOf(&kept, made, marks, structure.step_of_row);
+            return plan;
+        }
+
+        /// The first group and past the last: all rows.
+        pub fn whole(plan: *const Self) [2]Mark {
+            return .{ .{ .backward = @intCast(plan.backward_tape.len) }, .{
+                .group = @intCast(plan.groups.len),
+                .factor = @intCast(plan.factor_tape.len),
+                .forward = @intCast(plan.forward_tape.len),
+                .value = plan.counts.values,
+                .position = plan.counts.positions,
+            } };
         }
 
         /// Frees the tapes with the `gpa` that built them.
         pub fn deinit(plan: *Self, gpa: Allocator) void {
             inline for (.{ plan.factor_tape, plan.forward_tape, plan.backward_tape, plan.position_of_column }) |tape| gpa.free(tape);
             gpa.free(plan.groups);
+            if (plan.shared) |shared| shared.arena.deinit();
             plan.* = undefined;
         }
 
         // ---- private ----
+
+        /// Lists each set's columns, `step_of_column` telling which step solves which.
+        fn sharedOf(kept: *std.heap.ArenaAllocator, cut: Cut, marks: []const Mark, step_of_column: []const u32) Allocator.Error!Shared {
+            const columns = try kept.allocator().alloc(u32, step_of_column.len);
+            const starts = try kept.allocator().alloc(u32, marks.len);
+            var filled: u32 = 0;
+            for (starts[0 .. marks.len - 1], 0..) |*start, set| {
+                start.* = filled;
+                for (step_of_column, 0..) |step, column| if (cut.set_of[step] == set) {
+                    columns[filled] = @intCast(column);
+                    filled += 1;
+                };
+            }
+            assert(filled == columns.len);
+            starts[marks.len - 1] = filled;
+            return .{ .arena = kept.*, .cut = cut, .marks = marks, .columns = columns, .column_starts = starts };
+        }
 
         /// The tapes under construction, group by group in factor order.
         const Build = struct {
@@ -387,6 +546,19 @@ pub fn Plan(comptime width: comptime_int) type {
             /// The step of every lane of every group.
             members: std.ArrayList(u32) = .empty,
             counts: Counts = .{},
+            /// Null in a plan for one worker.
+            cut: ?*const Cut,
+
+            /// Where the next group goes; `finish` knows its place in the backward sweep.
+            fn mark(build: *const Build) Mark {
+                return .{
+                    .group = @intCast(build.groups.items.len),
+                    .factor = @intCast(build.factor_tape.items.len),
+                    .forward = @intCast(build.forward_tape.items.len),
+                    .value = build.counts.values,
+                    .position = build.counts.positions,
+                };
+            }
 
             /// Lays out one group of `steps`, alike rows of one level.
             fn append(build: *Build, steps: []const u32) Allocator.Error!void {
@@ -443,6 +615,7 @@ pub fn Plan(comptime width: comptime_int) type {
                 for (0..group.shape.lower) |term| for (members) |step| {
                     const position = build.position_of_step[rows.lowerOf(step)[term]];
                     assert(position < counts.positions);
+                    assert(build.cut == null or build.cut.?.mayRead(step, rows.lowerOf(step)[term]));
                     try build.forward_tape.append(build.arena, position);
                 };
                 try build.groups.append(build.arena, group);
@@ -454,14 +627,16 @@ pub fn Plan(comptime width: comptime_int) type {
 
             /// The plan: the backward sweep's tape, the groups last to first,
             /// and every tape moved to `gpa`.
-            fn finish(build: *Build, gpa: Allocator, levels: u32) Allocator.Error!Self {
+            fn finish(build: *Build, gpa: Allocator, levels: u32, marks: []Mark) Allocator.Error!Self {
                 const rows = build.rows;
                 build.counts.levels = levels;
                 var backward: std.ArrayList(u32) = .empty;
                 var end = build.members.items.len;
                 var position = build.counts.positions;
                 var index = build.groups.items.len;
+                var sets = marks.len;
                 while (index > 0) {
+                    while (sets > 0 and marks[sets - 1].group == index) : (sets -= 1) marks[sets - 1].backward = @intCast(backward.items.len);
                     index -= 1;
                     const group = build.groups.items[index];
                     const members = build.members.items[end - group.lanes .. end];
@@ -471,10 +646,12 @@ pub fn Plan(comptime width: comptime_int) type {
                         const later = build.position_of_step[rows.upperOf(step)[term]];
                         // The rule's other half: solved before it is read back.
                         assert(later >= position + width);
+                        assert(build.cut == null or build.cut.?.mayRead(rows.upperOf(step)[term], step));
                         try backward.append(build.arena, later);
                     };
                 }
                 assert(end == 0 and position == 0);
+                for (marks[0..sets]) |*first| first.backward = @intCast(backward.items.len);
                 const position_of_column = try gpa.alloc(u32, rows.structure.n);
                 errdefer gpa.free(position_of_column);
                 for (position_of_column, rows.structure.step_of_row) |*at, step| at.* = build.position_of_step[step];
@@ -550,18 +727,32 @@ pub fn Numeric(comptime width: comptime_int) type {
             assert(numeric.values.len >= plan.counts.values);
             assert(pivot_floor >= 0);
             var pass: kernel.Elimination(Wide) = .{ .floor = pivot_floor };
+            numeric.eliminate(plan, plan.whole(), values, &pass, numeric.buffer.ptr);
+            return numeric.verdict(&pass);
+        }
+
+        /// Factors the groups between two marks of `plan` into the planes,
+        /// `buffer` one row's entries. What they read is factored already.
+        pub inline fn eliminate(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, values: []const f64, pass: *kernel.Elimination(Wide), buffer: [*]f64) void {
             const plane: [*]f64 = numeric.values.ptr;
-            var tape = plan.factor_tape.ptr;
-            var stored = plane;
-            for (plan.groups) |group| {
+            var own = pass.*;
+            var tape = plan.factor_tape.ptr + rows[0].factor;
+            var stored = plane + rows[0].value;
+            for (plan.groups[rows[0].group..rows[1].group]) |group| {
                 // The group's kind, and nothing of the values, decides the branch.
                 tape = if (group.lanes == 1)
-                    pass.eliminate(alone, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr)
+                    own.eliminate(alone, group.shape, tape, values.ptr, plane, stored, buffer)
                 else
-                    pass.eliminate(alike, group.shape, tape, values.ptr, plane, stored, numeric.buffer.ptr);
+                    own.eliminate(alike, group.shape, tape, values.ptr, plane, stored, buffer);
                 stored += group.valueCount(width);
             }
-            assert(tape == plan.factor_tape.ptr + plan.factor_tape.len);
+            assert(tape == plan.factor_tape.ptr + rows[1].factor);
+            pass.* = own;
+        }
+
+        /// Takes over the growth of a whole factor from what its passes
+        /// gathered; whether the factor stands (`factor`).
+        pub fn verdict(numeric: *Self, pass: *const kernel.Elimination(Wide)) bool {
             numeric.growth = largestOf(Wide, pass.largest_factor) / largestOf(Wide, pass.largest_input);
             return !Wide.any(pass.bad);
         }
@@ -571,19 +762,33 @@ pub fn Numeric(comptime width: comptime_int) type {
         pub fn solve(numeric: *Self, plan: *const Plan(width), rhs: []f64) void {
             assert(rhs.len == plan.n);
             assert(numeric.unknowns.len >= plan.counts.positions);
+            numeric.forward(plan, plan.whole(), rhs);
+            numeric.backward(plan, plan.whole());
+            for (rhs, plan.position_of_column) |*x, position| x.* = numeric.unknowns[position];
+        }
+
+        /// The forward sweep of the groups between two marks of `plan`.
+        pub inline fn forward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark, rhs: []const f64) void {
             const unknowns = numeric.unknowns.ptr;
-            var reads: [*]const u32 = plan.forward_tape.ptr;
-            var stored: [*]const f64 = numeric.values.ptr;
-            var own: [*]f64 = unknowns;
-            for (plan.groups) |group| {
+            var reads: [*]const u32 = plan.forward_tape.ptr + rows[0].forward;
+            var stored: [*]const f64 = numeric.values.ptr + rows[0].value;
+            var own: [*]f64 = unknowns + rows[0].position;
+            for (plan.groups[rows[0].group..rows[1].group]) |group| {
                 if (group.lanes == 1) kernel.forward(alone, group.shape, reads, stored, rhs.ptr, unknowns, own) else kernel.forward(alike, group.shape, reads, stored, rhs.ptr, unknowns, own);
                 reads += (1 + group.shape.lower) * group.lanes;
                 stored += group.valueCount(width);
                 own += width;
             }
-            reads = plan.backward_tape.ptr;
-            var index = plan.groups.len;
-            while (index > 0) {
+        }
+
+        /// The backward sweep of the groups between two marks of `plan`, from the last to the first.
+        pub inline fn backward(numeric: *Self, plan: *const Plan(width), rows: [2]Mark) void {
+            const unknowns = numeric.unknowns.ptr;
+            var reads: [*]const u32 = plan.backward_tape.ptr + rows[1].backward;
+            var stored: [*]const f64 = numeric.values.ptr + rows[1].value;
+            var own: [*]f64 = unknowns + rows[1].position;
+            var index = rows[1].group;
+            while (index > rows[0].group) {
                 index -= 1;
                 const group = plan.groups[index];
                 stored -= group.valueCount(width);
@@ -591,7 +796,6 @@ pub fn Numeric(comptime width: comptime_int) type {
                 if (group.lanes == 1) kernel.backward(alone, group.shape, reads, stored, unknowns, own) else kernel.backward(alike, group.shape, reads, stored, unknowns, own);
                 reads += group.shape.upper * group.lanes;
             }
-            for (rhs, plan.position_of_column) |*x, position| x.* = unknowns[position];
         }
     };
 }
@@ -749,6 +953,60 @@ test "a thin system under any numbering solves to a small residual, and every gr
         rows += n;
     }
     try testing.expect(4 * in_lanes > 3 * rows);
+}
+
+test "a circuit factored by a crew has the bits it has on one worker, however many share it" {
+    // Oracle: the plan of one worker, itself checked above against the residual: solution,
+    // verdict and growth bit for bit, for plans of 2, 3, 4 and 7 units on pools of 1 to 7
+    // workers. Chains of 420 to 1,700 unknowns, wires and rails among them, numbered at
+    // random; every fifth has a NaN planted, which must fail the factor on any worker.
+    const gpa = testing.allocator;
+    const exec = @import("exec");
+    const crewed = @import("lane_crew.zig");
+    const unitsOf = @import("lane_cut.zig").unitsOf;
+    var prng: std.Random.DefaultPrng = .init(0xc4e3);
+    const random = prng.random();
+    for (0..15) |draw| {
+        const segments: u32 = @intCast(draw % 6);
+        var chain: Chain = try .init(gpa, random, (420 + random.uintLessThan(u32, 1300)) / (segments + 1) + 1, segments, 1 + @as(u32, @intCast(draw % 3)));
+        defer chain.deinit(gpa);
+        const n: u32 = @intCast(chain.rhs.len);
+        const spoiled = draw % 5 == 4;
+        if (spoiled) chain.values[random.uintLessThan(usize, chain.values.len)] = std.math.nan(f64);
+        var plan: Plan(host_width) = try .init(gpa, chain.assembly.pattern);
+        defer plan.deinit(gpa);
+        var alone: Numeric(host_width) = try .init(gpa, &plan);
+        defer alone.deinit(gpa);
+        var order: Order = try .init(gpa, chain.assembly.pattern);
+        defer order.deinit();
+        const x = try gpa.alloc(f64, 2 * n);
+        defer gpa.free(x);
+        try testing.expectEqual(!spoiled, alone.factor(&plan, chain.values, 1e-13));
+        @memcpy(x[0..n], chain.rhs);
+        alone.solve(&plan, x[0..n]);
+        for ([_]u32{ 2, 3, 4, 7 }) |asked| {
+            const units = unitsOf(asked, n);
+            var shared: Plan(host_width) = try .of(gpa, &order, units);
+            defer shared.deinit(gpa);
+            // A stage without a wire hangs on the rail alone, whose one row is then most of the work.
+            if (segments > 0) try testing.expect(shared.counts.longest < shared.counts.operations);
+            var many: crewed.Numeric(host_width) = try .init(gpa, &shared);
+            defer many.deinit(gpa);
+            for ([_]u32{ 1, 2, 3, 7 }) |workers| {
+                var pool: exec.Pool = try .init(gpa, testing.io, workers);
+                defer pool.deinit(gpa);
+                for (0..3) |_| {
+                    @memset(many.rows.memory, std.math.nan(f64));
+                    try testing.expectEqual(!spoiled, many.factor(&shared, chain.values, 1e-13, &pool));
+                    if (spoiled) continue;
+                    try testing.expectEqual(@as(u64, @bitCast(alone.growth)), @as(u64, @bitCast(many.rows.growth)));
+                    @memcpy(x[n..], chain.rhs);
+                    many.solve(&shared, x[n..], &pool);
+                    try testing.expectEqualSlices(u64, @ptrCast(x[0..n]), @ptrCast(x[n..]));
+                }
+            }
+        }
+    }
 }
 
 test "a pivot that fails its test, a zero one and a NaN each fail the factor at every width" {

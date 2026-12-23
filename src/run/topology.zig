@@ -8,7 +8,7 @@
 //! Contents:
 //! - `pub const Held = struct`: what a held factor is made on.
 //! - `pub const Topology = struct`
-//!     - `pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology`
+//!     - `pub fn init(gpa: Allocator, session: Session, workers: u32) sparse_lu.Error!Topology`
 //!     - `pub fn factored(topology: *const Topology) Pattern`
 //!     - `pub fn extend(topology: *Topology, gpa: Allocator, session: Session) sparse_lu.Error!void`
 //!     - `pub fn deinit(topology: *Topology, gpa: Allocator) void`
@@ -47,7 +47,7 @@ pub const Topology = struct {
     dissected: ?sparse_lu.Symbolic,
     dense: ?dense_lu.Symbolic,
     /// The thin factor's rows laid out in lanes, where that repays it.
-    lanes: ?admission.LanePlan = null,
+    lanes: ?admission.Laid = null,
     /// The solve forms' schedules of `sparse` and of `dissected`.
     schedules: [2]?solve_forms.Schedule = .{ null, null },
     /// N2's symbolic part, borrowing `sparse` for its fallback.
@@ -61,10 +61,11 @@ pub const Topology = struct {
 
     /// The topology on the pattern the session's queries need: without the
     /// capacitors where none reads a charge, unless only their slots keep
-    /// the pattern whole. Caller owns it, puts it in its place, then calls `extend`.
-    pub fn init(gpa: Allocator, session: Session) sparse_lu.Error!Topology {
+    /// the pattern whole. `workers` are the most that one of its analyses may have.
+    /// Caller owns it, puts it in its place, then calls `extend`.
+    pub fn init(gpa: Allocator, session: Session, workers: u32) sparse_lu.Error!Topology {
         const static = admission.readsNoCharge(session.queries);
-        return buildOn(gpa, session, static) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false) else err;
+        return buildOn(gpa, session, static, workers) catch |err| if (static and err == error.StructurallySingular) buildOn(gpa, session, false, workers) else err;
     }
 
     /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
@@ -126,7 +127,7 @@ pub const Topology = struct {
             // A branch current or a device's internal unknown: no node, so no branch of the held matrix.
             if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
         }
-        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.counts else null)) return;
+        if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, if (topology.lanes) |*laid| laid.whole.counts else null)) return;
         const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
         topology.held = .{ .structure = structure orelse return };
     }
@@ -135,7 +136,7 @@ pub const Topology = struct {
         return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
     }
 
-    fn buildOn(gpa: Allocator, session: Session, static: bool) sparse_lu.Error!Topology {
+    fn buildOn(gpa: Allocator, session: Session, static: bool, workers: u32) sparse_lu.Error!Topology {
         var layout: assembly.Layout = try .init(gpa, session.circuit);
         errdefer layout.deinit(gpa);
         const technique = techniques.Module(.charge_flux_mna);
@@ -150,7 +151,7 @@ pub const Topology = struct {
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3).
         var dissected = try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
-        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries);
+        var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, workers);
         errdefer if (lanes) |*made| made.deinit(gpa);
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
         return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };

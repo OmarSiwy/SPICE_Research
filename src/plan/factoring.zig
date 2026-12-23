@@ -4,13 +4,15 @@
 //! What the symbolic step already did for the whole session (`run`'s
 //! admission) is a feature here: the plan says it and refuses a pin it
 //! does not meet. Pure, as `place.zig`, which calls it.
-//! Cites: build brief 2.5 item 1; docs/DECISIONS.md OR3, SO6, SO7 and AS1.
+//! Cites: build brief 2.5 item 1; docs/DECISIONS.md OR3, SO6, SO7, SO9 and AS1.
 //!
 //! Contents:
 //! - `pub fn Choice(comptime T: type) type`: one choice as it is decided.
 //! - `pub fn unknownsOf(features: *const Features, overrides: Overrides) Error!Choice(planning.Unknowns)`
 //! - `pub fn orderingByCounts(choice: Choice(planning.Ordering), features: *const Features, factor_pin: ?exec.Backend) Choice(planning.Ordering)`
 //! - `pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combination, features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Ordering)`
+//! - `pub fn thinFactorOf(ordering: planning.Ordering, linear: planning.Linear, window: u32, features: *const Features, pin: ?planning.ThinFactor) Error!Choice(planning.ThinFactor)`
+//! - `pub fn sharingPays(operations: u64, longest: u64) bool`
 //! - `pub fn pricedUnder(features: *const Features, ordering: planning.Ordering) Features`
 
 const std = @import("std");
@@ -24,6 +26,11 @@ const Class = registered.Class;
 const Contract = registered.Contract;
 const Reason = planning.Reason;
 const Overrides = planning.Overrides;
+
+/// What sharing the thin factor out costs an iteration beside the longest
+/// way, in the unit of `lanes.Counts.operations`: two runs of the pool and
+/// the waits at the rows above the parts.
+const crew_operations = 4_000;
 
 /// One choice as it is decided: its value, its class and the reason.
 pub fn Choice(comptime T: type) type {
@@ -84,6 +91,25 @@ pub fn orderingInLanes(filling: Choice(planning.Ordering), what: planning.Combin
     if (!admitted) return filling;
     if (!contract.allows(.rounding)) return if (pinned) error.PinForbidden else .{ .value = filling.value, .class = filling.class, .reason = .contract_forbids };
     return .{ .value = .independent_sets, .class = .rounding, .reason = if (pinned) .pinned else .rows_alike };
+}
+
+/// Whether the workers of the run share the thin factor: one lane alone,
+/// one step at a time, whose longest way through the rows shared out,
+/// meetings included, is under all of them on one. It changes no bit, so it
+/// may follow the workers at hand. A pin of `shared` holds wherever there
+/// is a thin factor of a transient's one lane; on one worker it is one worker's.
+pub fn thinFactorOf(ordering: planning.Ordering, linear: planning.Linear, window: u32, features: *const Features, pin: ?planning.ThinFactor) Error!Choice(planning.ThinFactor) {
+    const applies = ordering == .independent_sets and linear == .sparse_lu and window == 1 and features.lanes == 1 and features.family == .transient;
+    if (pin) |wanted| return if (wanted == .shared and !applies) error.PinNotApplicable else .{ .value = wanted, .reason = .pinned };
+    if (!applies or features.lane_longest == 0) return .{ .value = .alone, .reason = .not_applicable };
+    if (!sharingPays(features.lane_operations, features.lane_longest)) return .{ .value = .alone, .reason = .features_do_not_admit };
+    return .{ .value = .shared, .reason = .shares_shorter };
+}
+
+/// Whether a thin factor of `operations` is the sooner made by workers the
+/// longest of whose ways takes `longest` of them.
+pub fn sharingPays(operations: u64, longest: u64) bool {
+    return longest + crew_operations < operations;
 }
 
 /// The problem as the prices of a plan under `ordering` read it: the

@@ -73,6 +73,9 @@ pub const Ordering = enum(u8) { minimum_degree, nested_dissection, independent_s
 /// How a factor is applied to right-hand sides. Replay is the reference;
 /// the other two reorder sums and are rounding class.
 pub const SolveForm = enum(u8) { replay, inverted_blocks, inverse_products };
+/// Who makes the thin factor of one lane and its solves: one worker, or
+/// all the workers its run has, each its part of the rows. The bits are the same.
+pub const ThinFactor = enum(u8) { alone, shared };
 
 /// What is computed: the technique and one solver per purpose. A function
 /// of the problem features and the accuracy contract alone; no machine file
@@ -95,6 +98,7 @@ pub const Combination = struct {
 pub const Placement = struct {
     unknowns: Unknowns = .whole,
     ordering: Ordering,
+    thin_factor: ThinFactor = .alone,
     /// Where device evaluation runs. For a lane batch this is where the whole batch runs.
     evaluate: exec.Backend,
     /// Where the sparse factor and its solves run, once `factor_buy_after` refactors have passed.
@@ -142,6 +146,7 @@ pub const Field = enum(u8) {
     sweep,
     unknowns,
     ordering,
+    thin_factor,
     evaluate,
     factor,
     solve_form,
@@ -203,6 +208,8 @@ pub const Reason = enum(u8) {
     previous_point,
     /// The factor is thin and enough of its rows are alike that lanes of them repay their order.
     rows_alike,
+    /// The longest way through the rows shared out to the run's workers is shorter by more than their meetings cost.
+    shares_shorter,
     /// Ideal sources against ground fix nodes, which then need not be solved for.
     sources_fix_nodes,
     /// No ideal source alone ties a node to ground, or no other unknown is left.
@@ -244,6 +251,7 @@ pub const Reason = enum(u8) {
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",
+            .shares_shorter => "the workers' longest share is shorter by more than their meetings",
             .sources_fix_nodes => "ideal sources fix nodes, which leave the factor",
             .no_source_fixes_a_node => "no source alone ties a node to ground",
             .matrix_read_whole => "an analysis of the session reads the whole matrix",
@@ -293,6 +301,7 @@ pub const Overrides = struct {
     sweep: ?Sweep = null,
     unknowns: ?Unknowns = null,
     ordering: ?Ordering = null,
+    thin_factor: ?ThinFactor = null,
     evaluate: ?exec.Backend = null,
     factor: ?exec.Backend = null,
     solve_form: ?SolveForm = null,
@@ -434,6 +443,7 @@ test "Plan.print writes one line per choice and one per priced region" {
         \\sweep          none                         exact      the reference path
         \\unknowns       whole                        exact      the reference path
         \\ordering       minimum_degree               exact      the reference path
+        \\thin_factor    alone                        exact      the reference path
         \\evaluate       cuda card 0                  exact      the card repays its fixed costs by the margin
         \\factor         cuda card 0 after 45         exact      the epoch moves once the rent paid reaches the margin times the price
         \\solve_form     replay                       exact      the reference path

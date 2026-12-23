@@ -43,6 +43,8 @@ pub const Analysis = struct {
     rows_in_lanes: bool = false,
     /// The lane plan's operations, and the entries of the held factor the trial made (`plan.Features`).
     lane_operations: u64 = 0,
+    /// The longest way through the plan its workers share (`plan.Features.lane_longest`).
+    lane_longest: u64 = 0,
     held_entries: ?u64 = null,
     /// What the topology did with the nodes ideal sources fix (`plan.Features.fixed_nodes`).
     fixed_nodes: plan.FixedNodes = .none,
@@ -108,6 +110,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         } else null,
         .rows_in_lanes = analysis.rows_in_lanes,
         .lane_operations = analysis.lane_operations,
+        .lane_longest = analysis.lane_longest,
         .held_entries = analysis.held_entries,
         .fixed_nodes = analysis.fixed_nodes,
         .models = kernels,
@@ -128,6 +131,7 @@ pub fn pinsFor(overrides: plan.Overrides, family: plan.Family, chooses_start: bo
     var pins = overrides;
     if (family != .transient) pins.integrator = null;
     if (family != .transient) pins.window = null;
+    if (family != .transient) pins.thin_factor = null;
     if (family != .transient and pins.bypass == .budget) pins.bypass = null;
     if (family != .periodic) pins.steady = null;
     if (!chooses_start) pins.initialiser = null;

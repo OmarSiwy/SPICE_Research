@@ -207,7 +207,7 @@ const Spine = struct {
         assert(pattern == sched.PatternId.from(0));
         assert(spine.topology == null);
         const scope = probe.begin(spine.io);
-        spine.topology = Topology.init(spine.gpa, spine.session) catch |err| switch (err) {
+        spine.topology = Topology.init(spine.gpa, spine.session, if (whole_pool) |whole| whole.workerCount() else 1) catch |err| switch (err) {
             error.StructurallySingular => {
                 spine.structurally_singular = true;
                 return;
@@ -278,7 +278,8 @@ const Spine = struct {
                     .samples = if (A.family == .operating_point) view.population else 1,
                     .sweep = @hasDecl(A, "sweeps"),
                     .rows_in_lanes = topology.lanes != null,
-                    .lane_operations = if (topology.lanes) |*laid| laid.counts.operations else 0,
+                    .lane_operations = if (topology.lanes) |*laid| laid.whole.counts.operations else 0,
+                    .lane_longest = if (topology.lanes) |*laid| if (laid.shared) |*shared| shared.counts.longest else 0 else 0,
                     .held_entries = if (topology.held) |*held| held.entries else null,
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
@@ -331,7 +332,8 @@ const Spine = struct {
                     },
                     .form = @enumFromInt(@intFromEnum(placed.where.solve_form)),
                     .schedule = if (form_schedule.*) |*built| built else null,
-                    .lanes = if (placed.where.ordering == .independent_sets) &topology.lanes.? else null,
+                    // A pin of shared on one worker, or on a matrix too small to cut, is the whole plan.
+                    .lanes = if (placed.where.ordering != .independent_sets) null else if (placed.where.thin_factor == .shared and topology.lanes.?.shared != null) &topology.lanes.?.shared.? else &topology.lanes.?.whole,
                 };
                 const member: direct.Member = switch (placed.what.linear) {
                     .sparse_lu => .{ .sparse_lu = exact },

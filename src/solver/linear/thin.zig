@@ -1,11 +1,12 @@
 //! A lane batch factored and solved on the thin factor's lane plan: one
 //! circuit with its alike rows side by side (`sparse_lu.row_lanes`), several
-//! with the circuits side by side (`sparse_lu.lane_batch`), the same bits
-//! either way. A lane whose pivots the plan's order refuses takes the
+//! with the circuits side by side (`sparse_lu.lane_batch`), one on a plan
+//! laid out for several workers by them (`sparse_lu.lane_crew`), the same
+//! bits every way. A lane whose pivots the plan's order refuses takes the
 //! general sparse factor for that iteration, one of its own that keeps its
 //! pivot sequence between refusals, as a run alone does: so a batch's lane
 //! still equals its run alone.
-//! Cites: docs/DECISIONS.md SO5 and SO7.
+//! Cites: docs/DECISIONS.md SO5, SO7 and SO9.
 //!
 //! Contents:
 //! - `pub const Plan`: the lane plan at this host's width.
@@ -31,6 +32,7 @@ pub const Plan = row_lanes.Plan(row_lanes.host_width);
 pub const Numeric = struct {
     kernel: union(enum) {
         alone: row_lanes.Numeric(row_lanes.host_width),
+        crew: sparse_lu.lane_crew.Numeric(row_lanes.host_width),
         batch: sparse_lu.lane_batch.Numeric(row_lanes.host_width),
     },
     /// Per lane: its general factor, made at its first refusal, and whether
@@ -51,7 +53,7 @@ pub const Numeric = struct {
         errdefer gpa.free(refused);
         @memset(refused, true);
         return .{
-            .kernel = if (lane_count == 1) .{ .alone = try .init(gpa, plan) } else .{ .batch = try .init(gpa, plan, lane_count) },
+            .kernel = if (lane_count > 1) .{ .batch = try .init(gpa, plan, lane_count) } else if (plan.shared != null) .{ .crew = try .init(gpa, plan) } else .{ .alone = try .init(gpa, plan) },
             .own = own,
             .refused = refused,
         };
@@ -86,6 +88,10 @@ pub const Numeric = struct {
                 numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol);
                 growth[0] = member.growth;
             },
+            .crew => |*member| {
+                numeric.refused[0] = !member.factor(plan, values, accuracy.pivtol, pool);
+                growth[0] = member.rows.growth;
+            },
             .batch => |*member| {
                 member.factor(plan, values, accuracy.pivtol, growth, pool, width);
                 @memcpy(numeric.refused, member.refused);
@@ -114,6 +120,7 @@ pub const Numeric = struct {
         assert(rhs.len == plan.n * lane_count);
         switch (numeric.kernel) {
             .alone => |*member| if (!numeric.refused[0]) member.solve(plan, rhs),
+            .crew => |*member| if (!numeric.refused[0]) member.solve(plan, rhs, pool),
             .batch => |*member| member.solve(plan, rhs, pool, width),
         }
         for (numeric.refused, numeric.own, 0..) |refused, *own, lane| {

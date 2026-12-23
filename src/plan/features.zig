@@ -165,6 +165,9 @@ pub const Features = struct {
     rows_in_lanes: bool = false,
     /// The lane plan's operations of one factor and solve, where there is one.
     lane_operations: u64 = 0,
+    /// Of them the longest way through the plan laid out for the session's
+    /// workers (`lanes.Counts.longest`); 0 where none is.
+    lane_longest: u64 = 0,
     /// Whether the plan's order makes the factor on that plan (`factoring.pricedUnder`).
     factor_in_lanes: bool = false,
     /// The entries both sweeps of a held factor read, once a trial made one

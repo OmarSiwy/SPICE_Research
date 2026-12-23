@@ -15,6 +15,7 @@
 //! - `pub fn AlikeRows(comptime F: type) type`: rows of one circuit, one an SIMD lane.
 //! - `pub fn Points(comptime F: type, comptime rows: comptime_int) type`: one row at the lanes of a batch.
 //! - `pub fn Elimination(comptime Wide: type) type`: the pass that factors.
+//!     - `pub fn join(pass: *Self, other: Self) void`
 //!     - `pub inline fn eliminate(pass: *Self, at: anytype, shape: Shape, tape: [*]const u32, values: [*]const f64, plane: [*]const f64, stored: [*]f64, buffer: [*]f64) [*]const u32`
 //! - `pub inline fn forward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, rhs: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
 //! - `pub inline fn backward(at: anytype, shape: Shape, reads: [*]const u32, stored: [*]const f64, unknowns: [*]const f64, own: [*]f64) void`
@@ -112,6 +113,14 @@ pub fn Elimination(comptime Wide: type) type {
         bad: Wide.Mask = Wide.none,
 
         const Self = @This();
+
+        /// Takes in what a pass over other rows of the same matrix gathered.
+        pub fn join(pass: *Self, other: Self) void {
+            assert(pass.floor == other.floor);
+            pass.largest_input = @max(pass.largest_input, other.largest_input);
+            pass.largest_factor = @max(pass.largest_factor, other.largest_factor);
+            pass.bad = Wide.either(pass.bad, other.bad);
+        }
 
         /// One row a lane: gathered from `values` into `buffer`, its L
         /// entries' rows of `plane` subtracted in order, its pivot inverted,

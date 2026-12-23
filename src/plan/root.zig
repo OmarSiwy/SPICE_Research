@@ -8,11 +8,12 @@
 //! - `pub const cost`: the prices a plan is decided on.
 //! - `pub const holding`: what a held factor costs against an exact one.
 //! - `pub const ordering`: the admission of nested dissection by counts, at the symbolic step.
+//! - `pub const sharingPays`: whether workers who share a thin factor make it sooner.
 //! - `pub const FactorPrice`: the form of an exact factor's price (`factor_price.zig`).
 //! - features (`features.zig`): `Family`, `Hints`, `ModelCount`, `Factor`, `FixedNodes`, `Features`, `thick_pairs_per_unknown`, `mesh_block_unknowns_min`
 //! - the registered items (`registered.zig`): `Class`, `Item`, `ItemSet`, `Contract`
 //! - the plan (`plan.zig`): `Technique`, `Nonlinear`, `Linear`, `Integrator`, `Steady`,
-//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `Combination`,
+//!   `Initialiser`, `Bypass`, `Estimator`, `Sweep`, `Unknowns`, `Ordering`, `SolveForm`, `ThinFactor`, `Combination`,
 //!   `Placement`, `Field`, `Reason`, `Basis`, `Overrides`, `Plan`
 //! - placement (`place.zig`): `Error`, `Refusal`, `place`, `refusal`, `modelWidths`,
 //!   `windowWidth`
@@ -47,6 +48,9 @@ pub const Item = registered.Item;
 pub const ItemSet = registered.Set;
 pub const Contract = registered.Contract;
 
+/// Whether workers who share a thin factor make it sooner, by its counts.
+pub const sharingPays = @import("factoring.zig").sharingPays;
+
 pub const Technique = planning.Technique;
 pub const Nonlinear = planning.Nonlinear;
 pub const Linear = planning.Linear;
@@ -60,6 +64,7 @@ pub const Sweep = planning.Sweep;
 pub const Unknowns = planning.Unknowns;
 pub const Ordering = planning.Ordering;
 pub const SolveForm = planning.SolveForm;
+pub const ThinFactor = planning.ThinFactor;
 pub const Combination = planning.Combination;
 pub const Placement = planning.Placement;
 pub const Field = planning.Field;

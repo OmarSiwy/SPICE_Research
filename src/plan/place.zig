@@ -291,6 +291,9 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     at.* = .window;
     set(&located, .window, try window(host, features, what.integrator, contract, overrides.window));
 
+    at.* = .thin_factor;
+    set(&located, .thin_factor, try factoring.thinFactorOf(located.values.ordering, what.linear, located.values.window, features, overrides.thin_factor));
+
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
         .{ .value = pin, .reason = .pinned }

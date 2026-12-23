@@ -15,7 +15,8 @@
 //!
 //! Contents:
 //! - `pub const LanePlan`: the thin factor's rows laid out in lanes for this host.
-//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan`
+//! - `pub const Laid = struct`: that plan, and the one its workers share.
+//! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, lanes: sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
@@ -48,6 +49,20 @@ const Circuit = core.circuit.Circuit;
 
 /// The thin factor's rows laid out in lanes for this host.
 pub const LanePlan = sparse_lu.row_lanes.Plan(sparse_lu.row_lanes.host_width);
+
+/// The thin factor's plan, and the same rows laid out for the session's
+/// workers where one lane's transient may have them all.
+pub const Laid = struct {
+    whole: LanePlan,
+    shared: ?LanePlan = null,
+
+    /// Frees both with the `gpa` that built them.
+    pub fn deinit(laid: *Laid, gpa: Allocator) void {
+        if (laid.shared) |*shared| shared.deinit(gpa);
+        laid.whole.deinit(gpa);
+        laid.* = undefined;
+    }
+};
 
 /// What N2's trial solve measured on one topology.
 pub const Trial = struct {
@@ -188,9 +203,9 @@ pub fn dissectionThatPays(gpa: Allocator, pattern: Pattern, incumbent: *const sp
 /// contract without rounding class, on a factor too thick for the order
 /// (`incumbent`, minimum degree's counts), where no query refactors often, or
 /// where too few rows are alike. A pin of the order builds it on any pattern.
-/// Allocates the plan from `gpa`. Errors: `OutOfMemory`,
-/// `StructurallySingular`.
-pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?LanePlan {
+/// Beside it the plan for `workers` workers, where they may share it. Allocates
+/// from `gpa`. Errors: `OutOfMemory`, `StructurallySingular`.
+pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?Laid {
     const pinned = overrides.ordering == .independent_sets;
     if (!pinned) {
         if (overrides.ordering != null or !contract.allows(.rounding)) return null;
@@ -199,10 +214,31 @@ pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, ov
             if (refactorsOften(query)) break;
         } else return null;
     }
-    var made: LanePlan = try .init(gpa, pattern);
-    if (pinned or lanesPay(pattern.unknownCount(), incumbent, made.counts)) return made;
-    made.deinit(gpa);
-    return null;
+    var order: sparse_lu.row_lanes.Order = try .init(gpa, pattern);
+    defer order.deinit();
+    var made: Laid = .{ .whole = try .of(gpa, &order, 1) };
+    errdefer made.deinit(gpa);
+    if (!pinned and !lanesPay(pattern.unknownCount(), incumbent, made.whole.counts)) {
+        made.deinit(gpa);
+        return null;
+    }
+    const units = sparse_lu.lane_cut.unitsOf(workers, pattern.unknownCount());
+    if (units > 1 and mayShare(made.whole.counts.operations, units, overrides, queries)) made.shared = try .of(gpa, &order, units);
+    return made;
+}
+
+/// Whether the workers may come to share a thin factor of `operations`: one
+/// transient alone, solved a step at a time, and work enough for `units` of
+/// them were it even. The count of transients may decide here, for the
+/// bits are the same shared or not (docs/DECISIONS.md SO9).
+fn mayShare(operations: u64, units: u32, overrides: plan.Overrides, queries: []const core.Query) bool {
+    var transients: usize = 0;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        inline else => |tag| transients += @intFromBool(analyses.Module(tag).family == .transient),
+    };
+    if (transients != 1 or (overrides.window orelse 1) != 1) return false;
+    if (overrides.thin_factor) |pin| return pin == .shared;
+    return plan.sharingPays(operations, operations / units);
 }
 
 /// Whether laying the rows out in lanes could repay itself, before it is

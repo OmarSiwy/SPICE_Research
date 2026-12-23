@@ -29,6 +29,7 @@
 //! - `pub const front`: the dense-front kernel, its implementations named by `front.Kernel` (`front.zig`).
 //! - `pub const tile`: the supernode-panel update, a structure's tiles and the replay by them (`tile.zig`).
 //! - `pub const row_lanes`: the thin factor of one circuit, its alike rows in lanes (`lanes.zig`).
+//! - `pub const lane_crew`, `pub const lane_cut`: the same by several workers, and the rows shared out to them.
 //! - `pub const lane_batch`: the thin factor of a batch on the same plan (`lane_batch.zig`).
 //! - `pub const relax`: relaxed supernodes, a structure amalgamated with explicit zeros (`relax.zig`).
 //! - `pub const solve_forms`: replay, inverted blocks and inverse products, with a factor per lane or one shared (`solve_forms.zig`).
@@ -82,6 +83,10 @@ pub const front = @import("front.zig");
 pub const tile = @import("tile.zig");
 /// The thin factor of one circuit, its alike rows in lanes.
 pub const row_lanes = @import("lanes.zig");
+/// The thin factor of one circuit by several workers, on a plan laid out for them.
+pub const lane_crew = @import("lane_crew.zig");
+/// Its rows shared out: how many workers a structure is cut for.
+pub const lane_cut = @import("lane_cut.zig");
 /// The thin factor of a batch on the same plan, circuits side by side.
 pub const lane_batch = @import("lane_batch.zig");
 /// Relaxed supernodes: a structure amalgamated, with explicit zeros.
@@ -786,7 +791,9 @@ test {
     _ = relax;
     _ = @import("etree.zig");
     _ = epoch_states;
+    _ = row_lanes;
     _ = lane_batch;
+    _ = lane_crew;
 }
 
 const testing = std.testing;
