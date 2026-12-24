@@ -1,6 +1,6 @@
 # The paid run of the card's window: does it go into the core?
 
-`card-window` (`../loop.zig`) holds its line on the RTX 3070. Whether its lines are worth having is a question of a datacenter card, and the estimate for one is wide: 0.21 to 0.44 s for `digital_pll_use` (`../README.md`, section 6). One H100, one host, one log. **Nothing here starts by itself: the lead starts it with the owner present.**
+`card-window` (`../loop.zig`) holds its line on the RTX 3070. Whether its lines are worth having is a question of a datacenter card, and the estimate for one is wide: 0.21 to 0.44 s for `digital_pll_use` when the line was written, 0.26 to 0.47 since latency was measured (`../README.md` on `card-core`, section 6). One H100, one host, one log. **Nothing here starts by itself: the lead starts it with the owner present.**
 
 ## The line, written before the script and before any run
 
