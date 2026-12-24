@@ -1,0 +1,41 @@
+nfet_01v8__tt             180 cards,  180 compared,    0 off
+nfet_01v8_lvt__tt          88 cards,   88 compared,    0 off
+nfet_g5v0d10v5__tt         88 cards,   88 compared,    0 off
+pfet_01v8__tt             108 cards,  108 compared,    0 off
+pfet_01v8_hvt__tt         198 cards,  198 compared,    0 off
+pfet_01v8_lvt__tt          48 cards,   48 compared,    0 off
+pfet_g5v0d10v5__tt         88 cards,   88 compared,    0 off
+special_nfet_01v8__tt       2 cards,    2 compared,    0 off
+special_pfet_01v8_hvt__tt    1 cards,    1 compared,    0 off
+esd_nfet_01v8               3 cards,    3 compared,    3 off; conductance by 3.9e-04; capacitance by 3.8e-05
+    sky130_fd_pr__esd_nfet_01v8__model.1 w=4.03e-05 l=1.65e-07: conductance 3.89e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.0 w=2.03e-05 l=1.65e-07: conductance 3.63e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.2 w=5.4e-06 l=1.8e-07: conductance 2.33e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+esd_nfet_05v0_nvt           3 cards,    3 compared,    0 off
+esd_nfet_g5v0d10v5         11 cards,   11 compared,    0 off
+esd_pfet_g5v0d10v5          8 cards,    8 compared,    0 off
+nfet_03v3_nvt               9 cards,    9 compared,    0 off
+nfet_05v0_nvt              11 cards,   11 compared,    0 off
+nfet_g5v0d16v0              5 cards,    5 compared,    2 off; current by 9.9e-04
+    sky130_fd_pr__nfet_g5v0d16v0__model_base.4 w=5e-06 l=2.22e-06: current 9.92e-04 of itself at bias (1.8, 0.3, -0.9), entry d by g
+    sky130_fd_pr__nfet_g5v0d16v0__model_base.3 w=2e-05 l=2.22e-06: current 5.62e-08 of itself at bias (1.8, 1.0, -0.9), entry d by b
+pfet_01v8_mvt               2 cards,    2 compared,    0 off
+pfet_g5v0d16v0              2 cards,    2 compared,    0 off
+rf_nfet_01v8_b             18 cards,   18 compared,   18 off; conductance by 3.3e-04; capacitance by 2.2e+00
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.7 w=5.05e-06 l=1.8e-07: capacitance 1.71e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.8 w=5.05e-06 l=2.5e-07: capacitance 2.18e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+    sky130_fd_pr__rf_nfet_01v8_bM02__model.8 w=5.05e-06 l=2.5e-07: capacitance 1.94e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+rf_nfet_01v8_lvt_b         18 cards,   18 compared,   18 off; conductance by 5.0e-04; capacitance by 3.0e+00
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.7 w=5.05e-06 l=1.8e-07: capacitance 1.57e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM02__model.8 w=5.05e-06 l=2.5e-07: capacitance 2.98e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.8 w=5.05e-06 l=2.5e-07: capacitance 1.51e+00 of itself at bias (-0.6, 1.0, 0.0), entry d by g
+rf_nfet_g5v0d10v5_b         8 cards,    8 compared,    8 off; capacitance by 1.0e+00
+    sky130_fd_pr__rf_nfet_g5v0d10v5_bM02__model.1 w=5.04e-06 l=5e-07: capacitance 1.01e+00 of itself at bias (1.8, 1.0, -0.9), entry g by d
+    sky130_fd_pr__rf_nfet_g5v0d10v5_bM10__model.2 w=7.09e-06 l=5e-07: capacitance 1.01e+00 of itself at bias (1.8, 1.0, -0.9), entry g by d
+    sky130_fd_pr__rf_nfet_g5v0d10v5_bM10__model.1 w=5.05e-06 l=5e-07: capacitance 1.01e+00 of itself at bias (1.8, 1.0, -0.9), entry g by d
+rf_pfet_01v8_b             18 cards,   18 compared,   18 off; current by 9.3e-01; conductance by 9.2e-01; capacitance by 1.1e+00
+    sky130_fd_pr__rf_pfet_01v8_bM02__model.6 w=5.05e-06 l=1.5e-07: capacitance 1.12e+00 of itself at bias (1.8, 1.0, -0.9), entry g by d
+    sky130_fd_pr__rf_pfet_01v8_bM04__model.7 w=5.05e-06 l=1.8e-07: capacitance 1.12e+00 of itself at bias (1.8, 1.8, -0.9), entry g by d
+    sky130_fd_pr__rf_pfet_01v8_bM02__model.7 w=5.05e-06 l=1.8e-07: capacitance 1.12e+00 of itself at bias (1.8, 1.8, -0.9), entry g by d
+special_nfet_pass_lvt       1 cards,    1 compared,    0 off
+{'cards': 918, 'compared': 918, 'off': 67}
