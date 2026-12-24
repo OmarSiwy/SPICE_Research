@@ -3700,32 +3700,22 @@ oracle for iterations is ngspice's count. Two cases exceed it: `ring_1k`
 last digits cause them: with the continuation start `ring_1k` had none and
 `ring_10k` one, which is unexplained.
 
-**SC5. ngspice's grid is the default; a more careful one is `Accuracy.trtol`, not another rule.** (Settled 23 December 2026, SC12.)
-With ngspice's grid the core makes ngspice's error, to 0.1 mV on the twelve
-busy cases, judged against ngspice at 1 ps steps with tolerances a tenth.
-Worst error in mV (iterations against `trtol` 7, the default). The `trtol`
-columns are ngspice's, which steps as the core does; the core was not run
-at them.
+**SC5. ngspice's grid is the default; who wants less error shortens the longest step, and on SRAM and power circuits may take `trtol`.** (Settled 23 December 2026, SC12; the advice judged again the same day, `research/kinds/README.md`, verdict 6. It said `trtol` alone.)
+With ngspice's grid the core makes ngspice's error (SC13, SC14, RB3 and the kinds' README say where not). The old proof, "to 0.1 mV on the twelve busy cases", was one run each against 45.2.
+For more care, on 80 circuits of nine kinds: what is left of the default's rms error, and the Newton iterations it takes, rejected steps included.
 
-| Case | `trtol` 7 | `trtol` 3.5 | `trtol` 1 | Rows' bound (before SC1) |
-|---|---|---|---|---|
-| `ring_100` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+0%) |
-| `ring_1k` | 10.4 | 10.4 (+0%) | 7.5 (+3%) | 10.4 (+2%) |
-| `ring_10k` | 10.4 | 10.4 (+0%) | 7.5 (+5%) | 10.4 (+6%) |
-| `logic_100` | 42.0 | 42.0 (+2%) | 33.0 (+24%) | 42.0 (+5%) |
-| `logic_1k` | 20.6 | 20.6 (+6%) | 23.4 (+41%) | 18.3 (+10%) |
-| `logic_10k` | 9.8 | 10.3 (+12%) | 7.0 (+30%) | 9.8 (+24%) |
-| `sram_100` | 66.6 | 17.8 (+12%) | 4.4 (+40%) | 21.9 (+14%) |
-| `sram_1k` | 55.5 | 17.3 (+14%) | 3.4 (+42%) | 16.1 (+9%) |
-| `sram_10k` | 31.1 | 11.4 (+20%) | 2.8 (+42%) | 31.1 (+4%) |
-| `sampler_100` | 13.8 | 13.8 (+0%) | 3.8 (+18%) | 10.1 (+4%) |
-| `sampler_1k` | 18.5 | 18.5 (-0%) | 6.5 (+19%) | 8.0 (+7%) |
-| `sampler_10k` | 18.3 | 18.3 (+0%) | 5.4 (+16%) | 7.9 (+10%) |
+| Knob | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout | all | iterations |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| longest step at a half | 0.45 | 0.37 | 0.39 | 0.43 | 0.60 | 0.32 | 0.30 | 0.61 | 0.29 | 0.40 | 1.56 |
+| longest step at a quarter | 0.16 | 0.11 | 0.10 | 0.13 | 0.26 | 0.19 | 0.07 | 0.31 | 0.07 | 0.14 | 2.67 |
+| `trtol=1` | 0.97 | 0.72 | 0.54 | 0.93 | 0.69 | 0.66 | 0.97 | 0.29 | 1.02 | 0.76 | 1.16 |
+| `reltol=1e-4` | 0.89 | 0.66 | 0.41 | 0.75 | 0.56 | 0.63 | 0.92 | 0.26 | 1.01 | 0.68 | 1.29 |
+| `trtol=3.5` | 0.93 | 0.99 | 0.83 | 0.98 | 1.00 | 0.89 | 1.00 | 0.79 | 1.00 | 0.93 | 1.04 |
 
-The rows' bound was clearly better on five cases and took up to 24% more
-iterations for nothing on others: it is careful where charges happen to
-add up, and no setting says where. `trtol` is ngspice's own knob, so both
-simulators can be asked for the same care. Which errors are a shifted edge
+*The advice.* The longest step, the fourth number of `.tran`, lowers the error in every kind, on chains, meshes and layouts by its square. `trtol` and `reltol` act only where truncation holds the step: on SRAM (0.15 to 0.39 at `trtol=1` for 1.32 to 1.38 of the iterations, 0.6 to 0.9 of what a shorter step takes for the same error), on circuits with diodes and power switches, on pulse trains and slow edges, on logic with wires.
+On chains, meshes, rings, resonators and layouts nearly every step stands at the longest length, and they change little: at `trtol=1` 21 circuits keep their error to 0.5%. `ring` and `power` above gain by three circuits, the ring of 501, the SOI ring and the PLL, and by both of theirs. At `trtol=1` one circuit gets worse by more than a third, `adder_monte_carlo`, 0.09 mV to 0.27.
+At the same error `trtol=1` takes 0.89 of the iterations a shorter step takes on the mean, so it is the cheaper knob where it works.
+*Why it stays ngspice's grid:* another rule for the bound, the rows' summed charges, was better on five of twelve cases and cost up to 24% more iterations for nothing on others (SC1). Both knobs are ngspice's own, so both simulators can be asked for the same care. Which errors are a shifted edge
 and which a level: research/vs-ngspice/REPORT.md, section 9.
 
 **SC6. A terminal rebuilt from a branch voltage no limiter moved is not limited.**
@@ -3950,6 +3940,7 @@ With `uic` ngspice sets a breakpoint at the print step, where no source has one,
 On ngspice's own grid alone: a fixed grid's steps are the user's, a periodic solve starts every period from given values, and TR-BDF2 does not start again behind a corner.
 *What it gives* (`research/kinds/logs/given-values.txt`, 60 pairs, ngspice's mode, over ngspice 47's rms error): `pll_1k` 31.60 to 1.000 (463 to 14.66 mV), `ring_pss_1k` 1.043 to 0.996, `soi_ring` 1.032 to 0.995.
 The four layouts take 47's points, rejections and iterations to the last one (493, 3,002, 464, 3,971), which they never did, and its error to 0.3%. `lc_vco` and `crystal_oscillator` do not care. The 93 circuits that start from an operating point keep every bit.
+*What `pll_1k` does and does not show* (`research/kinds/logs/pll-steps.txt`): the core now takes ngspice's path. Which path is right is another matter: this PLL stands on an edge and falls three clock edges behind at longest steps of 0.18 to 0.35 of ngspice's, corner or not, and comes back at an eighth. So the corner is taken for the comparison, not for accuracy.
 *What it costs:* four steps a run; no time was measured. *Oracle:* a fifth deck of `tests/fixtures/ngspice_transient.py`, an RC from given values, and the table by hand; both seen red.
 
 **SC15. One time integrator: the step machine (B5) is taken out.** (23 December 2026, the lead's decision; `research/kinds/README.md`, verdict 5.)

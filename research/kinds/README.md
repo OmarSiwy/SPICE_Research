@@ -142,3 +142,12 @@ SC5 says two things a user reads as advice: the core makes ngspice's error "to 0
 **`trtol` stands as the advice** if at 1 it leaves at most 0.8 of the rms error on the mean of every kind, and costs no more iterations than a shorter longest step does for the same error, on the mean over all families (read off the line through the default, the half and the quarter, in logarithms). Else the table by kind is the advice.
 
 What I expect: it does little where nearly every step stands at the longest length, rings, chains and layouts.
+
+## Result: `trtol` falls as the advice (23 December 2026)
+
+2,910 runs on 97 circuits, 80 of them judged ([log](logs/knobs.txt)); the table by kind is in DECISIONS SC5.
+
+- **The first sentence falls.** The default's worst error is more than 0.1 mV from ngspice 47's on ten circuits. On five it is smaller: `charge_pump` by 4.6 mV, `u_mixed_chain` 1.4, `lc_vco` 0.4 of 995, `v_logic_5k` and `w_mixed_chain` 0.2. On `load_switch` it is 1.5 V larger of 7.6, where the steps move with every digit. The other four, `pll_1k`, `ring_pss_1k`, `soi_ring` and `caravel_clocking_use`, start from given values and were run before SC14 mended that; since then they are at 1.00, 1.00, 1.00 and 1.04 of its worst error.
+- **`trtol` falls** by the first half of its line: at 1 it leaves more than 0.8 of the rms error in four kinds, logic 0.97, amplifier 0.93, resonator 0.97 and layout 1.02. It holds the second half, 0.89 of the iterations of a shorter step at the same error.
+- **What I expected** was right for chains, meshes, rings, resonators and layouts, and wrong in leaving out amplifiers and most of the logic.
+- **`pll_1k` stands on an edge** ([log](logs/pll-steps.txt)): at a longest step of 0.18 to 0.35 of ngspice's it takes another path and is 425 mV off, at an eighth it is back at the reference. Its error at one step says which path was taken, not how careful the run was.

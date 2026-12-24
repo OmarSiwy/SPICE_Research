@@ -1,0 +1,11 @@
+# pll_1k at shorter longest steps (over ngspice's own), one run each
+nodes ['ctl', 'q2', 'o0'] reference rows 44457
+reference: rising edges [3, 4, 25] ctl at the end 0.6333
+step      1: rms from the reference by node, mV [0.09, 25.08, 5.16] | from the step 1/16 run [0.09, 27.97, 5.15] rising edges [3, 4, 25] ctl at the end 0.6334
+step    0.7: rms from the reference by node, mV [0.1, 22.65, 11.38] | from the step 1/16 run [0.1, 25.51, 11.41] rising edges [3, 4, 25] ctl at the end 0.6334
+step    0.5: rms from the reference by node, mV [0.03, 5.7, 2.92] | from the step 1/16 run [0.03, 5.02, 2.95] rising edges [3, 4, 25] ctl at the end 0.6333
+step   0.35: rms from the reference by node, mV [11.43, 577.18, 514.46] | from the step 1/16 run [11.43, 578.48, 514.46] rising edges [3, 3, 22] ctl at the end 0.625
+step   0.25: rms from the reference by node, mV [11.46, 526.23, 515.05] | from the step 1/16 run [11.46, 526.53, 515.06] rising edges [3, 3, 22] ctl at the end 0.625
+step   0.18: rms from the reference by node, mV [13.97, 730.28, 593.52] | from the step 1/16 run [13.97, 730.19, 593.52] rising edges [3, 4, 21] ctl at the end 0.6205
+step  0.125: rms from the reference by node, mV [0.0, 11.58, 0.05] | from the step 1/16 run [0.0, 8.52, 0.06] rising edges [3, 4, 25] ctl at the end 0.6333
+step 0.0625: rms from the reference by node, mV [0.0, 3.07, 0.04] | from the step 1/16 run [0.0, 0.0, 0.0] rising edges [3, 4, 25] ctl at the end 0.6333
