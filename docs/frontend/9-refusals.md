@@ -36,7 +36,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | `K`, coupled coils | none |
 | `S`, `W`, switches | a transistor with a large `w` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
-| `exp`, `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
+| `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |

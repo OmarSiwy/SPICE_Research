@@ -5394,3 +5394,7 @@ Three ways were weighed. *Corners made by the reader:* a chord of an exponential
 - `rich3` of the coverage set finishes with at most 1.1 times ngspice 47's rms error against its careful run (`arom`, held out, is not looked at here).
 - At most 45 lines more in `src/` without tests, no line in `contract.zig` or the ABI, no model compiled again; decks without an EXP source keep their bytes.
 A miss of any of these is a stop, not a wider line.
+
+*The result: met, with one part judged on another tree.* The formula at whole time constants to 2e-15 on a swing of 2, a fall that is due first among them. The corpus's three decks pass and nothing else moves (pass 477 to 480). 38 lines more in `src/`: the first form had 50, for it held the exact range a source stays in,
+which only the windows' band reads and with a margin; two values that contain it do. Seven decks without an EXP source keep their bytes. `rich3` is 106 transistors of MOS level 3, refused on this branch for their gate charge; merged with `meyer-charge` (d54f903e) it finishes at 0.0038 rms, ngspice 47 as it comes at 0.0044.
+ngspice sets no corners for an EXP source ("no breakpoints (yet)", `vsrcacct.c`); here a step lands on both delays, as on a sine's.
