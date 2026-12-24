@@ -179,7 +179,7 @@ test "a sweep over a switch that remembers is refused by its name, and one over 
     defer arena.deinit();
     const text = "sweep\nvc c 0 0\nv1 s 0 1\nr1 s a 1k\ns1 a 0 c 0 sm\n.dc vc 0 5 0.5\n.model sm sw(ron=1 vt=2.5";
     const refused = try answer(arena.allocator(), text ++ " vh=0.5)\n");
-    try testing.expectEqual(device.Kind.ideal_switch, refused.refusal.?.hysteresis);
+    try testing.expectEqualStrings("ideal_switch", @tagName(refused.refusal.?.hysteresis));
     const answers = try answer(arena.allocator(), text ++ ")\n");
     try testing.expectEqual(null, answers.refusal);
     const points: Points = .{ .result = answers.results[0] };

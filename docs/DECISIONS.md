@@ -5403,7 +5403,7 @@ A sweep of anything but one source builds the circuit anew at every point: simpl
 **NL5. Where ngspice's rule surprises, ours says so.** `m=` on a call multiplies the elements' own, as HSPICE does,
 where ngspice replaces it. An `.ic` without `uic` is refused, not left out.
 **NL6. The linear controlled sources are in the default build**: E, F, G, H and I need them, and the four take 3.3
-seconds of one core to compile, once.
+seconds of one core to compile, once. So is `ideal_switch`, which S and W are (NL12).
 **NL7. A ledger holds `run.rows_per_query` rows a query.** A run records what a query stands on beside it; a
 ledger of one row a query was written past its end in a release build.
 **NL8. What the simulator tells a device is a value of its card by name**: `$temperature`, `$tnom` and `$gmin`, Verilog-A's
@@ -5451,3 +5451,24 @@ Taken so, a switch that moves its own control has no solution at the crossing: a
 - `logic_1k_switch` of the coverage set finishes, at most 1.1 times ngspice 47's rms.
 - At most 60 lines more in `src/` without tests, no line in `contract.zig` or the ABI, nothing in the time loop, no other model compiled again; decks without a switch keep their bytes.
 A miss of any of these is a stop, not a wider line. If a converter misses it, what is missing is said, not built.
+
+*Built otherwise than announced, in three places.* (1) The model is a file of ours, `ideal_switch.va`, 27 lines; `vswitch.va` and `cswitch.va` stay as they were copied. (2) Every switch gets the node that carries its control, a grounded one too: one way for all, two unknowns each.
+(3) The time stepping was not to be touched, and two files of it are. `integrate.watch`: a crossing may have a band, a Schmitt trigger's, for a level that no longer turns the switch still cut steps wherever rounding crossed it, down to the shortest; and where the trapezoid's slopes bend the interpolant back (outside 0 to 3 times the secant's), the crossing is sought on the secant: a femtosecond step after a jump leaves its rounding in the slope, which the trapezoid never damps, and the crossing was up to a step off.
+`integrate.clock`, one character, a fault that was there: a step sent back to an event ended on it without being told that it lands (`aimed < target` of two equal numbers), so that nothing restarted at order 1 with a tenth of the step, as after a cut. The digital counter of the bench pays 3.8% for it (26.1 to 27.1 ms), the pulsed converter's settled error falls from 0.0084 and 0.0042 to 0.0052 and 0.0018.
+A step sent to a level is solved anew and ends some 1e-7 V beside it, so a level counts as reached a millionth of itself early.
+
+*The result.* ngspice is 47 throughout.
+| Of the line | Here | ngspice 47 as it comes | |
+|---|---|---|---|
+| eleven decks of the corpus | all pass, 515 with them, nothing worse; the other 1,086 keep their bytes | | met |
+| oscillator, mean period over 100 us | 2.3e-5 short | 8.5% short (0.18% at `reltol=1e-6`) | met |
+| pulsed converter, rms of output and coil, whole run | 0.00053, 0.0012 | 0.00052, 0.0013 | met |
+| the same, its last 40 us | 0.0052, 0.0018 | 0.0050, 0.0017 | met |
+| self-switching converter, mean period; careful runs at steps of 0.5, 0.25 and 0.125 ns give 2,632.80, 2,633.08 and 2,633.23, so some 2,633.35 ns | 1.3 ns long | 0.2 ns short | **missed** |
+| the same, spread of single periods (0.1 in the careful run) | 1.5 ns | 22 ns | |
+| `logic_1k_switch`, rms | 0.0091 | 0.0080 | **missed**, 1.14 where 1.1 was asked |
+| the same over 8 phases of the switch's edge, each with its careful run | 0.0065 | 0.0108 | 0.71 |
+| code lines more in `src/` without tests | 58 | | met |
+Time of `logic_1k_switch`, one core: 0.359 s, ngspice 47 with KLU 1.54 s, 4.3 times.
+*What is missing, said and not built (request 67).* A step that is sent to a level and ends past it is not sent back once more: that is the 1.3 ns. And the step after a turn is judged by differences that reach over the jump of the current: at `reltol=1e-6` that asks for femtoseconds, where the rounding of a large capacitor is above the tolerance. Of 24 runs (the three circuits, `reltol` 1e-3 to 1e-6, with the default `trtol` and with 1) four stop so, both converters at 1e-6 and the self-switching one at 1e-5 with `trtol=1`; ngspice finishes all.
+A switch without a band that moves its own control stops here; ngspice 47 does not finish it in nine minutes.

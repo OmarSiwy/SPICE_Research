@@ -448,16 +448,16 @@ wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.1812692
 refused	hspice/value_modifier.sp	a controlled source by 'value' is not built, only a linear one
 refused	hspice/vec_stim.sp	'.vec' is no card this reader knows
 refused	hspice/vec_stim_ngspice.sp	'.vec' is no card this reader knows
-refused	hspice/w_coupled_cpl.sp	the engine has no 'W' element
-refused	hspice/w_coupled_cpl_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_element.sp	the engine has no 'W' element
-refused	hspice/w_element_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_lossless_delay.sp	the engine has no 'W' element
-refused	hspice/w_lossless_delay_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_settle.sp	the engine has no 'W' element
-refused	hspice/w_settle_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_txl.sp	the engine has no 'W' element
-refused	hspice/w_txl_ngspice.sp	the engine has no 'W' element
+refused	hspice/w_coupled_cpl.sp	no voltage source of this body is called '0'
+refused	hspice/w_coupled_cpl_ngspice.sp	no voltage source of this body is called '0'
+refused	hspice/w_element.sp	no voltage source of this body is called 'b'
+refused	hspice/w_element_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_lossless_delay.sp	no voltage source of this body is called 'b'
+refused	hspice/w_lossless_delay_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_settle.sp	no voltage source of this body is called 'b'
+refused	hspice/w_settle_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_txl.sp	no voltage source of this body is called 'b'
+refused	hspice/w_txl_ngspice.sp	no voltage source of this body is called 'b'
 pass	invalid/ac_negative_frequency.sp	a sweep of 10 points from -1e0 to 1e2
 pass	invalid/ac_zero_density.sp	a sweep of 0 points from 1e0 to 1e2
 pass	invalid/bench_topology_floating_node.sp	
@@ -669,12 +669,12 @@ pass	op/save_forms.sp
 pass	op/series_sources.sp	
 refused	op/sky130_opvars.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
 refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
-refused	op/switch_s_none.sp	the engine has no 'S' element
-refused	op/switch_s_off.sp	the engine has no 'S' element
-refused	op/switch_s_on.sp	the engine has no 'S' element
-refused	op/switch_w_none.sp	the engine has no 'W' element
-refused	op/switch_w_off.sp	the engine has no 'W' element
-refused	op/switch_w_on.sp	the engine has no 'W' element
+pass	op/switch_s_none.sp	
+pass	op/switch_s_off.sp	
+pass	op/switch_s_on.sp	
+pass	op/switch_w_none.sp	
+pass	op/switch_w_off.sp	
+pass	op/switch_w_on.sp	
 pass	op/tiny_output.sp	
 pass	op/tiny_resistors.sp	
 pass	op/two_sources_each_kind.sp	
@@ -804,7 +804,7 @@ pass	reference/mos_saturation.sp
 pass	reference/mos_threshold.sp	
 pass	reference/rlc_underdamped_step.sp	
 pass	reference/stiff_two_time_constants.sp	
-refused	reference/voltage_switch_hysteresis.sp	the engine has no 'S' element
+pass	reference/voltage_switch_hysteresis.sp	
 refused	regression/asrc_tc_1.sp	the engine has no 'B' element
 refused	regression/asrc_tc_2.sp	no function is called 'v'
 pass	regression/bjt_card_tempco.sp	
@@ -964,7 +964,7 @@ refused	tran/cpl_tran_odd_mode.sp	the engine has no 'P' element
 refused	tran/cpl_tran_sine_past_2048.sp	the engine has no 'P' element
 pass	tran/dc_only.sp	
 refused	tran/device_coupled_tlines.sp	the engine has no 'P' element
-refused	tran/device_cswitch.sp	the engine has no 'W' element
+pass	tran/device_cswitch.sp	
 wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[89] = 0.678749347, not 0.68138021588851
 pass	tran/device_ic_no_uic.sp	
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
@@ -976,8 +976,8 @@ refused	tran/device_mesa_oscillator_fast.sp	the engine has no 'B' element
 pass	tran/device_mos1_large_signal.sp	
 wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, not 0.89166217040845
 pass	tran/device_mos6_simpleinv.sp	
-refused	tran/device_switch.sp	the engine has no 'S' element
-refused	tran/device_switch_hysteresis.sp	the engine has no 'S' element
+pass	tran/device_switch.sp	
+pass	tran/device_switch_hysteresis.sp	
 refused	tran/device_tline.sp	the engine has no 'T' element
 refused	tran/device_urc.sp	the engine has no 'U' element
 pass	tran/device_vsource.sp	
@@ -1037,7 +1037,7 @@ pass	tran/source_t0_sin.sp
 refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
-refused	tran/switch_w_on_uic.sp	the engine has no 'S' element
+pass	tran/switch_w_on_uic.sp	
 refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
 refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
 unjudged	tran/tstart_tmax_ngspice.sp	axis_bounds

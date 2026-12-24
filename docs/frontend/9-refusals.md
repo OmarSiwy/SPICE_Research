@@ -34,7 +34,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 |---|---|
 | `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
 | `K`, coupled coils | none |
-| `S`, `W`, switches | a transistor with a large `w` |
+| `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
 | `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
 | a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
