@@ -72,7 +72,7 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         const kind = device.kindOf(batch);
         const model = device.modelOfKernel(kind);
         // The model's outputs, whatever kernel serves the card: the proxy ranks models.
-        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
+        kernel.* = .{ .kernel = kernelName(batch), .instances = batch.instance_count, .outputs = device.layoutOf(model).linearize_count, .gated = device.gated(batch), .model = if (model == kind) "" else @tagName(model), .in_lanes = device.inLanes(kind), .replays = assembly.canReplay(batch) };
         instances += batch.instance_count;
         classes += batch.class_count;
     }

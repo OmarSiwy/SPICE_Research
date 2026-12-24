@@ -91,12 +91,12 @@ pub const iterations_estimate = 11;
 pub const sweeps = true;
 
 /// The fewest points a segment of a warm sweep holds, by where its first
-/// point starts. P4 starts one for about the price of a warm point, so
-/// segments of 4 spread a short sweep over 16 workers; from zero on the
+/// point starts. P4 starts one for about the price of a warm point, and a
+/// seam costs one more (DECISIONS ST12), so segments of 8 spread a short sweep over 8 workers for an eighth; from zero on the
 /// ladder a start costs tens of iterations, which 32 points repay.
 /// Constants of the combination and not of the machine, so the cut, and
 /// with it a point's bytes, does not depend on the workers.
-pub const segment_points_min: std.enums.EnumArray(operating_point.Initialiser, u32) = .init(.{ .none = 32, .continuation = 32, .wave_order = 4 });
+pub const segment_points_min: std.enums.EnumArray(operating_point.Initialiser, u32) = .init(.{ .none = 32, .continuation = 32, .wave_order = 8 });
 
 /// The most segments one sweep is cut into.
 pub const segments_max = 64;
@@ -366,7 +366,12 @@ fn runWarm(
     if (std.mem.findScalar(bool, failed, true) != null) return error.OutOfMemory;
     // In the sweep's order: a segment solved again may end on another solution too.
     for (1..segment_count) |index| {
-        if (!joined[index - 1]) continue;
+        if (segments[index - 1].lane != segments[index].lane) continue;
+        // The way there has no point here: the sweep ends as one that failed, by the row its last solve names.
+        if (!joined[index - 1]) {
+            settled[segments[index].offset] = false;
+            continue;
+        }
         const reached = seams[(index - 1) * n ..][0..n];
         const point: usize = segments[index].offset;
         if (settled[point] and oneSolution(context.system.voltage, context.accuracy, reached, solutions[point * n ..][0..n])) continue;
@@ -458,6 +463,7 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
         total += batch.ladder.records[0].total();
         @memcpy(shared.seams[@as(usize, index) * n ..][0..n], batch.x[0..n]);
         shared.joined[index] = batch.state.verdicts[0] == .converged;
+        if (kept.converged_on != null) kept = batch.ladder.records[0];
     }
     shared.iterations[index] += total;
     shared.records[index] = kept;

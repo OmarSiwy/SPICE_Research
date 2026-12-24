@@ -356,7 +356,7 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **On a card.** One reduction over the rows, once an operating point.
 - **Shooting and harmonic balance.** Needed there as well: without it 68 of 1,543 periodic states of the trigger, from random guesses, are nonsense called converged.
 - **The start beside it.** What an unsettled component of the wave order hands over stays as it was: each other form costs more iterations (DECISIONS C12).
-- **Open.** A transient from voltages the caller gives. **Where:** `src/solver/nonlinear/balance.zig`.
+- **A transient from voltages the caller gives** is held to it in its first step, one step at a time and in a window. It needs a few iterations more there than `itl4` allows, and gets them. **Where:** `src/solver/nonlinear/balance.zig`.
 ### rv-linear First solve of a step without an evaluation: OPEN
 
 - **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.
