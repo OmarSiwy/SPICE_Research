@@ -1,0 +1,50 @@
+rc.txt                 workers=1                            same bytes  1006014 rows  accepted ('1006013',) iterations ('2012030',) to ('1013582',) factors ('7567',)  977.9 to 719.5 ms
+rc.txt                 workers=4                            same bytes  1006014 rows  accepted ('1006013',) iterations ('2012030',) to ('1013582',) factors ('7567',)  975.4 to 727.0 ms
+rc.txt                 workers=1 integrator=step_machine    same bytes  1000266 rows  accepted ('1000265',) iterations ('4001060',) to ('4000071',) factors ('1999541',)  2400.1 to 2372.2 ms
+rc.txt                 workers=1 published=updated          same bytes  1006014 rows  accepted ('1006013',) iterations ('2012030',) to ('2012030',) factors ('7567',)  1068.7 to 1051.4 ms
+rc.txt                 workers=1 method=gear2               same bytes  1006014 rows  accepted ('1006013',) iterations ('2012030',) to ('1017030',) factors ('11015',)  1098.5 to 757.7 ms
+rc.tran.txt            workers=1                            same bytes      120 rows  accepted ('119',) iterations ('238',) to ('149',) factors ('30',)  0.6 to 0.8 ms
+rc.tran.txt            workers=4                            same bytes      120 rows  accepted ('119',) iterations ('238',) to ('149',) factors ('30',)  0.6 to 0.5 ms
+rc.tran.txt            workers=1 integrator=step_machine    same bytes      108 rows  accepted ('107',) iterations ('428',) to ('424',) factors ('210',)  0.7 to 0.8 ms
+rc.tran.txt            workers=1 published=updated          same bytes      120 rows  accepted ('119',) iterations ('238',) to ('238',) factors ('30',)  0.6 to 0.6 ms
+rc.tran.txt            workers=1 method=gear2               same bytes      120 rows  accepted ('119',) iterations ('238',) to ('162',) factors ('43',)  0.8 to 0.6 ms
+ladder_20.tran.txt     workers=1                            same bytes      120 rows  accepted ('119',) iterations ('238',) to ('149',) factors ('30',)  0.7 to 0.7 ms
+ladder_20.tran.txt     workers=4                            same bytes      120 rows  accepted ('119',) iterations ('238',) to ('149',) factors ('30',)  0.9 to 0.8 ms
+ladder_20.tran.txt     workers=1 integrator=step_machine    same bytes      112 rows  accepted ('111',) iterations ('476',) to ('461',) factors ('223',)  1.1 to 1.0 ms
+ladder_20.tran.txt     workers=1 published=updated          same bytes      120 rows  accepted ('119',) iterations ('238',) to ('238',) factors ('30',)  0.6 to 0.9 ms
+ladder_20.tran.txt     workers=1 method=gear2               same bytes      120 rows  accepted ('119',) iterations ('238',) to ('162',) factors ('43',)  0.8 to 0.8 ms
+rlc.tran.txt           workers=1                            same bytes      123 rows  accepted ('122',) iterations ('246',) to ('246',) factors ('246',)  0.8 to 0.6 ms
+rlc.tran.txt           workers=4                            same bytes      123 rows  accepted ('122',) iterations ('246',) to ('246',) factors ('246',)  0.8 to 0.7 ms
+rlc.tran.txt           workers=1 integrator=step_machine    same bytes      109 rows  accepted ('108',) iterations ('432',) to ('432',) factors ('432',)  1.0 to 1.0 ms
+rlc.tran.txt           workers=1 published=updated          same bytes      123 rows  accepted ('122',) iterations ('246',) to ('246',) factors ('246',)  0.8 to 0.7 ms
+rlc.tran.txt           workers=1 method=gear2               same bytes      124 rows  accepted ('123',) iterations ('248',) to ('248',) factors ('248',)  0.7 to 0.7 ms
+latch.txt              workers=1                            same bytes      414 rows  accepted ('413',) iterations ('828',) to ('828',) factors ('828',)  4.8 to 4.6 ms
+latch.txt              workers=4                            same bytes      414 rows  accepted ('413',) iterations ('828',) to ('828',) factors ('828',)  4.8 to 4.8 ms
+latch.txt              workers=1 integrator=step_machine    same bytes      422 rows  accepted ('421',) iterations ('1761',) to ('1761',) factors ('1761',)  13.2 to 13.5 ms
+latch.txt              workers=1 published=updated          same bytes      414 rows  accepted ('413',) iterations ('828',) to ('828',) factors ('828',)  5.5 to 5.5 ms
+latch.txt              workers=1 method=gear2               same bytes      414 rows  accepted ('413',) iterations ('828',) to ('828',) factors ('828',)  5.2 to 4.7 ms
+ring_100.txt           workers=1                            same bytes      214 rows  accepted ('213',) iterations ('508',) to ('508',) factors ('508',)  13.9 to 14.5 ms
+ring_100.txt           workers=4                            same bytes      214 rows  accepted ('213',) iterations ('508',) to ('508',) factors ('508',)  13.8 to 13.6 ms
+ring_100.txt           workers=1 integrator=step_machine    same bytes      220 rows  accepted ('219',) iterations ('1001',) to ('1001',) factors ('1001',)  31.1 to 33.2 ms
+ring_100.txt           workers=1 published=updated          same bytes      214 rows  accepted ('213',) iterations ('508',) to ('508',) factors ('508',)  12.1 to 12.0 ms
+ring_100.txt           workers=1 method=gear2               same bytes      214 rows  accepted ('213',) iterations ('526',) to ('526',) factors ('526',)  11.0 to 11.0 ms
+sram_100.txt           workers=1                            same bytes      141 rows  accepted ('140',) iterations ('346',) to ('346',) factors ('346',)  7.7 to 7.8 ms
+sram_100.txt           workers=4                            same bytes      141 rows  accepted ('140',) iterations ('346',) to ('346',) factors ('346',)  8.5 to 8.0 ms
+sram_100.txt           workers=1 integrator=step_machine    same bytes      186 rows  accepted ('185',) iterations ('1225',) to ('1225',) factors ('1225',)  33.6 to 35.1 ms
+sram_100.txt           workers=1 published=updated          same bytes      141 rows  accepted ('140',) iterations ('346',) to ('346',) factors ('346',)  8.7 to 8.8 ms
+sram_100.txt           workers=1 method=gear2               same bytes      150 rows  accepted ('149',) iterations ('386',) to ('386',) factors ('386',)  8.6 to 8.8 ms
+line_1000.txt          workers=1                            same bytes      299 rows  accepted ('298',) iterations ('596',) to ('404',) factors ('106',)  14.1 to 10.4 ms
+line_1000.txt          workers=4                            same bytes      299 rows  accepted ('298',) iterations ('596',) to ('404',) factors ('106',)  11.8 to 11.7 ms
+line_1000.txt          workers=1 integrator=step_machine    same bytes      227 rows  accepted ('226',) iterations ('988',) to ('956',) factors ('462',)  41.6 to 38.8 ms
+line_1000.txt          workers=1 published=updated          same bytes      299 rows  accepted ('298',) iterations ('596',) to ('596',) factors ('106',)  13.8 to 13.8 ms
+line_1000.txt          workers=1 method=gear2               same bytes      299 rows  accepted ('298',) iterations ('596',) to ('436',) factors ('138',)  12.2 to 11.6 ms
+line_spread.txt        workers=1                            same bytes      300 rows  accepted ('299',) iterations ('598',) to ('406',) factors ('107',)  4.3 to 3.9 ms
+line_spread.txt        workers=4                            same bytes      300 rows  accepted ('299',) iterations ('598',) to ('406',) factors ('107',)  4.7 to 4.0 ms
+line_spread.txt        workers=1 integrator=step_machine    same bytes      283 rows  accepted ('282',) iterations ('1252',) to ('1188',) factors ('562',)  15.0 to 14.8 ms
+line_spread.txt        workers=1 published=updated          same bytes      300 rows  accepted ('299',) iterations ('598',) to ('598',) factors ('107',)  4.7 to 5.0 ms
+line_spread.txt        workers=1 method=gear2               same bytes      301 rows  accepted ('300',) iterations ('600',) to ('441',) factors ('141',)  4.6 to 4.5 ms
+net_30.txt             workers=1                            same bytes      184 rows  accepted ('183',) iterations ('382',) to ('382',) factors ('382',)  33.9 to 34.2 ms
+net_30.txt             workers=4                            same bytes      184 rows  accepted ('183',) iterations ('382',) to ('382',) factors ('382',)  45.3 to 40.2 ms
+net_30.txt             workers=1 integrator=step_machine    same bytes      167 rows  accepted ('166',) iterations ('736',) to ('736',) factors ('736',)  60.5 to 63.5 ms
+net_30.txt             workers=1 published=updated          same bytes      184 rows  accepted ('183',) iterations ('382',) to ('382',) factors ('382',)  32.7 to 33.4 ms
+net_30.txt             workers=1 method=gear2               same bytes      189 rows  accepted ('188',) iterations ('392',) to ('392',) factors ('392',)  31.4 to 32.6 ms

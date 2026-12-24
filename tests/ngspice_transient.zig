@@ -288,7 +288,9 @@ fn checkUpdated(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []co
 /// both against ngspice's: the capped run within the deck's tolerance at
 /// the reference's times; the default run on ngspice's points (times within
 /// a thousandth of the print step), within the deck's tolerance at each,
-/// with as many rejections and iterations within 1 percent. `counted` leaves
+/// with as many rejections and iterations within 1 percent, those counted that
+/// a circuit without a device leaves out: ngspice's confirming one of each
+/// attempt whose factor stands (DECISIONS SC16). `counted` leaves
 /// out where the default run's points lie and what they hold.
 fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const []const u8, points: enum { same, counted }) !void {
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -305,7 +307,9 @@ fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const
         try testing.expect(same.volts <= deck.default_volts);
     }
     try testing.expectEqual(deck.default_rejected, default.steps.rejected);
-    const iterations: f64 = @floatFromInt(default.steps.iterations);
+    const steps = default.steps;
+    const left_out = if (circuit.batches.len == 0) steps.accepted + steps.rejected - steps.factors else 0;
+    const iterations: f64 = @floatFromInt(steps.iterations + left_out);
     try testing.expect(@abs(iterations - @as(f64, @floatFromInt(deck.default_iterations))) <= 0.01 * iterations);
 }
 
