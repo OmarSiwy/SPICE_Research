@@ -342,8 +342,6 @@ test "replay with ngspice's point or with the step machine is refused by name" {
     linearised.published = .linearised;
     const point = try session(arena.allocator(), &circuit, linearised, .{ .bypass = .budget }, 1);
     try testing.expectEqual(run.Refusal{ .published = .linearised }, point.refusals[0].?);
-    const stages = try session(arena.allocator(), &circuit, params, .{ .bypass = .budget, .integrator = .step_machine }, 1);
-    try testing.expectEqual(plan.Field.bypass, stages.refusals[0].?.pin.field);
 }
 
 test "a session's rows say what replay was not judged with, and the planner then leaves it out" {

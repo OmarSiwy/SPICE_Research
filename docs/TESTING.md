@@ -208,7 +208,7 @@ test fails when it differs, and prints the block to paste.
 | `exact_product_front` | none: B3, a hook for FP64-poor cards | `src/solver/linear/sparse_lu/front.zig` (`exactProduct`) | Ozaki, Ogita, Oishi and Rump, Numer. Algorithms 59, 2012 (error-free splitting); round 4 brief 2.5, "Narrow precision" | `NotBuilt` |
 | `periodic_digital_state` | none: a digital primitive's bits in a periodic steady state | `src/analysis/pss.zig` (`shoot`) and `src/periodic/flow.zig` | ESpice `development` `src/analysis/pss/Shoot.zig` and `TODO.md` Part B 5.2 (a5364cd) | `LaneFailed` |
 | `settled_device_currents` | none: ngspice 47's test of each device's own current | `src/solver/nonlinear/newton.zig` (`accept`) | ngspice 47 `niconv.c`, `mos1conv.c`, `b4cvtest.c` (0638aaa16) | `TestUnexpectedResult` |
-| `warped_envelope` | 8, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
+| `warped_envelope` | 7, `warped_envelope` | `src/solver/integrate/warped_envelope.zig` | round 3 `timescales/s2_envelope.py` | `NotBuilt` |
 <!-- end of known gaps -->
 
 Before this table was committed, six checks were run against stand-in

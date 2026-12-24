@@ -152,7 +152,7 @@ fn build(plan: *Plan, at: *Field, machine: *const Machine, features: *const Feat
     assert(features.time_steps >= 1);
     assert(features.samples >= 1);
     assert(features.unknowns >= 1);
-    for ([_]f64{ features.linear_parasitic_share, features.digital_share, features.duplicate_state_fraction }) |share| {
+    for ([_]f64{ features.linear_parasitic_share, features.duplicate_state_fraction }) |share| {
         assert(share >= 0);
         assert(share <= 1);
     }
@@ -222,7 +222,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
     else if (overrides.integrator == .none)
         return error.PinNotApplicable
     else
-        try registeredOr(planning.Integrator, overrides.integrator, .trapezoid_gear2, .step_machine, .step_machine, features, contract));
+        pinnedOr(planning.Integrator, overrides.integrator, .trapezoid_gear2));
 
     at.* = .initialiser;
     set(&combined, .initialiser, if (family != .operating_point or !features.chooses_start)
@@ -233,7 +233,7 @@ fn combine(at: *Field, features: *const Features, contract: Contract, overrides:
         try registeredOr(planning.Initialiser, overrides.initialiser, .continuation, .wave_order, .wave_order_start, features, contract));
 
     at.* = .bypass;
-    set(&combined, .bypass, try bypassOf(features, combined.values.integrator, contract, overrides));
+    set(&combined, .bypass, try bypassOf(features, contract, overrides));
 
     at.* = .estimator;
     set(&combined, .estimator, if (features.samples == 1)
@@ -289,7 +289,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     const threads = located.values.threads;
 
     at.* = .window;
-    set(&located, .window, try window(host, features, what.integrator, contract, overrides.window));
+    set(&located, .window, try window(host, features, contract, overrides.window));
 
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
@@ -402,13 +402,12 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
 
 /// Which transistors an iteration evaluates: the pin where it applies and the
 /// contract allows its class; else replay on a budget, else bit-equal
-/// bypass, each where it is admitted and proven. The step machine publishes
-/// the point of its own stages, which a replay's budget was not judged with,
-/// and a window of steps runs without replay: beside either a pin of it is
+/// bypass, each where it is admitted and proven. A window of steps runs
+/// without replay: beside one a pin of it is
 /// refused and the planner does not choose it. Where it steps back so, and nothing takes its place, the reason says it.
-fn bypassOf(features: *const Features, integrator: planning.Integrator, contract: Contract, overrides: Overrides) Error!Choice(planning.Bypass) {
+fn bypassOf(features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Bypass) {
     const pin = overrides.bypass;
-    const applies = features.family == .transient and integrator == .trapezoid_gear2 and (overrides.window orelse 1) == 1;
+    const applies = features.family == .transient and (overrides.window orelse 1) == 1;
     if (pin == .budget and !applies) return error.PinNotApplicable;
     const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
     if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
@@ -425,8 +424,8 @@ fn bypassOf(features: *const Features, integrator: planning.Integrator, contract
 /// allows its class, else one until the window has passed its kill line on
 /// real cores inside this core (`window_proven`), and from then on one a
 /// core for a single transient of enough transistors.
-fn window(host: *const Host, features: *const Features, integrator: planning.Integrator, contract: Contract, pin: ?u32) Error!Choice(u32) {
-    const applies = features.family == .transient and features.lanes == 1 and integrator == .trapezoid_gear2;
+fn window(host: *const Host, features: *const Features, contract: Contract, pin: ?u32) Error!Choice(u32) {
+    const applies = features.family == .transient and features.lanes == 1;
     if (pin) |lanes| {
         if (lanes == 0 or lanes > window_max) return error.PinUnavailable;
         if (lanes == 1) return .{ .value = 1, .reason = .pinned };

@@ -154,7 +154,6 @@
         // Transients behind a held factor against exact ones: steps, answers, windows, lanes, refusals.
         .{ .path = "held.zig" },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
-        .{ .path = "step_machine.zig" },
         // The small-signal analyses on the shared example against the collection's scripts.
         .{ .path = "small_signal.zig" },
         // The periodic steady state: shooting and harmonic balance against the collection, against each other and the transient.

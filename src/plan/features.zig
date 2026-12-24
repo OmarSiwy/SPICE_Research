@@ -160,8 +160,6 @@ pub const Features = struct {
 
     /// The share of elements that are linear parasitics, 0 to 1.
     linear_parasitic_share: f64 = 0,
-    /// The share of the circuit that is digital, 0 to 1; it sets the per-step overhead.
-    digital_share: f64 = 0,
     /// The fraction of device evaluations whose inputs repeat another's bit for bit, 0 to 1.
     duplicate_state_fraction: f64 = 0,
 

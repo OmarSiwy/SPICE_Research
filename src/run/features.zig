@@ -4,9 +4,7 @@
 //! that owner's plain data: counts and shares from the circuit, `z` from
 //! the technique's pattern, `nnz(L+U)`, `F`, depth, the widest front and
 //! the share of F in wide fronts from the sparse LU's symbolic step, and the
-//! family, iterations and lanes from the analysis and the schedule. The
-//! digital share counts the instances of the digital primitives: the
-//! hand-written models that declare `State` (DECISIONS P9), as `pss` finds them.
+//! family, iterations and lanes from the analysis and the schedule.
 //! Cites: build brief 4.9 ("Features"); circuit-sim-by-hand
 //! `00-shared-example.md` section 7 (the symbols); docs/REQUESTS.md,
 //! requests 7, 8 and 9.
@@ -70,7 +68,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
     assert(circuit.unknown_count >= 1);
     var instances: u32 = 0;
     var classes: u32 = 0;
-    var digital: u32 = 0;
     var keeps_state = false;
     for (circuit.batches, kernels) |batch, *kernel| {
         const kind = device.kindOf(batch);
@@ -80,7 +77,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         instances += batch.instance_count;
         classes += batch.class_count;
         keeps_state = keeps_state or device.layoutOf(kind).state_count > 0;
-        if (device.handWrittenOf(kind) != null and device.layoutOf(kind).state_count > 0) digital += batch.instance_count;
     }
     const linear: u32 = @intCast(circuit.voltage_sources.volts.len + circuit.resistors.siemens.len +
         circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len);
@@ -100,7 +96,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .chooses_start = analysis.chooses_start,
         .linear_parasitic_share = if (devices == 0) 0 else @as(f64, @floatFromInt(parasitics)) / @as(f64, @floatFromInt(devices)),
         .duplicate_state_fraction = if (instances == 0) 0 else 1 - @as(f64, @floatFromInt(classes)) / @as(f64, @floatFromInt(instances)),
-        .digital_share = if (devices == 0) 0 else @as(f64, @floatFromInt(digital)) / @as(f64, @floatFromInt(devices)),
         .factor_pairs = counts.pairs,
         .critical_path_depth = counts.depth,
         .widest_front = counts.widest_front,
@@ -122,7 +117,6 @@ pub fn of(circuit: *const Circuit, factored: Pattern, counts: sparse_lu.Counts, 
         .scaled_condition = if (trial) |measured| measured.condition else null,
     };
     assert(features.duplicate_state_fraction >= 0);
-    assert(features.digital_share <= 1);
     assert(features.factor_nonzeros >= features.jacobian_nonzeros);
     return features;
 }

@@ -1,28 +1,25 @@
 //! The past of one quantity of a lane batch on its time grid: the rows'
 //! charges, or the unknowns. Per entry and lane, the value at an attempt's
 //! new point, at the last accepted point and the two before it, the rates
-//! at the new and the accepted point, and a stage point with its rate (B5's
-//! inside a step); per lane, which of them an attempt reads and with what
-//! weight. `rate` writes the new point's rate from the companion's weights,
-//! `accept` shifts an accepted lane's past by one point, `stage` keeps a
-//! lane's new point as its step's stage point, and `discard` gives a
-//! rejected lane back its accepted point. Every move is per lane and leaves
+//! at the new and the accepted point; per lane, which of them an attempt
+//! reads and with what weight. `rate` writes the new point's rate from the
+//! companion's weights, `accept` shifts an accepted lane's past by one
+//! point, and `discard` gives a rejected lane back its accepted point. Every move is per lane and leaves
 //! the other lanes' bytes as they were.
 //! Cites: ngspice `CKTstates[0..3]` and the companion current `CKTstate0[qcap+1]`
 //! (`niinteg.c`, `cktterr.c`) through the `spice-engine` skill, step 4; build
-//! brief 4.7 (a stage point never commits; a rejected step restores).
+//! brief 4.7 (a rejected step restores).
 //!
 //! Contents:
 //! - `pub const Past = struct`: the past of one quantity of a lane batch.
 //!     - `pub fn init(gpa: Allocator, entry_count: u32, lane_count: u32) Allocator.Error!Past`
 //!     - `pub fn deinit(past: *Past, gpa: Allocator) void`
 //!     - `pub fn start(past: *Past, values: []const f64) void`
-//!     - `pub fn reads(past: Past) [4][]const f64`
+//!     - `pub fn reads(past: Past) [3][]const f64`
 //!     - `pub fn rate(past: *Past, current: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn accept(past: *Past, lanes: []const bool) void`
-//!     - `pub fn stage(past: *Past, lanes: []const bool) void`
 //!     - `pub fn discard(past: *const Past, lanes: []const bool, into: []f64) void`
-//!     - `pub fn predict(past: *const Past, factors: []const f64, stages: []const u8, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn replace(past: *Past, lane: usize, values: []const f64, rates: []const f64) void`
 
 const std = @import("std");
@@ -43,8 +40,6 @@ pub const Past = struct {
     at: [4][]f64,
     /// The rate at the new point (`[0]`) and at the last accepted one (`[1]`).
     rates: [2][]f64,
-    /// The stage point of the step being taken, and its rate.
-    stage_point: [2][]f64,
     lane_count: u32,
     /// One allocation for every plane.
     memory: []f64,
@@ -54,20 +49,19 @@ pub const Past = struct {
     pub fn init(gpa: Allocator, entry_count: u32, lane_count: u32) Allocator.Error!Past {
         assert(lane_count >= 1);
         const length = @as(usize, entry_count) * lane_count;
-        const memory = try gpa.alloc(f64, 8 * length);
+        const memory = try gpa.alloc(f64, 6 * length);
         var past: Past = undefined;
         past.lane_count = lane_count;
         past.memory = memory;
         for (&past.at, 0..) |*plane, k| plane.* = memory[k * length ..][0..length];
         for (&past.rates, 0..) |*plane, k| plane.* = memory[(4 + k) * length ..][0..length];
-        for (&past.stage_point, 0..) |*plane, k| plane.* = memory[(6 + k) * length ..][0..length];
-        assert(past.stage_point[1].len == length);
+        assert(past.rates[1].len == length);
         return past;
     }
 
     /// Frees the planes.
     pub fn deinit(past: *Past, gpa: Allocator) void {
-        assert(past.memory.len == 8 * past.at[0].len);
+        assert(past.memory.len == 6 * past.at[0].len);
         gpa.free(past.memory);
         past.* = undefined;
     }
@@ -77,16 +71,14 @@ pub const Past = struct {
     pub fn start(past: *Past, values: []const f64) void {
         assert(values.len == past.at[0].len);
         for (past.at) |plane| @memcpy(plane, values);
-        @memcpy(past.stage_point[0], values);
         for (past.rates) |plane| @memset(plane, 0);
-        @memset(past.stage_point[1], 0);
     }
 
     /// The planes an attempt's history reads, in the order of its weights:
-    /// the accepted point, the one before, the rate there, the stage point.
-    pub fn reads(past: Past) [4][]const f64 {
+    /// the accepted point, the one before, the rate there.
+    pub fn reads(past: Past) [3][]const f64 {
         assert(past.at[1].len == past.rates[1].len);
-        return .{ past.at[1], past.at[2], past.rates[1], past.stage_point[0] };
+        return .{ past.at[1], past.at[2], past.rates[1] };
     }
 
     /// The rate at the new point, `current[lane] at[0] + history`, into
@@ -118,14 +110,6 @@ pub const Past = struct {
         moveLanes(past.rates[1], past.rates[0], lanes);
     }
 
-    /// Keeps the new point and its rate of every lane flagged in `lanes` as
-    /// the stage point of its step. Asserts one flag per lane.
-    pub fn stage(past: *Past, lanes: []const bool) void {
-        assert(lanes.len == past.lane_count);
-        moveLanes(past.stage_point[0], past.at[0], lanes);
-        moveLanes(past.stage_point[1], past.rates[0], lanes);
-    }
-
     /// Writes the accepted point of every lane flagged in `lanes` into
     /// `into`, which holds the entries of every lane and may be longer
     /// (an iterate with its ground entry). Asserts one flag per lane.
@@ -137,15 +121,12 @@ pub const Past = struct {
 
     /// Writes the first iterate of every lane flagged in `lanes` into
     /// `into` (which may be longer: an iterate with its ground entry),
-    /// ngspice's MODEINITPRED: the point the attempt starts from plus
-    /// `factors[lane]` times its difference from the point before. A lane
-    /// at stage 0 starts from its accepted point, the one before it behind;
-    /// a lane at B5's second stage (`stages[lane] == 1`) starts from its
-    /// stage point, the accepted point behind. Asserts one entry per lane.
-    pub fn predict(past: *const Past, factors: []const f64, stages: []const u8, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
-        assert(factors.len == past.lane_count and stages.len == past.lane_count);
+    /// ngspice's MODEINITPRED: the accepted point plus `factors[lane]`
+    /// times its difference from the one before. Asserts one entry per lane.
+    pub fn predict(past: *const Past, factors: []const f64, lanes: []const bool, into: []f64, pool: *exec.Pool, width: exec.Width) void {
+        assert(factors.len == past.lane_count);
         assert(lanes.len == past.lane_count and into.len >= past.at[1].len);
-        const context: Prediction = .{ .past = past, .factors = factors, .stages = stages, .lanes = lanes, .into = into };
+        const context: Prediction = .{ .past = past, .factors = factors, .lanes = lanes, .into = into };
         elements.run(pool, width, past.lane_count, past.at[1].len / past.lane_count, &context, predictEntries);
     }
 
@@ -165,7 +146,7 @@ pub const Past = struct {
 };
 
 /// What `Past.predict` passes to its entries.
-const Prediction = struct { past: *const Past, factors: []const f64, stages: []const u8, lanes: []const bool, into: []f64 };
+const Prediction = struct { past: *const Past, factors: []const f64, lanes: []const bool, into: []f64 };
 
 // ---- private ----
 
@@ -173,21 +154,18 @@ const Prediction = struct { past: *const Past, factors: []const f64, stages: []c
 fn predictEntries(comptime G: type, of: *const Prediction, lane: usize, first: usize, end: usize) void {
     const F = G.F;
     var moves = F.none;
-    var staged = F.none;
     for (0..if (G.step == F.width) 1 else F.width) |k| {
         // One lane fills the whole vector when it runs over entries.
         const bit: F.Mask = if (G.step == F.width) F.every else @as(F.Mask, 1) << @intCast(k);
         if (of.lanes[lane + k]) moves = F.either(moves, bit);
-        if (of.stages[lane + k] != 0) staged = F.either(staged, bit);
     }
     if (!F.any(moves)) return;
     const factor = G.perLane(of.factors, lane);
     var entry = first;
     while (entry < end) : (entry += G.step) {
         const at = laneIndex(entry, lane, of.lanes.len);
-        const accepted = F.load(of.past.at[1], at);
-        const from = F.select(staged, F.load(of.past.stage_point[0], at), accepted);
-        const behind = F.select(staged, accepted, F.load(of.past.at[2], at));
+        const from = F.load(of.past.at[1], at);
+        const behind = F.load(of.past.at[2], at);
         F.store(of.into, at, F.select(moves, from + factor * (from - behind), F.load(of.into, at)));
     }
 }
@@ -265,28 +243,27 @@ test "a lane alone keeps the points its batch-mates' copies would give it" {
     }
     var one: [2]f64 = undefined;
     var two: [4]f64 = undefined;
-    alone.predict(&.{0.5}, &.{0}, &.{true}, &one, &pool, .w4);
-    beside.predict(&.{ 0.5, 0.5 }, &.{ 0, 0 }, &.{ true, true }, &two, &pool, .w2);
+    alone.predict(&.{0.5}, &.{true}, &one, &pool, .w4);
+    beside.predict(&.{ 0.5, 0.5 }, &.{ true, true }, &two, &pool, .w2);
     try testing.expectEqualSlices(f64, &.{ two[0], two[2] }, &one);
 }
 
 test "the first iterate is the line through each flagged lane's own two points; other lanes keep theirs" {
     // Oracle: the line `from + factor (from - behind)` worked by hand. Two entries, three
-    // lanes: lane 0 at stage 0 from its accepted point 3 (behind 1) by 0.5 gives 4 and from
-    // 30 (behind 10) gives 40; lane 1 at stage 1 from its stage point 6 (behind its accepted
-    // point 4) by 2 gives 10 and from 60 (behind 40) gives 100; lane 2 is not flagged.
+    // lanes: lane 0 from its accepted point 3 (behind 1) by 0.5 gives 4 and from 30 (behind
+    // 10) gives 40; lane 1 from 6 (behind 4) by 2 gives 10 and from 60 (behind 40) gives
+    // 100; lane 2 is not flagged.
     const gpa = testing.allocator;
     var past: Past = try .init(gpa, 2, 3);
     defer past.deinit(gpa);
-    @memcpy(past.at[1], &[_]f64{ 3, 4, 5, 30, 40, 50 });
-    @memcpy(past.at[2], &[_]f64{ 1, 0, 0, 10, 0, 0 });
-    @memcpy(past.stage_point[0], &[_]f64{ 0, 6, 0, 0, 60, 0 });
+    @memcpy(past.at[1], &[_]f64{ 3, 6, 5, 30, 60, 50 });
+    @memcpy(past.at[2], &[_]f64{ 1, 4, 0, 10, 40, 0 });
     var iterate = [7]f64{ 9, 9, 9, 9, 9, 9, 0 };
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
     for (std.enums.values(exec.Width)) |width| {
         iterate = .{ 9, 9, 9, 9, 9, 9, 0 };
-        past.predict(&.{ 0.5, 2, 3 }, &.{ 0, 1, 0 }, &.{ true, true, false }, &iterate, &pool, width);
+        past.predict(&.{ 0.5, 2, 3 }, &.{ true, true, false }, &iterate, &pool, width);
         try testing.expectEqualSlices(f64, &.{ 4, 10, 9, 40, 100, 9, 0 }, &iterate);
     }
 }

@@ -145,13 +145,9 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Repo
     return reduced;
 }
 
-/// Fails unless two step records count the same; the audit is a value and
-/// may move by rounding.
+/// Fails unless two step records count the same.
 fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps) !void {
-    var counted = got;
-    if (!std.math.isNan(want.audit)) try testing.expectApproxEqRel(want.audit, got.audit, 1e-3);
-    counted.audit = want.audit;
-    try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&counted));
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&want), std.mem.asBytes(&got));
 }
 
 /// Fails unless `got` has `want`'s points, each value within `share` of its
@@ -283,7 +279,7 @@ test "a production model's chain, one step at a time and in a window of steps" {
     };
 }
 
-test "a digital boundary behind a fixed clock counts at the same steps, by either integrator" {
+test "a digital boundary behind a fixed clock counts at the same steps" {
     // Oracle: the same run with the whole matrix pinned. The clock is an eliminated node
     // that a bridge reads, and the run watches it: every flip is an event on it.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -293,10 +289,8 @@ test "a digital boundary behind a fixed clock counts at the same steps, by eithe
     var watched: [3]tran.Crossing = undefined;
     for (&watched, 0..) |*crossing, stage| crossing.* = .{ .node = digital.clockPin(&circuit, @intCast(stage)), .threshold = digital.watch_volts };
     const parameters: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 5 * digital.clock_period, .print_step = 5e-11, .step_max = 5e-11, .crossings = &watched }} };
-    for ([_]plan.Integrator{ .trapezoid_gear2, .step_machine }) |integrator| {
-        const report = try expectSame(arena.allocator(), &circuit, .{ .queries = &one_tran, .parameters = parameters, .accuracy = .{ .itl4 = 50 }, .pins = .{ .integrator = integrator } });
-        try testing.expect(report.events[0].len >= 5);
-    }
+    const report = try expectSame(arena.allocator(), &circuit, .{ .queries = &one_tran, .parameters = parameters, .accuracy = .{ .itl4 = 50 } });
+    try testing.expect(report.events[0].len >= 5);
 }
 
 test "each lane of a supply sweep has the bytes of its run alone, at every width and worker count" {
