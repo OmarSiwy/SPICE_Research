@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates tests/fixtures/ngspice_transient.zon: ngspice 45.2's transients
+"""Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
 of four decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:

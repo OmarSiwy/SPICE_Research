@@ -1,7 +1,7 @@
 //! ESpice's sparse solvers on dumped Newton systems (`dump.patch`): one line per file and way with the nanoseconds of the
 //! set-up, the first pivoted factor, a refactor and a solve, the residual, the fill and the multiply-add pairs.
 //! Compiled inside a worktree of ESpice, copied beside its solver files (`build.sh`).
-//! Usage: `theirs <threads> <file.sys>...`; past one thread only the refactors that take several run.
+//! Usage: `theirs <threads> <file.sys>...`; past one thread only the refactors that take several run. `theirs dense`: its dense LU.
 
 const std = @import("std");
 const num = @import("core").numerics;
@@ -9,6 +9,7 @@ const direct = @import("direct.zig");
 const subtree = @import("subtree.zig");
 const lu_kernels = @import("kernels/lu.zig");
 const order = @import("order.zig");
+const dense_lu = @import("dense_lu.zig");
 const options = @import("bench_options");
 
 const Systems = struct {
@@ -72,6 +73,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
     const arguments = try init.minimal.args.toSlice(arena);
+    if (std.mem.eql(u8, arguments[1], "dense")) return dense(arena);
     const threads = try std.fmt.parseInt(u8, arguments[1], 10);
     for (arguments[2..]) |path| {
         const s: Systems = try .read(arena, io, path);
@@ -81,7 +83,113 @@ pub fn main(init: std.process.Init) !void {
             continue;
         }
         inline for (options.ways) |way| try alone(gpa, arena, name, s, way);
+        try orders(gpa, arena, name, s);
         try bordered(gpa, arena, name, s);
+    }
+}
+
+/// The ordering alone: its time, the entries and pairs diagonal pivots give it, the blocks of its triangular form, and nested
+/// dissection forced where the branch has it; then the compare that skips a factor of the same values.
+fn orders(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, s: Systems) !void {
+    const slab = try gpa.alloc(u32, order.wsSize(s.n, s.rows.len));
+    defer gpa.free(slab);
+    const q = try arena.alloc(u32, s.n);
+    const starts = try arena.alloc(u32, s.n + 1);
+    var ws = order.Ws.init(slab);
+    const count = try order.blocks(s.n, s.starts, s.rows, q, starts, &ws);
+    var largest: u32 = 0;
+    for (starts[0..count], starts[1 .. count + 1]) |from, to| largest = @max(largest, to - from);
+    const forced = @hasDecl(order, "orderWith");
+    for (0..if (forced) 2 else 1) |which| {
+        var times: [5]u64 = undefined;
+        for (&times) |*time| {
+            const t0 = now();
+            if (which == 0) try order.order(s.n, s.starts, s.rows, q, &ws) else if (forced) try order.orderWith(s.n, s.starts, s.rows, q, &ws, .{ .nd = .force });
+            time.* = now() - t0;
+        }
+        const entries, const pairs = try costOf(arena, s, q);
+        std.debug.print("{s} {s} 1 setup {d} fill {d} pairs {d} blocks {d} largest {d}\n", .{ name, if (which == 0) "order" else "dissection", median(&times), entries, pairs, count, largest });
+    }
+    var solver: direct.Solver = try .init(gpa, s.n, s.starts, s.rows, null, .{});
+    defer solver.deinit();
+    try solver.factor(s.values(0), .{});
+    var times: [101]u64 = undefined;
+    for (&times) |*time| {
+        const t0 = now();
+        std.mem.doNotOptimizeAway(solver.unchanged(s.values(0)));
+        time.* = now() - t0;
+    }
+    std.debug.print("{s} same 1 refactor {d}\n", .{ name, median(&times) });
+}
+
+/// The entries of L, U and the pivots, and the pairs, of a factor on the diagonal in the order `q`, on the pattern made symmetric.
+fn costOf(arena: std.mem.Allocator, s: Systems, q: []const u32) ![2]u64 {
+    const n = s.n;
+    const place = try arena.alloc(u32, n);
+    for (q, 0..) |c, k| place[c] = @intCast(k);
+    const below = try arena.alloc(std.ArrayList(u32), n);
+    @memset(below, .empty);
+    for (0..n) |c| for (s.rows[s.starts[c]..s.starts[c + 1]]) |r| {
+        const a = place[c];
+        const b = place[r];
+        if (a != b) try below[@min(a, b)].append(arena, @max(a, b));
+    };
+    const mark = try arena.alloc(u32, n);
+    @memset(mark, std.math.maxInt(u32));
+    const children = try arena.alloc(std.ArrayList(u32), n);
+    @memset(children, .empty);
+    const width = try arena.alloc(u64, n);
+    const upper = try arena.alloc(u64, n);
+    @memset(upper, 0);
+    var entries: u64 = n;
+    var pairs: u64 = 0;
+    for (0..n) |k| {
+        var rows: std.ArrayList(u32) = .empty;
+        mark[k] = @intCast(k);
+        for (below[k].items) |r| if (mark[r] != k) {
+            mark[r] = @intCast(k);
+            try rows.append(arena, r);
+        };
+        for (children[k].items) |child| for (below[child].items) |r| if (r != k and mark[r] != k) {
+            mark[r] = @intCast(k);
+            try rows.append(arena, r);
+        };
+        below[k] = rows;
+        width[k] = rows.items.len;
+        entries += 2 * width[k];
+        pairs += width[k] * width[k];
+        if (rows.items.len > 0) try children[std.mem.min(u32, rows.items)].append(arena, @intCast(k));
+    }
+    return .{ entries, pairs };
+}
+
+/// Its dense LU on random matrices, a factor and a solve.
+fn dense(arena: std.mem.Allocator) !void {
+    var prng: std.Random.DefaultPrng = .init(7);
+    for ([_]usize{ 8, 16, 32, 64, 128, 256, 512 }) |n| {
+        const kept = try arena.alloc(f64, n * n);
+        for (kept) |*v| v.* = prng.random().float(f64) - 0.5;
+        const a = try arena.alloc(f64, n * n);
+        const piv = try arena.alloc(u32, n);
+        const x = try arena.alloc(f64, n);
+        @memset(x, 1);
+        const rounds = std.math.clamp(200_000_000 / (n * n * n), 5, rounds_max);
+        const times = try arena.alloc([2]u64, rounds);
+        for (times) |*time| {
+            @memcpy(a, kept);
+            const t0 = now();
+            try dense_lu.factorize(n, a, piv);
+            const t1 = now();
+            dense_lu.solveFactored(n, a, piv, x, x);
+            time.* = .{ t1 - t0, now() - t1 };
+        }
+        var both: [2]u64 = undefined;
+        const line = try arena.alloc(u64, rounds);
+        for (&both, 0..) |*b, i| {
+            for (line, times) |*l, t| l.* = t[i];
+            b.* = median(line);
+        }
+        std.debug.print("dense{d} dense 1 refactor {d} solve {d}\n", .{ n, both[0], both[1] });
     }
 }
 
@@ -152,7 +260,8 @@ fn alone(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, s: 
 
 /// The refactors that take several threads: by ticket (`HostRefactor`) and by subtrees, whether ESpice's prices admit them or not.
 fn several(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, name: []const u8, s: Systems, threads: u8) !void {
-    var solver: direct.Solver = try .init(gpa, s.n, s.starts, s.rows, null, .{});
+    const leveled = @hasDecl(lu_kernels.HostRefactor, "initOpts");
+    var solver: direct.Solver = try .init(gpa, s.n, s.starts, s.rows, null, if (leveled) knobsOf("runs") else .{});
     defer solver.deinit();
     try solver.factor(s.values(0), .{});
     const lu = solver.sparse() orelse return;
@@ -164,9 +273,15 @@ fn several(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, name: [
     defer ticket.deinit(gpa);
     var trees = try subtree.Plan.init(gpa, lu, s.starts, threads, .{ .min_speedup = 0 });
     defer if (trees) |*p| p.deinit(gpa);
+    // Of `development`: runs of a supernode as one step, and the tail in tiles.
+    var better: [2]?lu_kernels.HostRefactor = .{ null, null };
+    if (leveled) for (&better, 0..) |*one, tiles| {
+        if (tiles == 1 or lu.runs.admitted) one.* = try .initOpts(gpa, lu, s.starts, growth, .{ .runs = lu.runs.admitted, .tile = tiles == 1 });
+    };
+    defer for (&better) |*one| if (one.*) |*made| made.deinit(gpa);
     const x = try arena.alloc(f64, s.n);
-    for (0..2) |which| {
-        if (which == 1 and trees == null) continue;
+    for (0..4) |which| {
+        if (which == 1 and trees == null or which >= 2 and better[which - 2] == null) continue;
         var times: [rounds_max]u64 = undefined;
         var done: usize = 0;
         var worst: f64 = 0;
@@ -175,7 +290,11 @@ fn several(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, name: [
             var factoring: u64 = 0;
             for (0..s.count()) |k| {
                 const t0 = now();
-                if (which == 0) try ticket.run(lu, s.values(k), io, threads) else try trees.?.run(lu, s.starts, s.values(k), growth, io);
+                switch (which) {
+                    0 => try ticket.run(lu, s.values(k), io, threads),
+                    1 => try trees.?.run(lu, s.starts, s.values(k), growth, io),
+                    else => try better[which - 2].?.run(lu, s.values(k), io, threads),
+                }
                 factoring += now() - t0;
                 if (done > 0) continue;
                 lu.solve(s.right(k), x);
@@ -183,7 +302,7 @@ fn several(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, name: [
             }
             times[done] = factoring / s.count();
         }
-        std.debug.print("{s} {s} {d} refactor {d} residual {e:.1} admitted {s}\n", .{ name, if (which == 0) "ticket" else "subtree", threads, median(times[0..done]), worst, admitted });
+        std.debug.print("{s} {s} {d} refactor {d} residual {e:.1} admitted {s}\n", .{ name, ([_][]const u8{ "ticket", "subtree", "ticket-runs", "ticket-tiles" })[which], threads, median(times[0..done]), worst, admitted });
     }
 }
 

@@ -715,8 +715,8 @@ test "a single-precision factor, the front kernel's preconditioner implementatio
         for (rhs) |*v| v.* = random.float(f64) * 2 - 1;
         const narrow_rhs = try arena.alloc(f32, rhs.len);
         for (narrow_rhs, rhs) |*narrow, wide| narrow.* = @floatCast(wide);
-        replay.solveSupernodes(Lanes(f64, lanes), &symbolic, double, rhs, n, lanes, 0);
-        replay.solveSupernodes(Lanes(f32, lanes), &symbolic, singles[0], narrow_rhs, n, lanes, 0);
+        replay.solveLanes(Lanes(f64, lanes), &symbolic, double, rhs, n, lanes, 0);
+        replay.solveLanes(Lanes(f32, lanes), &symbolic, singles[0], narrow_rhs, n, lanes, 0);
         var largest: f64 = 0;
         var worst: f64 = 0;
         for (rhs, narrow_rhs) |wide, narrow| {

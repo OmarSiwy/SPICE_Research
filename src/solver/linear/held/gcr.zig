@@ -209,7 +209,7 @@ pub fn Space(comptime T: type) type {
             crew.end(&run.last);
             if (run.out_of_memory) return error.OutOfMemory;
             space.used = run.k + @intFromBool(run.ending == .solved);
-            if (run.ending == .spent) for (0..structure.tree.parts) |part| {
+            if (run.ending != .solved) for (0..structure.tree.parts) |part| {
                 space.reach = @max(space.reach, space.sums[part * sums_stride]);
             };
             return run.ending.?;
@@ -458,11 +458,11 @@ pub fn Space(comptime T: type) type {
                                 system.rhs[unknown * system.lanes + system.lane] = value.*;
                             }
                         },
-                        .spent => {
+                        .spent, .stalled => {
                             var i: usize = span.from;
                             while (i < span.to) : (i += width) most = @max(most, @abs(@as(Wide, space.solution[i..][0..width].*)) * @as(Wide, @floatCast(@as(V, space.inverse_tolerance[i..][0..width].*))));
                         },
-                        .stalled, .unsound => {},
+                        .unsound => {},
                     }
                 };
                 // Per part, zero but for a worker's first: the caller takes the largest.

@@ -13,8 +13,8 @@ Written 23 December 2026, brought up to date the same evening on the owner's own
 
 The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants "the ultimate SPICE engine": a circuit-solver **core** in Zig 0.17.1, with the cleanest and most performant code, built from all the research.
 
-- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case, and it holds (least: 3.16).
-- **Core only.** No netlist reader. The command line (`circuit-core estimate | run | calibrate`) is a thin example.
+- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. It holds (least: 3.16) **on the 67 circuits timed so far, all CMOS**: 63 of 101 categories of circuit had none (`research/coverage/`, branch `coverage`), and there it is unproven.
+- **The core stands by itself**; a netlist reader comes on top of it, in `src/frontend/` (the owner, 23 December: "I want the netlist reader yes"). It consumes the core as a library, nothing below imports it, and others can put their own front end in its place. Plan: `docs/FRONTEND.md` on branch `frontend`, built in a session of its own. The command line (`circuit-core estimate | run | calibrate`) is a thin example.
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
 - Last: a comprehensive yet brief IEEE paper on all ideas tested and why this design is an optimum.
 
@@ -34,6 +34,8 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
 | GPU path in the core | Approved 23 Dec: about 1,000 lines in `src/` "if they add performance". So it merges only if it holds its line on the RTX 3070 (`digital_pll_use` in at most 0.85 of four cores' time, `research/campaign/card/core/README.md`); 1,200 lines is a stop |
+| RSpice | Left out (23 Dec, the owner's word: "up to you"). Its licence 2.0 forbids use of the program, its source or its documentation for a competing simulator, so nobody reads, builds or runs it. What we hold came from ESpice's notes on an older version: four ideas tested and dropped, `RS-Volt` not pursued |
+| sky130's own cards | They are slow in the core (body nodes, `rbodymod=1` on all 801 cards), so the core is mended, and a deck with them stays as a test case whichever side was at fault. "I want sky130 to be just as fast or faster than normal" (23 Dec) |
 | AMD GPUs | The path stays open, marked never run (it compiles for gfx90a and gfx942) |
 | TI's patented joint solve | Agreed: not in our code |
 
@@ -52,35 +54,35 @@ write every one down in `docs/research`, better or worse, with the reason.
 - Nothing on Modal now: the one paid run left waits for the card path in the core (`PRIORITY.md`).
 - Defaults that stand until he says otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
-## 3. The merge queue
+## 3. The work, as of 23 December, late evening
 
-`main` holds everything merged so far. Its last full gate was green at fd9fc960; after it came this file and row 1, itself green on its own branch. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate and pushes.
+`main` is green at 2068d8df. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the
+gate and pushes. It refuses a new decision that no row of `docs/research` names (the owner's rule: every idea, better or worse, goes there).
 
-| # | Branch | What it brings | State |
-|---|---|---|---|
-| 1 | `replay-on-default` | Skipping on by default from 500 transistors (RB6) | Merged |
-| | `nix-and-build` | One build for all, models compiled once, run-time test filter, the flake, the rules (ML11) | Merged |
-| 2 | `rest-step` | A step moves nothing it need not, one pull for the rows' charges (RB7) | Merged: 0.967 on one core, 0.943 on four, 28 lines less |
-| 5 | `analyses-noise` | Noise of BSIM3, SOI, power MOS, resistor (NO3) | Merged: nothing slower than 1.01 |
-| | `fewer-widths` with `audit-2` | Loads where gathers are microcode, two-byte indices (HF10); awake transistors dealt evenly (RB8); release builds 0.72 (ML12) | Merged: layouts 0.81, `logic_10k` 0.89 on one core |
-| 6 | `setup` | Set-up without work done for nobody (HF11) | Merged: 0.98 on one core, 0.94 on four, `logic_10k` 0.80 |
-| 7 | `thin` | The exact thin factor on several threads (SO9) | Rewritten at half the lines; 1.7 to 1.9x on two cores; 4 to 16 are being timed |
-| 3 | `held-prices` | Prices of a held or exact factor (HF9) | Being judged on this processor (512 KB of L2 a core) |
-| 4 | `trial` | How many workers a region is worth | A rule from the L3 groups (KR7) in place of 770 lines of trial (KR6): being judged |
-| 8 | `analyses-gaps` | Operating point's last rungs, pole-zero past 200 unknowns, transient noise (SS13, TN1) | Merged: 475 lines shorter than it came; `tnoise` bars replay until compared with a refined run |
-| | `card-3070` | The first whole loop on a card, an RTX 3070 (`research/campaign/card/3070/`) | Merged: every step as on the CPU, 7.8e-7 V; 212 to 162 ms by five changes. The paid run needs its fixed `barrier.cu`: `run/card-first` still has the old one, which would fail its line for a wrong reason |
-| | `espice-solvers` | ESpice's solvers against ours on our matrices | Running |
+**Merged on 23 December**, each with its decision code: skipping on by default (RB6), one build for all (ML11, ML12), `rest-step` (RB7), noise (NO3), loads for
+gathers and dealing (HF10, RB8), `setup` (HF11), `analyses-gaps` (SS13, TN1), the thin factor on four workers (SO9), prices of held and exact (HF9), at most eight
+workers (KR7; the trial by the clock closed, KR6), floating-body SOI (K26), what ESpice's solvers taught us (SO6, SO11), kept memory on huge pages (KM5), helpers
+that follow the caller's L3 (KR8). Over eight circuits with 16 cores allowed: 0.73 of the time of 4a3d5657, `digital_pll_use` 1,364 to 972 ms.
 
-**In progress, not ready**
+**In progress** (one helper each)
+
+| Branch or place | What | State and next step |
+|---|---|---|
+| on its own branch, `espice` | **Wrong answers called complete.** A bipolar operating point at -330 kV on 5 V (`schmitt_sweep`, `vdc s` at 0.98) | First of all. The cause traced against ngspice's `bjtload.c`; then a balance of currents at every accepted operating point (reopens L4) |
+| `coverage`, `analyses` | 53 circuits for the 63 empty categories, against ngspice, nine held out | First table being made. It ranks what comes next |
+| `solver` | A device's own nodes, coils and sources between nodes no longer refuse the held factor (HF12, HF13, merged). Left: the operating point behind a coil (`coil-start`), then **BSIM4 with body nodes, sky130's own cards: 5 to 7 times slower than ours** | Decks with sky130's cards in at most the time of the same decks with ours (1.00), at one worker and four. The idea: a transistor's own nodes eliminated inside its kernel, so that matrix, held factor and replay see four terminals |
+| `kinds`, `steps` | Accuracy verdicts that rest on too few kinds of circuit: the published point, replay's budget, the held solve's stop, internal nodes held | One set of runs, arms one by one, limits fixed beforehand. Before it: the corner rule and ngspice 47 are in (SC13), third order is closed on both grids |
+| `card-core`, `card` | The card path holds its line on the RTX 3070: `digital_pll_use` 784 ms, 0.794 of the pinned CPU and 0.788 of the newest; `logic_10k` 192 ms, slower than four cores. Half in `src/` (1,087 lines), half a program (`zig build card-window`), some 2,350 in all | One paid run on an H100 of that program, the owner present, before the size is decided; the smallest size that holds |
+| `rivals`, `rivals` | VACASK, Xyce, ngspice 47: no one faster on any of 20 circuits; under 3x ngspice are four tiny ones, a linear RC and VACASK's multiplier of 10,112 PSP103 | PSP103's kernel (request 48, in VerA), then one solve a step for circuits without devices (ES-C3) |
+| `espice` | The same for ESpice without its solver, and its card path | After the wrong answers |
+
+**Later**
 
 | Branch | What | Next step |
 |---|---|---|
-| `park/cc-base` (on `analyses-gaps`) | SOI-DD finds no operating point at SPICE's options (request 53, K26): a column that would be refused takes its largest candidate above 1e-13 of its row's largest entry | Finish against the line in DECISIONS K26: what factors today keeps bits and pivots; floating nodes, a 1,000-resistor island, source loops still refused; never silent; compared with ngspice |
-| `third` 8ca09cc4 | A transistor's current integrated to third order from its last three values, no extra evaluation. Found in round 7: error 0.119 to 0.014 mV rms at the same steps; perhaps 1.6 times fewer steps (estimate) | The judged run, by pairs. Line: `research/campaign/third/`: loop at most 0.75 of A on both use decks, error no greater than A's, oscillators inside. Decided 23 Dec (DECISIONS SC12): if it holds, a value of `grid`, off by default; ngspice's steps stay the default |
 | `pairs` 86a9001d | Old verdicts that rest on single runs where the time grid moves (the exact solver itself scatters by 6% there) | List them, rank by worth, judge again with `paired.py` |
-| `park/cc-c-machine` (branch `carry`, on `setup`) | Evaluation under replay, split by stage: 340 to 400 ns a woken transistor | Then the second audit of the hot paths, which the owner asked for: a table of function, share, fault, priced gain |
 | `forecast-replay` (not started) | The forecast prices every transistor in every iteration, too long with skipping; the choice of a card may read the same wrong price | Line: within 1.5 times on 9 of 10 unseen cases |
-| `fastest-2` 0005a3a4 | The next edition of the table against ngspice, skipping as the default row, both programs also at x86-64-v3 | Run after 1 to 7 are in |
+| `fastest-2` 0005a3a4 | The next table against ngspice, now 47 and with the coverage circuits | When the four branches above are in |
 
 Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, `rest-probe`, `assembly-red`, `few-workers`, `whole-parts`, `blocks-a`, `blocks-base`, `blocks-judge`, `eval-lab`, `setup-lab2`, `trial-run`, `analyses-try`. `run/card-first` must not be overwritten: the card run's image clones it.
 

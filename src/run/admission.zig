@@ -28,7 +28,7 @@
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
-//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
+//! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
 
@@ -334,7 +334,7 @@ pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: 
 /// weight for every session so that no lane's solver depends on the rows
 /// beside it. The structure is cut into parts by that factor. Null where the matrix has none. Records the
 /// evaluation as query `site.query`'s. Scratch from `gpa`, freed before it returns.
-pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
+pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64 {
     var stage: assembly.Stage = try .init(gpa, circuit, layout, 1, .none);
     defer stage.deinit(gpa);
     var planes: Technique.Planes = try .init(gpa, system, 1);
@@ -347,11 +347,12 @@ pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Lay
     Technique.stampLinear(system, circuit, stage, &planes, circuit.voltage_sources.volts, pool, .w1, site);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, .w1, site);
     const linearised: Technique.Linearised = .{ .circuit = circuit, .layout = layout, .system = system, .stage = &stage, .planes = &planes };
-    const passive = linearised.passive();
+    const nodes: ?solver.linear.held.taken.Passive = if (currents) |taken| .{ .taken = taken, .inner = linearised.passive() } else null;
+    const passive = if (nodes) |*own| own.of() else linearised.passive();
     const values = try gpa.alloc(f64, structure.slot_count);
     defer gpa.free(values);
     try passive.fill(passive.context, gpa, pool, 0, trial_weight, values);
-    const pattern = if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
+    const pattern = if (currents) |taken| taken.pattern else if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
     return solver.linear.held.fit(gpa, pattern, structure, values);
 }
 

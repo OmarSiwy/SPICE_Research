@@ -373,7 +373,7 @@ growing and Fiduccia-Mattheyses refinement into vertex separators, leaves of
 at most 128 by minimum degree, DECISIONS K14) or `minimum_degree`. Every
 stored L and U column ascends by pivot step, so a fundamental supernode's
 columns are a dense triangle over shared rows and the supernodal path
-(`refactorSupernodes`, `solveSupernodes`, the dense-front kernel
+(`refactorSupernodes`, the dense-front kernel
 `front.zig`) subtracts into each entry in the column walk's order: the same
 bits (K11). The host runs it where a supernode is at least
 `front.wide_supernode` (16) steps wide, the column walk in step order

@@ -74,6 +74,29 @@
 - **What would improve or reopen it.** First-order replay (PLAN 1C) is this idea with the slope kept and the first iterate allowed.
 - **Evidence.** Off by default; skips 15 to 32% at 1k, buys 8 to 15% of the time, adds 0 to 15% iterations. Best number: 46% skipped, 43% more iterations on `sram_10k` (measured on ngspice). [r4 oracle, 3.5](../sources/r4/oracle/REPORT.md#35-bypass), [r4 audit, 1. Rerun](../sources/r4/audit/AUDIT.md#1-rerun). Code: none.
 
+### NG-Equal Two equal steps before a corner: TAKEN
+
+- **What it is.** When a step does not reach the next breakpoint but would leave less than nine tenths of itself, ngspice takes half of what is left, since release 46 (`dctran.c`: `time + 1.9 * delta > break`). An edge of 20 ps goes 1 2 4 6.5 6.5 and not 1 2 4 8 5.
+- **Reasoning.** The trapezoid's error goes with the cube of the step, so 8 and 5 make 637 where 6.5 twice makes 549, and the long step falls where the ramp has just turned the gates on. The measured gain is larger than those two numbers say; why was not looked into.
+- **Result.** By 60 pairs in the testbed, ngspice's plain algorithm with and without it: 0.84 of the rms error on the geometric mean of 57 cases. The 44 driven ones 0.82 (logic 0.52 to 0.97, SRAM 0.60 to 0.73, meshes and chains 0.90 to 1.00, four up to 1.035). `ring_100`, `ring_1k` and `ring_10k` 0.45, but the ten other oscillators 1.11: `w_ring_0v9` 1.85, `v_ring_0v8` 1.82, `v_ring_long` 1.28, `u_ring_600` 1.15. The worst error of `w_logic_wires_1v0` 1.80. Time in the core 1.003 on one worker, 1.001 on four; `logic_10k` 1.04.
+- **In the core**, by 60 pairs, rms and worst: `ring_100` 0.45, 0.47; `logic_1k` 0.64, 0.57; `sram_1k` 0.64, 0.66; `mesh_600` 0.94, 0.94; `digital_pll` 0.80, 1.00; `w_logic_wires_1v0` 0.92, 1.37; `w_ring_0v9` 1.83, 1.52; `v_ring_0v8` 1.74, 1.26. Each is then within 1% of 47's own error ([pairs-core.txt](../../../research/vs-ngspice/logs/release-47/pairs-core.txt)).
+- **Why rings differ.** Not looked into. A guess: a free oscillator keeps the phase error its start gives it, so the sign of that error decides.
+- **The first report was wrong.** One run each on 19 decks read 0.70 and none worse. The only rings there were `ring_100`, `ring_1k` and `ring_10k`, which answer alike. *Do:* before "none worse", run circuits the change was not found on.
+- **Where not.** On a fixed grid the steps are the user's. The periodic suite extrapolates from 400 and 800 equal steps and fell at once when two of them were not.
+- **How it was found.** The `rivals` helper read ngspice's head and undid the rule alone in a build of it: the old digits came back.
+- **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
+- **On a card.** The same steps, the same launches.
+- **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
+
+### NG-Currents Newton goes on until every device's own current has settled: OPEN
+
+- **What it is.** Each ngspice model compares its new current with what its last linear model foretold, and flags itself when they part by more than the tolerance. `NIconvTest` looked at a return value that was always "fine"; since release 47 (0638aaa16) it looks at the flag.
+- **What it does.** On `ring_100`, `logic_100`, `sram_100`, `logic_1k` and `sram_1k`, all BSIM4, nothing: the head with the test undone has the same iterations (`rivals`' builds). On a chain of level 1 MOS 942 iterations for 940, and a step 0.07 ps shorter.
+- **In the core.** Not there, so that chain's points are a known gap (`settled_device_currents`); its count of points, its rejections and its capped values still hold.
+- **What would decide it.** A BSIM4 or diode deck where the two builds of ngspice part, and what it does to the error there. The core has the linear model at hand wherever replay keeps it.
+- **On a card.** One reduction more over the devices, in the launch that evaluates them.
+- **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
+
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
 **2026-12-22, campaign (worse).** Reopened under the trapezoid, which may cross a corner at second order. The restart is worth its steps: it is what keeps ngspice accurate behind an edge. See [c-corner](04a-steps-and-skipping.md#c-corner-through-a-corner-without-a-restart-discarded). [report](../../../research/campaign/steps/REPORT.md).

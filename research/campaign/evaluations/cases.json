@@ -25,9 +25,31 @@
  },
  "u_mixed_chain": {
   "files": {
-   ".fine": "5a8acdd51b5aca31",
+   ".fine": "2925c4bafca84568",
    ".ngspice": "3d41df6247d88e68",
    ".txt": "77b1d8b0abe0cd3b"
+  },
+  "fine": {
+   "abstol": 1e-13,
+   "cap_ps": 0.125,
+   "ngspice_mV": {
+    "along lines": [
+     10.94706,
+     0.16737
+    ],
+    "at its points": [
+     8.87669,
+     0.15346
+    ]
+   },
+   "open_uV": [
+    2.6016,
+    0.004
+   ],
+   "points": 4082,
+   "share_open": 0.000293,
+   "sure": true,
+   "vntol": 1e-11
   },
   "tran": {
    "iterations": 481,

@@ -36,7 +36,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 5;
+pub const version: u32 = 6;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -113,6 +113,8 @@ pub const Layout = extern struct {
     reference: u8 = no_row,
     /// The unknowns that float with `reference`, itself included: one bit each.
     floating: u64 = 0,
+    /// The internal unknowns that are a branch's current, one bit each; every other unknown is a node's potential.
+    flows: u64,
     /// The unknowns a cold start sets (`seed`), a subset of those `limit`
     /// may move; zero for a model that sets none.
     seeds: u64,

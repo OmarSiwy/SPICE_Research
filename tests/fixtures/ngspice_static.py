@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_static.zon: the solved DC sweep of a
-chain of BSIM4 inverters, and how far ngspice 45.2's own default run is from it.
+chain of BSIM4 inverters, and how far ngspice 47's own default run is from it.
 
 Usage:
     python3 -I tests/fixtures/ngspice_static.py <ngspice> > tests/fixtures/ngspice_static.zon

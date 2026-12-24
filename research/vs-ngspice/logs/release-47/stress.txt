@@ -1,0 +1,5 @@
+# stress.py: one BSIM4 transistor, Vds 1.0 and Vgs 0.8 V, drain current in uA: the core (VerA's bsim4va), ngspice 45.2, ngspice 47. The head of 21 December 2026 prints the digits 3.5256, 3.5256, 2.7905 and 3.3884 without an exponent
+the card as it is                         35.25633  35.25633  35.25633
+ku0                         35.25633  35.25633  35.25633
+ku0 sa=1.5e-7 sb=1.5e-7     27.90563  27.90563  17.05133
+ku0 sa=3e-7 sb=1.5e-7       33.88424  33.88424  26.75850

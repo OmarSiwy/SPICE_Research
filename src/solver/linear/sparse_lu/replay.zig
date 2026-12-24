@@ -36,7 +36,6 @@
 //!     - `pub fn join(estimates: *Self, other: Self) void`
 //!     - `pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask`
 //! - `pub inline fn columnByRuns(...)`: one step of `refactorSupernodes`, which the tile replay shares.
-//! - `pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`: `solveLanes` with the forward sweep by supernodes, bitwise.
 //! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
 const std = @import("std");
@@ -303,37 +302,17 @@ pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anyty
             E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
         }
     }
-    backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
-}
-
-/// `solveLanes` with the forward sweep taken a supernode at a time through
-/// the dense-front kernel: the same subtractions into each entry in the
-/// same order, so the same bits. `tables` also holds the supernode tables.
-/// Asserts what `solveLanes` asserts.
-pub fn solveSupernodes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
-    assert(first + F.width <= lane_count);
-    assert(n >= 1);
-    const E = element.Of(F, @TypeOf(planes.work));
-    comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
-    const work = planes.work;
-    for (0..n) |row| E.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), E.load(rhs, laneIndex(row, first, lane_count)));
-    var step: u32 = 0;
-    while (step < n) {
-        const last_step = tables.supernode_starts[tables.supernode_of_step[step] + 1] - 1;
-        assert(last_step >= step);
-        if (last_step == step) {
-            // A supernode of one step is the column walk, inline.
-            const y = E.load(work, laneIndex(@as(usize, step), first, lane_count));
-            for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-                const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-                E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
-            }
-        } else {
-            front.subtract(E, tables, planes, {}, .{ .first_step = step, .length = last_step - step + 1, .last_step = last_step, .value_entry = 0 }, lane_count, first);
+    var step = n;
+    while (step > 0) {
+        step -= 1;
+        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
+        E.store(work, laneIndex(step, first, lane_count), z);
+        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
+            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
         }
-        step = last_step + 1;
     }
-    backwardThenOut(E, tables, planes, rhs, n, lane_count, first);
+    for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
 }
 
 /// Solves `A^T y = rhs` in place for lanes `first .. first + F.width` with
@@ -445,23 +424,6 @@ pub fn lu_replay_solve(
 }
 
 // ---- private ----
-
-/// The backward sweep of a solve, U by columns from the last step, then the
-/// steps back to their columns in `rhs`: shared by both forward sweeps.
-inline fn backwardThenOut(comptime E: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void {
-    const work = planes.work;
-    var step = n;
-    while (step > 0) {
-        step -= 1;
-        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
-        E.store(work, laneIndex(step, first, lane_count), z);
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
-        }
-    }
-    for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
-}
 
 /// The bit patterns of `F.V`, as signed integers: for magnitudes their
 /// order is the values' order, with a NaN above infinity.

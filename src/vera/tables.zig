@@ -12,7 +12,7 @@
 //! - `pub fn Tables(comptime V: type) type`: the translated tables of device `V`.
 //!     - `pub const unknown_count`, `terminal_count`, `all`, `rows`, `pattern`, `site_pattern`
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
-//!     - `pub const word_count`, `generator_list`, `seed_writes`, `outputs`, `residual_count`
+//!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
@@ -60,6 +60,14 @@ pub fn Tables(comptime V: type) type {
         pub const generator_list = mappedGenerators(V);
         /// The unknowns VerA's `seed` sets (SPICE `MODEINITJCT`), none for a device without it.
         pub const seed_writes: u64 = if (@hasDecl(V, "seed_writes")) @as(u64, V.seed_writes) & every else 0;
+        /// The unknowns that are a branch's current: VerA writes the kinds only of a model that has one.
+        pub const flows: u64 = set: {
+            var set: u64 = 0;
+            if (@hasDecl(V, "u_kinds")) for (V.u_kinds, 0..) |kind, unknown| if (kind == .current) {
+                set |= @as(u64, 1) << unknown;
+            };
+            break :set set;
+        };
         /// The outputs of `linearize` in staging order; those of `residual`
         /// are its `f` and `q` entries.
         pub const outputs = outputList(row_count, rows, &final_pattern, &final_sites);
@@ -106,6 +114,7 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_count = T.instance_fields.len,
         .generator_count = T.generator_list.len,
         .limits = @hasDecl(V, "limit"),
+        .flows = T.flows,
         .seeds = T.seed_writes,
         .word_count = T.word_count,
         .state_count = T.state_fields.len,

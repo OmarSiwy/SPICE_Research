@@ -1,0 +1,43 @@
+# whole runs, before the rule (5baef9e3) and with it, one worker and four; the bytes differ because the steps do
+digital_pll_use          2409.03 ms  now 1.003 (0.995-1.029) DIFF
+caravel_clocking_use     3251.87 ms  now 0.991 (0.946-1.044) DIFF
+geometric mean                      now 0.997 {'cpus': '1', 'workers': '1', 'runs': '5', 'repeats': '1'}
+ALONE on 0-3 (others: 27% of a core)
+logic_10k                 344.40 ms  now 1.041 (1.008-1.058) DIFF
+tran_chain_10k            234.12 ms  now 1.010 (0.974-1.023) DIFF
+ring_10k                  323.25 ms  now 0.998 (0.978-1.024) DIFF
+sram_10k                  576.12 ms  now 0.996 (0.973-1.009) DIFF
+digital_pll               524.45 ms  now 1.001 (0.974-1.015) DIFF
+caravel_clocking          498.55 ms  now 0.983 (0.961-1.019) DIFF
+geometric mean                      now 1.005 {'cpus': '1', 'workers': '1', 'runs': '9', 'repeats': '1'}
+ALONE on 0-3 (others: 17% of a core)
+logic_1k                   93.55 ms  now 1.004 (0.997-1.010) DIFF
+ring_1k                    31.81 ms  now 1.007 (0.967-1.080) DIFF
+tran_chain_1k              18.11 ms  now 1.002 (0.728-1.021) DIFF
+sram_1k                    27.71 ms  now 0.992 (0.915-1.007) DIFF
+sampler_1k                 49.89 ms  now 0.999 (0.972-1.031) DIFF
+mesh_600                   49.68 ms  now 1.000 (0.989-1.065) DIFF
+tran_post_2k               83.00 ms  now 0.993 (0.919-1.011) DIFF
+geometric mean                      now 1.000 {'cpus': '4-7', 'workers': '4', 'runs': '11', 'repeats': '2'}
+ALONE on 4-7 (others: 10% of a core)
+logic_1k                  168.84 ms  now 1.004 (0.945-1.042) DIFF
+ring_1k                    57.88 ms  now 1.005 (0.920-1.122) DIFF
+tran_chain_1k              25.56 ms  now 1.002 (0.925-1.279) DIFF
+sram_1k                    55.69 ms  now 1.001 (0.924-1.116) DIFF
+sampler_1k                112.90 ms  now 1.006 (0.933-1.047) DIFF
+mesh_600                   84.94 ms  now 0.999 (0.971-1.023) DIFF
+tran_post_2k              172.58 ms  now 1.001 (0.971-1.015) DIFF
+geometric mean                      now 1.003 {'cpus': '1', 'workers': '1', 'runs': '11', 'repeats': '2'}
+ALONE on 0-3 (others: 14% of a core)
+digital_pll_use          1014.01 ms  now 0.998 (0.993-1.014) DIFF
+caravel_clocking_use     1348.12 ms  now 1.008 (0.999-1.012) DIFF
+geometric mean                      now 1.003 {'cpus': '4-7', 'workers': '4', 'runs': '5', 'repeats': '1'}
+ALONE on 4-7 (others: 5% of a core)
+logic_10k                 158.29 ms  now 1.036 (1.011-1.100) DIFF
+tran_chain_10k            101.64 ms  now 0.996 (0.916-1.012) DIFF
+ring_10k                  110.41 ms  now 0.994 (0.796-1.017) DIFF
+sram_10k                  196.08 ms  now 1.004 (0.979-1.054) DIFF
+digital_pll               223.81 ms  now 0.994 (0.876-1.006) DIFF
+caravel_clocking          217.16 ms  now 0.984 (0.954-1.002) DIFF
+geometric mean                      now 1.001 {'cpus': '4-7', 'workers': '4', 'runs': '9', 'repeats': '1'}
+ALONE on 4-7 (others: 4% of a core)

@@ -21,7 +21,7 @@
 //!     - `pub fn sweeps(shelf: *const Shelf) *Sweeps`
 //!     - `pub fn choose(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, price: ?Price, values: Values, lane: usize, weight: f64, hands: Hands) Allocator.Error!u64`
 //!     - `pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool`
-//!     - `pub fn learn(shelf: *Shelf, used: u32) void`, `pub fn settle(shelf: *Shelf) void`
+//!     - `pub fn learn(shelf: *Shelf, used: u32) void`, `pub fn settle(shelf: *Shelf, solved: bool) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -155,12 +155,11 @@ pub const Shelf = struct {
             // Tired: another of its kind, unless the factor without devices has done as well at this length.
             const kept = shelf.nearest(Held, shelf.held.items, options.same);
             const cheaper = if (kept) |at| shelf.held.items[at].solves > 0 and shelf.held.items[at].mean * @as(f64, @floatFromInt(old.solves)) <= old.spent else false;
-            old.sweeps.deinit(gpa);
-            _ = shelf.owned.orderedRemove(index);
             if (!cheaper and try shelf.own(gpa, structure, options, values, lane)) {
                 products = shelf.sweeps().products;
                 return shelf.priced(products);
             }
+            shelf.drop(gpa, index);
         }
         const best = shelf.nearest(Held, shelf.held.items, @max(options.same, options.near));
         if (best) |index| {
@@ -202,13 +201,15 @@ pub const Shelf = struct {
         return shelf.priced(products + sweeps_of.products);
     }
 
-    /// Makes a factor of lane `lane`'s own matrix and puts it in use;
+    /// Makes a factor of lane `lane`'s own matrix and puts it in use, in the
+    /// place of an earlier solve's where that is what stood there;
     /// false where a pivot leaves the diagonal, and nothing changes.
     /// Errors: `OutOfMemory`.
     pub fn own(shelf: *Shelf, gpa: Allocator, structure: *const Structure, options: Options, values: Values, lane: usize) Allocator.Error!bool {
         const lanes = values.weights.?.len;
         var made = try thinned.whole(gpa, structure, values.jacobian, lane, lanes, options.cut) orelse return false;
         errdefer made.deinit(gpa);
+        if (shelf.using == .own) shelf.drop(gpa, shelf.using.own);
         try shelf.owned.append(gpa, .{ .weight = shelf.weight, .sweeps = made, .spent = @floatFromInt(options.renew) });
         shelf.made.own += 1;
         shelf.using = .{ .own = shelf.owned.items.len - 1 };
@@ -241,9 +242,10 @@ pub const Shelf = struct {
         shelf.spent += taken * shelf.direction;
     }
 
-    /// Ends a solve: with prices, whether its length is solved exactly from now on.
-    pub fn settle(shelf: *Shelf) void {
+    /// Ends a solve, `solved` or left to the exact factor: with prices, whether its length is solved exactly from now on.
+    pub fn settle(shelf: *Shelf, solved: bool) void {
         const price = shelf.price orelse return;
+        if (!solved) shelf.spent += price.exact;
         const length = &shelf.lengths.items[shelf.length];
         length.solves += 1;
         length.mean += (shelf.spent - length.mean) / @as(f64, @floatFromInt(length.solves));
@@ -252,6 +254,12 @@ pub const Shelf = struct {
     }
 
     // ---- private ----
+
+    /// Frees the own factor at `index` of the list.
+    fn drop(shelf: *Shelf, gpa: Allocator, index: usize) void {
+        shelf.owned.items[index].sweeps.deinit(gpa);
+        _ = shelf.owned.orderedRemove(index);
+    }
 
     /// The present step's length, a new one where none is within `same` of
     /// it. A new one starts as its nearest neighbour stands if that is a

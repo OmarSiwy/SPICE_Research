@@ -245,8 +245,7 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
         while (at + length < sources.len and tables.supernode_of_step[sources[at + length]] == supernode) length += 1;
         // A column names a suffix of each supernode before it, so a run's steps are consecutive.
         assert(sources[at + length - 1] - sources[at] == length - 1);
-        ready.wait(sources[at + length - 1]);
-        run(T, width, tables, planes, estimates, &cursors, sources[at..][0..length], masks[at..][0..length], tables.supernode_starts[supernode + 1] - 1);
+        run(T, width, tables, planes, estimates, &cursors, ready, sources[at..][0..length], masks[at..][0..length], tables.supernode_starts[supernode + 1] - 1);
         at += length;
     }
     for (0..columns) |offset| {
@@ -283,7 +282,7 @@ fn tileStep(comptime T: type, comptime width: comptime_int, tables: *const Symbo
 /// plane (after the steps before it), cleared and written to U, then
 /// subtracted from the supernode's rows below it (the triangle); then the
 /// rows below the supernode through the dense-front kernel's rectangle.
-fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), cursors: *[width]u32, steps: []const u32, masks: []const Plan(width).Mask, last: u32) void {
+fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, planes: anytype, estimates: *replay.Estimates(Lanes(T, 1)), cursors: *[width]u32, ready: anytype, steps: []const u32, masks: []const Plan(width).Mask, last: u32) void {
     const V = @Vector(width, T);
     const full = std.math.maxInt(Plan(width).Mask);
     const tile = planes.tile;
@@ -291,6 +290,8 @@ fn run(comptime T: type, comptime width: comptime_int, tables: *const Symbolic, 
     var done: usize = 0;
     while (done < steps.len) {
         const count = @min(staged_steps, steps.len - done);
+        // Stage by stage: in a dense trunk the run is every step before the tile, the last of them just being made.
+        ready.wait(steps[done + count - 1]);
         var xs: [staged_steps]V = undefined;
         var bases: [staged_steps]usize = undefined;
         var every = true;

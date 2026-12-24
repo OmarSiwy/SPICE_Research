@@ -330,7 +330,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     assert(state.time < lane.end);
     var next = state;
     if (state.stage == 0) {
-        var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge);
+        var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
         next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
         if (state.aimed < next.target) {
             clipped = .{ .step = state.aimed - state.time, .lands = true };
