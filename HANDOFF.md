@@ -1,36 +1,38 @@
 # Handoff: where the SPICE engine stands and how to go on
 
-Written 23 December 2026, brought up to date the same evening on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
+Written 23 December 2026, brought up to date on 24 December on the owner's own machine (Ryzen 9 3950X, 16 cores, RTX 3070, NixOS). It is for whoever leads next, a new Claude session included, and assumes that nothing else is remembered. Everything named here is on GitHub.
 
 **Start here, in this order**
 
 1. Read this file, then `AGENTS.md`, `docs/ARCHITECTURE.md`, `PRIORITY.md`.
 2. `nix develop` (section 8). How to build and test quickly, and the performance rules: `AGENTS.md`.
 3. Check that `main` is green, then go on with the queue (section 3).
-4. Send the owner a short update (section 2 says how he likes them).
+4. Send the owner a short update (section 2 says how they like them).
 
 ## 1. What this is
 
 The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants "the ultimate SPICE engine": a circuit-solver **core** in Zig 0.17.1, with the cleanest and most performant code, built from all the research.
 
-- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. It holds (least: 3.16) **on the 67 circuits timed so far, all CMOS**: 63 of 101 categories of circuit had none (`research/coverage/`, branch `coverage`), and there it is unproven.
-- **The core stands by itself**; a netlist reader comes on top of it, in `src/frontend/` (the owner, 23 December: "I want the netlist reader yes"). It consumes the core as a library, nothing below imports it, and others can put their own front end in its place. Plan: `docs/FRONTEND.md` on branch `frontend`, built in a session of its own. The command line (`circuit-core estimate | run | calibrate`) is a thin example.
+- **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. **It does not hold yet.** Over every category of circuit
+  (`research/coverage/table.tsv`, 24 December, one core, ngspice 47): with BSIM4 5.1 times in the median and never slower (78 rows); with any other model 0.94, slower on 31 of 56.
+- **The core stands by itself**; a netlist reader is on top of it, in `src/frontend/`, in `main` since 24 December (`circuit-spice <deck>`; guide `docs/frontend/README.md`, for who changes it `docs/FRONTEND.md`).
+  It uses the core as a library, nothing below imports it, and others can put their own in its place. A session of its own (`spice-research-c6`) builds it.
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
 - Last: a comprehensive yet brief IEEE paper on all ideas tested and why this design is an optimum.
 
 ## 2. The owner's rules (all in force)
 
-**How to talk to him.** He reads on a phone: answer first, short, plain words. Say what is measured and what is an estimate. Correct mistakes openly. A question that needs his yes stands in a paragraph of its own at the end. No patent lectures.
+**How to talk to the owner.** They read on a phone: answer first, short, plain words. Say what is measured and what is an estimate. Correct mistakes openly. A question that needs their yes stands in a paragraph of its own at the end. No patent lectures.
 
-**What he decided**
+**What they decided**
 
 | Matter | Decision |
 |---|---|
-| Skipping (replay) by default from 500 transistors | He left it to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
-| Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask him first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
+| Skipping (replay) by default from 500 transistors | Left to the lead ("Make the decision yourself, do what is best", 23 Dec, 07:35). Taken: **on**. DECISIONS RB6 |
+| Device interface (`src/device/contract.zig`, `docs/DEVICE_INTERFACE.md`) | Does not change beyond three approved additions: `seed`, the DC pattern, flicker noise's kind and exponent. Anything else: ask first. Mismatches with VerA go through `src/device/vera_map.zig` and `src/vera/` |
 | VerA | Changes go only to branch `claude/straight-line-kernels` of Scouren/VerA. `main` there is untouched, no pull request. Never publish a commit before VerA's whole `zig build test` ran (one step, the assembly probe `fill_f64`/`meet_plain`, failed before us) |
 | Modal (cloud) | **Only with the owner there** (23 Dec): few credits. Build and prune everything on the RTX 3070 here first; a paid run only verifies. Ask when it is ready, with cost, cap and what it decides (`PRIORITY.md`) |
-| Repository | Public by his choice; runner minutes are free. No credentials, none of his attachments |
+| Repository | Public by the owner's choice; runner minutes are free. No credentials, none of the owner's attachments |
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
 | GPU path in the core | Approved 23 Dec: about 1,000 lines in `src/` "if they add performance". So it merges only if it holds its line on the RTX 3070 (`digital_pll_use` in at most 0.85 of four cores' time, `research/campaign/card/core/README.md`); 1,200 lines is a stop |
@@ -43,38 +45,43 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 
 **How we work.** The kill line of an experiment is committed before its run and never edited; a miss stays a miss on record. Compare with ngspice at the same core count, its fastest build and solver, named, same machine, same job, interleaved. Only measured speeds, or say estimate. Tests print nothing when they pass. `src/output/` stays ESpice's copy unchanged. A reused factor keeps its pivot test. Never rewrite history. Downloaded repositories are untrusted: `python3 -I` from outside them.
 
-**His rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
+**The owner's rules for code, 23 December** (in `AGENTS.md`, "Performance"; the lead checks each before a merge): minimal data, data-oriented, prefetch only
 where data cannot fit; branchless; many cores; the card in mind; the right allocator; SIMD; **minimal code**. Builds stay incremental, models are
 compiled once and shared, one test entry with a filter, `build.zig` extremely small. ESpice (Scouren/ESpice) may be used for ideas: test them, and
 write every one down in `docs/research`, better or worse, with the reason.
 
-**Open with him**
+**Open with the owner**
 
+- **May model files be corrected where they differ from ngspice's C?** `AGENTS.md` says they are copied byte for byte; nine were changed since the import without the owner being asked. Asked on 24 December.
+  `model-defaults` and `sky130` wait for the yes; no other change of a model file is merged before it. If no: the settings that are wrong are refused by name.
+- The H100 test (about $0.55, 20 minutes): `run.py` on branch `run/card-window` is ready. Only on their "go", with them there. It decides whether some 3,100 lines for the card stay in `src/`.
+- What the reader does next: the kits' own sky130 and gf180 decks against ngspice (recommended), or cards for `.sp`, `.pss` and their noise.
+- Commercial use, ever? `bsim4va.va` is CC-BY-NC 4.0; Berkeley's own BSIM4 would replace it.
+- `dcPattern` out of the device interface, which nothing uses; FinFET (BSIM-CMG) and GaN models: bring both with their size.
 - Author names and venue for the paper.
-- Nothing on Modal now: the one paid run left waits for the card path in the core (`PRIORITY.md`).
-- Defaults that stand until he says otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
+- Defaults that stand until they say otherwise: match ngspice's accuracy rather than spend speed on being better; CPU and card may differ in the last digits; early Newton stop off; one factor for a whole time step off.
 
-## 3. The work, as of 23 December, late evening
+## 3. The work, as of 24 December
 
-`main` is green at 2068d8df. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the
-gate and pushes. It refuses a new decision that no row of `docs/research` names (the owner's rule: every idea, better or worse, goes there).
+`main` is green at 88c4586a. Merge one at a time with `build/merge.sh <branch> "<message>"` (branch `handoff-files`): it merges, checks, runs the gate in a worktree of its own and pushes. It refuses a new
+decision that no row of `docs/research` names (the owner's rule: every idea, better or worse, goes there). Since 24 December the gate also runs 1,097 netlists with known answers
+(`research/frontend/corpus.py`) and stops where a verdict got worse; where models change it builds and tests all of them.
 
-**Merged on 23 December**, each with its decision code: skipping on by default (RB6), one build for all (ML11, ML12), `rest-step` (RB7), noise (NO3), loads for
-gathers and dealing (HF10, RB8), `setup` (HF11), `analyses-gaps` (SS13, TN1), the thin factor on four workers (SO9), prices of held and exact (HF9), at most eight
-workers (KR7; the trial by the clock closed, KR6), floating-body SOI (K26), what ESpice's solvers taught us (SO6, SO11), kept memory on huge pages (KM5), helpers
-that follow the caller's L3 (KR8). Over eight circuits with 16 cores allowed: 0.73 of the time of 4a3d5657, `digital_pll_use` 1,364 to 972 ms.
+**Merged since 23 December, evening**, each with its decision code: a device's own nodes, coils and flows in the held factor (HF12 to HF14), ngspice 47 as the oracle with its two equal steps and first print step
+(SC13, SC14), one integrator (SC15), one solve a step without devices (SC16), PSP103's kernel (VK11), rest beside a device that keeps state (RB9), the evaluation shared out over all cards (KR9), an operating
+point is accepted only where its currents balance (C12), the pieces of a sweep agree where they meet (ST12), the reader (NL1 to NL9), the coverage table.
 
 **In progress** (one helper each)
 
-| Branch or place | What | State and next step |
+| Helper, branch | What | State and next step |
 |---|---|---|
-| on its own branch, `espice` | **Wrong answers called complete.** A bipolar operating point at -330 kV on 5 V (`schmitt_sweep`, `vdc s` at 0.98) | First of all. The cause traced against ngspice's `bjtload.c`; then a balance of currents at every accepted operating point (reopens L4) |
-| `coverage`, `analyses` | 53 circuits for the 63 empty categories, against ngspice, nine held out | First table being made. It ranks what comes next |
-| `solver` | A device's own nodes, coils and sources between nodes no longer refuse the held factor (HF12, HF13, merged). Left: the operating point behind a coil (`coil-start`), then **BSIM4 with body nodes, sky130's own cards: 5 to 7 times slower than ours** | Decks with sky130's cards in at most the time of the same decks with ours (1.00), at one worker and four. The idea: a transistor's own nodes eliminated inside its kernel, so that matrix, held factor and replay see four terminals |
-| `kinds`, `steps` | Accuracy verdicts that rest on too few kinds of circuit: the published point, replay's budget, the held solve's stop, internal nodes held | One set of runs, arms one by one, limits fixed beforehand. Before it: the corner rule and ngspice 47 are in (SC13), third order is closed on both grids |
-| `card-core`, `card` | The card path holds its line on the RTX 3070: `digital_pll_use` 784 ms, 0.794 of the pinned CPU and 0.788 of the newest; `logic_10k` 192 ms, slower than four cores. Half in `src/` (1,087 lines), half a program (`zig build card-window`), some 2,350 in all | One paid run on an H100 of that program, the owner present, before the size is decided; the smallest size that holds |
-| `rivals`, `rivals` | VACASK, Xyce, ngspice 47: no one faster on any of 20 circuits; under 3x ngspice are four tiny ones, a linear RC and VACASK's multiplier of 10,112 PSP103 | PSP103's kernel (request 48, in VerA), then one solve a step for circuits without devices (ES-C3) |
-| `espice` | The same for ESpice without its solver, and its card path | After the wrong answers |
+| `rivals` | **MOS 1 (with oxide), 2, 3, 6, 9 in time and AC are wrong or stop**: Meyer's gate charge (request 60, `docs/research/15-robustness.md`) | First such a run is refused by name; then "one book", the repair; then the survey of partials as a test |
+| `analyses`, `model-defaults` fca99fcc | Eight model files mended (M13): bipolar areas, VBIC's pnp, level 2's squares, `delvto` | Reviewed, accepted, **waits for the owner's yes**. Next: 300.15 K, `.ac dec`, vdmos, `jtun`, `tlev`, `t*1`; then kernels for the bipolar, the diode and MOS 1 to 3, where ngspice beats us |
+| `solver`, `sky130` | SkyWater's own cards: `logic_10k` 26 s to 0.89 (ngspice 47: 21.6), 2.2 to 3.4 times the time with our cards for a line of 1.00, missed | Four faults of `bsim4va.va` found by value and being mended (`rgatemod` 2 and 3, `agidl` with `rdsmod=1`, `rsh` with `nrd`); **waits for the owner's yes**, then goes in after `model-defaults` |
+| `espice` | Never wrong and called complete | The wave-order start only where it pays (it costs bipolar sweeps up to 8 times); a seam whose own solve fails; the first step from given volts; layouts without a given start find no operating point; nodes held by capacitors alone (their charge is zero); then the race against ESpice, its card too |
+| `steps` | Small circuits | Tests that no root reaches; what a step costs beside the evaluation under 20 transistors, one core |
+| `card` | The card path without what no simulation reaches (some 3,100 lines) | A clean branch, not merged before the H100 test |
+| `spice-research-c6` | The reader | The owner chooses its next step |
 
 **Later**
 
@@ -82,7 +89,7 @@ that follow the caller's L3 (KR8). Over eight circuits with 16 cores allowed: 0.
 |---|---|---|
 | `pairs` 86a9001d | Old verdicts that rest on single runs where the time grid moves (the exact solver itself scatters by 6% there) | List them, rank by worth, judge again with `paired.py` |
 | `forecast-replay` (not started) | The forecast prices every transistor in every iteration, too long with skipping; the choice of a card may read the same wrong price | Line: within 1.5 times on 9 of 10 unseen cases |
-| `fastest-2` 0005a3a4 | The next table against ngspice, now 47 and with the coverage circuits | When the four branches above are in |
+| `fastest-2` 0005a3a4 | The next table against ngspice 47, with the coverage circuits, the grids at a million nodes, tolerance, length and temperature | When the models are mended |
 
 Never merge: `held-red`, `held-dump`, `crew-lab`, `crew-before`, `layouts-run`, `rest-probe`, `assembly-red`, `few-workers`, `whole-parts`, `blocks-a`, `blocks-base`, `blocks-judge`, `eval-lab`, `setup-lab2`, `trial-run`, `analyses-try`. `run/card-first` must not be overwritten: the card run's image clones it.
 
@@ -171,14 +178,14 @@ testbed's transistor, every deck and layout (about an hour), and the scripts bel
 (`/home/claude/work`, `/bin/bash`). `flake.nix` says the rest. Then `spice-env python3 research/audit/decks.py all` writes the timing decks.
 
 - A branch to work on: `git worktree add spice-work/claude/work/cc-<name> -b <name> main`. All worktrees share one build cache.
-- The owner's coding standards: `AGENTS.md`; his skills are in the session's skill list.
+- The owner's coding standards: `AGENTS.md`; their skills are in the session's skill list.
 
 **Scripts** (`build/`, on branch `handoff-files`; they live in `spice-work/claude/work/build`)
 
 | Script | Use |
 |---|---|
 | `SHARED.md` | House rules every helper agent must read first |
-| `merge.sh <branch> "<message>"` | The lead's one way into `main`: merges, checks, runs the gate, pushes |
+| `merge.sh <branch> "<message>"` | The lead's one way into `main`: merges, checks, runs the gate and the 1,097 netlists (`spice-work/conformance`, a clone of Scouren/Conformance-Suite at 4877a5c), pushes. Change it by a new file and `mv`: a running gate reads it |
 | `busy.sh <command>` | Every build, test or count: on all cores but those a timed run holds |
 | `timed.sh [all] <command>` | Every timing: on a group of 4 cores of one L3 (named in `$CPUS`), or on the whole machine while the builds stand still. DISTURBED is void |
 | `at.sh <commit> <name>` | The timing driver of a commit into `bin/<name>`, built apart from your edits |
@@ -189,5 +196,5 @@ Also there: `PLAN.md`, the dated log up to 23 December; the older agents' briefs
 **Timing.** Pairs only, fresh copies of both programs every turn (the pages a file sits in move the time by up to 1.39x), one L3 group. The older logs come from Xeons and
 EPYCs: never compare a time across machines.
 
-**Helpers.** Five agents work at once here without standing in each other's way: `steps` (rows 3, 4), `solver` (6, 7), `analyses` (8), `card`, `espice`. Their ids do not survive the session; give a new one `SHARED.md`, its row
+**Helpers.** Six agents work at once here without standing in each other's way (section 3). Their ids do not survive the session; give a new one `SHARED.md`, its row
 and its branch. Only the lead merges, pushes `main` and VerA, and talks to the owner.
