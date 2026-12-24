@@ -344,7 +344,7 @@ test "a kernel's transistor is asked what is inside it through its model" {
     };
     const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &geometry);
     defer gpa.free(card);
-    var given: [2][16]f64 = undefined;
+    var given: [2][2 * 16]f64 = undefined;
     var names: usize = 0;
     for (&given, [_]device.Kind{ .bsim4va_ends_flags, .bsim4va }) |*values, kind| {
         if (kind == .bsim4va) device.withoutKernel(.bsim4va, card);
@@ -357,15 +357,20 @@ test "a kernel's transistor is asked what is inside it through its model" {
         try batch.instance(&builder, &nodes, &.{.{ .name = "mfactor", .value = 3 }});
         var circuit = try builder.finish();
         defer circuit.deinit();
-        // Four nodes, then the drains' and the sources' inner ones.
-        const x = [_]f64{ 1, 0.9, 0.05, -0.1, 0.5, 0.95, 0.6, 0.07 };
-        try testing.expectEqual(@as(u32, x.len), circuit.unknown_count);
+        // A time, four nodes, then the drains' and the sources' inner ones; two points.
+        const x = [_]f64{ 0, 1, 0.9, 0.05, -0.1, 0.5, 0.95, 0.6, 0.07, 1, 0.1, 0.8, 0.6, -0.1, 0.5, 0.12, 0.6, 0.58 };
+        try testing.expectEqual(@as(u32, x.len / 2 - 1), circuit.unknown_count);
         names = device.insideOf(circuit.batches[0]).len;
-        device.inside(circuit.batches[0], 1, &x, values[0..names]);
+        try device.inside(gpa, circuit.batches[0], 1, .{ .data = &x, .stride = x.len / 2, .first = 1 }, values[0 .. 2 * names]);
     }
     try testing.expect(names >= 9);
-    for (given[0][0..names]) |value| try testing.expect(std.math.isFinite(value) and value != 0);
-    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(given[1][0..names]), std.mem.sliceAsBytes(given[0][0..names]));
+    for (given[0][0 .. 2 * names], 0..) |value, at| {
+        errdefer std.debug.print("{d} of {d}: {d}\n", .{ at, names, value });
+        try testing.expect(std.math.isFinite(value) and value != 0);
+        // The second point has its drain below its source: another value.
+        if (at % 2 == 1) try testing.expect(value != given[0][at - 1] or at / 2 >= names - 3);
+    }
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(given[1][0 .. 2 * names]), std.mem.sliceAsBytes(given[0][0 .. 2 * names]));
 }
 
 test "a kernel at a voltage that is no number gives currents that are none, and its neighbours their own" {

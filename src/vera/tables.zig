@@ -107,11 +107,6 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         break :list list;
     };
     const state_defaults = comptime defaults(V, T.state_fields);
-    const inside = comptime list: {
-        var list: [insideOf(V).len][*:0]const u8 = undefined;
-        for (&list, insideOf(V)) |*into, one| into.* = std.fmt.comptimePrint("{s}", .{V.op_vars[one.variable]});
-        break :list list;
-    };
     return .{
         .name = name,
         .unknown_count = T.unknown_count,
@@ -136,8 +131,6 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_defaults = &field_defaults,
         .field_names = &field_names,
         .state_defaults = &state_defaults,
-        .inside_count = inside.len,
-        .inside = &inside,
     };
 }
 

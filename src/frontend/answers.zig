@@ -138,15 +138,17 @@ pub const Answers = struct {
                 if (std.ascii.eqlIgnoreCase(std.mem.span(offer), one.column[open + 1 .. one.column.len - 1])) break at;
             } else continue;
             one.found = true;
-            const values = try arena.alloc(f64, offers.len);
             const stride = result.varnames.len;
-            const data = try arena.alloc(f64, result.npoints * (stride + 1));
-            for (0..result.npoints) |point| {
-                @memcpy(data[point * (stride + 1) ..][0..stride], result.data[point * stride ..][0..stride]);
-                device.inside(batch, instance, solved.data[point * solved.varnames.len ..][scale..solved.varnames.len], values);
-                data[point * (stride + 1) + stride] = values[row];
-            }
             result.varnames = try std.mem.concat(arena, []const u8, &.{ result.varnames, &.{one.column} });
+            const data = try arena.alloc(f64, result.npoints * (stride + 1));
+            // The arena takes the last of its blocks back.
+            const values = try arena.alloc(f64, offers.len * result.npoints);
+            defer arena.free(values);
+            try device.inside(arena, batch, instance, .{ .data = solved.data, .stride = solved.varnames.len, .first = scale }, values);
+            for (0..result.npoints, values[row * result.npoints ..][0..result.npoints]) |point, value| {
+                @memcpy(data[point * (stride + 1) ..][0..stride], result.data[point * stride ..][0..stride]);
+                data[point * (stride + 1) + stride] = value;
+            }
             result.data = data;
         }
         return result;
