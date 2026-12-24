@@ -30,7 +30,7 @@ vf                  =  6.887978e-01
 
 | Type | For | `level` |
 |---|---|---|
-| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 1040: PSP 103 |
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 72: BSIM-CMG, FinFETs; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
 | `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
@@ -54,6 +54,20 @@ A level 1 transistor with the numbers you need for most hand analysis:
 ```text
 .model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
 ```
+
+## FinFETs
+
+`level=72` is BSIM-CMG 112.1, for processes under 20 nm. It is in a build with `-Dmodels=all`, or with `bsimcmg` named there. A card is used as published; here with the transistors of ASAP7, a free 7 nm kit for teaching (Arizona State University, BSD licence):
+
+```text
+.include 7nm_TT_160803.pm
+mp out in vdd vdd pmos_rvt l=20n nfin=3
+mn out in 0   0   nmos_rvt l=20n nfin=3
+```
+
+A transistor names four nodes. Its temperature is a fifth of its own: with `shmod=1` on the card it heats itself.
+
+**The answers are right, and slow.** Every other transistor here has code written for speed and this one has not yet: a chain of 500 ASAP7 inverters took 17.8 s where ngspice 47 took 5.0 (one core, 24 December 2026).
 
 ## Bins
 

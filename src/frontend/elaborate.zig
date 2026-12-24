@@ -435,7 +435,7 @@ pub const Elaborator = struct {
         const layout = device.layoutOf(kind);
         if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
-        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched and !(models.isWarm(@tagName(kind)) and nodes + 1 == terminals)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });

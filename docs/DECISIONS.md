@@ -1760,11 +1760,10 @@ built here (`bsim4va`, `diode`, `mos1`, `psp103`) and the kernels have none.
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
 has its tables); a comma list names some. `gummel_poon` maps and compiles
 but nothing in the suites or the bench uses it, and it would add a
-ReleaseFast library to every build; `bsimcmg` generates but declares
-`setupInstance`, which the mapping refuses (docs/BENCH.md section 11 has
-every model). `all` is the 48 models the core compiles: the 50 the mapping
-takes less the NQS PSPs, whose size exceeds the core's comptime quotas
-(request 30); `zig build check -Dmodels=all` passes. The suites name
+ReleaseFast library to every build (docs/BENCH.md section 11 has
+every model). `all` is the 48 models the core compiles, and `bsimcmg` since
+M15: what the mapping takes less the NQS PSPs, whose size exceeds the core's
+comptime quotas (request 30); `zig build check -Dmodels=all` passes. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -1957,6 +1956,14 @@ them inline with the core, both giving the same bits; and the core's
 device interface does not change, `src/device/vera_map.zig` staying the
 one temporary mapping file on the core side. The lead added a third: the
 core's compile cost must not grow with the number of models.
+
+**M15. FinFETs run, by BSIM-CMG as it is published, before there is a kernel for them.** (The lead, 24 December 2026: a right answer at less than ngspice's speed is better than a refusal.)
+*What stood in the way* was the model's `$error`, 46 calls that read the card alone: VerA keeps one as a word in the instance and returns zeros from then on. `card.finish` evaluates a model that has such a word once, at rest, and answers
+`out_of_range`, so the reader names the parameter, as for BSIM4 (M14). Without that a transistor of negative length ran and drew nothing, without a word. `evaluate` turns a word that is set later into NaN, so that no solve takes the zeros.
+*The fifth terminal* is the temperature. An element names four nodes; the fifth is one of the reader's own. Ground would not do: without self-heating the model ties it there by a branch, whose row would be empty.
+*Held by* `tests/finfet.zig`, from a user's deck with ASAP7's cards: ngspice 47 with openvaf-r's build of the same file, a compiler that shares nothing with VerA. Currents and small signals of n and p at 18 biases within 1e-9, with
+self-heating too, noise within 1e-7, a chain of four inverters within 1.4 mV; seen red at tighter limits and without the check of the card. ASAP7 is written for BSIM-CMG 107: `capmod`, `coremod`, `nseg` and `etaqm` are no longer known, and the reader says so.
+*Slow, and said in the guide:* 17.8 s for ngspice's 5.0 on 1,000 transistors (`research/finfet/README.md`). The kernel is request 69's third part. It is no default model. BSIM-BULK and BSIM-IMG run with the same lines and stay out until someone asks.
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a

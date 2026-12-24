@@ -128,6 +128,8 @@
         .{ .path = "frontend/switches.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
+        // FinFETs: a published card in a user's deck, against ngspice with another compiler's build of the model.
+        .{ .path = "finfet.zig" },
         .{ .path = "placement/root.zig" },
         .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.

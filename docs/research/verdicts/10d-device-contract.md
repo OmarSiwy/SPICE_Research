@@ -263,3 +263,12 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Measured.** Without the gate charge `nand`, `add20`, `slowlatch` and `jge` finish; with the sum kept in the model alone, only `jge` does.
 - **What would improve or reopen it.** Not built. Shown first: that the difference of the two books is what stops `add20` at its second point.
 - **Evidence.** [15 robustness](../15-robustness.md); Quarles 1989, 3.2.2.2.
+
+### core-finfet BSIM-CMG: the FinFET's model: OPEN
+
+- **What it is.** The model every process under 20 nm speaks. It lies in `models/` and no build took it, for one word it leaves in its instance when a card gives a length of zero.
+- **Tried.** With ten lines it runs: the currents of 26 biases within 5e-19 A of ngspice 47 with another compiler's build of the same file, a chain of 40 transistors by ngspice's own 432 steps, on ngspice's example card and on ASAP7's.
+- **Why it is not simply taken.** Without a kernel it is slower than ngspice, 17.8 s for 5.0 on 1,000 transistors of ASAP7. VerA's generator lacks a node tied to ground, a branch of 0 V, a switch it does not see decided, and `tanh`; with them the kernel has 2,000 operations, fewer than BSIM4's.
+- **On a card.** The same kernel would serve; nothing was tried.
+- **Lesson.** The first table was made with cards that had lost their `TYPE`: 40 transistors that all agreed with ngspice and none of which switched. Look at what a test circuit does before at how well two programs agree on it.
+- **Evidence.** [research/finfet](../../../research/finfet/README.md), REQUESTS 69.

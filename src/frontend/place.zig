@@ -29,7 +29,6 @@ const Builder = core.circuit.Builder;
 const Circuit = core.circuit.Circuit;
 const Elaborator = elaborate.Elaborator;
 const NodeId = core.circuit.NodeId;
-const Files = @import("files.zig").Files;
 const Code = @import("notes.zig").Code;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
@@ -300,10 +299,12 @@ const Placer = struct {
         for (rows.node, rows.tail, rows.place) |at, tail, place| {
             const placed = variant.devices[letter - 'a'][tail];
             if (placed.sensed != outlines.none) continue; // placed with the source it follows
-            // A card's nodes past the terminals of its model are ground.
-            const count = engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
-            var terminals: [4]NodeId = undefined;
-            for (terminals[0..count], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
+            // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature.
+            const count = terminalsOf(placer.elaborator, placed);
+            var terminals: [5]NodeId = undefined;
+            const written = @min(count, templates.references(letter));
+            for (terminals[0..written], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
+            if (count > written) terminals[written] = try placer.own(place);
             if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
     }
@@ -402,7 +403,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     const touched = try gpa.alloc(bool, globals.len);
     defer gpa.free(touched);
     @memset(touched, false);
-    for (order) |row| extents[row] = try measure(arena, &variants[row], extents, touched, files);
+    for (order) |row| extents[row] = try measure(arena, elaborator, &variants[row], extents, touched);
 
     // How often each body is placed, and so how many elements each card and each table takes.
     const top = order[order.len - 1];
@@ -510,8 +511,9 @@ fn fit(count: u64) error{OutOfMemory}!u32 {
 }
 
 /// The extent of `variant`, those of the variants it calls being known.
-fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, touched: []bool, files: *const Files) Allocator.Error!Extent {
+fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Variant, extents: []const Extent, touched: []bool) Allocator.Error!Extent {
     const template = variant.template;
+    const files = &elaborator.outline.files;
     const calls = template.of('x');
     const named = template.named.len;
     const ports = try arena.alloc(bool, portsOf(variant));
@@ -546,16 +548,26 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
     for (0..named) |node| {
         if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
     }
-    // A node of the reader's own for each current source, each current followed and each switch's control.
+    // A node of the reader's own for each current source, each current followed, each switch's control and each temperature.
     var inner: usize = 0;
     for ("ifhwws") |letter| {
         inner += template.of(letter).place.len;
         for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
     }
+    for (template.of('m').tail, template.of('m').place) |tail, place| {
+        if (terminalsOf(elaborator, variant.devices['m' - 'a'][tail]) <= templates.references('m')) continue;
+        inner += 1;
+        extent.bytes += files.wordAt(place).len + 1;
+    }
     extent.nodes += extent.own + inner;
     extent.ranks = own;
     extent.ports = ports;
     return extent;
+}
+
+/// How many terminals the model of an element has.
+fn terminalsOf(elaborator: *const Elaborator, placed: elaborate.Placed) u8 {
+    return engine.layoutOf(elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
 }
 
 /// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
