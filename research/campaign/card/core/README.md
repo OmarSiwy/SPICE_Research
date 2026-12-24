@@ -320,3 +320,27 @@ So 8 GB hold it whole at every width, and under the 6 GB we allow ourselves besi
 
 **The first run here: its line, before it (24 December 2026).** The whole circuit on the RTX 3070 at 12 steps, against the host's own window of 12: the same steps, taken and rejected; every node at every step within 1e-5 V; two runs of the same bytes. If a step or a node fails, that is found before anything is timed.
 **What it should take, before it ran:** 4 to 8 s after the process's first run, by the line of section 9 (3.5 s to build, 33 to 40 rounds of 54 ms). Over 8 s that line does not hold for large circuits, and the part that broke it is found first.
+
+**The first run, 24 December 2026: its answers hold, its time does not.** The program of 925a355d, four cores of a Ryzen 9 3950X beside the card.
+
+| | Read |
+|---|---|
+| Steps | 78 taken, 1 rejected, as the host's window; 40 rounds for its 33 |
+| Every node | 153,020 nodes at 79 points: at most 9.5e-6 V apart (`n126209`, the last point), none over 1e-5; the 46 sources' currents at most 2.6e-6 A |
+| Bytes | two processes, the same 254 MB |
+| On the card | 4.6 GB at most, the desktop's in it |
+| Time, ALONE | 13.1 s for a process's first run, 11.9, 12.2 and 12.6 for its next; the CPU as the planner has it, in the same turn, 12.3 and 12.8 |
+
+**A tie with four cores, where 4 to 8 s stood above.** The line of section 9 does not reach this size. Timers around the parts, one run of 11.6 s in the loop and 13.5 in all (DISTURBED, so read the shares):
+
+| Part | Seconds | |
+|---|---|---|
+| Five held inverses, on the host | 5.3 | each 0.44 to factor, 0.51 to invert, 0.10 to cut and send |
+| The card's solves | 5.6 | 40 rounds, 676 applications: 8 ms each with the round's evaluation in it, where 2.5 was assumed |
+| Before the loop: the plan, the symbolic step, the first point | 1.9 | |
+| Tables, closing, judging, writing down | 0.8 | |
+
+So over half of the run is the host's, and a faster card leaves that as it is.
+
+**ngspice 47 with KLU**, the same deck, one thread, beside other work: 1,015 s of analysis, 966 s of processor time, 858 s of it in the factor; 79 points, 186 iterations, 1.6 GB.
+
