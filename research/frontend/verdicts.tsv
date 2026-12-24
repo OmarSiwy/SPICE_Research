@@ -553,23 +553,23 @@ pass	noise/clamped_output.sp
 wrong	noise/contributions.sp	Noise Spectral Density Curves: no column onoise_d1
 pass	noise/current_source_input.sp	
 wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176274959, not 0.00017556026944509664; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
-refused	noise/device_bsim4_noise_ad_body_bias.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_multiplicity3.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_n_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_n_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_near_zero_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_near_zero_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_nf4.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_p_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_p_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_tnoimod0.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity_lc_explicit.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 1.83576678e-09, not 2.0209009628190556e-09
-refused	noise/device_bsim4_noise_tnoimod1.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230498, not 0.00012926517230443; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_body_bias.sp	Integrated Noise: v(onoise_total)[0] = 0.000171157046, not 0.00017048339592032688; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_multiplicity3.sp	Integrated Noise: v(onoise_total)[0] = 9.16733008e-05, not 9.13703006421664e-05; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_n_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000166515607, not 0.00016589552407159924; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_n_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000166515607, not 0.00016589552407159926; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_near_zero_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000153294743, not 0.00015284522375163973; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_near_zero_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000153294743, not 0.00015284522375163975; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_nf4.sp	Integrated Noise: v(onoise_total)[0] = 0.000171808462, not 0.00017124674074042026; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_p_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000261219946, not 0.0002560063979521954; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_p_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000261219946, not 0.0002560063972683341; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_tnoimod0.sp	Integrated Noise: v(onoise_total)[0] = 0.000175117768, not 0.0001744619820390171; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity_lc_explicit.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.34099177e-08, not 3.372213279713735e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09
+wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230514, not 0.00012926517230443; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
@@ -609,7 +609,7 @@ pass	op/bench_ensemble_corner_pathological.sp
 pass	op/bench_medium_resistor_mesh.sp	
 pass	op/bench_mosfet_nand2.sp	
 pass	op/bjt_instance_area.sp	
-wrong	op/bsim4_rsh_nrd.sp	Operating Point: i(vda1)[0] = -0.000252459943, not -0.00020897166857469698
+pass	op/bsim4_rsh_nrd.sp	
 refused	op/bsource_brace_expr.sp	a controlled source by 'value' is not built, only a linear one
 refused	op/bsource_ln_zero_start.sp	the engine has no 'B' element
 pass	op/capacitor_open_dc.sp	
@@ -667,7 +667,7 @@ pass	op/resistor_model_geometry.sp
 refused	op/resistor_negative_ngspice.sp	-2e3 ohms: the engine takes a positive resistance
 pass	op/save_forms.sp	
 pass	op/series_sources.sp	
-refused	op/sky130_opvars.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
+refused	op/sky130_opvars.sp	Operating Point: no column @m.xn.msky130_fd_pr__nfet_01v8[id]
 refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
 refused	op/switch_s_none.sp	the engine has no 'S' element
 refused	op/switch_s_off.sp	the engine has no 'S' element
@@ -822,8 +822,8 @@ pass	regression/diode_tunnelling_temp_ac.sp
 pass	regression/jfet_inverse_mode.sp	
 pass	regression/mos1_bulk_forward_series_r.sp	
 pass	regression/options_tnom.sp	
-refused	regression/ota_buffer_large_step.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
-refused	regression/ota_buffer_large_step_0p88.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
+pass	regression/ota_buffer_large_step.sp	
+pass	regression/ota_buffer_large_step_0p88.sp	
 pass	regression/sensed_vsource_ac.sp	
 pass	regression/sensed_vsource_dc_sweep.sp	
 pass	regression/sensed_vsource_tran.sp	

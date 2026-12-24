@@ -32,7 +32,7 @@ pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" },
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
 /// that says 1. Without a noise in the deck they say nothing, and are taken out.
-pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "lintnoi" }, .{ "bsim4va", "idovvds" } };
+pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "idovvds" } };
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
@@ -96,7 +96,7 @@ const missing = [_][2][]const u8{
     .{ "bsim3", "acm lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
-    .{ "bsim4va", "gidlclamp idovvds ketac lintnoi lketac pketac wketac" },
+    .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
 };
 
 /// The type `word`, in any case, names; null for one no card here takes.
