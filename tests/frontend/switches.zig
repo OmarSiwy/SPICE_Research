@@ -185,3 +185,38 @@ test "a sweep over a switch that remembers is refused by its name, and one over 
     const points: Points = .{ .result = answers.results[0] };
     for (0..11) |point| try testing.expectEqual(point >= 5, points.value(point, try points.column("v(a)")) < 0.5);
 }
+
+test "a converter runs on at tight tolerances, through steps where one last digit on its capacitor is a current" {
+    // Oracle: ngspice 47 finishes this run, and comes to 8.3738 V and 2.3274 A with a longest step of 1 ns (8.3724 V with
+    // its own; its switch turns at the end of a step). Before SC18 the run stopped at 36 of its 45 us.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "step-down converter\nvin in 0 12\nvg g 0 pulse(0 5 0 20n 20n 850n 2u)\ns1 in sw g 0 sm\nd1 0 sw df\nl1 sw out 10u\nc1 out e 22u\nr1 e 0 20m\nrl out 0 5\n" ++
+        ".model sm sw(vt=2.5 vh=0.5 ron=50m roff=1e8)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.options reltol=1e-6 vntol=1e-9 abstol=1e-13 trtol=1\n.tran 20n 45u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const last = points.result.npoints - 1;
+    try testing.expectApproxEqRel(45e-6, points.value(last, 0), 1e-9);
+    try testing.expectApproxEqRel(8.3738, points.value(last, try points.column("v(out)")), 1e-3);
+    try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
+}
+
+test "a switch that holds a coil's current between two levels turns at every one of them" {
+    // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
+    // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of
+    // some 9 and 3.4 V over the coil it turns about every 1 us. Where the switch turned unseen by its watch it ran to 1.68 A.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "current driver\nvin in 0 12\nw1 in sw vs wm\nd1 0 sw df\nl1 sw a 47u\nvs a b 0\nrl b out 1\nd2 out 0 dl\n" ++
+        ".model wm csw(it=350m ih=50m ron=1e8 roff=100m)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.model dl d(is=1e-18 n=2 rs=500m)\n.tran 50n 60u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const coil = try points.column("i(l1)");
+    const node = try points.column("v(sw)");
+    var turns: u32 = 0;
+    for (1..points.result.npoints) |point| {
+        if (points.value(point, 0) < 5e-6) continue;
+        const current = points.value(point, coil);
+        try testing.expect(current > 0.285 and current < 0.415);
+        if ((points.value(point, node) > 6) != (points.value(point - 1, node) > 6)) turns += 1;
+    }
+    try testing.expect(turns >= 45 and turns <= 65);
+}

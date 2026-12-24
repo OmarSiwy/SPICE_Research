@@ -170,6 +170,46 @@ ESpice reads the decks written for ngspice. Seconds with set-up, median of three
 | `ring_10k` | 4.11 | 0.321 | 4.59 | 12.8 | 1.085, 1.053, 1.085 |
 | `digital_pll` | 4.79 | 0.525 | 6.03 | 9.1 | 0.318, 0.287, 0.318 |
 
+### Whole programs, one core and four (`logs/whole-f94d8910.txt`)
+
+`main` f94d8910 against the same build of ESpice and ngspice 47's KLU: medians of three, alone on the cores, the lead's runs. Times are of our core.
+
+| Deck | ESpice, 1 core | ngspice, 1 | ESpice, 4 cores | ngspice, 4 |
+|---|---|---|---|---|
+| `logic_1k` | 10.3 | 7.6 | 6.5 | 5.7 |
+| `sram_10k` | 8.5 | 11.6 | 12.2 | 21.2 |
+| `ring_10k` | 12.4 | 16.0 | 18.7 | 31.7 |
+| `digital_pll` | 8.8 | 12.3 | 13.9 | 24.2 |
+| `logic_10k` | 30.7 | 40.6 | 37.6 | 65.0 |
+
+On `logic_1k` alone ESpice gains more from four cores than we do (2.6 times against 1.7). It shares out nothing that we do not: its evaluation
+goes 1,150 to 419 ms (2.75 times), ours 105 to 42 (2.53), and neither factor gains at 542 unknowns (69 to 81 ms and 54 to 53). Evaluation is three quarters of its run and half
+of ours, so the part that shares out weighs more there. (Its `dev/integration` 6ff136e5 and our probing build of the morning, one lock window, best of three.) What is left to share in ours is the factor, 53 of 130 ms, the solve, 13, and the step control, 11.
+
+### The coverage circuits, one core and four (`logs/coverage-94aa91f7.1.tsv`, `.4.tsv`; 24 December 2026)
+
+Our core at 94aa91f7 against ESpice's `main` 9578555 and `dev/integration` 6ff136e5, the faster of the two, on the 65 open circuits of
+`research/coverage` (89 runs; the held-out ones are not looked at). `race.sh`: by turns in lock windows, least of three, other
+work on the other cores. Times are without reading the deck. Errors are against ngspice at its most careful: over 1e-6 rms, ours is
+the larger by more than 5% on three runs (3.2 times on `filter_bank_1k.tran`, 1.24 on two), ESpice's on 22.
+
+| | 1 core | 4 cores |
+|---|---|---|
+| Runs both finish | 57 | 57 |
+| ESpice's time over ours, median (geometric mean) | 1.89 (2.36) | 2.17 (2.27) |
+| ESpice faster on | 19 | 9, five of them under 6 ms and so noise |
+| Best and worst for us | 31 (`logic_10k_asleep`), 0.39 (`schmitfast.dc`) | |
+
+*Where ESpice wins, and why.* `grid_ac_1k.ac` 0.45: 64 frequencies' factors at once are 24 MB; at 16 or 8 a segment ours takes 0.48 or 0.43 of the time
+(measured, same bytes). `schmitfast.dc` 0.39, `bandgap.dc` 0.70: we take 7,499 iterations where ngspice takes 4,127 and ESpice 4,152, two a solve
+like them, but 3,321 solves for 2,001 points: the pieces that start on the wrong branch are solved again (ST12). Its straight-line
+guess is not the reason: in our core it saves 9% of a sweep's iterations at best and none here (six sweeps). Circuits under a dozen nodes, 0.7 to 0.95: an operating
+point alone costs us 0.05 to 0.2 ms more; the transients were not looked into. `soi_ring` and `chain_1k_psp` are even on one core.
+
+*What only ESpice finishes:* 19 runs. 14 we refuse for Meyer's gate charge (M6); five need a model we lack: FinFET, GaN, a transmission line,
+a switch, a behavioural source. Only we finish `logic_1k_flipflop`. Neither finishes 12: eight of them our refusal, `dac`,
+`pc_frame` and `smult20`, which find no operating point here (ngspice finishes `dac`), and `logic_1k_psp`, which stops in both.
+
 ## The lines, read
 
 1. ESpice's refactor and solve took 0.79 of ours on `logic_1k`, 0.76 on `sram_1k` and 0.90 on `sram_10k` before: over the line. What made the difference

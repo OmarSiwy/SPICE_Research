@@ -1,0 +1,11 @@
+mains chopped by a switch at 90 degrees into a coil and a resistor, with a freewheel path
+vm in 0 sin(0 320 50)
+vg g 0 pulse(0 5 5m 1u 1u 4.9m 10m)
+s1 in a g 0 sm
+r1 a b 20
+l1 b 0 50m
+rs a c 100
+cs c 0 100n
+.model sm sw(vt=2.5 vh=0.5 ron=100m roff=1e7)
+.tran 20u 60m
+.end
