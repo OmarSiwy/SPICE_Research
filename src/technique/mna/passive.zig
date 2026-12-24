@@ -58,12 +58,15 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             const pattern = system.conductance.pattern;
             const lanes = self.planes.lane_count;
             const slots: usize = pattern.slotCount();
-            const cells = self.stage.cells.len / lanes;
+            // Closed over their inner nodes, the devices are so here too, of the means.
+            const closed = system.closed != null;
+            const cells = (if (closed) self.stage.padded() else self.stage.cells).len / lanes;
             const memory = try gpa.alloc(f64, 2 * slots + cells);
             defer gpa.free(memory);
             const conductance = memory[0..slots];
             const capacitance = memory[slots..][0..slots];
             const means = memory[2 * slots ..];
+            if (closed) @memset(means, 0);
             const filling: Filling = .{ .of = self, .lane = lane, .means = means, .conductance = conductance, .capacitance = capacitance };
             for (self.circuit.batches, 0..) |batch, index| if (batch.instance_count > 0) {
                 pool.run(@intCast(self.layout.staged[index].outputs.len), &Filling.Batch{ .filling = &filling, .index = index }, Filling.mean);
@@ -71,7 +74,8 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             for (conductance, 0..) |*value, slot| value.* = self.planes.conductance_step[laneIndex(slot, lane, lanes)];
             @memset(capacitance, 0);
             for (system.capacitance_slots, 0..) |slot, inner| capacitance[slot] = self.planes.capacitance_step[laneIndex(inner, lane, lanes)];
-            pool.run(@intCast(@divCeil(system.jacobian.slots.len, segments_a_chunk)), &filling, Filling.pull);
+            if (closed) assembly.inner.close(&.{ .blocked = self.stage.blocked, .cells = means, .out = means, .unknowns = &.{}, .lane_count = 1, .weights = &.{weight}, .history = &.{} }, pool);
+            pool.run(@intCast(@divCeil(filling.jacobian().slots.len, segments_a_chunk)), &filling, Filling.pull);
             const entry_of: ?[]const u32 = if (system.reduced) |*reduced| reduced.split.entry_of else null;
             try branches(gpa, pattern, system.voltage, conductance, capacitance, weight, entry_of, out);
         }
@@ -87,28 +91,42 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
 
             const Batch = struct { filling: *const Filling, index: usize };
 
+            /// The devices' terms: of a system closed over inner nodes the entries that stand for them.
+            fn jacobian(filling: *const Filling) *const @TypeOf(filling.of.system.jacobian) {
+                return if (filling.of.system.closed) |*closed| closed else &filling.of.system.jacobian;
+            }
+
             fn mean(batch: *const Batch, output: u32, _: u32) void {
                 const filling = batch.filling;
                 const self = filling.of;
-                if (self.layout.staged[batch.index].outputs[output].plane != .g) return;
+                const plane = self.layout.staged[batch.index].outputs[output].plane;
                 const lanes = self.planes.lane_count;
                 const instances = self.circuit.batches[batch.index].instance_count;
                 const first = self.layout.cell(.from(batch.index), output, 0);
+                if (plane != .g and plane != .c) return;
+                const from = self.stage.outputOf(self.layout, batch.index, output);
+                // A capacitance is each device's own, read where it is staged but by what closes it.
+                if (plane == .c) {
+                    if (self.layout.closedOf(batch.index) != null) for (filling.means[first..][0..instances], 0..) |*own, instance| {
+                        own.* = from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
+                    };
+                    return;
+                }
                 var sum: f64 = 0;
-                for (first..first + instances) |cell| sum += self.stage.cells[laneIndex(cell, filling.lane, lanes)];
+                for (0..instances) |instance| sum += from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
                 @memset(filling.means[first..][0..instances], sum / @as(f64, @floatFromInt(instances)));
             }
 
             /// The devices' part of the slots of one chunk of segments, each slot a segment's own.
             fn pull(filling: *const Filling, chunk: u32, _: u32) void {
                 const self = filling.of;
-                const jacobian = &self.system.jacobian;
+                const terms = filling.jacobian();
                 const lanes = self.planes.lane_count;
                 const from = @as(usize, chunk) * segments_a_chunk;
-                const end = @min(jacobian.slots.len, from + segments_a_chunk);
-                for (jacobian.slots[from..end], from..) |slot, segment| {
-                    for (termsOf(jacobian.conductance, segment)) |term| filling.conductance[slot] += if (term.negate) -filling.means[term.cell] else filling.means[term.cell];
-                    for (termsOf(jacobian.capacitance, segment)) |term| {
+                const end = @min(terms.slots.len, from + segments_a_chunk);
+                for (terms.slots[from..end], from..) |slot, segment| {
+                    for (termsOf(terms.conductance, segment)) |term| filling.conductance[slot] += if (term.negate) -filling.means[term.cell] else filling.means[term.cell];
+                    for (termsOf(terms.capacitance, segment)) |term| {
                         const value = self.stage.cells[laneIndex(term.cell, filling.lane, lanes)];
                         filling.capacitance[slot] += if (term.negate) -value else value;
                     }

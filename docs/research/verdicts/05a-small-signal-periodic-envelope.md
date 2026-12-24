@@ -309,3 +309,9 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). Ensembles and mixed
 - **Assumed; does it still hold?** Judged as saving factor work. In a window it would shorten the sweep, as [r5s-S7](02a-formulations.md#r5s-s7-ladder-condensation-open) does without approximation.
 - **Improve or reopen.** The `linear` writer's file 07.
 - **Evidence.** measured, toys and ESpice. [A12 2.4 Projection](../sources/collection/analyses/12-exponential-integrators-and-mor.md#24-projection-methods-pvl-prima); [A12 2.3 Asymptotic](../sources/collection/analyses/12-exponential-integrators-and-mor.md#23-asymptotic-waveform-evaluation-awe-a-padé-approximation); [build brief 2.2](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice); [r5 timeloop 1. Candidates](../sources/r5/timeloop/REPORT.md#1-candidates).
+
+### noise-total ngspice's rule between two frequencies for the integrated noise: DISCARDED
+
+- **What it is.** The core integrates each flicker source by its own law and the rest by trapezoids; ngspice (`ninteg.c`) lays one power law through the whole density and takes the last point's value where the slope is small. Where a deck has few points the totals differ, and the corpus of netlists holds ngspice's.
+- **Measured, 2026-12-24** ([log](../../../research/kernels/logs/noise-total.txt), `research/kernels/noise_total.py`): 16 BSIM4 decks of 3 points a decade against a thousand, where both programs meet within 1e-3. The output's total is 0.00 to 0.66% off here and 0.01 to 1.35% there, the input's 2.6 to 9.5% here and 11 to 27% there. In all 32 totals the core is nearer.
+- **Lesson.** The reference is a run at maximum accuracy, not ngspice. These decks stand as `wrong` in `research/frontend/verdicts.tsv` and are not to be mended.
