@@ -16,6 +16,7 @@
 //!     - `pub fn of(template: *const Template, letter: u8) *const Rows`
 //!     - `pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8`
 //! - `pub fn references(letter: u8) u32`: the nodes a card of that letter names.
+//! - `pub fn isForm(name: Key) bool`: whether it opens a controlled source's other forms.
 //! - `pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32) Notes.Error!Template`
 
 const std = @import("std");
@@ -86,6 +87,11 @@ pub fn references(letter: u8) u32 {
         'm', 'q', 'e', 'g', 's', 't', 'o', 'y' => 4,
         else => 0,
     };
+}
+
+/// Whether `name`, where a linear controlled source names its third node, opens another form of it.
+pub fn isForm(name: Key) bool {
+    return forms.has(names.spelled(&name));
 }
 
 /// Reads the cards of `scope`. The template lives in `arena`; what is not
@@ -229,6 +235,8 @@ const Reader = struct {
             const nodes = if (letter == 'x') calledNodes(text, words, first, stop) else references(letter);
             var given = nodes;
             if (letter == 'q' and (first + 5 >= stop or reader.isModel(names.key(text, words.starts[first + 4], words.ends[first + 4])))) given = 3;
+            // Three nodes and a model, then nothing or a `key=`.
+            if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]))) given = 3;
             if ((letter == 'e' or letter == 'g') and first + 3 < stop and isForm(names.key(text, words.starts[first + 3], words.ends[first + 3]))) given = 2;
             // Something follows the nodes of every card: a value, a model, a name.
             const whole = first + given + 1 < stop;
@@ -296,10 +304,6 @@ fn assigned(text: [*]const u8, end: u32) bool {
     var at = end;
     while (text[at] == ' ' or text[at] == '\t') at += 1;
     return text[at] == '=' and text[at + 1] != '=';
-}
-
-fn isForm(name: Key) bool {
-    return forms.has(names.spelled(&name));
 }
 
 /// The value of a card that is no more than its nodes and a number, `dc`

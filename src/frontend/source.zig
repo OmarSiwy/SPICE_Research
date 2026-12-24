@@ -69,7 +69,8 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             },
             .r => if (try evaluator.value(cursor) >= -0.5) return refuse(evaluator, .unsupported, item.place, "a pwl that repeats is not built", .{}),
             .exp, .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
-            .distof1, .distof2, .portnum, .z0 => {
+            .portnum, .z0 => return refuse(evaluator, .unsupported, item.place, "a source with an impedance of its own is not built", .{}),
+            .distof1, .distof2 => {
                 try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "'{s}' of a source is not read: no analysis here asks for it", .{word});
                 while (opensValue(cursor.peek())) _ = try evaluator.value(cursor);
             },

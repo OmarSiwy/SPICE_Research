@@ -165,34 +165,39 @@ pub const Job = struct {
 /// caller owns the deck and must `deinit` it. Errors: `Refused`, the notes
 /// say why; the system's where `path` itself cannot be read.
 pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8) (Error || Files.Error)!Deck {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const outline = try arena.allocator().create(outlines.Outline);
-    outline.* = .{};
-    const main = try outline.files.open(arena.allocator(), io, pool, path);
-    return walked(arena, io, pool, notes, outline, main);
+    var deck = try begun(gpa);
+    errdefer deck.arena.deinit();
+    const main = try deck.outline.files.open(deck.arena.allocator(), io, pool, path);
+    try finish(&deck, io, pool, notes, main);
+    return deck;
 }
 
 /// The same for a netlist in memory, known as `path`, from whose folder it
 /// includes files. `text` is copied.
 pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8, text: []const u8) Error!Deck {
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    errdefer arena.deinit();
-    const outline = try arena.allocator().create(outlines.Outline);
-    outline.* = .{};
-    const main = try outline.files.add(arena.allocator(), pool, path, text);
-    return walked(arena, io, pool, notes, outline, main);
+    var deck = try begun(gpa);
+    errdefer deck.arena.deinit();
+    const main = try deck.outline.files.add(deck.arena.allocator(), pool, path, text);
+    try finish(&deck, io, pool, notes, main);
+    return deck;
 }
 
 // ---- private ----
 
-/// The deck of file `main` of `outline`, which `arena` holds.
-fn walked(arena: std.heap.ArenaAllocator, io: std.Io, pool: *exec.Pool, notes: *Notes, outline: *outlines.Outline, main: u32) Error!Deck {
-    var deck: Deck = .{ .arena = arena, .outline = outline, .templates = &.{} };
-    try walk(outline, deck.arena.allocator(), io, pool, notes, main);
-    deck.templates = try deck.arena.allocator().alloc(?*const Template, outline.scopes.items.len);
-    @memset(deck.templates, null);
+/// A deck of no file.
+fn begun(gpa: Allocator) Allocator.Error!Deck {
+    var deck: Deck = .{ .arena = .init(gpa), .outline = undefined, .templates = &.{} };
+    errdefer deck.arena.deinit();
+    deck.outline = try deck.arena.allocator().create(outlines.Outline);
+    deck.outline.* = .{};
     return deck;
+}
+
+/// Walks file `main` of `deck` and makes room for what is read of each body.
+fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
+    try walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
+    deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
+    @memset(deck.templates, null);
 }
 
 // ---- tests ----

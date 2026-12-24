@@ -1,45 +1,462 @@
-//! Suite: the netlist reader. WIP.
+//! Suite: the netlist reader (`src/frontend/`) as its caller meets it. A
+//! deck and the core's own dump of one circuit give one circuit, bit for
+//! bit; a circuit written with subcircuits, parameters, libraries and
+//! branches is the one written flat; answers carry the deck's names; what
+//! cannot run is refused by name and line; workers do not show; every
+//! failed allocation is handed back; and no damage to a deck reaches an
+//! assertion.
+//! Cites: docs/FRONTEND.md section 7. The larger checks, whole corpora and
+//! ngspice's own answers, are `research/frontend/`.
+
 const std = @import("std");
 const testing = std.testing;
+const Allocator = std.mem.Allocator;
 const core = @import("core");
+const description = @import("description");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const plan = @import("plan");
 const probe = @import("probe");
 const run = @import("run");
+const Circuit = core.circuit.Circuit;
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
-test "a divider runs from its netlist" {
+// ---- private ----
+
+/// A deck read and built on `workers` workers; what was said is printed when the test fails.
+const Read = struct {
+    pool: exec.Pool,
+    notes: frontend.Notes,
+    job: frontend.Job,
+
+    fn init(read: *Read, gpa: Allocator, text: []const u8, workers: u32) !void {
+        read.pool = try .init(gpa, testing.io, workers);
+        errdefer read.pool.deinit(gpa);
+        read.notes = .init(gpa);
+        errdefer read.notes.deinit();
+        errdefer if (tells) for (read.notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+        var deck = try frontend.readText(gpa, testing.io, &read.pool, &read.notes, "tests/fixtures/deck.sp", text);
+        defer deck.deinit();
+        read.job = try deck.build(gpa, &read.pool, &read.notes, &machine);
+    }
+
+    fn deinit(read: *Read, gpa: Allocator) void {
+        read.job.deinit();
+        read.notes.deinit();
+        read.pool.deinit(gpa);
+    }
+};
+
+/// Whether a deck that is refused says why: off in the tests that refuse many.
+var tells = true;
+
+/// Every table of two circuits, bit for bit.
+fn expectSame(one: *const Circuit, two: *const Circuit) !void {
+    try testing.expectEqualStrings(two.name_bytes, one.name_bytes);
+    try testing.expectEqualSlices(u32, two.name_starts, one.name_starts);
+    try testing.expectEqual(two.unknown_count, one.unknown_count);
+    inline for (.{ "voltage_sources", "resistors", "grounded_capacitors", "coupling_capacitors" }) |table| {
+        try testing.expectEqualDeep(@field(two, table), @field(one, table));
+    }
+    try testing.expectEqual(two.batches.len, one.batches.len);
+    for (one.batches, two.batches) |here, there| {
+        try testing.expectEqual(there.kind, here.kind);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(there.card), std.mem.sliceAsBytes(here.card));
+        try testing.expectEqualDeep(there.terminals, here.terminals);
+        try testing.expectEqualSlices(f64, there.values, here.values);
+        try testing.expectEqualSlices(u32, there.class_of, here.class_of);
+    }
+}
+
+/// Reads two decks and compares their circuits.
+fn expectEqualDecks(one: []const u8, two: []const u8) !void {
+    const gpa = testing.allocator;
+    var first: Read = undefined;
+    try first.init(gpa, one, 1);
+    defer first.deinit(gpa);
+    var second: Read = undefined;
+    try second.init(gpa, two, 1);
+    defer second.deinit(gpa);
+    try expectSame(&first.job.built.circuit, &second.job.built.circuit);
+}
+
+/// Values of a circuit that a double holds and ngspice's arithmetic reads
+/// exactly: whole numbers and halves of up to six digits.
+fn plain(source: std.Random) f64 {
+    return @as(f64, @floatFromInt(1 + source.uintLessThan(u32, 200_000))) / 2;
+}
+
+/// One random circuit, as a deck and as the core's dump: each node is named
+/// first in the same order in both.
+fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dump: *std.ArrayList(u8)) !void {
+    const node_count = 2 + source.uintLessThan(u32, 40);
+    try deck.appendSlice(arena, "* both\n.model Nch NMOS (level=1 vto=0.5 kp=2 lambda=0.5)\n.model PCH pmos level=1 vto=-0.5\n+ kp=1\n");
+    var elements: std.ArrayList(u8) = .empty;
+    const widths = [_]f64{ 1, 2, 4 };
+    var used: [2 * widths.len]u32 = @splat(0);
+    var order: std.ArrayList(usize) = .empty;
+    for (0..node_count - 1) |k| {
+        // A chain, so that no node floats and the nodes come in order.
+        const ohms = plain(source);
+        try deck.print(arena, "R{d} n{d} n{d} {d}\n", .{ k, k, k + 1, ohms });
+        try elements.print(arena, "r n{d} n{d} {d}\n", .{ k, k + 1, ohms });
+    }
+    for (0..source.uintLessThan(u32, 60)) |k| {
+        const a = source.uintLessThan(u32, node_count);
+        const b = (a + 1 + source.uintLessThan(u32, node_count - 1)) % node_count;
+        const value = plain(source);
+        switch (source.uintLessThan(u8, 5)) {
+            0 => {
+                try deck.print(arena, "c{d} n{d} n{d} {d} ; grown\n", .{ k, a, b, value });
+                try elements.print(arena, "c n{d} n{d} {d}\n", .{ a, b, value });
+            },
+            1 => {
+                try deck.print(arena, "V{d} N{d} 0\n* between\n+ dc {d}\n", .{ k, a, value });
+                try elements.print(arena, "vdc n{d} 0 {d}\n", .{ a, value });
+            },
+            2 => {
+                try deck.print(arena, "l{d} (n{d}, gnd) {d}\n", .{ k, a, value });
+                try elements.print(arena, "l n{d} 0 {d}\n", .{ a, value });
+            },
+            else => {
+                const card = source.uintLessThan(usize, used.len);
+                if (used[card] == 0) try order.append(arena, card);
+                used[card] += 1;
+                const name: []const u8 = if (card < widths.len) "nch" else "PCH";
+                try deck.print(arena, "m{d} n{d} n{d} 0 0 {s} W = {d} l=2\n", .{ k, a, b, name, widths[card % widths.len] });
+                try elements.print(arena, "m {d} n{d} n{d} 0 0\n", .{ card, a, b });
+            },
+        }
+    }
+    try deck.appendSlice(arena, ".op\n.end\n");
+    for (0..node_count) |k| try dump.print(arena, "node n{d}\n", .{k});
+    for (order.items) |card| try dump.print(arena, "card {d} mos1 {d} geometry w={d} l=2 parameters {s}\n", .{
+        card, used[card], widths[card % widths.len], @as([]const u8, if (card < widths.len) "type=1 vto=0.5 kp=2 lambda=0.5" else "type=-1 vto=-0.5 kp=1"),
+    });
+    try dump.appendSlice(arena, elements.items);
+}
+
+/// Runs the deck's session; the report lives in `arena`.
+fn answer(arena: Allocator, read: *Read) !run.Report {
+    var ledger: probe.Ledger = try .init(testing.allocator, read.pool.workerCount(), @intCast(read.job.session.queries.len));
+    defer ledger.deinit(testing.allocator);
+    const report = try run.run(testing.allocator, arena, testing.io, &read.pool, &ledger, read.job.session);
+    try read.job.rename(arena, report.results);
+    return report;
+}
+
+/// Column `name` of the last point of `result`.
+fn last(result: core.Result, name: []const u8) !f64 {
+    for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return result.data[result.data.len - result.varnames.len + at];
+    return error.NoColumn;
+}
+
+/// A deck of one of everything this build runs, for the tests that damage it.
+const everything =
+    \\one of everything
+    \\.param wide=2 vdd={1+0.5}
+    \\.func half(x) {x/2}
+    \\.global rail
+    \\.option reltol=1e-4 scale=1
+    \\.model nch nmos (level=1 vto=0.5
+    \\+ kp=1m)
+    \\.model pch.1 pmos level=1 vto=-0.5 kp=1m
+    \\.model dio d is=1e-14 rs=1
+    \\.subckt inv in out w=1 m2=2
+    \\mn out in 0 0 nch w={w} l='half(2)'
+    \\mp out in rail rail pch.1 w={w*m2} l=1
+    \\.ends
+    \\vrail rail 0 {vdd}
+    \\vin in 0 dc 0 ac 1 pulse(0 1.5 1n 1n 1n 5n 20n)
+    \\x1 in mid inv w={wide}
+    \\x2 mid out inv
+    \\.if (wide > 1)
+    \\cload out 0 1p ic=0
+    \\.else
+    \\cload out 0 zzz
+    \\.endif
+    \\d1 0 out dio 2
+    \\l1 out far 1n
+    \\rfar far 0 1k tc1=1m ; load
+    \\.nodeset v(mid)=1.5 v(out)=0
+    \\.op
+    \\.dc vin 0 1.5 0.5
+    \\.ac dec 2 1k 1meg
+    \\.tran 1n 5n
+    \\.end
+;
+
+// ---- tests ----
+
+test "a deck and a dump of one circuit give one circuit" {
+    // Oracle: `src/description.zig`, which reads the dump and shares no line with the front end.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var random: std.Random.DefaultPrng = .init(20261223);
+    for (0..60) |_| {
+        _ = arena.reset(.retain_capacity);
+        var deck: std.ArrayList(u8) = .empty;
+        var dump: std.ArrayList(u8) = .empty;
+        try writeBoth(arena.allocator(), random.random(), &deck, &dump);
+        errdefer std.debug.print("{s}\n", .{deck.items});
+        var read: Read = undefined;
+        try read.init(gpa, deck.items, 1);
+        defer read.deinit(gpa);
+        var wanted = try description.build(gpa, try description.parse(arena.allocator(), dump.items));
+        defer wanted.deinit();
+        try expectSame(&read.job.built.circuit, &wanted);
+    }
+}
+
+test "a circuit of subcircuits, parameters and branches is the circuit written flat" {
+    // Oracle: the flat deck, expanded by hand in the order the reader places things:
+    // a body's own elements, then its calls.
+    try expectEqualDecks(
+        \\hierarchy
+        \\.param r0=1k
+        \\.param twice={2*r0}
+        \\.model n nmos level=1 vto=0.5
+        \\.subckt half in out r=5
+        \\.param later={r/2}
+        \\r1 in mid {r}
+        \\r2 mid out {later}
+        \\m1 mid in 0 0 n w={r*1u} l=1u
+        \\.ends half
+        \\.subckt pair a b r=7
+        \\rm m 0 3
+        \\x1 a m half r={r}
+        \\x2 m b half r='r+1'
+        \\.ends
+        \\Vin in 0 1
+        \\R0 in out {twice}
+        \\.if (r0 > 500 && r0 < 2k)
+        \\Rx out 0 1
+        \\.elseif (1)
+        \\Rx out 0 2
+        \\.endif
+        \\Xa in out pair
+        \\Xb out 0 PAIR r=9 m=2
+        \\.op
+    ,
+        \\flat
+        \\.model n nmos level=1 vto=0.5
+        \\Vin in 0 1
+        \\R0 in out 2k
+        \\Rx out 0 1
+        \\rm1 xa.m 0 3
+        \\ra1 in xa.x1.mid 7
+        \\ra2 xa.x1.mid xa.m 3.5
+        \\ra3 xa.m xa.x2.mid 8
+        \\ra4 xa.x2.mid out 4
+        \\rm2 xb.m 0 1.5
+        \\rb1 out xb.x1.mid 4.5
+        \\rb2 xb.x1.mid xb.m 2.25
+        \\rb3 xb.m xb.x2.mid 5
+        \\rb4 xb.x2.mid 0 2.5
+        \\ma1 xa.x1.mid in 0 0 n w=7u l=1u
+        \\ma2 xa.x2.mid xa.m 0 0 n w=8u l=1u
+        \\mb1 xb.x1.mid out 0 0 n w=9u l=1u m=2
+        \\mb2 xb.x2.mid xb.m 0 0 n w=10u l=1u m=2
+        \\.op
+    );
+}
+
+test "a card means the same however it is laid out" {
+    // Oracle: the plain writing of the same cards.
+    try expectEqualDecks(
+        \\layout
+        \\.MODEL N NMOS(LEVEL=1,VTO=0.5)
+        \\.PARAM A = 3 , B={ A * 2 }
+        \\R1 ( In , OUT ) 1K
+        \\+ ; nothing
+        \\* between
+        \\+
+        \\C1 out 0 C=2p $ comment
+        \\V1 IN GND
+        \\+ DC
+        \\+ 'b+1' // more
+        \\M1 out in 0 0 N W = 1u L= 1u
+        \\.control
+        \\run
+        \\.endc
+        \\.OP
+        \\.END
+    ,
+        \\plain
+        \\.model n nmos level=1 vto=0.5
+        \\r1 in out 1k
+        \\c1 out 0 2p
+        \\v1 in 0 7
+        \\m1 out in 0 0 n w=1u l=1u
+        \\.op
+    );
+}
+
+test "a library gives its section, and files are found beside the one that names them" {
+    // Oracle: the cards written in place.
+    try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
+}
+
+test "answers carry the deck's names, and options reach the core" {
+    // Oracle: by hand: 2 V over 1 k and, from `out`, two arms of 2 k and 3 k in parallel with a coil's 5 k.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var read: Read = undefined;
+    try read.init(gpa,
+        \\names
+        \\.options reltol=1e-6 itl1=77 method=gear klu
+        \\VDD top 0 2
+        \\r1 top out 1k
+        \\x1 out arm
+        \\.subckt arm a
+        \\r2 a inner 4k
+        \\Lx inner end 1n
+        \\r3 end 0 1k
+        \\.ends
+        \\.op
+        \\.tf v(out) VDD
+    , 1);
+    defer read.deinit(gpa);
+    const report = try answer(arena.allocator(), &read);
+    try testing.expectApproxEqRel(@as(f64, 10.0 / 6.0), try last(report.results[0], "v(out)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0), try last(report.results[0], "v(x1.end)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, -2.0 / 6.0e3), try last(report.results[0], "i(vdd)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0e3), try last(report.results[0], "i(x1.lx)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 5.0 / 6.0), report.results[1].data[0], 1e-9);
+    try testing.expectEqual(@as(f64, 1e-6), read.job.session.accuracy.reltol);
+    try testing.expectEqual(@as(u16, 77), read.job.session.accuracy.itl1);
+    try testing.expectEqualStrings("names", read.job.session.title);
+}
+
+test "what cannot run is refused by name and line" {
+    // Oracle: by hand, the line and the kind of fault put into each deck.
+    tells = false;
+    defer tells = true;
+    const Case = struct { []const u8, frontend.Code, u32 };
+    for ([_]Case{
+        .{ "t\nv1 a 0 1\nb1 a 0 v=1\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 -5\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {x}\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 none\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nx1 a none\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nx1 a b s\n.subckt s p\nr1 p 0 1\n.ends\n.op\n", .form, 3 },
+        .{ "t\nv1 a 0 1\n.model n nmos level=57\nm1 a a 0 0 n\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\n.model n nmos level=1 kp=-1 kp={y}\nm1 a a 0 0 n\n.op\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n ww=1\n.model n nmos level=1\n.op\n", .value, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 1\n", .form, 1 },
+        .{ "t\nv1 a 0 1\n.dc v2 0 1 1\n", .unknown, 3 },
+        .{ "t\nv1 a 0 1\n.dc v1 0 1 0\n", .value, 3 },
+        .{ "t\nv1 a 0 1\n.ac dec 0 1 10\n", .value, 3 },
+        .{ "t\nv1 a 0 1\n.tran 0 1\n", .value, 3 },
+        .{ "t\nv1 a 0 1\n.ic v(a)=1\n.tran 1n 1u\n", .unsupported, 4 },
+        .{ "t\nv1 a a 1\n.op\n", .value, 2 },
+        .{ "t\n.subckt s p\nx1 p s\n.ends\nx1 a s\nv1 a 0 1\n.op\n", .structure, 3 },
+        .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },
+        .{ "t\nv1 a 0 1\n.temp 50\n.model n nmos level=1\nm1 a a 0 0 n\n.op\n", .unsupported, 5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var read: Read = undefined;
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var deck = frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", case[0]) catch |err| switch (err) {
+            error.Refused => null,
+            else => return err,
+        };
+        if (deck) |*known| {
+            defer known.deinit();
+            if (known.build(testing.allocator, &pool, &notes, &machine)) |job| {
+                read.job = job;
+                read.job.deinit();
+                return error.Accepted;
+            } else |err| try testing.expectEqual(error.Refused, err);
+        }
+        errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+        try testing.expectEqual(case[1], notes.rows.items[0].code);
+        try testing.expectEqual(case[2], notes.rows.items[0].line);
+    }
+}
+
+test "the workers do not show in the circuit" {
+    // Oracle: one worker's circuit.
+    const gpa = testing.allocator;
+    var one: Read = undefined;
+    try one.init(gpa, everything, 1);
+    defer one.deinit(gpa);
+    try testing.expectEqual(@as(usize, 4), one.job.session.queries.len);
+    for ([_]u32{ 2, 4 }) |workers| {
+        var several: Read = undefined;
+        try several.init(gpa, everything, workers);
+        defer several.deinit(gpa);
+        try expectSame(&several.job.built.circuit, &one.job.built.circuit);
+    }
+}
+
+test "every allocation that fails is an error, and nothing is left behind" {
+    // Oracle: std's allocator that fails each allocation in turn and counts what is left.
+    const Reader = struct {
+        fn read(gpa: Allocator, pool: *exec.Pool) !void {
+            var notes: frontend.Notes = .init(gpa);
+            defer notes.deinit();
+            var deck = try frontend.readText(gpa, testing.io, pool, &notes, "deck", everything);
+            defer deck.deinit();
+            var job = try deck.build(gpa, pool, &notes, &machine);
+            job.deinit();
+        }
+    };
+    var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+    defer pool.deinit(testing.allocator);
+    try testing.checkAllAllocationFailures(testing.allocator, Reader.read, .{&pool});
+}
+
+test "a damaged deck is read or refused, never more" {
+    // Oracle: the assertions of the reader and of the core, which are on in this build.
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var notes: frontend.Notes = .init(gpa);
-    defer notes.deinit();
-    errdefer for (notes.rows.items) |note| std.debug.print("{s}:{d}: {s}\n", .{ note.path, note.line, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "divider.sp",
-        \\divider
-        \\.param r=1k
-        \\.subckt half in out k=1
-        \\r1 in out {r*k}
-        \\r2 out 0 {r}
-        \\.ends
-        \\Vin in 0 dc 2
-        \\x1 in mid half
-        \\x2 in low half k=3
-        \\l1 mid tail 1n
-        \\r9 tail 0 1meg
-        \\.op
-        \\.end
-    );
-    defer deck.deinit();
-    var job = try deck.build(gpa, &pool, &notes, &machine);
-    defer job.deinit();
-    var arena: std.heap.ArenaAllocator = .init(gpa);
-    defer arena.deinit();
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, job.session);
-    try job.rename(arena.allocator(), report.results);
-    for (report.results[0].varnames, report.results[0].data) |name, value| std.debug.print("{s} {d}\n", .{ name, value });
+    var random: std.Random.DefaultPrng = .init(20261223);
+    const source = random.random();
+    const alphabet = "0 1=(){}'+-*/.,;$\n\t\"ex<>&|?:!^%\\\x00\xffmvrsn";
+    var accepted: u32 = 0;
+    for (0..1500) |round| {
+        var text: [everything.len + 64]u8 = undefined;
+        @memcpy(text[0..everything.len], everything);
+        var length = everything.len;
+        for (0..1 + round % 4) |_| {
+            const at = source.uintLessThan(usize, length);
+            switch (source.uintLessThan(u8, 4)) {
+                0 => text[at] = alphabet[source.uintLessThan(usize, alphabet.len)],
+                1 => { // a stretch is lost
+                    const lost = @min(length - at, source.uintLessThan(usize, 12));
+                    std.mem.copyForwards(u8, text[at .. length - lost], text[at + lost .. length]);
+                    length -= lost;
+                },
+                2 => { // a stretch is written over another
+                    const from = source.uintLessThan(usize, length);
+                    const count = @min(length - @max(at, from), 16);
+                    std.mem.copyForwards(u8, text[at..][0..count], everything[from..][0..count]);
+                },
+                else => std.mem.swap(u8, &text[at], &text[source.uintLessThan(usize, length)]),
+            }
+        }
+        errdefer std.debug.print("{s}\n", .{text[0..length]});
+        var notes: frontend.Notes = .init(gpa);
+        defer notes.deinit();
+        var deck = frontend.readText(gpa, testing.io, &pool, &notes, "deck", text[0..length]) catch |err| switch (err) {
+            error.Refused => continue,
+            else => return err,
+        };
+        defer deck.deinit();
+        var job = deck.build(gpa, &pool, &notes, &machine) catch |err| switch (err) {
+            error.Refused => continue,
+            else => return err,
+        };
+        job.deinit();
+        accepted += 1;
+    }
+    try testing.expect(accepted > 100);
 }

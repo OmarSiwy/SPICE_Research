@@ -13,6 +13,7 @@
 //!     - `pub fn take(cursor: *Cursor, byte: u8) bool`
 //!     - `pub fn word(cursor: *Cursor) []const u8`
 //!     - `pub fn name(cursor: *Cursor) Key`
+//!     - `pub fn nodeName(cursor: *Cursor) Key`
 //!     - `pub fn string(cursor: *Cursor) []const u8`
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
@@ -78,6 +79,13 @@ pub const Cursor = struct {
     pub fn name(cursor: *Cursor) Key {
         const found = cursor.word();
         return if (found.len == 0) 0 else names.of(found);
+    }
+
+    /// The next word as a name, over the parentheses and commas a card may
+    /// write around its nodes.
+    pub fn nodeName(cursor: *Cursor) Key {
+        while (cursor.peek() == '(' or cursor.peek() == ')' or cursor.peek() == ',') cursor.at += 1;
+        return cursor.name();
     }
 
     /// The next word without the quotes around it, blanks inside them kept.

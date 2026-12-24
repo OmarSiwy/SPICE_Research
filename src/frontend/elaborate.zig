@@ -5,9 +5,7 @@
 //! asks of its callers is part of what makes it: a variant remembers the
 //! names it did not define and what they were worth, and serves a caller for
 //! whom they are worth the same.
-//! Cites: ngspice 47 `spicelib/devices/res/restemp.c`, `cap/captemp.c`,
-//! `ind/indtemp.c` (value, temperature, multiplier) and
-//! `frontend/inpcom.c` `inp_fix_subckt_multiplier` (`m` on a call reaches the
+//! Cites: ngspice 47 `frontend/inpcom.c` `inp_fix_subckt_multiplier` (`m` on a call reaches the
 //! elements inside). There a call's `m` replaces an element's own; here, as in
 //! HSPICE, it multiplies it.
 //!
@@ -30,6 +28,7 @@ const expression = @import("expression.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const passive = @import("passive.zig");
 const source = @import("source.zig");
 const templates = @import("template.zig");
 const Cards = cards_module.Cards;
@@ -83,7 +82,7 @@ pub const Variant = struct {
 };
 
 /// The letters whose elements are cards of the engine's models.
-pub const device_letters = "mqdjz";
+pub const device_letters = "mqdjzeg";
 
 /// Evaluates bodies, the deck's own first.
 pub const Elaborator = struct {
@@ -203,7 +202,11 @@ pub const Elaborator = struct {
         if (!rows.has_text and parallel == 1) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
         for (values, rows.place) |*value, place| {
-            if (std.math.isNan(value.*)) value.* = elaborator.passive(letter, place) catch |err| switch (err) {
+            if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
+                .temperature = elaborator.settings.temperature,
+                .nominal = elaborator.settings.nominal,
+                .starts = elaborator.settings.starts,
+            }) catch |err| switch (err) {
                 error.Refused => 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
             };
@@ -212,65 +215,13 @@ pub const Elaborator = struct {
         return values;
     }
 
-    /// `value|model [key=value ...]`: one R, C or L that is more than a number.
-    fn passive(elaborator: *Elaborator, letter: u8, place: Place) Error!f64 {
-        const evaluator = &elaborator.evaluator;
-        var cursor = elaborator.outline.files.at(place);
-        for (0..3) |_| _ = nextName(&cursor);
-        var value: ?f64 = null;
-        var model: ?*const cards_module.Model = null;
-        var given: Passive = .{};
-        while (cursor.item()) |item| {
-            if (item.key == 0) {
-                const start = cursor.at;
-                const name = if (std.ascii.isAlphabetic(cursor.peek())) cursor.name() else 0;
-                if (name != 0 and elaborator.isModel(name)) {
-                    model = try elaborator.cards.evaluate(evaluator, try elaborator.cards.find(evaluator, name, item.place, null));
-                    if (model.?.letter != letter) return elaborator.refuse(.value, item.place, "this model is another element's", .{});
-                    continue;
-                }
-                cursor.at = start;
-                if (value != null) return elaborator.refuse(.form, item.place, "a second value", .{});
-                value = try evaluator.value(&cursor);
-                continue;
-            }
-            const spelled = names.spelled(&item.key);
-            if (std.mem.eql(u8, spelled, "tc")) {
-                given.tc1 = try evaluator.value(&cursor);
-                if (std.ascii.isDigit(cursor.peek()) or cursor.peek() == '-' or cursor.peek() == '.') given.tc2 = try evaluator.value(&cursor);
-                continue;
-            }
-            const worth = try evaluator.value(&cursor);
-            if (elaborator.settings.starts and std.mem.eql(u8, spelled, "ic")) return elaborator.refuse(.unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{});
-            if (std.mem.eql(u8, spelled, &.{letter}) or std.mem.eql(u8, spelled, "value")) {
-                value = worth;
-                continue;
-            }
-            inline for (@typeInfo(Passive).@"struct".field_names) |field| {
-                if (std.mem.eql(u8, spelled, field)) @field(given, field) = worth;
-            }
-            // Without `uic` ngspice reads an `ic` and does nothing with it.
-            for ([_][]const u8{ "tc1", "tc2", "m", "scale", "w", "l", "dtemp", "noisy", "ic", "nt" }) |known| {
-                if (std.mem.eql(u8, spelled, known)) break;
-            } else return elaborator.refuse(.unsupported, item.place, "'{s}' of an {c} is not read", .{ spelled, std.ascii.toUpper(letter) });
-        }
-        const at_nominal = value orelse if (model) |card| given.ofModel(letter, card) orelse return elaborator.refuse(.value, place, "neither this element nor its model gives a value", .{}) else return elaborator.refuse(.form, place, "this element has no value", .{});
-        const nominal = if (model) |card| card.worth("tnom") orelse elaborator.settings.nominal else elaborator.settings.nominal;
-        const above = elaborator.settings.temperature + given.dtemp - nominal;
-        const tc1 = given.tc1 orelse if (model) |card| card.worth("tc1") orelse 0 else 0;
-        const tc2 = given.tc2 orelse if (model) |card| card.worth("tc2") orelse 0 else 0;
-        const whole = at_nominal * ((tc2 * above + tc1) * above + 1) * given.scale;
-        if (!std.math.isFinite(whole) or !(given.m > 0)) return elaborator.refuse(.value, place, "this element's value is no finite number", .{});
-        return if (letter == 'c') whole * given.m else whole / given.m;
-    }
-
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
         const made = try elaborator.arena.alloc(source.Source, rows.place.len);
         for (made, rows.value, rows.place) |*into, value, place| {
             into.* = .{ .constant = value };
             if (!std.math.isNan(value)) continue;
             var cursor = elaborator.outline.files.at(place);
-            for (0..3) |_| _ = nextName(&cursor);
+            for (0..3) |_| _ = cursor.nodeName();
             into.* = source.read(&elaborator.evaluator, &cursor, elaborator.settings.clock) catch |err| switch (err) {
                 error.Refused => .{ .constant = 0 },
                 error.OutOfMemory => return err,
@@ -284,11 +235,13 @@ pub const Elaborator = struct {
         const rows = template.of(letter);
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
-            into.* = elaborator.deviceAt(letter, rows.place[row], bound) catch |err| switch (err) {
+            const place = rows.place[row];
+            const read = if (letter == 'e' or letter == 'g') elaborator.controlledAt(letter, place) else elaborator.deviceAt(letter, place, bound);
+            into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
             };
-            into.parallel *= parallel;
+            if (letter != 'e') into.parallel *= parallel;
         }
         return made;
     }
@@ -298,12 +251,27 @@ pub const Elaborator = struct {
         const evaluator = &elaborator.evaluator;
         var cursor = elaborator.outline.files.at(place);
         _ = cursor.name();
-        for (0..templates.references(letter)) |node| {
-            const before = cursor.at;
-            const name = nextName(&cursor);
-            // A bipolar transistor may leave its substrate out.
-            if (letter == 'q' and node == 3 and elaborator.isModel(name)) cursor.at = before;
+        for (0..3) |_| _ = cursor.nodeName();
+        // A bipolar transistor may leave its substrate out, and a power transistor has none.
+        const before = cursor;
+        const fourth = cursor.nodeName();
+        var nodes = templates.references(letter);
+        const short = switch (letter) {
+            'q' => evaluator.knowsModel(fourth),
+            'm' => short: {
+                const next = cursor.item();
+                break :short next == null or next.?.key != 0;
+            },
+            else => nodes < 4,
+        };
+        if (short) nodes = 3;
+        cursor = before;
+        if (letter == 'd') {
+            cursor = elaborator.outline.files.at(place);
+            for (0..3) |_| _ = cursor.nodeName();
+            nodes = 2;
         }
+        if (nodes == 4) _ = cursor.nodeName();
         while (cursor.take(')')) {}
         _ = cursor.peek();
         const named = cursor.place();
@@ -368,13 +336,41 @@ pub const Elaborator = struct {
         const model = try elaborator.cards.evaluate(evaluator, found);
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
-        if (device.layoutOf(kind).terminal_count != templates.references(letter)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, device.layoutOf(kind).terminal_count, templates.references(letter) });
+        const settings = &elaborator.settings;
+        if (settings.temperature != 27 or settings.nominal != 27) return elaborator.refuse(.unsupported, place, "devices run at 27 degrees, not {d} (nominal {d})", .{ settings.temperature, settings.nominal });
+        const terminals = device.layoutOf(kind).terminal_count;
+        if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         if (placed.parallel != 1 and models.multiplierOf(kind) == null) {
             try geometry.append(elaborator.arena, .{ .name = "m", .value = placed.parallel });
             placed.parallel = 1;
         }
         placed.card = try elaborator.cards.add(model, geometry.items, place);
         return placed;
+    }
+
+    /// `gain [m=value]` after the four nodes of a linear controlled source, whose
+    /// other forms name no node where its third stands.
+    fn controlledAt(elaborator: *Elaborator, letter: u8, place: Place) Error!Placed {
+        const evaluator = &elaborator.evaluator;
+        var cursor = elaborator.outline.files.at(place);
+        for (0..3) |_| _ = cursor.nodeName();
+        const third = cursor.nodeName();
+        if (templates.isForm(third)) return elaborator.refuse(.unsupported, place, "a controlled source by '{s}' is not built, only a linear one", .{names.spelled(&third)});
+        _ = cursor.nodeName();
+        const at = place: {
+            _ = cursor.peek();
+            break :place cursor.place();
+        };
+        const gain = try evaluator.value(&cursor);
+        const name = if (letter == 'e') "vcvs" else "vccs";
+        const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
+        var parallel: f64 = 1;
+        while (cursor.item()) |item| {
+            if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
+            parallel = try evaluator.value(&cursor);
+        }
+        // Side by side, voltages are one and currents add.
+        return .{ .card = try elaborator.cards.add(try elaborator.cards.linear(kind, letter, gain * if (letter == 'g') parallel else 1, at), &.{}, place), .parallel = 1 };
     }
 
     fn callsOf(elaborator: *Elaborator, template: *const Template, parallel: f64) Error![]const u32 {
@@ -395,11 +391,11 @@ pub const Elaborator = struct {
         const files = &elaborator.outline.files;
         var cursor = files.at(place);
         _ = cursor.word();
-        for (0..nodes) |_| _ = nextName(&cursor);
+        for (0..nodes) |_| _ = cursor.nodeName();
         while (cursor.take(')')) {}
         _ = cursor.peek();
         const named = cursor.place();
-        const scope = elaborator.outline.subcircuit(from, nextName(&cursor)) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
+        const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
         const body = &elaborator.outline.scopes.items[scope];
         if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
         var given: std.ArrayList(expression.Argument) = .empty;
@@ -425,15 +421,6 @@ pub const Elaborator = struct {
         return elaborator.call(scope, given.items, together, place);
     }
 
-    /// Whether `name` is a model to the evaluator's frame.
-    fn isModel(elaborator: *Elaborator, name: Key) bool {
-        var at: ?*Frame = elaborator.evaluator.frame;
-        while (at) |frame| : (at = frame.up) {
-            if (frame.scope != outlines.none and elaborator.outline.scopes.items[frame.scope].models.contains(name)) return true;
-        }
-        return false;
-    }
-
     fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
         return elaborator.evaluator.notes.refuse(&elaborator.outline.files, code, place, format, arguments);
     }
@@ -455,35 +442,3 @@ const Call = struct { scope: u32, hash: u128 };
 
 /// The keys of a transistor's card this reader looks at itself.
 const Size = enum { m, l, w, nf, wnflag, temp, dtemp, ic, ad, as, pd, ps, sa, sb, sd, other };
-
-/// What an R, C or L may say beside its value.
-const Passive = struct {
-    tc1: ?f64 = null,
-    tc2: ?f64 = null,
-    m: f64 = 1,
-    scale: f64 = 1,
-    w: ?f64 = null,
-    l: ?f64 = null,
-    dtemp: f64 = 0,
-
-    /// The value a `.model` gives an element of this size; null where it gives none.
-    fn ofModel(given: Passive, letter: u8, model: *const cards_module.Model) ?f64 {
-        const width = (given.w orelse model.worth("defw") orelse 10e-6) - (model.worth("narrow") orelse 0);
-        if (letter == 'r') {
-            const length = (given.l orelse model.worth("defl") orelse 10e-6) - (model.worth("short") orelse 0);
-            const sheet = model.worth("rsh") orelse 0;
-            return if (sheet > 0) length / width * sheet else model.worth("r") orelse model.worth("res");
-        }
-        if (letter == 'l') return model.worth("ind");
-        const length = (given.l orelse model.worth("defl") orelse 0) - (model.worth("short") orelse 0);
-        if (model.worth("cap")) |whole| return whole;
-        const area = model.worth("cj") orelse return null;
-        return area * width * length + (model.worth("cjsw") orelse 0) * 2 * (length + width);
-    }
-};
-
-/// The next word, over the parentheses and commas a card may write around its nodes.
-fn nextName(cursor: *Cursor) Key {
-    while (cursor.peek() == '(' or cursor.peek() == ')' or cursor.peek() == ',') cursor.at += 1;
-    return cursor.name();
-}

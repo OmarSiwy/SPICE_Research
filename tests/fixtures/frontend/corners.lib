@@ -1,0 +1,8 @@
+* a library of two corners
+.lib slow
+.param speed=1
+.endl slow
+.lib fast
+.param speed=2
+.include "rest.inc"
+.endl

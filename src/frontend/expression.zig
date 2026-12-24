@@ -20,6 +20,7 @@
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
+//!     - `pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool`
 //!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
 //!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
 
@@ -118,6 +119,15 @@ pub const Evaluator = struct {
         }
         if (name == comptime names.of("temper")) return evaluator.temperature;
         return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
+    }
+
+    /// Whether `name` is a `.model`, or the bins of one, to the evaluator's frame.
+    pub fn knowsModel(evaluator: *const Evaluator, name: Key) bool {
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope != outlines.none and evaluator.outline.scopes.items[frame.scope].models.contains(name)) return true;
+        }
+        return false;
     }
 
     /// Reads in the names of `frame` from here on, until `leave` is given what

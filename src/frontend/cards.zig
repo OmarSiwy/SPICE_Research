@@ -15,6 +15,7 @@
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
 //!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
+//!     - `pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
@@ -148,6 +149,14 @@ pub const Cards = struct {
         }
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
+        return made;
+    }
+
+    /// The model of a linear controlled source of `gain`, given at `place`.
+    pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model {
+        const made = try cards.arena.create(Model);
+        const parameters = try cards.arena.dupe(device.Parameter, &.{.{ .name = "gain", .value = gain }});
+        made.* = .{ .letter = letter, .kind = kind, .parameters = parameters, .place = place, .hash = hashOf(@backingInt(kind), parameters) };
         return made;
     }
 

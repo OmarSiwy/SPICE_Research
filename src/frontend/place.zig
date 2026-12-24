@@ -256,7 +256,7 @@ const Placer = struct {
             // ngspice takes a smaller one for this.
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
             if (!(least > 0) or !std.math.isFinite(least)) {
-                try placer.fault(.value, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
+                try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
             } else placer.builder.resistor(a, b, least);
         }
         const capacitors = template.of('c');
@@ -330,9 +330,10 @@ const Placer = struct {
 
     fn putDevices(placer: *Placer, variant: *const Variant, letter: u8, nodes: Nodes) Error!void {
         const rows = variant.template.of(letter);
-        const count = templates.references(letter);
         for (rows.node, rows.tail) |at, tail| {
             const placed = variant.devices[letter - 'a'][tail];
+            // A card's nodes past the terminals of its model are ground.
+            const count = device.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
             var terminals: [4]NodeId = undefined;
             for (terminals[0..count], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
             // The number of devices is the one value an element has beside its card.

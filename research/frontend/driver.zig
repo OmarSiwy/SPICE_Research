@@ -136,7 +136,7 @@ fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer,
         try out.print("{t}: {s}, {d} points, {d} columns", .{ status, result.plotname, result.npoints, result.varnames.len });
         if (refusal) |why| try out.print(", refused: {any}", .{why});
         try out.writeByte('\n');
-        if (result.npoints == 1 and result.varnames.len < 200) for (result.varnames, result.data) |name, value| try out.print("  {s} = {e}\n", .{ name, value });
+        if (result.npoints == 1 and !result.is_complex and result.varnames.len < 200) for (result.varnames, result.data) |name, value| try out.print("  {s} = {e}\n", .{ name, value });
     }
     try out.print("run {d:.3} ms\n", .{@as(f64, @floatFromInt(took.nanoseconds)) * 1e-6});
 }

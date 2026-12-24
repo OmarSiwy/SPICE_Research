@@ -1,0 +1,138 @@
+//! A resistor, a capacitor or a coil that is more than its nodes and a
+//! number: the card in; its value at the circuit's temperature, all the
+//! elements side by side taken together, out.
+//! Cites: ngspice 47 `spicelib/devices/res/restemp.c`, `res.c`,
+//! `cap/captemp.c`, `cap.c`, `ind/indtemp.c` (what makes a value, and the
+//! two spellings some parameters have).
+//!
+//! Contents:
+//! - `pub const Surroundings = struct`: what a value rests on beside its card.
+//! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64`
+
+const std = @import("std");
+const cards_module = @import("cards.zig");
+const names = @import("names.zig");
+const Cards = cards_module.Cards;
+const Code = @import("notes.zig").Code;
+const Evaluator = @import("expression.zig").Evaluator;
+const Model = cards_module.Model;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Error = Notes.Error;
+
+/// The circuit's temperature and the one its values are given at, in degrees
+/// Celsius, and whether a transient starts from initial conditions.
+pub const Surroundings = struct { temperature: f64, nominal: f64, starts: bool };
+
+/// The value of the R, C or L (`letter`) at `place`, in ohms, farads or
+/// henries: `value|model [key=value ...]` after its two nodes.
+pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64 {
+    var cursor = evaluator.outline.files.at(place);
+    for (0..3) |_| _ = cursor.nodeName();
+    var value: ?f64 = null;
+    var model: ?*const Model = null;
+    var given: Given = .{};
+    while (cursor.item()) |item| {
+        if (item.key == 0) {
+            const start = cursor.at;
+            const name = if (std.ascii.isAlphabetic(cursor.peek())) cursor.name() else 0;
+            if (name != 0 and evaluator.knowsModel(name)) {
+                model = try cards.evaluate(evaluator, try cards.find(evaluator, name, item.place, null));
+                if (model.?.letter != letter) return refuse(evaluator, .value, item.place, "this model is another element's", .{});
+                continue;
+            }
+            cursor.at = start;
+            // What names the kind of element again: `r1 a b r 1k`.
+            if (name == names.of(&.{letter})) {
+                _ = cursor.name();
+                continue;
+            }
+            if (value != null) return refuse(evaluator, .form, item.place, "a second value", .{});
+            value = try evaluator.value(&cursor);
+            continue;
+        }
+        const spelled = names.spelled(&item.key);
+        const key = std.meta.stringToEnum(Key, spelled) orelse return refuse(evaluator, .unsupported, item.place, "'{s}' of an {c} is not read", .{ spelled, std.ascii.toUpper(letter) });
+        const worth = try evaluator.value(&cursor);
+        switch (key) {
+            .r, .resistance, .c, .cap, .capacitance, .inductance => value = worth,
+            // A coil has no length: its `l` is its value.
+            .l => if (letter == 'l') {
+                value = worth;
+            } else {
+                given.length = worth;
+            },
+            .w => given.width = worth,
+            .tc => {
+                given.first = worth;
+                // `tc=1m 2u` gives both.
+                if (std.ascii.isDigit(cursor.peek()) or cursor.peek() == '-' or cursor.peek() == '.') given.second = try evaluator.value(&cursor);
+            },
+            .tc1 => given.first = worth,
+            .tc2 => given.second = worth,
+            .m => given.parallel = worth,
+            .scale => given.scale = worth,
+            .dtemp => given.warmer = worth,
+            // Without `uic` ngspice reads an `ic` and does nothing with it.
+            .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
+            .noisy, .noise, .bv_max, .nt => {},
+            .temp => if (worth != around.temperature) {
+                given.warmer = worth - around.temperature;
+            },
+            .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
+            .tce => return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is not built", .{}),
+        }
+    }
+    const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
+    const nominal = worthOf(model, &.{"tnom"}) orelse around.nominal;
+    const above = around.temperature + given.warmer - nominal;
+    const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
+    const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
+    const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
+    return if (letter == 'c') whole * given.parallel else whole / given.parallel;
+}
+
+// ---- private ----
+
+const Key = enum { r, resistance, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
+
+/// What the card says beside a value.
+const Given = struct {
+    length: ?f64 = null,
+    width: ?f64 = null,
+    first: ?f64 = null,
+    second: ?f64 = null,
+    parallel: f64 = 1,
+    scale: f64 = 1,
+    warmer: f64 = 0,
+
+    /// The value `model` gives an element of this size; null where it gives none.
+    fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
+        if (letter == 'l') return worthOf(model, &.{"ind"});
+        const width = (given.width orelse worthOf(model, &.{ "defw", "w" }) orelse 10e-6);
+        const narrowed = worthOf(model, &.{ "narrow", "dw" }) orelse 0;
+        const shortened = worthOf(model, &.{ "short", "dlr" }) orelse 0;
+        if (letter == 'r') {
+            const length = given.length orelse worthOf(model, &.{"l"}) orelse 10e-6;
+            const sheet = worthOf(model, &.{"rsh"}) orelse 0;
+            if (length * width * sheet > 0) return (length - 2 * shortened) / (width - 2 * narrowed) * sheet;
+            return worthOf(model, &.{ "r", "res" });
+        }
+        if (worthOf(model, &.{"cap"})) |whole| return whole;
+        const length = (given.length orelse worthOf(model, &.{ "defl", "l" }) orelse 0) - shortened;
+        const by_area = worthOf(model, &.{ "cj", "cox" }) orelse return null;
+        const by_edge = worthOf(model, &.{ "cjsw", "capsw" }) orelse 0;
+        return by_area * (width - narrowed) * length + by_edge * 2 * (length + width - narrowed);
+    }
+};
+
+/// What `model` gives the parameter of any of these names; null for none, or no model.
+fn worthOf(model: ?*const Model, spellings: []const []const u8) ?f64 {
+    const card = model orelse return null;
+    for (spellings) |name| if (card.worth(name)) |value| return value;
+    return null;
+}
+
+fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
+    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
+}
