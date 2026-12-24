@@ -179,6 +179,7 @@ def reader():
 
 
 LIMIT = 400  # seconds a process may take
+MEMORY = "/dev/shm/coverage-timed"  # decks and answers of the timed runs, off the disk
 DRIVER = os.environ.get("DRIVER", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/coverage/bin/vs-driver")
 
 
@@ -309,7 +310,7 @@ def rows_of_core(d, out):
 
 
 def once(name, word, d):
-    stem = os.path.join("/dev/shm", f"coverage.{name}.{word}")
+    stem = os.path.join(MEMORY, f"{name}.{word}")
     record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": rivals(d, stem)}
     record |= ours(d, stem, word)
     for end in (".cir", ".data", ".txt"):
@@ -388,6 +389,7 @@ def others(before=None):
 def timed():
     folder, began = os.path.join(ROOT, "results"), time.time()
     os.makedirs(folder, exist_ok=True)
+    os.makedirs(MEMORY, exist_ok=True)
     for name in names():
         for word, d in decks(name) or ():
             path = os.path.join(folder, f"{name}.{word}.json")
@@ -403,7 +405,7 @@ def timed():
                 if others(mark) < 0.3:
                     break
             mark = others()
-            record = {**old, **ours(d, os.path.join("/dev/shm", f"coverage.{name}.{word}"), word)} if old else once(name, word, d)
+            record = {**old, **ours(d, os.path.join(MEMORY, f"{name}.{word}"), word)} if old else once(name, word, d)
             share = others(mark)
             if share >= 0.6 and time.time() - mark[0] > 600:
                 record["others"] = share  # too long to take until it is alone: kept, and said so
