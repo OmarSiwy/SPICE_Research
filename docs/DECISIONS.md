@@ -4095,6 +4095,20 @@ ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
 *How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
 *What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
 
+**SC18. A solve that is left with nothing but rounding has converged. (The line below was committed before the code, 24 December 2026; request 67.)**
+*What stops.* With switches in, 4 of 24 runs end in "timestep too small" where ngspice 47 finishes: both converters at `reltol=1e-6`, the self-switching one also at 1e-5 with `trtol=1`.
+*Why, by the verdict of every step* (throwaway builds, the three circuits `relax`, `pwm`, `ripple` of `research/events/decks`). When the switch closes 155 A flow into 200 pF, and the truncation test asks for steps of 1e-13 s and less. ngspice takes such steps too, down to 3e-19 s, and goes on. Here Newton fails there, the retry at an eighth fails eight times worse, and that ends the run.
+It fails because the residual is formed at the rounded iterate: one last digit of 5 V on 22 uF is 2e-4 A at 1e-16 s, so two iterates never agree to `vntol`. ngspice's capacitor puts the same number into the right-hand side whatever the iterate (`capload.c`: `(a + b) - a` is `b` to the bit), so its second iterate repeats the first and passes, with the same error in it.
+*The rule.* Where a lane would fail at its last iteration, no device limiting, it has converged if every row's residual is under 1e-12 of the gross terms it was summed from (the step-size plane times the iterate, the offset, the weight times the charge, the history) plus SPICE's `abstol` on a node and `vntol` on a branch. Times the step that is a charge error a millionth of what the truncation test allows at `reltol=1e-6`.
+The bound is not a few last digits because a device's own charge is a small difference of large terms: 500 of them were seen on the diode.
+*Not taken, tried first* (request 67 asked for it): judging the first step after an event as a run's first. It finishes 20 of 24 by itself; with this rule it is not needed, and it takes the oscillator's period from 0.02 to 0.13 ns off.
+*The line.*
+1. All 24 runs finish. So do the eight new event circuits of `research/events/decks` (`hold`, `boost`, `pump`, `ring`, `driver`, `trigger`, `chopper`, `two`; not run before this line) at `reltol` 1e-3, 1e-4, 1e-5 and 1e-6, each with the default tolerances and with `vntol=1e-9 abstol=1e-13 trtol=1`, wherever ngspice 47 finishes.
+2. A run that finishes only now is as good as ngspice's at the same tolerances: rms of its output and coil current against a careful run at most 1.1 times ngspice's.
+3. A run in which the rule is never asked keeps its bytes: the 102 circuits of `research/kinds` and the coverage decks. Of the 1,097 netlists no verdict gets worse.
+4. At most 45 lines in `src/` without tests, none in an iteration that is not the last allowed.
+*The second half of request 67, a landing past its level,* is judged apart, after this: by pairs of 11 tolerances our period on `ripple` is 0.9 to 1.5 ns long and ngspice's single runs lie between 9.3 ns short and 2.9 long, so the miss of NL12 rests on one run. It is taken if it lowers the mean error of the events' times on the eleven circuits by a tenth or more, raises none by more than 2%, and costs at most 1% more steps.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**

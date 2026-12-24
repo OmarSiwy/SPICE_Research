@@ -1,0 +1,13 @@
+current driver that switches itself by its coil's current, 300 to 400 mA, a current-controlled switch
+vin in 0 12
+w1 in sw vs wm
+d1 0 sw df
+l1 sw a 47u
+vs a b 0
+rl b out 1
+d2 out 0 dl
+.model wm csw(it=350m ih=50m ron=1e8 roff=100m)
+.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)
+.model dl d(is=1e-18 n=2 rs=500m)
+.tran 50n 200u uic
+.end
