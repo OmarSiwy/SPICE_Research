@@ -12,6 +12,7 @@
 //!     - `pub fn open(files: *Files, arena: Allocator, io: std.Io, pool: *exec.Pool, path: []const u8) Error!u32`
 //!     - `pub fn add(files: *Files, arena: Allocator, pool: *exec.Pool, path: []const u8, body: []const u8) Allocator.Error!u32`
 //!     - `pub fn at(files: *const Files, place: Place) Cursor`
+//!     - `pub fn wordAt(files: *const Files, place: Place) []const u8`
 //!     - `pub fn line(files: *const Files, place: Place) u32`
 
 const std = @import("std");
@@ -67,6 +68,12 @@ pub const Files = struct {
         const file = files.rows.items[place.file];
         assert(place.at <= file.bytes);
         return .{ .text = file.text, .at = place.at, .end = file.bytes, .file = place.file };
+    }
+
+    /// The word at `place`, as the deck writes it.
+    pub fn wordAt(files: *const Files, place: Place) []const u8 {
+        var cursor_there = files.at(place);
+        return cursor_there.word();
     }
 
     /// The line of `place`, counted from one: for messages, it reads the file up to there.

@@ -1,0 +1,368 @@
+//! What a deck asks of its circuit: its options, initial conditions and
+//! analysis cards in; the settings the circuit is made under, and then the
+//! core's session, out. In two steps, because a scale or a temperature
+//! changes the circuit, and an analysis names its nodes and sources.
+//! Cites: ngspice 47 `spicelib/parser/inp2dot.c` (the analysis cards),
+//! `spicelib/analysis/traninit.c` (the longest step: the print step or a
+//! fiftieth of what is printed), `dcpss.c`; the manual's 11.1.1 for `uic`.
+//!
+//! Contents:
+//! - `pub const Asked = struct`: what the options say.
+//! - `pub fn options(evaluator: *Evaluator) Error!Asked`
+//! - `pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine) Error!run.Session`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const plan = @import("plan");
+const run = @import("run");
+const expression = @import("expression.zig");
+const names = @import("names.zig");
+const number = @import("number.zig");
+const outlines = @import("outline.zig");
+const place = @import("place.zig");
+const Built = place.Built;
+const Code = @import("notes.zig").Code;
+const Cursor = @import("cursor.zig").Cursor;
+const Evaluator = expression.Evaluator;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Settings = @import("elaborate.zig").Settings;
+const Error = Notes.Error;
+
+/// What the options say, before there is a circuit.
+pub const Asked = struct {
+    settings: Settings = .{},
+    accuracy: core.Accuracy = .{},
+    method: @FieldType(Row("tran"), "method") = .trapezoid,
+};
+
+/// Reads the option and temperature cards, and the step and end of the first
+/// transient. An option nothing here reads is named once and set aside.
+pub fn options(evaluator: *Evaluator) Error!Asked {
+    var asked: Asked = .{};
+    var rests = false;
+    for (evaluator.outline.controls.items) |control| {
+        var cursor = evaluator.outline.files.at(control.rest);
+        option(evaluator, control, &cursor, &asked, &rests) catch |err| switch (err) {
+            error.Refused => {}, // it is in the notes
+            error.OutOfMemory => return err,
+        };
+    }
+    asked.settings.rests = rests;
+    if (core.accuracy.invalidOption(asked.accuracy)) |name| {
+        for (evaluator.outline.controls.items) |control| if (control.kind == .option) {
+            try evaluator.notes.fault(&evaluator.outline.files, .value, control.card, "'{t}' is out of its range", .{name});
+            break;
+        };
+    }
+    try evaluator.notes.settled();
+    return asked;
+}
+
+/// The session of every analysis card, in the deck's order. Its tables live
+/// in the evaluator's arena; it borrows the circuit and `machine`.
+pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, machine: *const plan.machine.Machine) Error!run.Session {
+    var asker: Asker = .{ .evaluator = evaluator, .asked = asked, .built = built, .arena = evaluator.arena };
+    const controls = evaluator.outline.controls.items;
+    for (controls) |control| {
+        if (control.kind == .nodeset) try asker.told(control, &asker.nodesets);
+        if (control.kind == .initial) try asker.told(control, &asker.initial);
+    }
+    try asker.op.append(asker.arena, .{ .nodesets = asker.nodesets.items });
+    for (controls) |control| {
+        var cursor = evaluator.outline.files.at(control.rest);
+        asker.ask(control, &cursor) catch |err| switch (err) {
+            error.Refused => {}, // it is in the notes, and the next card may have more to say
+            error.OutOfMemory => return err,
+        };
+    }
+    if (asker.queries.items.len == 0 and evaluator.notes.refusals == 0) {
+        return evaluator.notes.refuse(&evaluator.outline.files, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
+    }
+    try evaluator.notes.settled();
+    var parameters: run.Parameters = undefined;
+    inline for (@typeInfo(run.Parameters).@"struct".field_names) |field| {
+        @field(parameters, field) = if (@hasField(Asker, field)) @field(asker, field).items else &.{};
+    }
+    return .{ .circuit = &built.circuit, .queries = asker.queries.items, .parameters = parameters, .accuracy = asked.accuracy, .machine = machine, .title = evaluator.outline.title };
+}
+
+// ---- private ----
+
+/// The row type of the analysis `name`.
+fn Row(comptime name: []const u8) type {
+    return @typeInfo(@FieldType(run.Parameters, name)).pointer.child;
+}
+
+const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
+const Control = outlines.Control;
+
+fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
+    return evaluator.notes.refuse(&evaluator.outline.files, code, at, format, arguments);
+}
+
+fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Asked, rests: *bool) Error!void {
+    switch (control.kind) {
+        .op, .dc, .ac, .noise, .tf, .sens, .pz => rests.* = true,
+        .temperature => asked.settings.temperature = try evaluator.value(cursor),
+        .tran => {
+            const step = try evaluator.value(cursor);
+            const end = try evaluator.value(cursor);
+            if (!(step > 0) or !(end > 0) or !std.math.isFinite(end)) return refuse(evaluator, .value, control.card, "a transient's step and end are positive", .{});
+            if (asked.settings.clock == null) asked.settings.clock = .{ .step = step, .end = end };
+            while (cursor.item()) |item| {
+                if (std.ascii.isAlphabetic(cursor.peek())) {
+                    asked.settings.starts = asked.settings.starts or cursor.name() == comptime names.of("uic");
+                } else cursor.skipValue();
+                _ = item;
+            }
+        },
+        .option => while (cursor.item()) |item| {
+            // An option without a value is a switch.
+            const key = if (item.key != 0) item.key else cursor.name();
+            const name = names.spelled(&key);
+            if (item.key != 0 and std.mem.eql(u8, name, "method")) {
+                const word = cursor.word();
+                if (std.ascii.startsWithIgnoreCase(word, "gear")) asked.method = .gear2 else if (!std.ascii.startsWithIgnoreCase(word, "trap")) return refuse(evaluator, .unsupported, item.place, "no method is called '{s}'", .{word});
+                continue;
+            }
+            const settings = &asked.settings;
+            if (item.key != 0) {
+                const into: ?*f64 = if (std.mem.eql(u8, name, "scale")) &settings.scale else if (std.mem.eql(u8, name, "temp")) &settings.temperature else if (std.mem.eql(u8, name, "tnom")) &settings.nominal else null;
+                if (into) |field| {
+                    field.* = try evaluator.value(cursor);
+                    continue;
+                }
+                if (std.mem.eql(u8, name, "wnflag")) {
+                    settings.by_finger = try evaluator.value(cursor) != 0;
+                    continue;
+                }
+                if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
+                cursor.skipValue();
+            }
+            if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
+        },
+        .initial, .nodeset, .save, .measure => {},
+    }
+}
+
+/// Sets the field of the core's options called `name`; false when there is none.
+fn accuracy(evaluator: *Evaluator, cursor: *Cursor, into: *core.Accuracy, name: []const u8) Error!bool {
+    inline for (@typeInfo(core.Accuracy).@"struct".field_names) |field| if (std.mem.eql(u8, name, field)) {
+        const at = cursor.place();
+        const value = try evaluator.value(cursor);
+        const Field = @FieldType(core.Accuracy, field);
+        if (Field == f64) {
+            @field(into, field) = value;
+        } else {
+            if (!(value >= 0 and value <= std.math.maxInt(Field)) or value != @trunc(value)) return refuse(evaluator, .value, at, "'{s}' is a count", .{name});
+            @field(into, field) = @intFromFloat(value);
+        }
+        return true;
+    };
+    return false;
+}
+
+/// Options that change no answer here: the solver ngspice is told to use, what it prints.
+fn isSettled(name: []const u8) bool {
+    for ([_][]const u8{ "klu", "sparse", "numdgt", "nopage", "noacct", "acct", "list", "node", "nomod", "opts", "post", "probe", "ingold", "filetype" }) |known| {
+        if (std.mem.eql(u8, known, name)) return true;
+    }
+    return false;
+}
+
+/// Turns analysis cards into rows and queries.
+const Asker = struct {
+    evaluator: *Evaluator,
+    asked: *const Asked,
+    built: *const Built,
+    arena: Allocator,
+    queries: std.ArrayList(core.Query) = .empty,
+    nodesets: std.ArrayList(Nodeset) = .empty,
+    initial: std.ArrayList(Nodeset) = .empty,
+    /// The circuit's nodes by name, filled when one is first looked up.
+    nodes: std.AutoHashMapUnmanaged(names.Key, u32) = .empty,
+    op: std.ArrayList(Row("op")) = .empty,
+    dc: std.ArrayList(Row("dc")) = .empty,
+    ac: std.ArrayList(Row("ac")) = .empty,
+    tran: std.ArrayList(Row("tran")) = .empty,
+    noise: std.ArrayList(Row("noise")) = .empty,
+    tf: std.ArrayList(Row("tf")) = .empty,
+    sens: std.ArrayList(Row("sens")) = .empty,
+
+    fn ask(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
+        const evaluator = asker.evaluator;
+        const arena = asker.arena;
+        switch (control.kind) {
+            .op => try asker.query("op", 0),
+            .dc => {
+                const swept = try asker.source(cursor);
+                const start = try evaluator.value(cursor);
+                const stop = try evaluator.value(cursor);
+                var step = try evaluator.value(cursor);
+                if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "a sweep inside a sweep is not built", .{});
+                // ngspice turns a step that leads away around.
+                if ((stop - start) * step < 0) step = -step;
+                if (step == 0 or !std.math.isFinite((stop - start) / step) or (stop - start) / step > 1e8) return asker.refuse(.value, control.card, "a sweep of {e} to {e} by {e}", .{ start, stop, step });
+                try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = start, .stop = stop, .step = step });
+                try asker.query("dc", asker.dc.items.len - 1);
+            },
+            .ac => {
+                const sweep = try asker.sweepOf(control, cursor);
+                const signals = asker.built.signals;
+                var driving: ?usize = null;
+                for (signals, 0..) |signal, row| if (signal.magnitude != 0) {
+                    if (driving != null) return asker.refuse(.unsupported, asker.built.sources[row].place, "a second source with a small signal is not built", .{});
+                    driving = row;
+                };
+                const row = driving orelse return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
+                if (signals[row].phase != 0) return asker.refuse(.unsupported, asker.built.sources[row].place, "a small signal with a phase is not built", .{});
+                try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signals[row].magnitude, .sweep = sweep });
+                try asker.query("ac", asker.ac.items.len - 1);
+            },
+            .tran => try asker.transient(control, cursor),
+            .noise => {
+                const output = try asker.quantity(cursor);
+                const from = try asker.source(cursor);
+                try asker.noise.append(arena, .{ .output = output, .source = from, .sweep = try asker.sweepOf(control, cursor) });
+                try asker.query("noise", asker.noise.items.len - 1);
+            },
+            .tf => {
+                const output = try asker.quantity(cursor);
+                try asker.tf.append(arena, .{ .output = output, .source = try asker.source(cursor) });
+                try asker.query("tf", asker.tf.items.len - 1);
+            },
+            .sens => {
+                const output = try asker.quantity(cursor);
+                if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
+                try asker.sens.append(arena, .{ .output = output });
+                try asker.query("sens", asker.sens.items.len - 1);
+            },
+            .pz => return asker.refuse(.unsupported, control.card, "poles and zeros are not read yet", .{}),
+            .option, .temperature, .initial, .nodeset, .save, .measure => {},
+        }
+        if (cursor.peek() != 0 and control.kind == .op) try evaluator.notes.warn(&evaluator.outline.files, .ignored, cursor.place(), "what follows .op is not read", .{});
+    }
+
+    /// `.tran step end [from [longest]] [uic]`.
+    fn transient(asker: *Asker, control: Control, cursor: *Cursor) Error!void {
+        const evaluator = asker.evaluator;
+        const step = try evaluator.value(cursor);
+        const end = try evaluator.value(cursor);
+        var rest: [2]f64 = .{ 0, 0 };
+        var count: usize = 0;
+        var given = false;
+        while (cursor.item()) |item| {
+            if (std.ascii.isAlphabetic(cursor.peek())) {
+                const word = cursor.name();
+                if (word != comptime names.of("uic")) return asker.refuse(.unsupported, item.place, "'{s}' on a transient is not read", .{names.spelled(&word)});
+                given = true;
+                continue;
+            }
+            if (item.key != 0 or count == rest.len) return asker.refuse(.form, item.place, "a transient is '.tran step end [from [longest step]] [uic]'", .{});
+            rest[count] = try evaluator.value(cursor);
+            count += 1;
+        }
+        const from, const longest = rest;
+        if (!(from >= 0) or !(from < end) or !(longest >= 0)) return asker.refuse(.value, control.card, "a transient from {e} to {e} by {e} at most", .{ from, end, longest });
+        var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method };
+        // ngspice's own bound rests on what is printed, the core's on the whole run.
+        if (from > 0 and longest == 0) row.step_max = @min(step, (end - from) / 50);
+        if (given) {
+            const values = try asker.arena.alloc(f64, asker.built.circuit.unknown_count);
+            @memset(values, 0);
+            for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
+            row.start = .{ .initial = values };
+        } else if (asker.initial.items.len != 0) {
+            return asker.refuse(.unsupported, control.card, "an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built", .{});
+        }
+        try asker.tran.append(asker.arena, row);
+        try asker.query("tran", asker.tran.items.len - 1);
+    }
+
+    fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void {
+        try asker.queries.append(asker.arena, .{ .analysis = run.tagOf(analysis), .params = @intCast(row) });
+    }
+
+    /// `dec|oct|lin points from to`.
+    fn sweepOf(asker: *Asker, control: Control, cursor: *Cursor) Error!@FieldType(Row("ac"), "sweep") {
+        const evaluator = asker.evaluator;
+        const word = cursor.name();
+        const Sweep = @FieldType(Row("ac"), "sweep");
+        const points = try evaluator.value(cursor);
+        const from = try evaluator.value(cursor);
+        const to = try evaluator.value(cursor);
+        var sweep: Sweep = .{ .points = 0, .start = from, .stop = to };
+        sweep.scale = switch (word) {
+            names.of("dec") => .decade,
+            names.of("oct") => .octave,
+            names.of("lin") => .linear,
+            else => return asker.refuse(.form, control.card, "a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies", .{}),
+        };
+        if (points >= 1 and points <= 1e8) sweep.points = @intFromFloat(points);
+        if (!sweep.valid()) return asker.refuse(.value, control.card, "a sweep of {d} points from {e} to {e}", .{ points, from, to });
+        return sweep;
+    }
+
+    /// The row of the voltage source called next.
+    fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
+        _ = cursor.peek();
+        const at = cursor.place();
+        const word = cursor.word();
+        for (asker.built.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, word)) return .from(row);
+        return asker.refuse(.unknown, at, "no voltage source is called '{s}'", .{word});
+    }
+
+    /// `v(node)` or `i(source)`: the unknown it is.
+    fn quantity(asker: *Asker, cursor: *Cursor) Error!core.UnknownId {
+        _ = cursor.peek();
+        const at = cursor.place();
+        const what = cursor.name();
+        if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
+        const found: core.UnknownId = switch (what) {
+            names.of("v") => core.circuit.Circuit.unknownOf(try asker.node(cursor)),
+            names.of("i") => .from(asker.built.circuit.voltage_sources.first_branch.index() + (try asker.source(cursor)).index()),
+            else => return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{}),
+        };
+        if (!cursor.take(')')) return asker.refuse(.unsupported, at, "an output between two nodes is not built", .{});
+        return found;
+    }
+
+    /// The node called next; ground is refused.
+    fn node(asker: *Asker, cursor: *Cursor) Error!core.circuit.NodeId {
+        const circuit = &asker.built.circuit;
+        if (asker.nodes.count() == 0) {
+            try asker.nodes.ensureTotalCapacity(asker.arena, circuit.nodeCount());
+            for (0..circuit.nodeCount()) |row| asker.nodes.putAssumeCapacity(names.of(circuit.nodeName(.from(row))), @intCast(row));
+        }
+        _ = cursor.peek();
+        const at = cursor.place();
+        const word = cursor.word();
+        if (word.len != 0) if (asker.nodes.get(names.of(word))) |row| return .from(row);
+        return asker.refuse(.unknown, at, "no node of the circuit is called '{s}'", .{word});
+    }
+
+    /// `v(node)=value ...` of an .ic or a .nodeset into `list`. A node the circuit does not have is named and set aside.
+    fn told(asker: *Asker, control: Control, list: *std.ArrayList(Nodeset)) Error!void {
+        var cursor = asker.evaluator.outline.files.at(control.rest);
+        while (cursor.peek() != 0) {
+            if (cursor.take(',')) continue;
+            const at = cursor.place();
+            if (cursor.name() != (comptime names.of("v")) or !cursor.take('(')) return asker.fault(.form, at, "this card is 'v(node)=value ...'", .{});
+            const found = asker.node(&cursor);
+            if (!cursor.take(')') or !cursor.take('=')) return asker.fault(.form, at, "this card is 'v(node)=value ...'", .{});
+            const volts = asker.evaluator.value(&cursor) catch |err| return if (err == error.OutOfMemory) err else {};
+            const id = found catch |err| if (err == error.OutOfMemory) return err else continue;
+            try list.append(asker.arena, .{ .node = id, .volts = volts });
+        }
+    }
+
+    fn refuse(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error {
+        return asker.evaluator.notes.refuse(&asker.evaluator.outline.files, code, at, format, arguments);
+    }
+
+    fn fault(asker: *Asker, code: Code, at: Place, comptime format: []const u8, arguments: anytype) Error!void {
+        return asker.evaluator.notes.fault(&asker.evaluator.outline.files, code, at, format, arguments);
+    }
+};

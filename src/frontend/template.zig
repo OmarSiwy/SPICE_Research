@@ -48,6 +48,8 @@ pub const Rows = struct {
     /// For R, C, L, V and I the value; NaN for a card that is more than its
     /// nodes and a number, to be read at its place. For X the nodes it names.
     value: []f64 = &.{},
+    /// Whether any value is NaN.
+    has_text: bool = false,
     /// For the other letters what follows the nodes, by rank, and the first
     /// row of each rank.
     tail: []u32 = &.{},
@@ -71,8 +73,7 @@ pub const Template = struct {
 
     /// The name of the body's own node `node`, as the deck first writes it.
     pub fn spelling(template: *const Template, files: *const Files, node: u32) []const u8 {
-        var cursor = files.at(template.named[node]);
-        return cursor.word();
+        return files.wordAt(template.named[node]);
     }
 };
 
@@ -125,6 +126,9 @@ pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool:
     assert(next_tail == tail_count);
     pool.run(@intCast(stretches.len), &reader, Reader.fill);
     try reader.tellFaults(notes);
+    for (tallies) |tally| for (&reader.letters, 0..) |*rows, letter| {
+        rows.has_text = rows.has_text or tally.texts >> @intCast(letter) & 1 != 0;
+    };
 
     for (&reader.letters, &reader.tails) |*rows, tails| if (tails.len != 0) {
         rows.tail = try arena.alloc(u32, tails.len);
@@ -171,6 +175,8 @@ const Tally = struct {
     nodes: u32 = 0,
     /// The first card of the stretch that is cut short or no element, one more than its row; zero for none.
     fault: u32 = 0,
+    /// A bit per letter with a card that is more than a number.
+    texts: u32 = 0,
 };
 
 /// The columns every stretch writes its own rows of.
@@ -237,13 +243,16 @@ const Reader = struct {
             }
             next.nodes += nodes;
             if (hasValue(letter)) {
-                rows.value[own] = if (whole) plainValue(text, words, letter, first + 3, stop) else 0;
+                const value = if (whole) plainValue(text, words, letter, first + 3, stop) else 0;
+                rows.value[own] = value;
+                next.texts |= @as(u32, @intFromBool(std.math.isNan(value))) << @intCast(letter - 'a');
             } else {
                 if (letter == 'x') rows.value[own] = @floatFromInt(nodes);
                 reader.tails[letter - 'a'][own] = if (whole) names.key(text, words.starts[first + 1 + given], words.ends[stop - 1]) else ground_key;
             }
         }
         reader.tallies[stretch].fault = next.fault;
+        reader.tallies[stretch].texts = next.texts;
     }
 
     /// Refuses the first card of each stretch that could not be read.

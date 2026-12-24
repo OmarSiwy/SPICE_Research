@@ -16,9 +16,12 @@
 //! - `pub const Argument = struct`: a name and its value.
 //! - `pub const Frame = struct`: the parameters of one body, called once.
 //!     - `pub fn init(arena: Allocator, outline: *const Outline, scope: u32, up: ?*Frame, state: State) Allocator.Error!Frame`
+//! - `pub const Caller = struct`: where an evaluator stood.
 //! - `pub const Evaluator = struct`
 //!     - `pub fn value(evaluator: *Evaluator, cursor: *Cursor) Error!f64`
 //!     - `pub fn parameter(evaluator: *Evaluator, name: Key, place: Place) Error!f64`
+//!     - `pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller`
+//!     - `pub fn leave(evaluator: *Evaluator, caller: Caller) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -63,6 +66,9 @@ pub const Frame = struct {
     }
 };
 
+/// The frames an evaluator stood in before it entered another.
+pub const Caller = struct { frame: *Frame, watched: ?*Frame };
+
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
     outline: *const Outline,
@@ -104,7 +110,7 @@ pub const Evaluator = struct {
             for (frame.arguments) |argument| if (argument.name == name) return argument.value;
             const row = if (frame.scope == outlines.none) null else evaluator.outline.scopes.items[frame.scope].parameters.getIndex(name);
             if (row) |found| {
-                const result = try evaluator.settle(frame, found, place, out);
+                const result = try evaluator.settle(frame, found, place);
                 if (out) try evaluator.outside.append(evaluator.arena, .{ .name = name, .value = result });
                 return result;
             }
@@ -114,10 +120,26 @@ pub const Evaluator = struct {
         return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "no parameter is called '{s}'", .{evaluator.spelled(place)});
     }
 
+    /// Reads in the names of `frame` from here on, until `leave` is given what
+    /// this returns. What is asked for outside the watched frame is no
+    /// longer watched: it is the same whoever asks.
+    pub fn enter(evaluator: *Evaluator, frame: *Frame) Caller {
+        const caller: Caller = .{ .frame = evaluator.frame, .watched = evaluator.watched };
+        if (frame != evaluator.watched) evaluator.watched = null;
+        evaluator.frame = frame;
+        return caller;
+    }
+
+    /// Goes back to where `enter` left.
+    pub fn leave(evaluator: *Evaluator, caller: Caller) void {
+        evaluator.frame = caller.frame;
+        evaluator.watched = caller.watched;
+    }
+
     // ---- private ----
 
     /// The value of row `row` of `frame`, evaluated in that frame when nobody asked before.
-    fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place, out: bool) Error!f64 {
+    fn settle(evaluator: *Evaluator, frame: *Frame, row: usize, place: Place) Error!f64 {
         switch (frame.states[row]) {
             .known => return frame.values[row],
             .withheld => return evaluator.refuse(place, "'{s}' differs from call to call of its subcircuit, and is asked for before any", .{evaluator.spelled(place)}),
@@ -125,11 +147,8 @@ pub const Evaluator = struct {
             .unread => {},
         }
         frame.states[row] = .reading;
-        const caller = .{ evaluator.frame, evaluator.watched };
-        defer evaluator.frame, evaluator.watched = caller;
-        evaluator.frame = frame;
-        // What a frame outside the watched one asks for is its own affair.
-        if (out) evaluator.watched = null;
+        const caller = evaluator.enter(frame);
+        defer evaluator.leave(caller);
         var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row].place);
         frame.values[row] = try evaluator.value(&cursor);
         frame.states[row] = .known;
