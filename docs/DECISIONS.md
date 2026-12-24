@@ -4848,6 +4848,24 @@ where the staged current and charge took 30; those now stay behind until a step 
 one worker 0.99 to 1.02. The lines alone gave nothing by the clock (0.99 to 1.005), against what the count of numbers promised; they stay since they are no more code.
 *Bits.* The rows round otherwise: at most 1.6e-9 V over 14 decks, the same steps.
 
+## A device's own nodes (branch `sky130`)
+
+**DN1. The cards of a real process as fast as our own: what it takes, and the lines.**
+SkyWater's 130 nm cards, the only open kit's, did not load (M13), then took VerA's evaluation at width 1 with five nodes inside every transistor: `logic_1k` 5.4 s and `logic_10k` 26 s for 0.17 and
+0.33 with our cards (one busy run each). Two of the five are no nodes of the process: with `tnoimod = 1` the model file keeps a drain and a source node behind 1,000 S for the channel's
+noise, and ngspice makes them only where a noise analysis is asked for (3,680 equations on `logic_1k`, three a transistor). Who builds a circuit asks for `tnoimod = 0` where no noise is.
+Three stay: the body network's.
+*The plan.* A transistor's inner nodes touch nothing but itself, so their equations are eliminated exactly inside it, right after its partials, at the step's weight and with their own history: with
+`J` its block and `r` its rows, inner `i` and outer `o`, the matrix gets `J_oo - J_oi J_ii^-1 J_io`, the outer rows `r_o - J_oi J_ii^-1 r_i`, and the inner step is `-J_ii^-1 (r_i + J_io dx_o)`. They
+stay unknowns of Newton, of the step control and of every other analysis, tested on `vntol`; the matrix has a plain circuit's size, pattern and held factor. A transistor that sleeps keeps its line in the outer
+volts, whose zero moves once a step, with the history of its inner charges.
+*By arithmetic, `logic_10k` on one core, in ms of a run at equal iterations:* a plain run is 302. The kernel has 1.55 times the operations (1,924 flops for 1,240, 32 exponentials for 14: the depleted gate, impact
+ionisation, junctions with a power for a grading, and two junctions on nodes of their own): 47 more on the transistors that are awake. The test over the inner volts 20, the elimination 3, a sleeper's line once a step 20, the inner
+charges 20, the inner step 25, 31,000 more unknowns in the vectors 25. Together 1.5 of a plain run an iteration. And Newton takes 347 iterations for 297, 1,399 for 1,180 on `logic_1k`, as ngspice does (1,398): 1.17 and 1.19.
+*The lines, before the elimination is written.* The owner's: `logic_1k`, `logic_10k` and `digital_pll_use` with SkyWater's cards in at most 1.00 of the time with ours, at one worker and at four. What the arithmetic
+gives: 1.8. Both are to be read from the same runs. In either case the iterations are ngspice 47's within 1% and the error its own within 1%, with the cards at `version = 4.8.2`, which is our model's (the kit says 4.5, for which ngspice
+has an older model: the distance between the two is given beside it); and every circuit without such cards keeps its bytes and its time (1.01).
+
 ## The gaps to the original plan (branch `analyses-gaps`)
 
 **NO1. A noise run names every noise source it leaves out.**
