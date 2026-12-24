@@ -1349,6 +1349,9 @@ settling starts from what the failed source stepping left. (3) Only a climb that
 *The carry.* What Newton leaves of a step an island loses for good: 4 mV on `digital_pll` over 139 steps at SPICE's
 tolerances. So the next step's charge is short by it, and the level is that of a solve 10,000 times tighter within 1e-5 V. A 1 micro-ohm resistor
 inside an island of 1 pF still costs 2e-6 of the level, by rounding.
+*At rest* means under SPICE's `abstol`, as everywhere: a chain of a thousand resistors between two capacitors ends level
+up to 1 megohm each (ngspice 47: 0.98 V and 0.01 V there), and from 1 gigohm, where all of it carries 1 pA, it stands as
+the capacitors left it. Their charges are equal within 1e-8 in every case.
 *Who is adrift.* Not the ends of a current source, nor a gate: a device joins the unknowns that carry a current and whose voltage moves one.
 *Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
 (`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
