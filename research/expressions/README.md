@@ -1,6 +1,6 @@
 # A value that follows a voltage: what it takes
 
-24 December 2026, for the lead to choose from. Nothing is built. Oracle: ngspice 47. Kits: gf180mcuD (volare c6d73a35), sky130A (ciel 8afc8346).
+24 December 2026. The lead has chosen (section 6). When this was written nothing was built. Oracle: ngspice 47. Kits: gf180mcuD (volare c6d73a35), sky130A (ciel 8afc8346).
 Times: Ryzen 9 3950X, one core, alone on it. Line counts marked "est." are my estimates; every other number was counted or measured.
 
 ## In short
@@ -67,9 +67,11 @@ Not shared is the arithmetic, for ngspice has two: in a source's formula `a/b` i
   A slope by a third node leaves nothing in the held matrix, as a transconductance does.
 - **A voltage by value (`E`, `B v=`) has a current whose row reads a third node, and that refuses the held factor for the whole circuit** (HF13). `logic_10k` without it takes 6.6 times as long at one
   worker. 91 of the corpus's 128 elements are of this kind. A small macro model does not care; one in a large circuit does. Not solved here.
-- **Noise.** ngspice 47 gives a resistor by formula none unless it says `noisy=1`: 0 V for 64 uV on a 1 kOhm and 1 pF, also where the formula is a constant. After step 1 a plain
-  resistor would have it: the physics, but not ngspice's answer, and the corpus has a deck for just this (`noise/behavioural_resistor_noiseless.sp`, `'1000+0*v(out)'`).
-  A `vccs` between its own two nodes is the same conductance without noise and is in the default build, so a deck that asks for noise can have that in the resistor's place.
+- **Noise.** ngspice 47 gives a resistor by formula none unless it says `noisy=1`: 0 V for 64 uV on a 1 kOhm and 1 pF, also where the formula is a constant. A folded resistor
+  here keeps its thermal noise, for a real one has it; `noisy=0` makes it quiet, by a `vccs` between its own two nodes, the same conductance without noise. The corpus' deck for
+  ngspice's rule (`noise/behavioural_resistor_noiseless.sp`) is wrong by that and stays so.
+- **The kink of `abs`, `min` and `max`** stands at 0 V, where a circuit starts. ngspice's slope there: of `abs` 0, of `min` and `max` at a tie the second argument's (`inpptree.c`, `PTdifferentiate`).
+  `bsource.va` takes 1 and the first argument's. For a resistor `v / (r (1 + a |v|))` both give `1 / r`, for `v` is 0. It moves an answer nowhere, only where Newton goes next.
 
 ## 4. A capacitor by voltage, and its charge
 
@@ -91,6 +93,9 @@ gf180's `cap_nmos_03v3`, ten periods of 1 MHz from 0 to 3.3 V, the current integ
 | Gauss points over each step | no | 3 tapes | 3.6% after ten periods at 8 points an edge |
 | `c dv/dt`, as ngspice | no | one tape, a node more | the table above |
 
+Meyer's path sum (`mos1.va` and the like) is the fourth way: the mean of two capacitances times the step in voltage. It would carry `c dv/dt` as it stands, and lose as much:
+12% on the 759 points above, 18% on the 675.
+
 I would take the first: it covers the 8 capacitors of gf180 and those of the corpus that follow their own voltage, and SkyWater writes charges already. Another shape is refused by name, with "write it as q=".
 A capacitance by *another* node's voltage has no charge of its own, so there only `c dv/dt` has a meaning. The corpus has it in two decks, the kits nowhere: refused by name too.
 Against ngspice the capacitors will differ by what ngspice loses, so their oracle is the closed form and ngspice's own `q=`.
@@ -106,12 +111,14 @@ Against ngspice the capacitors will differ by what ngspice loses, so their oracl
 | charge | the closed form after whole periods: nothing missing |
 | the constant of step 1 | the same deck with the number written out: the same bytes |
 
-## 6. To decide
+## 6. Decided by the lead, 24 December 2026
 
-1. Steps 1 and 2 as above, or step 1 alone first?
-2. `bsource`, `bsource_i` and `bsource_q` in the default build, as NL6 did for the linear sources. Their compile time was not measured.
-3. A folded resistor is a plain one, and in a deck that asks for noise a `vccs` without noise, as ngspice has it: yes?
-4. What starts step 3. My proposal: a circuit of ours or a user's where these evaluations are over a tenth of the run.
+1. Both steps. Step 1 is built apart (branch `zero-volts`); step 2 follows on it.
+2. `bsource`, `bsource_i` and `bsource_q` are in the default build if the three compile in under some ten seconds of one core. Else only with `-Dmodels=all`, and the reader says how to get them. To be measured.
+3. A folded resistor makes its thermal noise; `noisy` is read and `noisy=0` obeyed; the guide says where ours differs.
+4. Step 3 starts when these evaluations are over a tenth of a run, on a real circuit.
+5. The charge is kept: polynomials and `tanh` integrated exactly, other shapes of `c=` refused by name. The guide says what ngspice loses, for a user will compare.
+6. What a voltage by value costs the held factor is request 72.
 
 ## What was not looked at
 
