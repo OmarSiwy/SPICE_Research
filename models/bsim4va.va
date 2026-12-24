@@ -52,6 +52,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
 // - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed;
+// - vtl: the source's velocity limit is differentiated whole, where b4ld.c holds a factor of it fixed;
 // - lintnoi, which was not here: the channel of the flicker noise is Leff - 2 lintnoi (b4noi.c), but under the threshold's term;
 // - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
 //   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
@@ -8059,11 +8060,10 @@ module bsim4va(d, g, s, b);
         /* Source End Velocity Limit  */
         // VA: Needs better FPE protection...
         if (($param_given(vtl)) && (BSIM4vtl > 0.0)) begin
-            // b4ld.c's source-velocity conductances hold this coefficient
-            // fixed: dvs = G*T11 - cdrain*T11/Vgsteff*dVgsteff.
-            // Differentiating CoxeffWovL here instead changes AC gain (and
-            // input-referred noise) under strong source-velocity limiting.
-            (* vera_nodiff *) T12 = 1.0 / Leff / CoxeffWovL;
+            // b4ld.c holds this coefficient fixed in its conductances. Here
+            // they are the slopes of the current, so under strong limiting the
+            // AC gain is not ngspice's (0.9% at VTL = 1e4, DECISIONS M14).
+            T12 = 1.0 / Leff / CoxeffWovL;
             T11 = T12 / Vgsteff;
             vs = cdrain * T11;
             T0 = 2 * `MM;
