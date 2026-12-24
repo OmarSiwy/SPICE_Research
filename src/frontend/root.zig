@@ -193,7 +193,7 @@ pub const Deck = struct {
         var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
         var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         const results = try answers.finish(&evaluator);
-        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena) };
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .refusal = answers.refusal };
     }
 };
 
@@ -202,6 +202,8 @@ pub const Simulated = struct {
     title: []const u8,
     results: []core.Result,
     statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
+    /// Why the engine did not run the first analysis it refused; `advise.printRefusal` says it in words.
+    refusal: ?run.Refusal,
 
     /// Prints what `cards` measure of each plot, as ngspice prints it.
     pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void {

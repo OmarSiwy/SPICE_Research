@@ -243,6 +243,21 @@ test "a deck and a dump of one circuit give one circuit" {
     }
 }
 
+test "an analysis the engine refuses hands its reason to the deck's user" {
+    // Oracle: DECISIONS M6. Meyer's gate charge, which a level 1 has once `tox` is given, is right at an operating point alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "", " tox=1e-8" }, .{ false, true }) |oxide, refused| {
+        const answers = try answer(arena.allocator(), "refusal\nvd d 0 1\nvg g 0 1\nm1 d g 0 0 n w=1u l=1u\n.model n nmos level=1 vto=0.5" ++ oxide ++ "\n.op\n.tran 1n 10n\n");
+        try testing.expectEqual(refused, answers.refusal != null);
+        if (refused) try testing.expectEqualStrings("mos1", @tagName(answers.refusal.?.charge));
+        for (answers.results, answers.statuses) |result, status| {
+            const right = !refused or std.mem.eql(u8, result.plotname, "Operating Point");
+            try testing.expectEqual(right, status == .complete);
+        }
+    }
+}
+
 test "a circuit of subcircuits, parameters and branches is the circuit written flat" {
     // Oracle: the flat deck, expanded by hand in the order the reader places things:
     // a body's own elements, then its calls.

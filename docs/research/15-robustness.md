@@ -11,6 +11,7 @@ ngspice finishes 7 of the first and is right on all of the second ([rivals](../.
    `q += mean(C) dv`. We stage `C(v) v`, whose error does not shrink with the step but whose current grows as one over it.
 3. **It was known and not enforced.** Request 28 and DECISIONS M6 say since the models came in that such charges are mapped for the operating point only. Transients and AC ran them all the same.
    *A limit that is written down and not refused by name is a wrong answer waiting.*
+   Refused by name since 24 December 2026 (`run.Refusal.charge`).
 4. **Four models of some fifty are tested.** `zig build test` builds `bsim4va`, `diode`, `mos1` and `psp103`. The first run of our own model tests on all of them failed.
 5. **An answer needs both of Newton's conditions**: a small update and balanced currents. SPICE and its heirs test the first alone, which ends in "false convergence" (Kundert, 2.2.2). That was our -330 kV.
 
