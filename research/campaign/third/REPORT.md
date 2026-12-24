@@ -82,3 +82,13 @@ No setting that stretches is met on every tuning circuit, so by the rule above t
 - **Not the baseline's doing.** Over the A of before SC13, one run each, `u_feedback_chain` is still at 1.63 and 1.92 in its worst error ([old-and-new-baseline.txt](logs/old-and-new-baseline.txt)). `u_logic_wires` would have passed there, at 0.71 and 0.78, on its own points.
 - **What is left.** Third order on ngspice's own steps, the last row: 0.51 of A's rms error (0.30 to 0.90), 0.55 of the worst, 0.92 of the evaluations. It has no line and its time was not measured, so it is a finding and not a proposal.
 - **Not measured:** the oscillators' period and swing, the time, the `v_`, `w_` and use decks at any of these settings. The `v_` and `w_` circuits were since run with A alone, for SC13.
+
+# On ngspice's own steps (24 December 2026)
+
+What the tuning left over, by the lead's wish judged by itself: `third=3`, no stretch, everything else ngspice's grid with two equal steps before a corner. First three questions, by argument and one cheap run each; what would close the idea is written before the runs.
+
+1. **Does it feed an oscillation?** Closes it if a circuit of transistors alone, a resonator, has its swing further from the fine reference than A's; a coil is refused by the core whatever this says, so there the question is only whether refusing is enough.
+2. **What does replay do to it?** A transistor at rest gives the current of its kept line, and here it enters at three points and not at two. Closes it if with replay more than half of the gain is gone that it has with every transistor evaluated (`replay=none`), or if on a circuit replay turns a gain into a loss.
+3. **Why is there a gain on the steps that corners cut short?** The rule falls back to the trapezoid where a step has doubled, since its weights allow half the stiffness there. Read by `only=1` and `only=2` (third order in the shorter steps alone, in the longest alone) and `soft=0` (no trapezoid in the first step behind a corner). Closes it if the gain is `soft`'s: then that alone is the idea, without a third order.
+
+The circuits are the nineteen of the tuning, spent already, and for 1 a resonator of its own (`tank.py`), so that `w_tank` stays unseen.

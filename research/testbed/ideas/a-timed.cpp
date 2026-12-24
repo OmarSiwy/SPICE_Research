@@ -19,7 +19,7 @@
 //          and not on the threads; profile=0: 1 notes the seconds of each part; trace=0: 1, or a number of cores (one thread) notes what the run would
 //          take on so many cores, 1: one for each part (engine/team.hpp), in ms: of each phase the parts' sum, the path, what one does alone, the meetings
 //          third=0: 3, a transistor's current is integrated to third order from its last three values wherever its nets' stiffness
-//          allows (campaign/third/REPORT.md); soft=1: behind a corner the trapezoid up to this stiffness; stretch=1: ngspice's own longest step times this, points between written by a cubic
+//          allows (campaign/third/REPORT.md); soft=1: behind a corner the trapezoid up to this stiffness; only=0: 1 or 2, a probe, third order in the steps under the longest length alone or in those of it alone; stretch=1: ngspice's own longest step times this, points between written by a cubic
 // kill: on one core under 15x stock ngspice 45.2 with KLU on logic_10k: the seconds of this loop against ngspice's transient
 //       analysis time, one thread, same machine, same turn (the line ci-relax-timed was given); or over the accuracy limit there; or
 //       a number of iterations or evaluations more than 1% from the testbed's own with the three ideas
@@ -215,7 +215,9 @@ struct Program {
     struct alignas(64) Nets { int at[4][W]; };   // the nets of d, g, b, s; 0: held
     Lines<Own_> own;
     Lines<Nets> nets_at;
-    long by_third = 0, by_two = 0;
+    long by[2][2] = {};                         // transistors by step (0: at the longest length, 1: shorter) and rule (0: the trapezoid, 1: third order)
+    int only = 0;                               // a probe: third order in the shorter steps alone (1), in the longest alone (2)
+    int shorter() const { return now_.h < .999 * natural; }
 
     void lay_third() {
         still.assign(blocks, Eight3{}); still_before = still; still_now = still;
@@ -271,7 +273,7 @@ struct Program {
     }
     // The weights of this step, and into `history` what is known of it: the currents of the points behind.
     void look_back(int t) {
-        const double r = now_.h / past[0].h, w = .5 - r / (6 * (1 + r)), o = .5 + r / 6, v = -r * r / (6 * (1 + r)), most = third / std::max(1., r) / now_.h;
+        const double r = now_.h / past[0].h, w = .5 - r / (6 * (1 + r)), o = .5 + r / 6, v = -r * r / (6 * (1 + r)), most = only == 0 || (only == 1) == shorter() ? third / std::max(1., r) / now_.h : -1;
         const bool second = now_.step.order == 2;
         mine(t, [&](int p) {
             for (int b_ = block_from[low(p)]; b_ < block_from[high(p)]; b_++) {
@@ -304,7 +306,7 @@ struct Program {
             scaled = second || corner_soft > 0;
             history[U] = 0;
             for (size_t s = 0; s < c.sources.size(); s++) { double u = now_.q1 * past[0].Q[U + 1 + s]; for (const Summed& p : summed) u += p.into[s]; history[U + 1 + s] = u; }
-            if (profile && second) for (int p = 0; p < (int)device_at.size(); p++) if (device_at[p] >= 0) (scale[p / W].v[p % W] != 1 ? by_third : by_two)++;
+            if (profile && second) for (int p = 0; p < (int)device_at.size(); p++) if (device_at[p] >= 0) by[shorter()][scale[p / W].v[p % W] != 1]++;
         });
     }
 
@@ -333,7 +335,7 @@ struct Program {
         data = text("data", ".");
         if (const std::string to = text("probe", ""); !to.empty()) probe = std::fopen(to.c_str(), "w");
         rule.length = r.end;
-        third = r.option("third", 0); ahead = r.option("ahead", .8); corner_soft = r.option("soft", 1); natural = r.longest_step; stretched = natural * r.option("stretch", 1); per_ramp = r.option("per_ramp", 0);
+        third = r.option("third", 0); ahead = r.option("ahead", .8); corner_soft = r.option("soft", 1); only = r.option("only", 0); natural = r.longest_step; stretched = natural * r.option("stretch", 1); per_ramp = r.option("per_ramp", 0);
         linear.cut = r.option("incomplete", 1e-3); linear.share = r.option("share", 1e-5); linear.loose = r.option("loose", 1e-3); linear.near = r.option("near", 2.1); linear.price = r.option("price", 40); linear.whole = r.option("whole_matrix", 1) != 0; linear.renew = r.option("renew", 25); linear.reach_each = r.option("reach_each", 0);
         const Point& first = run.history.front();
         const double a = 2 / (.1 * run.longest_step);           // of a step of a tenth of the longest
@@ -1230,7 +1232,7 @@ IDEA(program, "a-timed") {
         auto& notes = run.count.notes;
         notes["loop_s"] = seconds_now() - begun;
         notes["setup_s"] = begun - from;
-        if (program.third > 0 && program.profile) { notes["by_third"] = program.by_third; notes["by_trapezoid"] = program.by_two; }
+        if (program.third > 0 && program.profile) { notes["longest_by_two"] = program.by[0][0]; notes["longest_by_third"] = program.by[0][1]; notes["shorter_by_two"] = program.by[1][0]; notes["shorter_by_third"] = program.by[1][1]; }
         const Choice& choice = program.choice;
         notes["held"] = choice.open ? double(choice.by_held) / std::max(1l, choice.by_held + choice.by_exact) : choice.held;    // the share of the systems
         notes["exact_counted_us"] = choice.exact_us; notes["held_counted_us"] = choice.held_us;
