@@ -1829,8 +1829,21 @@ swings off); `mos6`, none there (it was one: ngspice makes the inner node before
 of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm where not given and never under
 0.01 (RBP was a milliohm, whose noise ngspice puts across RE: five times the output's above 1 GHz), and a pnp is one
 (the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
+*Then 30 files as ESpice has them since.* Its `dev/performance` (1e55e062) had mended 32 of them after our copy, the
+bipolar's four faults above among them, found there on their own. Merged three ways, what we had changed kept: the bipolar's
+`tlev`, `tlevc` and 43 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
+breakdown and Miller charge, instance temperatures, second names. 19 of the corpus' decks went from wrong or refused to right and
+none back. *Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
+asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
+*Time*, one core, 9 pairs, 13 decks: 0.99 to 1.02, a bipolar opamp of 148 transistors 0.64.
+*The bipolar's base resistance is frozen in the Jacobian, as ngspice has it.* With IRB or RBM its AC gain is then ngspice's and 12%
+off the slope of the DC curve, ngspice's own curve too: `-1.2646` for `-1.4135`. Ours was the slope. ESpice chose ngspice's, since process kits
+were fitted under it, and so do we; the operating point is the same either way.
+*Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
+totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
+1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
 *Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
-ngspice, and by a VBIC deck in `tests/device_noise.zig`. Both skip a model that is not in the build, so `-Dmodels=all`
+ngspice, by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
 

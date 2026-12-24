@@ -69,7 +69,7 @@ const synonyms = [_][2][]const u8{
     .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
-    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu" },
+    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu m=mj" },
     .{ "bsim3", "vtho=vth0" },
     .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
     .{ "*", "vt0=vto" },
@@ -160,7 +160,7 @@ pub fn inUnits(name: []const u8, parameters: []device.Parameter) void {
 /// a drain's knee; in every other model it counts devices side by side, which
 /// ngspice reads of an element alone.
 pub fn isShaped(name: []const u8) bool {
-    for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc" }) |model| if (std.mem.eql(u8, model, name)) return true;
+    for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc", "vdmos" }) |model| if (std.mem.eql(u8, model, name)) return true;
     return false;
 }
 
@@ -183,6 +183,8 @@ test "a second spelling is the parameter ngspice gives the same number" {
     try testing.expect(isMissing("gummel_poon", "IBC") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
     try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
     try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
+    // `vdmos.c:121`: a card's `m` is the body diode's grading.
+    try testing.expectEqualStrings("mj", synonymOf("vdmos", "m").?);
     try testing.expectEqualStrings("vto", synonymOf("mos1", "VT0").?);
     try testing.expectEqual(@as(?[]const u8, null), synonymOf("mos1", "vb"));
 }

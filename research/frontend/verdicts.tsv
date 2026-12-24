@@ -84,7 +84,7 @@ pass	ac/two_drive_cancellation.sp
 pass	ac/two_drive_quadrature.sp	
 pass	ac/unbuffered_rc_ladder.sp	
 pass	ac/vccs_transimpedance.sp	
-wrong	ac/vdmos_body_diode.sp	AC Analysis: i(vdr)[0] = -1.4295111e-12-4.38753103e-06j, not [-7.142614277810821e-10, -3.791005172576852e-06]
+pass	ac/vdmos_body_diode.sp	
 pass	ac/vdmos_gate_caps.sp	
 pass	aliases/acphasenoise.sp	'.acphasenoise' is no card this reader knows
 pass	aliases/envlp.sp	'.envlp' is no card this reader knows
