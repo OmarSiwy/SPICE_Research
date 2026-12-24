@@ -95,8 +95,10 @@ pub const Evaluator = struct {
             else => return evaluator.formula(cursor, false),
         };
         cursor.at += 1;
+        // ngspice drops the double quotes inside braces; decks write them around all of it.
+        const quoted = close == '}' and cursor.take('"');
         const result = try evaluator.formula(cursor, true);
-        if (!cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
+        if ((quoted and !cursor.take('"')) or !cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
         return result;
     }
 
@@ -235,6 +237,10 @@ pub const Evaluator = struct {
         const name = names.key(cursor.text, start, cursor.at);
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
+        const followed = [_]Key{ comptime names.of("v"), comptime names.of("i") };
+        if (std.mem.findScalar(Key, &followed, name) != null and evaluator.function(name) == null) {
+            return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a voltage or a current of the circuit is not built", .{});
+        }
         var arguments: [arguments_max]f64 = undefined;
         var count: usize = 0;
         while (!cursor.take(')')) {

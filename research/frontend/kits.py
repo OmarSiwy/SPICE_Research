@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""A process kit's own test benches, run by the engine and by ngspice: SkyWater's 130 nm kit brings a bench a kind of
+device, a list of devices and the number ngspice gave for each (`libs.tech/combined/test`).
+
+Usage: python3 -I kits.py <circuit-spice with every model> <ngspice> <kit, e.g. ~/.ciel/sky130A> [out=<tsv>] [kept=<folder>]
+       [known=<tsv>] [<part of a device's name>...]
+`kept` holds ngspice's answers from run to run, each beside the deck it answers. `known` is an earlier run's `out`: every
+verdict that changed is printed, and the script ends with 1 only where one is worse than it was.
+Every bench is the kit's file with its names filled in, as its own script fills them. ngspice runs its control block;
+the engine, which runs none, is given the block's `dc` and `op` lines as cards. Both are asked for the same accuracy.
+Per device one line: the verdict; the furthest any sampled current is from ngspice's, over the curve's largest current
+and over itself where it is above a millionth of that; the number the kit's script takes from the curves, of both; and
+the number the kit has on record. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
+within `NEAR`; `off`; `refused` and why; `failed` (the engine stopped); `ngspice` (it gave no answer in its time); `neither`.
+The kit's files are data: its lists and sizes are read out of its script's text, which is never run.
+"""
+import ast
+import collections
+import concurrent.futures
+import math
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from corpus import plots_of  # noqa: E402
+
+NEAR = 1e-3
+# Seconds ngspice has for a bench: it needs 3 to 7, and never ends on the diodes.
+LIMIT = 60
+# From the best verdict to the worst.
+WORTH = {"same": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
+# `wnflag`: what the kit's `spinit` has ngspice do by `ngbehavior=hsa`, said to both.
+TIGHT = ".option reltol=1e-6 abstol=1e-15 vntol=1e-9 wnflag=1\n"
+# What the name of a device begins with, and its bench: `do_for_device`'s order.
+KINDS = [
+    ("ind", "inductor_test"), ("cap_mim", "mimcap_test"), ("cap", "capval_test"), ("model__parasitic__cap", "cap2termval_test"),
+    ("esd_rf_diode", "diode_vth"), ("diode", "diode_vth"), ("photodiode", "diode_vth"), ("model__parasitic__diode", "diode_vth"),
+    ("esd_nfet", "nfet_vth"), ("nfet", "nfet_vth"), ("rf_nfet", "nfet_vth"), ("special_nfet", "nfet_vth"),
+    ("esd_pfet", "pfet_vth"), ("pfet", "pfet_vth"), ("rf_pfet", "pfet_vth"), ("special_pfet", "pfet_vth"),
+    ("pnp", "pnp"), ("rf_pnp", "pnp"), ("rf_npn", "npn"), ("npn", "npn"), ("res", "resval_test"),
+]
+
+
+class Kit:
+    """The benches of one kit, filled in as its script does it."""
+
+    def __init__(self, folder):
+        self.tests = folder / "libs.tech/combined/test"
+        self.library = folder / "libs.tech/combined/sky130.lib.spice"
+        script = (self.tests / "run_spice_tests.py").read_text()
+        self.lists = {name: ast.literal_eval(re.search(rf"^{name} = (\[.*?\])", script, re.S | re.M)[1]) for name in ("four_pin_caps", "five_pin_fets", "two_pin_resistors")}
+        rules = re.findall(r"^    (?:el)?if (.*?):\s*\n\s+params = '(.*?)'", script, re.M)
+        self.sizes = [(re.findall(r"'([^']*)' in devicename", condition), size) for condition, size in rules]
+        self.default = re.search(r"^    params = '(.*?)'", script, re.M)[1]
+        self.devices = [line.split()[0] for line in (self.tests / "essential.txt").read_text().splitlines() if line.strip() and line[0] != "#"]
+        self.recorded = dict(line.split()[:2] for line in (self.tests / "baseline_results.txt").read_text().splitlines() if line.strip())
+
+    def bench(self, device):
+        name = device.removeprefix("sky130_fd_pr__")
+        kind = next(bench for start, bench in KINDS if name.startswith(start))
+        kind = {"four_pin_caps": "cap4termval_test", "five_pin_fets": "nfet5term_vth", "two_pin_resistors": "res2pin_test"}.get(
+            next((which for which, names in self.lists.items() if device in names), None), kind)
+        size = next((size for parts, size in self.sizes if any(part in device for part in parts)), self.default)
+        text = (self.tests / f"{kind}.spice.in").read_text()
+        for mark, value in (("INCLUDELINES", f".lib {self.library} tt"), ("DEVICENAME", device), ("PARAMS", size)):
+            text = text.replace(mark, value)
+        return kind, text
+
+
+def decks(text):
+    """The bench for the engine, its control block as cards; and for ngspice, which writes what each run gives."""
+    title, rest = text.split("\n", 1)
+    before, block, after = re.fullmatch(r"(.*)^\.control\n(.*)^\.endc\n(.*)", rest, re.S | re.M).groups()
+    cards, commands, runs = [], ["set filetype=binary"], 0
+    for line in block.splitlines():
+        word = (line.split() or [""])[0].lower()
+        if word == "wrdata":
+            continue
+        if word in ("dc", "op"):
+            cards.append(f".{line}" if word == "dc" else ".op")
+        # `run` after an `op` of its own runs nothing: the deck has no card.
+        if word == "run" and cards:
+            continue
+        commands.append(line)
+        if word in ("dc", "op", "run"):
+            commands.append(f"write run{runs}.raw")
+            runs += 1
+    head = f"{title}\n{TIGHT}{before}"
+    return head + "\n".join(cards) + "\n.end\n", head + ".control\n" + "\n".join(commands) + "\n.endc\n.end\n", runs
+
+
+def curve(plot, name):
+    name = next(n for n in (name, f"v({name})", f"i({name})") if n in plot[1])
+    k = plot[1].index(name)
+    return [plot[2].at(row, k) for row in range(len(plot[2]))]
+
+
+def number(kind, plots):
+    """The number the kit's control block prints, of the curves it takes it from."""
+    real = lambda plot, name: [v.real for v in curve(plot, name)]
+    if kind.endswith("_vth"):
+        plot = plots[-1]
+        high, low = (38, 28) if kind == "diode_vth" else (98, 85)
+        current = [-i for i in real(plot, "vid")] if kind == "diode_vth" else real(plot, "vid")
+        gate = real(plot, "v(3)" if kind == "diode_vth" else "v(2)")
+        if kind == "pfet_vth":
+            gate = [real(plot, "v(5)")[high] - v for v in gate]
+        rise = current[high] - current[low]
+        return (gate[low] - gate[high]) / rise * current[high] + gate[high] if rise else math.nan
+    if kind in ("npn", "pnp"):
+        base = real(plots[1], "vbb")
+        return max(c / b for c, b in zip(real(plots[1], "vic"), base) if b)
+    if kind.startswith("res"):
+        return real(plots[0], "v(a)")[0] / real(plots[0], "v1")[0]
+    volts = curve(plots[0], "v(n4)")[0] - curve(plots[0], "v(n3)")[0]
+    return (1 / volts).imag / 2 / math.pi / 1e6
+
+
+def distance(mine, theirs):
+    """How far `mine` is from `theirs`: over the largest of these, and over each that is above a millionth of it."""
+    top = max((abs(v) for v in theirs), default=0) or 1
+    off = [abs(a - b) for a, b in zip(mine, theirs)]
+    return max(off, default=0) / top, max((o / abs(b) for o, b in zip(off, theirs) if abs(b) > 1e-6 * top), default=0)
+
+
+def theirs_of(ngspice, folder, deck, runs):
+    """ngspice's plot of each run of `deck`, None for one it did not end, and its seconds; `folder` keeps them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    asked, took = folder / "theirs.sp", folder / "seconds"
+    if not took.exists() or asked.read_text() != deck:
+        for old in folder.iterdir():
+            old.unlink()
+        asked.write_text(deck)
+        began = time.monotonic()
+        try:
+            subprocess.run([ngspice, "-D", "ngbehavior=hsa", "-b", asked.name], capture_output=True, cwd=folder, timeout=LIMIT)
+        except subprocess.TimeoutExpired:
+            pass  # what it wrote before is judged
+        took.write_text(f"{time.monotonic() - began:.2f}")
+    files = [folder / f"run{k}.raw" for k in range(runs)]
+    return [plots_of(file.read_bytes())[0] if file.exists() else None for file in files], took.read_text()
+
+
+def judge(spice, ngspice, kit, kept, device):
+    kind, text = kit.bench(device)
+    mine, theirs, runs = decks(text)
+    with tempfile.TemporaryDirectory() as made:
+        folder = pathlib.Path(made)
+        (folder / "mine.sp").write_text(mine)
+        began = time.monotonic()
+        told = subprocess.run([spice, "mine.sp", "out=mine.raw", "format=raw", "threads=1"], capture_output=True, text=True, cwd=folder)
+        times = f"{time.monotonic() - began:.2f}"
+        known, seconds = theirs_of(ngspice, (kept or folder) / device, theirs, runs)
+        times += f"\t{seconds}"
+        answered = None not in known
+        if told.returncode or not (folder / "mine.raw").exists():
+            why = next((line for line in told.stderr.splitlines() if "refused" in line), told.stderr.strip()[-200:])
+            return "refused" if answered else "neither", kind, why.replace(f"{kit.library.parent}/", ""), times
+        if not answered:
+            return "ngspice", kind, f"no answer in {LIMIT} s", times
+        ours = plots_of((folder / "mine.raw").read_bytes())
+        if [len(p[2]) for p in ours] != [len(p[2]) for p in known]:
+            return "failed", kind, f"{[len(p[2]) for p in ours]} points, ngspice {[len(p[2]) for p in known]}", times
+        far = own = 0
+        for a, b in zip(ours, known):
+            for name in b[1]:
+                source = re.fullmatch(r"i\((v\w+)\)", name)
+                if source is None:
+                    continue
+                one, two = distance(curve(a, name), curve(b, name))
+                # The current of a source nobody loads is zero and its rounding.
+                if max(map(abs, curve(b, name))) > 1e-15:
+                    far, own = max(far, one), max(own, two)
+        got, want = number(kind, ours), number(kind, known)
+        same = far <= NEAR and abs(got - want) <= NEAR * abs(want)
+        return "same" if same else "off", kind, f"{far:.1e}\t{own:.1e}\t{got:.6e}\t{want:.6e}\t{kit.recorded.get(device, '-')}", times
+
+
+def main():
+    if len(sys.argv) < 4:
+        raise SystemExit(__doc__)
+    spice, ngspice = (os.path.abspath(p) for p in sys.argv[1:3])
+    kit = Kit(pathlib.Path(sys.argv[3]).expanduser().resolve())
+    told = dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a)
+    parts = [a for a in sys.argv[4:] if "=" not in a]
+    devices = [d for d in kit.devices if not parts or any(p in d for p in parts)]
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        kept = pathlib.Path(told["kept"]).resolve() if "kept" in told else None
+        verdicts = list(pool.map(lambda device: judge(spice, ngspice, kit, kept, device), devices))
+    lines = ["\t".join([verdict, device, kind, why, times]) for device, (verdict, kind, why, times) in zip(devices, verdicts)]
+    if "out" in told:
+        pathlib.Path(told["out"]).write_text("\n".join(lines) + "\n")
+    if "known" in told:
+        before = {device: verdict for verdict, device, *_ in (line.split("\t") for line in open(told["known"]))}
+        changed = [(line, before.get(device)) for line, device, (verdict, *_) in zip(lines, devices, verdicts) if verdict != before.get(device)]
+        worse = [line for line, was in changed if was is None or WORTH[line.split("\t")[0]] < WORTH[was]]
+        print("\n".join([f"{was} -> {line}" for line, was in changed] + [f"{len(worse)} worse"]))
+    elif "out" not in told:
+        print("\n".join(lines))
+    for (kind, verdict), count in sorted(collections.Counter((v[1], v[0]) for v in verdicts).items()):
+        print(f"{kind}: {count} {verdict}", file=sys.stderr)
+    return 1 if "known" in told and worse else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
