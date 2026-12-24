@@ -94,6 +94,10 @@ pub const Variant = struct {
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
     values: [3][]const f64 = @splat(&.{}),
+    /// Per resistor the card that carries its current where it makes no noise
+    /// in a deck that asks for one, `none` for the others; empty where no
+    /// resistor is such.
+    quiet: []const Placed = &.{},
     sources: []const source.Source = &.{},
     /// The current sources, and per row the card that drives its current.
     currents: []const source.Source = &.{},
@@ -190,11 +194,13 @@ pub const Elaborator = struct {
         evaluator.outside = .empty;
 
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
-        for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel);
+        var quiet: std.ArrayList(u32) = .empty;
+        for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel, &quiet);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
+        if (elaborator.settings.noise and quiet.items.len > 0) made.quiet = try elaborator.quieted(template.of('r'), made.values[0], quiet.items);
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try elaborator.callsOf(template, parallel);
         for (template.letters, 'a'..) |rows, letter| {
@@ -240,23 +246,38 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    fn passives(elaborator: *Elaborator, rows: *const templates.Rows, letter: u8, parallel: f64) Error![]const f64 {
+    /// `quiet` gets the rows of those that make no noise.
+    fn passives(elaborator: *Elaborator, rows: *const templates.Rows, letter: u8, parallel: f64, quiet: *std.ArrayList(u32)) Error![]const f64 {
         if (!rows.has_text and parallel == 1) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
-        for (values, rows.place) |*value, place| {
-            if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
+        for (values, rows.place, 0..) |*value, place, row| {
+            if (std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
                 .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
-                .named = elaborator.settings.names,
-            }) catch |err| switch (err) {
-                error.Refused => 1, // it is in the notes, and the next card may have more to say
+            })) |read| {
+                value.* = read.amount;
+                if (read.quiet) try quiet.append(elaborator.arena, @intCast(row));
+            } else |err| switch (err) {
+                error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
             };
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
         }
         return values;
+    }
+
+    /// A conductance of the engine's has its thermal noise, a source that
+    /// follows its own two nodes the same current and none.
+    fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32) Error![]const Placed {
+        const made = try elaborator.arena.alloc(Placed, ohms.len);
+        @memset(made, .{ .card = outlines.none, .parallel = 1 });
+        for (quiet) |row| {
+            // Placing a resistor of another value says what is wrong with it.
+            if (ohms[row] > 0 and std.math.isFinite(ohms[row])) made[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
+        }
+        return made;
     }
 
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {

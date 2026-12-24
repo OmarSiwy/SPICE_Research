@@ -174,7 +174,7 @@ pub const Cursor = struct {
         return std.mem.findScalar(u8, "<>!", found[found.len - 1]) == null;
     }
 
-    fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void {
+    pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void {
         var depth: u32 = 0;
         while (cursor.peek() != 0) {
             const byte = cursor.text[cursor.at];
