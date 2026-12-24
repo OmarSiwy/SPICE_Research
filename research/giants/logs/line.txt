@@ -26,3 +26,9 @@ ibmpg6             25.8       4.8                     23.1 (twice)     0.3      
 ibmpg transient     0.4       0.0                      3.8            37.9      0.6        7.1        5.0
 RAM128              0.8       0.0                      0.4             3.4      2.5        1.2        0.8
 So the largest things between us and the line are, on the operating points, the symbolic step, and on the linear transient a solve that iterates, twice a step, where one matrix serves 1,400 steps.
+
+First part, the devices' state (written 24 December 2026, 09:15, before the change). Of grid_1m's 9.45 GB, 6.53 are two planes of 408 doubles a current source: the committed and the pending
+state of 68 timers (next, start, period, and the staged copy of each), which mark the corners of a waveform for a host that asks VerA for them. This core takes its corners from its own table of
+waveforms (`waveform.breakpoints`) and calls neither `pendingBreakpoint` nor `nextBreakpoint`; no `eval` reads a timer. So nothing reads them, and `accept` writes them at every accepted point.
+Leaving them out: 6.5 GB less on grid_1m (9.45 to under 3), 5.0 less on ibmpg6 (12.75 to under 8); the gathering 6.5 to under 0.5 s, 4.8 to under 0.5 s; the same bytes everywhere.
+Kill line: any byte of any deck moves, or grid_1m's peak stays over 4 GB.
