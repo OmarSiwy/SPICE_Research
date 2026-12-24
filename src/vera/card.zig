@@ -53,6 +53,7 @@ pub fn Card(comptime V: type) type {
         /// simulator's own values is set by its name in `simulator`, and is
         /// no error on a device that reads none.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
+            @setEvalBranchQuota(100_000);
             const model = modelOf(card);
             inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
                 if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
@@ -86,11 +87,18 @@ pub fn Card(comptime V: type) type {
             inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
                 if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
             };
+            // Another stops by `$fatal` or `$error` at its first evaluation, whatever the bias, for such calls read the card.
+            if (@hasField(V.Instance, "vera_status__")) {
+                var asked: V.Instance = .{};
+                _ = V.eval(Bare, &@as([n]f64, @splat(0)), model, &asked, .{});
+                if (asked.vera_status__ != 0) return .out_of_range;
+            }
             return .ok;
         }
 
         /// Reads the parameter `name` (any case) of a finished card.
         pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status {
+            @setEvalBranchQuota(100_000);
             const model = modelOf(@constCast(card));
             inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
                 if (@FieldType(V.Model, pair[1]) != f64) return .not_real;
@@ -151,7 +159,8 @@ pub fn Card(comptime V: type) type {
         /// merged unknowns one value.
         pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void {
             @setEvalBranchQuota(1_000_000);
-            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &V.Instance{});
+            var blank: V.Instance = .{};
+            const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &blank);
             var roots: [n]u8 = undefined;
             collapse(card, &roots);
             @memset(rows[0..n], 0);

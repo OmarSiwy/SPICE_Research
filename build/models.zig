@@ -108,7 +108,7 @@ const escape_models = [_][]const u8{ "hisim2_va", "hisimsotb" };
 /// exceed their branch quotas (docs/REQUESTS.md).
 const unmapped = [_][]const u8{
     "asmhemt",       "psp103_nqs",     "psp104_nqs",
-    "bsimbulk",      "bsimcmg",        "bsimimg",
+    "bsimbulk",      "bsimimg",
     "bsimsoi_va",    "coupled_ltra",   "coupled_ltra3",
     "coupled_ltra4", "coupled_tlines", "cswitch",
     "hisim2_va",     "hisimhv_va",     "hisimsoi",
