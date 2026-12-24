@@ -125,3 +125,7 @@ The planner leaves replay out of a whole circuit as soon as one model in it reme
 
 Where dividers switched the arms are at most 0.30 uV apart, as without them (`ring_1k` 0.035 and 0.035, `logic_1k` 0.302 and 0.301). A second attempt needs decks whose clocks rise often enough, seen before the line is written, and steps compared by count.
 What hangs on it: `logic_1k_flipflop` takes 0.63 of its time with replay pinned at one worker and 0.37 at four.
+
+# Set aside: Meyer's gate charge (23 December 2026)
+
+The lead is proving that models whose gate charge is Meyer's (MOS 1, 2, 3, 6 and 9 with `tox`, MESA) stage capacitance times voltage as a charge in our core, and that this error does not shrink with the step. Until that is mended the five circuits with such a model, `gm6`, `ldo_load_step`, `hussamp`, `ab_opamp` and `ab_integ`, are the kind `meyer`, which the judge leaves out of everything. The verdicts above were reached with them; without them none changes ([log](logs/without-meyer.txt)). `ab_opamp`'s two arms still differ from each other, which no model explains.

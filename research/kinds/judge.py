@@ -40,11 +40,13 @@ def mean(values):
 
 def main():
     out = next((w[8:].split(",") for w in sys.argv if w.startswith("without=")), [])
-    table = {r["circuit"]: r for r in csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t") if r["circuit"] not in out}
+    rows = [r for r in csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t") if r["circuit"] not in out]
+    table = {r["circuit"]: r for r in rows if r["kind"] != "meyer"}
+    print("set aside, Meyer's gate charge (README.md):", " ".join(r["circuit"] for r in rows if r["kind"] == "meyer"))
     runs, refused = collections.defaultdict(lambda: collections.defaultdict(dict)), collections.defaultdict(collections.Counter)
     for line in open(sys.argv[1]):
         r = json.loads(line)
-        if r["circuit"] in out:
+        if r["circuit"] not in table:
             continue
         if "refused" in r:
             refused[r["circuit"], r["arm"]][r["refused"]] += 1

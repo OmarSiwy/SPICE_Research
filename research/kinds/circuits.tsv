@@ -25,7 +25,7 @@ logic	pulse train	pulse_train	fine
 logic	sleepers on one supply	crowd	fine
 logic	sleepers, a creeping supply	sleeper	fine
 logic	edges of 0.2 ps	snap	fine
-logic	level 1 chain	gm6	coverage
+meyer	level 1 chain	gm6	coverage
 wires	logic, RC wires	logic_100_rc	fine
 wires	logic, RC wires	logic_1k_rc	fine
 wires	logic, longer RC wires	u_logic_wires	fine
@@ -58,12 +58,12 @@ amplifier	feedback chain	u_feedback_chain	fine
 amplifier	feedback chain	v_feedback_chain	fine
 amplifier	feedback chain	w_feedback_chain	fine
 amplifier	two stages	opamp_two_stage	coverage
-amplifier	regulator, level 1	ldo_load_step	coverage
+meyer	regulator, level 1	ldo_load_step	coverage
 amplifier	filter bank	filter_bank_1k	coverage
 amplifier	macromodel	opamp_macromodel	coverage
-amplifier	level 1 amplifiers	hussamp	coverage
-amplifier	level 1 amplifiers	ab_opamp	coverage
-amplifier	level 1 amplifiers	ab_integ	coverage
+meyer	level 1 amplifiers	hussamp	coverage
+meyer	level 1 amplifiers	ab_opamp	coverage
+meyer	level 1 amplifiers	ab_integ	coverage
 sampler	sampler	sampler_100	fine
 sampler	sampler	sampler_1k	fine
 sampler	sampler, slow edges	sampler_100_t50	fine
