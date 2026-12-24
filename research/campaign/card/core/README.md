@@ -139,3 +139,40 @@ After `main` b9c08d6c was merged, three turns, ALONE: 799.0 ms for 1,002.0 (0.79
 - **Where the time goes now**: the card is busy for some 640 ms of the 790, nearly half of it with the transistors (0.89 ms a round, 17 ns each; groups of 32 to 256 threads differ by a tenth). The host alone: system 30, inverses 45, tables 9.
 - **Launching ahead of the look** (`ahead.diff`): all but the last application of the round before go without a wait between them. 1,700 waits saved, 85 applications wasted: 803 ms for 795, nothing here. It belongs in the paid run, where a wait is a tenth of an application.
 - **`tran_post_2k` still needs its repair**: 319 of its 454 ms are the core's thinned factor (section 3).
+
+## 6. What binds it, and what another card would take
+
+`digital_pll_use`, W 12, 2,121 applications in 326 rounds. Each launch waited for alone (`kernels=1`), less the 8.5 us such a wait costs: 594 ms. The run itself keeps the card busy for some 640; the rest is 27,600 launches at about 1 us and 2,773 waits. **Measured on the RTX 3070; what binds a kernel is judged from its bytes and operations, not measured.**
+
+| Kernel | ms | us a launch | Bound by |
+|---|---|---|---|
+| `transistor` | 288 | 881 | double precision, 1/64 here |
+| `sites` | 34 | 104 | double precision |
+| `held`, both products | 97 | 10.5 | memory |
+| `apply` | 35 | 16.6 | memory |
+| `rows`, `entries` | 31 | 45, 49 | memory |
+| `correct` | 43 | 10.1 | latency: the longest row |
+| `right`, `dots`, `update` | 46 | 5 | latency: a launch's start and end |
+| `system`, `solution`, `close`, `place` | 21 | 13 to 21 | latency |
+
+**Double precision is 322 of the 640 ms, half of the card's time.** On an H100 the same transistors take 13 ms (measured in run 1: 46 us for 65,536). Without that penalty this card would take the layout in some 0.48 s.
+
+**Estimates**, from these counts. Memory-bound work shrinks by 6.6 to 3.5 on an H100 and 3.7 to 2 on an A100; latency by as much at best and not at all at worst; a recorded launch costs 1.5 us at best, a queued one's 3.3 and 4.0 at worst; a wait 6.9 and 5.9 (run 1).
+
+| | An application | A round | The card | With the host's 82 to 139 ms | Against four cores' 988 ms |
+|---|---|---|---|---|---|
+| RTX 3070, measured | 104 us of work | 1,140 us | 640 ms | **784 ms** | 1.26 times faster |
+| H100 | 41 to 106 us | 122 to 233 | 126 to 302 ms | **0.21 to 0.44 s** | 2.2 to 4.7 |
+| A100 | 52 to 126 us | 173 to 306 | 166 to 368 ms | **0.25 to 0.51 s** | 1.9 to 4.0 |
+
+Section 3 said 0.18 to 0.31 s for an H100. That was too hopeful: it counted 60 ms of host, and let latency shrink with bandwidth.
+
+**The host's time**, of the 784 ms. On an H100 it is a third of the run or more.
+
+| Part | ms | Now | Could go to |
+|---|---|---|---|
+| The system: unknowns, elimination order, structure | 30 | one core, nearly all | the core, which builds it once for the operating point too; the order, 7 ms, is sequential |
+| Four held inverses | 43 | four cores, one after another | 16 cores, four each: some 11 ms (estimate). All are wanted before the first round, so none can be made meanwhile |
+| Tables | 9 | four cores in part | |
+| The loop: points written down, launches, decisions | up to 57 | one core, partly while the card works | the copy of the points to a second core |
+
