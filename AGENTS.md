@@ -41,7 +41,7 @@ of LLVM on one core, so build the one you need. The models come from the cache.
 | You want | Run |
 |---|---|
 | A timing program of `research/` | `zig build vs-driver -Doptimize=ReleaseFast --prefix <folder>` (`build/modules.zon`, `.drivers`); `-Dprobe` for time by region |
-| The command line, the bench, the calibration, the hot-path program: one compilation for the four | `zig build programs` |
+| The command line, the netlist reader's (`circuit-spice`), the bench, the calibration, the hot-path program: one compilation for the five | `zig build programs` |
 | The bench's cases | `zig build bench -- <case>...` |
 
 **The gate**, before a merge; GitHub runs the first four on `check/<branch>`. One build at a time, judged by exit code:

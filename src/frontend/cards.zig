@@ -1,0 +1,393 @@
+//! The device cards of a circuit: `.model` cards and the sizes of the
+//! elements that use them in; one prepared card per different set of values
+//! out, however many elements, subcircuits and files it came through. Only a
+//! `.model` an element names is read. Preparing a card is a pass of the
+//! model's own set-up code and most of what reading a deck costs, so the
+//! cards are prepared side by side, each apart from the others.
+//! A value goes to the model as the deck gives it: none is moved into range,
+//! and one the model refuses is named.
+//! Cites: ngspice 47 `spicelib/parser/inpgmod.c` (`INPgetModBin`, `in_range`).
+//!
+//! Contents:
+//! - `pub const Model = struct`: a `.model` evaluated.
+//!     - `pub fn worth(model: *const Model, name: []const u8) ?f64`
+//! - `pub const Card = struct`: a model at a size.
+//! - `pub const Cards = struct`
+//!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
+//!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
+//!     - `pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model`
+//!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
+//!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
+//!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
+//!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const device = @import("device");
+const exec = @import("exec");
+const cursors = @import("cursor.zig");
+const expression = @import("expression.zig");
+const models = @import("models.zig");
+const names = @import("names.zig");
+const outlines = @import("outline.zig");
+const Notes = @import("notes.zig").Notes;
+const Evaluator = expression.Evaluator;
+const Frame = expression.Frame;
+const Key = names.Key;
+const Place = cursors.Place;
+const Error = Notes.Error;
+
+/// A `.model` card evaluated: its letter, the engine's model for it (null for
+/// a resistor's, a capacitor's or a coil's, which the reader computes with), its values
+/// in the card's order, its carriers' sign first, and their hash.
+pub const Model = struct {
+    letter: u8,
+    kind: ?device.Kind,
+    parameters: []device.Parameter,
+    place: Place,
+    hash: u128,
+
+    /// The last value given to `name`, in small letters; null for none.
+    pub fn worth(model: *const Model, name: []const u8) ?f64 {
+        var at = model.parameters.len;
+        while (at > 0) {
+            at -= 1;
+            if (std.ascii.eqlIgnoreCase(model.parameters[at].name, name)) return model.parameters[at].value;
+        }
+        return null;
+    }
+};
+
+/// A model at one size: what the engine prepares, and `words` once it has.
+pub const Card = struct {
+    model: *const Model,
+    geometry: []const device.Parameter,
+    /// The first element that asks for it.
+    place: Place,
+    words: []f64 = &.{},
+    failure: ?(device.CardError || Allocator.Error) = null,
+};
+
+/// A row of `Outline.models` and the frame whose names its card is read in.
+pub const Found = struct { row: u32, frame: *Frame };
+
+/// Every card of one circuit.
+pub const Cards = struct {
+    arena: Allocator,
+    /// Whether the deck asks for a noise: `models.noisy` is read only then.
+    noise: bool = false,
+    rows: std.ArrayList(Card) = .empty,
+    ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
+    evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
+    /// By the first bin of a name, the limits of all of them, where they are plain numbers.
+    limits: std.AutoHashMapUnmanaged(u32, []const Limits) = .empty,
+    /// Whether a model has a parameter of a name: asked once a model that refused one.
+    known: std.AutoHashMapUnmanaged(struct { device.Kind, Key }, bool) = .empty,
+    /// Per model that was refused a parameter, the model without it.
+    trimmed: std.AutoHashMapUnmanaged(*const Model, *const Model) = .empty,
+
+    /// The model `name` means to an element of `size` (its length and width in
+    /// metres) in the evaluator's frame: the one of that name, else the first
+    /// of its bins that holds the size. `place` is where it is named.
+    pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found {
+        const outline = evaluator.outline;
+        var at: ?*Frame = evaluator.frame;
+        while (at) |frame| : (at = frame.up) {
+            if (frame.scope == outlines.none) continue;
+            const bins = outline.scopes.items[frame.scope].models.get(name) orelse continue;
+            if (bins.exact != outlines.none) return .{ .row = bins.exact, .frame = frame };
+            const wanted = size orelse return refuse(evaluator, .unknown, place, "this model has bins, and the element no length and width to choose one", .{});
+            for (try cards.limitsOf(evaluator, bins.first, frame), 0..) |limits, bin| {
+                if (!within(wanted[0], limits.length) or !within(wanted[1], limits.width)) continue;
+                var row = bins.first;
+                for (0..bin) |_| row = outline.models.items[row].next;
+                return .{ .row = row, .frame = frame };
+            }
+            return refuse(evaluator, .unknown, place, "no bin of this model holds a length of {e} and a width of {e}", .{ wanted[0], wanted[1] });
+        }
+        return refuse(evaluator, .unknown, place, "no .model is called this", .{});
+    }
+
+    /// The card of `found` read in its frame, once.
+    pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model {
+        if (cards.evaluated.get(found)) |known| return known;
+        const outline = evaluator.outline;
+        const caller = evaluator.enter(found.frame);
+        defer evaluator.leave(caller);
+        var cursor = outline.files.at(outline.models.items[found.row].place);
+        _ = cursor.peek();
+        const card = cursor.place();
+        const word = cursor.word();
+        const kind = models.typeOf(word) orelse return refuse(evaluator, .unsupported, card, "'{s}' is no type of a model this reader knows", .{word});
+
+        var list: std.ArrayList(device.Parameter) = .empty;
+        try list.append(cards.arena, .{ .name = "type", .value = kind.polarity });
+        var level: f64 = 1;
+        // ngspice's own where a card names none.
+        var version: f64 = 4.8;
+        while (cursor.item()) |item| {
+            if (item.key == 0) {
+                const flag = cursor.word();
+                // ngspice's word for the sign of a power transistor's carriers.
+                if (std.ascii.startsWithIgnoreCase(word, "vdmos")) if (std.ascii.eqlIgnoreCase(flag, "pchan") or std.ascii.eqlIgnoreCase(flag, "nchan")) {
+                    list.items[0].value = if (std.ascii.toLower(flag[0]) == 'p') -1 else 1;
+                    continue;
+                };
+                if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
+                return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
+            }
+            // Which release of ngspice's own code to run: there is one here, but `inUnits` asks. `4.8.2` is 4.8.
+            if (item.key == comptime names.of("version")) {
+                var at = cursor.at;
+                version = @import("number.zig").read(cursor.text, &at) orelse version;
+                cursor.skipValue();
+                continue;
+            }
+            const value = try evaluator.value(&cursor);
+            if (item.key == comptime names.of("level")) level = value;
+            const spelled = outline.files.at(item.place);
+            const end = std.mem.findAnyPos(u8, spelled.text[0..spelled.end], spelled.at, " \t\r\n=").?;
+            try list.append(cards.arena, .{ .name = spelled.text[spelled.at..end], .value = value });
+        }
+        const made = try cards.arena.create(Model);
+        made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
+        if (std.mem.findScalar(u8, "rcl", kind.letter) == null) {
+            const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
+            made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
+            if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
+            made.parameters = without(made.parameters, name);
+            if (!models.isShaped(name) and made.worth("m") != null) {
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
+                made.parameters = dropped(made.parameters, "m");
+            }
+            for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
+            for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
+                made.parameters = dropped(made.parameters, row[1]);
+            };
+            if (!cards.noise) for (models.noisy) |row| {
+                if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
+            };
+            models.inUnits(name, version, made.parameters);
+        }
+        made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
+        try cards.evaluated.put(cards.arena, found, made);
+        return made;
+    }
+
+    /// The model of a linear controlled source of `gain`, given at `place`.
+    pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model {
+        const made = try cards.arena.create(Model);
+        const parameters = try cards.arena.dupe(device.Parameter, &.{.{ .name = "gain", .value = gain }});
+        made.* = .{ .letter = letter, .kind = kind, .parameters = parameters, .place = place, .hash = hashOf(@backingInt(kind), parameters) };
+        return made;
+    }
+
+    /// The row of the card of `model` with `geometry`, a new one or an equal
+    /// one an element asked for before. `geometry` must outlive the cards.
+    pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32 {
+        const entry = try cards.ranked.getOrPut(cards.arena, model.hash ^ hashOf(1, geometry));
+        if (!entry.found_existing) {
+            entry.value_ptr.* = @intCast(cards.rows.items.len);
+            try cards.rows.append(cards.arena, .{ .model = model, .geometry = geometry, .place = place });
+        }
+        return entry.value_ptr.*;
+    }
+
+    /// Prepares every card, side by side; their words are asked of `gpa`,
+    /// which several workers use at once, and are the caller's to free. A
+    /// parameter of a `.model` that its model does not have is left out with a
+    /// warning; one of an element is refused.
+    pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void {
+        const files = &evaluator.outline.files;
+        // Once as they are; what a model does not know is then taken out, and those cards prepared again.
+        for (0..2) |attempt| {
+            var task: Task = .{ .rows = cards.rows.items, .gpa = gpa };
+            pool.run(@intCast(cards.rows.items.len), &task, Task.prepare);
+            var again = false;
+            for (cards.rows.items) |*card| {
+                const failure = card.failure orelse continue;
+                if (failure == error.OutOfMemory) return error.OutOfMemory;
+                if (failure == error.UnknownParameter and attempt == 0) {
+                    const kind = card.model.kind.?;
+                    for (card.geometry) |given| {
+                        if (!try cards.has(gpa, kind, given.name)) try evaluator.notes.fault(files, .value, card.place, "'{s}' is no parameter of {t}", .{ given.name, kind });
+                    }
+                    card.model = try cards.trim(gpa, card.model, evaluator);
+                    again = true;
+                } else try evaluator.notes.fault(files, .card, card.place, "{t} refuses this element's card: {t}, {s}", .{ card.model.kind.?, failure, try cards.culprit(gpa, card, failure) });
+            }
+            try evaluator.notes.settled();
+            if (!again) return;
+        }
+    }
+
+    /// Frees what `prepare` asked of `gpa`: the circuit holds copies.
+    pub fn release(cards: *Cards, gpa: Allocator) void {
+        for (cards.rows.items) |card| gpa.free(card.words);
+    }
+
+    /// Whether devices side by side are a parameter of this model's card: its
+    /// `gmin` is then one, as ngspice's is, however many devices there are.
+    pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool {
+        return !models.isShaped(@tagName(model.kind.?)) and try cards.has(gpa, model.kind.?, "m");
+    }
+
+    // ---- private ----
+
+    /// The limits of each bin from `first` on, in the order of the cards.
+    fn limitsOf(cards: *Cards, evaluator: *Evaluator, first: u32, frame: *Frame) Error![]const Limits {
+        if (cards.limits.get(first)) |known| return known;
+        const outline = evaluator.outline;
+        const caller = evaluator.enter(frame);
+        defer evaluator.leave(caller);
+        var list: std.ArrayList(Limits) = .empty;
+        var plain = true;
+        var row = first;
+        while (row != outlines.none) : (row = outline.models.items[row].next) {
+            var cursor = outline.files.at(outline.models.items[row].place);
+            _ = cursor.word();
+            var limits: Limits = .{ .length = .{ 0, 0 }, .width = .{ 0, 0 } };
+            var left: u8 = 4;
+            while (left > 0) {
+                const item = cursor.item() orelse break;
+                const into = switch (item.key) {
+                    names.of("lmin") => &limits.length[0],
+                    names.of("lmax") => &limits.length[1],
+                    names.of("wmin") => &limits.width[0],
+                    names.of("wmax") => &limits.width[1],
+                    else => {
+                        cursor.skipValue();
+                        continue;
+                    },
+                };
+                plain = plain and std.ascii.isDigit(cursor.peek());
+                into.* = try evaluator.value(&cursor);
+                left -= 1;
+            }
+            // A bin without its four limits is none, and holds nothing.
+            if (left > 0) limits = .{ .length = @splat(std.math.nan(f64)), .width = @splat(std.math.nan(f64)) };
+            try list.append(cards.arena, limits);
+        }
+        if (plain) try cards.limits.put(cards.arena, first, list.items);
+        return list.items;
+    }
+
+    /// Whether the model `kind` has a parameter `name`.
+    fn has(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
+        const entry = try cards.known.getOrPut(cards.arena, .{ kind, names.of(name) });
+        if (!entry.found_existing) {
+            const words = device.prepare(gpa, kind, &.{.{ .name = name, .value = 1 }}, &.{}) catch |err| {
+                if (err == error.OutOfMemory) return error.OutOfMemory;
+                entry.value_ptr.* = err != error.UnknownParameter;
+                return entry.value_ptr.*;
+            };
+            gpa.free(words);
+            entry.value_ptr.* = true;
+        }
+        return entry.value_ptr.*;
+    }
+
+    /// `model` without the parameters its engine model does not have, which are named once.
+    fn trim(cards: *Cards, gpa: Allocator, model: *const Model, evaluator: *const Evaluator) Error!*const Model {
+        const entry = try cards.trimmed.getOrPut(cards.arena, model);
+        if (entry.found_existing) return entry.value_ptr.*;
+        const made = try cards.arena.create(Model);
+        made.* = model.*;
+        entry.value_ptr.* = made;
+        var kept: std.ArrayList(device.Parameter) = .empty;
+        for (model.parameters) |parameter| {
+            if (try cards.has(gpa, model.kind.?, parameter.name)) {
+                try kept.append(cards.arena, parameter);
+            } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
+                return refuse(evaluator, .unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
+            } else if (!isLimit(parameter.name)) {
+                try evaluator.notes.warn(&evaluator.outline.files, .ignored, model.place, "{t} has no parameter '{s}': left out", .{ model.kind.?, parameter.name });
+            }
+        }
+        made.parameters = kept.items;
+        return made;
+    }
+
+    /// Whether `name` is how a parameter the model does have changes with
+    /// length, width or both, `lvth0` of `vth0`: a limit of a bin is none.
+    fn isBinning(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
+        return name.len > 1 and std.mem.findScalar(u8, "lwp", std.ascii.toLower(name[0])) != null and try cards.has(gpa, kind, name[1..]);
+    }
+
+    /// The parameter that alone draws `failure` from the card's model, as `name=value`; else what is known.
+    fn culprit(cards: *Cards, gpa: Allocator, card: *const Card, failure: anyerror) Allocator.Error![]const u8 {
+        for ([_][]const device.Parameter{ card.geometry, card.model.parameters }) |list| for (list) |parameter| {
+            const words = device.prepare(gpa, card.model.kind.?, &.{parameter}, &.{}) catch |err| {
+                if (err == error.OutOfMemory) return error.OutOfMemory;
+                if (err == failure) return cards.arena.print("{s}={e}", .{ parameter.name, parameter.value });
+                continue;
+            };
+            gpa.free(words);
+        };
+        return "no parameter alone, but all together";
+    }
+};
+
+/// The lengths and widths of one bin, least and most, in metres.
+const Limits = struct { length: [2]f64, width: [2]f64 };
+
+const Task = struct {
+    rows: []Card,
+    gpa: Allocator,
+
+    fn prepare(task: *const Task, row: u32, worker: u32) void {
+        _ = worker;
+        const card = &task.rows[row];
+        if (card.words.len != 0) return;
+        card.failure = null;
+        card.words = device.prepare(task.gpa, card.model.kind.?, card.model.parameters, card.geometry) catch |err| {
+            card.failure = err;
+            return;
+        };
+    }
+};
+
+// ---- private ----
+
+fn refuse(evaluator: *const Evaluator, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
+    return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
+}
+
+/// ngspice's `in_range`, its nanometre of play at both ends.
+fn within(value: f64, limits: [2]f64) bool {
+    return @abs(value - limits[0]) < 1e-9 or @abs(value - limits[1]) < 1e-9 or (limits[0] < value and value < limits[1]);
+}
+
+/// The names that only choose a bin.
+fn isLimit(name: []const u8) bool {
+    for ([_][]const u8{ "lmin", "lmax", "wmin", "wmax" }) |limit| if (std.ascii.eqlIgnoreCase(limit, name)) return true;
+    return false;
+}
+
+/// `parameters` without its LEVEL, which chose model `name`; two models read it themselves.
+fn without(parameters: []device.Parameter, name: []const u8) []device.Parameter {
+    if (std.mem.eql(u8, name, "diode") or std.mem.eql(u8, name, "mesa")) return parameters;
+    return dropped(parameters, "level");
+}
+
+/// `parameters`, in place, without those called `name`.
+fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter {
+    var kept: usize = 0;
+    for (parameters) |parameter| {
+        parameters[kept] = parameter;
+        kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, name));
+    }
+    return parameters[0..kept];
+}
+
+/// A hash of the names and bits of `parameters`, in their order.
+fn hashOf(seed: u64, parameters: []const device.Parameter) u128 {
+    var halves = [2]std.hash.Wyhash{ .init(seed), .init(~seed) };
+    for (parameters) |parameter| {
+        const row = [3]u64{ @bitCast(parameter.value), @truncate(names.of(parameter.name)), @truncate(names.of(parameter.name) >> 64) };
+        for (&halves) |*half| half.update(std.mem.asBytes(&row));
+    }
+    return @as(u128, halves[0].final()) << 64 | halves[1].final();
+}

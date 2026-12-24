@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
+//! - `pub const Asked = struct`, `pub const Shared = struct`: the run shared out over batches, kept between iterations.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
@@ -41,6 +42,7 @@ const events = @import("events");
 const device = @import("device");
 const solver = @import("solver");
 const exec = @import("exec");
+const kernel = @import("kernel");
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
@@ -51,6 +53,14 @@ const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
+
+/// What a shared run is made for. Nothing else moves what is in its shares, but for who puts another card into a batch
+/// of the same circuit: they take `Shared.asked` back (`operating_point/late.zig`).
+pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
+
+/// The run `linearize` shares out over batches: how many, their elements,
+/// the entries `first .. end` that gather them, and whether batches of the plane go by themselves.
+pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u64 = 0, first: usize = 0, end: usize = 0, others: bool = false };
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
@@ -230,18 +240,19 @@ pub const Stage = struct {
     cells_behind: bool = false,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
-    /// `unknowns`; the columns of a batch that does not limit are never
-    /// touched (ponytail: one offset serves both planes; size it per
-    /// limiting batch if a large model set makes it matter).
+    /// `unknowns`; the columns of a batch that does not limit are not read.
     limited: []f64,
     /// The committed state every evaluation of a stateful batch reads, and
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
-    /// Scratch: the column pointers of one production batch's library
-    /// call, its inputs then its outputs. Holds the most any production
-    /// batch of the circuit needs (`columnsNeeded`).
+    /// The column pointers of the production batches' library calls, inputs
+    /// then outputs (`columnsNeeded`): in the first half scratch for a call
+    /// of one batch, in the second, one batch behind the other, those of `shares`.
     columns: [][*]f64,
+    /// What each batch runs of the last shared run, and whose run that was.
+    shares: []kernel.library.Run,
+    shared: Shared = .{},
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
@@ -291,9 +302,11 @@ pub const Stage = struct {
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
         errdefer state.deinit(gpa);
         var needed: usize = 0;
-        for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
-        const columns = try gpa.alloc([*]f64, needed);
+        for (circuit.batches) |batch| needed += columnsNeeded(batch);
+        const columns = try gpa.alloc([*]f64, 2 * needed);
         errdefer gpa.free(columns);
+        const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
+        errdefer gpa.free(shares);
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
         @memset(junction_lanes, false);
@@ -308,7 +321,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -328,6 +341,7 @@ pub const Stage = struct {
         gpa.free(stage.expected_weights);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.shares);
         gpa.free(stage.junction_lanes);
         gpa.free(stage.moved_lanes);
         stage.state.deinit(gpa);

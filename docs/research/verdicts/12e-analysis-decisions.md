@@ -26,7 +26,9 @@
 - **What would improve or reopen it.** Count fallbacks on `ac_amp_100` first. A margin of 2 in place of 1 would cover the measure's error (within sqrt 2 of the modulus) and needs no second table; that variant is not in any source and is untested.
 - **Evidence.** Needs a second table through every replay entry; "not needed by any bench case", but `ac_amp_100` later fell back. Best number: no number. [DECISIONS K23](../../DECISIONS.md#the-bottleneck-researchs-remaining-fixes-items-3-4-5-and-11). Code: missing.
 
-### D-SS8 Sparse shift-invert Arnoldi for poles: OPEN
+### D-SS8 Sparse shift-invert Arnoldi for poles: TAKEN
+
+**2026-12-23: built, as SS13** ([DECISIONS SS13](../../DECISIONS.md)). Block by block of the pencil, dense blocks whole, larger ones by shift and invert on the sparse factor. What was planned below left out two things that decided it: a transfer function's chain at infinity, which rounding opens into false zeros, and clusters of equal gates.
 
 - **What it is.** Poles of circuits over 200 unknowns from the sparse factor.
 - **Reasoning.** Dense, up to 200 unknowns; past that the analysis refuses. QZ was recommended and a shifted QR built.

@@ -64,6 +64,8 @@
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
         .{ .name = "advise", .path = "src/advise/root.zig", .imports = .{ "core", "probe", "exec", "events", "solver", "device", "registry", "circuits", "bench_cards", "plan", "forecast", "calibrate", "run" } },
+        // The netlist reader: a front end like any other, which nothing above it is. It asks the modules it imports for what any front end may.
+        .{ .name = "frontend", .path = "src/frontend/root.zig", .imports = .{ "core", "probe", "exec", "device", "plan", "run", "output" }, .link_libc = true },
         // The documents a suite checks, embedded so that an edit to one reruns it.
         .{ .name = "documents", .path = "docs/documents.zig", .tested = false },
         // The bench beside the spine: runs a case of bench/, records its regions and names the weakest.
@@ -84,8 +86,8 @@
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
     },
 
-    // The programs, one compilation of the core for all four: tools/programs.zig runs the one its name says.
-    .programs = .{ "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath" },
+    // The programs, one compilation of the core for all five: tools/programs.zig runs the one its name says.
+    .programs = .{ "circuit-core", "circuit-spice", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath" },
 
     // The programs under research/ that time and compare the core, each a step that installs it, built as `-Doptimize` and
     // `-Dprobe` say. `check` type-checks them all, so that a rename in the core cannot break one unseen.
@@ -95,6 +97,7 @@
         .{ .name = "assembly-driver", .path = "research/assembly/driver.zig" },
         .{ .name = "factor-driver", .path = "research/factor/driver.zig" },
         .{ .name = "lanes-driver", .path = "research/factor/lanes.zig" },
+        .{ .name = "frontend-driver", .path = "research/frontend/driver.zig" },
         .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
         .{ .name = "espice-driver", .path = "research/espice/ours.zig" },
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
@@ -115,6 +118,10 @@
         .{ .path = "schedule.zig" },
         // What a front end asks before it runs: the plan foretold, the pick, the record that teaches the next answer.
         .{ .path = "advise.zig", .probe = .both },
+        // Netlists: the circuits they build against ones built by hand, their answers, what is refused, workers, memory.
+        .{ .path = "frontend/root.zig", .probe = .both },
+        // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
+        .{ .path = "frontend/guide.zig" },
         .{ .path = "placement/root.zig" },
         .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.
@@ -135,6 +142,8 @@
         .{ .path = "small_pivots.zig" },
         // A floating SOI body at SPICE's options against ngspice; skips without the model.
         .{ .path = "soi_body.zig" },
+        // A point is accepted only where its currents balance: operating points, shooting and harmonic balance from any start.
+        .{ .path = "balance.zig" },
         // The operating point's last rungs: the devices' own gmin, and Newton from where the circuit rests.
         .{ .path = "late_rungs.zig" },
         // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.
@@ -189,6 +198,7 @@
         // The quick calibration of this host for forecasts, whole reference runs and its text form.
         .{ .path = "slow/calibration.zig", .probe = .both },
         .{ .path = "slow/transient_counts.zig", .probe = .in },
+        .{ .path = "slow/balance_starts.zig" },
     },
 
     // The aborting runs of tests/asserts.zig.

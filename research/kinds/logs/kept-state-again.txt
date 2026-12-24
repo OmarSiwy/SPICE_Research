@@ -1,0 +1,24 @@
+# first printout: the program lacked the comparison without dividers for logic_1k_flipflop
+logic_1k_flipflop  MISSES: same steps True, the outputs switch [16] times, arms at most 1.314 uV apart
+logic_1k           holds: same steps True, the outputs switch [12, 4] times, arms at most 1.546 uV apart, without dividers 1.546
+ring_1k            holds: same steps True, the outputs switch [4, 2] times, arms at most 0.189 uV apart, without dividers 0.197
+sram_1k            holds: same steps True, the outputs switch [2, 1] times, arms at most 0.090 uV apart, without dividers 0.090
+sampler_1k         holds: same steps True, the outputs switch [29, 15] times, arms at most 0.361 uV apart, without dividers 0.362
+tran_post_2k       holds: same steps True, the outputs switch [1, 1] times, arms at most 0.462 uV apart, without dividers 0.464
+digital_pll        holds: same steps True, the outputs switch [28, 14] times, arms at most 0.568 uV apart, without dividers 0.675
+mesh_600           holds: same steps True, the outputs switch [16, 8] times, arms at most 0.046 uV apart, without dividers 0.046
+# second, with that comparison, the divider's output held at 0 V
+logic_1k_flipflop  holds: same steps True, the outputs switch [16] times, arms at most 1.314 uV apart, without dividers 1.314
+logic_1k           holds: same steps True, the outputs switch [12, 4] times, arms at most 1.546 uV apart, without dividers 1.546
+ring_1k            holds: same steps True, the outputs switch [4, 2] times, arms at most 0.189 uV apart, without dividers 0.197
+sram_1k            holds: same steps True, the outputs switch [2, 1] times, arms at most 0.090 uV apart, without dividers 0.090
+sampler_1k         holds: same steps True, the outputs switch [29, 15] times, arms at most 0.361 uV apart, without dividers 0.362
+tran_post_2k       holds: same steps True, the outputs switch [1, 1] times, arms at most 0.462 uV apart, without dividers 0.464
+digital_pll        holds: same steps True, the outputs switch [28, 14] times, arms at most 0.568 uV apart, without dividers 0.675
+mesh_600           holds: same steps True, the outputs switch [16, 8] times, arms at most 0.046 uV apart, without dividers 0.046
+# whole runs of logic_1k_flipflop with the bar gone over with it, nine turns, Zen 2
+1 worker(s) before                    263.6 ms  1.000 of before (1.000 to 1.000)
+1 worker(s) now                       167.8 ms  0.636 of before (0.633 to 0.639)
+4 worker(s) before                    253.0 ms  1.000 of before (1.000 to 1.000)
+4 worker(s) now                        94.5 ms  0.373 of before (0.347 to 0.380)
+ALONE on 0-3 (others: 19% of a core)

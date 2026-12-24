@@ -179,17 +179,22 @@ pub const replay_instances_min = 500;
 // ---- private ----
 
 /// Whether the circuit's device instances stage, on average, at least
-/// `wave_order_outputs_min` outputs each: an evaluation dear enough that
-/// replacing Newton's passes by P4's per-unknown host work pays.
+/// `wave_order_outputs_min` outputs each, and devices with a gate at least
+/// half of them all: an evaluation dear enough that replacing Newton's passes
+/// by P4's per-unknown host work pays, in a circuit that gates part into
+/// small components. Behind a base there is one component, solved twice.
 fn dearEvaluation(features: *const Features) bool {
     var instances: u64 = 0;
     var outputs: u64 = 0;
+    var gated: u64 = 0;
     for (features.models) |model| {
+        const staged = @as(u64, model.instances) * model.outputs;
         instances += model.instances;
-        outputs += @as(u64, model.instances) * model.outputs;
+        outputs += staged;
+        if (model.gated) gated += staged;
     }
-    assert(outputs >= instances or instances > 0 or outputs == 0);
-    return instances > 0 and outputs >= wave_order_outputs_min * instances;
+    assert(gated <= outputs);
+    return instances > 0 and outputs >= wave_order_outputs_min * instances and 2 * gated >= outputs;
 }
 
 /// Whether the transistors that would replay are enough of them (`replay_instances_min`).
@@ -267,10 +272,13 @@ test "Item.admits follows the features each item is registered for" {
     duplicates.duplicate_state_fraction = 0.9;
     // P4's admission weighs the instances' outputs: 100 at 142 (BSIM4's) and 300 at 8 (the
     // square law's) average 41.5, under the floor of 64; 300 at 142 average 75, over it.
+    // Bipolars stage 96 to 140, and a base draws current: at least half must be gated devices'.
     var cheap = base_features;
-    cheap.models = &.{ .{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
+    cheap.models = &.{ .{ .kernel = "bsim4va", .instances = 100, .outputs = 142, .gated = true }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
     var dear = cheap;
-    dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142 }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
+    var bipolar = cheap;
+    bipolar.models = &.{.{ .kernel = "vbic13_4t", .instances = 300, .outputs = 140 }};
+    dear.models = &.{ .{ .kernel = "bsim4va", .instances = 300, .outputs = 142, .gated = true }, .{ .kernel = "sql", .instances = 300, .outputs = 8 } };
 
     // The held factor by `holding`'s own table: 500,000 pairs and 10,000 entries cost
     // 116,500 ns exactly, six directions on 6,000 entries, 1,000 unknowns and 2,000 of its own 47,280.
@@ -306,6 +314,7 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = base_features, .item = .wave_order_start, .expected = false },
         .{ .features = cheap, .item = .wave_order_start, .expected = false },
         .{ .features = dear, .item = .wave_order_start, .expected = true },
+        .{ .features = bipolar, .item = .wave_order_start, .expected = false },
         .{ .features = mixed, .item = .wave_order_start, .expected = false },
     };
     for (cases) |case| try std.testing.expectEqual(case.expected, case.item.admits(&case.features));

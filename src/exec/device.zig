@@ -40,9 +40,8 @@ pub inline fn globalIndex() usize {
     return g.globalIdX(block_size);
 }
 
-/// Exports `K.entry` under `K.name` in a GPU compilation, for `EntryLaunch` to
-/// load. Does nothing on the host. Call it once per kernel from the kernel
-/// root.
+/// Exports `K.entry` under `K.name` in a GPU compilation. Does nothing on
+/// the host. Call it once per kernel from the kernel root.
 pub fn exportKernel(comptime K: type) void {
     if (is_device) g.exportRaw(K.name, &K.entry);
 }

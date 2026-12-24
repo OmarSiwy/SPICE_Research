@@ -75,7 +75,7 @@ Everything else may change if research shows a better architecture. A change to 
 
 ## A front end
 
-The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. This is a whole one, compiled and run by `tests/advise.zig`:
+The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. One comes with it, `src/frontend/`, for ngspice's language ([the guide](frontend/README.md)); it stands on the same calls as yours would, and nothing in the core knows it. This is a whole one, compiled and run by `tests/advise.zig`:
 
 ```zig
 // Its own circuit, from its own netlist.

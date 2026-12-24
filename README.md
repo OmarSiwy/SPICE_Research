@@ -1,7 +1,8 @@
 # circuit-core
 
 The solver core of a SPICE-class circuit simulator in Zig 0.17.1. Input is an
-in-memory circuit built through an API; there is no netlist reader here.
+in-memory circuit built through an API. A reader of ngspice's netlists comes on
+top of it: [write your first one](docs/frontend/README.md).
 
 - `docs/ARCHITECTURE.md`: the data, the module map, the spine of one query and
   the contracts each layer meets. Read it before the code.
@@ -16,7 +17,7 @@ in-memory circuit built through an API; there is no netlist reader here.
 nix develop                       # NixOS: every tool; elsewhere: pip install ziglang==0.17.1
 python3 -m ziglang build          # type-check everything
 python3 -m ziglang build test     # every test and check; -Dtest-filter=<text> runs the matching tests
-python3 -m ziglang build programs # the command line, the bench, the calibration, ReleaseFast
+python3 -m ziglang build programs # the command lines (circuit-spice runs a netlist), the bench, the calibration, ReleaseFast
 ```
 
 `AGENTS.md` has the fast loop, the gate and the rules. `-Dprobe` compiles the region ledger in; without it every

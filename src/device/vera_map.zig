@@ -31,6 +31,7 @@
 //! - `pub const names`: their names, in `device.Kind` order.
 //! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
+//! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
 //! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
 //! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
@@ -52,6 +53,8 @@ const production = @import("production");
 
 /// One value by name: a parameter as the model's source spells it, in any
 /// case as SPICE reads it. An integer parameter takes an integral value.
+/// `$temperature` (the device's, kelvin; 300.15 when not given), `$tnom`
+/// (degrees Celsius; 27) and `$gmin` (siemens; 1e-12) are the simulator's.
 pub const Parameter = struct { name: []const u8, value: f64 };
 
 /// Why a card or an instance value is refused.
@@ -127,9 +130,13 @@ const kernels: [production.kernels.len]Kernel = list: {
 /// Asserts that it exists.
 pub fn baseOf(index: u16) u16 {
     assert(index < count);
-    // A build may have no kernel, and an empty table is not indexed.
-    if (kernels.len == 0 or index < model_count) return index;
-    return kernels[index - model_count].model;
+    return if (index < model_count) index else kernelAt(index).model;
+}
+
+/// Whether the build makes kernels of the model production model `index` is, or serves.
+pub fn hasKernels(index: u16) bool {
+    for (kernels) |kernel| if (kernel.model == baseOf(index)) return true;
+    return false;
 }
 
 /// The words of a prepared card of model `index`: the library's own, one
@@ -226,7 +233,7 @@ pub fn example(index: u16, card: []f64) CardError!void {
     if (model == index) return prepare(index, card, &.{}, &.{});
     assert(card.len == cardWords(model));
     @memset(card, 0);
-    try refused(kernels[index - model_count].admission.example(card.ptr));
+    try refused(kernelAt(index).admission.example(card.ptr));
     if (!try admits(index, card)) return error.LibraryMismatch;
 }
 
@@ -326,12 +333,18 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
 
 // ---- private ----
 
+/// Kernel `index`. A build may have none, and an empty table is not indexed.
+fn kernelAt(index: u16) *const Kernel {
+    if (kernels.len == 0) unreachable;
+    return &kernels[index - model_count];
+}
+
 /// Whether kernel `index` serves the prepared `card`, which then says so
 /// and holds its table.
 fn admits(index: u16, card: []f64) error{LibraryMismatch}!bool {
     try check(index, layout(index));
     const words = layout(baseOf(index)).word_count;
-    if (!kernels[index - model_count].admission.admit(card.ptr, card[words + 1 ..].ptr)) return false;
+    if (!kernelAt(index).admission.admit(card.ptr, card[words + 1 ..].ptr)) return false;
     card[words] = @floatFromInt(index);
     return true;
 }

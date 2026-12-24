@@ -402,6 +402,52 @@ test "a row whose prerequisite failed is cancelled: it evaluates nothing and pub
     try testing.expectEqual(@as(?plan.Plan, null), planned);
 }
 
+test "an analysis that reads Meyer's gate charge is refused with its model's name, a card without an oxide and a static analysis are not" {
+    // Oracle: DECISIONS M6: such a charge is mapped for the operating point only.
+    // `mos1load.c` has none where `tox` is not given, and an operating point and a DC
+    // sensitivity read no charge.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const size = [_]device.Parameter{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 1e-6 } };
+    const thick = [_]device.Parameter{.{ .name = "tox", .value = 1e-7 }};
+    for ([_][]const device.Parameter{ &thick, &.{} }) |oxide| {
+        const card = try device.prepare(gpa, .mos1, oxide, &size);
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 8, .voltage_sources = 2, .batches = 1 });
+        const drain = b.node("d");
+        const gate = b.node("g");
+        b.voltageSource(drain, core.circuit.ground, 1);
+        b.voltageSource(gate, core.circuit.ground, 2);
+        const transistor = try device.productionCard(&b, .mos1, card, 1);
+        try transistor.instance(&b, &.{ drain, gate, core.circuit.ground, core.circuit.ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        inline for (.{ "op", "sens", "sens", "ac", "noise", "tran" }, .{ 0, 0, 1, 0, 0, 0 }, .{ false, false, true, true, true, true }) |name, row, reads| {
+            var ledger: probe.Ledger = try .init(gpa, 1, 2);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+                .circuit = &circuit,
+                .queries = &.{.{ .analysis = run.tagOf(name), .params = row }},
+                .parameters = .{
+                    .op = &.{.{}},
+                    .sens = &.{ .{ .output = .from(2) }, .{ .output = .from(2), .alternating = .{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } } } },
+                    .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+                    .noise = &.{.{ .output = .from(0), .sweep = .{ .points = 2, .start = 1e3, .stop = 1e4 } }},
+                    .tran = &.{.{ .end = 1e-9, .print_step = 1e-10 }},
+                },
+                .machine = &machine,
+            });
+            errdefer std.debug.print("{s}, row {d}, {d} parameters of an oxide\n", .{ name, row, oxide.len });
+            const refused = reads and oxide.len > 0;
+            try testing.expectEqual(if (refused) run.Refusal{ .charge = .mos1 } else null, report.refusals[0]);
+            try testing.expectEqual(if (refused) sched.Status.failed else .complete, report.statuses[0]);
+        }
+    }
+}
+
 test "every analysis that was refused publishes its columns and no point, and the output layer takes it" {
     // Oracle: a table of no rows is a legal table (RFC 4180 has a header and then its
     // records), so the run writes every refused row and returns. The pin of bit-equal

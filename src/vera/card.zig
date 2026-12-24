@@ -26,6 +26,12 @@ const vera = @import("contract");
 const abi = @import("vera_abi");
 const tables = @import("tables.zig");
 
+/// What the simulator tells a device, by Verilog-A's names for it, and VerA's
+/// fields for them: the device's temperature in kelvin, the one the models
+/// were measured at in degrees Celsius, and `gmin` in siemens. `setGmin` stays
+/// beside its name for the ladder, which steps the `gmin` of finished cards.
+const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" } };
+
 /// The card entries of device `V`. A card is `Tables(V).word_count` words
 /// holding VerA's `Model`.
 pub fn Card(comptime V: type) type {
@@ -43,9 +49,15 @@ pub fn Card(comptime V: type) type {
         }
 
         /// Sets the parameter `name` (any case) to `to`: an integer
-        /// parameter takes only an integral value that fits it.
+        /// parameter takes only an integral value that fits it. One of the
+        /// simulator's own values is set by its name in `simulator`, and is
+        /// no error on a device that reads none.
         pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             const model = modelOf(card);
+            inline for (simulator) |pair| if (std.mem.eql(u8, name[0..name_len], pair[0])) {
+                if (@hasField(V.Model, pair[1])) @field(model, pair[1]) = to;
+                return .ok;
+            };
             inline for (parameters) |pair| if (std.ascii.eqlIgnoreCase(name[0..name_len], pair[0])) {
                 const Field = @FieldType(V.Model, pair[1]);
                 if (@typeInfo(Field) == .int) {
@@ -138,8 +150,13 @@ pub fn Card(comptime V: type) type {
             const pattern = vera.dcPattern(V, .{ .collapse_applied = true }, modelOf(@constCast(card)), &V.Instance{});
             var roots: [n]u8 = undefined;
             collapse(card, &roots);
+            @memset(rows[0..n], 0);
+            // VerA leaves out the partials that are constants, which it reads without a lane.
+            inline for (comptime vera.jacConst(V)) |entry| {
+                if (entry.g != 0 and vera.jacConstApplies(V, entry, modelOf(@constCast(card)), true)) rows[@backingInt(entry.row)] |= @as(u64, 1) << @backingInt(entry.col);
+            }
             for (rows[0..n], pattern) |*row, mask| {
-                row.* = @as(u64, mask) & T.all;
+                row.* |= @as(u64, mask) & T.all;
                 for (0..n) |unknown| for (0..n) |other| {
                     if (roots[unknown] == roots[other] and row.* >> @intCast(unknown) & 1 != 0) row.* |= @as(u64, 1) << @intCast(other);
                 };

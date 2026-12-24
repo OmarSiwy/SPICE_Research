@@ -1,0 +1,75 @@
+# 5. Models
+
+A transistor card says where the device stands and how large it is. How it behaves is a `.model`, shared by as many devices as you like:
+
+```text
+.model name type (parameter=value ...)
+```
+
+The parentheses may be left out, and so may every parameter: the model has defaults.
+
+```spice
+Diode: its forward voltage
+.model d1n d is=1e-14 rs=1 n=1.05
+v1 a 0 0
+d1 a 0 d1n
+.dc v1 0 0.9 5m
+.meas dc vf find v(a) when i(v1)=-1m
+.end
+```
+
+```text
+DC transfer characteristic: 181 points
+
+  Measurements for DC Analysis
+
+vf                  =  6.887978e-01
+```
+
+## Types and levels
+
+| Type | For | `level` |
+|---|---|---|
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 1040: PSP 103 |
+| `vdmos` | M with three nodes | none: power transistors |
+| `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM |
+| `d` | D | 1, 3: the junction diode; 6: JUNCAP |
+| `njf`, `pjf` | J | 1, 2 |
+| `nmf`, `pmf`, `nhfet`, `phfet` | Z | 1: MESFET; 2 to 4: MESA; 5, 6: HFET |
+| `r`, `c`, `l` | R, C, L | none |
+
+`level` is 1 where you leave it out. `psp103va` and the other names a deck written for OSDI uses are types too. A level this list does not have, or a model your build was made without, is refused by name.
+
+A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
+
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version.
+
+## Which to use
+
+- To learn, or to check a hand calculation: `level=1`. Its equations are the textbook's.
+- For real work: the models your foundry gives you, as they are.
+
+A level 1 transistor with the numbers you need for most hand analysis:
+
+```text
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1 gamma=0.4 phi=0.8 tox=4n cgso=0.3n cgdo=0.3n
+```
+
+## Bins
+
+`.model nch.1 ...`, `.model nch.2 ...` are bins of one model `nch`. Each says for which sizes it was fitted (`lmin lmax wmin wmax`), and a transistor that names `nch` gets the first bin that holds its length and width. With `.option wnflag=1` the width of one finger, `w/nf`, chooses.
+
+## Process kits
+
+`.option scale=1e-6` multiplies every transistor size, so that a kit's `w=1` means 1 um. SkyWater's sky130 is read as it is published:
+
+```text
+sky130 inverter
+.lib "/path/to/sky130A/libs.tech/ngspice/sky130.lib.spice" tt
+xm1 out in 0   0   sky130_fd_pr__nfet_01v8 w=1 l=0.15
+xm2 out in vdd vdd sky130_fd_pr__pfet_01v8 w=2 l=0.15
+```
+
+Its transistors are subcircuits, so their names start with `x`. Of the kit's thousand models only those you use are read. (On 23 December 2026 the run still stops with `OutOfRange`: the engine's BSIM4 allows some parameters less than the kit gives them. That is being widened.)
+
+Next: [blocks](6-blocks.md).

@@ -65,6 +65,9 @@ pub const Key = struct {
 pub const Cache = struct {
     epoch: u32 = no_key,
     block: u32 = no_key,
+    /// Whether the solves on the factor stood when they were tested once more
+    /// (DECISIONS SC16). The caller sets it; a new factor's are not yet.
+    confirmed: bool = false,
     /// The bits of each lane's step coefficient at the last refresh.
     steps: []u64,
     /// Per lane: how often its key changed, each a factor it needed.
@@ -110,6 +113,7 @@ pub const Cache = struct {
         }
         cache.epoch = key.epoch;
         cache.block = key.block;
+        if (any) cache.confirmed = false;
         return any;
     }
 

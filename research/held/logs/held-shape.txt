@@ -1,0 +1,20 @@
+held-shape: who loses the held factor to the planner's trial at a step of 1 ps, and what it would take. 24 December 2026, main d82e1476 with meyer-charge d54f903e, `linear` unpinned, the test
+whether it pays left out so that every circuit is asked. A throwaway build asked the trial at weights 2e12 (1 ps), 2e11, ... 2e2.
+
+Who. 144 transients of the shared decks, the layouts and the coverage set: 138 asked, 4 refused by a current (HF13), 2 with nothing to ask; refused at 1 ps: none. 265 transients of the corpus: 45 asked,
+174 the reader refuses, 46 with no device of a model; refused at 1 ps: one, `tran/device_hfet_inverter.sp`, 30 unknowns, at every weight, so not for the 1 ps.
+How near. The least pivot over its diagonal at 1 ps, where under some 1e-7 the entries' f32 decides its sign: jfet_preamp 2e-8, ab_opamp 4e-8, ab_integ 1.6e-7 (16, 93 and 94 unknowns, none worth a held
+factor by the planner's count); then e1480 4e-6, digital_pll 2.8e-3. No large circuit is near.
+
+What it costs one that is hit. `logic_10k` with 1 pF between two nodes, each behind 100 Mohm, hung on one gate: the exact factor serves it all, 1,727 ms for 319 (three runs in turns, one core, ALONE), 5.4 times.
+
+Form 1, asking at the step the run will take: closed. Two BSIM4 opamps of 14 and 15 unknowns with that pair at C, steps of 10 ps; least pivot over its diagonal at 1 ps, 10 ps, 100 ps, 1 ns:
+C, pF     1 ps       10 ps      100 ps     1 ns
+0.1       1.2e-7     9.5e-7     1.0e-5     1.0e-4
+0.3       none       3.6e-7     3.3e-6     3.3e-5
+1         none       1.2e-7     9.5e-7     1.0e-5
+3         none       none       3.6e-7     3.3e-6
+1e6       none       none       none       none
+Under 1e-6 the step's own factor is refused too (HF15), and rightly: f32 does not see what holds the pair. Wherever the trial at 1 ps fails, so do the steps such a circuit takes, up to ten times longer ones.
+
+Form 2, the nodes taken out before the solve as HF13 takes out currents: open. A node with two branches is a link of a chain, and taking it out exactly, in f64, leaves one branch and no fill.

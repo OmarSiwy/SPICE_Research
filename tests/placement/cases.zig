@@ -119,7 +119,6 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         .{ .bar = .ngspice_point, .reason = .ngspice_point_asked },
         .{ .bar = .grid_or_method, .reason = .replay_not_judged },
         .{ .bar = .crossings, .reason = .replay_not_judged },
-        .{ .bar = .kept_state, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 4 }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 1 }, .bypass = .budget, .reason = .registered },
         .{ .pins = .{ .bypass = .none }, .reason = .pinned },
@@ -339,7 +338,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
     var cold = features;
     cold.family = .operating_point;
     cold.time_steps = 1;
-    cold.models = &.{.{ .kernel = "bsim4va", .instances = 100, .outputs = 142 }};
+    cold.models = &.{.{ .kernel = "bsim4va", .instances = 100, .outputs = 142, .gated = true }};
     try testing.expectEqual(plan.Initialiser.wave_order, (try plan.place(&machines.laptop, &cold, .{ .proven = all_proven }, .{})).what.initialiser);
     try testing.expectEqual(plan.Initialiser.continuation, (try plan.place(&machines.laptop, &cold, .reference, .{})).what.initialiser);
     // A lane that reads a solved point starts from nothing, whatever its circuit admits.

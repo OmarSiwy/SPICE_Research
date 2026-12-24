@@ -42,6 +42,7 @@
 //! - `pub const Numeric`, `pub const ComplexNumeric`: the real and the complex one.
 //! - `pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeric.*).Values, pivoting: Pivoting, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool`
 //! - `pub const Applied`, `pub const Inverse`: a real batch's factors as a rounding-class solve form applies them.
 //! - `pub fn solveApplied(numeric: *Numeric, applied: Applied, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
@@ -370,6 +371,14 @@ pub fn factor(ordered: *const Symbolic, numeric: anytype, values: @TypeOf(numeri
 /// Asserts that `rhs` holds `n` entries at the batch's lane count.
 pub fn solve(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void {
     solveWith(.direct, numeric, .replay, rhs, pool, width);
+}
+
+/// `solve` of the right-hand side `-residual` for a batch of one real lane, its vectors read and written in place
+/// (`replay.solveStep`), or false, and nothing is done: its factor does not lie on the planes. Allocates nothing.
+pub fn solveStep(numeric: *Numeric, residual: []const f64, places: []const u32, x: []f64) bool {
+    if (numeric.lane_count != 1 or !holdsPlaneLane(numeric.epoch_of_lane)) return false;
+    replay.solveStep(numeric.structure().?.*, .{ .lower = numeric.lower, .upper = numeric.upper, .diagonal = numeric.diagonal, .work = numeric.work }, residual, places, x);
+    return true;
 }
 
 /// Solves `A x = rhs` in place for every lane of a real batch as `applied`

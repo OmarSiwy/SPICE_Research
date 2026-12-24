@@ -27,6 +27,7 @@
 //!     - `pub inline fn wait(_: NoWait, _: u32) void`
 //! - `pub fn refactorLanes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`
 //! - `pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
+//! - `pub fn solveStep(tables: anytype, planes: anytype, residual: []const f64, places: []const u32, x: []f64) void`
 //! - `pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anytype, n: usize, lane_count: usize, first: usize) void`
 //! - `pub fn refactorSupernodes(comptime F: type, tables: anytype, values: anytype, planes: anytype, condition: anytype, growth: anytype, n: usize, lane_count: usize, first: usize, relative: f64, absolute: f64) F.Mask`: `refactorLanes` by supernode runs, bitwise.
 //! - `pub fn Estimates(comptime F: type) type`: what a replay gathers over its columns, per lane.
@@ -41,7 +42,9 @@ const std = @import("std");
 const assert = std.debug.assert;
 const element = @import("element.zig");
 const front = @import("front.zig");
-const laneIndex = @import("core").lanes.laneIndex;
+const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
+const Lanes = core.lanes.Lanes;
 
 /// The `ready` of a replay whose earlier steps are all done.
 pub const NoWait = struct {
@@ -291,24 +294,18 @@ pub fn solveLanes(comptime F: type, tables: anytype, planes: anytype, rhs: anyty
     comptime assert(element.kindOf(@TypeOf(rhs)) == E.kind);
     const work = planes.work;
     for (0..n) |row| E.store(work, laneIndex(@as(usize, tables.step_of_row[row]), first, lane_count), E.load(rhs, laneIndex(row, first, lane_count)));
-    for (0..n) |step| {
-        const y = E.load(work, laneIndex(step, first, lane_count));
-        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
-            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
-        }
-    }
-    var step = n;
-    while (step > 0) {
-        step -= 1;
-        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
-        E.store(work, laneIndex(step, first, lane_count), z);
-        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
-            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
-            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
-        }
-    }
+    substitute(E, tables, planes, n, lane_count, first);
     for (0..n) |at| E.store(rhs, laneIndex(@as(usize, tables.column_of_step[at]), first, lane_count), E.load(work, laneIndex(at, first, lane_count)));
+}
+
+/// `solveLanes` of one lane and the right-hand side `-residual`, both its vectors read and written where they lie
+/// in a larger system: unknown `u` at `places[u]`. Has its bits. Asserts a place for each unknown.
+pub fn solveStep(tables: anytype, planes: anytype, residual: []const f64, places: []const u32, x: []f64) void {
+    const F = Lanes(f64, 1);
+    assert(places.len >= 1);
+    for (places, tables.step_of_row[0..places.len]) |place, step| planes.work[step] = -residual[place];
+    substitute(element.Of(F, @TypeOf(planes.work)), tables, planes, places.len, 1, 0);
+    for (tables.column_of_step[0..places.len], planes.work[0..places.len]) |unknown, value| x[places[unknown]] = value;
 }
 
 /// Solves `A^T y = rhs` in place for lanes `first .. first + F.width` with
@@ -348,6 +345,28 @@ pub fn solveTransposedLanes(comptime F: type, tables: anytype, planes: anytype, 
 }
 
 // ---- private ----
+
+/// The unit L forward and U backward on the work plane, in the order of elimination.
+inline fn substitute(comptime E: type, tables: anytype, planes: anytype, n: usize, lane_count: usize, first: usize) void {
+    const work = planes.work;
+    for (0..n) |step| {
+        const y = E.load(work, laneIndex(step, first, lane_count));
+        for (tables.lower_starts[step]..tables.lower_starts[step + 1]) |below| {
+            const at = laneIndex(@as(usize, tables.lower_steps[below]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.lower, laneIndex(below, first, lane_count)), y)));
+        }
+    }
+    var step = n;
+    while (step > 0) {
+        step -= 1;
+        const z = E.div(E.load(work, laneIndex(step, first, lane_count)), E.load(planes.diagonal, laneIndex(step, first, lane_count)));
+        E.store(work, laneIndex(step, first, lane_count), z);
+        for (tables.upper_starts[step]..tables.upper_starts[step + 1]) |above| {
+            const at = laneIndex(@as(usize, tables.upper_steps[above]), first, lane_count);
+            E.store(work, at, E.sub(E.load(work, at), E.mul(E.load(planes.upper, laneIndex(above, first, lane_count)), z)));
+        }
+    }
+}
 
 /// The bit patterns of `F.V`, as signed integers: for magnitudes their
 /// order is the values' order, with a NaN above infinity.

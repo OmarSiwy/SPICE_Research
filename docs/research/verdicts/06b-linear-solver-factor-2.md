@@ -268,3 +268,12 @@ Conventions as in [06a](06a-linear-solver-factor.md).
 ### ES-pair The scatter loop two entries at a time by hand: DISCARDED (it helps where we use tiles)
 
 **2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Measured by taking it out of ESpice:* 4 to 13% slower on columns of tens of entries, the same or 4% faster on the short ones it was written for. *Why:* on Zen 2 the scatter is bound by its loads and stores, two and one a cycle; pairing halves the loop's own branches, which count only where the loop runs long. *Ours* sends long columns to tiles, and the solve, the one place left, moved within the noise.
+
+### core-K26 A pivot under `pivtol` that carries digits is taken: TAKEN
+
+- **What it is.** Where no candidate of a column passes `pivtol`, the lane is factored again with no floor, and the factor stands only if the matrix keeps digits: `A x = w`, with `w` each row's sum of magnitudes and signs drawn once, stays under 1e12 in every unknown. The result names the unknown.
+- **Reasoning.** Size cannot tell a floating SOI body (1e-16 S, a sound row) from a floating node (a row of rounding). ngspice takes the largest entry left and warns, so it answers for both. Digits tell them apart whatever the scale: a floating island gives 1e13 and more at every conductance from 1e-15 to 1e6 S.
+- **What it assumed.** That such lanes are rare: each iteration of one costs two solves more. Every other lane runs the code it ran before.
+- **What was tried first and failed.** A row judged by its own size: 1e-2 S and 1e-10 S in one island leave 1e-8 of the small one's row, which looks sound.
+- **What would improve or reopen it.** A circuit refused by it that has an answer. The held factor takes no such circuit at all.
+- **Evidence.** 180 islands, 115 refused, none wrongly; BSIM3SOI-DD within 0.1% of ngspice in operating point, AC and transient (`tests/soi_body.zig`); 15 decks with the same bytes. Its apparent 2% of time was [where the code lay](../lessons-machine.md). [DECISIONS K26](../../DECISIONS.md)

@@ -159,6 +159,7 @@ N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thic
 N3	closed, measured: its verdict	won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
+ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
 NG-FirstPrint	taken, measured: pll_1k's error 31.6 times ngspice's to 1.000	taken with it: the host chooses the step
@@ -470,11 +471,24 @@ ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2
 ES-zero-skip	closed, measured: 3 to 11% of a solve lost	closed: a branch on data in a kernel
 ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread has no loop overhead to halve
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
-coil-start	planned: an edge more in a search that runs once	the start is the host's; a card would save the same exact factors
+coil-start	built: nodes joined over coils in a search that runs once	the start is the host's; a card saves the same exact factors
+held-blind	built: one comparison an unknown and factor	the same test; a card in f64 does not need it
+held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
+taken-short	closed: up to 7% slower	not tried
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
+nl-masks	built: 2 to 3 GB/s a core, pieces of 256 KB side by side	closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens
+nl-keys	built	closed, argued: a hash table built by first appearance is a chain
+nl-prefetch	closed, measured	closed, argued: a card has no such table
+nl-shards	open: 2.8 times on four cores at 175 MB	closed, argued: as nl-keys
+nl-grow	built	closed, argued: as nl-keys
+nl-direct	built	closed, argued: it ends before the first iteration
+nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
 CORE-CUT	taken: the same bytes on 13 circuits at 1 and 4 workers and the same clock (1.005, inside the spread); an estimate opens no driver, 282 to 5 ms	taken: nothing ran there; the window of steps on `card-core` uses none of it, and a sweep would bring back about 580 of the lines (ES-JG)
+core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
+NG-Coverage	taken	the same circuits judge a card; none has run on one
