@@ -1,0 +1,58 @@
+same	cap_mim_1f0fF	cap
+same	cap_mim_1f5fF	cap
+same	cap_mim_2f0fF	cap
+same	cap_mim_analog	cap
+neither	cap_nmos_03v3	cap	sm141064.ngspice:39268: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_nmos_03v3_b	cap	sm141064.ngspice:39300: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_nmos_06v0	cap	sm141064.ngspice:39284: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_nmos_06v0_b	cap	sm141064.ngspice:39316: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_pmos_03v3	cap	sm141064.ngspice:39276: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_pmos_03v3_b	cap	sm141064.ngspice:39308: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_pmos_06v0	cap	sm141064.ngspice:39292: refused: a value that follows a voltage or a current of the circuit is not built
+neither	cap_pmos_06v0_b	cap	sm141064.ngspice:39324: refused: a value that follows a voltage or a current of the circuit is not built
+off	diode_dw2ps	diode
+off	diode_nd2ps_03v3	diode
+off	diode_nd2ps_06v0	diode
+off	diode_nw2ps_03v3	diode
+off	diode_nw2ps_06v0	diode
+off	diode_pd2nw_03v3	diode
+off	diode_pd2nw_06v0	diode
+same	diode_pw2dw	diode
+refused	nfet_03v3	nfet	sm141064.ngspice:47063: refused: 'mulu0' is no parameter of bsim4va
+refused	nfet_03v3_dss	nfet	sm141064.ngspice:4385: refused: a value that follows a voltage or a current of the circuit is not built
+refused	nfet_05v0	nfet	sm141064.ngspice:47146: refused: 'mulu0' is no parameter of bsim4va
+refused	nfet_06v0	nfet	sm141064.ngspice:47146: refused: 'mulu0' is no parameter of bsim4va
+refused	nfet_06v0_dss	nfet	sm141064.ngspice:37755: refused: a value that follows a voltage or a current of the circuit is not built
+refused	nfet_06v0_nvt	nfet	sm141064.ngspice:37769: refused: bsim4va refuses this element's card: OutOfRange, k3=-6.000000000000001e-1
+refused	nfet_10v0_asym	nfet	smbb000149.ngspice:337: refused: a value that follows a voltage or a current of the circuit is not built
+refused	nplus_u	nplus	sm141064.ngspice:38341: refused: a value that follows a voltage or a current of the circuit is not built
+same	npn_00p54x02p00	npn
+same	npn_00p54x04p00	npn
+same	npn_00p54x08p00	npn
+same	npn_00p54x16p00	npn
+same	npn_05p00x05p00	npn
+same	npn_10p00x10p00	npn
+refused	npolyf_s	npolyf	sm141064.ngspice:38695: refused: a value that follows a voltage or a current of the circuit is not built
+refused	npolyf_u	npolyf	sm141064.ngspice:38598: refused: a value that follows a voltage or a current of the circuit is not built
+refused	nwell	nwell	sm141064.ngspice:38545: refused: a value that follows a voltage or a current of the circuit is not built
+refused	pfet_03v3	pfet	sm141064.ngspice:47088: refused: 'mulu0' is no parameter of bsim4va
+refused	pfet_03v3_dss	pfet	sm141064.ngspice:22687: refused: a value that follows a voltage or a current of the circuit is not built
+refused	pfet_06v0	pfet	sm141064.ngspice:47209: refused: 'mulu0' is no parameter of bsim4va
+refused	pfet_06v0_dss	pfet	sm141064.ngspice:38077: refused: a value that follows a voltage or a current of the circuit is not built
+refused	pfet_10v0_asym	pfet	smbb000149.ngspice:467: refused: a value that follows a voltage or a current of the circuit is not built
+same	pnp_05p00x00p42	pnp
+same	pnp_05p00x05p00	pnp
+same	pnp_10p00x00p42	pnp
+same	pnp_10p00x10p00	pnp
+refused	pplus_u	pplus	sm141064.ngspice:38398: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_s	ppolyf	sm141064.ngspice:38740: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u	ppolyf	sm141064.ngspice:38650: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u_1k	ppolyf	sm141064.ngspice:38786: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u_1k_6p0	ppolyf	sm141064.ngspice:38879: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u_2k	ppolyf	sm141064.ngspice:38833: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u_2k_6p0	ppolyf	sm141064.ngspice:38928: refused: a value that follows a voltage or a current of the circuit is not built
+refused	ppolyf_u_3k	ppolyf	sm141064.ngspice:38976: refused: a value that follows a voltage or a current of the circuit is not built
+refused	rm1	rm1	sm141064.ngspice:39001: refused: a value that follows a voltage or a current of the circuit is not built
+refused	rm2	rm2	sm141064.ngspice:39023: refused: a value that follows a voltage or a current of the circuit is not built
+refused	rm3	rm3	sm141064.ngspice:39045: refused: a value that follows a voltage or a current of the circuit is not built
+same	sc_diode	sc
