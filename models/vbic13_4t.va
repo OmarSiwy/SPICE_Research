@@ -13,6 +13,11 @@
 //  Version:  1.3
 //  Revision: 1.0
 //
+//  Changed here, 24 December 2026: rci, rbi and rbp are 0.1 ohm where not given and never under 0.01, as ngspice has them
+//  (vbicsetup.c:47, 62, 71, vbicmpar.c:20). At 0 rbp was a milliohm, and its thermal noise, which ngspice and this file
+//  put across re, five times the whole output's above 1 GHz. TESTGIVEN asks whether a parameter was given; it said yes
+//  always, so every pnp was an npn.
+//
 //   1. Functions redefined to work properly in Verilog-A, previously
 //      they were substituted by special code to generate .va files
 //      without function calls.
@@ -230,7 +235,7 @@
         `define IPInb(name,def,uni,        des) parameter integer name=def;
         `define IPIsw(name,def,uni,        des) parameter integer name=def from[  0:  1];
         `define IPM                            parameter real      m=1.0 from(0.0:inf);
-        `define TESTGIVEN(paramName) 1
+        `define TESTGIVEN(paramName) $param_given(paramName)
         `define GIVEN(paramName,variable,true,false) variable = true;
         `define SCALE   scaleFac =  scale;
         `define SHRINKL shrinkL  =  1.0-0.01*shrink;
@@ -862,15 +867,15 @@ branch (xf2)          c_xf2;
 //
 
 `MPRco( rcx       ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic collector resistance")
-`MPRco( rci       ,   0.0     ,"Ohm"       ,   0.0,   inf, "intrinsic collector resistance")
+`MPRco( rci       ,   0.1     ,"Ohm"       ,   0.0,   inf, "intrinsic collector resistance")
 `MPRco( vo        ,   0.0     ,"V"         ,   0.0,   inf, "epi drift saturation voltage")
 `MPRco( gamm      ,   0.0     ,""          ,   0.0,   inf, "epi doping parameter")
 `MPRco( hrcf      ,   0.0     ,""          ,   0.0,   inf, "high current collector resistance factor")
 `MPRco( rbx       ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic base resistance")
-`MPRco( rbi       ,   0.0     ,"Ohm"       ,   0.0,   inf, "intrinsic base resistance")
+`MPRco( rbi       ,   0.1     ,"Ohm"       ,   0.0,   inf, "intrinsic base resistance")
 `MPRco( re        ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic emitter resistance")
 `MPRco( rs        ,   0.0     ,"Ohm"       ,   0.0,   inf, "extrinsic substrate resistance")
-`MPRco( rbp       ,   0.0     ,"Ohm"       ,   0.0,   inf, "parasitic transistor base resistance")
+`MPRco( rbp       ,   0.1     ,"Ohm"       ,   0.0,   inf, "parasitic transistor base resistance")
 
 //
 //  Main transistor and parasitic transistor transport current parameters
@@ -1309,11 +1314,11 @@ analog begin : analogBlock
         //
 
         Gcx      =  rcx_t>1.0e-3 ? 1.0/rcx_t  : 1.0e3;
-        Gci      =  rci_t>1.0e-3 ? 1.0/rci_t  : 1.0e3;
+        Gci      =  1.0/max(rci_t,1.0e-2);
         Gbx      =  rbx_t>1.0e-3 ? 1.0/rbx_t  : 1.0e3;
-        Gbi      =  rbi_t>1.0e-3 ? 1.0/rbi_t  : 1.0e3;
+        Gbi      =  1.0/max(rbi_t,1.0e-2);
         Ge       =  re_t >1.0e-3 ? 1.0/re_t   : 1.0e3;
-        Gbp      =  rbp_t>1.0e-3 ? 1.0/rbp_t  : 1.0e3;
+        Gbp      =  1.0/max(rbp_t,1.0e-2);
         Gs       =  rs_t >1.0e-3 ? 1.0/rs_t   : 1.0e3;
         Gth      =  rth_t>1.0e-3 ? 1.0/rth_t  : 1.0e3;
         Ivef     =  vef_t>0.0    ? 1.0/vef_t  : 0.0;

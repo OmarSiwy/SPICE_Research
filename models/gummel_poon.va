@@ -6,6 +6,9 @@
 //   H. C. Poon, 1970) as implemented in Berkeley SPICE3.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: AREAB and AREAC default to AREA, as bjtsetup.c:414-419 sets them; they defaulted to 1;
+// a pnp without SUBS is lateral (bjtsetup.c:40-46); the base-collector transport current scales with the area of its junction,
+// as in ngspice's head (c071439), where releases 45.2 and 47 multiply it by the area twice.
 //
 // Topology: C-RC-ci, B-Rbb'-bi, E-RE-ei, substrate S. Junction voltages live
 // on the primed nodes; the extrinsic BC cap sits outside RB. Currents and
@@ -27,7 +30,7 @@ module gummel_poon(c, b, e, s);
 
     // ---- ngspice .model parameters (bjtset.c names, defaults, units) -------
     parameter integer type = 1  from [-1:1] exclude 0;   // +1 npn, -1 pnp
-    parameter integer subs = 1  from [-1:1] exclude 0;   // +1 vertical, -1 lateral
+    parameter integer subs = 1  from [-1:1] exclude 0;   // +1 vertical, -1 lateral; TYPE where not given
     parameter real is   = 1e-16 from [0:inf);   // A   transport saturation current
     parameter real bf   = 100.0 from [0:inf);   //     ideal forward beta
     parameter real nf   = 1.0   from (0:inf);   //     forward emission coeff
@@ -94,8 +97,8 @@ module gummel_poon(c, b, e, s);
     parameter real af = 1.0 from (0:inf);       //     flicker noise exponent
     // instance card
     parameter real area  = 1.0 from (0:inf);    //     emitter (BE junction) area
-    parameter real areab = 1.0 from (0:inf);    //     base area (lateral BC/sub caps)
-    parameter real areac = 1.0 from (0:inf);    //     collector area (vertical sub cap)
+    parameter real areab = 1.0 from (0:inf);    //     base area (vertical BC, lateral sub cap); AREA where not given
+    parameter real areac = 1.0 from (0:inf);    //     collector area (vertical sub cap, lateral BC); AREA where not given
     parameter real m     = 1.0 from (0:inf);    //     device multiplicity
 
     // Junction current with the smooth-cubic reverse continuation: the
@@ -145,7 +148,7 @@ module gummel_poon(c, b, e, s);
     real ratlog, factlog, factor, bfac;
     real ise_x, isc_x, is_t, ise_t, isc_t, iss_t, bf_t, br_t;
     real pbo, gold, gnew, tcap, pe_t, cje_t, pc_t, cjc_t, ps_t, cjs_t;
-    real ai, abc, asb, vert, inv_vaf, inv_var, inv_ikf, inv_ikr;
+    real ai, side, base, coll, abc, asb, vert, inv_vaf, inv_var, inv_ikf, inv_ikr;
     real rbtot, rbpr, rbpi, rbb, zc, tanz, xjrb, rc_t, re_t;
     real vbe, vbc, vbx, vsub, vcrit, cbe, cben, cbc, cbcn, cdsub;
     real q1, q2, qb, td, icc, ic, ib, argtf, tmp;
@@ -215,12 +218,18 @@ module gummel_poon(c, b, e, s);
         // Area/multiplicity scaling; `subs` picks which area carries the
         // substrate junction and where it lands.
         ai   = area * m;   // emitter area: transport/BE junction, caps, rb/rc/re
+        side = type;
+        if ($param_given(subs)) side = subs;
         vert = 0.0;
-        if (subs > 0) vert = 1.0;
+        if (side > 0) vert = 1.0;
         // bjtload.c: the BC leakage and BC depletion caps take areab
         // vertical / areac lateral; the substrate cap is the other way round.
-        abc = m * (vert * areab + (1.0 - vert) * areac);
-        asb = m * (vert * areac + (1.0 - vert) * areab);
+        base = area;
+        if ($param_given(areab)) base = areab;
+        coll = area;
+        if ($param_given(areac)) coll = areac;
+        abc = m * (vert * base + (1.0 - vert) * coll);
+        asb = m * (vert * coll + (1.0 - vert) * base);
 
         // 0 means "infinite" for the Early and knee currents. The knee currents
         // are per unit area, so the inverse carries 1/(area*m) (bjtload.c
@@ -257,7 +266,7 @@ module gummel_poon(c, b, e, s);
         // ---- junction currents; GMIN on the leakage/substrate parts --------
         cbe   = pnj(vbe, is_t * ai, nf * vt);
         cben  = pnj(vbe, ise_t * ai, ne * vt) + m * gmin * vbe;
-        cbc   = pnj(vbc, is_t * ai, nr * vt);
+        cbc   = pnj(vbc, is_t * abc, nr * vt);
         cbcn  = pnj(vbc, isc_t * abc, nc * vt) + m * gmin * vbc;
         // The substrate current keeps the emitter area (bjtload.c); only the
         // substrate cap swaps to areac/areab.

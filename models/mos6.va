@@ -6,6 +6,7 @@
 // on the mos1 chassis (mos1temp.c, mos1noi.c).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them.
 //
 // Laid out section for section like mos1.va; only the parameter set and the
 // drain-current block differ. Channel (mos6load.c): power-law Vdsat/Idsat,
@@ -63,9 +64,9 @@ module mos6(d, g, s, b);
     parameter real    cjsw = 0.0 from [0:inf);    // sidewall cap [F/m]
     // MJ/MJSW = 0 is legal (constant sarg); only 1.0 must go, qdep / f4 divide
     // by (1 - m).
-    parameter real    mj   = 0.5 from [0:1);      // bottom grading
-    parameter real    mjsw = 0.5 from [0:1);      // sidewall grading
-    parameter real    fc   = 0.5 from (0:1);      // forward-bias cap coefficient
+    parameter real    mj   = 0.5 from [0:inf) exclude 1.0;      // bottom grading
+    parameter real    mjsw = 0.5 from [0:inf) exclude 1.0;      // sidewall grading
+    parameter real    fc   = 0.5 from [0:1);      // forward-bias cap coefficient
     parameter real    gmin = 1e-12 from [0:inf);  // junction conductance floor [S]
 
     // ---- gate overlap capacitance, oxide, geometry, temperature -------------
@@ -73,7 +74,7 @@ module mos6(d, g, s, b);
     parameter real    cgso = 0.0 from [0:inf);                         // gate-source overlap [F/m]
     parameter real    cgdo = 0.0 from [0:inf);                         // gate-drain overlap [F/m]
     parameter real    cgbo = 0.0 from [0:inf);                         // gate-bulk overlap [F/m]
-    parameter real    ld   = 0.0 from [0:inf);                         // lateral diffusion [m]
+    parameter real    ld   = 0.0;                         // lateral diffusion [m]
     parameter real    tnom = $simparam("tnom");     // nominal temperature [degC]
     parameter real    temp   = 27.0;                 // instance temperature, overrides $temperature [degC]
     parameter real    dtemp  = 0.0;                  // instance offset from $temperature [K]
