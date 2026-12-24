@@ -113,10 +113,10 @@ pub const Numeric = struct {
         if (numeric.lanes) |*own| own.solve(part.lanes.?, rhs, pool, width) else sparse_lu.solveApplied(&numeric.factor, numeric.form, rhs, pool, width);
     }
 
-    /// Solves the step of a larger system where it lies (`thin.Numeric.solveStep`), or says that the last factor
-    /// cannot and does nothing. Allocates nothing.
+    /// Solves the step of a larger system where it lies (`thin.Numeric.solveStep`, `sparse_lu.solveStep`), or says that
+    /// the last factor cannot and does nothing. Allocates nothing.
     pub fn solveStep(numeric: *Numeric, part: Exact, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool {
-        const own = if (numeric.lanes) |*made| made else return false;
+        const own = if (numeric.lanes) |*made| made else return numeric.form == .replay and sparse_lu.solveStep(&numeric.factor, residual, places, x);
         if (!own.solvesStep(part.lanes.?)) return false;
         own.solveStep(part.lanes.?, residual, places, x, pool);
         return true;

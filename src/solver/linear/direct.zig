@@ -305,3 +305,58 @@ test "a lane under a rounding-class form has the bits of its run alone whatever 
         }
     }
 }
+
+test "a step solved where it lies has the bits of the negated residual entered, solved and given back" {
+    // Oracle: `solve` of the negated residual, which `reduction.zig` holds to dense elimination.
+    // Rings of 4 to 23 nodes with two chords a node and two held ones, one lane: once no source moves, and
+    // once one does, which the short way refuses. The random values change the pivots the factor keeps.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x57e9);
+    const random = prng.random();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    for (4..24) |nodes| {
+        const n = nodes + 2;
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..nodes) |row| for ([_]usize{ row, (row + 1) % nodes, (row * 5 + 2) % nodes, (row * 3 + 1) % nodes }) |column| {
+            try rows.append(gpa, .from(row));
+            try columns.append(gpa, .from(column));
+        };
+        // Source `k` holds node `k`.
+        for (0..2) |k| for ([_][2]usize{ .{ k, nodes + k }, .{ nodes + k, k } }) |entry| {
+            try rows.append(gpa, .from(entry[0]));
+            try columns.append(gpa, .from(entry[1]));
+        };
+        var whole = try core.pattern.build(gpa, @intCast(n), rows.items, columns.items);
+        defer whole.deinit(gpa);
+        var split: Reduction = try .init(gpa, whole.pattern, &.{ .{ .node = 0, .branch = @intCast(nodes), .negative = false }, .{ .node = 1, .branch = @intCast(nodes + 1), .negative = true } });
+        defer split.deinit();
+        var symbolic: sparse_lu.Symbolic = try .init(gpa, split.pattern, .minimum_degree);
+        defer symbolic.deinit(gpa);
+        const part: Symbolic = .{ .member = .{ .sparse_lu = .{ .symbolic = &symbolic } }, .split = &split };
+        var numeric: Numeric = try .init(gpa, part, 1);
+        defer numeric.deinit(gpa);
+        const plane = try gpa.alloc(f64, split.entryCount());
+        defer gpa.free(plane);
+        for (plane) |*value| value.* = random.float(f64) - 0.5;
+        const vectors = try gpa.alloc(f64, 3 * n);
+        defer gpa.free(vectors);
+        const residual, const step_taken, const want = .{ vectors[0..n], vectors[n..][0..n], vectors[2 * n ..][0..n] };
+        _ = try factor(part, &numeric, .{ .jacobian = plane, .jacobian_step = &.{} }, .{}, gpa, &pool, .w4);
+        try testing.expect(!numeric.singular()[0]);
+        for ([_]bool{ false, true }) |moves| {
+            for (residual) |*value| value.* = random.float(f64) - 0.5;
+            @memset(residual[nodes..], 0);
+            if (moves) residual[nodes] = 0.25;
+            for (want, residual) |*entry, right| entry.* = -right;
+            try solve(part, &numeric, want, gpa, &pool, .w4);
+            try testing.expectEqual(moves, split.anyMoves(residual));
+            if (!moves) try testing.expect(numeric.member.sparse_lu.solveStep(part.member.sparse_lu, residual, split.unknowns, step_taken, &pool));
+            try step(part, &numeric, residual, step_taken, gpa, &pool, .w4);
+            try testing.expectEqualSlices(u64, @ptrCast(want), @ptrCast(step_taken));
+        }
+    }
+}
