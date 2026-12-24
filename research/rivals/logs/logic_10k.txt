@@ -1,0 +1,9 @@
+logic_10k         VACASK     27.941 s,   88.1 times the core; 188 points; worst 1.86 mV, rms 0.104 mV
+logic_10k         Xyce       19.617 s,   61.9 times the core; 138 points; worst 1.45 mV, rms 0.070 mV
+logic_10k         ngspice2   12.554 s,   39.6 times the core; 107 points; worst 1.10 mV, rms 0.061 mV
+logic_10k         core        0.317 s,    1.0 times the core; 102 points; worst 2.48 mV, rms 0.100 mV
+logic_10k         ngspice    12.971 s,   40.9 times the core; 102 points; worst 2.48 mV, rms 0.100 mV
+    VACASK process 28.312 s; steps, rejected, iterations [187, 14, 723]
+    Xyce process 20.346 s; steps, failed, Jacobians, residuals [138, 0, 372, 511]
+    ngspice2 steps, rejected, iterations [107, 0, 298]
+ALONE on 4-7 (others: 20% of a core)

@@ -1,0 +1,13 @@
+core 0.940381
+  Elapsed time: 1.25766   NR solver iterations:            2010014   Accepted timepoints:             1005006 
+Warning: can't find the initialization file spinit.
+Accepted timepoints = 1006013 Total analysis time (seconds) = 1.81716 Transient analysis time = 1.81709 
+core 0.921205
+  Elapsed time: 1.2287   NR solver iterations:            2010014   Accepted timepoints:             1005006 
+Warning: can't find the initialization file spinit.
+Accepted timepoints = 1006013 Total analysis time (seconds) = 1.82036 Transient analysis time = 1.82028 
+core 0.935928
+  Elapsed time: 1.25603   NR solver iterations:            2010014   Accepted timepoints:             1005006 
+Warning: can't find the initialization file spinit.
+Accepted timepoints = 1006013 Total analysis time (seconds) = 1.81226 Transient analysis time = 1.81219 
+ALONE on 4-7 (others: 20% of a core)

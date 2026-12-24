@@ -1,0 +1,25 @@
+logic_1k          VACASK      0.859 s,    9.2 times the core; 605 points; worst 35.68 mV, rms 0.973 mV
+logic_1k          Xyce        1.248 s,   13.4 times the core; 609 points; worst 21.00 mV, rms 0.595 mV
+logic_1k          ngspice2    0.471 s,    5.0 times the core; 423 points; worst 24.14 mV, rms 0.582 mV
+logic_1k          core        0.093 s,    1.0 times the core; 417 points; worst 42.12 mV, rms 0.902 mV
+logic_1k          ngspice     0.541 s,    5.8 times the core; 417 points; worst 42.12 mV, rms 0.904 mV
+    VACASK process 0.911 s; steps, rejected, iterations [604, 27, 2013]
+    Xyce process 3.411 s; steps, failed, Jacobians, residuals [609, 13, 1418, 2041]
+    ngspice2 steps, rejected, iterations [423, 0, 1179]
+ring_1k           VACASK      0.321 s,    9.9 times the core; 307 points; worst 10.72 mV, rms 0.661 mV
+ring_1k           Xyce        0.364 s,   11.3 times the core; 229 points; worst 4.77 mV, rms 0.446 mV
+ring_1k           ngspice2    0.222 s,    6.9 times the core; 214 points; worst 5.03 mV, rms 0.352 mV
+ring_1k           core        0.032 s,    1.0 times the core; 214 points; worst 10.81 mV, rms 0.689 mV
+ring_1k           ngspice     0.213 s,    6.6 times the core; 214 points; worst 10.75 mV, rms 0.778 mV
+    VACASK process 0.343 s; steps, rejected, iterations [306, 2, 986]
+    Xyce process 2.497 s; steps, failed, Jacobians, residuals [229, 1, 519, 750]
+    ngspice2 steps, rejected, iterations [214, 0, 508]
+sram_1k           VACASK      0.183 s,    6.4 times the core; 182 points; worst 7.53 mV, rms 1.293 mV
+sram_1k           Xyce        0.293 s,   10.3 times the core; 182 points; worst 25.58 mV, rms 2.352 mV
+sram_1k           ngspice2    0.128 s,    4.5 times the core; 141 points; worst 37.59 mV, rms 2.023 mV
+sram_1k           core        0.028 s,    1.0 times the core; 142 points; worst 57.09 mV, rms 3.138 mV
+sram_1k           ngspice     0.148 s,    5.2 times the core; 142 points; worst 57.08 mV, rms 3.136 mV
+    VACASK process 0.208 s; steps, rejected, iterations [181, 5, 517]
+    Xyce process 2.454 s; steps, failed, Jacobians, residuals [182, 8, 371, 562]
+    ngspice2 steps, rejected, iterations [141, 2, 343]
+ALONE on 4-7 (others: 5% of a core)

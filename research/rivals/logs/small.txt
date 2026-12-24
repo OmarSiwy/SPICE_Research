@@ -1,0 +1,97 @@
+pulse_train       VACASK      0.010 s,    2.3 times the core; 687 points; worst 20.17 mV, rms 6.185 mV
+pulse_train       Xyce        0.064 s,   15.4 times the core; 1750 points; worst 1.81 mV, rms 0.226 mV
+pulse_train       ngspice2    0.004 s,    1.0 times the core; 476 points; worst 20.94 mV, rms 3.924 mV
+pulse_train       core        0.004 s,    1.0 times the core; 464 points; worst 22.36 mV, rms 4.198 mV
+pulse_train       ngspice     0.005 s,    1.1 times the core; 464 points; worst 22.36 mV, rms 4.198 mV
+    VACASK process 0.022 s; steps, rejected, iterations [686, 1, 1816]
+    Xyce process 0.120 s; steps, failed, Jacobians, residuals [1750, 119, 3262, 5132]
+    ngspice2 steps, rejected, iterations [476, 39, 1508]
+crossing          VACASK      0.014 s,    3.1 times the core; 430 points; worst 15.63 mV, rms 0.698 mV
+crossing          Xyce        0.026 s,    5.8 times the core; 569 points; worst 1.39 mV, rms 0.060 mV
+crossing          ngspice2    0.008 s,    1.8 times the core; 512 points; worst 6.69 mV, rms 0.143 mV
+crossing          core        0.004 s,    1.0 times the core; 512 points; worst 7.68 mV, rms 0.142 mV
+crossing          ngspice     0.008 s,    1.8 times the core; 512 points; worst 7.68 mV, rms 0.142 mV
+    VACASK process 0.026 s; steps, rejected, iterations [429, 0, 1172]
+    Xyce process 0.081 s; steps, failed, Jacobians, residuals [569, 2, 843, 1415]
+    ngspice2 steps, rejected, iterations [512, 0, 1043]
+opamp_open        VACASK      0.011 s,    2.7 times the core; 421 points; worst 0.96 mV, rms 0.191 mV
+opamp_open        Xyce        0.017 s,    4.0 times the core; 419 points; worst 0.16 mV, rms 0.029 mV
+opamp_open        ngspice2    0.007 s,    1.6 times the core; 420 points; worst 0.18 mV, rms 0.030 mV
+opamp_open        core        0.004 s,    1.0 times the core; 420 points; worst 0.20 mV, rms 0.037 mV
+opamp_open        ngspice     0.007 s,    1.6 times the core; 420 points; worst 0.20 mV, rms 0.037 mV
+    VACASK process 0.024 s; steps, rejected, iterations [420, 2, 951]
+    Xyce process 0.071 s; steps, failed, Jacobians, residuals [419, 0, 497, 917]
+    ngspice2 steps, rejected, iterations [420, 0, 855]
+opamp_loop        VACASK      0.010 s,    2.5 times the core; 412 points; worst 0.83 mV, rms 0.092 mV
+opamp_loop        Xyce        0.018 s,    4.4 times the core; 421 points; worst 0.44 mV, rms 0.032 mV
+opamp_loop        ngspice2    0.007 s,    1.7 times the core; 420 points; worst 0.29 mV, rms 0.024 mV
+opamp_loop        core        0.004 s,    1.0 times the core; 420 points; worst 0.34 mV, rms 0.026 mV
+opamp_loop        ngspice     0.007 s,    1.8 times the core; 420 points; worst 0.34 mV, rms 0.026 mV
+    VACASK process 0.022 s; steps, rejected, iterations [411, 0, 878]
+    Xyce process 0.071 s; steps, failed, Jacobians, residuals [421, 2, 567, 991]
+    ngspice2 steps, rejected, iterations [420, 0, 846]
+latch             VACASK      0.014 s,    4.1 times the core; 409 points; worst 24.49 mV, rms 2.707 mV
+latch             Xyce        0.021 s,    6.2 times the core; 418 points; worst 5.16 mV, rms 0.569 mV
+latch             ngspice2    0.010 s,    3.0 times the core; 414 points; worst 5.61 mV, rms 0.621 mV
+latch             core        0.003 s,    1.0 times the core; 414 points; worst 6.22 mV, rms 0.688 mV
+latch             ngspice     0.010 s,    3.1 times the core; 414 points; worst 6.22 mV, rms 0.688 mV
+    VACASK process 0.025 s; steps, rejected, iterations [408, 0, 851]
+    Xyce process 0.074 s; steps, failed, Jacobians, residuals [418, 1, 508, 928]
+    ngspice2 steps, rejected, iterations [414, 0, 828]
+chain_analog      VACASK      0.025 s,    6.5 times the core; 486 points; worst 108.33 mV, rms 6.827 mV
+chain_analog      Xyce        0.036 s,    9.5 times the core; 545 points; worst 42.80 mV, rms 3.245 mV
+chain_analog      ngspice2    0.014 s,    3.7 times the core; 420 points; worst 157.24 mV, rms 5.738 mV
+chain_analog      core        0.004 s,    1.0 times the core; 420 points; worst 157.27 mV, rms 5.738 mV
+chain_analog      ngspice     0.014 s,    3.8 times the core; 420 points; worst 157.27 mV, rms 5.739 mV
+    VACASK process 0.036 s; steps, rejected, iterations [485, 3, 1259]
+    Xyce process 0.090 s; steps, failed, Jacobians, residuals [545, 10, 907, 1463]
+    ngspice2 steps, rejected, iterations [420, 0, 911]
+sram_100          VACASK      0.057 s,    7.4 times the core; 183 points; worst 12.17 mV, rms 1.324 mV
+sram_100          Xyce        0.067 s,    8.7 times the core; 222 points; worst 8.13 mV, rms 0.715 mV
+sram_100          ngspice2    0.029 s,    3.8 times the core; 141 points; worst 45.27 mV, rms 2.452 mV
+sram_100          core        0.008 s,    1.0 times the core; 141 points; worst 68.60 mV, rms 3.503 mV
+sram_100          ngspice     0.031 s,    4.0 times the core; 141 points; worst 68.60 mV, rms 3.503 mV
+    VACASK process 0.069 s; steps, rejected, iterations [182, 6, 531]
+    Xyce process 0.124 s; steps, failed, Jacobians, residuals [222, 10, 462, 695]
+    ngspice2 steps, rejected, iterations [141, 2, 346]
+ring_100          VACASK      0.102 s,   10.1 times the core; 307 points; worst 10.72 mV, rms 0.701 mV
+ring_100          Xyce        0.074 s,    7.3 times the core; 236 points; worst 6.31 mV, rms 0.502 mV
+ring_100          ngspice2    0.046 s,    4.6 times the core; 214 points; worst 5.03 mV, rms 0.399 mV
+ring_100          core        0.010 s,    1.0 times the core; 214 points; worst 10.75 mV, rms 0.887 mV
+ring_100          ngspice     0.049 s,    4.8 times the core; 214 points; worst 10.75 mV, rms 0.887 mV
+    VACASK process 0.115 s; steps, rejected, iterations [306, 2, 962]
+    Xyce process 0.132 s; steps, failed, Jacobians, residuals [236, 3, 527, 767]
+    ngspice2 steps, rejected, iterations [214, 0, 508]
+sampler_100       VACASK      0.107 s,    7.6 times the core; 289 points; worst 11.60 mV, rms 1.507 mV
+sampler_100       Xyce        0.130 s,    9.2 times the core; 388 points; worst 5.63 mV, rms 0.369 mV
+sampler_100       ngspice2    0.061 s,    4.3 times the core; 259 points; worst 19.59 mV, rms 1.008 mV
+sampler_100       core        0.014 s,    1.0 times the core; 259 points; worst 33.30 mV, rms 1.844 mV
+sampler_100       ngspice     0.063 s,    4.5 times the core; 259 points; worst 33.30 mV, rms 1.844 mV
+    VACASK process 0.120 s; steps, rejected, iterations [288, 10, 884]
+    Xyce process 0.189 s; steps, failed, Jacobians, residuals [388, 9, 789, 1187]
+    ngspice2 steps, rejected, iterations [259, 0, 622]
+logic_100         VACASK      0.189 s,    8.1 times the core; 528 points; worst 45.88 mV, rms 2.819 mV
+logic_100         Xyce        0.242 s,   10.4 times the core; 729 points; worst 28.01 mV, rms 0.861 mV
+logic_100         ngspice2    0.100 s,    4.3 times the core; 423 points; worst 27.47 mV, rms 1.669 mV
+logic_100         core        0.023 s,    1.0 times the core; 420 points; worst 47.02 mV, rms 3.279 mV
+logic_100         ngspice     0.102 s,    4.4 times the core; 420 points; worst 47.02 mV, rms 3.279 mV
+    VACASK process 0.198 s; steps, rejected, iterations [527, 22, 1693]
+    Xyce process 0.296 s; steps, failed, Jacobians, residuals [729, 40, 1618, 2388]
+    ngspice2 steps, rejected, iterations [423, 0, 1122]
+logic_100_rc      VACASK      0.189 s,    7.5 times the core; 513 points; worst 62.85 mV, rms 2.963 mV
+logic_100_rc      Xyce        0.252 s,   10.0 times the core; 729 points; worst 21.19 mV, rms 0.650 mV
+logic_100_rc      ngspice2    0.106 s,    4.2 times the core; 423 points; worst 27.32 mV, rms 1.352 mV
+logic_100_rc      core        0.025 s,    1.0 times the core; 420 points; worst 47.06 mV, rms 2.637 mV
+logic_100_rc      ngspice     0.108 s,    4.3 times the core; 420 points; worst 47.06 mV, rms 2.637 mV
+    VACASK process 0.203 s; steps, rejected, iterations [512, 8, 1607]
+    Xyce process 0.316 s; steps, failed, Jacobians, residuals [729, 28, 1589, 2347]
+    ngspice2 steps, rejected, iterations [423, 0, 1127]
+mesh_100          VACASK      0.124 s,    7.8 times the core; 139 points; worst 4.59 mV, rms 0.886 mV
+mesh_100          Xyce        0.093 s,    5.9 times the core; 140 points; worst 5.47 mV, rms 0.997 mV
+mesh_100          ngspice2    0.061 s,    3.8 times the core; 120 points; worst 4.83 mV, rms 0.878 mV
+mesh_100          core        0.016 s,    1.0 times the core; 120 points; worst 5.18 mV, rms 0.940 mV
+mesh_100          ngspice     0.069 s,    4.3 times the core; 120 points; worst 5.18 mV, rms 0.940 mV
+    VACASK process 0.140 s; steps, rejected, iterations [138, 4, 431]
+    Xyce process 0.168 s; steps, failed, Jacobians, residuals [140, 5, 286, 432]
+    ngspice2 steps, rejected, iterations [120, 0, 266]
+ALONE on 0-3 (others: 8% of a core)
