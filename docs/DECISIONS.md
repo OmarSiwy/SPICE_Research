@@ -574,7 +574,9 @@ A lane converges when no device limited it in the iteration, the iteration
 is not the first, and every unknown moved by at most `reltol * max(|new|,
 |old|)` plus `vntol` (a node) or `abstol` (any other unknown), NaN failing.
 ESpice's row-scaled residual gate, its runaway bound and its INITFIX pass
-are numbers or modes of its own and are left out (brief 6.1). ngspice's
+are numbers or modes of its own and are left out (brief 6.1). The point that
+ends an operating point's climb must also balance its currents, by SPICE's own
+tolerances (C12). ngspice's
 device convergence tests are dead in 44.2 (ESpice `converger.zig`) and are
 not built. The loop is bounded by `itl1` as given; ngspice raises a smaller
 limit to 100 inside `NIiter`, which this core does not copy.
@@ -1238,6 +1240,49 @@ needs either rung, so the suite sets the limits low: BSIM4 inverters and a chain
 that way stand within 1e-14 V of ngspice's points on the devices' own gmin and
 on the settling both. A node between two capacitors fails.
 
+**C12. An operating point is accepted only where its currents balance.** (In; the line was written before the code.)
+A 5 V Schmitt trigger of two bipolars came back `complete` at -330 kV
+(48a28319): a junction of 2e21 S beside resistors of 1 mS, all nodes moving
+together by 1.1 V where the row test allowed 330 V, and 5.7e17 A missing at
+one node. The check: where the solve that would end a climb has converged,
+every row's residual is held against `reltol` times the currents that meet
+there plus a floor, by the residual the iteration has; where that fails, once
+more by an evaluation at the published point. A lane that fails has not
+converged: it iterates on within its limit, then takes the next rung, and
+names the row and what is missing. Its line: (1) the false points of that deck
+are refused, seen red first; (2) every deck of ours and every open coverage
+circuit whose answer was right keeps its bytes and its iteration counts; (3)
+an operating point costs at most one evaluation more, and a transient's step nothing.
+*The cause.* The wave-order pass clamped voltage steps alone, and a device's
+inner nodes counted as currents: it left 2.23 V across a junction, and the
+limiter was then told that this was its last point. HF12 marks inner nodes as
+voltages, so the pass clamps them, and the deck comes right on `main`: 1,378
+operating points around it, none false. That closes one way in, not the class.
+A component the pass has not settled still gives the better start in 33 of 42
+inputs of that deck, and costs its ten iterations in the other nine; on our
+rings 9 iterations for 25 to 35. So nothing else of the pass changed.
+*The tolerance.* A node's row may miss `reltol` of the currents that meet
+there, `abstol`, and what `vntol` moves through the node's own conductance; a
+device's inner node, whose row is one sum, is held against its device's
+largest current; a branch's row against `vntol`. No number of ours, which is
+why L4 left ESpice's gate out.
+*What held.* (1) The five false points of 48a28319 are refused and come right
+on the same rung in 21 or 22 iterations. From 20,000 random starts of the
+trigger with EM1, 932 ended `complete` at up to 1e16 V before and none after;
+the longest takes the same 133 iterations. (3) By instructions 1.006 to 1.028
+of an operating point and 1.02 to 1.05 of a sweep; a lane once refused may be looked at again.
+*What did not.* (2) The 21 of our decks that have an operating point keep
+every byte, and 65 of the 66 open coverage decks that had a right answer (six
+decks more fail with and without the check, alike). `logic_10k_mos1` takes 91 iterations for 90:
+3.3 pA are missing between two transistors that carry 4.8 pA, and the point
+moves by 19 uV where Newton allows 423.
+*Elsewhere.* A time step tells the limiter the last accepted point, which
+balanced, and predicts after that; shooting steps the same way, and harmonic
+balance starts from such a run. Neither has the check. A transient from
+voltages the caller gives (`Start.initial`) tells the limiter those: from
+2,000 random ones of the trigger 474 runs completed, five of them with false
+points and one with nothing else. ngspice takes given voltages the same way. Open.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
@@ -1329,6 +1374,7 @@ integrator made those batches refuse (`PinNotApplicable`). The spine drops
 `overrides.integrator` for a batch whose family is not the transient.
 
 **T10. B5 as built.**
+*Taken out again: SC15.*
 TR-BDF2 at `gamma = 2 - sqrt 2` as two attempts on the clock: the first
 stage is staged (its point kept, never committed), the second judged.
 Both stages weigh `C` by `(2 + sqrt 2) / h`. The estimate is
@@ -1344,6 +1390,7 @@ transient with a digital share and no oscillator hint); `choose` is the
 cost rule a tuner reads. The known gap `step_machine` is closed.
 
 **T11. B5 against the incumbent, measured.**
+*Taken out again: SC15.*
 On round 2's pulse trains at matched accuracy (the incumbent at reltol
 1e-7 as reference, log-log interpolation, both at reltol 1e-2 to 1e-5), B5
 takes 1.72 to 3.29 times fewer steps at 0.60 to 1.02 times the iterations on
@@ -3923,11 +3970,26 @@ On each of these the core then stands within 1% of 47's own error, so what a rin
 *What it costs* (`cost.txt`, pairs, Zen 2): 1.003 of the time on one worker and 1.001 on four over 15 decks; `logic_10k` 1.04, for its points.
 *Against 47.* "ngspice's steps" (SC12) means the current release, so the oracle and every fixture moved from 45.2 to 47, no tolerance changed. In ngspice's mode 14 of the 17 generated decks have 47's points, rejections and iterations, with times to 1e-22 s and volts to between 1e-14 and 8e-7; `logic_1k` and `sram_10k` have its points and one iteration more, and volts to 2e-6.
 `ring_1k`'s rms, 0.452 mV for 0.352, is not its steps: they are the same to the bit, 508 iterations in both, and in ngspice's mode the volts agree to 1.3e-10. It is the published point (SC7, RB3), Newton's last update taken. With smaller errors of the steps that point shows: 0.103 for 0.095 on `tran_chain_1k`, 0.478 for 0.495 on `ring_10k`, equal elsewhere.
-*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too). That can cost much: `pll_1k` has 463 mV rms for ngspice's 14.66, and 14.65 with the corner (`research/kinds/logs/first-print-corner.txt`).
+*What stays different, by name:* `logic_10k` has one point more in ngspice, whose step ends on a corner but for the last bit and is halved, where ours lands (`resolution`). A run from given unknowns has three more there: with `uic` ngspice sets a corner at the first print step (`dctran.c`, 45.2 too). Taken since: SC14.
 *What else 47 changed, and moves results.* (1) Newton goes on until every device's own current has settled (0638aaa16, new in 47). With BSIM4 it asked for nothing on the decks tried; on the MOS level 1 chain it takes 942 iterations for our 938 and one step is 0.07 ps shorter, so that deck's points are a known gap (`settled_device_currents`).
 (2) **BSIM4 is wrong under stress in 47** (the change came with 46): with `ku0` set and `sa`, `sb` given the drain current is 17.1 uA; 45.2 has 27.90563 and so has the core with VerA's model, digit for digit, and the head since 51741af74 has 27.905 (`research/vs-ngspice/stress.py`, `stress.txt`). **Nothing is to be mended on our side:** a card with `ku0` is judged by 45.2. (3) By its source, not run: `SFFM` takes FC and FM in the other order, and a pulse of width 0 is one.
 (4) As released it does not compile without XSPICE, our build: one line is taken out (`flake.nix`, `research/vs-ngspice/source.sh`). Operating points, sweeps, AC and noise of every fixture are the same digits in both.
 *On a card* nothing: which step is taken is the host's.
+
+**SC14. A run from given values has a corner at its first print step.** (23 December 2026, the lead's decision; index row NG-FirstPrint.)
+With `uic` ngspice sets a breakpoint at the print step, where no source has one, "to reduce ringing of current in devices" (`dctran.c`). `tran.Params.corner` says so once, the clock's lane carries it, and the loop, the window and the forecast gather it among the sources' corners.
+On ngspice's own grid alone: a fixed grid's steps are the user's, a periodic solve starts every period from given values, and TR-BDF2 does not start again behind a corner.
+*What it gives* (`research/kinds/logs/given-values.txt`, 60 pairs, ngspice's mode, over ngspice 47's rms error): `pll_1k` 31.60 to 1.000 (463 to 14.66 mV), `ring_pss_1k` 1.043 to 0.996, `soi_ring` 1.032 to 0.995.
+The four layouts take 47's points, rejections and iterations to the last one (493, 3,002, 464, 3,971), which they never did, and its error to 0.3%. `lc_vco` and `crystal_oscillator` do not care. The 93 circuits that start from an operating point keep every bit.
+*What it costs:* four steps a run; no time was measured. *Oracle:* a fifth deck of `tests/fixtures/ngspice_transient.py`, an RC from given values, and the table by hand; both seen red.
+
+**SC15. One time integrator: the step machine (B5) is taken out.** (23 December 2026, the lead's decision; `research/kinds/README.md`, verdict 5.)
+The plan took TR-BDF2 for every transient with one digital block, however small, on T11's ground: fewer steps on two trains of slow pulses. With an idle divider in 82 circuits of many kinds it needs 1.58 times the trapezoid's iterations at equal error, and is cheaper on three.
+Nobody chose it otherwise. *Who still needed it:* the window, the forecast, the periodic analyses and the crossings did not. A digital block's events are located on the dense output of the trapezoid's step, and `tests/digital.zig` counts the same edges with it as before; shooting's opening step needed one number, `gamma`, and has it (`periodic/flow.zig`).
+*What went with it:* its stages in the clock, the past and Newton's first iterate, a plane that every transient multiplied by zero at every step, the defect audit (`Steps.audit`), the feature `digital_share` and the item. 593 lines fewer in `src/`, 259 in tests and build.
+*Measured:* `logic_1k_flipflop`, 1,000 transistors and one divider, 0.186 of its time at one worker and at four (nine turns, Zen 2; 5,231 iterations to 1,180). Every other circuit of the 102 has the same bytes, at one worker and at four, and takes 0.991 and 0.992 of the time (seven decks, eleven pairs).
+*Replay does not come back beside a digital block:* RB5's bar for a model that keeps state is a rule of its own. Pinned, replay takes that deck to 0.117 and 0.069. The bar was judged and stays by its line, though what missed was mostly the test: dividers that never switched on four of seven decks. Where they switched the arms are at most 0.3 uV apart.
+*If it is wanted again:* the last commit with it is 89c3445a, and its index rows say what it must win.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
@@ -4730,6 +4792,7 @@ iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on
 the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
 On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
 *What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
+*On kinds of circuit* (23 December, `research/kinds/README.md`): 1.000 of the exact factor's rms and worst error on six circuits with such nodes, a logic, an SRAM, an amplifier, a ring, a resonator and a chain with wires.
 
 **HF13. A coil's current and a source between two nodes are taken out before the held solve.**
 One such unknown in a matrix refused the held factor for the whole circuit (HF2): `logic_10k` then takes 6.6 times as long at one worker and
@@ -4807,6 +4870,8 @@ refused, `Refusal.published`; the step machine, which publishes the point of
 its own stages, is a pin that does not apply. A batch of another model than
 BSIM4 as a kernel is evaluated whole beside those that replay, because the
 corners of other models are unknown to the rule.
+*The point on kinds of circuit* (23 December, `research/kinds/README.md`): it fell by the line set for it and stays, the lead's decision. Its rms error over ngspice's point is 1.010 on the mean of 50 families; `adder_monte_carlo` 1.30, `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14, and as many circuits gain (`snap` 0.83, `u_mixed_chain` 0.84).
+By default it reaches `ring_1k` alone of these, from 500 transistors on: 0.45 mV rms where ngspice 47 has 0.35. Replay needs it and carries most of the speed on large circuits. **Rings are where the core is worse than ngspice, and the paper says so.** No detector and no second rule; why a ring likes the linearised point is not known.
 
 **RB4. A transistor that replays has not been moved by a limiter.**
 It stands at its iterate on its own line, whatever point the line was made
@@ -4821,12 +4886,12 @@ A run that nobody asked to replay must not fail because it would. So the
 planner leaves replay out, and the plan's reason says it, where a
 batch asks for or holds what it was not judged with: ngspice's own point
 (`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
-watched crossings, the step machine, a pinned window of steps, or a model that
+watched crossings, a pinned window of steps, or a model that
 keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
 `Features.replay_bar`, read from every transient row of the session and not
 from those of one batch, so that no row's point depends on how the rows are
 cut into batches. A pin of replay still runs on another grid, with another
-method or with crossings; beside the step machine or a window over one step it
+method or with crossings; beside a window over one step it
 is refused (`PinNotApplicable`): the window used to be dropped without a word.
 The planner counts the transistors that replay takes by asking replay
 (`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
@@ -4848,7 +4913,7 @@ two is up to 33 mV from the truth in the worst one (`docs/BENCH.md` section 35).
 *Whoever needs ngspice's own point* asks for `published = .linearised`, and
 gets no replay; `bypass=none` turns it off by itself.
 What was not judged steps back by name (RB5).
-*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, against ngspice 47): replay itself adds nothing, 0.999 of the rms error on the mean of 50 families and no circuit over 1.02. The updated point falls by the line set for it: 1.010 on the mean, but `adder_monte_carlo` 1.30, `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14. By default only `ring_1k` of these gets it. What follows is the lead's to decide.
+*Judged again on kinds of circuit* (23 December, `research/kinds/README.md`, against ngspice 47): replay itself adds nothing, 0.999 of the rms error on the mean of 50 families and no circuit over 1.02. Its circuits are 50 families of nine kinds: driven logic, with wires, memory, amplifier, sampler, ring, resonator, power, layout. The updated point falls by the line set for it (RB3) and stays.
 
 **RB7. A step moves nothing it need not, and pulls every row's charge once.**
 Three changes, the same bytes: (1) an accepted step moves no lane that is not flagged

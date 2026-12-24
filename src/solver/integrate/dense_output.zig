@@ -4,9 +4,7 @@
 //! (`t = start + theta * step`), stored as four coefficient planes with the
 //! lanes of one unknown adjacent. It reproduces a cubic trajectory exactly
 //! and is third-order accurate on a smooth one. A state event is located as
-//! a root of it (`events.locate`), and the defect audit evaluates the
-//! residual at its interior points (`defect.zig`). TR-BDF2's interpolant
-//! through its stage point is B5's (`step_machine.zig`).
+//! a root of it (`events.locate`).
 //! Cites: build brief 4.7 ("every accepted step exposes a dense-output
 //! object built from its stage points"); round 2 `RESEARCH-challengers-v2.md`
 //! B5 (events on the dense output); the cubic Hermite basis, standard.

@@ -38,7 +38,7 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     const past = turn.past;
     const attempt = turn.attempt;
     const located = probe.begin(site.io);
-    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].updated[0..n], past[1].updated[0..n], past[0].slope, past[0].updated[0..n] }, lane.moved);
+    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].updated[0..n], past[1].updated[0..n], past[0].slope }, lane.moved);
     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.updated[0..n], lane.moved, point.slope);
     const step = [1]f64{attempt.step};
     const ends: dense_output.Ends = .{ .x_old = past[0].updated[0..n], .x_new = point.updated[0..n], .rate_old = past[0].slope, .rate_new = point.slope, .step = &step };

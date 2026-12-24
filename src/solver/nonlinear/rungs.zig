@@ -7,6 +7,7 @@
 //!
 //! Contents:
 //! - `pub const Rung = enum(u8)`: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
+//! - `pub const Missing = struct`: a row that does not balance.
 //! - `pub const Record = struct`: how one lane's operating point was reached.
 //!     - `pub fn total(record: Record) u64`
 //! - `pub const Options = struct`: the accuracy options the ladder reads.
@@ -27,6 +28,10 @@ const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
 
+/// A row whose currents (a branch's: voltages) do not sum to zero, and what
+/// they sum to, in amperes (volts).
+pub const Missing = struct { unknown: u32, amount: f64 };
+
 /// A rung of the ladder: what made a lane's operating point.
 pub const Rung = enum(u8) {
     plain,
@@ -40,6 +45,8 @@ pub const Rung = enum(u8) {
 
 /// How one lane's operating point was reached.
 pub const Record = struct {
+    /// The row that kept the lane from its last refused point; null where none was.
+    unbalanced: ?Missing = null,
     /// The rung the lane converged on; null while it has not.
     converged_on: ?Rung = null,
     /// Newton iterations each rung took; a nodeset hold's are plain Newton's.

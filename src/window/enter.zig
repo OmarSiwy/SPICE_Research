@@ -115,7 +115,7 @@ fn place(window: anytype, context: anytype, lane: anytype, round: u32, next: *Tu
         .idle => unreachable,
     }
     if (next.move == .keep) return;
-    lane.sourcesAt(context, next.attempt.at);
+    lane.sourcesAt(context, next.attempt.target);
     // A step far ahead starts across edges it has not seen: its sources are known.
     if (window.lanes.len > 1) knownNodes(context.circuit, lane.volts, x);
     if (!next.front) hold(context.system.voltage, window.band, next.known.settled.updated[0..n], x[0..n]);

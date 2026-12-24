@@ -1,0 +1,38 @@
+#### kinds-care
+set aside, Meyer's gate charge (README.md): gm6 ldo_load_step hussamp ab_opamp ab_integ
+says nothing, for eight times the care does not lower its error: crystal_oscillator n_sampler_100
+== 1. published point: B over A
+rms   mean over 46 families 1.0101 +- 0.0012  FALLS; over 1.1 on 4 of 80 circuits
+worst mean over 46 families 1.0102 +- 0.0015  FALLS; over 1.1 on 2 of 80 circuits
+== 2. replay: C over B
+rms   mean over 46 families 0.9993 +- 0.0007  stands; over 1.1 on 0 of 80 circuits
+worst mean over 46 families 0.9996 +- 0.0008  stands; over 1.1 on 0 of 80 circuits
+== 3. held factor: D over C
+rms   mean over 42 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 74 circuits
+worst mean over 42 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 74 circuits
+== 4. held factor, circuits with nodes of their own: D over C
+rms   mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+worst mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+== the paper's: default over 47: default over 47
+rms   mean over 46 families 1.0849 +- 0.0013  FALLS; over 1.1 on 2 of 80 circuits
+worst mean over 46 families 1.0611 +- 0.0012  FALLS; over 1.1 on 2 of 80 circuits
+== beside it: A over 47: A over 47
+rms   mean over 46 families 1.0808 +- 0.0013  FALLS; over 1.1 on 1 of 80 circuits
+worst mean over 46 families 1.0621 +- 0.0012  FALLS; over 1.1 on 2 of 80 circuits
+== beside it: D over A: D over A
+rms   mean over 42 families 1.0125 +- 0.0000  FALLS; over 1.1 on 4 of 74 circuits
+worst mean over 42 families 1.0129 +- 0.0000  FALLS; over 1.1 on 2 of 74 circuits
+#### kinds2
+set aside, Meyer's gate charge (README.md): gm6 ldo_load_step hussamp ab_opamp ab_integ
+says nothing, for eight times the care does not lower its error: not asked (arms.py care)
+== 1. published point: B over A
+== 2. replay: C over B
+== 3. held factor: D over C
+rms   mean over 46 families 0.9977 +- 0.0008  stands; over 1.1 on 0 of 80 circuits
+worst mean over 46 families 0.9969 +- 0.0009  stands; over 1.1 on 0 of 80 circuits
+== 4. held factor, circuits with nodes of their own: D over C
+rms   mean over 7 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 7 circuits
+worst mean over 7 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 7 circuits
+== the paper's: default over 47: default over 47
+== beside it: A over 47: A over 47
+== beside it: D over A: D over A

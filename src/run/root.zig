@@ -327,7 +327,7 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
+                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // A derivative by a parameter that cannot move is refused by name.
                 if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
@@ -382,11 +382,6 @@ const Spine = struct {
                     .pool = &team,
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
-                };
-                // An analysis that steps in time runs the integrator the plan names.
-                if (@hasField(@TypeOf(context), "integrator")) context.integrator = switch (placed.what.integrator) {
-                    .none => unreachable, // a transient's plan always names one
-                    inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
                 // A periodic steady state runs the solver the plan names.

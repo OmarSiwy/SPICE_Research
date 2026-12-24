@@ -227,6 +227,7 @@ pub fn run(
             converged = converged and batch.state.verdicts[point] == .converged;
             iterations += batch.ladder.records[point].total();
             small_pivot = batch.ladder.records[point].small_pivot orelse small_pivot;
+            if (batch.state.verdicts[point] != .converged) outcome.continuation[row.index()].unbalanced = batch.ladder.records[point].unbalanced;
         }
         outcome.converged[row.index()] = converged;
         outcome.tellSolves(row, iterations, batch.numeric.totals(), small_pivot);
@@ -264,7 +265,8 @@ fn Warm(comptime T: type) type {
         solutions: []f64,
         settled: []bool,
         iterations: []u64,
-        small_pivots: []?u32,
+        /// The record of the segment's last point, or of its first that failed.
+        records: []operating_point.Record,
         failed: []bool,
     };
 }
@@ -328,8 +330,8 @@ fn runWarm(
     defer gpa.free(settled);
     const iterations = try gpa.alloc(u64, segment_count);
     defer gpa.free(iterations);
-    const small_pivots = try gpa.alloc(?u32, segment_count);
-    defer gpa.free(small_pivots);
+    const records = try gpa.alloc(operating_point.Record, segment_count);
+    defer gpa.free(records);
     const failed = try gpa.alloc(bool, segment_count);
     defer gpa.free(failed);
     @memset(failed, false);
@@ -339,7 +341,7 @@ fn runWarm(
     var graph = if (context.initialiser == .wave_order) try graphOf(T, gpa, context) else null;
     defer if (graph) |*built| built.deinit(gpa);
     if (graph) |*built| shared_context.graph = built else shared_context.initialiser = .continuation;
-    const warm: Warm(T) = .{ .gpa = gpa, .context = shared_context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .small_pivots = small_pivots, .failed = failed };
+    const warm: Warm(T) = .{ .gpa = gpa, .context = shared_context, .table = table, .lanes = lanes, .segments = segments, .solutions = solutions, .settled = settled, .iterations = iterations, .records = records, .failed = failed };
     context.pool.run(segment_count, &warm, struct {
         fn segment(shared: *const Warm(T), index: u32, worker: u32) void {
             solveSegment(T, shared, index, worker) catch {
@@ -364,7 +366,9 @@ fn runWarm(
         var small_pivot: ?u32 = null;
         while (segment_at < segment_count and segments[segment_at].lane == lane) : (segment_at += 1) {
             sum += iterations[segment_at];
-            small_pivot = small_pivots[segment_at] orelse small_pivot;
+            const last = records[segment_at];
+            small_pivot = last.small_pivot orelse small_pivot;
+            if (last.converged_on == null) outcome.continuation[row.index()].unbalanced = last.unbalanced;
         }
         outcome.converged[row.index()] = std.mem.allEqual(bool, settled[first..][0..sweep.count()], true);
         outcome.tellSolves(row, sum, .{}, small_pivot);
@@ -403,13 +407,15 @@ fn solveSegment(comptime T: type, shared: *const Warm(T), index: u32, worker: u3
     batch.stampStepSize(context);
     try batch.solve(gpa, context);
     var total = record(&batch, segment.offset, shared.solutions, shared.settled, n);
+    var kept = batch.ladder.records[0];
     for (1..segment.length) |step| {
         @memcpy(last, batch.x);
         try batch.solveNext(gpa, context, pointOf(sweep, segment.first + @as(u32, @intCast(step))), last);
         total += record(&batch, segment.offset + step, shared.solutions, shared.settled, n);
+        if (kept.converged_on != null) kept = batch.ladder.records[0];
     }
     shared.iterations[index] = total;
-    shared.small_pivots[index] = batch.ladder.records[0].small_pivot;
+    shared.records[index] = kept;
 }
 
 /// P4's graph of the circuit, through a batch of its own; null where P4
