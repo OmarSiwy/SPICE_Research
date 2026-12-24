@@ -241,3 +241,19 @@ Counted, not estimated: two scratch trees from `one-launch` (4d8660ae), each com
 
 **This machine draws its desktop on the same card.** The owner's browser stood on it through every run above (211 MB, some 30% of a low clock while it draws).
 
+## 8. In the core: the line (24 December 2026, before any code)
+
+The H100 of 24 December decides that the path goes in (`paid/results/H100.txt`, `paid/README.md`). What it must be in the core, held against `main` at f4cfb88b, on this machine's RTX 3070 and four of its cores, ALONE.
+
+**Part 1, the path.** `evaluate=cuda` pinned, the session's own transient, no program beside it.
+
+1. **Answers.** `digital_pll_use`, `caravel_clocking_use`, `logic_10k` and `sram_10k`: every step of the CPU's window of the same width, each unknown within 1e-5 of it. The same bytes from run to run, and from the kernels run on the host.
+2. **Time.** `digital_pll_use`, a session's run after the process's first: at most 1.05 of the program outside (`card-window` of da6aabc7, in turns with it), and at most 0.85 of `main` at its best width.
+3. **Size.** `src/`, comments and all, ends at least 850 lines under `main`, the price of part 2 counted in.
+4. **Nobody else pays.** Without a pin the same bytes on 13 circuits at 1 and 4 workers, and no driver is opened.
+
+A miss of 1 or 4 keeps it out. A miss of 2 or 3 goes to the lead with its number.
+
+**Part 2, the price.** With this machine calibrated and nothing pinned, over every deck of `decks/` a card can take: whole processes, start-up in. The way the planner picks is at most 1.05 of the better of the two. `logic_10k` stays on the CPU here. A card is not opened to decide.
+
+**Part 3, the size of a circuit.** `layout_100k` on the RTX 3070: whether it fits 8 GB, and its time over four cores'. No line: a question.
