@@ -23,16 +23,16 @@
 const std = @import("std");
 const abi = @import("vera_abi");
 
+/// A value a model names of itself: its position in VerA's `op_vars`, and
+/// whether devices side by side add it up.
+pub const Inside = struct { variable: usize, adds_up: bool };
+
 /// The most unknowns or charge sites a core device holds: one bit each in a `u64`.
 const unknowns_max = 64;
 
 /// `Instance` fields the host writes (VerA `contract/host_fields.zig`) and
 /// the two it reads after a step: none of them is remembered state.
 const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name" };
-
-/// A value a model names of itself: its position in VerA's `op_vars`, and
-/// whether devices side by side add it up.
-pub const Inside = struct { variable: usize, adds_up: bool };
 
 /// The translated tables of `V`: what both the evaluation and the layout read.
 pub fn Tables(comptime V: type) type {
