@@ -298,13 +298,14 @@ def rows_of_core(d, out):
 def once(name, word, d):
     stem = os.path.join("/dev/shm", f"coverage.{name}.{word}")
     record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": {}, "core": {}, "stood in": []}
-    for tag, solver, binary, threads in (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4)):
+    variants = (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4))
+    for tag, solver, binary, threads in variants if len(d.nodes) < 2000 else [variants[k] for k in (1, 3, 0, 2)]:
         taken = [r["seconds"] for r in record["ngspice"].values() if r["seconds"]]
         try:
             os.sched_setaffinity(0, cores(threads or 1))
             runs, spent = [], 1.0
             for _ in range(3):
-                spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=LIMIT)
+                spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=min([LIMIT, *(1.1 * t + 5 for t in taken)]))  # the fastest is wanted
                 runs.append(spent)
                 if spent is None or spent > 5 or taken and spent > 2 * min(taken):
                     break
@@ -312,7 +313,7 @@ def once(name, word, d):
             record["ngspice"] = {"refused": {"seconds": None, "said": str(error)}}
             break
         said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
-        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if tag == "Sparse" else []}
+        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if solver == ("" if len(d.nodes) < 2000 else "klu") and not threads else []}
     try:
         text = d.core_text()
         if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
@@ -397,7 +398,7 @@ def table():
             error = lambda e: show(e[1], 2) if e else ""
             out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
                        four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
-                       error(apart(word, waves["ngspice"].get("Sparse"), truth)), error(apart(word, waves["core"]["1"], truth)), paths(first), "; ".join(said), "; ".join(r["stood in"])))))
+                       error(apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth)), error(apart(word, waves["core"]["1"], truth)), paths(first), "; ".join(said), "; ".join(r["stood in"])))))
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
         file.write("\n".join(out) + "\n")
 
