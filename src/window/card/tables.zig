@@ -19,8 +19,6 @@
 //! - `pub fn put(queue: anytype, comptime T: type, values: []const T) (exec.Error || Allocator.Error)![*]T`
 
 const std = @import("std");
-const assert = std.debug.assert;
-const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
@@ -29,29 +27,16 @@ const solver = @import("solver");
 const production = @import("production");
 const abi = @import("vera_abi");
 const layout = @import("view.zig");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
 const View = layout.View;
 const Circuit = core.circuit.Circuit;
 const Reduction = solver.linear.reduction.Reduction;
 
 /// No row.
 pub const none = std.math.maxInt(u32);
-
-/// Terminals and linear elements in one part of a source's row.
-const part_terminals = 16;
-
 /// The launch of every transistor of a kernel: which of `production_kernels`, and its arguments.
 pub const Transistors = struct { kernel: usize, args: abi.Window };
-
-/// Whether the kernels know all of `circuit`: its transistors have an image for a card, and its sources stand against ground.
-pub fn admits(circuit: *const Circuit, split: *const Reduction) bool {
-    if (split.sources.len != circuit.voltage_sources.volts.len) return false;
-    for (circuit.batches) |batch| {
-        for (production.on_card) |name| {
-            if (std.mem.eql(u8, name, @tagName(device.kindOf(batch)))) break;
-        } else return false;
-    }
-    return circuit.batches.len > 0;
-}
 
 /// What the tables are made of; `lanes` steps in the window.
 pub const Asked = struct {
@@ -231,16 +216,8 @@ pub const production_kernels = list: {
     break :list list;
 };
 
-/// `values` as a column of the queue.
-pub fn put(queue: anytype, comptime T: type, values: []const T) (exec.Error || Allocator.Error)![*]T {
-    const near = try queue.staging(T, values.len);
-    @memcpy(near, values);
-    const far = try queue.column(T, values.len);
-    try queue.upload(T, far, near);
-    return far;
-}
-
-// ---- private ----
+/// Terminals and linear elements in one part of a source's row.
+const part_terminals = 16;
 
 /// The batches of one kernel as one: an instance's terminals, its multiplier, its card's table.
 const Gathered = struct {
@@ -473,6 +450,28 @@ const Entry = struct {
         return entry.starts[row] + @as(u32, @intCast(std.mem.findScalar(u32, entry.columns[entry.starts[row]..entry.starts[row + 1]], column).?));
     }
 };
+
+/// Whether the kernels know all of `circuit`: its transistors have an image for a card, and its sources stand against ground.
+pub fn admits(circuit: *const Circuit, split: *const Reduction) bool {
+    if (split.sources.len != circuit.voltage_sources.volts.len) return false;
+    for (circuit.batches) |batch| {
+        for (production.on_card) |name| {
+            if (std.mem.eql(u8, name, @tagName(device.kindOf(batch)))) break;
+        } else return false;
+    }
+    return circuit.batches.len > 0;
+}
+
+/// `values` as a column of the queue.
+pub fn put(queue: anytype, comptime T: type, values: []const T) (exec.Error || Allocator.Error)![*]T {
+    const near = try queue.staging(T, values.len);
+    @memcpy(near, values);
+    const far = try queue.column(T, values.len);
+    try queue.upload(T, far, near);
+    return far;
+}
+
+// ---- private ----
 
 /// The sites of a batch that bound a step: the charge at each node its sites
 /// are, three partials each, against the reference.

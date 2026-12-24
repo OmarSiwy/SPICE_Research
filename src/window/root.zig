@@ -40,7 +40,7 @@
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
 //! - `pub var card_on_host`: in a test build, a card's rounds on the host.
-//! - `pub const card`: the kernels of a card, what they read, and `admits`: whether they know a circuit.
+//! - `pub const card`: a card's `kernels`, their `view`, and `admits`: whether they know a circuit.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,

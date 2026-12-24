@@ -1,6 +1,7 @@
-//! The triangle of a held factor `L D L'` inverted: the factor's columns in;
-//! `L^-1` without its small entries, by columns and by rows, as the card's
-//! two products read it, out. A column is a walk up the factor from its own
+//! The held inverses of a card's run: a length of step in; the triangle of
+//! its held factor `L D L'` inverted, without its small entries, by rows and
+//! by columns as the card's two products read it, cut into pieces and
+//! uploaded, out. A column of `L^-1` is a walk up the factor from its own
 //! step; an entry under `thin` is left out and feeds nothing further.
 //! Columns do not read each other: workers take them as they come and the
 //! bytes depend on none.
@@ -8,22 +9,22 @@
 //!
 //! Contents:
 //! - `pub const unknowns_max`: the widest matrix.
+//! - `pub fn Shelf(comptime Queue: type) type`: a run's inverses on its queue.
+//!     - `pub fn of(shelf: *Self, window: anytype, team: *exec.Pool, weight: f64) !u32`
 //! - `pub const Inverse = struct`
 //!     - `pub fn init(gpa: Allocator, pool: *exec.Pool, structure: *const Structure, lists: anytype) Allocator.Error!Inverse`
 //!     - `pub fn deinit(made: *Inverse, gpa: Allocator) void`
 
 const std = @import("std");
+const exec = @import("exec");
+const held = @import("solver").linear.held;
+const layout = @import("view.zig");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const exec = @import("exec");
-const Structure = @import("solver").linear.held.Structure;
+const Structure = held.Structure;
 
 /// The widest matrix: a column's or a row's number is a `u16`.
 pub const unknowns_max = 1 << 16;
-/// The smallest entry kept: the unit diagonal is 1.
-const thin = 1e-2;
-/// Columns a worker takes at a time.
-const taken = 32;
 
 /// `L^-1`, its unit diagonal kept: by columns, then by rows.
 pub const Inverse = struct {
@@ -83,10 +84,125 @@ pub const Inverse = struct {
     }
 };
 
-// ---- private ----
-
+/// The smallest entry kept: the unit diagonal is 1.
+const thin = 1e-2;
+/// What the factor leaves out.
+const cut = 1e-5;
+/// Columns a worker takes at a time.
+const taken = 32;
+/// Entries in a piece of a row, but where the row would need over a group's.
+const piece_entries = 64;
+/// How far the inverses' weights lie apart, as a ratio: no step is over its root from one.
+const apart = 4.0;
+/// The most of a run: twice what one was ever seen to need.
+const inverses_max = 16;
 /// What one worker found, and where each group of columns lies in it.
 const Found = struct { others: std.ArrayList(u16) = .empty, values: std.ArrayList(f32) = .empty, groups: std.ArrayList([2]u32) = .empty };
+
+/// The inverses of a run, one a length of step, made when the first step of that length asks.
+pub fn Shelf(comptime Queue: type) type {
+    return struct {
+        gpa: Allocator,
+        queue: *Queue,
+        view: *layout.View,
+        /// Their weights, `count` of them, and either product's first group of each and of the next.
+        weights: [inverses_max]f64 = undefined,
+        count: u32 = 0,
+        groups: [inverses_max + 1][2]u32 = @splat(.{ 0, 0 }),
+        /// Entries and pieces taken by either product, and the room there is.
+        used: [2][2]usize = @splat(.{ 0, 0 }),
+        room: [2]usize = undefined,
+
+        const Self = @This();
+
+        /// The inverse a step of weight `weight` is solved behind. They stand a factor `apart` from one another, the
+        /// longest step's among them: most steps of a layout are that long. `window` has evaluated its start.
+        pub fn of(shelf: *Self, window: anytype, team: *exec.Pool, weight: f64) !u32 {
+            const longest = 2 / window.track.lane.grid.step_max;
+            const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
+            if (std.mem.findScalar(f64, shelf.weights[0..shelf.count], nearest)) |index| return @intCast(index);
+            if (shelf.count == inverses_max) return error.TooManyInverses;
+            const context = &window.context;
+            const lane = &window.lanes[0];
+            var symbolic = context.linear.member.held_factor;
+            symbolic.options.cut = cut;
+            symbolic.price = null;
+            var numeric: held.Numeric = try .init(shelf.gpa, symbolic, 1);
+            defer numeric.deinit(shelf.gpa);
+            const linearised: @TypeOf(window.*).Technique.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
+            _ = try held.factor(symbolic, &numeric, .{ .jacobian = lane.planes.jacobian[0..symbolic.structure.slot_count], .jacobian_step = &.{}, .weights = &.{nearest}, .passive = linearised.passive() }, .{}, shelf.gpa, team, .w4);
+            const sweeps = numeric.lanes[0].shelf.sweeps();
+            var made: Inverse = try .init(shelf.gpa, team, symbolic.structure, sweeps.lists);
+            defer made.deinit(shelf.gpa);
+            try shelf.put(&made, sweeps.inverse);
+            shelf.weights[shelf.count] = nearest;
+            shelf.count += 1;
+            return shelf.count - 1;
+        }
+
+        /// Cuts `made` into pieces and uploads it, with one over the factor's pivots, behind those there are.
+        fn put(shelf: *Self, made: *const Inverse, pivots: []const f32) !void {
+            const gpa = shelf.gpa;
+            const view = shelf.view;
+            const queue = shelf.queue;
+            const n = pivots.len;
+            const index = shelf.count;
+            const entries = made.others[0].len;
+            if (index == 0) {
+                shelf.room = .{ inverses_max * entries * 5 / 4, inverses_max * (entries / piece_entries + 2 * n) };
+                for (&view.products) |*product| product.* = .{
+                    .groups = try queue.column(u32, shelf.room[1] + 1),
+                    .pieces = try queue.column(layout.Piece, shelf.room[1]),
+                    .others = try queue.column(u16, shelf.room[0]),
+                    .values = try queue.column(f32, shelf.room[0]),
+                };
+                view.held_pivot = try queue.column(f32, inverses_max * n);
+            }
+            for (&view.products, 0..) |*product, up| {
+                // Down reads the inverse by rows, up by columns.
+                const order = 1 - up;
+                const at_entry, const at_piece = shelf.used[up];
+                var pieces: std.ArrayList(layout.Piece) = .empty;
+                defer pieces.deinit(gpa);
+                var cuts: std.ArrayList(u32) = .empty;
+                defer cuts.deinit(gpa);
+                try cuts.append(gpa, @intCast(at_piece));
+                var in_group: usize = 0;
+                for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
+                    const size = @max(piece_entries, @divCeil(to - from, layout.group_pieces));
+                    const count = @max(1, @divCeil(to - from, size));
+                    if (in_group + count > layout.group_pieces) {
+                        try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
+                        in_group = 0;
+                    }
+                    for (0..count) |k| {
+                        const start = from + @as(u32, @intCast(k)) * size;
+                        try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + @min(to, start + size)), .row = @intCast(row), .count = if (k == 0) count else 0 });
+                    }
+                    in_group += count;
+                }
+                try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
+                if (at_entry + entries > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1]) return error.TooManyInverses;
+                try shelf.place(u32, product.groups + shelf.groups[index][up], cuts.items);
+                try shelf.place(layout.Piece, product.pieces + at_piece, pieces.items);
+                try shelf.place(u16, product.others + at_entry, made.others[order]);
+                try shelf.place(f32, product.values + at_entry, made.values[order]);
+                shelf.groups[index + 1][up] = shelf.groups[index][up] + @as(u32, @intCast(cuts.items.len - 1));
+                shelf.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
+            }
+            try shelf.place(f32, view.held_pivot + index * n, pivots);
+        }
+
+        /// Queues `values` to `to`.
+        fn place(shelf: *Self, comptime V: type, to: [*]V, values: []const V) !void {
+            const own = try shelf.queue.staging(V, values.len);
+            @memcpy(own, values);
+            try shelf.queue.upload(V, to, own);
+        }
+    };
+}
+
+// ---- private ----
 
 fn Making(comptime Lists: type) type {
     return struct {

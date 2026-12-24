@@ -1,6 +1,4 @@
-//! The `kernel` module: element functions generic over the lane family. This
-//! root is compiled for the host, and once per GPU target for the sample
-//! kernel's entry alone, which shows that the build makes an image.
+//! The `kernel` module: element functions generic over the lane family.
 //! Imports `core`, `exec` and `device`. Re-exports only.
 //! Cites: build brief 4.1 and 4.3; docs/ARCHITECTURE.md section 6.1.
 //!
@@ -40,11 +38,6 @@ pub const accept = @import("accept.zig");
 pub const library = @import("library.zig");
 /// Which lanes a limiter moved, over the columns of a batch.
 pub const moved = @import("moved.zig");
-
-comptime {
-    const device = @import("exec").device;
-    if (device.is_device) device.exportKernel(exponential);
-}
 
 // ---- tests ----
 

@@ -13,6 +13,7 @@
 //!
 //! Contents:
 //! - `pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void`
+//! - `pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -61,6 +62,17 @@ pub fn pass(window: anytype, context: anytype, lane: anytype, round: u32) void {
         if (!settled) handOn(context, lane, turn, passed);
     }
     lane.swept.raise(site.io, round);
+}
+
+/// Whether the first step from given voltages balances its currents at the
+/// lane's iterate (DECISIONS C12): the devices are limited from those
+/// voltages there, and no solve made them.
+pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
+    const n: usize = context.system.unknown_count;
+    const residual = window.room[0..n];
+    sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);
+    for (residual) |*sum| sum.* = -sum.*;
+    return solver.nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
 }
 
 // ---- private ----
@@ -127,17 +139,6 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     window.end = turn.after;
     window.rounds = turn.round;
     return converged;
-}
-
-/// Whether the first step from given voltages balances its currents at the
-/// lane's iterate (DECISIONS C12): the devices are limited from those
-/// voltages there, and no solve made them.
-pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
-    const n: usize = context.system.unknown_count;
-    const residual = window.room[0..n];
-    sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);
-    for (residual) |*sum| sum.* = -sum.*;
-    return solver.nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
 }
 
 /// The values a converged step publishes: the point evaluated, as ngspice,

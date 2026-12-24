@@ -16,25 +16,24 @@
 //! - `pub fn admits(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) bool`: whether a card can run it.
 //! - `pub const Error`: a card's, the allocator's, or more lengths of step than `inverses_max` serve.
 //! - `pub const Totals = struct`: what the rounds did.
+//!
+//! `Loop` shows `judge.zig` its fields, and `branches`, `know` and `balances`: what a step's sources carry, are
+//! kept as, and whether the first step's currents balance.
 
 const std = @import("std");
-const assert = std.debug.assert;
-const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
 const exec = @import("exec");
 const solver = @import("solver");
-const abi = @import("vera_abi");
 const grid = @import("../grid.zig");
 const passing = @import("../pass.zig");
-const grading = @import("../grade.zig");
-const sweep = @import("../sweep.zig");
-const Turn = @import("../lane.zig").Turn;
+const judging = @import("judge.zig");
 const tables = @import("tables.zig");
 const kernels = @import("kernels.zig");
 const layout = @import("view.zig");
 const inverse = @import("inverse.zig");
-const Inverse = inverse.Inverse;
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
 const Round = layout.Round;
 const View = layout.View;
 const clock = solver.integrate.clock;
@@ -44,46 +43,22 @@ const slots_max = layout.slots_max;
 const parts = layout.parts;
 const basis_max = layout.basis_max;
 
+/// Why the rounds stopped: the card, memory, or more lengths of step than there are inverses for.
+pub const Error = exec.Error || Allocator.Error || error{TooManyInverses};
+/// What the rounds did, and where the clock ended.
+pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
+
 /// The residual a solve stops at, as a share of its first (`research/campaign/card/core/inverse.sh`).
 const stop = 1e-3;
-/// How far the held inverses' weights lie apart, as a ratio: no step is over its root from one. What their factor leaves out.
-const apart = 4.0;
-const cut = 1e-5;
-/// Entries in a piece of a held row, but where the row would need over a group's.
-const piece_entries = 64;
-/// Tolerances from its answer at which a step's bounds are trusted (`sweep.zig`).
-const near_tolerances = 30;
-/// The most held inverses of a run: twice what one was ever seen to need.
-const inverses_max = 16;
 /// The most rounds before a bug is assumed.
 const rounds_max = 1 << 24;
+/// The kernels of a queue.
+const every = kernels.all ++ tables.production_kernels;
 
 /// Whether the kernels know all of `circuit` (`tables.admits`), and a held inverse can number its unknowns.
 pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Structure, split: *const solver.linear.reduction.Reduction) bool {
     return structure.n < inverse.unknowns_max and tables.admits(circuit, split);
 }
-
-pub const Error = exec.Error || Allocator.Error || error{TooManyInverses};
-
-pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
-
-/// The kernels of a queue.
-const every = kernels.all ++ tables.production_kernels;
-
-/// One step in the window.
-const Step = struct {
-    turn: Turn,
-    slot: u32,
-    seed: u32,
-    iterates: u32,
-    led: u32,
-    /// Whether its next iterate moves, and its weights on the slots.
-    moves: bool,
-    weights: [slots_max]f64,
-};
-
-/// A published step still read.
-const Kept = struct { time: f64, slot: u32 };
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
 /// Appends each accepted point to its waveform. Allocates what it needs before the first round, but for a held
@@ -99,13 +74,13 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     defer loop.deinit();
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, lanes);
     try loop.begin(start);
-    try loop.join(.init(window.track.lane, window.track.breakpoints[0]));
+    judging.join(&loop, .init(window.track.lane, window.track.breakpoints[0]));
     while (true) {
         assert(loop.totals.rounds < rounds_max);
         try loop.send();
         try loop.close(try loop.solve());
         loop.totals.rounds += 1;
-        loop.totals.end = try loop.judge() orelse continue;
+        loop.totals.end = try judging.judge(&loop) orelse continue;
         // The last points are still on the card.
         if (loop.published > 0) {
             try loop.fetch();
@@ -127,7 +102,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         queue: Queue,
         view: View,
         made: tables.Tables,
-        structure: *const held.Structure,
+        inverses: inverse.Shelf(Queue),
         /// The host's side of what goes down and comes up.
         round: *Round,
         sums: []f64,
@@ -139,15 +114,10 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         opening: Queue.Record,
         in_use: u32,
         recorded_live: u32,
-        /// The held inverses: their weights, and either product's first group of each and of the next; the pieces and entries taken, and the room there is.
-        shifts: std.ArrayList(f64),
-        groups: [inverses_max + 1][2]u32,
-        used: [2][2]usize,
-        room: [2]usize,
         /// The window, oldest step first; the last three published steps, newest first; the slots nobody reads.
-        steps: [lanes_max]Step,
+        steps: [lanes_max]judging.Step,
         count: usize,
-        past: [3]Kept,
+        past: [3]judging.Kept,
         free: std.ArrayList(u32),
         last_promoted: f64,
         /// By source and slot: its branch's current at the step's iterate.
@@ -166,15 +136,12 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             loop.gpa = window.gpa;
             loop.window = window;
             loop.team = team;
-            loop.structure = context.linear.member.held_factor.structure;
+            loop.inverses = .{ .gpa = loop.gpa, .queue = &loop.queue, .view = &loop.view };
             loop.totals = .{ .end = undefined };
             loop.records = @splat(.{});
             loop.opening = .{};
             loop.in_use = 0;
             loop.recorded_live = 0;
-            loop.shifts = .empty;
-            loop.groups[0] = .{ 0, 0 };
-            loop.used = @splat(.{ 0, 0 });
             loop.count = 0;
             loop.past = @splat(.{ .time = 0, .slot = 0 });
             loop.last_promoted = std.math.inf(f64);
@@ -187,7 +154,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.queue.init(loop.gpa, 0);
             errdefer loop.queue.deinit();
             const view = &loop.view;
-            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = loop.structure, .accuracy = context.accuracy, .lanes = lanes, .pool = team });
+            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .accuracy = context.accuracy, .lanes = lanes, .pool = team });
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;
@@ -199,7 +166,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
 
         fn deinit(loop: *Self) void {
             loop.forgetAll();
-            loop.shifts.deinit(loop.gpa);
             loop.queue.deinit();
         }
 
@@ -251,7 +217,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
                 for ([6]f64{ h[0], h[1], h[2], h[0] + h[1], h[1] + h[2], h[0] + h[1] + h[2] }, 0..) |over, q| round.per[q][k] = 1 / over;
                 round.moves[k] = @intFromBool(step.moves);
                 round.weights[k] = step.weights;
-                round.held[k] = try loop.heldFor(turn.weights.current);
+                round.held[k] = try loop.inverses.of(loop.window, loop.team, turn.weights.current);
                 lane.sourcesAt(loop.window.context, turn.attempt.target);
                 for (loop.split().sources, 0..) |source, s| {
                     const volts = lane.volts[source.branch - loop.window.context.circuit.nodeCount()];
@@ -396,10 +362,10 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             for (0..2) |stage| {
                 const at: u32 = @intCast(stage);
                 try loop.launch(kernels.Right, stage_groups, .{ .view = view.*, .index = j, .stage = at });
-                for (0..2) |up| for (0..loop.shifts.items.len) |index| {
+                for (0..2) |up| for (0..loop.inverses.count) |index| {
                     if (loop.in_use >> @intCast(index) & 1 == 0) continue;
-                    const first = loop.groups[index][up];
-                    try loop.launch(kernels.Held, loop.groups[index + 1][up] - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
+                    const first = loop.inverses.groups[index][up];
+                    try loop.launch(kernels.Held, loop.inverses.groups[index + 1][up] - first, .{ .view = view.*, .index = @intCast(up), .stage = at, .held = @intCast(index), .first = first });
                 };
                 try loop.launch(kernels.Correct, stage_groups, .{ .view = view.*, .index = j, .stage = at });
             }
@@ -425,110 +391,8 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.wait();
         }
 
-        /// ngspice's verdict on the steps in front (`pass.zig`), the grid ahead of them (`grade.zig`) and where
-        /// every step goes next (`enter.zig`). The clock's last state once the run ended.
-        fn judge(loop: *Self) Error!?clock.State {
-            const view = &loop.view;
-            const track = loop.window.track;
-            const accuracy = loop.window.context.accuracy;
-            const steps = loop.steps[0..loop.count];
-            // The window as this round had it, for the steps that follow its trajectory.
-            var path: [3 + lanes_max]Kept = undefined;
-            for (0..3) |back| path[back] = loop.past[2 - back];
-            loop.published = 0;
-            for (steps, 0..) |*step, k| {
-                const turn = &step.turn;
-                var leads = k == 0;
-                turn.published = false;
-                turn.rejected = false;
-                if (k > 0 and steps[k - 1].turn.published) {
-                    const exact, const weights = clock.propose(track.lane, track.breakpoints, steps[k - 1].turn.after);
-                    leads = grid.same(exact, turn.attempt);
-                    if (leads) turn.attempt = exact;
-                    if (leads) turn.weights = weights;
-                }
-                path[3 + k] = .{ .time = turn.attempt.target, .slot = step.slot };
-                loop.totals.iterations += 1;
-                step.iterates += 1;
-                step.led += @intFromBool(leads);
-                const worst = @max(loop.round.worst[k], loop.branches(step.slot, k));
-                turn.near = worst <= near_tolerances;
-                turn.lost = !std.math.isFinite(worst);
-                if (!leads) continue;
-                const passed = worst <= 1 and loop.round.limited[k] == 0 and step.iterates >= 2;
-                const converged = passed and (loop.window.room.len == 0 or turn.attempt.accepted > 0 or try loop.balances(step, k));
-                const limit = if (passed) @max(accuracy.itl1, accuracy.itl4) else accuracy.itl4;
-                if (!converged and !turn.lost and step.led < limit) continue;
-                const bounds = loop.boundsOf(k);
-                turn.after, const result = clock.verdict(track.lane, track.breakpoints, turn.attempt, .{ .converged = converged, .bound = bounds.bound, .promoted = bounds.promoted });
-                turn.published = result == .accepted;
-                turn.rejected = result == .rejected;
-                if (turn.published) {
-                    loop.last_promoted = bounds.promoted;
-                    loop.round.published[loop.published] = step.slot;
-                    loop.times[loop.published] = turn.after.time;
-                    loop.know(step.slot, k, loop.published);
-                    loop.published += 1;
-                }
-                if (turn.after.status != .running) return turn.after;
-            }
-
-            // The grid of the next round, step after step.
-            var alive: usize = steps.len;
-            for (steps, 0..) |*step, k| {
-                const turn = &step.turn;
-                if (turn.published) {
-                    turn.onward = turn.after;
-                    continue;
-                }
-                turn.move = .keep;
-                turn.next = turn.attempt;
-                turn.next_weights = turn.weights;
-                turn.changed = false;
-                grading.regrid(track, turn, if (k == 0) null else &steps[k - 1].turn);
-                if (turn.move == .keep and turn.lost and k > 0) turn.move = .enter;
-                if (turn.move == .idle) {
-                    alive = k;
-                    break;
-                }
-                turn.onward = grid.forecast(track, turn.next, if (turn.move == .keep and !turn.rejected) loop.boundsOf(k) else null, loop.last_promoted);
-            }
-
-            // The published steps go into the past, the others to the front, new ones behind.
-            for (steps[0..loop.published]) |step| {
-                const gone = loop.past[2].slot;
-                std.mem.copyBackwards(Kept, loop.past[1..], loop.past[0..2]);
-                loop.past[0] = .{ .time = step.turn.after.time, .slot = step.slot };
-                for (loop.past) |kept| {
-                    if (kept.slot == gone) break;
-                } else loop.free.appendAssumeCapacity(gone);
-            }
-            for (steps[alive..]) |step| loop.free.appendAssumeCapacity(step.slot);
-            const onward = steps[alive - 1].turn.onward; // a front that moves runs
-            loop.count = alive - loop.published;
-            std.mem.copyForwards(Step, loop.steps[0..loop.count], loop.steps[loop.published..alive]);
-            for (loop.steps[0..loop.count], 0..) |*step, k| {
-                const turn = &step.turn;
-                turn.attempt = turn.next;
-                turn.weights = turn.next_weights;
-                step.seed = abi.no_seed;
-                step.moves = turn.move != .keep;
-                switch (turn.move) {
-                    .keep => step.weights = unit(step.slot),
-                    .follow => {
-                        follow(path[0 .. 3 + steps.len], turn.attempt.target, step.weights[0..view.slots]);
-                        loop.totals.moves += 1;
-                    },
-                    .enter => loop.enter(k),
-                    .idle => unreachable,
-                }
-            }
-            try loop.join(onward);
-            return null;
-        }
-
         /// The current of each source at the iterate of step `k`; how far the last update moved one, in its tolerances.
-        fn branches(loop: *Self, slot: u32, k: usize) f64 {
+        pub fn branches(loop: *Self, slot: u32, k: usize) f64 {
             const accuracy = loop.window.context.accuracy;
             var worst: f64 = 0;
             for (loop.split().sources, 0..) |source, s| {
@@ -546,14 +410,14 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
         }
 
         /// Keeps what the host knows of the step in `slot`, step `k` of the window, as published step `at`.
-        fn know(loop: *Self, slot: u32, k: usize, at: usize) void {
+        pub fn know(loop: *Self, slot: u32, k: usize, at: usize) void {
             const lanes = loop.view.lanes;
             for (0..loop.split().sources.len) |s| loop.known[s * lanes + at] = .{ loop.source_x[s * lanes + k], loop.branch[s * slots_max + slot] };
         }
 
         /// Whether the first step from given voltages balances its currents at its iterate, which comes up for it: the
         /// window's own test, on its lane (`pass.zig`, DECISIONS C12).
-        fn balances(loop: *Self, step: *Step, k: usize) Error!bool {
+        pub fn balances(loop: *Self, step: *judging.Step, k: usize) Error!bool {
             const window = loop.window;
             const lane = &window.lanes[0];
             loop.round.published[0] = step.slot;
@@ -575,131 +439,11 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             return passing.balanced(window, window.context, lane, turn);
         }
 
-        /// Fills the window with new steps, the first of them starting from `from`.
-        fn join(loop: *Self, from: clock.State) Error!void {
-            const track = loop.window.track;
-            var state = from;
-            while (loop.count < loop.view.lanes and state.status == .running) {
-                const step = &loop.steps[loop.count];
-                step.turn = undefined;
-                step.turn.live = true;
-                step.turn.attempt, step.turn.weights = clock.propose(track.lane, track.breakpoints, state);
-                step.slot = loop.free.pop().?;
-                loop.enter(loop.count);
-                loop.count += 1;
-                state = grid.forecast(track, step.turn.attempt, null, loop.last_promoted);
-            }
-        }
-
-        /// Step `k` starts on the line through the two before it.
-        fn enter(loop: *Self, k: usize) void {
-            const step = &loop.steps[k];
-            const last = if (k == 0) unit(loop.past[0].slot) else loop.steps[k - 1].weights;
-            const second = if (k == 0) unit(loop.past[1].slot) else if (k == 1) unit(loop.past[0].slot) else loop.steps[k - 2].weights;
-            for (&step.weights, last, second) |*weight, a, b| weight.* = a + step.turn.weights.predict * (a - b);
-            step.seed = if (k == 0) loop.past[0].slot else loop.steps[k - 1].slot;
-            step.moves = true;
-            step.iterates = 0;
-            step.led = 0;
-        }
-
-        fn boundsOf(loop: *const Self, k: usize) grid.Bounds {
-            const bound = &loop.round.bound;
-            const second = @sqrt(bound[1][k]);
-            return .{ .bound = if (loop.steps[k].turn.attempt.order == 1) bound[0][k] else second, .promoted = second };
-        }
-
-        /// The held inverse of a step of weight `weight`, made when the first step asks for it. They stand a factor
-        /// `apart` from one another, the longest step's among them: most steps of a layout are that long.
-        fn heldFor(loop: *Self, weight: f64) Error!u32 {
-            const longest = 2 / loop.window.track.lane.grid.step_max;
-            const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
-            if (std.mem.findScalar(f64, loop.shifts.items, nearest)) |index| return @intCast(index);
-            const site = loop.window.context.site;
-            const factored = probe.begin(site.io);
-            try loop.makeInverse(nearest);
-            probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, 1);
-            return @intCast(loop.shifts.items.len - 1);
-        }
-
-        fn makeInverse(loop: *Self, weight: f64) Error!void {
-            const gpa = loop.gpa;
-            const view = &loop.view;
-            const queue = &loop.queue;
-            const context = &loop.window.context;
-            const lane = &loop.window.lanes[0];
-            const n = loop.structure.n;
-            const index = loop.shifts.items.len;
-            if (index == inverses_max) return error.TooManyInverses;
-            var symbolic = context.linear.member.held_factor;
-            symbolic.options.cut = cut;
-            symbolic.price = null;
-            var numeric: held.Numeric = try .init(gpa, symbolic, 1);
-            defer numeric.deinit(gpa);
-            const linearised: @typeInfo(Window).pointer.child.Technique.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &lane.stage, .planes = &lane.planes };
-            _ = try held.factor(symbolic, &numeric, .{ .jacobian = lane.planes.jacobian[0..loop.structure.slot_count], .jacobian_step = &.{}, .weights = &.{weight}, .passive = linearised.passive() }, .{}, gpa, loop.team, .w4);
-            const sweeps = numeric.lanes[0].shelf.sweeps();
-            var made: Inverse = try .init(gpa, loop.team, loop.structure, sweeps.lists);
-            defer made.deinit(gpa);
-
-            const entries = made.others[0].len;
-            if (index == 0) {
-                loop.room = .{ inverses_max * entries * 5 / 4, inverses_max * (entries / piece_entries + 2 * n) };
-                for (&view.products) |*product| product.* = .{
-                    .groups = try queue.column(u32, loop.room[1] + 1),
-                    .pieces = try queue.column(layout.Piece, loop.room[1]),
-                    .others = try queue.column(u16, loop.room[0]),
-                    .values = try queue.column(f32, loop.room[0]),
-                };
-                view.held_pivot = try queue.column(f32, inverses_max * n);
-            }
-            for (&view.products, 0..) |*product, up| {
-                // Down reads the inverse by rows, up by columns.
-                const order = 1 - up;
-                const at_entry, const at_piece = loop.used[up];
-                var pieces: std.ArrayList(layout.Piece) = .empty;
-                defer pieces.deinit(gpa);
-                var cuts: std.ArrayList(u32) = .empty;
-                defer cuts.deinit(gpa);
-                try cuts.append(gpa, @intCast(at_piece));
-                var in_group: usize = 0;
-                for (made.starts[order][0..n], made.starts[order][1..], 0..) |from, to, row| {
-                    const size = @max(piece_entries, @divCeil(to - from, layout.group_pieces));
-                    const count = @max(1, @divCeil(to - from, size));
-                    if (in_group + count > layout.group_pieces) {
-                        try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
-                        in_group = 0;
-                    }
-                    for (0..count) |k| {
-                        const start = from + @as(u32, @intCast(k)) * size;
-                        try pieces.append(gpa, .{ .from = @intCast(at_entry + start), .to = @intCast(at_entry + @min(to, start + size)), .row = @intCast(row), .count = if (k == 0) count else 0 });
-                    }
-                    in_group += count;
-                }
-                try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
-                if (at_entry + entries > loop.room[0] or at_piece + pieces.items.len > loop.room[1]) return error.TooManyInverses;
-                try loop.place(u32, product.groups + loop.groups[index][up], cuts.items);
-                try loop.place(layout.Piece, product.pieces + at_piece, pieces.items);
-                try loop.place(u16, product.others + at_entry, made.others[order]);
-                try loop.place(f32, product.values + at_entry, made.values[order]);
-                loop.groups[index + 1][up] = loop.groups[index][up] + @as(u32, @intCast(cuts.items.len - 1));
-                loop.used[up] = .{ at_entry + entries, at_piece + pieces.items.len };
-            }
-            try loop.place(f32, view.held_pivot + index * n, sweeps.inverse);
-            try loop.shifts.append(gpa, weight);
-        }
-
-        /// Queues `values` to `to`.
-        fn place(loop: *Self, comptime V: type, to: [*]V, values: []const V) Error!void {
-            const own = try loop.queue.staging(V, values.len);
-            @memcpy(own, values);
-            try loop.queue.upload(V, to, own);
-        }
-
         fn launch(loop: *Self, comptime K: type, groups: u32, args: K.Args) exec.Error!void {
             try loop.queue.launch(K, groups, args);
         }
 
+        /// The sources taken out of the system.
         fn split(loop: *const Self) *const solver.linear.reduction.Reduction {
             return loop.window.context.linear.split.?;
         }
@@ -711,27 +455,6 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             probe.end(waiting, site.io, site.ledger, site.worker, site.query, .launch_sync, 1);
         }
     };
-}
-
-/// All of one slot.
-fn unit(slot: u32) [slots_max]f64 {
-    var weights: [slots_max]f64 = @splat(0);
-    weights[slot] = 1;
-    return weights;
-}
-
-/// The weights of the window's trajectory `path` at `time` (`enter.zig`, `follow`).
-fn follow(path: []const Kept, time: f64, weights: []f64) void {
-    var units: [3 + lanes_max][slots_max]f64 = undefined;
-    var trajectory: sweep.Trajectory = .{};
-    var later: u32 = 0;
-    for (path, units[0..path.len], 0..) |point, *own, k| {
-        if (later == 2) break;
-        own.* = unit(point.slot);
-        trajectory.append(point.time, own[0..weights.len]);
-        if (k >= 3) later += @intFromBool(point.time >= time);
-    }
-    trajectory.through(time, weights);
 }
 
 /// Groups for `rows` rows of `threads` threads each.

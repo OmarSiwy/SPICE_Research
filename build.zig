@@ -113,16 +113,15 @@ pub fn build(b: *std.Build) void {
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
     const models = production_models.add(b, target, chosen);
     // An image a root: an edit of the core compiles no transistor again.
-    const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len + 1) catch @panic("OOM");
-    roots[0] = .{ .name = "window", .root = b.path("src/window/card/kernels.zig"), .imports = &deviceImports, .imports_ctx = gompute };
-    for (roots[1..], models.images) |*root, *image| {
+    const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len) catch @panic("OOM");
+    for (roots, models.images) |*root, *image| {
         const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
         context.* = .{ .gompute = gompute, .image = image };
         root.* = .{ .name = image.name, .root = image.root, .imports = &imageImports, .imports_ctx = context };
     }
     const kernels = gompute_build.addKernels(b, gompute, .{
         .kernel_roots = roots,
-        .root_source_file = b.path("src/kernel/root.zig"),
+        .root_source_file = b.path("src/window/card/kernels.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &deviceImports,
@@ -279,7 +278,7 @@ fn addTests(b: *std.Build, check: *std.Build.Step, tests: *std.Build.Step, filte
 
 /// What `test` holds beside tests: files that must not compile,
 /// assertions that must abort, abstractions that must leave no
-/// instruction behind, and the entry the GPU image must hold.
+/// instruction behind, and the entries the GPU image must hold.
 fn addChecks(shared: Shared, tests: *std.Build.Step, own: *const Modules, target: Target, optimize: std.lang.Optimize, ptx_target: []const u8) void {
     const b = shared.b;
     for (graph.compile_fail) |spec| {

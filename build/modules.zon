@@ -217,8 +217,12 @@
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },
 
-    // What the kernels' PTX must hold: the sample kernel's entry, and its 64-bit divide.
-    .ptx = .{ ".entry sample_exponential(", "div.rn.f64" },
+    // What the PTX of a window's kernels must hold: every entry, and a 64-bit divide.
+    .ptx = .{
+        "div.rn.f64", ".entry window_rows(", ".entry window_entries(", ".entry window_system(", ".entry window_dots(",
+        ".entry window_update(", ".entry window_right(", ".entry window_held(", ".entry window_correct(", ".entry window_apply(",
+        ".entry window_solution(", ".entry window_close(", ".entry window_sites(", ".entry window_place(", ".entry window_publish(",
+    },
 
     // Files that must fail to compile. The case passes only when one error
     // line ends with `message`.

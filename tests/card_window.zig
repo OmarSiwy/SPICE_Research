@@ -27,34 +27,7 @@ const shape: circuits.CmosChain = .{ .stages = 12, .pulse = true, .n = cards.bsi
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// What the CPU's window is given of a card's plan.
 const as_a_card: plan.Overrides = .{ .linear = .held_factor, .bypass = .none, .window = 12 };
-
 const Ran = struct { data: []const f64, steps: registry.analysis.Steps };
-
-/// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
-fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, workers);
-    defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, workers, 2);
-    defer ledger.deinit(gpa);
-    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
-        .circuit = circuit,
-        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
-        .machine = &machine,
-        .overrides = pins,
-    });
-    try testing.expectEqual(null, report.refusals[0]);
-    try testing.expectEqual(.complete, report.statuses[0]);
-    return .{ .data = report.results[0].data, .steps = report.steps[0] };
-}
-
-/// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
-fn paramsOf(given: ?[]const f64) tran.Params {
-    var params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12 };
-    if (given) |start| params.start = .{ .initial = start };
-    return params;
-}
 
 /// Sums each run of 16 elements up to its own place, by doubling.
 const RunningSum = struct {
@@ -87,6 +60,34 @@ const RunningSum = struct {
         group.lower(&args.most[1], own.sum);
     }
 };
+
+// ---- private ----
+
+/// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
+fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
+        .machine = &machine,
+        .overrides = pins,
+    });
+    try testing.expectEqual(null, report.refusals[0]);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    return .{ .data = report.results[0].data, .steps = report.steps[0] };
+}
+
+/// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
+fn paramsOf(given: ?[]const f64) tran.Params {
+    var params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12 };
+    if (given) |start| params.start = .{ .initial = start };
+    return params;
+}
 
 test "the host's groups run every phase of every thread before the next" {
     // Oracle: running sums of 1, 2, 3, ... by Gauss: the k-th of each sixteen from `s` on is
