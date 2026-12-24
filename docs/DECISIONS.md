@@ -2422,6 +2422,22 @@ A miss of any of these is a stop, not a wider line.
 *What the first miss is worth.* At most of the 28 VerA and ngspice agree to 1e-13 or better, because they round one formula in one order. Against 60 digits of the kernel's own expression, at the 14 of the two shapes with units, the kernel is the nearer at 8 and VerA at 6, both off by the same size: a cancellation neither resolves.
 *The shapes.* The default card serves no circuit: its gate overlaps nothing (`LOV` = 0), and c6288's cards were refused by all four shapes. With `LOV` given, one general shape a polarity takes them, at the 20.3 s (under load) that shapes made of the deck's own cards took. So two shapes, not four. They do not take a card with `SWIGATE`, `SWGIDL`, `SWJUNCAP`, `SWEDGE`, `SWNUD`, `SWDELVTAC`, `SWQSAT` or `SWQPART` on, with `SWGEO`, `QMC`, `NPO`, `THEMUO` or `FNTO` at 0, or with a saturation exponent `ax` that is a whole number: each such set is a shape of its own, and until then its card runs VerA's evaluation.
 
+**VK12. A kernel for the Gummel-Poon bipolar. (The line below was committed before any shape and any run, 24 December 2026.)**
+The coverage table has 16 bipolar rows and loses 14 (0.67 of ngspice 47's speed in the middle). On one core of the Ryzen 9
+3950X, a4c1b3ce, by region: evaluation is 73% of `ecl_chain_1k` (1,002 transistors of one card), 67% of `mcnc_opampal` (148 of two), 61% of
+`mcnc_latch` (14 of one), 71% of `vreg` (20 of nine) and 60% of `bandgap.dc` (2 of two, 3 MOS1), at 365 to 460 ns an evaluation.
+So a kernel that cost nothing would take these to 0.27, 0.33, 0.39, 0.29 and 0.40 of their time, and one alone cannot bring the rows to three times ngspice.
+Its reference is the emitter: measured from the substrate, which most decks tie to ground, the generator has none.
+*The line.*
+- 5,000 points a shape, half of them on ties, every terminal within 1.2 V of ground: nothing that is not finite, and every value and partial within 1e-12
+  of VerA's own evaluation, relative to the largest of its plane, at widths 1 and 4.
+- At most 90 ns an evaluation on `ecl_chain_1k`, by region.
+- By pairs on one core against a4c1b3ce: `ecl_chain_1k` at most 0.50, `mcnc_opampal` 0.55, `mcnc_latch` 0.65, `gilbert_mixer.tran` and `vreg` 0.75, and no
+  bipolar row of the table above 1.00. The same steps, iterations within 1%.
+- A deck without a bipolar keeps its bytes.
+- The model library takes at most 30 s of processor time more.
+What the rows are worth against ngspice 47 afterwards is measured and said, and is no part of the line: 3 is asked, about 1.5 is expected.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
