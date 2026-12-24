@@ -1,0 +1,3 @@
+taken-short: `src/solver/linear/held/taken.zig` with less in it. The line, written before the change, 24 December 2026.
+What goes: the three lists by which the matrix is copied (`from`, `more`, `unfed`), for the one array that says where each slot goes; the counting sort of the gone nodes' rows, for the library's.
+Taken if every deck with a current (ammeters, coils) keeps its bytes, behind the held factor, and its time within 1% in pairs at one core and four; and if the file is at least 25 lines shorter.
