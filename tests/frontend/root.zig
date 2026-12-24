@@ -188,17 +188,22 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
 
 /// Everything the deck `text` asks for, run on one worker; in `arena`.
 fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    return answerWith(arena, &notes, text);
+}
+
+/// `answer`, and into `notes` what was said on the way.
+fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var notes: frontend.Notes = .init(gpa);
-    defer notes.deinit();
     errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.
@@ -552,6 +557,53 @@ test "measurements are read as ngspice reads them" {
     for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75, 0.6, 1.25 }, values, cards) |wanted, value, card| {
         errdefer std.debug.print("{s}\n", .{card.name});
         try testing.expectApproxEqAbs(wanted, value, 1e-3);
+    }
+}
+
+test "a node no DC current reaches stands where its charge puts it, and the deck's user is told its name" {
+    // Oracle: between capacitors, and between two current sources of one size that a capacitor
+    // starts at 0 V, by hand (ngspice 47 agrees to 3e-6 V). The gate of the inverter, whose own
+    // charge counts: ngspice 47's transient from zero with both supplies ramped to 1.2 V in 1 ns,
+    // at 200 ns and reltol 1e-6 by either method: v(g) 0.59070106, v(out) 0.0575035. (Its own
+    // operating point has 0.59045: it starts from where its source stepping gave up.)
+    const gate =
+        \\gate
+        \\.model n nmos(level=54 toxe=1.8e-9 toxp=1.5e-9 toxm=1.8e-9 vth0=0.3 k1=0.5 k2=-0.1 vsat=1.5e5 u0=300 ua=1e-9 ub=1e-18 uc=-4.6e-11 rdsw=200 nfactor=1.5 voff=-0.1 cdsc=0 cdscd=0)
+        \\.model p pmos(level=54 toxe=1.8e-9 toxp=1.5e-9 toxm=1.8e-9 vth0=-0.35 k1=0.5 k2=-0.1 vsat=1.2e5 u0=100 rdsw=400)
+        \\v0 vdd 0 1.2
+        \\v1 in 0 1.2
+        \\c1 in g 2f
+        \\c2 g 0 1f
+        \\m0 out g vdd vdd p w=8e-07 l=1e-07 ad=2e-13 as=2e-13 pd=2.1e-06 ps=2.1e-06
+        \\m1 out g 0 0 n w=4e-07 l=1e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06
+        \\cl out 0 1f
+        \\
+    ;
+    const sources = "sources\ni1 0 a 1m\ni2 a b 1m\nr1 b 0 1k\n";
+    const divider = "divider\nv1 in 0 1\nr1 in 0 1k\nc1 in x 1p\nc2 x 0 1p\n";
+    const Case = struct { deck: []const u8, node: []const u8, volts: []const struct { []const u8, f64 }, line: u32 };
+    for ([_]Case{
+        .{ .deck = gate ++ ".op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 11 },
+        // What Newton leaves of each step at such a tolerance is 4e-6 V here, unless the next makes it up.
+        .{ .deck = gate ++ ".options reltol=0.03\n.op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 12 },
+        .{ .deck = divider ++ ".op\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
+        .{ .deck = divider ++ ".tran 1p 2n\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
+        .{ .deck = divider ++ ".dc v1 0 2 0.5\n", .node = " x:", .volts = &.{.{ "v(x)", 1 }}, .line = 6 },
+        .{ .deck = sources ++ "c1 a 0 1p\n.op\n", .node = " a:", .volts = &.{ .{ "v(a)", 0 }, .{ "v(b)", 1 } }, .line = 6 },
+        .{ .deck = sources ++ ".op\n", .node = " a:", .volts = &.{}, .line = 5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.deck});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, case.deck);
+        try testing.expectEqual(case.volts.len != 0, answers.statuses[0] == .complete);
+        for (case.volts) |want| try testing.expectApproxEqAbs(want[1], try last(answers.results[0], want[0]), 1e-6);
+        try testing.expectEqual(1, notes.rows.items.len);
+        try testing.expectEqual(case.line, notes.rows.items[0].line);
+        try testing.expectEqual(frontend.Code.unsettled, notes.rows.items[0].code);
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case.node) != null);
     }
 }
 
