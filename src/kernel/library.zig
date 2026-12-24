@@ -54,9 +54,11 @@ pub const Run = struct {
 /// The elements of the widest vector.
 const widest = 8;
 
-/// The least cost of a piece, in outputs of a whole vector: some 3 us of
-/// BSIM4's kernel, against the microsecond that a meeting takes.
-const worth_a_meeting = 48;
+/// The least cost of a piece, in outputs of a whole vector: two vectors of
+/// BSIM4's kernel. Of 48, 24 and 12, the 24 is best without a loss: over 14
+/// circuits of 2 to 48 transistors on four workers 0.93, 0.84 and 0.83 of the
+/// time of one, the last with two circuits 6 and 9% slower (docs/DECISIONS.md KR9).
+const worth_a_meeting = 24;
 
 /// One run's batches, their cost together, and the pieces it is cut into.
 const Cut = struct {
@@ -96,14 +98,12 @@ pub fn run(pool: *exec.Pool, batches: []const Run) void {
     pool.run(pieces, &Cut{ .batches = batches, .total = total, .pieces = pieces }, Cut.piece);
 }
 
-/// Elements of one library chunk for a model writing `outputs` staged
-/// values per element: about 8,192 outputs a chunk. A BSIM4 chunk without a
-/// kernel (45 to 142 outputs, about 0.9 us an element) is 176 to 56
-/// elements, 50 us of work and up; with the bench kernel (19 outputs, about
-/// 0.09 us) 424 elements, some 38 us, against the 20 us a sleeping worker
-/// takes to wake on this host (research/bottlenecks/logs/pool_bench_idle.tsv).
-/// `exec.chunk_len` at most, and whole vectors of the widest width where it
-/// holds one, so only a batch's last chunk has elements left over.
+/// Elements of one library call for a model writing `outputs` staged values
+/// an element: about 8,192 outputs, 424 transistors with BSIM4's kernel (19
+/// outputs), so that a piece of many is limited and evaluated range by range,
+/// each while its columns are near. `exec.chunk_len` at most, and whole
+/// vectors of the widest width where it holds one, so only a batch's last
+/// call has elements left over.
 pub fn elementsPerChunk(outputs: u32) usize {
     assert(outputs >= 1);
     const wanted = @max(1, 8192 / outputs);
