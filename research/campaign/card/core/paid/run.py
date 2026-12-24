@@ -53,7 +53,14 @@ RECIPE = [f"git clone -q --depth 1 -b {BRANCH} https://github.com/OmarSiwy/SPICE
           'export NV=$(python3 -c "import nvidia, os; print(os.path.join(list(nvidia.__path__)[0], \'cu13\'))") && (chmod +x $NV/bin/* $NV/nvvm/bin/* || true) && '
           f"bash /w/{HERE}/run.sh image {OUT}"]
 APT, PIP = ["git", "g++", "xz-utils"], ["ziglang==0.17.1", "nvidia-cuda-nvcc==13.0.88", "nvidia-cuda-crt==13.0.88", "nvidia-cuda-runtime==13.0.96", "nvidia-nvvm==13.0.88"]
-image = modal.Image.debian_slim(python_version="3.12").apt_install(*APT).pip_install(*PIP).run_commands(*RECIPE, cpu=16, memory=32768)
+
+
+def build():
+    """The image's last step; a function, since only those take cores (modal 1.6.2)."""
+    subprocess.run(["bash", "-c", " && ".join(RECIPE)], check=True)
+
+
+image = modal.Image.debian_slim(python_version="3.12").apt_install(*APT).pip_install(*PIP).run_function(build, cpu=16, memory=32768, timeout=1200)
 
 
 @app.function(image=image, gpu="H100", volumes={"/vol": volume}, cpu=(16, 16), memory=32768, timeout=CAP, retries=0, max_containers=1, single_use_containers=True, scaledown_window=2)
