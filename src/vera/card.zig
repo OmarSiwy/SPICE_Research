@@ -26,6 +26,12 @@ const vera = @import("contract");
 const abi = @import("vera_abi");
 const tables = @import("tables.zig");
 
+/// What the simulator tells a device, by Verilog-A's names for it, and VerA's
+/// fields for them: the device's temperature in kelvin, the one the models
+/// were measured at in degrees Celsius, and `gmin` in siemens. `setGmin` stays
+/// beside its name for the ladder, which steps the `gmin` of finished cards.
+const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" } };
+
 /// The card entries of device `V`. A card is `Tables(V).word_count` words
 /// holding VerA's `Model`.
 pub fn Card(comptime V: type) type {
@@ -166,12 +172,6 @@ pub fn Card(comptime V: type) type {
 }
 
 // ---- private ----
-
-/// What the simulator tells a device, by Verilog-A's names for it, and VerA's
-/// fields for them: the device's temperature in kelvin, the one the models
-/// were measured at in degrees Celsius, and `gmin` in siemens. `setGmin` stays
-/// beside its name for the ladder, which steps the `gmin` of finished cards.
-const simulator = .{ .{ "$temperature", "temperature__" }, .{ "$tnom", "nom_temp__" }, .{ "$gmin", "gmin__" } };
 
 /// Each parameter of VerA's `Model`, paired with its field: every field
 /// but the host's (`...__`), what the set-up derives (`...__retained`) and its cache, by its own name or, for a

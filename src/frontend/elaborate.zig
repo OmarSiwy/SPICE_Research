@@ -64,6 +64,8 @@ pub const Settings = struct {
     clock: ?source.Clock = null,
     /// Whether an analysis asks for the circuit at rest beside its transient.
     rests: bool = true,
+    /// Whether an analysis moves charges: a transient, a small signal, a noise, poles.
+    moves: bool = false,
     /// Whether an analysis names every element: a sensitivity, a noise.
     names: bool = false,
     /// What this pass puts in another value's place.
@@ -396,7 +398,9 @@ pub const Elaborator = struct {
         for (surroundings) |value| {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
         }
-        const terminals = device.layoutOf(kind).terminal_count;
+        const layout = device.layoutOf(kind);
+        if (settings.moves and layout.site_count == 0) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
+        const terminals = layout.terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);

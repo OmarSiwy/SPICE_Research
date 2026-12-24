@@ -1,11 +1,11 @@
 //! Times and checks the netlist reader on real decks: a netlist in; the
 //! milliseconds of each stage, what the circuit holds, and on request
-//! whether it is the circuit of a dump, or its answers, out.
+//! whether it is the circuit of a dump, and the time of its run, out.
 //!
-//! Usage: `frontend-driver <deck> [workers=<n>] [repeats=<n>] [same=<dump>] [run[=<raw>]]`
+//! Usage: `frontend-driver <deck> [workers=<n>] [repeats=<n>] [same=<dump>] [run]`
 //! `same` builds the dump's circuit (`src/description.zig`) and names the
-//! first table in which the two differ; `run` runs the deck's session and
-//! prints its status, and every value of an operating point; <raw> is ngspice's binary raw file.
+//! first table in which the two differ; `run` runs the deck and prints how
+//! each analysis ended. `circuit-spice` writes the answers.
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
@@ -34,7 +34,6 @@ pub fn main(init: std.process.Init) !void {
     var workers: u32 = 1;
     var repeats: u32 = 1;
     var dump: ?[]const u8 = null;
-    var raw: ?[]const u8 = null;
     var runs = false;
     for (arguments[2..]) |argument| {
         if (std.mem.cutPrefix(u8, argument, "workers=")) |value| {
@@ -43,9 +42,6 @@ pub fn main(init: std.process.Init) !void {
             repeats = try std.fmt.parseInt(u32, value, 10);
         } else if (std.mem.cutPrefix(u8, argument, "same=")) |value| {
             dump = value;
-        } else if (std.mem.cutPrefix(u8, argument, "run=")) |value| {
-            raw = value;
-            runs = true;
         } else if (std.mem.eql(u8, argument, "run")) {
             runs = true;
         } else return error.Usage;
@@ -77,7 +73,7 @@ pub fn main(init: std.process.Init) !void {
         for (circuit.batches) |batch| devices += batch.instance_count;
         try out.print("read {d:.3} ms, build {d:.3} ms, best of {d} on {d} workers: {d} nodes, {d} sources, {d} resistors, {d} capacitors, {d} devices of {d} cards\n", .{ best[0], best[1], repeats, workers, circuit.nodeCount(), circuit.voltage_sources.volts.len, circuit.resistors.siemens.len, circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len, devices, circuit.batches.len });
         if (dump) |path| try compare(init, out, circuit, path);
-        if (runs) simulate(init, gpa, out, &pool, &deck, &notes, raw) catch |err| return refused(out, &notes, err);
+        if (runs) simulate(init, gpa, out, &pool, &deck, &notes) catch |err| return refused(out, &notes, err);
         try notes.write(out);
     }
 }
@@ -126,18 +122,12 @@ fn same(out: *std.Io.Writer, table: []const u8, one: anytype, two: @TypeOf(one))
     return error.Differ;
 }
 
-fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer, pool: *exec.Pool, deck: *frontend.Deck, notes: *frontend.Notes, raw: ?[]const u8) !void {
-    const arena = init.arena.allocator();
+fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer, pool: *exec.Pool, deck: *frontend.Deck, notes: *frontend.Notes) !void {
     var memory: run.Memory = .init(gpa, init.io);
     defer memory.deinit();
     const start: std.Io.Timestamp = .now(init.io, .awake);
-    const answers = try deck.simulate(&memory, arena, init.io, pool, notes, &advise.borrowed.machine, Unpinned{});
+    const answers = try deck.simulate(&memory, init.arena.allocator(), init.io, pool, notes, &advise.borrowed.machine, Unpinned{});
     const took = start.durationTo(.now(init.io, .awake));
-    if (raw) |path| try answers.write(gpa, init.io, .{ .format = .binary, .path = path });
-    for (answers.statuses, answers.results) |status, result| {
-        try out.print("{t}: {s}, {d} points, {d} columns\n", .{ status, result.plotname, result.npoints, result.varnames.len });
-        if (result.npoints == 1 and !result.is_complex and result.varnames.len < 200) for (result.varnames, result.data) |name, value| try out.print("  {s} = {e}\n", .{ name, value });
-    }
-    try answers.printMeasures(out, try deck.measures(arena, notes));
+    for (answers.statuses, answers.results) |status, result| try out.print("{t}: {s}, {d} points, {d} columns\n", .{ status, result.plotname, result.npoints, result.varnames.len });
     try out.print("run {d:.3} ms\n", .{@as(f64, @floatFromInt(took.nanoseconds)) * 1e-6});
 }

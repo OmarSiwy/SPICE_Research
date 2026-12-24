@@ -8,12 +8,14 @@
 //!
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
+//! - `pub const unread`: what ngspice's models do not read of a card, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
 //! - `pub fn kindOf(name: []const u8) ?device.Kind`
 //! - `pub fn polarityOf(name: []const u8) ?[]const u8`
 //! - `pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8`
-//! - `pub fn inMetres(name: []const u8, parameters: []device.Parameter) void`
+//! - `pub fn isMissing(model: []const u8, written: []const u8) bool`
+//! - `pub fn inUnits(name: []const u8, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 
 const std = @import("std");
@@ -22,6 +24,9 @@ const device = @import("device");
 /// What a `.model`'s type says: the letter its elements open with, the sign
 /// of its carriers, and the model itself where the type names one.
 pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
+
+/// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
+pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
@@ -70,6 +75,19 @@ const synonyms = [_][2][]const u8{
     .{ "*", "vt0=vto" },
 };
 
+/// Per model what ngspice 47's reads and the engine's has no parameter for:
+/// `research/frontend/missing.py` finds them. Left out here are names that do
+/// nothing without another of them, and self-heating's, which is off.
+const missing = [_][2][]const u8{
+    .{ "diode", "ikp jtun jtunsw rsw ttt1 ttt2 vp" },
+    .{ "gummel_poon", "ctc cte cts ibc ibe rco tbf1 tbf2 tbr1 tbr2 tirb1 tirb2 tis1 tis2 tisc1 tisc2 tise1 tise2 tiss1 tiss2 titf1 titf2 tlev tlevc tmjc1 tmjc2 tmje1 tmje2" },
+    .{ "gummel_poon", "tmjs1 tmjs2 tnc1 tnc2 tne1 tne2 tnf1 tnf2 tnr1 tnr2 tns1 tns2 ttf1 ttf2 ttr1 ttr2 tvaf1 tvaf2 tvar1 tvar2 tvjc tvje tvjs" },
+    .{ "vbic13_4t", "dtemp selft" },
+    .{ "hfet1", "delf fgds kappa rf ri" },
+    .{ "mos6", "nvth" },
+    .{ "vdmos", "vp" },
+};
+
 /// The type `word`, in any case, names; null for one no card here takes.
 pub fn typeOf(word: []const u8) ?Type {
     var buffer: [16]u8 = undefined;
@@ -114,10 +132,25 @@ pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8 {
     return null;
 }
 
-/// Turns the mobility of a BSIM4 card in square centimetres into square
-/// metres, its dependences on length and width with it. ngspice does so to
-/// the mobility at hand, which is above one exactly where the card's is.
-pub fn inMetres(name: []const u8, parameters: []device.Parameter) void {
+/// Whether ngspice's model reads `written`, in any case, and the engine's `model` has nothing like it.
+pub fn isMissing(model: []const u8, written: []const u8) bool {
+    for (missing) |row| {
+        if (!std.mem.eql(u8, row[0], model)) continue;
+        var words = std.mem.tokenizeScalar(u8, row[1], ' ');
+        while (words.next()) |word| if (std.ascii.eqlIgnoreCase(word, written)) return true;
+    }
+    return false;
+}
+
+/// Turns a card's values into the units its engine model reads: a bipolar
+/// transistor's `tnom` into kelvin; the mobility of a BSIM4 card in square
+/// centimetres into square metres, its dependences on length and width with
+/// it. ngspice does so to the mobility at hand, which is above one exactly
+/// where the card's is.
+pub fn inUnits(name: []const u8, parameters: []device.Parameter) void {
+    if (std.mem.eql(u8, name, "gummel_poon")) for (parameters) |*parameter| {
+        if (std.ascii.eqlIgnoreCase(parameter.name, "tnom")) parameter.value += 273.15;
+    };
     if (!std.mem.eql(u8, name, "bsim4va")) return;
     const mobilities = [_][]const u8{ "u0", "lu0", "wu0", "pu0" };
     var last: f64 = 0;
@@ -152,6 +185,7 @@ test "types and levels name ngspice's models" {
 
 test "a second spelling is the parameter ngspice gives the same number" {
     // Oracle: ngspice 47 `dio.c`, `bjt.c` and `mos1.c`, by hand: `vb` is a breakdown in one and an Early voltage in the other.
+    try testing.expect(isMissing("gummel_poon", "TNF1") and isMissing("gummel_poon", "tbf2") and !isMissing("diode", "is"));
     try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
     try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
     try testing.expectEqualStrings("vto", synonymOf("mos1", "VT0").?);
@@ -161,8 +195,8 @@ test "a second spelling is the parameter ngspice gives the same number" {
 test "a mobility in square centimetres is one in square metres, and one in metres stays" {
     // Oracle: `b4temp.c`: `if (u0 > 1.0) u0 /= 1.0e4`.
     var card = [_]device.Parameter{ .{ .name = "U0", .value = 100 }, .{ .name = "lu0", .value = 2 }, .{ .name = "ua", .value = 5 } };
-    inMetres("bsim4va", &card);
+    inUnits("bsim4va", &card);
     try testing.expectEqual([3]f64{ 0.01, 2e-4, 5 }, [3]f64{ card[0].value, card[1].value, card[2].value });
-    inMetres("bsim4va", &card);
+    inUnits("bsim4va", &card);
     try testing.expectEqual(@as(f64, 0.01), card[0].value);
 }

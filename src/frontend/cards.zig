@@ -156,7 +156,11 @@ pub const Cards = struct {
                 made.parameters = dropped(made.parameters, "m");
             }
             for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
-            models.inMetres(name, made.parameters);
+            for (models.unread) |row| if (std.mem.eql(u8, row[0], name) and made.worth(row[1]) != null) {
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
+                made.parameters = dropped(made.parameters, row[1]);
+            };
+            models.inUnits(name, made.parameters);
         }
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
@@ -287,12 +291,20 @@ pub const Cards = struct {
         for (model.parameters) |parameter| {
             if (try cards.has(gpa, model.kind.?, parameter.name)) {
                 try kept.append(cards.arena, parameter);
+            } else if (parameter.value != 0 and (models.isMissing(@tagName(model.kind.?), parameter.name) or try cards.isBinning(gpa, model.kind.?, parameter.name))) {
+                return refuse(evaluator, .unsupported, model.place, "{t} has no '{s}' here, which ngspice's model has: its answer would be another's", .{ model.kind.?, parameter.name });
             } else if (!isLimit(parameter.name)) {
                 try evaluator.notes.warn(&evaluator.outline.files, .ignored, model.place, "{t} has no parameter '{s}': left out", .{ model.kind.?, parameter.name });
             }
         }
         made.parameters = kept.items;
         return made;
+    }
+
+    /// Whether `name` is how a parameter the model does have changes with
+    /// length, width or both, `lvth0` of `vth0`: a limit of a bin is none.
+    fn isBinning(cards: *Cards, gpa: Allocator, kind: device.Kind, name: []const u8) Allocator.Error!bool {
+        return name.len > 1 and std.mem.findScalar(u8, "lwp", std.ascii.toLower(name[0])) != null and try cards.has(gpa, kind, name[1..]);
     }
 
     /// The parameter that alone draws `failure` from the card's model, as `name=value`; else what is known.
@@ -330,7 +342,7 @@ const Task = struct {
 
 // ---- private ----
 
-fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
+fn refuse(evaluator: *const Evaluator, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);
 }
 

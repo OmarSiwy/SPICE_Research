@@ -16,6 +16,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const plan = @import("plan");
 const run = @import("run");
 const expression = @import("expression.zig");
@@ -122,6 +123,8 @@ const Asker = struct {
             .sens => {
                 const output = try asker.quantity(cursor);
                 if (cursor.peek() != 0) return asker.refuse(.unsupported, cursor.place(), "the sensitivity of a small signal is not built", .{});
+                // What has charges is a transistor or a diode; the linear sources and the coils have none.
+                for (asker.built.circuit.batches) |batch| if (device.productionOf(device.kindOf(batch)) != null and device.layoutOf(device.kindOf(batch)).site_count > 0) break try evaluator.notes.warn(&evaluator.outline.files, .ignored, control.card, "the sensitivity to what a transistor's or a diode's card says is not given", .{});
                 try asker.sens.append(arena, .{ .output = output });
                 try asker.query("sens", asker.sens.items.len - 1);
             },
@@ -132,7 +135,20 @@ const Asker = struct {
             },
             .option, .temperature, .initial, .nodeset, .save, .measure, .step => {},
         }
-        if (cursor.peek() != 0 and control.kind == .op) try evaluator.notes.warn(&evaluator.outline.files, .ignored, cursor.place(), "what follows .op is not read", .{});
+        const reads_all = switch (control.kind) {
+            .op, .ac, .noise, .tf, .pz => false,
+            // They look at the rest of their card themselves, or in a place of their own.
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .measure, .step => true,
+        };
+        const left = cursor.peek();
+        if (reads_all or left == 0) return;
+        const at = cursor.place();
+        // How often a noise prints what each part gives: the parts are not told.
+        if (control.kind == .noise and std.ascii.isDigit(left)) {
+            _ = try evaluator.value(cursor);
+            if (cursor.peek() == 0) return evaluator.notes.warn(&evaluator.outline.files, .ignored, at, "the noise of each element is not given, only the sum", .{});
+        }
+        return asker.refuse(.unsupported, at, "what stands from here on this card is not read", .{});
     }
 
     /// `.pz in+ in- out 0 vol pol|zer|pz`; `.pz v(out) source`; or `.pz`
@@ -406,9 +422,11 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
         .op, .dc, .ac, .noise, .tf, .sens, .pz => {
             rests.* = true;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
+            asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz;
         },
         .temperature => asked.settings.temperature = try evaluator.value(cursor),
         .tran => {
+            asked.settings.moves = true;
             const step = try evaluator.value(cursor);
             const end = try evaluator.value(cursor);
             if (!(step > 0) or !(end > 0) or !std.math.isFinite(end)) return refuse(evaluator, .value, control.card, "a transient's step and end are positive", .{});

@@ -2,27 +2,44 @@
 """The netlist reader over a corpus of decks whose answers are known: every deck read and run, and one line each
 saying whether it passed, was refused and why, or answered wrong.
 
-Usage: python3 -I corpus.py <frontend-driver> <corpus/tests/netlist> [out=<tsv>] [<part of a deck's path>...]
+Usage: python3 -I corpus.py <circuit-spice> <corpus/tests/netlist> [out=<tsv>] [known=<tsv>] [<part of a deck's path>...]
+`known` is an earlier run's `out` (verdicts.tsv beside this script): what changed since is printed, and a change
+ends the script with 1.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
 Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence;
 `wrong`, with the first column that is off; `failed`, the run did not complete; `crashed`; `unjudged`, the oracle
 is one this script does not read (`checks`). A deck that must be refused passes when it is.
 """
+import array
+import bisect
 import collections
 import concurrent.futures
 import glob
 import json
 import math
 import os
-import struct
 import subprocess
 import sys
 import tempfile
 
 
+class Table:
+    """The values of a plot; one becomes a Python number where it is asked for."""
+
+    def __init__(self, values, columns, rows, both):
+        self.values, self.columns, self.rows, self.both = values, columns, rows, both
+
+    def __len__(self):
+        return self.rows
+
+    def at(self, row, column):
+        k = row * self.columns + column
+        return complex(self.values[2 * k], self.values[2 * k + 1]) if self.both else complex(self.values[k])
+
+
 def plots_of(data):
-    """The plots of a binary raw file: name, columns, rows of complex values."""
+    """The plots of a binary raw file: name, columns, `Table`."""
     plots, at = [], 0
     while at < len(data):
         end = data.index(b"Binary:\n", at) + 8
@@ -32,9 +49,7 @@ def plots_of(data):
         both = "complex" in fields["Flags"].lower()
         names = [line.split("\t")[2].lower() for line in head if line.startswith("\t")]
         width = count * (2 if both else 1)
-        values = struct.unpack_from(f"<{width * rows}d", data, end)
-        table = [[complex(values[r * width + 2 * c], values[r * width + 2 * c + 1]) if both else complex(values[r * width + c]) for c in range(count)] for r in range(rows)]
-        plots.append((fields["Plotname"].strip(), names, table))
+        plots.append((fields["Plotname"].strip(), names, Table(array.array("d", data[end:end + 8 * width * rows]), count, rows, both)))
         at = end + 8 * width * rows
     return plots
 
@@ -60,7 +75,7 @@ def column(names, name):
 
 def roots(plot, start):
     """The core's poles or zeros: one row, a column a root."""
-    return [value for name, value in zip(plot[1], plot[2][0] if plot[2] else []) if name.startswith(start)]
+    return [value for name, value in ((name, plot[2].at(0, k)) for k, name in enumerate(plot[1]) if plot[2]) if name.startswith(start)]
 
 
 def unlike(wanted, found, told):
@@ -75,13 +90,14 @@ def unlike(wanted, found, told):
 
 
 def at_axis(table, axis, col, x):
-    """Column `col` at `x` of the axis, on the line between its neighbours."""
-    for before, after in zip(table, table[1:]):
-        low, high = before[axis].real, after[axis].real
-        if low <= x <= high:
-            return before[col] + (after[col] - before[col]) * ((x - low) / (high - low) if high > low else 0)
-    ends = [row[col] for row in table if abs(row[axis].real - x) <= 1e-9 * abs(x)]
-    return ends[0] if ends else complex(math.nan)
+    """Column `col` at `x` of the axis, which rises, on the line between its neighbours."""
+    after = bisect.bisect_left(range(len(table)), x, key=lambda row: table.at(row, axis).real)
+    if 0 < after < len(table):
+        low, high = table.at(after - 1, axis).real, table.at(after, axis).real
+        one, two = table.at(after - 1, col), table.at(after, col)
+        return one + (two - one) * ((x - low) / (high - low))
+    end = min(after, len(table) - 1)
+    return table.at(end, col) if len(table) > 0 and abs(table.at(end, axis).real - x) <= 1e-9 * abs(x) else complex(math.nan)
 
 
 def judge(want, plot):
@@ -103,7 +119,7 @@ def judge(want, plot):
     if want["match"] == "unordered":
         left = list(range(len(table)))
         for row in range(len(next(iter(want["columns"].values()))["values"])):
-            hit = next((r for r in left if all(close(table[r][columns[n]], value(t["values"][row]), t["rtol"], t["atol"]) for n, t in want["columns"].items())), None)
+            hit = next((r for r in left if all(close(table.at(r, columns[n]), value(t["values"][row]), t["rtol"], t["atol"]) for n, t in want["columns"].items())), None)
             if hit is None:
                 return f"no row like expected row {row}"
             left.remove(hit)
@@ -114,7 +130,7 @@ def judge(want, plot):
             row = rows[k] if rows else k
             # ngspice adds its step up, point by point, and strays; the core multiplies.
             stray = 1e-9 * max(abs(v) for v in axis["values"])
-            if row >= len(table) or not close(table[row][along], complex(x), axis["rtol"], axis["atol"] + stray):
+            if row >= len(table) or not close(table.at(row, along), complex(x), axis["rtol"], axis["atol"] + stray):
                 return f"row {row} is not at {axis['name']}={x}"
     for name, told in want["columns"].items():
         for k, wanted in enumerate(told["values"]):
@@ -124,7 +140,7 @@ def judge(want, plot):
                 row = rows[k] if rows else k
                 if row >= len(table):
                     return f"{len(table)} rows, and one numbered {row} wanted"
-                got = table[row][columns[name]]
+                got = table.at(row, columns[name])
             if told.get("magnitude"):
                 got = complex(abs(got))
             if not close(got, value(wanted), told["rtol"], told["atol"]):
@@ -132,20 +148,20 @@ def judge(want, plot):
     return None
 
 
-def verdict(driver, deck):
+def verdict(spice, deck):
     expect = json.load(open(deck[:-3] + ".expected.json"))["expect"]
     with tempfile.TemporaryDirectory() as work:
         raw = os.path.join(work, "raw")
         try:
-            done = subprocess.run([driver, os.path.basename(deck), f"run={raw}"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
+            done = subprocess.run([spice, os.path.basename(deck), f"out={raw}", "format=raw", "threads=1"], capture_output=True, text=True, errors="replace", timeout=120, cwd=os.path.dirname(deck))
         except subprocess.TimeoutExpired:
             return "failed", "120 seconds"
-        said = [line.split(": refused: ", 1)[1] for line in done.stdout.splitlines() if ": refused: " in line]
+        said = [line.split(": refused: ", 1)[1] for line in done.stderr.splitlines() if ": refused: " in line]
         if done.returncode == 2:
-            return ("pass" if expect["status"] == "error" else "refused"), said[0]
-        if done.returncode != 0:
+            return ("pass" if expect["status"] == "error" else "refused"), (said or done.stderr.splitlines() or ["?"])[0][:200]
+        if done.returncode not in (0, 1):
             return "crashed", (done.stderr.strip().splitlines() or ["?"])[0][:200]
-        states = [line for line in done.stdout.splitlines() if ", refused: " in line or line.startswith(("failed", "not_converged", "cancelled"))]
+        states = [line for line in done.stdout.splitlines() if "NOT COMPLETE" in line]
         if expect["status"] == "error":
             return ("pass" if states else "wrong"), "" if states else "accepted, and it must be refused"
         if states:
@@ -181,20 +197,25 @@ def verdict(driver, deck):
 def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
-    driver, root = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-    out = next((a[4:] for a in sys.argv[3:] if a.startswith("out=")), None)
-    parts = [a for a in sys.argv[3:] if not a.startswith("out=")]
-    decks = sorted(d for d in glob.glob(os.path.join(root, "**", "*.sp"), recursive=True) if os.path.exists(d[:-3] + ".expected.json"))
+    spice, root = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    told = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
+    parts = [a for a in sys.argv[3:] if "=" not in a]
+    known = {}
+    if "known" in told:
+        known = {deck: state for state, deck, _ in (line.rstrip("\n").split("\t") for line in open(told["known"]))}
+    decks = sorted(os.path.relpath(d, root) for d in glob.glob(os.path.join(root, "**", "*.sp"), recursive=True) if os.path.exists(d[:-3] + ".expected.json"))
     decks = [d for d in decks if not parts or any(p in d for p in parts)]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        verdicts = list(pool.map(lambda deck: verdict(driver, deck), decks))
-    lines = [f"{state}\t{os.path.relpath(deck, root)}\t{why}" for deck, (state, why) in zip(decks, verdicts)]
-    if out:
-        open(out, "w").write("\n".join(lines) + "\n")
-    else:
-        print("\n".join(lines))
+        verdicts = list(pool.map(lambda deck: verdict(spice, os.path.join(root, deck)), decks))
+    lines = [f"{state}\t{deck}\t{why}" for deck, (state, why) in zip(decks, verdicts)]
+    if "out" in told:
+        open(told["out"], "w").write("\n".join(lines) + "\n")
+    changed = [f"{known[deck]} -> {line}" for deck, line, (state, _) in zip(decks, lines, verdicts) if deck in known and state != known[deck]]
+    if known or "out" not in told:
+        print("\n".join(changed if known else lines))
     print(collections.Counter(state for state, _ in verdicts).most_common(), file=sys.stderr)
+    return 1 if changed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

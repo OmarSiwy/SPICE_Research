@@ -5,9 +5,9 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 
 | File | What it does |
 |---|---|
-| `driver.zig` | `zig build frontend-driver`: times reading and building a deck, compares its circuit with a dump's (`same=`), runs it (`run`, `run=<raw file>`) |
+| `driver.zig` | `zig build frontend-driver`: times reading and building a deck, compares its circuit with a dump's (`same=`), times its run (`run`) |
 | `same.py` | writes the 36 circuits of `research/vs-ngspice/compare.py` as decks and as dumps and asks the driver whether each pair is one circuit, bit for bit |
-| `corpus.py` | runs ESpice's decks with known answers (Scouren/Conformance-Suite, `tests/netlist`) and gives each a verdict: `pass`, `refused` and why, `wrong`, `failed` (stopped), `crashed`, `unjudged` |
+| `corpus.py`, `verdicts.tsv` | runs `circuit-spice` on ESpice's decks with known answers (Scouren/Conformance-Suite, `tests/netlist`) and gives each a verdict: `pass`, `refused` and why, `wrong`, `failed` (stopped), `crashed`, `unjudged` |
 | `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
@@ -15,9 +15,10 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 ```sh
 zig build frontend-driver -Doptimize=ReleaseFast -Dmodels=all --prefix <folder>
 python3 -I research/frontend/same.py <folder>/bin/frontend-driver
-python3 -I research/frontend/corpus.py <folder>/bin/frontend-driver <Conformance-Suite>/tests/netlist out=verdicts.tsv
+zig build programs -Dmodels=all --prefix <folder>
+python3 -I research/frontend/corpus.py <folder>/bin/circuit-spice <Conformance-Suite>/tests/netlist known=research/frontend/verdicts.tsv
 ```
 
-Through `busy.sh`; the corpus takes about eight minutes with a debug build of every model. Its last line is the count of each verdict.
+Through `busy.sh`; the corpus takes 13 seconds. Its last line is the count of each verdict.
 **`wrong` counts what was answered, called complete and off**, by the corpus's oracle. Some of its oracles are older than
 ngspice 47: a deck is the core's fault only when ngspice 47 itself agrees with the oracle.

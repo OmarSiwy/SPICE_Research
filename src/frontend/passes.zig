@@ -116,7 +116,7 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
             const put = [1]Override{.{ .target = told.target, .name = told.name, .value = value }};
             try steps.append(arena, .{
                 .overrides = try std.mem.concat(arena, Override, &.{ outer.overrides, &put }),
-                .label = try arena.print("{s}{s}{s}={s}", .{ outer.label, if (outer.label.len > 0) ", " else "", told.spelled, try brief(arena, value) }),
+                .label = try arena.print("{s}{s}{s}={d}", .{ outer.label, if (outer.label.len > 0) ", " else "", told.spelled, value }),
             });
         };
     };
@@ -258,15 +258,6 @@ fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told
     if (values.items.len == 0) return refuse(evaluator, control.card, "a step through no value", .{});
     const spelled = try arena.dupe(u8, word);
     return .{ .target = target, .name = names.of(word), .spelled = std.ascii.lowerString(spelled, spelled), .values = values.items };
-}
-
-/// `value` in at most six digits: `1000`, `0.25`, `1e-14`.
-fn brief(arena: Allocator, value: f64) Allocator.Error![]const u8 {
-    const text = try arena.print("{e:.5}", .{value});
-    const split = std.mem.findScalar(u8, text, 'e') orelse return text;
-    const digits = std.mem.trimEnd(u8, std.mem.trimEnd(u8, text[0..split], "0"), ".");
-    if (@abs(value) != 0 and (@abs(value) < 1e-3 or @abs(value) >= 1e6)) return arena.print("{s}{s}", .{ digits, text[split..] });
-    return arena.print("{d}", .{std.fmt.parseFloat(f64, text) catch unreachable});
 }
 
 fn refuse(evaluator: *Evaluator, place: Place, comptime format: []const u8, arguments: anytype) Error {

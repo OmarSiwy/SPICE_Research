@@ -483,6 +483,9 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d temp=-300\n.model d d\n.op\n", .value, 3 },
         .{ "t\nv1 a 0 1\n.temp -300\n.op\n", .value, 1 },
+        .{ "t\nv1 a 0 1\n.op 1n\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d jtun=1u\n.op\n", .unsupported, 4 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
