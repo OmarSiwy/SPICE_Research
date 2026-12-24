@@ -219,7 +219,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
             attempt.target = at;
         }
         const weight = [1]f64{weights.current};
-        const columns: [4][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope}, &.{0} };
+        const columns: [3][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope} };
         system.standAt(at, &weight);
 
         solver.integrate.companion.history(pool, .w4, columns, rows.reads(), history);

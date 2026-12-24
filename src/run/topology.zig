@@ -146,6 +146,8 @@ pub const Topology = struct {
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
         for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
+        // The mesh is the whole circuit: nothing is left to tear it from, and the direct factor takes it.
+        if (std.mem.allEqual(bool, mesh_of, true)) return;
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));

@@ -60,10 +60,6 @@ pub const Item = enum(u8) {
     /// counted it (`Features.dissected`): it builds the ordering's factor
     /// structure only where its counts repay it (`plan.ordering.pays`).
     nested_dissection,
-    /// B5, the step machine: TR-BDF2 chosen by cost, events located on the
-    /// step's interpolant. Mode. Admitted by a transient with a digital
-    /// share and no oscillator driving the loop.
-    step_machine,
     /// A6, adjoint sampled noise. An analysis. Admitted by a transient.
     adjoint_sampled_noise,
     /// B4, multilevel Monte Carlo on a shared factor. An estimator. Admitted by more than one sample.
@@ -96,7 +92,7 @@ pub const Item = enum(u8) {
         return switch (item) {
             .nested_dissection, .bit_equal_bypass, .host_ceiling_gate => .exact,
             .torn_krylov, .held_factor, .replay_budget => .tolerance,
-            .step_machine, .wave_order_start => .mode,
+            .wave_order_start => .mode,
             .adjoint_sampled_noise, .warped_envelope => .analysis,
             .multilevel_monte_carlo => .estimator,
         };
@@ -107,7 +103,6 @@ pub const Item = enum(u8) {
     pub fn admits(item: Item, features: *const Features) bool {
         return switch (item) {
             .nested_dissection => features.dissected != null,
-            .step_machine => features.family == .transient and features.digital_share > 0 and !features.hints.oscillatory,
             .adjoint_sampled_noise => features.family == .transient,
             .multilevel_monte_carlo => features.samples > 1,
             .torn_krylov => iterativePays(features),
@@ -140,17 +135,14 @@ pub const Contract = struct {
     /// `tests/torn.zig`: the direct solve, the recomputed residual, the
     /// fallback, the lanes; docs/DECISIONS.md TK6), and so is the
     /// wave-order start (`tests/wave_order.zig`: the unchanged acceptance
-    /// test; decision RM6), and so is the step machine (`tests/step_machine.zig`:
-    /// its error against the closed forms and fewer steps than the incumbent
-    /// at matched accuracy, T10, T11; `tests/digital.zig`: the counter's
-    /// crossings; decision OR5), and so is the held factor (`tests/held.zig`,
+    /// test; decision RM6), and so is the held factor (`tests/held.zig`,
     /// `held/tests.zig`: the exact factor's steps, answers and lanes; docs/BENCH.md
     /// section 33: the testbed's counts and added error), and so is replay on
     /// a budget (`tests/replay.zig`: the loop's steps, the added error, the
     /// lanes and workers; docs/BENCH.md section 35 and `research/replay`:
     /// the testbed's counts and added error); every other item is empty until its builder
     /// proves it.
-    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .step_machine, .held_factor, .replay_budget }),
+    proven: Set = .initMany(&.{ .nested_dissection, .torn_krylov, .wave_order_start, .held_factor, .replay_budget }),
 
     /// The `reference` setting: the incumbent with exact levers, for regression runs.
     pub const reference: Contract = .{ .ceiling = .exact };
@@ -227,7 +219,7 @@ fn iterativePays(features: *const Features) bool {
 }
 
 comptime {
-    assert(@typeInfo(Item).@"enum".field_names.len == 11);
+    assert(@typeInfo(Item).@"enum".field_names.len == 10);
 }
 
 // ---- tests ----
@@ -248,7 +240,6 @@ test "Item.class is the class the brief registers each item under" {
     // Oracle: build brief 2.5, "Register these", read item by item and typed here.
     const expected = [_]struct { Item, Class }{
         .{ .nested_dissection, .exact },
-        .{ .step_machine, .mode },
         .{ .adjoint_sampled_noise, .analysis },
         .{ .multilevel_monte_carlo, .estimator },
         .{ .torn_krylov, .tolerance },
@@ -273,7 +264,6 @@ test "Item.admits follows the features each item is registered for" {
     thick.factor_pairs = 500_000;
     var mixed = base_features;
     mixed.family = .transient;
-    mixed.digital_share = 0.4;
     var oscillator = mixed;
     oscillator.hints.oscillatory = true;
     var ensemble = base_features;
@@ -306,9 +296,6 @@ test "Item.admits follows the features each item is registered for" {
         .{ .features = base_features, .item = .nested_dissection, .expected = false },
         .{ .features = thick, .item = .nested_dissection, .expected = false },
         .{ .features = counted, .item = .nested_dissection, .expected = true },
-        .{ .features = base_features, .item = .step_machine, .expected = false },
-        .{ .features = mixed, .item = .step_machine, .expected = true },
-        .{ .features = oscillator, .item = .step_machine, .expected = false },
         .{ .features = oscillator, .item = .warped_envelope, .expected = true },
         .{ .features = mixed, .item = .warped_envelope, .expected = false },
         .{ .features = mixed, .item = .adjoint_sampled_noise, .expected = true },

@@ -14,7 +14,7 @@ import statistics as st
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FLOOR, MEAN, ANY = 10e-6, 1.02, 1.10
+FLOOR, MEAN, ANY, BLIND = 10e-6, 1.02, 1.10, .9
 RATIOS = (("1. published point", "B", "A"), ("2. replay", "C", "B"), ("3. held factor", "D", "C"), ("the paper's: default over 47", "default", "47"),
           ("beside it: A over 47", "A", "47"), ("beside it: D over A", "D", "A"))
 
@@ -40,22 +40,29 @@ def mean(values):
 
 def main():
     out = next((w[8:].split(",") for w in sys.argv if w.startswith("without=")), [])
-    table = {r["circuit"]: r for r in csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t") if r["circuit"] not in out}
+    rows = [r for r in csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t") if r["circuit"] not in out]
+    table = {r["circuit"]: r for r in rows if r["kind"] != "meyer"}
+    print("set aside, Meyer's gate charge (README.md):", " ".join(r["circuit"] for r in rows if r["kind"] == "meyer"))
     runs, refused = collections.defaultdict(lambda: collections.defaultdict(dict)), collections.defaultdict(collections.Counter)
     for line in open(sys.argv[1]):
         r = json.loads(line)
-        if r["circuit"] in out:
+        if r["circuit"] not in table:
             continue
         if "refused" in r:
             refused[r["circuit"], r["arm"]][r["refused"]] += 1
         else:
             runs[r["circuit"]][r["arm"]][r["scale"]] = r
+    # An error that eight times the care does not lower is none of the steps': the reference's, the deck's or the model's. It
+    # would hide what sets two arms apart.
+    blind = [n for n, a in runs.items() if a.get("care") and a.get("A") and st.mean(r["rms"] for r in a["A"].values()) > FLOOR
+             and next(iter(a["care"].values()))["rms"] > BLIND * st.mean(r["rms"] for r in a["A"].values())]
+    print("says nothing, for eight times the care does not lower its error:", " ".join(blind) or "none" if any(a.get("care") for a in runs.values()) else "not asked (arms.py care)")
     for title, new, old in RATIOS:
         for part in (("kinds", "nodes") if new == "D" and old == "C" else ("kinds",)):
             print(f"\n== {title if part == 'kinds' else '4. held factor, circuits with nodes of their own'}: {new} over {old}")
             found, floor, left = {}, [], []
             for name, row in table.items():
-                if (row["kind"] == "nodes") != (part == "nodes"):
+                if (row["kind"] == "nodes") != (part == "nodes") or name in blind:
                     continue
                 a, b = runs[name].get(new, {}), runs[name].get(old) or (runs[name].get("47 once", {}) if old == "47" else {})
                 if not a or not b:

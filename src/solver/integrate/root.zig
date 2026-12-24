@@ -2,8 +2,8 @@
 //! each a Newton solve at a place `theta` in the step; then the time-grid
 //! policy's verdict (`policy.zig`, ngspice's grid; the integrator gives it
 //! only its order and error constant); then, on accept, the state commit
-//! (`events.state.Planes.commit`) for the accepted lanes, the dense output
-//! (`dense_output.zig`) and the defect audit (`defect.zig`); on reject, the
+//! (`events.state.Planes.commit`) for the accepted lanes and the dense
+//! output (`dense_output.zig`); on reject, the
 //! discard (`events.state.Planes.discard`), so the next attempt starts from
 //! the committed state. A stage point gets a `Stage`, whose device state is
 //! a read-only view: that a stage point never commits is a fact of the
@@ -11,7 +11,7 @@
 //! of the incumbent (backward Euler, the trapezoid, Gear-2) are real; the
 //! registered items here are contracts whose bodies are known gaps.
 //! Re-exports, and the stage contract.
-//! Cites: build brief 4.6, 4.7 and 2.5 items 2, 3 and 8.
+//! Cites: build brief 4.6, 4.7 and 2.5 item 8.
 //!
 //! Contents:
 //! - `pub const published`: which point of a converged step a run publishes.
@@ -22,10 +22,8 @@
 //! - `pub const clock`: `Clock`, each lane's grid and the incumbent's step control.
 //! - `pub const watch`: `Watch`, the crossings each lane watches and the check of one.
 //! - `pub const dense_output`: `DenseOutput`, `hermite`.
-//! - `pub const defect`: `samples`, `Ledger`, `worst`.
 //! - `pub const elements`: a step's passes over every entry, in vectors at any lane count.
 //! - `pub const policy`: ngspice's time-grid policy.
-//! - `pub const step_machine`: B5 (a known gap).
 //! - `pub const warped_envelope`: S4 (a known gap).
 //! - `pub const published`: which point of a converged step a run publishes.
 
@@ -45,14 +43,10 @@ pub const clock = @import("clock.zig");
 pub const watch = @import("watch.zig");
 /// The interpolant every accepted step exposes.
 pub const dense_output = @import("dense_output.zig");
-/// The defect audit and its charge ledger.
-pub const defect = @import("defect.zig");
 /// A step's passes over every entry, in vectors at any lane count.
 pub const elements = @import("elements.zig");
 /// ngspice's time-grid policy.
 pub const policy = @import("policy.zig");
-/// B5, the step machine.
-pub const step_machine = @import("step_machine.zig");
 /// S4, the warped envelope.
 pub const warped_envelope = @import("warped_envelope.zig");
 /// Which point of a converged step a run publishes.
@@ -86,10 +80,8 @@ test {
     _ = clock;
     _ = watch;
     _ = dense_output;
-    _ = defect;
     _ = elements;
     _ = policy;
-    _ = step_machine;
     _ = warped_envelope;
     _ = published;
 }

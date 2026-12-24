@@ -30,6 +30,7 @@
 //!     - `pub fn running(state: State) bool`
 //!     - `pub fn restart(state: *State, lane: usize, limit: u16) void`
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
+//!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn newton_update(...)`: the width-1 GPU entry of `accept`'s kernel, one thread per lane.
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
@@ -151,6 +152,15 @@ pub const State = struct {
             verdict.* = .failed;
             iterations.* += 1;
         }
+    }
+
+    /// Takes back the acceptance of `lane`, whose point does not hold: it
+    /// goes on from where it stands, or fails if that was its last iteration.
+    /// Asserts a lane that has just converged.
+    pub fn refuse(state: *State, lane: usize) void {
+        assert(state.verdicts[lane] == .converged);
+        assert(state.iterations[lane] >= 1);
+        state.verdicts[lane] = if (state.iterations[lane] == state.limits[lane]) .failed else .active;
     }
 
     // ---- private ----

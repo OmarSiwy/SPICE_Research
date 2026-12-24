@@ -11,8 +11,7 @@
 //! constant (`coefficients.Method`); breakpoints and a partition's bound
 //! clip the step it proposes (`events.breakpoints.clip`). The bound runs
 //! per row on the rows' summed charges, not per device charge state
-//! (docs/DECISIONS.md T3). TR-BDF2 brings its own estimate
-//! (`step_machine.zig`).
+//! (docs/DECISIONS.md T3).
 //! Cites: build brief 4.7 ("keep the integrator separate from the
 //! time-grid policy"); ngspice `cktterr.c`, `ckttrunc.c`, `dctran.c` and
 //! `traninit.c` through the `spice-engine` skill's NUMERICS.md ("Local
