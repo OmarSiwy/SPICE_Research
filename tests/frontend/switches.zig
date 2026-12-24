@@ -1,0 +1,187 @@
+//! Suite: switches, a netlist's S and W, from the deck to the answer: where
+//! one stands at rest, when it turns in each kind of band, an oscillator made
+//! of one against its closed form, and what is refused.
+//! Skips where the build has no `ideal_switch` (`-Dmodels=all` has).
+//! Cites: ngspice 47 `swload.c`, `cswload.c`; docs/DECISIONS.md NL12.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+/// The columns of `result` as rows of a point.
+const Points = struct {
+    result: core.Result,
+
+    fn column(points: Points, name: []const u8) !usize {
+        for (points.result.varnames, 0..) |named, at| if (std.mem.eql(u8, named, name)) return at;
+        return error.NoColumn;
+    }
+
+    fn value(points: Points, point: usize, at: usize) f64 {
+        return points.result.data[point * points.result.varnames.len + at];
+    }
+
+    /// Whether the switch that pulls `name` from 1 V to ground is closed at the last point up to `time`.
+    fn isClosed(points: Points, name: []const u8, time: f64) !bool {
+        const at = try points.column(name);
+        var point: usize = 0;
+        while (point + 1 < points.result.npoints and points.value(point + 1, 0) <= time) point += 1;
+        return points.value(point, at) < 0.5;
+    }
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`.
+fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
+    if (!@hasField(device.Kind, "ideal_switch")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+}
+
+// ---- tests ----
+
+test "at rest a switch stands by its control, and in its band by its flag or closed" {
+    // Oracle: `swload.c:43-88` and `cswload.c:65-88`, by hand. Controls 0.1, 0.5 and 0.9 V about a band of 0.5 +- 0.2:
+    // open, by the flag, closed. A band of zero or less is closed inside whatever the flag, and a W does not read its flag.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "", " ON", " OFF" }) |flag| {
+        const answers = try answer(arena.allocator(), "at rest\nv1 s 0 1\nvl l 0 0.1\nvm m 0 0.5\nvh h 0 0.9\nr1 s a 1k\nr2 s b 1k\nr3 s c 1k\nr4 s d 1k\nr5 s e 1k\nr6 s f 1k\n" ++
+            "i1 0 x 0.5m\nvx x 0 0\n" ++
+            "s1 a 0 l 0 keeps" ++ flag ++ "\ns2 b 0 m 0 keeps" ++ flag ++ "\ns3 c 0 h 0 keeps" ++ flag ++ "\ns4 d 0 m 0 turns" ++ flag ++ "\ns5 e 0 m 0 none" ++ flag ++ "\nw1 f 0 vx amps" ++ flag ++ "\n" ++
+            ".model keeps sw(vt=0.5 vh=0.2 ron=1 roff=1meg)\n.model turns sw(vt=0.5 vh=-0.2 ron=1 roff=1meg)\n.model none sw(vt=0.5 ron=1 roff=1meg)\n.model amps csw(it=0.5m ih=0.2m ron=1 roff=1meg)\n.op\n");
+        const points: Points = .{ .result = answers.results[0] };
+        for ([_]bool{ false, std.mem.eql(u8, flag, " ON"), true, true, true, false }, 'a'..) |closed, letter| {
+            const wanted: f64 = if (closed) 1.0 / 1001.0 else 1e6 / 1.001e6;
+            try testing.expectApproxEqRel(wanted, points.value(0, try points.column(&.{ 'v', '(', @intCast(letter), ')' })), 1e-9);
+        }
+    }
+}
+
+test "a switch turns where its control passes a level of its band, however long the step" {
+    // Oracle: `swload.c`'s four states worked by hand on straight lines: up to 5 V in 1 us, down in 1, up to 2.6 and
+    // down in 1 each, up to 5. A band of 2.5 +- 0.5 V that keeps closes at 3 V rising and opens at 2 V falling, and
+    // 2.6 V does not reach it. One of zero turns at 2.5 V. One that turns on entry, its control taken the other way
+    // round, starts above its band and closed, opens where the control reaches 2 V, closes at 3 V falling, and closes
+    // again at 2 V falling where it was entered from there. The W sees the same in milliamperes.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(),
+        \\turning
+        \\v1 s 0 1
+        \\vc c 0 pwl(0 0 1u 5 2u 0 3u 2.6 4u 0 5u 5)
+        \\r1 s a 1k
+        \\r2 s b 1k
+        \\r3 s d 1k
+        \\r4 s e 1k
+        \\rc c x 1k
+        \\vx x 0 0
+        \\s1 a 0 c 0 keeps
+        \\s2 b 0 0 c turned
+        \\s3 d 0 c 0 none
+        \\w1 e 0 vx amps
+        \\.model keeps sw(vt=2.5 vh=0.5 ron=1 roff=1meg)
+        \\.model turned sw(vt=-2.5 vh=-0.5 ron=1 roff=1meg)
+        \\.model none sw(vt=2.5 ron=1 roff=1meg)
+        \\.model amps csw(it=2.5m ih=0.5m ron=1 roff=1meg)
+        \\.tran 50n 5u
+    );
+    const points: Points = .{ .result = answers.results[0] };
+    const keeps = [_]f64{ 0.6e-6, 1.6e-6, 4.6e-6 };
+    const Case = struct { []const u8, bool, []const f64 };
+    for ([_]Case{
+        .{ "v(a)", false, &keeps },
+        .{ "v(b)", true, &.{ 0.4e-6, 1.4e-6, 2e-6 + 2.0 / 2.6 * 1e-6, 3e-6 + 0.6 / 2.6 * 1e-6, 4.4e-6 } },
+        .{ "v(d)", false, &.{ 0.5e-6, 1.5e-6, 2e-6 + 2.5 / 2.6 * 1e-6, 3e-6 + 0.1 / 2.6 * 1e-6, 4.5e-6 } },
+        .{ "v(e)", false, &keeps },
+    }) |case| {
+        const name, var closed, const turns = case;
+        errdefer std.debug.print("{s}\n", .{name});
+        for (turns) |time| {
+            // A step is 50 ns long, and a tenth of that after a turn.
+            try testing.expectEqual(closed, try points.isClosed(name, time - 0.1e-9));
+            closed = !closed;
+            try testing.expectEqual(closed, try points.isClosed(name, time + 6e-9));
+        }
+        try testing.expectEqual(closed, try points.isClosed(name, 5e-6));
+    }
+}
+
+test "an oscillator made of a switch keeps the period of its closed form" {
+    // Oracle: by hand: 5 V charges 1 nF through 1 kohm from 1.5 to 3.5 V in R C ln(3.5 / 1.5); 10 ohm across it take it
+    // back toward 5 * 10 / 1010 V with the time constant of both in parallel. ngspice 47 at its defaults is 8.5% short.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "relaxation\nv1 in 0 5\nr1 in c 1k\nc1 c 0 1n\ns1 c 0 c 0 sm\n.model sm sw(vt=2.5 vh=1 ron=10)\n.tran 10n 20u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const at = try points.column("v(c)");
+    var first: f64 = 0;
+    var latest: f64 = 0;
+    var count: f64 = -1;
+    for (1..points.result.npoints) |point| {
+        const from = points.value(point - 1, at);
+        const to = points.value(point, at);
+        if (!(from < 2.5 and to >= 2.5)) continue;
+        latest = points.value(point - 1, 0) + (2.5 - from) / (to - from) * (points.value(point, 0) - points.value(point - 1, 0));
+        count += 1;
+        // The first rise starts at 0 V, and every one after it at 1.5 V.
+        if (count == 0) first = latest;
+    }
+    const low = 5.0 * 10.0 / 1010.0;
+    const period = 1e-6 * @log(3.5 / 1.5) + 1e-9 * 1e4 / 1010.0 * @log((3.5 - low) / (1.5 - low));
+    try testing.expectEqual(22, count);
+    try testing.expectApproxEqRel(period, (latest - first) / count, 1e-4);
+}
+
+test "a W that is ON starts closed without an operating point, and an S does not" {
+    // Oracle: `cswload.c:39-56` and `dctran.c:387-392`: the flag is the state the first step keeps inside the band;
+    // `swload.c:99-108`: an S reads the unsolved control, 0 V, which lies under its band.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "uic\nv1 s 0 1\ni1 0 x 0.5m\nvx x 0 0\nvc c 0 0.5\nr1 s a 1k\nr2 s b 1k\nr3 s d 1k\nw1 a 0 vx amps ON\nw2 b 0 vx amps\ns1 d 0 c 0 volts ON\n" ++
+        ".model amps csw(it=0.5m ih=0.2m ron=1 roff=1meg)\n.model volts sw(vt=0.5 vh=0.2 ron=1 roff=1meg)\n.tran 1u 5u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    for ([_][]const u8{ "v(a)", "v(b)", "v(d)" }, [_]bool{ true, false, false }) |name, closed| {
+        try testing.expectEqual(closed, try points.isClosed(name, 1e-6));
+        try testing.expectEqual(closed, try points.isClosed(name, 5e-6));
+    }
+}
+
+test "a sweep over a switch that remembers is refused by its name, and one over a switch that does not is answered" {
+    // Oracle: DECISIONS NL12: the points of a sweep do not know one another. Without a band 0 to 5 V in halves
+    // leave the switch open up to 2 V; at 2.5 V, its level, it is closed as at rest.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const text = "sweep\nvc c 0 0\nv1 s 0 1\nr1 s a 1k\ns1 a 0 c 0 sm\n.dc vc 0 5 0.5\n.model sm sw(ron=1 vt=2.5";
+    const refused = try answer(arena.allocator(), text ++ " vh=0.5)\n");
+    try testing.expectEqual(device.Kind.ideal_switch, refused.refusal.?.hysteresis);
+    const answers = try answer(arena.allocator(), text ++ ")\n");
+    try testing.expectEqual(null, answers.refusal);
+    const points: Points = .{ .result = answers.results[0] };
+    for (0..11) |point| try testing.expectEqual(point >= 5, points.value(point, try points.column("v(a)")) < 0.5);
+}

@@ -25,7 +25,8 @@
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
 //! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
-//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
+//! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
+//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives or switches.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -227,12 +228,18 @@ pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     return sameCard(batch, given);
 }
 
-/// Whether `whole` holds a hand-written model that declares `State`: the
-/// digital primitives, whose bits move along a run.
+/// Whether `batch` is of switches with hysteresis: inside the band they stay
+/// where the points before left them (`ideal_switch.va`).
+pub fn hasHysteresis(batch: Batch) bool {
+    return isSwitch(batch) and (parameterOf(batch, "vh") catch return true) != 0;
+}
+
+/// Whether `whole` holds a model whose position moves along a run: the
+/// digital primitives, hand-written with a `State`, and switches.
 pub fn holdsDigitalState(whole: *const circuit.Circuit) bool {
     for (whole.batches) |batch| {
         const kind = kindOf(batch);
-        if (models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
+        if (isSwitch(batch) or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
     }
     return false;
 }
@@ -301,6 +308,11 @@ pub fn classFields(comptime D: type) u64 {
 }
 
 // ---- private ----
+
+/// Whether `batch` is of switches (`models/ideal_switch.va`).
+fn isSwitch(batch: Batch) bool {
+    return std.mem.eql(u8, @tagName(kindOf(batch)), "ideal_switch");
+}
 
 /// The class mask of every one of `count` fields.
 fn everyField(count: u32) u64 {

@@ -45,6 +45,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
     .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
     .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
+    .{ "sw", Type{ .letter = 's', .name = "ideal_switch" } },           .{ "csw", Type{ .letter = 'w', .name = "ideal_switch" } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
@@ -73,6 +74,8 @@ const levels = [_]struct { u8, f64, []const u8 }{
 const synonyms = [_][2][]const u8{
     .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
     .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    // One model for both: the control of a W is its amperes as volts (`place.zig`).
+    .{ "ideal_switch", "it=vt ih=vh" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
     .{ "jfet2", "vbi=pb" },
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
@@ -125,7 +128,7 @@ pub fn polarityOf(name: []const u8) ?[]const u8 {
         .{ "type_nfet", &.{"hfet2"} },
         .{ "ty", &.{"vdmos"} },
     }) |row| for (row[1]) |model| if (std.mem.eql(u8, model, name)) return row[0];
-    for ([_][]const u8{ "mesa", "diode", "juncap200" }) |model| if (std.mem.eql(u8, model, name)) return null;
+    for ([_][]const u8{ "mesa", "diode", "juncap200", "ideal_switch" }) |model| if (std.mem.eql(u8, model, name)) return null;
     return "type";
 }
 
