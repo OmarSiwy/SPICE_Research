@@ -44,6 +44,10 @@ CARDS = {
     # A wide finger has a fraction of a square, and a layout's reader may give a fraction of a finger.
     "bsim4_squares": ("bsim4va", "m", ("nmos", "pmos"), "rsh=473", "w=3e-6 l=1.5e-7 nrd=0.0467 nrs=0.5", SHORT, ""),
     "bsim4_fingers": ("bsim4va", "m", ("nmos", "pmos"), "geomod=1 rgeomod=1 rsh=20 cjs=1e-3 cjsws=1e-10 dmcg=1e-7 dmci=1e-7", "w=3e-6 l=1.5e-7 nf=2.5", SHORT, ""),
+    # The multiplier of the mobility, over stress and the well's edge; 47 forgets those two (b4temp.c), so the head judges.
+    "bsim4_mulu0": ("bsim4va", "m", ("nmos", "pmos"), "saref=1e-6 sbref=1e-6 ku0=-3e-8 wpemod=1 ku0we=2e-3 scref=1e-6", "w=1e-6 l=1e-7 sa=3e-7 sb=3e-7 sca=20 scb=0.02 scc=0.002 mulu0=0.8", SHORT, "head"),
+    # The physical oxide alone: the electrical one follows from it, and the fringe capacitance from that.
+    "bsim4_oxide_bare": ("bsim4va", "m", ("nmos", "pmos"), "level=54 version=4.8.2 toxp=1.5e-9 dtox=3e-10", "w=1e-6 l=1e-7", SHORT, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
@@ -109,7 +113,7 @@ def main():
             text = whole(card, type_) if card.endswith(".sp") else card
             if polarity < 0:
                 text = text.replace("vto=", "vto=-")
-            on_bench = kind == "bsim4va" and text == card
+            on_bench = kind == "bsim4va" and text == card and not name.endswith("_bare")
             model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
             said = [pair.split("=") for pair in f"{text} {line}".split()]
             parameters = [("type", float(polarity))] * (not on_bench) + [(key, float(value)) for key, value in said if key not in NOT_OURS]
