@@ -50,6 +50,7 @@
 //!     - `pub fn factored(begun: *const Begun) core.pattern.Pattern`
 //!     - `pub fn deinit(begun: *Begun, gpa: Allocator) void`
 //!     - `pub fn finish(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
+//! - `pub fn voltagesOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]bool`
 //! - `pub fn unknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!System`
 //! - `pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!bool`

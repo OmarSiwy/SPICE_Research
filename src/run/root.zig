@@ -615,25 +615,19 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         const points = spine.waveforms[row.index()].points.items;
         // An analysis that publishes its own shape (a sweep's scale, complex
         // values, a table of its own columns) names its columns; the
-        // operating point and the transient publish the unknowns. A row that
+        // operating point publishes the unknowns. A row that
         // did not run has no points; an operating point's are then NaN.
         report.results[query] = switch (@as(analyses.Tag, @fromBackingInt(session.queries[query].analysis))) {
             inline else => |tag| if (@hasDecl(analyses.Module(tag), "publish"))
                 try analyses.Module(tag).publish(arena, session.circuit, @field(session.parameters, @tagName(tag))[session.queries[query].params], points, varnames)
             else
                 null,
-        } orelse if (session.queries[query].analysis == tagOf("op")) .{
+        } orelse .{
             .plotname = "Operating Point",
             .varnames = varnames[1..],
             .is_complex = false,
             .npoints = 1,
             .data = spine.solutions[row.index() * n ..][0..n],
-        } else .{
-            .plotname = "Transient Analysis",
-            .varnames = varnames,
-            .is_complex = false,
-            .npoints = points.len / (n + 1),
-            .data = try arena.dupe(f64, points),
         };
     }
     if (planning == null) try publish(gpa, io, session, report.results);
