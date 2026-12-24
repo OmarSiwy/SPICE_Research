@@ -48,6 +48,8 @@
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
         // The bench's cards, one module so that every case reads the same files.
         .{ .name = "bench_cards", .path = "bench/cards/root.zig", .imports = .{"circuits"}, .tested = false },
+        // SkyWater's own cards, for tests.
+        .{ .name = "model_cards", .path = "models/cards/root.zig", .imports = .{"circuits"}, .tested = false },
         .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits", "bench_cards" } },
 
         // The scheduler and the planner take plain data in and give plain data
@@ -59,7 +61,7 @@
         // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "small_signal", "techniques", "analyses", "sched", "plan" } },
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "techniques", "analyses", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.
@@ -100,6 +102,7 @@
         .{ .name = "frontend-driver", .path = "research/frontend/driver.zig" },
         .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
         .{ .name = "espice-driver", .path = "research/espice/ours.zig" },
+        .{ .name = "espice-sweep", .path = "research/espice/sweep.zig" },
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
@@ -122,6 +125,8 @@
         .{ .path = "advise.zig", .probe = .both },
         // Netlists: the circuits they build against ones built by hand, their answers, what is refused, workers, memory.
         .{ .path = "frontend/root.zig", .probe = .both },
+        // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
+        .{ .path = "frontend/switches.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         .{ .path = "placement/root.zig" },
@@ -140,6 +145,8 @@
         .{ .path = "ngspice_transient.zig" },
         // White and flicker noise of the production models against ngspice's own, and the sources a run leaves out, named.
         .{ .path = "device_noise.zig" },
+        // What a card leaves out is filled in as ngspice does: single devices of the older models; `-Dmodels=all` has every card.
+        .{ .path = "model_defaults.zig" },
         // A pivot under pivtol: what is singular stays so, and a row of tiny conductances is solved, by every member.
         .{ .path = "small_pivots.zig" },
         // A floating SOI body at SPICE's options against ngspice; skips without the model.
@@ -185,6 +192,8 @@
         .{ .path = "continuation.zig", .probe = .both },
         // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
         .{ .path = "model_kernels.zig" },
+        // A transistor's inner nodes taken out inside it, on SkyWater's own cards, against the matrix that has them.
+        .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .path = "models.zig" },
         .{ .path = "bypass/stage.zig", .probe = .in },

@@ -58,7 +58,7 @@ fn expectReducedBits(gpa: Allocator, random: std.Random, circuit: *const Circuit
     defer layout.deinit(gpa);
     var system = try technique.unknowns(gpa, circuit, layout);
     defer system.deinit();
-    try testing.expect(try technique.reduce(&system, gpa, circuit));
+    try testing.expect(try technique.reduce(&system, gpa, circuit, layout));
     const split = &system.reduced.?.split;
     var ledger: probe.Ledger = try .init(gpa, 1, 1);
     defer ledger.deinit(gpa);
@@ -98,11 +98,11 @@ fn expectReducedBits(gpa: Allocator, random: std.Random, circuit: *const Circuit
         for ([_]bool{ false, true }) |stepping| for ([_]technique.Form{ .reduced, .reduced_with_columns }) |form| {
             const companion: technique.Companion = .{ .weights = &weights, .jacobian_step = jacobian_step, .history = history };
             planes.form = .whole;
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            if (stepping) technique.assembleTransient(&system, &stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
             @memcpy(whole, planes.jacobian);
             planes.form = form;
             @memset(planes.jacobian, std.math.nan(f64));
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            if (stepping) technique.assembleTransient(&system, &stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
             for (split.from, 0..) |slot, entry| {
                 const read = for (0..split.sources.len) |k| {
                     const span = split.columnOf(k);
@@ -210,11 +210,33 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
             technique.assemble(&system, stage, &planes, x, &pool, width, site);
             try expectSameBits(want_dc, planes.jacobian);
             try expectSameBits(want_residual, planes.residual);
-            technique.assembleTransient(&system, stage, &planes, x, .{ .weights = weights, .jacobian_step = jacobian_step, .history = history }, &pool, width, site);
+            technique.assembleTransient(&system, &stage, &planes, x, .{ .weights = weights, .jacobian_step = jacobian_step, .history = history }, &pool, width, site);
             try expectSameBits(want_tran, planes.jacobian);
             try expectSameBits(want_tran_residual, planes.residual);
             try expectSameBits(want_charge, planes.charge);
         };
+        // What is rounding (SC18): here against the terms' magnitudes summed row by row. Drawn residuals are none.
+        const step: technique.Companion = .{ .weights = weights, .jacobian_step = jacobian_step, .history = history };
+        const accuracy: core.Accuracy = .{};
+        const lane = lanes - 1;
+        try testing.expect(!technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
+        @memset(planes.residual, 0);
+        try testing.expect(technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
+        for (0..n) |row| {
+            const at = laneIndex(row, lane, lanes);
+            var terms = @abs(planes.offset[at]) + @abs(weights[lane] * planes.charge[at]) + @abs(history[at]);
+            for (0..n) |column| for (g_pattern.column_starts[column]..g_pattern.column_starts[column + 1]) |slot| {
+                if (g_pattern.row_of[slot].index() == row) terms += @abs(jacobian_step[laneIndex(slot, lane, lanes)] * x[laneIndex(column, lane, lanes)]);
+            };
+            const allowed = 1e-12 * terms + if (system.voltage[row]) 0 else accuracy.vntol;
+            for ([_]f64{ 0.99 * allowed, -1.01 * allowed, std.math.nan(f64) }, [_]bool{ true, false, false }) |residual, rounding| {
+                planes.residual[at] = residual;
+                // Another lane's row says nothing of this one.
+                if (lanes > 1) planes.residual[laneIndex(row, 0, lanes)] = 1;
+                try testing.expectEqual(rounding, technique.isRounding(&system, &planes, x, step, accuracy.vntol, lane, products[0..n]));
+            }
+            planes.residual[at] = 0;
+        }
     }
 }
 

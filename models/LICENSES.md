@@ -36,13 +36,21 @@ copies of `discipline.h` are not kept. `build.zig` lists the files in
 | ECL-2.0 (IIT Kanpur and others) | `asmhemt` (ASM-HEMT 101.6.0), `asmesd`, `asmesd_dio` (ASM-ESD 101.1.0) |
 | ECL-2.0 (CMC) | `diode_cmc` (DIODE_CMC 3.0), `r2_cmc` (R2_CMC 1.0.2), `r3_cmc` (R3_CMC 1.1.2), `mvsg` (MVSG_CMC 5.0.0), `mosvar` (MOSVAR 1.4.0) |
 
+## Files changed here
+
+`gummel_poon`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `vbic13_4t` and `bsim4va` differ from the release they came from: defaults and
+parameter ranges, 24 December 2026, by ngspice's C code. The change stands at the head of each file, in `bsim4va` beside the parameter.
+`vdmos`, `mos1` and `diode` were changed on 23 December for their noise. Thirty files are ESpice's of 14 November 2026 (`docs/PROVENANCE.md`).
+Their licences are the ones above.
+
 ## Read before redistributing
 
 - `bsim4va` is non-commercial. Apache-2.0 lets anyone use ESPice
   commercially, but it cannot relicense this file: a commercial user must
   swap it for a commercially licensed BSIM4 (Berkeley's BSIM4 Verilog-A is
   one). It serves `LEVEL=54`/`14` decks, the sky130 decks and the BSIM4
-  post-layout benches.
+  post-layout benches. Changed here on 24 December 2026: its ranges, its
+  fatal tests and four equations; the head of the file names each.
 - `vbic13_4t` carries no licence notice in the file. Its source is VACASK's
   `devices/vbic/vbic_1p3.va`, which VACASK's README says comes from Dietmar
   Warning's VA-Models (github.com/dwarning/VA-Models). That repository's

@@ -204,7 +204,15 @@ pub const Topology = struct {
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        var begun = try technique.begin(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
+        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit);
+        var begun = try technique.begin(gpa, session.circuit, layout, wanted);
+        if (begun.split == null and layout.closed) {
+            // No source's node leaves, so the matrix stays whole, and the devices open.
+            begun.deinit(gpa);
+            layout = layout.opened();
+            begun = try technique.begin(gpa, session.circuit, layout, wanted);
+        }
         var tied = if (fixed == .taken_out and session.circuit.isLinear()) tiedOf(gpa, session.circuit, &begun) catch |err| {
             begun.deinit(gpa);
             return err;
@@ -221,7 +229,7 @@ pub const Topology = struct {
         errdefer system.deinit();
         var sparse = try halves.sparse;
         errdefer sparse.deinit(gpa);
-        if (system.replayed == null) layout.dropBlocks();
+        if (system.replayed == null and !layout.closed) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
         const pattern = halves.pattern;
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.

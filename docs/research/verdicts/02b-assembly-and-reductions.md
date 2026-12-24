@@ -168,3 +168,13 @@ Topic file: [02-formulations.md](../02-formulations.md). The solver ideas (F1 to
 - **The block on a card, priced.** 20 scattered reads for 66 a transistor and step. `digital_pll` in windows of 8 steps: 286,638 reads fall to 86,860, 12.8 MB less a round, 4.3 us on an H100 as laid out and 17 if every read costs a sector: 0.4 to 1.5 ms over 86 rounds, of 56 to 66. Writing the blocks takes 5.6 MB in order, 0.2 ms. They are formed in the launch that carries the charges, which reads the partials anyway, so there is no launch more. At most 2% of that loop: launches and waits decide there, not this. Not run.
 - **What would improve or reopen it.** Less than 13 to 19 ms for forming on `digital_pll`. A Xeon's second core gains 1.41 to 1.50x, an EPYC's 1.54 to 1.79x: the machine, not the split.
 - **Evidence.** [report](../../../research/campaign/machine/REPORT.md).
+
+### step-frames A step's frames once or not at all: TAKEN
+
+- **What it is.** Beside its models an iteration of a circuit of 1 to 14 transistors is frames, not arithmetic. Keep what does not change between iterations (the shares of the evaluation), hand the stage over by pointer, read a context through a copy of its own, compile the one lane nearly every run has by itself, and let one lane's factor solve a step where it lies.
+- **Reasoning.** `load_switch`: 1,195 ns an iteration beside the models, against some 130 for 87 terms, a factor of 10 pairs, a solve and 0.44 of a step's histories.
+- **Result.** 0.872 of the time over twelve circuits on one core, 0.788 to 0.938; circuits of 100 to 10,000 transistors 0.94 to 0.99 on one core and on four. The same bytes. Six lines fewer.
+- **What did not pay.** Filling groups of the pull by repeating a member: 1.001.
+- **What would improve or reopen it.** A small circuit's iteration as one straight list of operations: some 850 ns are left, spread over 30 functions.
+- **On a card.** Does not apply: these are frames of the host's loop.
+- **Evidence.** [step-cost](../../../research/step-cost/README.md), DECISIONS KR10.

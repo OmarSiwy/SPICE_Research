@@ -109,10 +109,15 @@ pub fn Linearized(comptime T: type) type {
             assert(points[n * lanes] == 0);
 
             assembly.seedLimits(circuit, layout, &linearized.stage, points, pool);
+            // A device with a memory rests at its operating point, as a transient starts: what it remembers is that point.
+            if (layout.state_count != 0) {
+                assembly.accept(circuit, layout, &linearized.stage, points, pool, width, site);
+                @memcpy(linearized.stage.state.committed, linearized.stage.state.pending);
+            }
             assembly.linearize(.iteration, circuit, layout, &linearized.stage, points, pool, width, site);
             T.assemble(system, linearized.stage, &linearized.planes, points[0 .. n * lanes], pool, width, site);
             const reduced = probe.begin(site.io);
-            T.capacitance(system, linearized.stage, &linearized.planes, pool, width);
+            T.capacitance(system, &linearized.stage, &linearized.planes, pool, width);
             probe.end(reduced, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, system.capacitance.pattern.slotCount()) * lanes);
         }
 

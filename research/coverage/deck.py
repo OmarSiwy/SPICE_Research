@@ -195,8 +195,14 @@ class Deck:
                 x(core_kind, {names.get(k, k): v for k, v in parameters.items()}, values[1], values[2], nodes)
             elif kind == "toggle":
                 lines.append(f"toggle {nodes[0]} {nodes[1]}")
-            elif kind in ("line", "switch"):
-                raise Unsupported(f"a {'transmission line' if kind == 'line' else 'switch'}: no model of one builds")
+            elif kind == "switch":  # as the netlist reader places one: its control a node of its own, whose levels end a step
+                on, off, threshold, band = values
+                extra.append(f"s{at}_c")
+                x("vcvs", {"gain": 1.0}, {}, 1, [extra[-1], "0", *nodes[2:]])
+                x("ideal_switch", {"ron": on, "roff": off, "vt": threshold, "vh": band}, {}, 1, [*nodes[:2], extra[-1], "0"])
+                lines.append(f"turn {extra[-1]} {num(threshold + band)} {num(2 * band)}")
+            elif kind == "line":
+                raise Unsupported("a transmission line: no model of one builds")
         head = [f"node {n}" for n in self.nodes + extra]
         for (kind, parameters, geometry), (name, count) in cards.items():
             head.append(f"card {name} {kind} {count} geometry " + " ".join(f"{k}={num(v)}" for k, v in geometry) + " parameters " + " ".join(f"{k}={num(v)}" for k, v in parameters))

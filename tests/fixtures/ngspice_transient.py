@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
-of five decks, each a fixture with its own tolerance (brief decision 6.12).
+of seven decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -29,6 +29,15 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
 5. `rc_given`: deck 1 to 4 ns from given values, 0 V in and 0.5 V out (`uic`,
    no operating point), where ngspice sets a breakpoint at the first print
    step. Its first row is then the first step's and not time zero.
+
+6. `sky130_chain`: five inverters of SkyWater's own 1.8 V transistors (`models/cards/sky130_nfet_01v8.zon`,
+   `sky130_pfet_01v8.zon`: their `.model` lines as the kit resolves them, but at `version = 4.8.2`, the model the
+   core runs, where the kit asks for ngspice's older one), 1 um and 2 um by 0.15 um with their junction areas and no
+   squares of diffusion, 2 fF at every output, from 1.8 V, driven by a 1.8 V pulse train with deck 4's times, to
+   2 ns. Their body network keeps three nodes inside every transistor.
+
+7. `sky130_drawn`: deck 6 as a layout has it, 0.29 um of diffusion at either end of a gate: 0.29 and 0.145 squares
+   of one ohm, and the junctions that go with it. Five nodes inside every transistor.
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -128,9 +137,9 @@ INVERTER_CHAIN = {
 }
 
 
-def bsim4_card(name):
-    """The `.model` line of `tests/cards/<name>.zon`, renamed `name`."""
-    with open(os.path.join(CARDS, name + ".zon")) as handle:
+def bsim4_card(name, folder=CARDS):
+    """The `.model` line of `<folder>/<name>.zon`, renamed `name`."""
+    with open(os.path.join(folder, name + ".zon")) as handle:
         line = re.search(r'\.line = "([^"]*)"', handle.read()).group(1)
     return re.sub(r"^\.model\s+\S+", f".model {name}", line, flags=re.I)
 
@@ -157,6 +166,35 @@ for stage in range(1, 6):
         f"mn{stage} s{stage} {previous} 0 0 bsim4_nch w=0.4u l=0.1u ad=0.1p as=0.1p pd=1.3u ps=1.3u",
     ]
     previous = f"s{stage}"
+SKY130_CHAIN = {
+    "lines": ["vdd vdd 0 1.8", "vin in 0 pulse(0 1.8 0.1n 50p 50p 0.45n 1n)"]
+    + [bsim4_card(name, os.path.join(CARDS, "..", "..", "models", "cards")).replace("version=4.5", "version=4.8.2")
+       for name in ("sky130_nfet_01v8", "sky130_pfet_01v8")],
+    "options": "",
+    "tran": (10e-12, 2e-9),
+    "nodes": [f"o{k}" for k in range(5)],
+    "capped": 1e-12,
+    "default": 1e-12,
+    "reason": "The same 232 points (times within 3e-25 s), 0 rejections and 624 iterations as ngspice's own BSIM4; "
+              "the values within 2.7e-14 V capped and at the default control on a 1.8 V swing. The kit's spelling matters: ngspice "
+              "reads `ngate=1e+23` as a hair above 1e23 and makes it 1e17, which moves these nodes by 0.8 mV; `1.0e+23` it reads as written.",
+}
+SKY130_DRAWN = dict(SKY130_CHAIN, lines=list(SKY130_CHAIN["lines"]), capped=1e-10, default=1e-10,
+                    reason="The same 232 points, 0 rejections and 620 iterations as ngspice's own BSIM4; the values within 1.8e-11 V, which is the "
+                           "rounding of a volt across the ends' 3 and 7 siemens.")
+previous = "in"
+for stage in range(5):
+    SKY130_DRAWN["lines"] += [
+        f"mn{stage} o{stage} {previous} 0 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.29p as=0.29p pd=2.58u ps=2.58u nrd=0.29 nrs=0.29",
+        f"mp{stage} o{stage} {previous} vdd vdd sky130_pfet_01v8 w=2u l=0.15u ad=0.58p as=0.58p pd=4.58u ps=4.58u nrd=0.145 nrs=0.145",
+        f"c{stage} o{stage} 0 2f",
+    ]
+    SKY130_CHAIN["lines"] += [
+        f"mn{stage} o{stage} {previous} 0 0 sky130_nfet_01v8 w=1u l=0.15u ad=0.265p as=0.265p pd=2.53u ps=2.53u nrd=0 nrs=0",
+        f"mp{stage} o{stage} {previous} vdd vdd sky130_pfet_01v8 w=2u l=0.15u ad=0.53p as=0.53p pd=4.53u ps=4.53u nrd=0 nrs=0",
+        f"c{stage} o{stage} 0 2f",
+    ]
+    previous = f"o{stage}"
 STAGES = 5
 previous = "in"
 for stage in range(STAGES):
@@ -358,7 +396,7 @@ def main():
     write_deck(out, "rc_pulse", RC_PULSE, rc, [
         f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
     write_deck(out, "rc_given", RC_GIVEN, measure(ngspice, RC_GIVEN), [".given = .{ " + ", ".join(map(repr, RC_GIVEN["unknowns"])) + " },"])
-    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN)):
+    for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN), ("sky130_chain", SKY130_CHAIN), ("sky130_drawn", SKY130_DRAWN)):
         measured = measure(ngspice, deck)
         if "updated" in deck:
             measured["updated"] = measure_updated(ngspice, deck, measured)

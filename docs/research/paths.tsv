@@ -108,6 +108,8 @@ ES-silca	closed, counted: at least as many factors as Y5c (12 to 24 a run)	close
 es-SoA	closed, measured: its verdict	closed, measured: it is a layout for code with branches. ESpice's branching BSIM4 has a slope of about 15 ns a transistor on an H100 and 21 on an A100, the straight-line one 0.44 and 0.75
 es-stale	closed, measured: linear part 1.5 to 2.7 times that of the thinned device-free factor	closed, priced: 25 factors a run on `logic_10k` instead of 13, each with 490 dependent levels in the full L; Y5c shares one over a window
 ES-subtree	taken as chunks in step order (SO11): 2.8x on four cores of a Zen 2 on `sram_10k` and `logic_10k`, slower on 8 and 16	closed, priced: independent subtrees leave the trunk's chain; a factor alone would have to fit in 152 levels to match a round's whole solve on an H100, and logic_10k has 490
+es-sweep-heads	open, counted: its verdict	open: the pieces are a card's lanes and their heads the host's
+es-subtree-chunks	open, priced: 0.15 ms of a factor made a few times a run	closed, argued: a card takes levels, not subtrees
 ES-TS	closed, priced: 38 f32 operations a product at twice the lanes: 19x slower	closed, argued: its verdict
 ES-warps	cannot exist: a processor has no warps to fill	closed, modelled on a 4060 at 2.9 of 10.3 ms at most; on a full-rate card the arithmetic of a transistor fills under half of the pipe's time (0.16 of 0.44 ns on an H100), so half-empty warps are not what binds
 ES06-12	closed, measured: its verdict	closed, measured: as ES-rung, a rule of the ladder, rejected on its counts
@@ -159,6 +161,7 @@ N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thic
 N3	closed, measured: its verdict	won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
+C13-islands	taken, built: only climbs that have failed pay	the host's: a card's failed lanes are climbed there one by one already
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
@@ -476,8 +479,16 @@ held-blind	built: one comparison an unknown and factor	the same test; a card in 
 held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
 taken-short	closed: up to 7% slower	not tried
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
-replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
-kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
+inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
+held-own-g	closed: more directions on three decks of four	the same counts
+held-apart	closed: 5% fewer directions on one deck, 2% more on another	the same counts
+kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
+noise-total	closed: ours is nearer the truth	no difference
+kernel-bipolar	taken	taken: the card's kernels are made from the same shapes; not timed there
+reference-entries	taken	taken: the card's pattern is built from the same record, so it stores and eliminates the fewer entries too; not timed there
+kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there
+kernel-one	taken	does not apply: a card pads no vector
 ES-C3	taken, measured: 1.31x on an RC circuit of a million steps, 1.21 to 1.26 on other linear lines, the same bytes (SC16); not with inductors	nothing there: a circuit without devices needs no time loop on a card (ES-LCONF)
 nl-masks	built: 2 to 3 GB/s a core, pieces of 256 KB side by side	closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens
 nl-keys	built	closed, argued: a hash table built by first appearance is a chain
@@ -487,7 +498,11 @@ nl-grow	built	closed, argued: as nl-keys
 nl-direct	built	closed, argued: it ends before the first iteration
 nl-compose	built: 1 unknown pair and one linear device a source	the same rows on a card; a table is the better answer there too
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
-rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
+rob-one-book	closed, measured: the model's sum equals the history to the bit once it takes no step-old $prev (DECISIONS M6)	the same: the sum lies in the model, nothing in the history to shift
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
+rob-card-defaults	taken	taken: the card's kernels are made from the same files
 core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
 NG-Coverage	taken	the same circuits judge a card; none has run on one
+event-first-step	closed, measured: its verdict	does not apply: which step is taken is the host's
+event-landing	closed, measured: its verdict	does not apply: which step is taken is the host's
+NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card

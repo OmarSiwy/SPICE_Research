@@ -69,7 +69,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | BA2, BA3, BA4 | Cancelled and refused rows | TAKEN | Before it, undefined memory was published as a result |
 | BA5 | Peel the pencil before pole-zero | TAKEN | A cut that hides scattered infinite roots also dropped 20 real zeros |
 | BA6 | AC sensitivity evaluates only declared parameters | TAKEN | 1,367 to 88.5 ms; 18 times too many lanes had been run for NaN columns |
-| SC2 | Which charges bound the step, a rule per model | TAKEN | Read from ngspice's source; a new model needs its row |
+| SC2 | Which charges bound the step, a rule per model | TAKEN | Read from ngspice's source; a new model needs its row, judged by pairs: for bipolars, JFETs and the power MOS the sum at a node was better (NG-StepRows) |
 | ST2, ST3 | Ten iterations for a guessed start; the mesh exclusion removed | TAKEN | D-ST4 |
 
 **Reasons that have fallen away** (the builder was right on the day): F5 and A2 (sibling threads), F6 (4,096 of a cheap item), M7 and ML2 (unsorted vector batches), SS5 (cold lanes without vectors), C3 (no model read `gmin`), G8 (a build budget), D22 (one core has no lines to move), K15 (one block a session), RM6 (64 outputs as a stand-in for "dear"), A1's refusal to fold the product (several workers on small circuits), B4's ceiling (our own rate). Each has its verdict: search the id in [the ledger](../ideas.tsv).

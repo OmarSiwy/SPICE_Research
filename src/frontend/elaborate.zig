@@ -53,7 +53,8 @@ pub const absolute_zero = -273.15;
 /// Celsius, and what a source's defaults rest on.
 pub const Settings = struct {
     scale: f64 = 1,
-    by_finger: bool = false,
+    /// Whether the width of a finger chooses a transistor's bin, or, where nobody says, the whole width.
+    by_finger: ?bool = null,
     temperature: f64 = 27,
     nominal: f64 = 27,
     /// The least conductance of a junction, in siemens.
@@ -77,8 +78,9 @@ pub const Settings = struct {
 };
 
 /// A card and how many devices stand side by side in each of its elements;
-/// for F and H the row, in the same body, of the voltage source whose current they follow.
-pub const Placed = struct { card: u32, parallel: f64, sensed: u32 = outlines.none };
+/// for F, H and W the row, in the same body, of the voltage source whose current they follow;
+/// for S and W the card of the source of gain 1 whose node is their control.
+pub const Placed = struct { card: u32, parallel: f64, sensed: u32 = outlines.none, lead: u32 = outlines.none };
 
 /// A body called with one set of values. Rows are its template's.
 pub const Variant = struct {
@@ -105,7 +107,7 @@ pub const Variant = struct {
 
 /// The letters whose elements are cards of the engine's models. A current
 /// source is one too, driven by a voltage source of its own (`place.zig`).
-pub const device_letters = "mqdjzegfh";
+pub const device_letters = "mqdjzegfhsw";
 
 /// Evaluates bodies, the deck's own first.
 pub const Elaborator = struct {
@@ -138,19 +140,11 @@ pub const Elaborator = struct {
 
     // ---- private ----
 
-    /// The variant of the body `scope` for a call with `given`, evaluated in the caller's frame.
-    fn call(elaborator: *Elaborator, scope: u32, given: []const expression.Argument, parallel: f64, place: Place) Error!u32 {
+    /// The variant of the body of `frame`, whose known parameters are what its caller gives.
+    fn call(elaborator: *Elaborator, frame: *Frame, parallel: f64, place: Place) Error!u32 {
         const evaluator = &elaborator.evaluator;
         const caller = evaluator.frame;
-        const frame = try elaborator.arena.create(Frame);
-        frame.* = try .init(elaborator.arena, elaborator.outline, scope, caller, .unread);
-        const parameters = &elaborator.outline.scopes.items[scope].parameters;
-        for (given) |argument| {
-            // `callAt` left out those the body does not define.
-            const row = parameters.getIndex(argument.name).?;
-            frame.values[row] = argument.value;
-            frame.states[row] = .known;
-        }
+        const scope = frame.scope;
         var hash = [2]std.hash.Wyhash{ .init(@bitCast(parallel)), .init(~@as(u64, @bitCast(parallel))) };
         for (frame.states, frame.values) |state, value| if (state == .known) {
             for (&hash) |*half| half.update(std.mem.asBytes(&value));
@@ -254,6 +248,7 @@ pub const Elaborator = struct {
             if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
+                .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
                 .named = elaborator.settings.names,
             }) catch |err| switch (err) {
@@ -286,7 +281,7 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
-            const read = if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(letter, place, parallel, bound);
+            const read = if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
@@ -295,12 +290,13 @@ pub const Elaborator = struct {
         return made;
     }
 
-    /// `model [area] [off] [key=value ...]` after the nodes of the element at `place`.
-    fn deviceAt(elaborator: *Elaborator, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
+    /// `model [area] [on|off] [key=value ...]` after the nodes of the element at `place`.
+    fn deviceAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
         const evaluator = &elaborator.evaluator;
         var cursor = elaborator.outline.files.at(place);
         _ = cursor.name();
-        for (0..3) |_| _ = cursor.nodeName();
+        for (0..2) |_| _ = cursor.nodeName();
+        const third = cursor.nodeName();
         // A bipolar transistor may leave its substrate out, and a power transistor has none.
         const before = cursor;
         const fourth = cursor.nodeName();
@@ -331,11 +327,19 @@ pub const Elaborator = struct {
         var own: ?f64 = null;
         var warmer: f64 = 0;
         var by_finger = elaborator.settings.by_finger;
+        const switched = letter == 's' or letter == 'w';
         var placed: Placed = .{ .card = 0, .parallel = 1 };
+        if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
+        if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, place, place);
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
                     const word = cursor.word();
+                    // A switch starts on inside its band: an S from an operating point, a W without one (`swload.c`, `cswload.c`).
+                    if (switched and std.ascii.eqlIgnoreCase(word, "on")) {
+                        if ((letter == 'w') == elaborator.settings.starts) try geometry.append(elaborator.arena, .{ .name = "ic", .value = 1 });
+                        continue;
+                    }
                     // It starts Newton's iteration elsewhere and is no part of the answer.
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
@@ -381,7 +385,14 @@ pub const Elaborator = struct {
             };
             try geometry.append(elaborator.arena, .{ .name = written, .value = sized });
         }
-        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger) fingers else 1 } else null;
+        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger orelse false) fingers else 1 } else null;
+        // Kits set ngspice's other rule in a start-up file this reader never sees.
+        if (by_finger == null and fingers != 1 and wanted != null) {
+            const cards = &elaborator.cards;
+            if (!std.meta.eql(try cards.choose(evaluator, name, wanted), try cards.choose(evaluator, name, .{ wanted.?[0], wanted.?[1] / fingers }))) {
+                try evaluator.notes.warn(&elaborator.outline.files, .ignored, named, "the whole width chooses this transistor's bin and the width of one of its {d} fingers another: '.option wnflag=1' takes the finger's, as ngspice does under 'ngbehavior=hsa', and wnflag=0 keeps this one", .{fingers});
+            }
+        }
         const found = try elaborator.cards.find(evaluator, name, named, wanted);
         // A card of a body around this one changes with that body's values, which no name says.
         bound.* = bound.* or (found.frame != evaluator.watched and found.frame.scope != 0);
@@ -401,9 +412,9 @@ pub const Elaborator = struct {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
         }
         const layout = device.layoutOf(kind);
-        if (settings.moves and layout.site_count == 0) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
+        if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
-        if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
@@ -426,10 +437,7 @@ pub const Elaborator = struct {
             _ = cursor.nodeName();
             while (cursor.take(')')) {}
         } else {
-            // ponytail: one source after the other; a table by name if a body ever has thousands of both.
-            placed.sensed = for (template.of('v').place, 0..) |source_place, row| {
-                if (names.of(elaborator.outline.files.wordAt(source_place)) == third) break @intCast(row);
-            } else return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&third)});
+            placed.sensed = try elaborator.followed(template, third, place);
         }
         _ = cursor.peek();
         const at = cursor.place();
@@ -443,6 +451,15 @@ pub const Elaborator = struct {
         const drives_current = letter == 'g' or letter == 'f';
         placed.card = try elaborator.linear(letter, gain * if (drives_current) parallel else 1, at, place);
         return placed;
+    }
+
+    /// The row of the body's voltage source `called`, whose current the element at `place` follows.
+    fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
+        // ponytail: one source after the other; a table by name if a body ever has thousands of both.
+        for (template.of('v').place, 0..) |source_place, row| {
+            if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
+        }
+        return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
     }
 
     /// The card of a linear controlled source of `gain`, written at `at` of the element at `place`.
@@ -495,7 +512,11 @@ pub const Elaborator = struct {
         const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
         const body = &elaborator.outline.scopes.items[scope];
         if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
-        var given: std.ArrayList(expression.Argument) = .empty;
+        const frame = try elaborator.arena.create(Frame);
+        frame.* = try .init(elaborator.arena, elaborator.outline, scope, evaluator.frame, .absent);
+        // What stands on this card for each of the body's parameters.
+        const given = try elaborator.arena.alloc(?Place, frame.states.len);
+        @memset(given, null);
         var together = parallel;
         while (cursor.item()) |item| {
             if (item.key == 0) {
@@ -513,9 +534,30 @@ pub const Elaborator = struct {
                 cursor.skipValue();
                 continue;
             }
-            try given.append(elaborator.arena, .{ .name = item.key, .value = try evaluator.value(&cursor) });
+            given[body.parameters.getIndex(item.key).?] = cursor.place();
+            cursor.skipValue();
         }
-        return elaborator.call(scope, given.items, together, place);
+        // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
+        // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
+        for (given, body.parameters.values(), frame.values, frame.states) |here, default, *value, *state| {
+            value.* = files.at(here orelse default).plainNumber() orelse continue;
+            state.* = .known;
+        }
+        {
+            const caller = evaluator.frame;
+            defer evaluator.frame = caller;
+            evaluator.frame = frame;
+            for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
+                var value_at = files.at(here orelse continue);
+                value.* = try evaluator.value(&value_at);
+                state.* = .known;
+            };
+        }
+        // The rest is the body's to work out, when it is asked for.
+        for (given, frame.states) |here, *state| {
+            if (here == null) state.* = .unread;
+        }
+        return elaborator.call(frame, together, place);
     }
 
     fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {

@@ -7,6 +7,9 @@
 // capacitances. Not the Philips MOS Model 9.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them.
+//
+// Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
 // Laid out section for section like mos1.va; the drain-current block is the
 // mos3.va channel chain with the mos9load.c deltas.
@@ -36,6 +39,7 @@ module mos9(d, g, s, b);
     // ---- channel (modified level 3), ngspice names/defaults/units ---------
     parameter integer tpg    = 1 from [-1:1];            // gate type: +1 opposite, -1 same, 0 Al
     parameter real    vto    = 0.0;                      // zero-bias threshold (0: from wkfngs) [V]
+    aliasparam vt0 = vto;                    // ngspice mos9.c:116 IOPR spelling
     parameter real    delvto = 0.0;                      // threshold shift [V]
     aliasparam delvt0 = delvto;
     parameter real    nss    = 0.0 from [0:inf);         // surface state density [cm^-2]
@@ -50,7 +54,7 @@ module mos9(d, g, s, b);
     parameter real    delta  = 0.0 from [0:inf);         // narrow-width factor
     parameter real    nfs    = 0.0 from [0:inf);         // fast surface state density [cm^-2]
     parameter real    xj     = 0.0 from [0:inf);         // junction depth [m]
-    parameter real    ld     = 0.0 from [0:inf);         // lateral diffusion [m]
+    parameter real    ld     = 0.0;         // lateral diffusion [m]
     parameter real    tox    = 1.0e-7 from (0:inf);      // oxide thickness [m]
     parameter real    nsub   = 0.0 from [0:inf);         // substrate doping [cm^-3]
     parameter real    vmax   = 0.0 from [0:inf);         // max drift velocity (0: off) [m/s]
@@ -68,9 +72,9 @@ module mos9(d, g, s, b);
     parameter real    cj     = 0.0 from [0:inf);         // bottom junction cap [F/m^2]
     parameter real    cjsw   = 0.0 from [0:inf);         // sidewall junction cap [F/m]
     parameter real    pb     = 0.8 from (0:inf);         // bulk junction potential [V]
-    parameter real    mj     = 0.5 from (0:1);           // bottom grading
-    parameter real    mjsw   = 0.33 from (0:1);          // sidewall grading
-    parameter real    fc     = 0.5 from (0:1);           // forward-bias cap coefficient
+    parameter real    mj     = 0.5 from [0:inf) exclude 1.0;           // bottom grading
+    parameter real    mjsw   = 0.33 from [0:inf) exclude 1.0;          // sidewall grading
+    parameter real    fc     = 0.5 from [0:1);           // forward-bias cap coefficient
 
     // ---- gate overlap capacitance -----------------------------------------
     parameter real    cgso   = 0.0 from [0:inf);         // gate-source overlap [F/m]
@@ -115,7 +119,7 @@ module mos9(d, g, s, b);
     real vgsc, vgst, onfg, us, vdsc, vdsat, vdse, cdo, fdrain, id;
     real cdsat, gdsat, emax, delxl, clfact, gmch, qbd, qbs;
     real vgstm, vdsatm, cgsh, cgdh, cgbh, chgs, chgd, capgs, capgd, capgb;
-    real pcapgs, pcapgd, pcapgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction current, mos9load.c:416-435 form: forward exponential
     // tangent-continued above 80*vth (a flat clamp would zero the restoring
@@ -445,54 +449,27 @@ module mos9(d, g, s, b);
         // BEFORE averaging (state slots are device-frame branches).
         chgs = (mode > 0.0) ? cgsh : cgdh;
         chgd = (mode > 0.0) ? cgdh : cgsh;
-        // At the operating point $prev is not latched yet, and ngspice's
-        // MODETRANOP charge, which the transient's charge history starts
-        // from, is (2*half + overlap)*v (mos9load.c).
-        // ngspice stamps geq = ag0*C with no dC/dV term (NIintegrate at
-        // mos9load.c:1198): vera_nodiff keeps the caps coefficients, so C*ddt(V)
-        // linearizes to exactly C.
-        (* vera_nodiff *) if (analysis("static")) begin
-            capgs = 2.0 * chgs + cgsov;
-            capgd = 2.0 * chgd + cgdov;
-            capgb = 2.0 * cgbh + cgbov;
+        // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
+        // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
+        // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
+        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        capgs = 2.0 * chgs;
+        capgd = 2.0 * chgd;
+        capgb = 2.0 * cgbh;
+        vgsf = V(g, si);
+        vgdf = V(g, di);
+        vgbf = V(g, b);
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
         end else begin
-            capgs = chgs + $prev(chgs) + cgsov;
-            capgd = chgd + $prev(chgd) + cgdov;
-            capgb = cgbh + $prev(cgbh) + cgbov;
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
         end
-        // The first Newton iteration of a transient step (mos9load.c:1143-1186).
-        // MODEINITPRED extrapolates the gate charges from the last two
-        // accepted points. On the host's linear predictor that is the
-        // increment since the last accept at that accept's capacitance.
-        // MODEINITTRAN, the first step, stamps no gate-cap current or
-        // conductance; $abstime > 0 leaves out the t = 0 commit.
-        // ngspice's geq keeps the present capacitance, so the extrapolation
-        // is a second ddt() site per cap on a frozen copy of the voltage:
-        // (pcap - cap)*(V - V_accept) in value, no Jacobian, zero at every
-        // accepted point.
-        pcapgs = $prev(capgs);
-        pcapgd = $prev(capgd);
-        pcapgb = $prev(capgb);
-        (* vera_nodiff *) begin
-            vgsf = V(g, si);
-            vgdf = V(g, di);
-            vgbf = V(g, b);
-        end
-        if (analysis("static") || $simparam("iteration") != 1) begin
-            pcapgs = capgs;
-            pcapgd = capgd;
-            pcapgb = capgb;
-        end
-        @(initial_step("tran")) begin
-            if ($abstime > 0.0 && $simparam("iteration") == 1) begin
-                capgs = 0.0;
-                capgd = 0.0;
-                capgb = 0.0;
-                pcapgs = 0.0;
-                pcapgd = 0.0;
-                pcapgb = 0.0;
-            end
-        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ type * mode * id;
@@ -503,12 +480,9 @@ module mos9(d, g, s, b);
         (* vera_lte = 0 *) I(b, si) <+ type * ddt(qbs);
         // Meyer caps are capacitance-based (q advanced as C*dv), which is
         // exactly C(v)*ddt(V) here: not charge conserving, matching ngspice.
-        I(g, si) <+ capgs * ddt(V(g, si));
-        I(g, di) <+ capgd * ddt(V(g, di));
-        I(g, b)  <+ capgb * ddt(V(g, b));
-        (* vera_lte = 0 *) I(g, si) <+ (pcapgs - capgs) * ddt(vgsf);
-        (* vera_lte = 0 *) I(g, di) <+ (pcapgd - capgd) * ddt(vgdf);
-        (* vera_lte = 0 *) I(g, b) <+ (pcapgb - capgb) * ddt(vgbf);
+        I(g, si) <+ ddt(qmgs + cgsov * vgsf);
+        I(g, di) <+ ddt(qmgd + cgdov * vgdf);
+        I(g, b) <+ ddt(qmgb + cgbov * vgbf);
 
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;
