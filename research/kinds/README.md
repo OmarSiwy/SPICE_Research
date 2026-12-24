@@ -77,7 +77,7 @@ The first judge passed over every circuit that ngspice ran only once, and with t
 
 The plan takes the step machine for every transient with a digital share above zero, however small. Its ground (T11): 1.4 to 3.3 times fewer steps than the trapezoid at matched accuracy for 0.6 to 1.3 times the iterations, on two trains of slow pulses. Judged here: is it the better default on circuits of many kinds?
 
-## Line, committed before its runs
+## Line of verdict 5, committed before its runs
 
 **Decks.** Every circuit of `circuits.tsv` that runs, with one divider more (`toggle`), on two nodes of its own and with a clock that never moves. It draws no current and moves no waveform, so the references stay right; the plan sees a digital block and takes TR-BDF2 by itself. Arm S is that default. Arm T is the same deck with `integrator=trapezoid_gear2`.
 
@@ -110,7 +110,7 @@ The step machine is gone since (DECISIONS SC15), and with it the program of thes
 
 The planner leaves replay out of a whole circuit as soon as one model in it remembers something from step to step, a divider for one. Only BSIM4 replays, it keeps no state, and the divider is evaluated in full at every iteration beside it (RB3), so nothing should be lost; but it was never judged.
 
-## Line, committed before its runs
+## Line of replay beside a kept state, committed before its runs
 
 **Decks:** `logic_1k_flipflop`, and `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `tran_post_2k` and `digital_pll` with two dividers that switch: the first clocked by a node of the circuit that swings, the second by the first, each output on the circuit's next watched node through 2 fF, so that the state acts back.
 **Arms** B and C as above, all tolerances at 20 settings from 0.999 to 1.001.
