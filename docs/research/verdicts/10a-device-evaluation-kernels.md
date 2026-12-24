@@ -288,3 +288,10 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **The coverage circuits.** Every BSIM4 card in the 65 decks that could be written has a kernel, 22 circuits the bench's and `logic_1k_resistive` its own: they all carry our bench card. PSP103 (VK7), the bipolars, MOS1, JFET, VDMOS, SOI, diodes and controlled sources have none.
 - **Lesson.** "Serves all bins" was a count of the cards' flags and stood in the index for a day as a count of what the core does. Ask the core.
 - **What it would take.** The ranges first. Then flags-only shapes, estimated at three: a 1.8 V n, a 5 V n and a p. With their inner nodes such cards need HF12 for the held factor, which they have.
+
+### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
+
+- **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
+- **What it takes.** Written out under [held-internal](06c-linear-solver-reuse-solve-sweeps.md#held-internal-a-devices-internal-nodes-in-the-held-matrix-taken): five directions as a second value of the shape in `budget.zig`, `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig`, 50 kept partials for 18, a block of 36 entries for 16, and the settings judged again on unseen circuits. The proof stands.
+- **Price.** At best 17% of a run of `logic_10k` with such cards, once they have a kernel (estimated).
+- **Not now**, the lead's word of 2026-12-23. The cards of a real process keep three to six nodes inside (`rbodymod=1`), so it is worth asking again with [kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-open).
