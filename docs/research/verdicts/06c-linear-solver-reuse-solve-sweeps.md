@@ -419,6 +419,18 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 **2026-12-23, read, not run** ([research/espice](../../../research/espice/README.md)): the twelve matrices of that day are real. ESpice has both: the doubled real system on the lanes of its real factor, and `lane/clu.zig`, complex, its pivots chosen on a real matrix of the moduli. *Ours* is complex alone (`ComplexNumeric`), pivots from the operating point. *Why complex is better:* a pair is 4 multiplies and one index where the doubled form has 8 and four, and the doubled pattern costs twice the ordering. What the race of 22 December found better in ESpice's AC is its planes, not the form: `sv-ac-planes`, still planned.
 
+### held-blind A held matrix with something in it that f32 does not see: TAKEN
+
+- **What it is.** The solves behind a held factor run in f32. Nodes joined by 15 S and held by 1e-6 have a hold of one last place of the diagonal, and the answer comes out wrong and called solved. The held factor's pivots over their diagonals, made in f64, show it.
+- **Measured** ([log](../../../research/held/logs/held-blind.txt), DECISIONS HF15). `ab_opamp` behind the pinned held factor 0.124 mV off, then 0; 120 other decks keep every byte, and all 127 at the defaults. The least pivot of 123 decks is 1.6e-7 there and 1.1e-5 on the next.
+- **Lesson.** The 3 mV `steps` found were MOS 2's charge for the most part and the solve for 0.12. A BSIM4 opamp with the same pair behind its output has the same fault, a thousand times smaller.
+
+### held-shape The held factor's shape tried at a step that circuits take: OPEN
+
+- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good, at whatever step it runs. A bias node behind a coupling capacitor is such a pair.
+- **What it would take.** The shape needs no pivots, only which entries stay: a pivot that is not positive could stand at its diagonal's last place there. The steps' own factors are judged on their own (HF15).
+- **Not measured.** What a large circuit with one such node loses: up to what the held factor wins it, 5 times on `logic_10k`.
+
 ### coil-start A coil taken for a wire where the operating point looks for supplies: TAKEN
 
 - **What it is.** The start that needs 2 iterations on a chip (ST1) looks for its rails from the sources through resistors. A coil is a device of the model library, so the search ends at it, the rail is an unknown like any other, and every stage hangs on it.

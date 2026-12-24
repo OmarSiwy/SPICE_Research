@@ -10,3 +10,19 @@ ab_integ is 2.8e-8 mV from the exact factor on all its 4,050 points.
 
 Change: a pivot not above 1e-6 of its diagonal is no pivot (`nodes.zig`), so the exact factor serves that length of step, as it does where a pivot is not positive.
 Taken if ab_opamp behind the pinned held factor is within 1e-6 mV of the exact factor on every point, and every other deck of the 123 keeps its bytes. Price: one comparison an unknown and factor, some ten factors a run.
+
+Result, the same day, 2d20ae3e, both programs on meyer-charge d54f903e merged with main 8addf9ad. Taken.
+ab_opamp, held pinned: 0 mV from the exact factor on all 2,008 points, 4,014 iterations for 4,047; every solve is the exact factor's.
+Bytes of rows, steps and Krylov counts, one worker: held pinned 120 of 121 decks that complete the same (the other is ab_opamp); at the defaults 127 of 127.
+First form, not kept: judged also where the planner tries the matrix's shape at a step of 1 ps, where 1 uF is a million siemens; it refused ab_opamp the pin altogether.
+
+One solve of two nodes joined by 15 S, each held by g to ground, that should rise by 0.5 V (a unit test's system):
+g          1e-3      1e-4      1e-5      1e-6      1e-7 and under
+g / 15     7e-5      7e-6      7e-7      7e-8
+rise, V    0.49998   0.49864   0.53310   0.55361   exact factor, its pivot being not positive
+So the fault was a window: under 1e-6 of the diagonal, and above where the pivot rounds to nothing.
+
+Is it MOS 2's? No. Two BSIM4 opamps with the testbench's pair behind their output, 0.1 pF between two times 100 Mohm, steps of 10 ps: opamp_loop 3.0e-5 mV before and 0 after, opamp_open 1.9e-5 and 2.3e-7
+(857 iterations for the exact factor's 855, then 855). Without the pair three BSIM4 opamps are within 1.3e-5 mV as they stand. Of ab_opamp's 3.04 mV on 23 December the charge was 2.9.
+
+Open: with 0.3 pF or more in that pair the held factor is refused for the whole circuit, before and after this change: the planner tries the shape at 1 ps, and there the pivot is not positive.

@@ -4921,6 +4921,13 @@ exact factor's as before, 1.01 of the time.
 *The f64 try* was walked on none of 21 decks with the member pinned. After the mend it was tried twice on the four stretched decks: once in vain, once for 1.1 ms where an exact solve takes 0.1. `gcr.Space` keeps its type parameter, now
 always f32, until the branch `align`, which works on that file, is in.
 
+**HF15. A pivot under 1e-6 of its diagonal is none, and the exact factor serves that length of step.**
+The solve runs in f32, whose last place is 6e-8 of a row's diagonal. A group of nodes joined far more tightly than it is held, two ends of 1 uF behind 100 Mohm, has its hold rounded away: the residual of moving
+them together is nothing, and the solve says solved with an answer that is off by some 6e-8 over the hold's share. `ab_opamp` was 0.12 mV off on such a pair, `complete`. The held factor's pivots, made in f64, are that
+share, so the test costs one comparison an unknown and factor, and where it fails the way out is the one for a pivot that is not positive. At the line a solve is some 6% off its own update, which Newton's next pass
+sees; the deck nearest above it of 123 stands at 1.1e-5 and is within 3e-8 mV of the exact factor. Not judged where the planner tries the shape at 1 ps: there every large capacitor fails.
+*Alternatives:* a second try in f64 (HF14 took it out, and the matrix in f64 costs every solve its bandwidth); the true residual after each solve, a product more for all to catch one in 123.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
