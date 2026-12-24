@@ -1834,15 +1834,18 @@ ngspice, and by a VBIC deck in `tests/device_noise.zig`. Both skip a model that 
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
 
-**M14. The ranges in `models/bsim4va.va` are the values Berkeley's C calls fatal; every card is still checked.**
-The port's own ranges were not BSIM4's (`binunit` 0 to 1 where the model has 1 and 2, `ua`, `k3` and `lpeb` from 0 up), and all of the 918 typical BSIM4 cards of SkyWater's 130 nm kit were refused; ngspice runs them. `research/kernels/ranges.py` reads
-`b4check.c` and `b4set.c` of ngspice 47 and writes 487 range lines, a bound where C stops and none where it takes any number; its list is `research/kernels/logs/bsim4va-ranges.txt`. No equation changed. M13's
-rule, on every range of one file: a note at the head of the file, a row in PROVENANCE and one in `models/LICENSES.md`.
-*What it does not refuse.* C tests some values after binning, a range the card's own number. Nine parameters have no bound for that: `pclm`, `dsub`, `drout`, `delta`, which 210 real cards give under C's bound and binning lifts, and `nigc`, `nigbinv`,
-`nigbacc`, `pigcd`, `poxedge`, which C asks only with a gate current. A card whose binned value is fatal there runs here and stops in ngspice. VerA drops a range that names another parameter without a word (request 62), so the file cannot say it today.
-*Alternatives:* the ranges not asked at all, which lets a card pass that Berkeley refuses (refused by the lead); the model's own messages through `--display=record`, which keeps state the kernels do not carry, so no card would have one.
-*Proof.* `tests/models.zig` refuses `toxe = 0` and `xj = 0` and takes `binunit = 2` and `ua < 0`. By value, `research/kernels/values.py`: 24 biases a card, currents, conductances and capacitances against ngspice 47 and 45.2 at `version` 4.8.2; 848 of the 918
-agree, five of 16 V agree one bias at a time with 45.2, and 65 are off through equations of the file (request 63).
+**M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
+M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
+conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port
+carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/vera/card.zig` asks it once when a card is finished, and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
+them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were brought to C's: a gate current's only where there is one, `phin` none, `tempeot` one, `ndep`, `nsd` and `ngate` per cubic metre converted. *Held* by `tests/fixtures/ngspice_fatals.zon`:
+59 cards that ngspice 47 refuses and 22 beside them that it runs. Not in it: `lintnoi` (request 61) and `m`, an element's here.
+*Equations*, found by comparing the kit's 918 BSIM4 cards by value (`research/kernels/values.py`, 24 biases, currents, conductances, capacitances): `rsh` with `nrd`, `nrs` or `rgeomod` at `rdsmod = 0` is a resistance and not a short (ESpice 0830f89f); the
+gate's resistance at `rgatemod = 2` counts once; at `rgatemod = 3` the overlaps' charge reaches the gate's middle node; GIDL and GISL at `rdsmod = 1` take the depleted gate's volts. *Held* by three cards, n and p, of `tests/fixtures/ngspice_defaults.zon`,
+each seen red. Every kernel keeps its bits at 5,000 points.
+*What stays different.* 39 cards that set `vtl` (3 ESD, 36 radio n) differ by up to 5e-4 in one conductance and 1e-3 in one capacitance, and in no current: C and the port each hold a factor of the source's velocity limit fixed in its derivative, and
+neither is the slope of its own current (some 3e-4 off on the card looked at). Without `vtl` all agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
+*Alternatives:* the ranges bent to C's numbers, which refused five cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
 
 ## The model library (production models precompiled)
 

@@ -52,13 +52,12 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
 // - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed.
-// And in the ranges of its parameters: a range now holds what
-// Berkeley's C model (b4check.c, in ngspice 47) calls fatal and is open where C takes any number. The former ones were
-// tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every transistor card of SkyWater's 130 nm process.
-// C tests some values after binning, a range the card's own number: pclm, dsub, drout and delta, which real cards give under
-// C's bound and binning lifts, and nigc, nigbinv, nigbacc, pigcd and poxedge, which C asks only with a gate current, have no
-// bound here. Kept: ndep, nsd and ngate end where C would read a value per cubic metre, which this file does not do, and
-// tnoimod at 1, for 2 is not in this file. Written by research/kernels/ranges.py; docs/DECISIONS.md M14.
+// - ndep, nsd and ngate above 1e20, 1e23 and 1e23 are per cubic metre (b4mpar.c);
+// - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
+//   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
+// And in the ranges of its parameters, which were tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every
+// transistor card of SkyWater's 130 nm process: C has none, so none is left but where this file cannot do what C does (tnoimod 2) or
+// needs it to be computed at all (l, w, nf, tnom, type). Written by research/kernels/ranges.py.
 
 // [flatten] annex D `include "disciplines.vams" — supplied by FastVAF
 // [flatten] annex D `include "constants.vams" — supplied by FastVAF
@@ -608,10 +607,10 @@ module bsim4va(d, g, s, b);
     `MPInb( binunit        ,1              ,""            ,"Bin unit selector" )
 
     `MPRnb( version ,4.8              ,""            ,"Parameter for model version")
-    `MPRoz( toxe  ,3.0e-9              ,"m"         ,"Electrical gate oxide")
-    `MPRoz( toxp  ,3.0e-9              ,"m"         ,"Physical gate oxide thickness")
-    `MPRoz( toxm  ,3.0e-9              ,"m"            ,"tox at which parameters are extracted")
-    `MPRoz( toxref  ,3.0e-9              ,"m"            ,"Target tox value")
+    `MPRnb( toxe  ,3.0e-9              ,"m"         ,"Electrical gate oxide")
+    `MPRnb( toxp  ,3.0e-9              ,"m"         ,"Physical gate oxide thickness")
+    `MPRnb( toxm  ,3.0e-9              ,"m"            ,"tox at which parameters are extracted")
+    `MPRnb( toxref  ,3.0e-9              ,"m"            ,"Target tox value")
     `MPRnb( dtox  ,0.0              ,"m"            ,"Defined as (toxe - toxp)")
     `MPRnb( epsrox  ,3.9              ,""            ,"Rel dielectric constant gate oxide")
     `MPRnb( cdsc  ,2.4e-4              ,"F/m2"            ,"Drain/Source and channel coupling cap")
@@ -619,7 +618,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( cdscd  ,0.0              ,"F/(Vm2)"            ,"Drain-bias dependence of cdsc")
     `MPRnb( cit  ,0.0              ,"F/m2"            ,"Interface state capacitance")
     `MPRnb( nfactor  ,1.0              ,""            ,"Subthreshold swing Coefficient")
-    `MPRoz( xj  ,1.5e-7              ,"m"            ,"Junction depth")
+    `MPRnb( xj  ,1.5e-7              ,"m"            ,"Junction depth")
     `MPRnb( vsat  ,8.0e4              ,"m/s"            ,"Saturation velocity at tnom")
     `MPRnb( at  ,3.3e4              ,""            ,"Temperature coefficient of vsat")
     `MPRnb( a0  ,1.0              ,""            ,"Non-uniform depletion width effect coeff")
@@ -627,11 +626,11 @@ module bsim4va(d, g, s, b);
     `MPRnb( a1  ,0.0              ,"1/V"            ,"Non-saturation effect coeff")
     `MPRnb( a2  ,1.0              ,""            ,"Non-saturation effect coeff")
     `MPRnb( keta  ,-0.047              ,"1/V"            ,"Body-bias coeff of non-u deplet width")
-    `MPRoz( nsub  ,6.0e16              ,"cm-3"            ,"Substrate doping concentration")
-    `MPRoc( ndep  ,1.7e17              ,"cm-3"            ,0.0 ,1e+20 ,"Channel doping conc at the depl edge")
-    `MPRoc( nsd  ,1.0e20              ,"cm-3"            ,-inf ,1e+23 ,"S/D doping concentration")
+    `MPRnb( nsub  ,6.0e16              ,"cm-3"            ,"Substrate doping concentration")
+    `MPRnb( ndep  ,1.7e17              ,"cm-3"            ,"Channel doping conc at the depl edge")
+    `MPRnb( nsd  ,1.0e20              ,"cm-3"            ,"S/D doping concentration")
     `MPRnb( phin  ,0.0              ,"V"            ,"Adjusting parameter for surface potential")
-    `MPRcc( ngate  ,0.0             ,"cm-3"            ,0.0 ,1e+23 ,"Poly-gate doping concentration")
+    `MPRnb( ngate  ,0.0             ,"cm-3"            ,"Poly-gate doping concentration")
     `MPRnb( gamma1  ,0.0              ,""            ,"Vth body coeff")
     `MPRnb( gamma2  ,0.0              ,""            ,"Vth body coeff")
     `MPRnb( vbx  ,0.0              ,"V"            ,"Vth transition body Voltage")
@@ -650,10 +649,10 @@ module bsim4va(d, g, s, b);
     `MPRnb( lpe0  ,1.74e-7          ,"m"            ,"Eq. length of pocket region at zero bias")
     `MPRnb( lpeb  ,0.0              ,"m"            ,"Eq. length accounting for body")
     `MPRnb( dvt0  ,2.2              ,""            ,"Short channel effect coeff. 0")
-    `MPRcz( dvt1  ,0.53              ,""            ,"Short channel effect coeff. 1")
+    `MPRnb( dvt1  ,0.53              ,""            ,"Short channel effect coeff. 1")
     `MPRnb( dvt2  ,-0.032           ,""            ,"Short channel effect coeff. 2")
     `MPRnb( dvt0w  ,0.0              ,""            ,"Narrow Width coeff. 0")
-    `MPRcz( dvt1w  ,5.3e6              ,""            ,"Narrow Width effect coeff. 1")
+    `MPRnb( dvt1w  ,5.3e6              ,""            ,"Narrow Width effect coeff. 1")
     `MPRnb( dvt2w  ,-0.032              ,""            ,"Narrow Width effect coeff. 2")
     `MPRnb( drout  ,0.56              ,""            ,"DIBL coeff of output resistance")
     `MPRnb( dsub  ,0.56              ,""            ,"DIBL coeff in the subthreshold region")
@@ -692,9 +691,9 @@ module bsim4va(d, g, s, b);
     `MPRnb( pdiblc1  ,0.39              ,""            ,"Drain-induced barrier lowering coeff")
     `MPRnb( pdiblc2  ,0.0086            ,""            ,"Drain-induced barrier lowering coeff")
     `MPRnb( pdiblcb  ,0.0              ,"1/V"            ,"Body-eff on drain-ind barrier lowering")
-    `MPRcz( fprout  ,0.0              ,""            ,"Rout degradation coeff for pocket dev")
-    `MPRcz( pdits  ,0.0              ,""            ,"Coefficient for drain-induced Vth shifts")
-    `MPRcz( pditsl  ,0.0              ,"1/m"            ,"L dep of drain-induced Vth shifts")
+    `MPRnb( fprout  ,0.0              ,""            ,"Rout degradation coeff for pocket dev")
+    `MPRnb( pdits  ,0.0              ,""            ,"Coefficient for drain-induced Vth shifts")
+    `MPRnb( pditsl  ,0.0              ,"1/m"            ,"L dep of drain-induced Vth shifts")
     `MPRnb( pditsd  ,0.0              ,"1/V"            ,"Vds dep of drain-induced Vth shifts")
     `MPRnb( pscbe1  ,4.24e8              ,"V/m"            ,"Substrate current body-effect coeff")
     `MPRnb( pscbe2  ,1.0e-5              ,"m/V"            ,"Substrate current body-effect coeff")
@@ -746,7 +745,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( xgw  ,0.0              ,"m"            ,"Dist from gate contact center to dev edge")
     `MPRnb( xgl  ,0.0              ,"m"            ,"Variation in Ldrawn")
     `MPRnb( rshg  ,0.1              ,"Ohm"            ,"Gate sheet resistance")
-    `MPRco( ngcon  ,1.0              ,""            ,1.0 ,inf ,"Number of gate contacts")
+    `MPRnb( ngcon  ,1.0              ,""            ,"Number of gate contacts")
     `MPRnb( xrcrg1  ,12.0              ,""            ,"1st fitting parm the bias-dependent Rg")
     `MPRnb( xrcrg2  ,1.0              ,""            ,"2nd fitting parm the bias-dependent Rg")
     `MPRnb( lint  ,0.0              ,"m"            ,"Length reduction parameter")
@@ -781,7 +780,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( ckappas  ,0.6              ,"V"            ,"S/G overlap C-V parameter")
     `MPRnb( ckappad  ,0.6              ,"V"            ,"D/G overlap C-V parameter")
     `MPRnb( cf  ,0.0              ,"F"            ,"Fringe capacitance parameter")
-    `MPRcz( clc  ,1.0e-7              ,"F"            ,"Vdsat parameter for C-V model")
+    `MPRnb( clc  ,1.0e-7              ,"F"            ,"Vdsat parameter for C-V model")
     `MPRnb( cle  ,0.6              ,"F"            ,"Vdsat parameter for C-V model")
     `MPRnb( dwc  ,0.0              ,"m"            ,"Delta W for C-V model")
     `MPRnb( dlc  ,0.0              ,"m"            ,"Delta L for C-V model")
@@ -1209,8 +1208,8 @@ module bsim4va(d, g, s, b);
     `IPRnb( sa           ,0.0            ,"m"                                     ,"Distance between OD edge to Poly" )
     `IPRnb( sb           ,0.0            ,"m"                                     ,"Distance between OD edge to Poly (other side)" )
     `IPRnb( sd           ,0.0            ,"m"                                     ,"Distance between neighboring fingers" )
-    `MPRoz( saref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of one side")
-    `MPRoz( sbref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of the other side")
+    `MPRnb( saref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of one side")
+    `MPRnb( sbref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of the other side")
     `MPRnb( wlod  ,0.0              ,"m"            ,"Width parameter for stress effect")
     `MPRnb( ku0  ,0.0              ,"m"            ,"Mobility degradation/enhancement coefficient for stress effect")
     `MPRnb( kvsat  ,0.0              ,"m"            ,"Saturation velocity degradation/enhancement parameter for stress effect")
@@ -1397,24 +1396,24 @@ module bsim4va(d, g, s, b);
     `MPRnb( web  ,0.0              ,""            ,"")
     `MPRnb( wec  ,0.0              ,""            ,"")
     `MPRnb( scref  ,1e-6              ,"m"            ,"")
-    `MPRoz( rbps0  ,50.0              ,""            ,"")
+    `MPRnb( rbps0  ,50.0              ,""            ,"")
     `MPRnb( rbpsl  ,0.0              ,""            ,"")
     `MPRnb( rbpsw  ,0.0              ,""            ,"")
     `MPRnb( rbpsnf  ,0.0              ,""            ,"")
-    `MPRoz( rbpd0  ,50.0              ,""            ,"")
+    `MPRnb( rbpd0  ,50.0              ,""            ,"")
     `MPRnb( rbpdw  ,0.0              ,""            ,"")
-    `MPRoz( rbpbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbpbx0  ,100.0              ,""            ,"")
     `MPRnb( rbpbxl  ,0.0              ,""            ,"")
     `MPRnb( rbpbxw  ,0.0              ,""            ,"")
     `MPRnb( rbpbxnf  ,0.0              ,""            ,"")
-    `MPRoz( rbpby0  ,100.0              ,""            ,"")
+    `MPRnb( rbpby0  ,100.0              ,""            ,"")
     `MPRnb( rbpbyl  ,0.0              ,""            ,"")
     `MPRnb( rbpbyw  ,0.0              ,""            ,"")
     `MPRnb( rbpbynf  ,0.0              ,""            ,"")
-    `MPRoz( rbsbx0  ,100.0              ,""            ,"")
-    `MPRoz( rbsby0  ,100.0              ,""            ,"")
-    `MPRoz( rbdbx0  ,100.0              ,""            ,"")
-    `MPRoz( rbdby0  ,100.0              ,""            ,"")
+    `MPRnb( rbsbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbsby0  ,100.0              ,""            ,"")
+    `MPRnb( rbdbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbdby0  ,100.0              ,""            ,"")
     `MPRnb( rbsdbxl  ,0.0              ,""            ,"")
     `MPRnb( rbsdbxw  ,0.0              ,""            ,"")
     `MPRnb( rbsdbxnf  ,0.0              ,""            ,"")
@@ -1431,9 +1430,9 @@ module bsim4va(d, g, s, b);
     `MPRnb( xtss  ,0.02              ,""            ,"")
     `MPRnb( xtssws  ,0.02              ,""            ,"")
     `MPRnb( xtsswgs  ,0.02              ,""            ,"")
-    `MPRcz( vtss  ,10.0              ,""            ,"")
-    `MPRcz( vtssws  ,10.0              ,""            ,"")
-    `MPRcz( vtsswgs  ,10.0              ,""            ,"")
+    `MPRnb( vtss  ,10.0              ,""            ,"")
+    `MPRnb( vtssws  ,10.0              ,""            ,"")
+    `MPRnb( vtsswgs  ,10.0              ,""            ,"")
     `MPRnb( tnjts  ,0.0              ,""            ,"")
     `MPRnb( tnjtssw  ,0.0              ,""            ,"")
     `MPRnb( tnjtsswg  ,0.0              ,""            ,"")
@@ -1446,26 +1445,26 @@ module bsim4va(d, g, s, b);
     `MPRnb( xtsd  ,0.02              ,""            ,"")
     `MPRnb( xtsswd  ,0.02              ,""            ,"")
     `MPRnb( xtsswgd  ,0.02              ,""            ,"")
-    `MPRcz( vtsd  ,10.0              ,""            ,"")
-    `MPRcz( vtsswd  ,10.0              ,""            ,"")
-    `MPRcz( vtsswgd  ,10.0              ,""            ,"")
+    `MPRnb( vtsd  ,10.0              ,""            ,"")
+    `MPRnb( vtsswd  ,10.0              ,""            ,"")
+    `MPRnb( vtsswgd  ,10.0              ,""            ,"")
     `MPRnb( tnjtsd  ,0.0              ,""            ,"")
     `MPRnb( tnjtsswd  ,0.0              ,""            ,"")
     `MPRnb( tnjtsswgd  ,0.0              ,""            ,"")
-    `MPRcz( epsrsub  ,11.7              ,""            ,"")
+    `MPRnb( epsrsub  ,11.7              ,""            ,"")
     `MPRnb( phig  ,0.0              ,""            ,"")
-    `MPRcz( easub  ,4.05              ,"eV"            ,"")
+    `MPRnb( easub  ,4.05              ,"eV"            ,"")
 
     `MPInb( mtrlcompatmod  ,0             ,""            ,"")
     `MPInb( mtrlmod        ,0             ,""            ,"")
 
-    `MPRoz( tempeot  ,27.0              ,"C"            ,"")
+    `MPRnb( tempeot  ,27.0              ,"C"            ,"")
     `MPRnb( leffeot  ,1e-6              ,""            ,"")
     `MPRnb( weffeot  ,10e-6              ,""            ,"")
     `MPRnb( vddeot  ,1.5              ,"V"            ,"")
-    `MPRoz( eot  ,1.5e-9              ,""            ,"")
-    `MPRcz( epsrgate  ,11.7              ,""            ,"")
-    `MPRoz( ni0sub  ,1.45e10              ,"cm-3"            ,"")
+    `MPRnb( eot  ,1.5e-9              ,""            ,"")
+    `MPRnb( epsrgate  ,11.7              ,""            ,"")
+    `MPRnb( ni0sub  ,1.45e10              ,"cm-3"            ,"")
     `MPRnb( bg0sub  ,1.16              ,"eV"            ,"")
     `MPRnb( tbgasub  ,7.02e-4              ,"ev/K"            ,"")
     `MPRnb( tbgbsub  ,1108.0              ,"K"            ,"")
@@ -1844,7 +1843,8 @@ module bsim4va(d, g, s, b);
     real Vgst2Vtm, VdsatCV, Leff, Weff, AbulkCV;
     real qgdo, qgso;
     real Qac0, Qsub0, Igisl;
-    real Fatal_Flag, Issi, Iddi;
+    (* desc = "Not zero where the parameters checked are fatal" *) real Fatal_Flag;
+    real Issi, Iddi;
     real vtfbphi2eot, phieot, TempRatioeot, Vtm0eot, Vtmeot,vbieot;
 
     real flickerNoiseContrib, thermalNoiseContrib;
@@ -2122,10 +2122,10 @@ module bsim4va(d, g, s, b);
             BSIM4a2 = a2;
             BSIM4keta = keta;
             BSIM4nsub = nsub;
-            BSIM4ndep = ndep;
-            BSIM4nsd = nsd;
+            BSIM4ndep = ndep > 1.0e20 ? 1.0e-6 * ndep : ndep; // given per cubic metre, as b4mpar.c takes it
+            BSIM4nsd = nsd > 1.0e23 ? 1.0e-6 * nsd : nsd;
             BSIM4phin = phin;
-            BSIM4ngate = ngate;
+            BSIM4ngate = ngate > 1.0e23 ? 1.0e-6 * ngate : ngate;
             BSIM4gamma1 = gamma1;
             BSIM4gamma2 = gamma2;
             BSIM4vbx = vbx;
@@ -2300,10 +2300,10 @@ module bsim4va(d, g, s, b);
             BSIM4la2 = la2;
             BSIM4lketa = lketa;
             BSIM4lnsub = lnsub;
-            BSIM4lndep = lndep;
-            BSIM4lnsd = lnsd;
+            BSIM4lndep = lndep > 1.0e20 ? 1.0e-6 * lndep : lndep;
+            BSIM4lnsd = lnsd > 1.0e23 ? 1.0e-6 * lnsd : lnsd;
             BSIM4lphin = lphin;
-            BSIM4lngate = lngate;
+            BSIM4lngate = lngate > 1.0e23 ? 1.0e-6 * lngate : lngate;
             BSIM4lgamma1 = lgamma1;
             BSIM4lgamma2 = lgamma2;
             BSIM4lvbx = lvbx;
@@ -2417,10 +2417,10 @@ module bsim4va(d, g, s, b);
             BSIM4wa2 = wa2;
             BSIM4wketa = wketa;
             BSIM4wnsub = wnsub;
-            BSIM4wndep = wndep;
-            BSIM4wnsd = wnsd;
+            BSIM4wndep = wndep > 1.0e20 ? 1.0e-6 * wndep : wndep;
+            BSIM4wnsd = wnsd > 1.0e23 ? 1.0e-6 * wnsd : wnsd;
             BSIM4wphin = wphin;
-            BSIM4wngate = wngate;
+            BSIM4wngate = wngate > 1.0e23 ? 1.0e-6 * wngate : wngate;
             BSIM4wgamma1 = wgamma1;
             BSIM4wgamma2 = wgamma2;
             BSIM4wvbx = wvbx;
@@ -2534,10 +2534,10 @@ module bsim4va(d, g, s, b);
             BSIM4pa2 = pa2;
             BSIM4pketa = pketa;
             BSIM4pnsub = pnsub;
-            BSIM4pndep = pndep;
-            BSIM4pnsd = pnsd;
+            BSIM4pndep = pndep > 1.0e20 ? 1.0e-6 * pndep : pndep;
+            BSIM4pnsd = pnsd > 1.0e23 ? 1.0e-6 * pnsd : pnsd;
             BSIM4pphin = pphin;
-            BSIM4pngate = pngate;
+            BSIM4pngate = pngate > 1.0e23 ? 1.0e-6 * pngate : pngate;
             BSIM4pgamma1 = pgamma1;
             BSIM4pgamma2 = pgamma2;
             BSIM4pvbx = pvbx;
@@ -5569,6 +5569,7 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) You've selected both Rg and charge deficit NQS; select one only.\n");
             end
 
+            Fatal_Flag = 0;
             if (BSIM4toxe <= 0.0) begin
                 $strobe("Fatal: Toxe = %g is not positive.\n", BSIM4toxe);
                 Fatal_Flag = 1;
@@ -5579,6 +5580,10 @@ module bsim4va(d, g, s, b);
             end
             if (BSIM4eot <= 0.0) begin
                 $strobe("Fatal: EOT = %g is not positive.\n", BSIM4eot);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4tempeot <= 0.0) begin
+                $strobe("Fatal: TEMPEOT = %g is not positive.\n", BSIM4tempeot);
                 Fatal_Flag = 1;
             end
             if (BSIM4epsrgate < 0.0)
@@ -5622,10 +5627,6 @@ module bsim4va(d, g, s, b);
                 Fatal_Flag = 1;
             end
 
-            if (BSIM4phin < -0.4) begin
-                $strobe("Fatal: Phin = %g is less than -0.4.\n", BSIM4phin);
-                Fatal_Flag = 1;
-            end
             if (BSIM4ndep <= 0.0) begin
                 $strobe("Fatal: Ndep = %g is not positive.\n", BSIM4ndep);
                 Fatal_Flag = 1;
@@ -5804,6 +5805,52 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Acde = %g is too large.\n", BSIM4acde);
             end
 
+            /* b4check.c asks these whatever paramChk says, a gate current's only where there is one */
+            if (BSIM4fprout < 0.0)
+            begin
+                $strobe("Fatal: fprout = %g is negative.\n", BSIM4fprout);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4pdits < 0.0)
+            begin
+                $strobe("Fatal: pdits = %g is negative.\n", BSIM4pdits);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4pditsl < 0.0)
+            begin
+                $strobe("Fatal: pditsl = %g is negative.\n", BSIM4pditsl);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4igbMod != 0) begin
+                if (BSIM4nigbinv <= 0.0)
+                begin
+                    $strobe("Fatal: nigbinv = %g is non-positive.\n", BSIM4nigbinv);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4nigbacc <= 0.0)
+                begin
+                    $strobe("Fatal: nigbacc = %g is non-positive.\n", BSIM4nigbacc);
+                    Fatal_Flag = 1;
+                end
+            end
+            if (BSIM4igcMod != 0) begin
+                if (BSIM4nigc <= 0.0)
+                begin
+                    $strobe("Fatal: nigc = %g is non-positive.\n", BSIM4nigc);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4poxedge <= 0.0)
+                begin
+                    $strobe("Fatal: poxedge = %g is non-positive.\n", BSIM4poxedge);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4pigcd <= 0.0)
+                begin
+                    $strobe("Fatal: pigcd = %g is non-positive.\n", BSIM4pigcd);
+                    Fatal_Flag = 1;
+                end
+            end
+
             if (BSIM4paramChk ==1) begin
 
                 /* Check L and W parameters */
@@ -5905,21 +5952,6 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Vsat at current temperature = %g may be too small.\n", BSIM4vsattemp);
                 end
 
-                if (BSIM4fprout < 0.0)
-                begin
-                    $strobe("Fatal: fprout = %g is negative.\n", BSIM4fprout);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pdits < 0.0)
-                begin
-                    $strobe("Fatal: pdits = %g is negative.\n", BSIM4pdits);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pditsl < 0.0)
-                begin
-                    $strobe("Fatal: pditsl = %g is negative.\n", BSIM4pditsl);
-                    Fatal_Flag = 1;
-                end
 
                 if (BSIM4pdibl1 < 0.0)
                 begin
@@ -5930,31 +5962,6 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Pdibl2 = %g is negative.\n", BSIM4pdibl2);
                 end
 
-                if (BSIM4nigbinv <= 0.0)
-                begin
-                    $strobe("Fatal: nigbinv = %g is non-positive.\n", BSIM4nigbinv);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4nigbacc <= 0.0)
-                begin
-                    $strobe("Fatal: nigbacc = %g is non-positive.\n", BSIM4nigbacc);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4nigc <= 0.0)
-                begin
-                    $strobe("Fatal: nigc = %g is non-positive.\n", BSIM4nigc);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4poxedge <= 0.0)
-                begin
-                    $strobe("Fatal: poxedge = %g is non-positive.\n", BSIM4poxedge);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pigcd <= 0.0)
-                begin
-                    $strobe("Fatal: pigcd = %g is non-positive.\n", BSIM4pigcd);
-                    Fatal_Flag = 1;
-                end
 
                 /* Check stress effect parameters */
                 if ((BSIM4sa > 0.0) && (BSIM4sb > 0.0) &&

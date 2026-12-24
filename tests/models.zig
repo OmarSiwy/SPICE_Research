@@ -25,6 +25,8 @@ const Builder = core.circuit.Builder;
 const ground = core.circuit.ground;
 const cards = circuits.cards;
 const ac_fixture: AcFixture = @import("fixtures/ngspice_ac.zon");
+/// Rows over the bench's n card and what ngspice says of each, null where it runs.
+const fatals: []const struct { card: []const u8, parameters: []const device.Parameter, refused: ?[]const u8 } = @import("fixtures/ngspice_fatals.zon");
 
 /// The shape of `fixtures/ngspice_ac.zon`.
 const AcFixture = struct {
@@ -428,17 +430,11 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
 
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
     // Oracle: the models' own declarations. bsim4va.va: no parameter `vth9`; `capmod` an
-    // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero. And what Berkeley's C model does with a
-    // card (ngspice 47, b4check.c): fatal at `toxe = 0` and `xj = 0`; `binunit = 2`, `ua` below zero and a `pclm` below
-    // zero that its length lifts are a foundry's and are taken.
+    // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero.
     const gpa = testing.allocator;
     try testing.expectError(error.UnknownParameter, device.prepare(gpa, .bsim4va, &.{.{ .name = "vth9", .value = 0.3 }}, &.{}));
     try testing.expectError(error.NotAnInteger, device.prepare(gpa, .bsim4va, &.{.{ .name = "capmod", .value = 1.5 }}, &.{}));
     try testing.expectError(error.OutOfRange, device.prepare(gpa, .diode, &.{.{ .name = "n", .value = 0 }}, &.{}));
-    try testing.expectError(error.OutOfRange, device.prepare(gpa, .bsim4va, &.{.{ .name = "toxe", .value = 0 }}, &.{}));
-    try testing.expectError(error.OutOfRange, device.prepare(gpa, .bsim4va, &.{.{ .name = "xj", .value = 0 }}, &.{}));
-    gpa.free(try device.prepare(gpa, .bsim4va, &.{ .{ .name = "binunit", .value = 2 }, .{ .name = "ua", .value = -1e-9 } }, &.{}));
-    gpa.free(try device.prepare(gpa, .bsim4va, &.{ .{ .name = "pclm", .value = -0.6 }, .{ .name = "lpclm", .value = 1e-5 }, .{ .name = "binunit", .value = 2 } }, &.{.{ .name = "l", .value = 0.15e-6 }}));
     const card = try device.prepare(gpa, .bsim4va, &.{.{ .name = "U0", .value = 0.03 }}, &.{});
     defer gpa.free(card);
     var builder: Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
@@ -447,6 +443,29 @@ test "a card is refused through the library for a name, a fraction or a range th
     const batch = try device.productionCard(&builder, .bsim4va, card, 2);
     try testing.expectError(error.UnknownParameter, batch.instance(&builder, &.{ a, a, a, a }, &.{.{ .name = "vth9", .value = 1 }}));
     try batch.instance(&builder, &.{ a, a, a, a }, &.{.{ .name = "MFACTOR", .value = 2 }});
+}
+
+test "a BSIM4 card is refused where ngspice calls it fatal, and nowhere else" {
+    // Oracle: ngspice 47, asked row by row (the fixture): on the card's own number, on the number of the size at hand, on
+    // what the model works out, and cards beside them that it runs.
+    const gpa = testing.allocator;
+    var off: u32 = 0;
+    for (fatals) |row| {
+        const size = [_]device.Parameter{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-7 } };
+        const said = try std.mem.concat(gpa, device.Parameter, &.{ &size, row.parameters });
+        defer gpa.free(said);
+        const taken = if (device.prepare(gpa, .bsim4va, circuits.cards.bsim4_nch.parameters, said)) |card| taken: {
+            gpa.free(card);
+            break :taken true;
+        } else |failure| refused: {
+            try testing.expectEqual(error.OutOfRange, failure);
+            break :refused false;
+        };
+        if (taken == (row.refused == null)) continue;
+        off += 1;
+        std.debug.print("{s}: {s} here, ngspice: {s}\n", .{ row.card, if (taken) "taken" else "refused", row.refused orelse "runs" });
+    }
+    try testing.expectEqual(0, off);
 }
 
 test "every production model's layout passes the start check, and a record that disagrees with this core is refused" {

@@ -48,8 +48,8 @@ parameter ranges, 24 December 2026, by ngspice's C code. The change stands at th
   commercially, but it cannot relicense this file: a commercial user must
   swap it for a commercially licensed BSIM4 (Berkeley's BSIM4 Verilog-A is
   one). It serves `LEVEL=54`/`14` decks, the sky130 decks and the BSIM4
-  post-layout benches. Changed here on 24 December 2026: the ranges of its
-  parameters, no equation; the note at the head of the file says so.
+  post-layout benches. Changed here on 24 December 2026: its ranges, its
+  fatal tests and four equations; the head of the file names each.
 - `vbic13_4t` carries no licence notice in the file. Its source is VACASK's
   `devices/vbic/vbic_1p3.va`, which VACASK's README says comes from Dietmar
   Warning's VA-Models (github.com/dwarning/VA-Models). That repository's

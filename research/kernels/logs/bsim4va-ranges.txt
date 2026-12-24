@@ -1,487 +1,485 @@
 verbose    [0:1]              as it was      the port's own, no parameter of C
-nf         [1:inf)            [1:inf)        fatal under 1
-nrs        [0:inf)            free           free in C
-nrd        [0:inf)            free           free in C
-as         [0:inf)            free           free in C
-ad         [0:inf)            free           free in C
-ps         [0:inf)            free           free in C
-pd         [0:inf)            free           free in C
-rgeomod    [0:8]              free           free in C
-minsd      [0:1]              free           free in C
-off        [0:1]              free           free in C
-trnqsmod   [0:1]              free           free in C
-acnqsmod   [0:1]              free           free in C
-rgatemod   [0:3]              free           free in C
-rbodymod   [0:2]              free           free in C
-geomod     [0:10]             free           free in C
-capmod     [0:2]              free           free in C
-diomod     [0:1]              free           free in C
-rdsmod     [0:1]              free           free in C
+nrs        [0:inf)            free           C has no range
+nrd        [0:inf)            free           C has no range
+as         [0:inf)            free           C has no range
+ad         [0:inf)            free           C has no range
+ps         [0:inf)            free           C has no range
+pd         [0:inf)            free           C has no range
+rgeomod    [0:8]              free           C has no range
+minsd      [0:1]              free           C has no range
+off        [0:1]              free           C has no range
+trnqsmod   [0:1]              free           C has no range
+acnqsmod   [0:1]              free           C has no range
+rgatemod   [0:3]              free           C has no range
+rbodymod   [0:2]              free           C has no range
+geomod     [0:10]             free           C has no range
+capmod     [0:2]              free           C has no range
+diomod     [0:1]              free           C has no range
+rdsmod     [0:1]              free           C has no range
 level      [0:100]            as it was      the port's own, no parameter of C
-mobmod     [0:1]              free           free in C
-tempmod    [0:1]              free           free in C
-permod     [0:1]              free           free in C
-fnoimod    [0:1]              free           free in C
-igcmod     [0:1]              free           free in C
-igbmod     [0:1]              free           free in C
-paramchk   [0:1]              free           free in C
-binunit    [0:1]              free           free in C
-version    [0.0:5.0]          free           free in C
-toxe       (0.0:1.0e-6]       (0:inf)        fatal in b4check.c
-toxp       [0.0:1.0e-6]       (0:inf)        fatal in b4check.c
-toxm       [0.0:1.0e-6]       (0:inf)        fatal in b4check.c
-toxref     (0.0:1.0]          (0:inf)        fatal in b4check.c
-dtox       [0.0:1.0]          free           free in C
-epsrox     [0.0:6.0]          free           free in C
-cdsc       [0.0:1.0]          free           free in C
-cdscb      [0.0:1.0]          free           free in C
-cdscd      [0.0:1.0]          free           free in C
-cit        [0.0:1.0]          free           free in C
-nfactor    [0.0:5.0]          free           free in C
-xj         [0.0:1.0]          (0:inf)        fatal in b4check.c, there after binning
-vsat       [0.0:1.0e8]        free           free in C
-at         [0.0:1.0e8]        free           free in C
-a0         [0.0:10.0]         free           free in C
-ags        [0.0:1.0]          free           free in C
-a1         [0.0:1.0]          free           free in C
-a2         [0.0:10.0]         free           free in C
-keta       [-1.0:1.0]         free           free in C
-nsub       [0.0:1.0e19]       (0:inf)        fatal in b4check.c, there after binning
-ndep       [0.0:1.0e20]       (0.0:1e+20]    fatal in b4check.c, there after binning; above it C takes the value per cubic metre, the port does not
-nsd        [0.0:1.0e30]       (-inf:1e+23]   above it C takes the value per cubic metre, the port does not
-phin       [0.0:1.0]          free           free in C
-ngate      [0.0:1.0e24]       [0.0:1e+23]    fatal in b4check.c, there after binning; above it C takes the value per cubic metre, the port does not
-gamma1     [0.0:1.0]          free           free in C
-gamma2     [0.0:1.0]          free           free in C
-vbx        [0.0:1.0]          free           free in C
-vbm        [-10.0:10.0]       free           free in C
-xt         [0.0:1.0]          free           free in C
-k1         [0.0:5.0]          free           free in C
-kt1        [-1.0:1.0]         free           free in C
-kt1l       [0.0:1.0]          free           free in C
-kt2        [-1.0:1.0]         free           free in C
-k2         [-1.0:1.0]         free           free in C
-k3         [0.0:1000.0]       free           free in C
-k3b        [0.0:1.0]          free           free in C
-w0         [0.0:1.0]          free           free in C
-dvtp0      [0.0:1.0]          free           free in C
-dvtp1      [0.0:1.0]          free           free in C
-lpe0       [0.0:1.0]          free           free in C
-lpeb       [0.0:1.0]          free           free in C
-dvt0       [0.0:10.0]         free           free in C
-dvt1       [0.0:3.0]          [0:inf)        fatal in b4check.c, there after binning
-dvt2       [-1.0:1.0]         free           free in C
-dvt0w      [0.0:1.0]          free           free in C
-dvt1w      [0.0:1e9]          [0:inf)        fatal in b4check.c, there after binning
-dvt2w      [-1.0:1.0]         free           free in C
-drout      [0.0:1.0]          free           not bounded: SkyWater's cards give it under C's bound and binning lifts it
-dsub       [0.0:10.0]         free           not bounded: SkyWater's cards give it under C's bound and binning lifts it
-vth0       [-3.0:3.0]         free           free in C
-ua         [0.0:1.0]          free           free in C
-ua1        [0.0:1.0]          free           free in C
-ub         [0.0:1.0]          free           free in C
-ub1        [-1.0:1.0]         free           free in C
-uc         [-1.0:1.0]         free           free in C
-uc1        [-1.0:1.0]         free           free in C
-u0         [0.0:1.0]          free           free in C
-eu         [0.0:10.0]         free           free in C
-ute        [-3.0:3.0]         free           free in C
-voff       [-1.0:1.0]         free           free in C
-minv       [0.0:1.0]          free           free in C
-voffl      [0.0:1.0]          free           free in C
-cgso       [0.0:1.0]          free           free in C
-cgdo       [0.0:1.0]          free           free in C
-cgbo       [0.0:1.0]          free           free in C
-xpart      [0.0:1.0]          free           free in C
-delta      [0.0:1.0]          free           not bounded: SkyWater's cards give it under C's bound and binning lifts it
-rsh        [0.0:1.0e3]        free           free in C
-rdsw       [0.0:1.0e4]        free           free in C
-rdswmin    [0.0:1.0]          free           free in C
-rsw        [0.0:1.0e4]        free           free in C
-rdw        [0.0:1.0e4]        free           free in C
-rdwmin     [0.0:1.0]          free           free in C
-rswmin     [0.0:1.0]          free           free in C
-prwg       [0.0:10.0]         free           free in C
-prwb       [0.0:1.0]          free           free in C
-prt        [0.0:1.0]          free           free in C
-eta0       [0.0:1.0]          free           free in C
-etab       [-1.0:1.0]         free           free in C
-pclm       [0.0:10.0]         free           not bounded: SkyWater's cards give it under C's bound and binning lifts it
-pdiblc1    [0.0:1.0]          free           free in C
-pdiblc2    [0.0:1.0]          free           free in C
-pdiblcb    [-1.0:1.0]         free           free in C
-fprout     [0.0:1.0]          [0:inf)        fatal in b4check.c, there after binning
-pdits      [0.0:1.0]          [0:inf)        fatal in b4check.c, there after binning
-pditsl     [0.0:1.0e8]        [0:inf)        fatal in b4check.c
-pditsd     [0.0:1.0]          free           free in C
-pscbe1     [0.0:1.0e10]       free           free in C
-pscbe2     [0.0:1.0]          free           free in C
-pvag       [0.0:1.0]          free           free in C
-jss        [0.0:1.0]          free           free in C
-jsws       [0.0:1.0]          free           free in C
-jswgs      [0.0:1.0]          free           free in C
-pbs        [0.0:3.0]          free           free in C
-njs        (0.0:10.0]         free           free in C
-xtis       [0.0:10.0]         free           free in C
-mjs        [0.0:1.0]          free           free in C
-pbsws      [0.0:3.0]          free           free in C
-mjsws      [0.0:1.0]          free           free in C
-pbswgs     [0.0:3.0]          free           free in C
-mjswgs     [0.0:1.0]          free           free in C
-cjs        [0.0:1.0]          free           free in C
-cjsws      [0.0:1.0]          free           free in C
-cjswgs     [0.0:1.0]          free           free in C
-jsd        [0.0:1.0]          free           free in C
-jswd       [0.0:1.0]          free           free in C
-jswgd      [0.0:1.0]          free           free in C
-pbd        [0.0:3.0]          free           free in C
-njd        [0.0:1.0]          free           free in C
-xtid       [0.0:10.0]         free           free in C
-mjd        [0.0:1.0]          free           free in C
-pbswd      [0.0:3.0]          free           free in C
-mjswd      [0.0:1.0]          free           free in C
-pbswgd     [0.0:3.0]          free           free in C
-mjswgd     [0.0:1.0]          free           free in C
-cjd        [0.0:1.0]          free           free in C
-cjswd      [0.0:1.0]          free           free in C
-cjswgd     [0.0:1.0]          free           free in C
-vfbcv      [-3.0:3.0]         free           free in C
-vfb        [-3.0:3.0]         free           free in C
-tpb        [0.0:1.0]          free           free in C
-tcj        [0.0:1.0]          free           free in C
-tpbsw      [0.0:1.0]          free           free in C
-tcjsw      [0.0:1.0]          free           free in C
-tpbswg     [0.0:1.0]          free           free in C
-tcjswg     [0.0:1.0]          free           free in C
-acde       [0.0:1.0]          free           free in C
-moin       [0.0:100.0]        free           free in C
-noff       [0.0:3.0]          free           free in C
-voffcv     [-1.0:1.0]         free           free in C
-dmcg       [0.0:1.0]          free           free in C
-dmci       [0.0:1.0]          free           free in C
-dmdg       [0.0:1.0]          free           free in C
-dmcgt      [0.0:1.0]          free           free in C
-xgw        [0.0:1.0]          free           free in C
-xgl        [0.0:1.0]          free           free in C
-rshg       [0.0:100.0]        free           free in C
-ngcon      (0.0:1.0e4]        [1.0:inf)      fatal in b4check.c
-xrcrg1     [0.0:100.0]        free           free in C
-xrcrg2     [0.0:10.0]         free           free in C
-lint       [0.0:1.0]          free           free in C
-ll         [0.0:1.0]          free           free in C
-llc        [0.0:1.0]          free           free in C
-lln        [0.0:10.0]         free           free in C
-lw         [0.0:1.0]          free           free in C
-lwc        [0.0:1.0]          free           free in C
-lwn        [0.0:1.0]          free           free in C
-lwl        [0.0:1.0]          free           free in C
-lwlc       [0.0:1.0]          free           free in C
-lmin       [0.0:1.0]          free           free in C
-lmax       [0.0:10.0]         free           free in C
-wr         [0.0:10.0]         free           free in C
-wint       [0.0:1.0]          free           free in C
-dwg        [0.0:1.0]          free           free in C
-dwb        [0.0:1.0]          free           free in C
-wl         [0.0:1.0]          free           free in C
-wlc        [0.0:10.0]         free           free in C
-wln        [0.0:10.0]         free           free in C
-ww         [0.0:1.0]          free           free in C
-wwc        [0.0:1.0]          free           free in C
-wwn        [0.0:10.0]         free           free in C
-wwl        [0.0:1.0]          free           free in C
-wwlc       [0.0:1.0]          free           free in C
-wmin       [0.0:1.0]          free           free in C
-wmax       [0.0:10.0]         free           free in C
-b0         [-1.0:1.0]         free           free in C
-b1         [0.0:1.0]          free           free in C
-cgsl       [0.0:1.0]          free           free in C
-cgdl       [0.0:1.0]          free           free in C
-ckappas    [0.0:3.0]          free           free in C
-ckappad    [0.0:3.0]          free           free in C
-cf         [0.0:1.0]          free           free in C
-clc        [0.0:1.0]          [0:inf)        fatal in b4check.c, there after binning
-cle        [0.0:2.0]          free           free in C
-dwc        [0.0:1.0]          free           free in C
-dlc        [0.0:1.0]          free           free in C
-xw         [-1.0:1.0]         free           free in C
-xl         [-1.0:1.0]         free           free in C
-dlcig      [0.0:1.0]          free           free in C
-dlcigd     [0.0:1.0]          free           free in C
-dwj        [0.0:1.0]          free           free in C
-alpha0     [0.0:1.0]          free           free in C
-alpha1     [0.0:1.0]          free           free in C
-beta0      [0.0:100.0]        free           free in C
-agidl      [0.0:1.0]          free           free in C
-bgidl      [0.0:1.0e10]       free           free in C
-cgidl      [0.0:1.0]          free           free in C
-egidl      [0.0:1.0]          free           free in C
-aigc       [0.0:1.0]          free           free in C
-bigc       [0.0:1.0]          free           free in C
-cigc       [0.0:1.0]          free           free in C
-aigsd      [0.0:1.0]          free           free in C
-bigsd      [0.0:1.0]          free           free in C
-cigsd      [0.0:1.0]          free           free in C
-aigbacc    [0.0:1.0]          free           free in C
-bigbacc    [0.0:1.0]          free           free in C
-cigbacc    [0.0:1.0]          free           free in C
-aigbinv    [0.0:1.0]          free           free in C
-bigbinv    [0.0:1.0]          free           free in C
-cigbinv    [0.0:1.0]          free           free in C
-nigc       [0.0:3.0]          free           not bounded: C asks only where a gate current is on; 221 cards give nigc = 0 without one
-nigbinv    [0.0:5.0]          free           not bounded: C asks only where a gate current is on; 221 cards give nigc = 0 without one
-nigbacc    [0.0:3.0]          free           not bounded: C asks only where a gate current is on; 221 cards give nigc = 0 without one
-ntox       [0.0:3.0]          free           free in C
-eigbinv    [0.0:3.0]          free           free in C
-pigcd      [0.0:3.0]          free           not bounded: C asks only where a gate current is on; 221 cards give nigc = 0 without one
-poxedge    [0.0:3.0]          free           not bounded: C asks only where a gate current is on; 221 cards give nigc = 0 without one
-ijthsfwd   [0.0:1.0]          free           free in C
-ijthdfwd   [0.0:1.0]          free           free in C
-ijthsrev   [0.0:1.0]          free           free in C
-ijthdrev   [0.0:1.0]          free           free in C
-xjbvs      [0.0:100.0]        free           free in C
-xjbvd      [0.0:100.0]        free           free in C
-bvs        [0.0:500.0]        free           free in C
-bvd        [0.0:500.0]        free           free in C
-gbmin      [0.0:1.0]          free           free in C
-rbdb       [0.0:1000.0]       free           free in C
-rbpb       [0.0:1000.0]       free           free in C
-rbsb       [0.0:1000.0]       free           free in C
-rbps       [0.0:1000.0]       free           free in C
-rbpd       [0.0:1000.0]       free           free in C
-noia       [0.0:1.0e60]       free           free in C
-noib       [0.0:1.0e40]       free           free in C
-noic       [0.0:inf)          free           free in C
-tnoia      [0.0:10.0]         free           free in C
-tnoib      [0.0:10.0]         free           free in C
-tnoic      [0.0:1.0]          free           free in C
-ntnoi      [0.0:10.0]         free           free in C
-em         [0.0:1.0e12]       free           free in C
-ef         [0.0:10.0]         free           free in C
-af         [0.0:10.0]         free           free in C
-kf         [0.0:1.0]          free           free in C
-saref      (0.0:1.0]          (0:inf)        fatal in b4check.c
-sbref      (0.0:1.0]          (0:inf)        fatal in b4check.c
-wlod       [0.0:1.0]          free           free in C
-ku0        [-1.0:1.0]         free           free in C
-kvsat      [0.0:1.0]          free           free in C
-tku0       [0.0:1.0]          free           free in C
-llodku0    [0.0:10.0]         free           free in C
-wlodku0    [0.0:10.0]         free           free in C
-kvth0      [-1.0:1.0]         free           free in C
-llodvth    [0.0:1.0]          free           free in C
-wlodvth    [0.0:1.0]          free           free in C
-stk2       [0.0:1.0]          free           free in C
-lodk2      (0.0:10.0]         free           free in C
-steta0     [0.0:1.0]          free           free in C
-lodeta0    (0.0:10.0]         free           free in C
-xn         [0.0:10.0]         free           free in C
-lambda     [0.0:1.0]          free           free in C
-rnoia      [0.0:1.0]          free           free in C
-rnoib      [0.0:1.0]          free           free in C
-rnoic      [0.0:1.0]          free           free in C
-vtl        [0.0:1.0e7]        free           free in C
-lc         [0.0:1.0]          free           free in C
-sc         [0.0:1.0]          free           free in C
-tvoffcv    [0.0:1.0]          free           free in C
-teta0      [0.0:1.0]          free           free in C
-rbpdl      [0.0:1.0]          free           free in C
-rbpdnf     [0.0:1.0]          free           free in C
-voffcvl    [0.0:1.0]          free           free in C
-tnfactor   [0.0:1.0]          free           free in C
-minvcv     [0.0:10.0]         free           free in C
-tvfbsdoff  [0.0:1.0]          free           free in C
-gidlmod    [0:1]              free           free in C
-aigs       [0.0:1.0]          free           free in C
-waigs      [0.0:1.0]          free           free in C
-laigs      [0.0:1.0]          free           free in C
-paigs      [0.0:1.0]          free           free in C
-bigs       [0.0:1.0]          free           free in C
-wbigs      [0.0:1.0]          free           free in C
-lbigs      [0.0:1.0]          free           free in C
-pbigs      [0.0:1.0]          free           free in C
-cigs       [0.0:1.0]          free           free in C
-wcigs      [0.0:1.0]          free           free in C
-lcigs      [0.0:1.0]          free           free in C
-pcigs      [0.0:1.0]          free           free in C
-aigd       [0.0:1.0]          free           free in C
-waigd      [0.0:1.0]          free           free in C
-laigd      [0.0:1.0]          free           free in C
-paigd      [0.0:1.0]          free           free in C
-bigd       [0.0:1.0]          free           free in C
-wbigd      [0.0:1.0]          free           free in C
-lbigd      [0.0:1.0]          free           free in C
-pbigd      [0.0:1.0]          free           free in C
-cigd       [0.0:1.0]          free           free in C
-wcigd      [0.0:1.0]          free           free in C
-lcigd      [0.0:1.0]          free           free in C
-pcigd      [0.0:1.0]          free           free in C
-delvto     [0.0:1.0]          free           free in C
-ados       [0.0:10.0]         free           free in C
-bdos       [0.0:1.0]          free           free in C
-agisl      [0.0:1.0]          free           free in C
-wagisl     [0.0:1.0]          free           free in C
-lagisl     [0.0:1.0]          free           free in C
-pagisl     [0.0:1.0]          free           free in C
-bgisl      [0.0:1.0e10]       free           free in C
-wbgisl     [0.0:1.0]          free           free in C
-lbgisl     [0.0:1.0]          free           free in C
-pbgisl     [0.0:1.0]          free           free in C
-cgisl      [0.0:1.0]          free           free in C
-wcgisl     [0.0:1.0]          free           free in C
-lcgisl     [0.0:1.0]          free           free in C
-pcgisl     [0.0:1.0]          free           free in C
-egisl      [-1.0:10.0]        free           free in C
-wegisl     [0.0:1.0]          free           free in C
-legisl     [0.0:1.0]          free           free in C
-pegisl     [0.0:1.0]          free           free in C
-rgisl      [0.0:10.0]         free           free in C
-wrgisl     [0.0:1.0]          free           free in C
-lrgisl     [0.0:1.0]          free           free in C
-prgisl     [0.0:1.0]          free           free in C
-kgisl      [0.0:1.0]          free           free in C
-wkgisl     [0.0:1.0]          free           free in C
-lkgisl     [0.0:1.0]          free           free in C
-pkgisl     [0.0:1.0]          free           free in C
-fgisl      [0.0:10.0]         free           free in C
-wfgisl     [0.0:1.0]          free           free in C
-lfgisl     [0.0:1.0]          free           free in C
-pfgisl     [0.0:1.0]          free           free in C
-rgidl      [0.0:10.0]         free           free in C
-wrgidl     [0.0:1.0]          free           free in C
-lrgidl     [0.0:1.0]          free           free in C
-prgidl     [0.0:1.0]          free           free in C
-kgidl      [0.0:1.0]          free           free in C
-wkgidl     [0.0:1.0]          free           free in C
-lkgidl     [0.0:1.0]          free           free in C
-pkgidl     [0.0:1.0]          free           free in C
-fgidl      [0.0:10.0]         free           free in C
-wfgidl     [0.0:1.0]          free           free in C
-lfgidl     [0.0:1.0]          free           free in C
-pfgidl     [0.0:1.0]          free           free in C
-cvchargemod [0:1]              free           free in C
-ud         [0.0:1.0]          free           free in C
-wud        [0.0:1.0]          free           free in C
-lud        [0.0:1.0]          free           free in C
-pud        [0.0:1.0]          free           free in C
-ud1        [0.0:1.0]          free           free in C
-wud1       [0.0:1.0]          free           free in C
-lud1       [0.0:1.0]          free           free in C
-pud1       [0.0:1.0]          free           free in C
-up         [0.0:1.0]          free           free in C
-wup        [0.0:1.0]          free           free in C
-lup        [0.0:1.0]          free           free in C
-pup        [0.0:1.0]          free           free in C
-lp         [0.0:1.0]          free           free in C
-wlp        [0.0:1.0]          free           free in C
-llp        [0.0:1.0]          free           free in C
-plp        [0.0:1.0]          free           free in C
-ucs        [0.0:10.0]         free           free in C
-wucs       [0.0:1.0]          free           free in C
-lucs       [0.0:1.0]          free           free in C
-pucs       [0.0:1.0]          free           free in C
-ucste      [-1.0:1.0]         free           free in C
-wucste     [0.0:1.0]          free           free in C
-lucste     [0.0:1.0]          free           free in C
-pucste     [0.0:1.0]          free           free in C
-kvth0we    [0.0:1.0]          free           free in C
-wkvth0we   [-1.0:1.0]         free           free in C
-lkvth0we   [-1.0:1.0]         free           free in C
-pkvth0we   [0.0:1.0]          free           free in C
-k2we       [0.0:1.0]          free           free in C
-wk2we      [-1.0:1.0]         free           free in C
-lk2we      [0.0:1.0]          free           free in C
-pk2we      [0.0:1.0]          free           free in C
-ku0we      [0.0:1.0]          free           free in C
-wku0we     [0.0:1.0]          free           free in C
-lku0we     [0.0:1.0]          free           free in C
-pku0we     [0.0:1.0]          free           free in C
-vfbsdoff   [0.0:1.0]          free           free in C
-wvfbsdoff  [0.0:1.0]          free           free in C
-lvfbsdoff  [0.0:1.0]          free           free in C
-pvfbsdoff  [0.0:1.0]          free           free in C
-tvoff      [0.0:1.0]          free           free in C
-wtvoff     [0.0:1.0]          free           free in C
-ltvoff     [0.0:1.0]          free           free in C
-ptvoff     [0.0:1.0]          free           free in C
-wpemod     [0:1]              free           free in C
-sca        [0.0:5.0]          free           free in C
-scb        [0.0:1.0]          free           free in C
-scc        [0.0:1.0]          free           free in C
-web        [0.0:1.0]          free           free in C
-wec        [0.0:1.0]          free           free in C
-scref      (0.0:1.0]          free           free in C
-rbps0      [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbpsl      [0.0:1.0]          free           free in C
-rbpsw      [0.0:1.0]          free           free in C
-rbpsnf     [0.0:1.0]          free           free in C
-rbpd0      [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbpdw      [0.0:1.0]          free           free in C
-rbpbx0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbpbxl     [0.0:1.0]          free           free in C
-rbpbxw     [0.0:1.0]          free           free in C
-rbpbxnf    [0.0:1.0]          free           free in C
-rbpby0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbpbyl     [0.0:1.0]          free           free in C
-rbpbyw     [0.0:1.0]          free           free in C
-rbpbynf    [0.0:1.0]          free           free in C
-rbsbx0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbsby0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbdbx0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbdby0     [0.0:1000.0]       (0:inf)        fatal in b4check.c
-rbsdbxl    [0.0:1.0]          free           free in C
-rbsdbxw    [0.0:1.0]          free           free in C
-rbsdbxnf   [0.0:1.0]          free           free in C
-rbsdbyl    [0.0:1.0]          free           free in C
-rbsdbyw    [0.0:1.0]          free           free in C
-rbsdbynf   [0.0:1.0]          free           free in C
-jtss       [0.0:1.0]          free           free in C
-jtssws     [0.0:1.0]          free           free in C
-jtsswgs    [0.0:1.0]          free           free in C
-jtweff     [0.0:1.0]          free           free in C
-njts       (0.0:100.0]        free           free in C
-njtssw     (0.0:100.0]        free           free in C
-njtsswg    (0.0:100.0]        free           free in C
-xtss       [0.0:1.0]          free           free in C
-xtssws     [0.0:1.0]          free           free in C
-xtsswgs    [0.0:1.0]          free           free in C
-vtss       [0.0:100.0]        [0:inf)        fatal in b4check.c
-vtssws     [0.0:100.0]        [0:inf)        fatal in b4check.c
-vtsswgs    [0.0:100.0]        [0:inf)        fatal in b4check.c
-tnjts      [0.0:1.0]          free           free in C
-tnjtssw    [0.0:1.0]          free           free in C
-tnjtsswg   [0.0:1.0]          free           free in C
-jtsd       [0.0:1.0]          free           free in C
-jtsswd     [0.0:1.0]          free           free in C
-jtsswgd    [0.0:1.0]          free           free in C
-njtsd      [0.0:100.0]        free           free in C
-njtsswd    [0.0:100.0]        free           free in C
-njtsswgd   [0.0:100.0]        free           free in C
-xtsd       [0.0:1.0]          free           free in C
-xtsswd     [0.0:1.0]          free           free in C
-xtsswgd    [0.0:1.0]          free           free in C
-vtsd       [0.0:100.0]        [0:inf)        fatal in b4check.c
-vtsswd     [0.0:100.0]        [0:inf)        fatal in b4check.c
-vtsswgd    [0.0:100.0]        [0:inf)        fatal in b4check.c
-tnjtsd     [0.0:1.0]          free           free in C
-tnjtsswd   [0.0:1.0]          free           free in C
-tnjtsswgd  [0.0:1.0]          free           free in C
-epsrsub    (0.0:100.0]        [0:inf)        fatal in b4check.c
-phig       [0.0:10.0]         free           free in C
-easub      [0.0:10.0]         [0:inf)        fatal in b4check.c
-mtrlcompatmod [0:1]              free           free in C
-mtrlmod    [0:1]              free           free in C
-tempeot    [0.0:300.0]        (0:inf)        fatal in b4check.c
-leffeot    (0.0:1.0]          free           free in C
-weffeot    [0.0:1.0]          free           free in C
-vddeot     [-10.0:10.0]       free           free in C
-eot        [0.0:1.0e-6]       (0:inf)        fatal in b4check.c
-epsrgate   [0.0:30.0]         [0:inf)        fatal in b4check.c
-ni0sub     [0.0:1.0e20]       (0:inf)        fatal in b4check.c
-bg0sub     [0.0:10.0]         free           free in C
-tbgasub    [0.0:1.0]          free           free in C
-tbgbsub    [0.0:1.0e6]        free           free in C
-dvtp2      [0.0:1.0]          free           free in C
-dvtp3      [0.0:1.0]          free           free in C
-dvtp4      [0.0:1.0]          free           free in C
-dvtp5      [0.0:1.0]          free           free in C
-fatal in C and no parameter of the port's card: m, phi, u0temp, vsattemp
+mobmod     [0:1]              free           C has no range
+tempmod    [0:1]              free           C has no range
+permod     [0:1]              free           C has no range
+fnoimod    [0:1]              free           C has no range
+igcmod     [0:1]              free           C has no range
+igbmod     [0:1]              free           C has no range
+paramchk   [0:1]              free           C has no range
+binunit    [0:1]              free           C has no range
+version    [0.0:5.0]          free           C has no range
+toxe       (0.0:1.0e-6]       free           C has no range
+toxp       [0.0:1.0e-6]       free           C has no range
+toxm       [0.0:1.0e-6]       free           C has no range
+toxref     (0.0:1.0]          free           C has no range
+dtox       [0.0:1.0]          free           C has no range
+epsrox     [0.0:6.0]          free           C has no range
+cdsc       [0.0:1.0]          free           C has no range
+cdscb      [0.0:1.0]          free           C has no range
+cdscd      [0.0:1.0]          free           C has no range
+cit        [0.0:1.0]          free           C has no range
+nfactor    [0.0:5.0]          free           C has no range
+xj         [0.0:1.0]          free           C has no range
+vsat       [0.0:1.0e8]        free           C has no range
+at         [0.0:1.0e8]        free           C has no range
+a0         [0.0:10.0]         free           C has no range
+ags        [0.0:1.0]          free           C has no range
+a1         [0.0:1.0]          free           C has no range
+a2         [0.0:10.0]         free           C has no range
+keta       [-1.0:1.0]         free           C has no range
+nsub       [0.0:1.0e19]       free           C has no range
+ndep       [0.0:1.0e20]       free           C has no range
+nsd        [0.0:1.0e30]       free           C has no range
+phin       [0.0:1.0]          free           C has no range
+ngate      [0.0:1.0e24]       free           C has no range
+gamma1     [0.0:1.0]          free           C has no range
+gamma2     [0.0:1.0]          free           C has no range
+vbx        [0.0:1.0]          free           C has no range
+vbm        [-10.0:10.0]       free           C has no range
+xt         [0.0:1.0]          free           C has no range
+k1         [0.0:5.0]          free           C has no range
+kt1        [-1.0:1.0]         free           C has no range
+kt1l       [0.0:1.0]          free           C has no range
+kt2        [-1.0:1.0]         free           C has no range
+k2         [-1.0:1.0]         free           C has no range
+k3         [0.0:1000.0]       free           C has no range
+k3b        [0.0:1.0]          free           C has no range
+w0         [0.0:1.0]          free           C has no range
+dvtp0      [0.0:1.0]          free           C has no range
+dvtp1      [0.0:1.0]          free           C has no range
+lpe0       [0.0:1.0]          free           C has no range
+lpeb       [0.0:1.0]          free           C has no range
+dvt0       [0.0:10.0]         free           C has no range
+dvt1       [0.0:3.0]          free           C has no range
+dvt2       [-1.0:1.0]         free           C has no range
+dvt0w      [0.0:1.0]          free           C has no range
+dvt1w      [0.0:1e9]          free           C has no range
+dvt2w      [-1.0:1.0]         free           C has no range
+drout      [0.0:1.0]          free           C has no range
+dsub       [0.0:10.0]         free           C has no range
+vth0       [-3.0:3.0]         free           C has no range
+ua         [0.0:1.0]          free           C has no range
+ua1        [0.0:1.0]          free           C has no range
+ub         [0.0:1.0]          free           C has no range
+ub1        [-1.0:1.0]         free           C has no range
+uc         [-1.0:1.0]         free           C has no range
+uc1        [-1.0:1.0]         free           C has no range
+u0         [0.0:1.0]          free           C has no range
+eu         [0.0:10.0]         free           C has no range
+ute        [-3.0:3.0]         free           C has no range
+voff       [-1.0:1.0]         free           C has no range
+minv       [0.0:1.0]          free           C has no range
+voffl      [0.0:1.0]          free           C has no range
+cgso       [0.0:1.0]          free           C has no range
+cgdo       [0.0:1.0]          free           C has no range
+cgbo       [0.0:1.0]          free           C has no range
+xpart      [0.0:1.0]          free           C has no range
+delta      [0.0:1.0]          free           C has no range
+rsh        [0.0:1.0e3]        free           C has no range
+rdsw       [0.0:1.0e4]        free           C has no range
+rdswmin    [0.0:1.0]          free           C has no range
+rsw        [0.0:1.0e4]        free           C has no range
+rdw        [0.0:1.0e4]        free           C has no range
+rdwmin     [0.0:1.0]          free           C has no range
+rswmin     [0.0:1.0]          free           C has no range
+prwg       [0.0:10.0]         free           C has no range
+prwb       [0.0:1.0]          free           C has no range
+prt        [0.0:1.0]          free           C has no range
+eta0       [0.0:1.0]          free           C has no range
+etab       [-1.0:1.0]         free           C has no range
+pclm       [0.0:10.0]         free           C has no range
+pdiblc1    [0.0:1.0]          free           C has no range
+pdiblc2    [0.0:1.0]          free           C has no range
+pdiblcb    [-1.0:1.0]         free           C has no range
+fprout     [0.0:1.0]          free           C has no range
+pdits      [0.0:1.0]          free           C has no range
+pditsl     [0.0:1.0e8]        free           C has no range
+pditsd     [0.0:1.0]          free           C has no range
+pscbe1     [0.0:1.0e10]       free           C has no range
+pscbe2     [0.0:1.0]          free           C has no range
+pvag       [0.0:1.0]          free           C has no range
+jss        [0.0:1.0]          free           C has no range
+jsws       [0.0:1.0]          free           C has no range
+jswgs      [0.0:1.0]          free           C has no range
+pbs        [0.0:3.0]          free           C has no range
+njs        (0.0:10.0]         free           C has no range
+xtis       [0.0:10.0]         free           C has no range
+mjs        [0.0:1.0]          free           C has no range
+pbsws      [0.0:3.0]          free           C has no range
+mjsws      [0.0:1.0]          free           C has no range
+pbswgs     [0.0:3.0]          free           C has no range
+mjswgs     [0.0:1.0]          free           C has no range
+cjs        [0.0:1.0]          free           C has no range
+cjsws      [0.0:1.0]          free           C has no range
+cjswgs     [0.0:1.0]          free           C has no range
+jsd        [0.0:1.0]          free           C has no range
+jswd       [0.0:1.0]          free           C has no range
+jswgd      [0.0:1.0]          free           C has no range
+pbd        [0.0:3.0]          free           C has no range
+njd        [0.0:1.0]          free           C has no range
+xtid       [0.0:10.0]         free           C has no range
+mjd        [0.0:1.0]          free           C has no range
+pbswd      [0.0:3.0]          free           C has no range
+mjswd      [0.0:1.0]          free           C has no range
+pbswgd     [0.0:3.0]          free           C has no range
+mjswgd     [0.0:1.0]          free           C has no range
+cjd        [0.0:1.0]          free           C has no range
+cjswd      [0.0:1.0]          free           C has no range
+cjswgd     [0.0:1.0]          free           C has no range
+vfbcv      [-3.0:3.0]         free           C has no range
+vfb        [-3.0:3.0]         free           C has no range
+tpb        [0.0:1.0]          free           C has no range
+tcj        [0.0:1.0]          free           C has no range
+tpbsw      [0.0:1.0]          free           C has no range
+tcjsw      [0.0:1.0]          free           C has no range
+tpbswg     [0.0:1.0]          free           C has no range
+tcjswg     [0.0:1.0]          free           C has no range
+acde       [0.0:1.0]          free           C has no range
+moin       [0.0:100.0]        free           C has no range
+noff       [0.0:3.0]          free           C has no range
+voffcv     [-1.0:1.0]         free           C has no range
+dmcg       [0.0:1.0]          free           C has no range
+dmci       [0.0:1.0]          free           C has no range
+dmdg       [0.0:1.0]          free           C has no range
+dmcgt      [0.0:1.0]          free           C has no range
+xgw        [0.0:1.0]          free           C has no range
+xgl        [0.0:1.0]          free           C has no range
+rshg       [0.0:100.0]        free           C has no range
+ngcon      (0.0:1.0e4]        free           C has no range
+xrcrg1     [0.0:100.0]        free           C has no range
+xrcrg2     [0.0:10.0]         free           C has no range
+lint       [0.0:1.0]          free           C has no range
+ll         [0.0:1.0]          free           C has no range
+llc        [0.0:1.0]          free           C has no range
+lln        [0.0:10.0]         free           C has no range
+lw         [0.0:1.0]          free           C has no range
+lwc        [0.0:1.0]          free           C has no range
+lwn        [0.0:1.0]          free           C has no range
+lwl        [0.0:1.0]          free           C has no range
+lwlc       [0.0:1.0]          free           C has no range
+lmin       [0.0:1.0]          free           C has no range
+lmax       [0.0:10.0]         free           C has no range
+wr         [0.0:10.0]         free           C has no range
+wint       [0.0:1.0]          free           C has no range
+dwg        [0.0:1.0]          free           C has no range
+dwb        [0.0:1.0]          free           C has no range
+wl         [0.0:1.0]          free           C has no range
+wlc        [0.0:10.0]         free           C has no range
+wln        [0.0:10.0]         free           C has no range
+ww         [0.0:1.0]          free           C has no range
+wwc        [0.0:1.0]          free           C has no range
+wwn        [0.0:10.0]         free           C has no range
+wwl        [0.0:1.0]          free           C has no range
+wwlc       [0.0:1.0]          free           C has no range
+wmin       [0.0:1.0]          free           C has no range
+wmax       [0.0:10.0]         free           C has no range
+b0         [-1.0:1.0]         free           C has no range
+b1         [0.0:1.0]          free           C has no range
+cgsl       [0.0:1.0]          free           C has no range
+cgdl       [0.0:1.0]          free           C has no range
+ckappas    [0.0:3.0]          free           C has no range
+ckappad    [0.0:3.0]          free           C has no range
+cf         [0.0:1.0]          free           C has no range
+clc        [0.0:1.0]          free           C has no range
+cle        [0.0:2.0]          free           C has no range
+dwc        [0.0:1.0]          free           C has no range
+dlc        [0.0:1.0]          free           C has no range
+xw         [-1.0:1.0]         free           C has no range
+xl         [-1.0:1.0]         free           C has no range
+dlcig      [0.0:1.0]          free           C has no range
+dlcigd     [0.0:1.0]          free           C has no range
+dwj        [0.0:1.0]          free           C has no range
+alpha0     [0.0:1.0]          free           C has no range
+alpha1     [0.0:1.0]          free           C has no range
+beta0      [0.0:100.0]        free           C has no range
+agidl      [0.0:1.0]          free           C has no range
+bgidl      [0.0:1.0e10]       free           C has no range
+cgidl      [0.0:1.0]          free           C has no range
+egidl      [0.0:1.0]          free           C has no range
+aigc       [0.0:1.0]          free           C has no range
+bigc       [0.0:1.0]          free           C has no range
+cigc       [0.0:1.0]          free           C has no range
+aigsd      [0.0:1.0]          free           C has no range
+bigsd      [0.0:1.0]          free           C has no range
+cigsd      [0.0:1.0]          free           C has no range
+aigbacc    [0.0:1.0]          free           C has no range
+bigbacc    [0.0:1.0]          free           C has no range
+cigbacc    [0.0:1.0]          free           C has no range
+aigbinv    [0.0:1.0]          free           C has no range
+bigbinv    [0.0:1.0]          free           C has no range
+cigbinv    [0.0:1.0]          free           C has no range
+nigc       [0.0:3.0]          free           C has no range
+nigbinv    [0.0:5.0]          free           C has no range
+nigbacc    [0.0:3.0]          free           C has no range
+ntox       [0.0:3.0]          free           C has no range
+eigbinv    [0.0:3.0]          free           C has no range
+pigcd      [0.0:3.0]          free           C has no range
+poxedge    [0.0:3.0]          free           C has no range
+ijthsfwd   [0.0:1.0]          free           C has no range
+ijthdfwd   [0.0:1.0]          free           C has no range
+ijthsrev   [0.0:1.0]          free           C has no range
+ijthdrev   [0.0:1.0]          free           C has no range
+xjbvs      [0.0:100.0]        free           C has no range
+xjbvd      [0.0:100.0]        free           C has no range
+bvs        [0.0:500.0]        free           C has no range
+bvd        [0.0:500.0]        free           C has no range
+gbmin      [0.0:1.0]          free           C has no range
+rbdb       [0.0:1000.0]       free           C has no range
+rbpb       [0.0:1000.0]       free           C has no range
+rbsb       [0.0:1000.0]       free           C has no range
+rbps       [0.0:1000.0]       free           C has no range
+rbpd       [0.0:1000.0]       free           C has no range
+noia       [0.0:1.0e60]       free           C has no range
+noib       [0.0:1.0e40]       free           C has no range
+noic       [0.0:inf)          free           C has no range
+tnoia      [0.0:10.0]         free           C has no range
+tnoib      [0.0:10.0]         free           C has no range
+tnoic      [0.0:1.0]          free           C has no range
+ntnoi      [0.0:10.0]         free           C has no range
+em         [0.0:1.0e12]       free           C has no range
+ef         [0.0:10.0]         free           C has no range
+af         [0.0:10.0]         free           C has no range
+kf         [0.0:1.0]          free           C has no range
+saref      (0.0:1.0]          free           C has no range
+sbref      (0.0:1.0]          free           C has no range
+wlod       [0.0:1.0]          free           C has no range
+ku0        [-1.0:1.0]         free           C has no range
+kvsat      [0.0:1.0]          free           C has no range
+tku0       [0.0:1.0]          free           C has no range
+llodku0    [0.0:10.0]         free           C has no range
+wlodku0    [0.0:10.0]         free           C has no range
+kvth0      [-1.0:1.0]         free           C has no range
+llodvth    [0.0:1.0]          free           C has no range
+wlodvth    [0.0:1.0]          free           C has no range
+stk2       [0.0:1.0]          free           C has no range
+lodk2      (0.0:10.0]         free           C has no range
+steta0     [0.0:1.0]          free           C has no range
+lodeta0    (0.0:10.0]         free           C has no range
+xn         [0.0:10.0]         free           C has no range
+lambda     [0.0:1.0]          free           C has no range
+rnoia      [0.0:1.0]          free           C has no range
+rnoib      [0.0:1.0]          free           C has no range
+rnoic      [0.0:1.0]          free           C has no range
+vtl        [0.0:1.0e7]        free           C has no range
+lc         [0.0:1.0]          free           C has no range
+sc         [0.0:1.0]          free           C has no range
+tvoffcv    [0.0:1.0]          free           C has no range
+teta0      [0.0:1.0]          free           C has no range
+rbpdl      [0.0:1.0]          free           C has no range
+rbpdnf     [0.0:1.0]          free           C has no range
+voffcvl    [0.0:1.0]          free           C has no range
+tnfactor   [0.0:1.0]          free           C has no range
+minvcv     [0.0:10.0]         free           C has no range
+tvfbsdoff  [0.0:1.0]          free           C has no range
+gidlmod    [0:1]              free           C has no range
+aigs       [0.0:1.0]          free           C has no range
+waigs      [0.0:1.0]          free           C has no range
+laigs      [0.0:1.0]          free           C has no range
+paigs      [0.0:1.0]          free           C has no range
+bigs       [0.0:1.0]          free           C has no range
+wbigs      [0.0:1.0]          free           C has no range
+lbigs      [0.0:1.0]          free           C has no range
+pbigs      [0.0:1.0]          free           C has no range
+cigs       [0.0:1.0]          free           C has no range
+wcigs      [0.0:1.0]          free           C has no range
+lcigs      [0.0:1.0]          free           C has no range
+pcigs      [0.0:1.0]          free           C has no range
+aigd       [0.0:1.0]          free           C has no range
+waigd      [0.0:1.0]          free           C has no range
+laigd      [0.0:1.0]          free           C has no range
+paigd      [0.0:1.0]          free           C has no range
+bigd       [0.0:1.0]          free           C has no range
+wbigd      [0.0:1.0]          free           C has no range
+lbigd      [0.0:1.0]          free           C has no range
+pbigd      [0.0:1.0]          free           C has no range
+cigd       [0.0:1.0]          free           C has no range
+wcigd      [0.0:1.0]          free           C has no range
+lcigd      [0.0:1.0]          free           C has no range
+pcigd      [0.0:1.0]          free           C has no range
+delvto     [0.0:1.0]          free           C has no range
+ados       [0.0:10.0]         free           C has no range
+bdos       [0.0:1.0]          free           C has no range
+agisl      [0.0:1.0]          free           C has no range
+wagisl     [0.0:1.0]          free           C has no range
+lagisl     [0.0:1.0]          free           C has no range
+pagisl     [0.0:1.0]          free           C has no range
+bgisl      [0.0:1.0e10]       free           C has no range
+wbgisl     [0.0:1.0]          free           C has no range
+lbgisl     [0.0:1.0]          free           C has no range
+pbgisl     [0.0:1.0]          free           C has no range
+cgisl      [0.0:1.0]          free           C has no range
+wcgisl     [0.0:1.0]          free           C has no range
+lcgisl     [0.0:1.0]          free           C has no range
+pcgisl     [0.0:1.0]          free           C has no range
+egisl      [-1.0:10.0]        free           C has no range
+wegisl     [0.0:1.0]          free           C has no range
+legisl     [0.0:1.0]          free           C has no range
+pegisl     [0.0:1.0]          free           C has no range
+rgisl      [0.0:10.0]         free           C has no range
+wrgisl     [0.0:1.0]          free           C has no range
+lrgisl     [0.0:1.0]          free           C has no range
+prgisl     [0.0:1.0]          free           C has no range
+kgisl      [0.0:1.0]          free           C has no range
+wkgisl     [0.0:1.0]          free           C has no range
+lkgisl     [0.0:1.0]          free           C has no range
+pkgisl     [0.0:1.0]          free           C has no range
+fgisl      [0.0:10.0]         free           C has no range
+wfgisl     [0.0:1.0]          free           C has no range
+lfgisl     [0.0:1.0]          free           C has no range
+pfgisl     [0.0:1.0]          free           C has no range
+rgidl      [0.0:10.0]         free           C has no range
+wrgidl     [0.0:1.0]          free           C has no range
+lrgidl     [0.0:1.0]          free           C has no range
+prgidl     [0.0:1.0]          free           C has no range
+kgidl      [0.0:1.0]          free           C has no range
+wkgidl     [0.0:1.0]          free           C has no range
+lkgidl     [0.0:1.0]          free           C has no range
+pkgidl     [0.0:1.0]          free           C has no range
+fgidl      [0.0:10.0]         free           C has no range
+wfgidl     [0.0:1.0]          free           C has no range
+lfgidl     [0.0:1.0]          free           C has no range
+pfgidl     [0.0:1.0]          free           C has no range
+cvchargemod [0:1]              free           C has no range
+ud         [0.0:1.0]          free           C has no range
+wud        [0.0:1.0]          free           C has no range
+lud        [0.0:1.0]          free           C has no range
+pud        [0.0:1.0]          free           C has no range
+ud1        [0.0:1.0]          free           C has no range
+wud1       [0.0:1.0]          free           C has no range
+lud1       [0.0:1.0]          free           C has no range
+pud1       [0.0:1.0]          free           C has no range
+up         [0.0:1.0]          free           C has no range
+wup        [0.0:1.0]          free           C has no range
+lup        [0.0:1.0]          free           C has no range
+pup        [0.0:1.0]          free           C has no range
+lp         [0.0:1.0]          free           C has no range
+wlp        [0.0:1.0]          free           C has no range
+llp        [0.0:1.0]          free           C has no range
+plp        [0.0:1.0]          free           C has no range
+ucs        [0.0:10.0]         free           C has no range
+wucs       [0.0:1.0]          free           C has no range
+lucs       [0.0:1.0]          free           C has no range
+pucs       [0.0:1.0]          free           C has no range
+ucste      [-1.0:1.0]         free           C has no range
+wucste     [0.0:1.0]          free           C has no range
+lucste     [0.0:1.0]          free           C has no range
+pucste     [0.0:1.0]          free           C has no range
+kvth0we    [0.0:1.0]          free           C has no range
+wkvth0we   [-1.0:1.0]         free           C has no range
+lkvth0we   [-1.0:1.0]         free           C has no range
+pkvth0we   [0.0:1.0]          free           C has no range
+k2we       [0.0:1.0]          free           C has no range
+wk2we      [-1.0:1.0]         free           C has no range
+lk2we      [0.0:1.0]          free           C has no range
+pk2we      [0.0:1.0]          free           C has no range
+ku0we      [0.0:1.0]          free           C has no range
+wku0we     [0.0:1.0]          free           C has no range
+lku0we     [0.0:1.0]          free           C has no range
+pku0we     [0.0:1.0]          free           C has no range
+vfbsdoff   [0.0:1.0]          free           C has no range
+wvfbsdoff  [0.0:1.0]          free           C has no range
+lvfbsdoff  [0.0:1.0]          free           C has no range
+pvfbsdoff  [0.0:1.0]          free           C has no range
+tvoff      [0.0:1.0]          free           C has no range
+wtvoff     [0.0:1.0]          free           C has no range
+ltvoff     [0.0:1.0]          free           C has no range
+ptvoff     [0.0:1.0]          free           C has no range
+wpemod     [0:1]              free           C has no range
+sca        [0.0:5.0]          free           C has no range
+scb        [0.0:1.0]          free           C has no range
+scc        [0.0:1.0]          free           C has no range
+web        [0.0:1.0]          free           C has no range
+wec        [0.0:1.0]          free           C has no range
+scref      (0.0:1.0]          free           C has no range
+rbps0      [0.0:1000.0]       free           C has no range
+rbpsl      [0.0:1.0]          free           C has no range
+rbpsw      [0.0:1.0]          free           C has no range
+rbpsnf     [0.0:1.0]          free           C has no range
+rbpd0      [0.0:1000.0]       free           C has no range
+rbpdw      [0.0:1.0]          free           C has no range
+rbpbx0     [0.0:1000.0]       free           C has no range
+rbpbxl     [0.0:1.0]          free           C has no range
+rbpbxw     [0.0:1.0]          free           C has no range
+rbpbxnf    [0.0:1.0]          free           C has no range
+rbpby0     [0.0:1000.0]       free           C has no range
+rbpbyl     [0.0:1.0]          free           C has no range
+rbpbyw     [0.0:1.0]          free           C has no range
+rbpbynf    [0.0:1.0]          free           C has no range
+rbsbx0     [0.0:1000.0]       free           C has no range
+rbsby0     [0.0:1000.0]       free           C has no range
+rbdbx0     [0.0:1000.0]       free           C has no range
+rbdby0     [0.0:1000.0]       free           C has no range
+rbsdbxl    [0.0:1.0]          free           C has no range
+rbsdbxw    [0.0:1.0]          free           C has no range
+rbsdbxnf   [0.0:1.0]          free           C has no range
+rbsdbyl    [0.0:1.0]          free           C has no range
+rbsdbyw    [0.0:1.0]          free           C has no range
+rbsdbynf   [0.0:1.0]          free           C has no range
+jtss       [0.0:1.0]          free           C has no range
+jtssws     [0.0:1.0]          free           C has no range
+jtsswgs    [0.0:1.0]          free           C has no range
+jtweff     [0.0:1.0]          free           C has no range
+njts       (0.0:100.0]        free           C has no range
+njtssw     (0.0:100.0]        free           C has no range
+njtsswg    (0.0:100.0]        free           C has no range
+xtss       [0.0:1.0]          free           C has no range
+xtssws     [0.0:1.0]          free           C has no range
+xtsswgs    [0.0:1.0]          free           C has no range
+vtss       [0.0:100.0]        free           C has no range
+vtssws     [0.0:100.0]        free           C has no range
+vtsswgs    [0.0:100.0]        free           C has no range
+tnjts      [0.0:1.0]          free           C has no range
+tnjtssw    [0.0:1.0]          free           C has no range
+tnjtsswg   [0.0:1.0]          free           C has no range
+jtsd       [0.0:1.0]          free           C has no range
+jtsswd     [0.0:1.0]          free           C has no range
+jtsswgd    [0.0:1.0]          free           C has no range
+njtsd      [0.0:100.0]        free           C has no range
+njtsswd    [0.0:100.0]        free           C has no range
+njtsswgd   [0.0:100.0]        free           C has no range
+xtsd       [0.0:1.0]          free           C has no range
+xtsswd     [0.0:1.0]          free           C has no range
+xtsswgd    [0.0:1.0]          free           C has no range
+vtsd       [0.0:100.0]        free           C has no range
+vtsswd     [0.0:100.0]        free           C has no range
+vtsswgd    [0.0:100.0]        free           C has no range
+tnjtsd     [0.0:1.0]          free           C has no range
+tnjtsswd   [0.0:1.0]          free           C has no range
+tnjtsswgd  [0.0:1.0]          free           C has no range
+epsrsub    (0.0:100.0]        free           C has no range
+phig       [0.0:10.0]         free           C has no range
+easub      [0.0:10.0]         free           C has no range
+mtrlcompatmod [0:1]              free           C has no range
+mtrlmod    [0:1]              free           C has no range
+tempeot    [0.0:300.0]        free           C has no range
+leffeot    (0.0:1.0]          free           C has no range
+weffeot    [0.0:1.0]          free           C has no range
+vddeot     [-10.0:10.0]       free           C has no range
+eot        [0.0:1.0e-6]       free           C has no range
+epsrgate   [0.0:30.0]         free           C has no range
+ni0sub     [0.0:1.0e20]       free           C has no range
+bg0sub     [0.0:10.0]         free           C has no range
+tbgasub    [0.0:1.0]          free           C has no range
+tbgbsub    [0.0:1.0e6]        free           C has no range
+dvtp2      [0.0:1.0]          free           C has no range
+dvtp3      [0.0:1.0]          free           C has no range
+dvtp4      [0.0:1.0]          free           C has no range
+dvtp5      [0.0:1.0]          free           C has no range
