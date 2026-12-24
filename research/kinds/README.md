@@ -61,7 +61,7 @@ By default a circuit gets this point only where replay is on, from 500 transisto
 
 **Pairs mattered on four circuits**, whose steps move with the tolerances: `gm6`, `soi_ring`, `charge_pump`, `load_switch`. On the others a run repeats.
 
-**Four circuits say nothing, found afterwards** while judging verdict 5: eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
+**Four circuits say nothing, found afterwards** while judging verdict 5, and since then by the judge itself (`arms.py care`): eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
 
 ### For the paper: default over 47
 
@@ -91,6 +91,8 @@ The plan takes the step machine for every transient with a digital share above z
 
 ## Result: it falls (23 December 2026)
 
+The step machine is gone since (DECISIONS SC15), and with it the program of these runs, `digital.py`; both are at 89c3445a.
+
 4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 88 circuits, 82 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
 
 | S over T, geometric means | All | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout |
@@ -113,3 +115,13 @@ The planner leaves replay out of a whole circuit as soon as one model in it reme
 **Decks:** `logic_1k_flipflop`, and `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `tran_post_2k` and `digital_pll` with two dividers that switch: the first clocked by a node of the circuit that swings, the second by the first, each output on the circuit's next watched node through 2 fF, so that the state acts back.
 **Arms** B and C as above, all tolerances at 20 settings from 0.999 to 1.001.
 **The bar goes** if on every deck and setting both arms take the same steps, rejections and events, every divider switches at least once, and the largest difference between the arms' waveforms is at most twice that of the same deck without dividers, or under 1 uV. One miss and it stays.
+
+## Result: it misses its line, and the bar stays (23 December 2026)
+
+[Log](logs/kept-state.txt), core at the branch without the step machine. It holds on `logic_1k_flipflop`, `ring_1k` and `tran_post_2k`. The four misses are mostly the test's:
+
+- `logic_1k`, `sampler_1k`, `digital_pll`, `sram_1k`: a divider never switched, for its clock does not rise twice across 0.5 V in the run. Nothing was tested there.
+- `sram_1k` besides: the two arms' times differ by up to 2.6e-18 s, without dividers as well. "The same steps" was read bit by bit; rejections and step counts are equal.
+
+Where dividers switched the arms are at most 0.30 uV apart, as without them (`ring_1k` 0.035 and 0.035, `logic_1k` 0.302 and 0.301). A second attempt needs decks whose clocks rise often enough, seen before the line is written, and steps compared by count.
+What hangs on it: `logic_1k_flipflop` takes 0.63 of its time with replay pinned at one worker and 0.37 at four.

@@ -120,7 +120,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** The mild form of r3-P3 (option `only_last`): holding the factor for the confirming iterate alone saves 1.36x of the factors on the busy group and 1.29x on `logic_1k`. With ce-publish r3-P3 is inside the accuracy limit too, and saves twice as much. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r2-B5 Step machine: TR-BDF2 chosen by cost: TAKEN
+### r2-B5 Step machine: TR-BDF2 chosen by cost: DISCARDED
+
+**2026-12-23, taken out (DECISIONS SC15).** As the default beside a digital block it needs 1.58 times the trapezoid's iterations at equal error on 48 families of circuits, and nothing else chose it. Cheaper on three of 82.
 
 **Settled 2026-12-22 (check): `built`.** Lanes disagreed (gpu: pinned only). Since 5d61a87 on `main` the planner itself chooses it for a transient with digital primitives and no oscillator hint (`plan/registered.zig`); it was pinned only before that.
 
@@ -159,7 +161,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** None.
 - **Evidence.** measured, toy; built and tested. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop); [DECISIONS T8](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 literature 1.5 Defect](../sources/r3/literature/REPORT.md#15-defect-control-dense-output-event-location-bears-on-b5). Code: `src/events/locate.zig`, `src/solver/integrate/dense_output.zig`.
 
-### r2-defect Defect audit with a charge ledger: TAKEN
+### r2-defect Defect audit with a charge ledger: DISCARDED
+
+**2026-12-23, gone with the step machine (DECISIONS SC15).** It audited that integrator's steps alone, and nothing read its number.
 
 - **What it is.** Evaluate the circuit's KCL residual on the interpolant at two points a step, carry the charge it implies from step to step, and publish the worst.
 - **Reasoning.** It reports accuracy without a reference run or a new tolerance. It tracks the true error but conservatively, so it is a report, not the step controller. Without carrying charge between slabs it under-reports by 2.3 to 4.7 times.

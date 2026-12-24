@@ -261,9 +261,9 @@ The protocol, as the solver wants it (brief 4.4 and 4.7):
   **Snapshot** and **restore** are array copies of the committed plane.
 - **Events.** A time the device knows in advance is a `breakpoint`: the step
   is clipped to land on it, with no rejection. An event it does not know in
-  advance is a `crossing` function: the step machine locates its root on
+  advance is a `crossing` function: the transient locates its root on
   the step's dense output and checks it with one evaluation at the
-  interpolated, uncommitted state (B5). The default when that check fails
+  interpolated, uncommitted state. The default when that check fails
   is to reject and land on the event by clipping the step (brief 6.12).
 
 **Digital blocks use the same contract.** Their discrete state is `State`
