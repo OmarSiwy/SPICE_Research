@@ -166,7 +166,7 @@ const rounding_volts = 1e-9;
 
 /// The lane of a transient that takes ngspice's grid.
 pub fn laneOf(params: tran.Params) clock.Lane {
-    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method };
+    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method, .corner = params.corner() };
 }
 
 /// Solves the grid of `data` (time, then the unknowns) again, every step to
@@ -191,7 +191,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
     const history = try own.alloc(f64, n);
     const lane = laneOf(params);
     var starts: [2]u32 = undefined;
-    const breakpoints = try events.breakpoints.gather(own, circuit, &.{.{ .end = lane.end, .merge = lane.grid.merge }}, &starts);
+    const breakpoints = try events.breakpoints.gather(own, circuit, &.{.{ .end = lane.end, .merge = lane.grid.merge, .corner = lane.corner }}, &starts);
 
     x[n] = 0;
     @memcpy(x[0..n], data[1..][0..n]);

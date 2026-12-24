@@ -1,0 +1,10 @@
+# the corner at the first print step: core b4c0a562 with it, against the runs of 719563d0 without; arms A and default, 60 pairs; rms and worst error over ngspice 47's
+93 circuits from an operating point, arm A at one setting; other bits or counts on: none
+ring_pss_1k            47: [132, 0, 544] rms 66.1555 worst 1182.845 mV | A before [127, 0, 537] 1.043 1.103 | A now [131, 0, 549] 0.996 1.000 | default before [127, 0, 533] 1.043 1.103 | default now [131, 0, 545] 0.996 1.000
+soi_ring               47: [94, 49, 569] rms 35.6168 worst 706.664 mV | A before [89, 46, 555] 1.032 1.115 | A now [93, 49, 572] 0.995 0.999 | default before [89, 46, 555] 1.032 1.115 | default now [93, 49, 572] 0.995 0.999
+pll_1k                 47: [3206, 1, 9516] rms 14.6595 worst 100.566 mV | A before [3203, 0, 9339] 31.598 12.805 | A now [3207, 2, 9536] 1.000 1.000 | default before [3203, 0, 9323] 31.604 12.808 | default now [3207, 1, 9525] 1.007 1.000
+lc_vco                 47: [2012, 0, 6210] rms 545.2194 worst 994.786 mV | A before [2013, 1, 6212] 0.999 1.000 | A now [2015, 1, 6231] 0.999 1.000 | default before [2013, 1, 6212] 0.999 1.000 | default now [2015, 1, 6231] 0.999 1.000
+crystal_oscillator     47: [30012, 0, 87738] rms 126.4504 worst 311.460 mV | A before [30007, 0, 65535] 1.000 1.002 | A now [30011, 0, 65535] 1.000 1.000 | default before [30007, 0, 65535] 1.000 1.002 | default now [30011, 0, 65535] 1.000 1.000
+digital_pll            47: [169, 0, 493] rms 0.2281 worst 3.038 mV | A before [164, 0, 484] 1.009 1.000 | A now [168, 0, 493] 0.997 1.000 | default before [164, 0, 485] 1.009 1.000 | default now [168, 0, 494] 0.997 1.000
+digital_pll_use        47: [1018, 0, 3002] rms 0.1218 worst 3.507 mV | A before [1013, 0, 2992] 1.012 1.013 | A now [1017, 0, 3002] 1.000 1.000 | default before [1013, 0, 3072] 1.013 1.010 | default now [1017, 0, 3075] 1.000 0.998
+caravel_clocking       47: [169, 0, 464] rms 0.1016 worst 1.717 mV | A before [164, 0, 456] 1.004 1.000 | A now [168, 0, 464] 0.997 1.000 | default before [164, 0, 458] 1.004 1.000 | default now [168, 0, 466] 0.997 1.000

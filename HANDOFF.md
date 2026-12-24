@@ -118,7 +118,7 @@ held solve on several cores (1.8x on four), set-up (`setup`), step control. BSIM
 | Layouts and their use decks (4) | 6.9x | 8.0x | 8.8x | 10.5x |
 | 10,000 transistors (4) | 7.7x | 9.4x | 12.7x | 13.7x |
 
-`logic_10k` about 30x on two cores with skipping. ngspice built with `-O3 -march=native` is 3 to 8% faster than the one in the table. Accuracy: as ngspice to three to five digits; use decks 1.01 to 1.06 of its error over a tenth of their run; with skipping the worst error is 0.97 to 1.01 of ngspice's, at most 5.6 mV apart along the waveform at about 1,000 transistors.
+`logic_10k` about 30x on two cores with skipping. ngspice built with `-O3 -march=native` is 3 to 8% faster than the one in the table. Accuracy: as ngspice to three to five digits; use decks 1.01 to 1.06 of its error over a tenth of their run; on 76 BSIM4 circuits of eight kinds against ngspice 47 (`research/kinds/README.md`) the rms error is 1.004 on the mean of 42 families, 67 within 2%. **Rings are where we are worse:** `ring_1k` 1.28 times its rms error, 0.45 mV for 0.35, from the point replay publishes (RB3).
 
 **The research program (candidate A, `research/testbed/ideas/a-timed.cpp`), two cores each**: logic_10k 46 to 57x, tran_chain_10k 41 to 56x, ring_10k 13 to 17x, caravel 10 to 16x, digital_pll 10 to 15x, sram_10k 11 to 14x.
 

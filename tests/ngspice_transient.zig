@@ -76,6 +76,8 @@ const Deck = struct {
     default: Run,
     default_rejected: u32,
     default_iterations: u32,
+    /// Every unknown at t = 0, of a run that solves no operating point.
+    given: ?[]const f64 = null,
     updated: ?Updated = null,
 };
 
@@ -86,6 +88,7 @@ const Fixture = struct {
     version: []const u8,
     cap: f64,
     rc_pulse: Deck,
+    rc_given: Deck,
     rectifier: Deck,
     inverter_chain: Deck,
     bsim4_chain: Deck,
@@ -119,7 +122,7 @@ fn runDeck(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const C
     const report = try run.run(gpa, arena, testing.io, pool, &ledger, .{
         .circuit = circuit,
         .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
-        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published }} },
+        .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = deck.end, .print_step = deck.print_step, .step_max = step_max, .published = published, .start = if (deck.given) |values| .{ .initial = values } else .{ .operating_point = 0 } }} },
         .machine = &machine,
     });
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
@@ -160,16 +163,18 @@ fn deviation(result: core.Result, reference: Run, nodes: []const []const u8) f64
 }
 
 /// The largest distance between `result` and `reference` point by point,
-/// times and values, when both have the same accepted points.
+/// times and values, when both have the same accepted points; from given
+/// values the reference leaves out time zero.
 fn pointwise(result: core.Result, reference: Run, nodes: []const []const u8) struct { time: f64, volts: f64 } {
-    std.debug.assert(result.npoints == reference.times.len);
+    const zero = result.npoints - reference.times.len;
+    std.debug.assert(zero <= 1);
     const width = result.varnames.len;
     var worst_time: f64 = 0;
     var worst_volts: f64 = 0;
-    for (reference.times, 0..) |at, point| worst_time = @max(worst_time, @abs(result.data[point * width] - at));
+    for (reference.times, zero..) |at, point| worst_time = @max(worst_time, @abs(result.data[point * width] - at));
     for (nodes, reference.values) |node, values| {
         const index = column(result, node);
-        for (values, 0..) |want, point| worst_volts = @max(worst_volts, @abs(result.data[point * width + index] - want));
+        for (values, zero..) |want, point| worst_volts = @max(worst_volts, @abs(result.data[point * width + index] - want));
     }
     return .{ .time = worst_time, .volts = worst_volts };
 }
@@ -293,7 +298,7 @@ fn checkDeck(gpa: Allocator, circuit: *const Circuit, deck: Deck, nodes: []const
     const capped = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, fixture.cap, .linearised);
     try testing.expect(deviation(capped.result, deck.capped, nodes) <= deck.capped_volts);
     const default = try runDeck(gpa, arena.allocator(), &pool, circuit, deck, 0, .linearised);
-    try testing.expectEqual(deck.default.times.len, default.result.npoints);
+    try testing.expectEqual(deck.default.times.len + @intFromBool(deck.given != null), default.result.npoints);
     if (points == .same) {
         const same = pointwise(default.result, deck.default, nodes);
         try testing.expect(same.time <= 1e-3 * deck.print_step);
@@ -311,6 +316,16 @@ test "an RC pulse train: capped and at the default control, ngspice's points and
     var circuit = try rcPulse(gpa);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.rc_pulse, &.{"v(out)"}, .same);
+}
+
+test "an RC from given values: capped and at the default control, ngspice's points and values, its corner at the first print step among them" {
+    // Oracle: ngspice 47 on the same deck with `uic`: `dctran.c` sets a breakpoint at the
+    // print step, 0.1 ns, where no source has a corner. A PLL in transistors is 463 mV off
+    // without it and 14.65 with it (research/kinds/logs/first-print-corner.txt).
+    const gpa = testing.allocator;
+    var circuit = try rcPulse(gpa);
+    defer circuit.deinit();
+    try checkDeck(gpa, &circuit, fixture.rc_given, &.{"v(out)"}, .same);
 }
 
 test "a rectifier with EM1: capped and at the default control, ngspice's points and values within the fixture's tolerances" {
