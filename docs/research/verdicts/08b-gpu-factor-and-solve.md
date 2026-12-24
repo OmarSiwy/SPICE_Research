@@ -36,7 +36,7 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 **2026-12-24, both paths.** On the CPU: not asked. On a card: taken.
 
 - **What it is.** The held inverse's entries are read in pieces of a row. Its columns ascend, so the upper 16 bits of their numbers are nearly always one value a piece: the piece carries them, an entry carries the lower 16.
-- **Reasoning.** The index bound the size of a circuit, not the memory: `layout_100k` needs some 3.9 GB. Four bytes an index would cost a third more reading at every size. This costs a cut more in rows that lie over a multiple of 65,536.
+- **Reasoning.** The index bound the size of a circuit, not the memory: `layout_100k` needs some 3.8 GB. Four bytes an index would cost a third more reading at every size. This costs a cut more in rows that lie over a multiple of 65,536.
 - **Measured.** The same bytes on four circuits under 65,536 unknowns; both products of 70,000 rows to the bit; 62 steps of the host's window on 152,974 unknowns, at most 2.7e-6 V apart. No time on a card yet.
 - **What would improve or reopen it.** A time over 1.01 on the circuits under 65,536.
 - **Evidence.** [card report, section 9](../../../research/campaign/card/core/README.md).
