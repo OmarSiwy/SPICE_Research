@@ -15,7 +15,6 @@ const std = @import("std");
 const assert = std.debug.assert;
 const plan = @import("plan");
 const Sample = plan.machine.Sample;
-const TimeRow = plan.machine.TimeRow;
 
 /// The most timed runs one measurement takes.
 pub const repeats_max: u32 = 4096;
@@ -26,7 +25,6 @@ pub const Timed = struct {
     sample: Sample,
 };
 
-const rows_max = 16;
 
 /// Runs `function(context)` once untimed, then `repeats` times timed on the
 /// awake clock, and returns the median and the spread of the timed runs.

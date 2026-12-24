@@ -42,7 +42,6 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const elements = @import("../integrate/elements.zig");
-const Lanes = core.lanes.Lanes;
 
 /// What one Newton solve is tested with: SPICE's tolerances and the step
 /// scale. The iteration limit is each lane's own (`State.limits`).

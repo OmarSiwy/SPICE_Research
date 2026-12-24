@@ -39,12 +39,9 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const exec = @import("exec");
 const element = @import("element.zig");
 const front = @import("front.zig");
 const laneIndex = @import("core").lanes.laneIndex;
-const Lanes = @import("core").lanes.Lanes;
-const Global = exec.device.Global;
 
 /// The `ready` of a replay whose earlier steps are all done.
 pub const NoWait = struct {

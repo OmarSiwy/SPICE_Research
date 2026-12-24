@@ -16,7 +16,6 @@ const laneIndex = core.lanes.laneIndex;
 const exec = @import("exec");
 const groups = @import("../groups.zig");
 const Pattern = core.pattern.Pattern;
-const Lanes = core.lanes.Lanes;
 
 /// Writes `y = A x` for every lane, where `A` is `pattern` with the slot
 /// values `values[laneIndex(slot, lane, lane_count)]`, and `x` and `y` hold one

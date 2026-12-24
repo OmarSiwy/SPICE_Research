@@ -31,7 +31,6 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const exec = @import("exec");
-const Family = @import("features.zig").Family;
 const SolveForm = @import("plan.zig").SolveForm;
 
 /// What a number rests on, strongest first. The labels are the build

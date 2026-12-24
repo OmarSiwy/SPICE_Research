@@ -16,7 +16,6 @@
 const std = @import("std");
 const core = @import("core");
 const exec = @import("exec");
-const device = exec.device;
 
 /// An answer quantity, so `f64`.
 pub const Scalar = f64;

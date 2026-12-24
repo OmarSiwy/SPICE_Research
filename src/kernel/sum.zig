@@ -13,7 +13,6 @@
 
 const std = @import("std");
 const assert = std.debug.assert;
-const exec = @import("exec");
 
 /// The kernel that writes `in[0] + in[1] (+ in[2])`, in that order. The
 /// output may be one of its input columns.

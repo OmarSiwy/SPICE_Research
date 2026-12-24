@@ -24,7 +24,6 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const core = @import("core");
-const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
 

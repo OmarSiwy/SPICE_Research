@@ -33,7 +33,6 @@ const Count = stages_file.Count;
 const Price = stages_file.Price;
 const Region = probe.Region;
 const Features = plan.Features;
-const Card = plan.machine.Card;
 
 /// Everything a forecast reads.
 pub const Asked = struct {

@@ -40,7 +40,6 @@ const Host = machine.Host;
 const TimeRow = machine.TimeRow;
 const ScalingRow = machine.ScalingRow;
 const Features = describing.Features;
-const Family = describing.Family;
 const ModelCount = describing.ModelCount;
 
 /// M: a card takes work only when the host time it replaces exceeds the
