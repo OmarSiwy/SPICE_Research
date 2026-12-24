@@ -17,6 +17,6 @@ python3 -I research/frontend/same.py <folder>/bin/frontend-driver
 python3 -I research/frontend/corpus.py <folder>/bin/frontend-driver <Conformance-Suite>/tests/netlist out=verdicts.tsv
 ```
 
-Through `busy.sh`; the corpus takes about ten seconds with a debug build. Its last line is the count of each verdict.
+Through `busy.sh`; the corpus takes about eight minutes with a debug build of every model. Its last line is the count of each verdict.
 **`wrong` counts what was answered, called complete and off**, by the corpus's oracle. Some of its oracles are older than
 ngspice 47: a deck is the core's fault only when ngspice 47 itself agrees with the oracle.

@@ -1,11 +1,12 @@
-//! How often a deck runs, and with what changed: its `.step` cards and the
-//! sweeps that move more than one voltage source in; one pass each out. A
-//! pass is the deck built again with a value put in another's place. That is
-//! dear for a sweep and simple for everything, and a large circuit asks for
-//! its factor again at every point anyway.
+//! How often a deck runs, and with what changed: its `.step` cards, a `.temp`
+//! of several temperatures, and the sweeps that move more than one voltage
+//! source in; one pass each out. A pass is the deck built again with a value
+//! put in another's place. That is dear for a sweep and simple for
+//! everything, and a large circuit asks for its factor again at every point
+//! anyway.
 //! Cites: ESpice `docs/using/reference.md` (`.step`: the first card moves
-//! slowest); ngspice 47 `spicelib/analysis/dctrcurv.c` (`.dc` of a source, of
-//! a resistor, of `temp`, and one sweep inside another).
+//! slowest; `.temp`); ngspice 47 `spicelib/analysis/dctrcurv.c` (`.dc` of a
+//! source, of a resistor, of `temp`, and one sweep inside another).
 //!
 //! Contents:
 //! - `pub const Override = struct`: a value in another's place.
@@ -103,10 +104,12 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
     const controls = evaluator.outline.controls.items;
     var steps: std.ArrayList(Pass) = .empty;
     try steps.append(arena, .{});
-    for (controls) |control| if (control.kind == .step) {
+    for (controls) |control| if (control.kind == .step or control.kind == .temperature) {
         var cursor = evaluator.outline.files.at(control.rest);
         const before = steps.items;
-        const told = try valuesOf(evaluator, control, &cursor);
+        const told = if (control.kind == .step) try valuesOf(evaluator, control, &cursor) else try temperaturesOf(evaluator, &cursor);
+        // One temperature is the circuit's, and no step of anything.
+        if (control.kind == .temperature and told.values.len < 2) continue;
         if (before.len * told.values.len > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
         steps = .empty;
         for (before) |outer| for (told.values) |value| {
@@ -192,6 +195,16 @@ fn countOf(evaluator: *Evaluator, control: Control, axis: Axis) Error!u32 {
 
 fn valueAt(axis: Axis, index: usize) f64 {
     return axis.start + @as(f64, @floatFromInt(index)) * axis.step;
+}
+
+/// `.temp degrees ...`, each a run of the deck, as HSPICE reads it.
+fn temperaturesOf(evaluator: *Evaluator, cursor: *Cursor) Error!Told {
+    var values: std.ArrayList(f64) = .empty;
+    while (cursor.peek() != 0) {
+        if (cursor.take(',')) continue;
+        try values.append(evaluator.arena, try evaluator.value(cursor));
+    }
+    return .{ .target = .temperature, .name = comptime names.of("temp"), .spelled = "temp", .values = values.items };
 }
 
 /// `.step [lin|dec|oct] [param] name start stop step|points`, `.step [param] name list value ...`.

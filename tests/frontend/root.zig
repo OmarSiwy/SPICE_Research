@@ -501,6 +501,19 @@ test "what cannot run is refused by name and line" {
     }
 }
 
+test "several temperatures are several runs" {
+    // Oracle: by hand, r1 is 1k (1 + 1e-3 (T - 27)) over 1k.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1k tc1=1m\nr2 b 0 1k\n.temp -73 27 127\n.op\n");
+    const plots = [_][]const u8{ "Operating Point (temp=-73)", "Operating Point (temp=27)", "Operating Point (temp=127)" };
+    try testing.expectEqual(plots.len, told.results.len);
+    for (told.results, plots, [_]f64{ 1 / 1.9, 0.5, 1 / 2.1 }) |result, plot, expected| {
+        try testing.expectEqualStrings(plot, result.plotname);
+        try testing.expectApproxEqAbs(expected, try last(result, "v(b)"), 1e-9);
+    }
+}
+
 test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
     // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
     // held to 1e-3, for its version is another; the others to 1e-5.
