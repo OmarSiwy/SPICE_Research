@@ -77,4 +77,5 @@ Their text is in [DECISIONS](../../DECISIONS.md).
 | NL9 | nothing is answered without a word: a parameter the model lacks is refused, one of noise alone is read for a noise | none: a rule of the language |
 | NL10 | a card's values are in ngspice's units, which depend on its `version` | none: a rule of the language |
 | NL14 | a value inside a device is the model's own word, worked out after the run from the points it solved | the stamps, which mix the channel with junctions; the entry in the model's own object, 719 to 881 ns for one nobody calls |
+| NL13 | the kits' own benches hold the reader, every point of every curve; a call's values in ngspice's order; a doubt about a bin is told | none: a rule of the tests and of the language |
 | NL11 | an EXP source is a shape of its own in the table of sources | corners made by the reader: 71 an edge at 1e-4, 707 at 1e-6, each landed on; two damped sines in series: exact, but an unknown and a node nobody wrote |

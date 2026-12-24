@@ -49,6 +49,8 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 ## Where this differs from ngspice
 
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
+- `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
+- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.
 - `.end` does not end the deck: cards after it are read, as in ngspice.

@@ -5499,6 +5499,15 @@ A miss of any of these is a stop, not a wider line.
 which only the windows' band reads and with a margin; two values that contain it do. Seven decks without an EXP source keep their bytes. `rich3` is 106 transistors of MOS level 3, refused on this branch for their gate charge; merged with `meyer-charge` (d54f903e) it finishes at 0.0038 rms, ngspice 47 as it comes at 0.0044.
 ngspice sets no corners for an EXP source ("no breakpoints (yet)", `vsrcacct.c`); here a step lands on both delays, as on a sine's.
 
+**NL13. The reader is held against the kits' own benches, every point of every curve.** SkyWater ships a bench a kind of device, 179 devices and the number ngspice gave for each;
+GlobalFoundries ships 58 drawings. `research/frontend/kits.py` runs both through the engine and ngspice 47 and compares every sampled current, not the number alone. The kits' files are data: names, sizes and drawings
+are read out of them, and none of their scripts is run. ngspice is started as the kit starts it (`ngbehavior=hsa` for SkyWater), and what that changes in the language, the bin chosen by a finger's width, is said to
+the engine by its own option. *What the first day found.* In the models: `nrd` and `nrs` rounded to whole squares, by which SkyWater's transistors conducted nothing on a branch about to go in, seen by no test, since the tests asked for whole
+numbers. In the reader: a source without a value was refused; a resistor's and a capacitor's own size did not take `.option scale`, a factor of 1e12 in a capacitor given by its size; a parameter their models do not have
+went without a word; double quotes inside braces; and a call's values could not name each other. In ngspice: 47 writes a transistor's stress over (docs/research/13-against-ngspice.md), so for 13 devices the kit's own record is the oracle, and our number is it to the last digit.
+*A call's values* are worked out in ngspice's order (`nupa_subcktcall`): the plain numbers, a body's default ones among them; then the computed ones in the order of the body's parameters, each naming those before it and else the caller's.
+*A bin* is chosen by the whole width as plain ngspice does; where a finger's width would choose another and the deck does not say which it means, the reader warns, for kits set the other rule in a file no deck names.
+
 **NL14. A value inside a device, `@m1[gm]`, is the model's own word, worked out after the run at the points it solved.** A result holds every unknown of the circuit, a transistor's inner nodes among them, so
 the values need no analysis, no plane and no line of a run: `device.inside` asks the model at the points of a finished result, for the names a `.save`, a `.print` or a `.meas` has, and a deck that names none pays nothing.
 *Whose word.* The core could have taken `gm` from the stamps, but those mix the channel with its junctions and gate currents; the model names its current and `ddx` gives the slopes of that very current. For BSIM4 the nine values equal ngspice 47's to 1e-11, n and p, forward and
