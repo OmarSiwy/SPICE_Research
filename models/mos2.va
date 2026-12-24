@@ -447,26 +447,25 @@ module mos2(d, g, s, b);
         if (vgst <= -phit) begin
             cgb_f = coxm*0.5;
             cgs_f = 0.0;
-            cgd_f = 0.0;
         end else if (vgst <= -0.5*phit) begin
             cgb_f = -vgst*coxm/(2.0*phit);
             cgs_f = 0.0;
-            cgd_f = 0.0;
         end else if (vgst <= 0.0) begin
             cgb_f = -vgst*coxm/(2.0*phit);
             cgs_f = vgst*coxm/(1.5*phit) + coxm/3.0;
-            cgd_f = 0.0;
-        end else if (vdsp <= vdsx) begin
+        end else begin
             cgb_f = 0.0;
             cgs_f = coxm/3.0;
-            cgd_f = 0.0;
-        end else begin
+        end
+        // One split between drain and source for weak and strong inversion, as DEVqmeyer has it: split above
+        // vgst = 0 alone, cgd jumps there where vds is under vdsat, and no time step crosses a jump.
+        if (vdsp <= vdsx) cgd_f = 0.0;
+        else begin
             vddif  = 2.0*vdsp - vdsx;
             vddif1 = vdsp - vdsx;
             vddif2 = vddif*vddif;
-            cgb_f = 0.0;
-            cgd_f = coxm*(1.0 - vdsp*vdsp/vddif2)/3.0;
-            cgs_f = coxm*(1.0 - vddif1*vddif1/vddif2)/3.0;
+            cgd_f = cgs_f*(1.0 - vdsp*vdsp/vddif2);
+            cgs_f = cgs_f*(1.0 - vddif1*vddif1/vddif2);
         end
         chgs = (mode > 0.0) ? cgs_f : cgd_f;             // unswap gs/gd
         chgd = (mode > 0.0) ? cgd_f : cgs_f;
@@ -479,9 +478,9 @@ module mos2(d, g, s, b);
         vgsf = V(g, si);
         vgdf = V(g, di);
         vgbf = V(g, b);
-        qmgs = $prev(qmgs) + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-        qmgd = $prev(qmgd) + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-        qmgb = $prev(qmgb) + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+        qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+        qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
 
         // ============ contributions =======================================
         I(di, si) <+ type*mode*id;
