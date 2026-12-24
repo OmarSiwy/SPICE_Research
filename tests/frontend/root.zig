@@ -324,7 +324,9 @@ test "a card means the same however it is laid out" {
         \\C1 out 0 C=2p $ comment
         \\V1 IN GND
         \\+ DC
-        \\+ 'b+1' // more
+        \\+ {"b+1"} // more
+        \\Vsense OUT probe
+        \\Iidle probe 0
         \\M1 out in 0 0 N W = 1u L= 1u
         \\.control
         \\run
@@ -337,9 +339,37 @@ test "a card means the same however it is laid out" {
         \\r1 in out 1k
         \\c1 out 0 2p
         \\v1 in 0 7
+        \\vsense out probe 0
+        \\iidle probe 0 0
         \\m1 out in 0 0 n w=1u l=1u
         \\.op
     );
+}
+
+test "a transistor's bin is chosen by its whole width, by a finger's where the deck says so, and a doubt is told" {
+    // Oracle: ngspice 47's `INPgetModBin`: the width over `nf` under `wnflag` 1, the width alone else. Its answers differ here.
+    const bins = "t\n.model n.1 nmos level=54 wmin=0.1u wmax=1u lmin=0.01u lmax=1u vth0=0.3\n.model n.2 nmos level=54 wmin=1u wmax=9u lmin=0.01u lmax=1u vth0=0.6\nv1 a 0 1\n";
+    for ([_]struct { []const u8, []const u8, bool }{
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n", "n.2", true },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n.option wnflag=1\n", "n.1", false },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4 wnflag=1\n", "n.1", false },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n.option wnflag=0\n", "n.2", false },
+        .{ "m1 a a 0 0 n w=8u l=0.1u nf=4\n", "n.2", false },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var buffer: [2][512]u8 = undefined;
+        var one: Read = undefined;
+        try one.init(testing.allocator, try std.fmt.bufPrint(&buffer[0], "{s}{s}.op\n", .{ bins, case[0] }), 1);
+        defer one.deinit(testing.allocator);
+        try testing.expectEqual(@intFromBool(case[2]), one.notes.rows.items.len);
+        // The same transistor on the bin it is due, by the bin's own name.
+        const after = std.mem.findScalar(u8, case[0], '\n').?;
+        const plain_card = try std.fmt.bufPrint(&buffer[1], "{s}m1 a a 0 0 {s}{s}\n.op\n", .{ bins, case[1], case[0]["m1 a a 0 0 n".len..after] });
+        var two: Read = undefined;
+        try two.init(testing.allocator, plain_card, 1);
+        defer two.deinit(testing.allocator);
+        try expectSame(&one.job.built.circuit, &two.job.built.circuit);
+    }
 }
 
 test "a library gives its section, and files are found beside the one that names them" {
@@ -503,6 +533,8 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d jtun=1u\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);

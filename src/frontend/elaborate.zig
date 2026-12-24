@@ -53,7 +53,8 @@ pub const absolute_zero = -273.15;
 /// Celsius, and what a source's defaults rest on.
 pub const Settings = struct {
     scale: f64 = 1,
-    by_finger: bool = false,
+    /// Whether the width of a finger chooses a transistor's bin, or, where nobody says, the whole width.
+    by_finger: ?bool = null,
     temperature: f64 = 27,
     nominal: f64 = 27,
     /// The least conductance of a junction, in siemens.
@@ -381,7 +382,14 @@ pub const Elaborator = struct {
             };
             try geometry.append(elaborator.arena, .{ .name = written, .value = sized });
         }
-        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger) fingers else 1 } else null;
+        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger orelse false) fingers else 1 } else null;
+        // Kits set ngspice's other rule in a start-up file this reader never sees.
+        if (by_finger == null and fingers != 1 and wanted != null) {
+            const cards = &elaborator.cards;
+            if (!std.meta.eql(try cards.choose(evaluator, name, wanted), try cards.choose(evaluator, name, .{ wanted.?[0], wanted.?[1] / fingers }))) {
+                try evaluator.notes.warn(&elaborator.outline.files, .ignored, named, "the whole width chooses this transistor's bin and the width of one of its {d} fingers another: '.option wnflag=1' takes the finger's, as ngspice does under 'ngbehavior=hsa', and wnflag=0 keeps this one", .{fingers});
+            }
+        }
         const found = try elaborator.cards.find(evaluator, name, named, wanted);
         // A card of a body around this one changes with that body's values, which no name says.
         bound.* = bound.* or (found.frame != evaluator.watched and found.frame.scope != 0);
