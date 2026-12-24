@@ -121,15 +121,15 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
 }
 
 /// Whether every assembly of the session may read the devices closed over
-/// their inner nodes (DECISIONS DN1): operating points, sweeps of them and
-/// transients, but not a window of steps, whose matrix stands before a
+/// their inner nodes (DECISIONS DN1): operating points and
+/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps, whose matrix stands before a
 /// step's past is known, nor a transient that reads the residual of every node
 /// between its points: one that checks crossings, or the step machine's audit.
 pub fn mayClose(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
     if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov or overrides.integrator == .step_machine) return false;
     if (device.holdsDigitalState(circuit)) return false;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
-        .op, .dc => {},
+        .op => {},
         .tran => if (parameters.tran[query.params].crossings.len != 0 or parameters.tran[query.params].grid == .tr_bdf2) return false,
         else => return false,
     };

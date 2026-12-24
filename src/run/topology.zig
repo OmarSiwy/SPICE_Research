@@ -184,7 +184,7 @@ pub const Topology = struct {
         if (begun.split == null and layout.closed) {
             // No source's node leaves, so the matrix stays whole, and the devices open.
             begun.deinit(gpa);
-            layout.openInner();
+            layout = layout.opened();
             begun = try technique.begin(gpa, session.circuit, layout, wanted);
         }
         // The order needs the pattern alone, and the assembly's tables nothing of the order.

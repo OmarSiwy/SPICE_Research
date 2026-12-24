@@ -472,15 +472,20 @@ pub fn Batch(comptime T: type) type {
         /// through `Context.graph`. Null where P4 has nothing to offer.
         /// Caller owns the result and must `deinit` it with `gpa`.
         pub fn waveGraph(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!?Graph {
-            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context));
+            return batch.graphOn(gpa, context, &batch.planes);
+        }
+
+        // ---- private ----
+
+        /// `waveGraph` where the context's system is of the whole matrix and `planes` are its.
+        fn graphOn(batch: *Self, gpa: Allocator, context: Context(T), planes: *T.Planes) Allocator.Error!?Graph {
+            if (batch.isPlain()) return Graph.init(T, gpa, batch.passOf(context, planes));
             var built: Self = try .init(gpa, context, 1);
             defer built.deinit(gpa);
             try built.prepare(gpa, context, &.{.{}});
             built.stampStepSize(context);
-            return Graph.init(T, gpa, built.passOf(context));
+            return Graph.init(T, gpa, built.passOf(context, &built.planes));
         }
-
-        // ---- private ----
 
         /// An operating point is published after Newton's last step.
         fn optionsOf(context: Context(T)) newton.Options {
@@ -494,8 +499,8 @@ pub fn Batch(comptime T: type) type {
             return batch.lane_count == 1 and !batch.own_fields[0];
         }
 
-        /// The batch as P4's pass reads and writes it.
-        fn passOf(batch: *Self, context: Context(T)) waves.Pass(T) {
+        /// The batch as P4's pass reads and writes it, `planes` of the context's system.
+        fn passOf(batch: *Self, context: Context(T), planes: *T.Planes) waves.Pass(T) {
             return .{
                 .circuit = context.circuit,
                 .layout = context.layout,
@@ -505,7 +510,7 @@ pub fn Batch(comptime T: type) type {
                 .width = context.width,
                 .site = context.site,
                 .stage = &batch.stage,
-                .planes = &batch.planes,
+                .planes = planes,
                 .volts = batch.volts,
                 .x = batch.x,
                 .own_fields = batch.own_fields,
@@ -521,10 +526,28 @@ pub fn Batch(comptime T: type) type {
             // current there. The rest read zero where the graph's probes staged them; a
             // graph made elsewhere never probed this stage.
             if (context.graph != null or !batch.isPlain()) @memset(batch.stage.cells, 0);
-            var own: ?Graph = if (context.graph == null) try batch.waveGraph(gpa, context) else null;
+            // The pass walks from node to node, a device's inner ones too: where the devices are closed over those it takes a system that has them.
+            var whole = context;
+            var system: T.System = undefined;
+            var planes: T.Planes = undefined;
+            const closed = context.layout.closed;
+            if (closed) {
+                whole.layout = context.layout.opened();
+                system = try T.staticUnknowns(gpa, context.circuit, whole.layout);
+                errdefer system.deinit();
+                planes = try .init(gpa, &system, batch.lane_count);
+                whole.system = &system;
+                T.stampLinear(&system, context.circuit, batch.stage, &planes, batch.volts, context.pool, context.width, context.site);
+            }
+            defer if (closed) {
+                planes.deinit(gpa);
+                system.deinit();
+            };
+            const given = if (closed) &planes else &batch.planes;
+            var own: ?Graph = if (context.graph == null) try batch.graphOn(gpa, whole, given) else null;
             defer if (own) |*built| built.deinit(gpa);
             if (context.graph orelse if (own) |*built| built else null) |graph| {
-                batch.census = try waves.start(T, gpa, graph, batch.passOf(context));
+                batch.census = try waves.start(T, gpa, graph, batch.passOf(whole, given));
                 for (batch.state.limits, 0..) |*limit, lane| limit.* = batch.ladder.nearStart(lane) orelse limit.*;
                 assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
             } else assembly.seedJunctions(context.circuit, context.layout, &batch.stage, batch.x, context.pool);

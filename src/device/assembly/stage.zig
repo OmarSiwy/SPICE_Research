@@ -13,7 +13,7 @@
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
 //!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void`
-//!     - `pub fn openInner(layout: *Layout) void`
+//!     - `pub fn opened(layout: Layout) Layout`
 //!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
 //!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
@@ -198,15 +198,13 @@ pub const Layout = struct {
         layout.blocked = blocked.items;
     }
 
-    /// Takes `closeInner` back.
-    pub fn openInner(layout: *Layout) void {
-        while (layout.blocked.len > 0 and layout.blocked[layout.blocked.len - 1].shape.node_count > 0) {
-            const last = &layout.blocked[layout.blocked.len - 1];
-            layout.block_cell_count -= last.column_count * last.instance_count;
-            layout.blocked_of[last.batch] = unblocked;
-            layout.blocked.len -= 1;
-        }
-        layout.closed = false;
+    /// The same layout with no batch closed: for a system of the whole matrix
+    /// beside a closed one. Borrows it. Its cells lie where the other's do.
+    pub fn opened(layout: Layout) Layout {
+        var open = layout;
+        while (open.blocked.len > 0 and open.blocked[open.blocked.len - 1].shape.node_count > 0) open.blocked.len -= 1;
+        open.closed = false;
+        return open;
     }
 
     /// The blocks of batch `index` where it is closed over its inner nodes, else null.
