@@ -1,0 +1,11 @@
+# whole runs of logic_1k_flipflop, nine turns, fresh copies, the best of repeats 2 and 3; 89c3445a before, this branch now
+1 worker(s) before (step machine)    1426.6 ms  1.000 of before (1.000 to 1.000)
+1 worker(s) now                       265.8 ms  0.186 of before (0.177 to 0.195)
+1 worker(s) now, replay pinned        167.2 ms  0.117 of before (0.112 to 0.118)
+4 worker(s) before (step machine)    1401.7 ms  1.000 of before (1.000 to 1.000)
+4 worker(s) now                       258.9 ms  0.186 of before (0.184 to 0.211)
+4 worker(s) now, replay pinned         96.4 ms  0.069 of before (0.068 to 0.079)
+ALONE on 0-3 (others: 29% of a core)
+
+# seven decks, eleven pairs, this branch over 89c3445a, the same bytes
+one worker 0.991 (0.980 tran_chain_1k to 0.997), four workers 0.992 (0.982 tran_post_2k to 0.997)
