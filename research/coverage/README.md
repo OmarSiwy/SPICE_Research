@@ -5,11 +5,25 @@
 bring (`user`), what was made to fill a cell (`built`). `python3 -I cells.py` prints every cell nobody fills;
 `cells.py have` says where we stood on 23 December 2026: 63 of 101 cells empty.
 
-**The holdout.** Nine of the 28 user circuits, those whose names hash lowest (sha256), drawn before any circuit was
-made. They are run once for the first table and then not looked at while anybody tunes. Each cell only they would fill
-has an open sibling.
+**The holdout.** Of the 26 user circuits we wrote or fetched first, nine: those whose names hash lowest (sha256), drawn
+before any was made. Of MCNC's 37, twelve by the same rule, drawn before the core ran any. They are run once for the first
+table and then not looked at while anybody tunes. Each cell only they would fill has an open sibling.
 
 **A circuit stays in** whatever comes out of it: refused, failed, slower than ngspice. Those are the point.
 
 **Where the files are.** What may be stored is here; the rest is built or fetched by script into
-`/home/omare/Documents/Projects/Ongoing/spice-work/coverage/`, and nothing is run from inside a download.
+`/home/omare/Documents/Projects/Ongoing/spice-work/coverage/`, and nothing is run from inside a download. `fetch.sh` brings the
+downloads and holds each against `fetched.sha256`. MCNC's circuits (CircuitSim90, from Sandia's Xyce regression suite) and
+IBM's power grids carry no licence that lets us pass them on, so they are not here.
+
+**How a deck is made.** `deck.py` holds one circuit and writes it for both programs: ngspice as a user would, the core
+through `../vs-ngspice/deck.zig`. What the core has no way in for is refused by name (`Unsupported`) or stood in, and the
+table's last column says by what. `blocks.py` has the built circuits, `user.py` ours, `fetched.py` reads the others';
+`run.py reader` holds that reader against the original file in ngspice.
+
+**The table.** `run.py fine` runs ngspice at the tightest tolerances that reach the end, in a tenth of its longest step:
+what the errors are against, not an exact answer. `run.py time`, inside `timed.sh`, times ngspice 47 (Sparse and KLU, one
+thread and four) and the core (one core and four); each time is the analysis without reading the file, the least of three
+or five runs, one where a run takes long. A row that others disturbed by `timed.sh`'s own rule is not kept. `run.py table`
+writes `table.tsv`. An error is the root mean square over the run, over the node's own swing, of the worst node watched;
+for an operating point it is in volts.

@@ -26,15 +26,15 @@ const device = @import("device");
 const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 
-/// The heads of the lines that `src/description.zig` reads for a session.
-const session_heads = [_][]const u8{ "node", "nodeset", "start", "op", "tran", "dc", "ac", "watch" };
-
 /// A circuit's text, read. It borrows the text.
 pub const Deck = struct {
     text: []const u8,
     /// Its nodes, starts, analysis and watch list; no element.
     description: description.Description,
 };
+
+/// The heads of the lines that `src/description.zig` reads for a session.
+const session_heads = [_][]const u8{ "node", "nodeset", "start", "op", "tran", "dc", "ac", "watch" };
 
 /// Every line's head.
 const Head = enum { node, nodeset, start, op, tran, dc, ac, watch, card, vdc, vpulse, vsine, vpwl, r, c, l, m, x, toggle };
