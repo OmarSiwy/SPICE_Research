@@ -5271,10 +5271,10 @@ where no card opens. A card that stops midway leaves nothing behind: the host be
 
 | | Transistors | `main` | RTX 3070 | | H100, its own host's CPU | Ratio | H100 over this desk's `main` |
 |---|---|---|---|---|---|---|---|
-| `digital_pll_use` | 4,343 | 1,032 ms | 824 | **0.80** | 395 for 3,466 ms | 0.11 | **0.38** |
-| `caravel_clocking_use` | 4,624 | 1,352 | 1,061 | **0.78** | 460 for 3,716 | 0.12 | **0.34** |
-| `logic_10k` | 10,444 | 144 | 208 | 1.45 | 134 for 308 | 0.44 | 0.93 |
-| `sram_10k` | 10,216 | 183 | 224 | 1.23 | 143 for 296 | 0.49 | 0.79 |
+| `digital_pll_use` | 4,343 | 994 ms | 799 | **0.80** | 395 for 3,466 ms | 0.11 | **0.40** |
+| `caravel_clocking_use` | 4,624 | 1,347 | 1,037 | **0.77** | 460 for 3,716 | 0.12 | **0.34** |
+| `logic_10k` | 10,444 | 144, 162 | 208, 216 | 1.33 to 1.45 | 134 for 308 | 0.44 | 0.83 to 0.93 |
+| `sram_10k` | 10,216 | 183, 193 | 224, 222 | 1.15 to 1.23 | 143 for 296 | 0.49 | 0.74 to 0.79 |
 
 The last column is the one to tell people: the H100's host was 1.8 to 3 times slower than this desk on the same circuits.
 *A process's first run costs more*, 140 to 360 ms here and some 435 on the H100: a driver to start and images to load. So a
@@ -5282,7 +5282,7 @@ single run of a second gains nothing from this card, and nothing picks one unask
 On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
 *Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
 the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
-`src/` is 792 lines shorter than before G9 and this together.
+`src/` is 867 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
 
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
