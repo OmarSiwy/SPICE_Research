@@ -3,9 +3,10 @@
 //! core's own window of the same width, and its time, out. The operating
 //! point is the session's; the system is built here as a session builds it.
 //!
-//! Usage: `card-window <description> on=<cuda|hip|cpu> lanes=<n> workers=<n> runs=<n> [check=1] [kernels=1]`;
+//! Usage: `card-window <description> on=<cuda|hip|cpu> lanes=<n> workers=<n> runs=<n> [check=1] [kernels=1] [ahead=1] [pieces=<n>]`;
 //! `check=1` runs the CPU's window too and says how far apart they are;
-//! `kernels=1` waits for every launch alone and gives the time by kernel.
+//! `kernels=1` waits for every launch alone and gives the time by kernel;
+//! `ahead=1` and `pieces=` are `loop.zig`'s `Asked`, for a card that has not been tuned for.
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
@@ -44,8 +45,12 @@ pub fn main(init: std.process.Init) !void {
     const runs = try std.fmt.parseInt(u32, arguments[5]["runs=".len..], 10);
     var checks = false;
     var by_kernel = false;
+    var ahead = false;
+    var pieces: u32 = 64;
     for (arguments[6..]) |argument| {
-        if (std.mem.eql(u8, argument, "check=1")) checks = true else if (std.mem.eql(u8, argument, "kernels=1")) by_kernel = true else return error.Usage;
+        if (std.mem.eql(u8, argument, "check=1")) checks = true else if (std.mem.eql(u8, argument, "kernels=1")) by_kernel = true else if (std.mem.eql(u8, argument, "ahead=1")) ahead = true else if (std.mem.startsWith(u8, argument, "pieces=")) {
+            pieces = try std.fmt.parseInt(u32, argument["pieces=".len..], 10);
+        } else return error.Usage;
     }
 
     const parsed = try description.parse(arena, try std.Io.Dir.cwd().readFileAlloc(io, arguments[1], arena, .limited(1 << 30)));
@@ -81,10 +86,10 @@ pub fn main(init: std.process.Init) !void {
         const Points = std.ArrayList(f64);
         var points: Points = .empty;
         defer points.deinit(gpa);
-        const totals = try transient(backend, gpa, io, &pool, &circuit, session.parameters.tran[0], start, lanes, by_kernel, &points) orelse return error.NotForACard;
+        const totals = try transient(backend, gpa, io, &pool, &circuit, session.parameters.tran[0], start, lanes, .{ .by_kernel = by_kernel, .ahead = ahead, .pieces = pieces }, &points) orelse return error.NotForACard;
         const ended = inverses.now(io);
-        std.debug.print("{t} lanes {d}: {d} steps, {d} rejected, {d} rounds, {d} applications, {d} evaluations, {d} inverses, {d} given up, done {}; ms: op {d:.1}, transient {d:.1} (system {d:.1}, loop {d:.1}: tables {d:.1}, inverses {d:.1}, waits {d:.1})\n", .{
-            backend,                              lanes,             totals.accepted,      totals.rejected,        totals.rounds,       totals.applications, totals.iterations, totals.inverses, totals.given_up, totals.done, ms(standing - started), ms(ended - standing),
+        std.debug.print("{t} lanes {d}: {d} steps, {d} rejected, {d} rounds, {d} applications (and {d}), {d} evaluations, {d} inverses, {d} given up, done {}; ms: op {d:.1}, transient {d:.1} (system {d:.1}, loop {d:.1}: tables {d:.1}, inverses {d:.1}, waits {d:.1})\n", .{
+            backend,                              lanes,             totals.accepted,      totals.rejected,        totals.rounds,       totals.applications, totals.unread, totals.iterations, totals.inverses, totals.given_up, totals.done, ms(standing - started), ms(ended - standing),
             ms(ended - standing - totals.all_ns), ms(totals.all_ns), ms(totals.tables_ns), ms(totals.inverses_ns), ms(totals.waits_ns),
         });
         if (by_kernel) for (loops.names, totals.kernels_ns, totals.launches) |name, ns, launches| {
@@ -148,7 +153,7 @@ fn ms(nanoseconds: u64) f64 {
 }
 
 /// One transient by the loop, with the system it needs, as a session makes it.
-fn transient(backend: exec.Backend, gpa: Allocator, io: std.Io, pool: *exec.Pool, circuit: *const core.circuit.Circuit, row: anytype, start: []const f64, lanes: u32, by_kernel: bool, out: *std.ArrayList(f64)) !?loops.Totals {
+fn transient(backend: exec.Backend, gpa: Allocator, io: std.Io, pool: *exec.Pool, circuit: *const core.circuit.Circuit, row: anytype, start: []const f64, lanes: u32, how: struct { by_kernel: bool, ahead: bool, pieces: u32 }, out: *std.ArrayList(f64)) !?loops.Totals {
     var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), 1);
     defer ledger.deinit(gpa);
     const site: assembly.Site = .{ .io = io, .ledger = &ledger, .worker = 0, .query = .from(0) };
@@ -188,7 +193,9 @@ fn transient(backend: exec.Backend, gpa: Allocator, io: std.Io, pool: *exec.Pool
         .symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &sparse }, .options = .{ .cut = loops.cut } },
         .start = start[0..circuit.unknown_count],
         .track = .{ .lane = lane, .breakpoints = breakpoints },
-        .by_kernel = by_kernel,
+        .by_kernel = how.by_kernel,
+        .ahead = how.ahead,
+        .pieces = how.pieces,
     };
     return switch (backend) {
         inline else => |on| loops.Loop(on).run(gpa, io, pool, asked, out),

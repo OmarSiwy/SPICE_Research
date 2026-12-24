@@ -14,7 +14,7 @@ The CPU's side is the newest driver of `main` on the same host, at the best of 4
 | **It does not** | over **0.67** | not asked |
 | Between | the owner decides, with both numbers | the planner would keep such a circuit on the CPU: reported, no verdict |
 
-Why these: 0.40 is 2.5 times faster, the middle of the estimate against four cores. At over 0.67 a card that costs some eighty times a core buys less than half the time saved, and the RTX 3070 on the desk already gives 0.79.
+Why these: 0.40 is 2.5 times faster, the middle of the estimate against four cores. At over 0.67 a card that costs some ninety times a core buys less than half the time saved, and the RTX 3070 on the desk already gives 0.79.
 
 ## What only this run can say
 

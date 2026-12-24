@@ -44,8 +44,6 @@ const stop = 1e-3;
 const apart = 4.0;
 pub const cut = 1e-5;
 const thin = 1e-2;
-/// Entries in a piece of a held row, but where the row would need over a group's.
-const piece_entries = 64;
 /// Tolerances from its answer at which a step's bounds are trusted (`src/window/sweep.zig`).
 const near_tolerances = 30;
 /// The most held inverses of a run: twice what one was ever seen to need (README.md).
@@ -64,6 +62,10 @@ pub const Asked = struct {
     track: card.guess.Track,
     /// Every launch waited for and timed alone, no graph: a time by kernel, not of a run.
     by_kernel: bool = false,
+    /// Whether a round's applications go without a look between them, as many as the round before took, less one.
+    ahead: bool = false,
+    /// Entries in a piece of a held row, but where the row would need over a group's.
+    pieces: u32 = 64,
 };
 
 /// What the loop did; nanoseconds of the tables, the held inverses, the waits and all.
@@ -73,6 +75,8 @@ pub const Totals = struct {
     rejected: u32,
     rounds: u32 = 0,
     applications: u32 = 0,
+    /// Launched and not needed.
+    unread: u32 = 0,
     iterations: u32 = 0,
     inverses: u32 = 0,
     /// Solves that ran out of directions.
@@ -134,6 +138,8 @@ pub fn Loop(comptime backend: exec.Backend) type {
         closing: Queue.Record,
         in_use: u32,
         recorded_live: u32,
+        /// Applications of the round before.
+        expected: u32,
         /// The held inverses: their weights, and either product's first group of each and of the next; the pieces and entries taken, and the room there is.
         shifts: std.ArrayList(f64),
         groups: [inverses_max + 1][2]u32,
@@ -178,7 +184,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = card.band(&asked.tables.circuit.voltage_sources, 0);
-            loop.sums = try loop.queue.staging(f64, parts * (basis_max + 2));
+            loop.sums = try loop.queue.staging(f64, parts * (basis_max * (basis_max + 3) / 2));
             loop.fed = try loop.queue.staging(f64, loop.made.source_of_part.len * lanes);
             loop.source_x = try loop.queue.staging(f64, sources * lanes);
             loop.out = try loop.queue.staging(f64, view.unknowns * lanes);
@@ -187,6 +193,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             loop.closing = .{};
             loop.in_use = 0;
             loop.recorded_live = 0;
+            loop.expected = 0;
             defer loop.forgetAll();
             loop.shifts = .empty;
             defer loop.shifts.deinit(gpa);
@@ -388,21 +395,28 @@ pub fn Loop(comptime backend: exec.Backend) type {
             var g: [basis_max + 1]f64 = undefined;
             g[0] = first;
             var used: u32 = 0;
+            var launched: u32 = 0;
             while (first > 0 and @abs(g[used]) > stop * first and used < basis_max) {
                 const j = used;
-                const Applied = struct { loop: *Self, j: u32 };
-                try loop.replay(&loop.records[j], Applied{ .loop = loop, .j = j }, struct {
-                    fn body(of: Applied) exec.Error!void {
-                        try of.loop.apply(of.j);
+                if (launched == j) {
+                    // A round takes about as many as the one before: all but its last go without a look between them.
+                    while (launched == j or (loop.asked.ahead and launched + 1 < loop.expected)) : (launched += 1) {
+                        const Applied = struct { loop: *Self, j: u32 };
+                        try loop.replay(&loop.records[launched], Applied{ .loop = loop, .j = launched }, struct {
+                            fn body(of: Applied) exec.Error!void {
+                                try of.loop.apply(of.j);
+                            }
+                        }.body);
                     }
-                }.body);
-                // The points came with the round's first wait: the card works while they are written down.
-                if (loop.published > 0) try loop.record(out);
-                try loop.wait();
+                    // The points came with the round's first wait: the card works while they are written down.
+                    if (loop.published > 0) try loop.record(out);
+                    try loop.wait();
+                }
                 const column = &h[j];
-                var left = sumOf(loop.sums[(j + 1) * parts ..][0..parts]);
+                const sums = loop.sumsOf(j);
+                var left = sumOf(sums[(j + 1) * parts ..][0..parts]);
                 for (column[0 .. j + 1], 0..) |*value, k| {
-                    value.* = sumOf(loop.sums[k * parts ..][0..parts]);
+                    value.* = sumOf(sums[k * parts ..][0..parts]);
                     left -= value.* * value.*;
                 }
                 column[j + 1] = @sqrt(@max(left, 0));
@@ -421,6 +435,8 @@ pub fn Loop(comptime backend: exec.Backend) type {
             if (loop.published > 0) try loop.record(out);
             loop.totals.given_up += @intFromBool(used == basis_max);
             loop.totals.applications += used;
+            loop.totals.unread += launched - used;
+            loop.expected = used;
             var j = used;
             while (j > 0) {
                 j -= 1;
@@ -449,7 +465,12 @@ pub fn Loop(comptime backend: exec.Backend) type {
             try loop.launch(kernels.Apply, groupsOf(view.unknowns, lanes_max), .{ .view = view.*, .index = j });
             try loop.launch(kernels.Dots, parts * (j + 2), .{ .view = view.*, .index = j + 1 });
             try loop.launch(kernels.Update, groupsOf(view.unknowns * view.lanes, 1), .{ .view = view.*, .index = j + 1 });
-            try queue.download(f64, loop.sums[0 .. parts * (j + 2)], view.sums);
+            try queue.download(f64, loop.sumsOf(j), view.sums);
+        }
+
+        /// Where the sums of application `j` arrive, behind those of the ones before it.
+        fn sumsOf(loop: *Self, j: usize) []f64 {
+            return loop.sums[parts * (j * (j + 3) / 2) ..][0 .. parts * (j + 2)];
         }
 
         /// The iterates after the update of `directions`, and what the host judges them by.
@@ -659,7 +680,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
             const entries = made.others[0].len;
             if (index == 0) {
                 const most = inverses_max;
-                loop.room = .{ most * entries * 5 / 4, most * (entries / piece_entries + 2 * structure.n), most };
+                loop.room = .{ most * entries * 5 / 4, most * (entries / loop.asked.pieces + 2 * structure.n), most };
                 for (&view.products) |*product| product.* = .{
                     .groups = try queue.column(u32, loop.room[1] + 1),
                     .pieces = try queue.column(view_file.Piece, loop.room[1]),
@@ -683,7 +704,7 @@ pub fn Loop(comptime backend: exec.Backend) type {
                 for (0..structure.n) |row| {
                     const from = made.starts[order][row];
                     const to = made.starts[order][row + 1];
-                    const size = @max(piece_entries, std.math.divCeil(u32, to - from, view_file.group_pieces) catch unreachable);
+                    const size = @max(loop.asked.pieces, std.math.divCeil(u32, to - from, view_file.group_pieces) catch unreachable);
                     const count = @max(1, std.math.divCeil(u32, to - from, size) catch unreachable);
                     if (in_group + count > view_file.group_pieces) {
                         try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
