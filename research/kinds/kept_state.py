@@ -65,12 +65,13 @@ def largest(pool, core):
 
 
 def prepared(name):
-    """The deck without dividers (None for the flip-flop's), the deck with, and how many outputs end its watch list."""
+    """The deck without dividers (the flip-flop's: its output held at 0 V, where it starts), the deck with, and how many outputs end its watch list."""
     core = deck_of(name)
     watched = re.search(r"^watch (.*)$", core, re.M)[1].split()
     if name == "logic_1k_flipflop":
         out = re.search(r"^toggle \S+ (\S+)$", core, re.M)[1]
-        return None, core.replace("watch " + " ".join(watched), "watch " + " ".join([*[n for n in watched if n != out][:60], out])), 1
+        core = core.replace("watch " + " ".join(watched), "watch " + " ".join([*[n for n in watched if n != out][:60], out]))
+        return re.sub(r"^toggle \S+ (\S+)$", r"vdc \1 0 0.0", core, flags=re.M), core, 1
     rows = run((core, "B", 1.))[0]
     rises = lambda k: int(((rows[1:, 1 + k] > .5) & (rows[:-1, 1 + k] <= .5)).sum())
     return core, divided(core, watched[max(range(len(watched)), key=rises)]), 2
@@ -88,12 +89,11 @@ def main():
             return print(*pool.imap(look, DECKS, 1), sep="\n")
         for name in DECKS:
             core, given, outputs = prepared(name)
-            alone = largest(pool, core)[0] if core else None
+            alone = largest(pool, core)[0]
             apart, same, got = largest(pool, given)
             switched = [min(flips(g[0][:, -1 - k]) for g in got) for k in range(outputs)][::-1]
-            holds = same and min(switched) >= 1 and (apart < 1e-6 or alone is not None and apart <= 2 * alone)
-            without = "" if alone is None else f", without dividers {1e6 * alone:.3f}"
-            print(f"{name:18} {'holds' if holds else 'MISSES'}: same steps {same}, the outputs switch {switched} times, arms at most {1e6 * apart:.3f} uV apart{without}", flush=True)
+            holds = same and min(switched) >= 1 and (apart < 1e-6 or apart <= 2 * alone)
+            print(f"{name:18} {'holds' if holds else 'MISSES'}: same steps {same}, the outputs switch {switched} times, arms at most {1e6 * apart:.3f} uV apart, without dividers {1e6 * alone:.3f}", flush=True)
 
 
 if __name__ == "__main__":
