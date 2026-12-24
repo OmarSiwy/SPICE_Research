@@ -18,7 +18,7 @@
 //! Contents:
 //! - `pub const Production = struct`: the library and the names in it.
 //! - `pub fn add(b: *std.Build, target: std.Build.ResolvedTarget, choice: []const u8) Production`
-//! - `pub fn noNames(b: *std.Build) std.Build.LazyPath`: the names of a compilation that runs no production model.
+//! - `pub fn noKernels(b: *std.Build, comptime list: []const u8) std.Build.LazyPath`: the names of a build whose models have no kernel.
 
 const std = @import("std");
 const shapes = @import("shapes.zig");
@@ -204,9 +204,9 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     return .{ .names = b.addWriteFiles().add("production.zig", names.items), .library = objects.library };
 }
 
-/// The names of a GPU image and of the codegen probe, whose devices are the hand-written ones.
-pub fn noNames(b: *Build) Build.LazyPath {
-    return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ kernel_names ++ " };\n");
+/// The names of a build whose models, `list`, have no kernel. None for a GPU image and the codegen probe, whose devices are the hand-written ones.
+pub fn noKernels(b: *Build, comptime list: []const u8) Build.LazyPath {
+    return b.addWriteFiles().add("production.zig", "pub const names = [_][:0]const u8{" ++ list ++ kernel_names ++ " };\n");
 }
 
 // ---- private ----
