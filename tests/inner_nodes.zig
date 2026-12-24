@@ -236,12 +236,26 @@ test "a start given by its nodes alone puts the inner nodes where they rest" {
     }
 }
 
+test "a lone transistor keeps its inner nodes in the matrix, two are closed over them" {
+    // Oracle: the clock (DECISIONS DN4): four are closed side by side, so one alone pays for four.
+    const gpa = testing.allocator;
+    for ([_]u32{ 1, 2 }) |stages| {
+        var circuit = try chain(gpa, stages, true);
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        try layout.closeInner(&circuit);
+        try testing.expectEqual(stages == 2, layout.closedOf(0) != null);
+        try testing.expectEqual(stages == 2, assembly.canReplay(circuit.batches[0]));
+    }
+}
+
 test "SkyWater's own transistors have kernels, which replay" {
     // Oracle: the call every circuit is built with, which takes the first kernel whose shape admits the card. A card
     // without one is right all the same and takes thirty times as long, so nothing else would tell.
     const gpa = testing.allocator;
     for ([_]bool{ false, true }) |drawn_out| {
-        var circuit = try chain(gpa, 1, drawn_out);
+        var circuit = try chain(gpa, 2, drawn_out);
         defer circuit.deinit();
         for (circuit.batches) |batch| {
             try testing.expect(std.mem.startsWith(u8, @tagName(device.kindOf(batch)), "bsim4va_sky130_"));
