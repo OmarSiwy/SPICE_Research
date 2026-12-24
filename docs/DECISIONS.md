@@ -1311,6 +1311,28 @@ completed runs held false points. Within `itl4` only 4 of 25 runs came to balanc
 on up to `itl1`: a shorter step would start from the same voltages. Nine open decks start so. Five of them move their
 bytes, four by one iteration more in the first step; the steps taken and rejected are the same on all nine.
 
+**C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
+The currents of an island without a DC path sum to zero whatever its level, so
+its matrix is singular (K26) and no rung can end there; C11 then let the lane
+fail, since plain Newton refuses the point the settling reached. ngspice 47
+fails on every gmin and source rung too, and publishes its transient operating
+point: what the charges divide when all starts at zero volts. That is an
+answer, and the four extracted layouts have such an island each, an input
+nothing drives. From here, where a factor is singular and the circuit has such
+nodes (`operating_point/adrift.zig`), the lane goes straight to the settling,
+from zero volts; its backward Euler steps keep every island's charge, for the
+currents inside cancel. The first point that balances its resting currents by
+SPICE's own tolerances, and no longer moves by Newton's, is the operating
+point: longer steps would only gather rounding on the islands. C11 stands for
+every other circuit. No matrix and no solver member changes. The line: (1)
+`capacitive_divider_tran`, `island_series_short`, `equal_current_sources` and
+`subckt_params` of ESpice's corpus stand where ngspice 47 has them, within its
+own 1e-4 V, and at the ratio of the capacitors within 1e-6; (2) of the four
+layouts at rest and in use at least the three ngspice finds, in less time than
+it takes; (3) every circuit that has an operating point today keeps its bytes;
+(4) an island without a charge, and K26's others, are still refused, by name;
+(5) the report names the nodes; (6) at most 150 lines in `src/`.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
