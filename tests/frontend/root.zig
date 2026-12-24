@@ -501,6 +501,8 @@ test "a node no DC current reaches stands where its charge puts it, and the deck
     const Case = struct { deck: []const u8, node: []const u8, volts: []const struct { []const u8, f64 }, line: u32 };
     for ([_]Case{
         .{ .deck = gate ++ ".op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 11 },
+        // What Newton leaves of each step at such a tolerance is 4e-6 V here, unless the next makes it up.
+        .{ .deck = gate ++ ".options reltol=0.03\n.op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 12 },
         .{ .deck = divider ++ ".op\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
         .{ .deck = divider ++ ".tran 1p 2n\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
         .{ .deck = divider ++ ".dc v1 0 2 0.5\n", .node = " x:", .volts = &.{.{ "v(x)", 1 }}, .line = 6 },
