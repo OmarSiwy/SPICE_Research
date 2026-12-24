@@ -4315,6 +4315,35 @@ For these devices the sum is the stricter test, and one or two steps in a hundre
 What parts the grids now is not the charges: a step of ours lands on a sine's delay, which ngspice's does not (`mcnc_rca`, `mcnc_opampal`), and a retry of Newton's (`mcnc_latch`).
 Not judged: `bandgap`, refused on this main for the gate charge of its level-1 transistors; VBIC, the MESFETs and `jfet2`, which no circuit here that is not held out has in a transient.
 
+**SC18. A solve that is left with nothing but rounding has converged. (The line below was committed before the code, 24 December 2026; request 70.)**
+*What stops.* With switches in, 4 of 24 runs end in "timestep too small" where ngspice 47 finishes: both converters at `reltol=1e-6`, the self-switching one also at 1e-5 with `trtol=1`.
+*Why, by the verdict of every step* (throwaway builds, the three circuits `relax`, `pwm`, `ripple` of `research/events/decks`). When the switch closes 155 A flow into 200 pF, and the truncation test asks for steps of 1e-13 s and less. ngspice takes such steps too, down to 3e-19 s, and goes on. Here Newton fails there, the retry at an eighth fails eight times worse, and that ends the run.
+It fails because the residual is formed at the rounded iterate: one last digit of 5 V on 22 uF is 2e-4 A at 1e-16 s, so two iterates never agree to `vntol`. ngspice's capacitor puts the same number into the right-hand side whatever the iterate (`capload.c`: `(a + b) - a` is `b` to the bit), so its second iterate repeats the first and passes, with the same error in it.
+*The rule.* Where a lane would fail at its last iteration, no device limiting, it has converged if every row's residual is under 1e-12 of the gross terms it was summed from (the step-size plane times the iterate, the offset, the weight times the charge, the history) plus SPICE's `abstol` on a node and `vntol` on a branch. Times the step that is a charge error a millionth of what the truncation test allows at `reltol=1e-6`.
+*Tightened after the line, before its last runs:* a node has no floor. On a node that next to nothing holds `abstol` is volts. The one row that needed a floor is a branch, whose terms lie in a device. All 88 runs keep their points with it.
+The bound is not a few last digits because a device's own charge is a small difference of large terms: 500 of them were seen on the diode.
+*Not taken, tried first* (request 70 asked for it): judging the first step after an event as a run's first. It finishes 20 of 24 by itself; with this rule it is not needed, and it takes the oscillator's period from 0.02 to 0.13 ns off.
+*The line.*
+1. All 24 runs finish. So do the eight new event circuits of `research/events/decks` (`hold`, `boost`, `pump`, `ring`, `driver`, `trigger`, `chopper`, `two`; not run before this line) at `reltol` 1e-3, 1e-4, 1e-5 and 1e-6, each with the default tolerances and with `vntol=1e-9 abstol=1e-13 trtol=1`, wherever ngspice 47 finishes.
+2. A run that finishes only now is as good as ngspice's at the same tolerances: rms of its output and coil current against a careful run at most 1.1 times ngspice's.
+3. A run in which the rule is never asked keeps its bytes: the 102 circuits of `research/kinds` and the coverage decks. Of the 1,097 netlists no verdict gets worse.
+4. At most 45 lines in `src/` without tests, none in an iteration that is not the last allowed.
+*The second half of request 70, a landing past its level,* is judged apart, after this: by pairs of 11 tolerances our period on `ripple` is 0.9 to 1.5 ns long and ngspice's single runs lie between 9.3 ns short and 2.9 long, so the miss of NL12 rests on one run. It is taken if it lowers the mean error of the events' times on the eleven circuits by a tenth or more, raises none by more than 2%, and costs at most 1% more steps.
+
+*The result* (e5095351 against baa21e32; `research/events/logs`, Zen 2).
+| Of the line | | |
+|---|---|---|
+| 1. runs that stop, of 88 | 0; before 4, ngspice 47 one (`driver` at 1e-6) | met |
+| 2. rms of the runs that only now finish, over ngspice's at the same tolerances | `pwm` 0.004 and 0.02, `ripple` 0.16 to 0.64 | met |
+| 3. decks without a switch | @@BITS@@; 1,097 netlists: 515 pass, none worse | met |
+| 4. lines in `src/` without tests | 33 | met |
+The reference of 2 is our own run with a longest step of 0.25 ns: ngspice goes to the same values as its steps shrink, but slower, for its switch turns at the end of a step (`pwm` at 60 us: 7.56460 V at 1 ns, 7.56715 at 0.06 ns; ours 7.56744 and 7.56741).
+*Not asked for and found.* `pump`, a charge pump of eight switches, never stopped, but took 804,000 to 4.6 million points at `reltol` 1e-5 and 1e-6; now 8,000 to 18,000, where ngspice takes 9,400 to 19,400.
+*A fault found on the way, a wrong run called complete.* The watch for a switch's levels allowed a landing a millionth of `|vh|`, the switch itself a millionth of `|vt| + |vh|`. A step that ended between the two turned the switch unseen, and the level that turns it back was not looked for: in `driver` a coil's current ran to 1.68 A past a level of 0.4 A at the default tolerances. The watch now allows what the switch does. At the default tolerances only `driver` of the eleven circuits changes: 194 events of 194 for 130, 31 ns off where ngspice is 1,202.
+Tighter runs of three more had it too, 13 runs of 88: `ring` lost 76 of 783 events at 1e-5 with the fine tolerances (52 ns off, now 0.2), `two` was 131 ns off at 1e-4 (now 2.4). `relax` at 1e-4 has a little more error than before, 3.3 ns for 2.6.
+*The landing past its level: not taken.* Sent back once more it halves the error of the events' times on `driver` (31.5 to 17.3 ns) and raises it on three (`relax` 1.15 to 1.56 ns, `ring` 0.092 to 0.112, `two` 0.64 to 1.21); a short landing that restarts nothing raises four. `ripple` cannot be read this way, its runs do not have the same number of events.
+*Not covered:* the window (`src/window`) has a Newton of its own without the rule; no circuit that stops there is known.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**

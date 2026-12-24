@@ -76,9 +76,12 @@ pub const Watch = struct {
         const count = watch.lists.len;
         assert(lane < count);
         for (watch.lists[lane], watch.sides[watch.starts[lane]..watch.starts[lane + 1]]) |crossing, *side| {
-            // A step sent to a level ends a little to either side of it, and the node may turn back there.
-            const slack = 5e-7 * crossing.band * @as(f64, @floatFromInt(@backingInt(side.*)));
-            side.* = sideOf(x[laneIndex(crossing.node.index(), lane, count)], levelOf(crossing, side.*) + slack);
+            // A step sent to a level ends a little to either side of it, and the node may turn back there. The
+            // device turns at a millionth of its levels early (`ideal_switch.va`), so its watch must: at any other
+            // allowance it turns unseen, and the level that turns it back is not looked for.
+            const half = crossing.band / 2;
+            const early = @min(half, 1e-6 * (@abs(crossing.threshold - half) + half) + 1e-12);
+            side.* = sideOf(x[laneIndex(crossing.node.index(), lane, count)], levelOf(crossing, side.*) + early * @as(f64, @floatFromInt(@backingInt(side.*))));
         }
     }
 
