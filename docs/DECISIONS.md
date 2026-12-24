@@ -1337,8 +1337,11 @@ it takes; (3) every circuit that has an operating point today keeps its bytes;
 *Result, 24 December 2026: the line holds but for one deck, which the corpus counts as worse.* (1) The four decks
 stand at the capacitors' ratio within 1e-11, the two current sources at 0 V and 1 V; `metal_island_tran` is mended with them.
 (2) `digital_pll`, `caravel_clocking` and `caravel_clocking_use`, whose climbs ended on every rung at `n446` and `n1038`,
-the input of a gate nothing drives: 2.4, 1.5 and 1.5 s on one core, 1.1, 0.9 and 0.9 s on four, ngspice 47 18, 11 and
-10 s. `digital_pll_use` has none here and none in ngspice within 300 s: its oscillator runs, so nothing comes to rest.
+the input of a gate nothing drives: 2.5, 1.6 and 1.6 s on one core, 1.3, 1.0 and 1.0 s on four, ngspice 47 with KLU 8.1,
+8.9 and 9.1 s on one, all in one quiet window. `digital_pll_use` ends without one after 400 steps, 10 s, and ngspice within 300 s
+neither: with every input still, ngspice's transient from there has 406 nodes swinging, an oscillator that runs.
+*`n446`* is at 0.56292 V, in ngspice at 0.56279 V (`reltol` 1e-6); of the ten nodes around it two are 3 mV off, the rest 0.13 mV or less.
+250 of 4,127 nodes differ by over 1 mV, 17 of them behind the island; of the other 233 ngspice's own move towards ours at 213 in 20 us.
 *Are they right?* On `caravel_clocking` 78 nodes stand on the rail opposite to ngspice's and 926 with its memory in use, latches that
 hold either way. Handed to ngspice 47 as the start of a transient with every input still, not one node of ours moves 1 mV
 in 20 us; from ngspice's own points 91 to 175 nodes creep up to 25 mV, towards ours. An inverter with such a gate stands
