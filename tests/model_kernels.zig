@@ -186,7 +186,8 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     // 1e-15 S and 1e-26 F under them: near `vds = 0` a conductance is a
     // difference of rounding errors in both codes (r5 check, section 6).
     // PSP103's conductances take 1e-6: VerA itself is 2e-8 off there
-    // against 60 digits (r5 evaluation, section 1).
+    // against 60 digits (r5 evaluation, section 1). A kernel with a memory (the old MOS levels'
+    // Meyer charges) first accepts other points, as its model does, and each goes on from its own.
     const gpa = testing.allocator;
     var prng: std.Random.DefaultPrng = .init(0xe9a1);
     var buffer: [64]device.Kind = undefined;
@@ -199,12 +200,9 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         const n: usize = record.unknown_count;
         var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
         defer in.deinit(gpa);
-        points(record, &in, prng.random(), 1.2);
+        const span: f64 = if (record.state_count > 0) 5 else 1.2;
+        points(record, &in, prng.random(), span);
         for (in.values[n + 1 ..]) |*column| @memset(column, 0);
-        var out: Columns = try .init(gpa, record.linearize_count);
-        defer out.deinit(gpa);
-        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
-
         var roots: [64]u8 = undefined;
         const merges = device.mergesOf(model, card, roots[0..whole.unknown_count]);
         var place: [64]u8 = undefined;
@@ -219,6 +217,21 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
         for (in_whole.values, 0..) |*column, index| {
             if (index < whole.unknown_count) column.* = in.values[place[index]] else @memset(column, if (index == whole.unknown_count) 2 else 0);
         }
+        if (record.state_count > 0) {
+            var kept: Columns = try .init(gpa, record.state_count);
+            defer kept.deinit(gpa);
+            kept.run(device.entriesOf(kind).accept, card, &in, 8, 0, count);
+            var kept_whole: Columns = try .init(gpa, whole.state_count);
+            defer kept_whole.deinit(gpa);
+            kept_whole.run(device.entriesOf(model).accept, card, &in_whole, 1, 0, count);
+            points(record, &in, prng.random(), span);
+            for (in.values[n + 1 ..], kept.values) |*into, column| into.* = column;
+            for (in_whole.values[0..whole.unknown_count], place[0..whole.unknown_count]) |*into, unknown| into.* = in.values[unknown];
+            for (in_whole.values[whole.unknown_count + 1 ..], kept_whole.values) |*into, column| into.* = column;
+        }
+        var out: Columns = try .init(gpa, record.linearize_count);
+        defer out.deinit(gpa);
+        out.run(device.entriesOf(kind).linearize, card, &in, 8, 0, count);
         var out_whole: Columns = try .init(gpa, whole.linearize_count);
         defer out_whole.deinit(gpa);
         out_whole.run(device.entriesOf(model).linearize, card, &in_whole, 1, 0, count);
