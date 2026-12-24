@@ -1846,7 +1846,7 @@ breakdown and Miller charge, instance temperatures, second names. 16 of the corp
 and `bjt_card_tempco` from refused to wrong, which is kept (below).
 *Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
 asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
-*Time*, one core, 9 pairs, 13 decks: 0.99 to 1.02, a bipolar opamp of 148 transistors 0.64.
+*Time* against the files before, one core, 9 pairs, 10 decks: diodes, power MOS, JFET, VBIC and BSIM4 0.98 to 1.02; Gummel-Poon 1.02 to 1.11.
 *A model's currents and charges are its definition, and ngspice's C is their oracle; its partials are the slopes of those.* So where ngspice
 leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
 bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
@@ -1858,7 +1858,7 @@ the rule and are open:* MOS1's body slope with the body forward (at 0.3 V the AC
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
 *Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
-ngspice, by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
+ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
 
