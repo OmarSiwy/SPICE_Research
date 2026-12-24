@@ -46,6 +46,12 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 // ---- private ----
 
+fn columnOf(result: core.Result, name: []const u8) usize {
+    return for (result.varnames, 0..) |varname, index| {
+        if (std.mem.eql(u8, varname, name)) break index;
+    } else unreachable;
+}
+
 /// One device a bias, each terminal on a source of its own that hangs, for the first two, on the small signal's.
 fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
     const base: []const device.Parameter = if (!card.on_bench) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
@@ -79,9 +85,7 @@ fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
 /// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
 fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
     const terminals = card.points[0].volts.len;
-    const start = for (result.varnames, 0..) |name, index| {
-        if (std.mem.eql(u8, name, "i(v2)")) break index;
-    } else return error.NoCurrent;
+    const start = columnOf(result, "i(v2)");
     var off: u32 = 0;
     for (card.points, 0..) |point, copy| {
         const theirs = @field(point, wanted);
@@ -89,9 +93,7 @@ fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: [
         try testing.expectEqual(theirs.len, ours.len);
         var largest: f64 = 0;
         var worst: f64 = 0;
-        for (theirs, ours, 0..) |a, b, index| {
-            // ngspice's slopes of level 3 are not its current's own (`mos3load.c` holds vdsat still): its charges alone are compared.
-            if (parts == 2 and index % 2 == 0 and std.mem.eql(u8, card.model, "mos3")) continue;
+        for (theirs, ours) |a, b| {
             largest = @max(largest, @abs(a));
             worst = @max(worst, @abs(a - b));
         }
@@ -121,9 +123,17 @@ fn check(gpa: Allocator, card: Card, kind: device.Kind) !u32 {
         .accuracy = solved,
         .machine = &machine,
     });
-    for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+    // A known gap: Meyer's gate charge is refused off the operating point until it is right (request 60, DECISIONS M6).
+    const meyer = for ([_][]const u8{ "mos1", "mos2", "mos3" }) |name| {
+        if (std.mem.eql(u8, card.model, name)) break true;
+    } else false;
+    for (report.statuses, report.refusals, 0..) |status, refusal, query| {
+        if (meyer and query > 0) {
+            try testing.expectEqual(kind, (refusal orelse return error.NotRefused).charge);
+        } else try testing.expectEqual(sched.Status.complete, status);
+    }
     var off = try compare(card, "at rest", report.results[0], "rest", 1);
-    if (responds) {
+    if (responds and !meyer) {
         off += try compare(card, "by its second terminal", report.results[1], "by_second", 2);
         off += try compare(card, "by its first terminal", report.results[2], "by_first", 2);
     }
@@ -150,4 +160,48 @@ test "a card that leaves things out draws what it draws in ngspice, at rest and 
     }
     if (compared == 0) return error.SkipZigTest;
     try testing.expectEqual(0, failures);
+}
+
+test "a bipolar's gain is the slope of its own curve, where its base resistance moves with its current" {
+    // Oracle: the central difference of the core's own DC curve, a tenth of a millivolt to
+    // either side; and ngspice 47's of its curve, whose AC is 12% off it (-1.26458 and
+    // -0.223556), for it leaves the base resistance's slope out (DECISIONS M13).
+    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
+    const gpa = testing.allocator;
+    const common = [_]device.Parameter{ .{ .name = "is", .value = 1e-15 }, .{ .name = "bf", .value = 100 }, .{ .name = "rb", .value = 100 }, .{ .name = "rbm", .value = 20 } };
+    for ([_]struct { device.Parameter, f64 }{ .{ .{ .name = "irb", .value = 1e-4 }, -1.41352020 }, .{ .{ .name = "ikf", .value = 0.01 }, -0.254023117 } }) |case| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const card = try device.prepare(gpa, kind, &common, &.{case[0]});
+        defer gpa.free(card);
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 2, .batches = 1 });
+        errdefer b.deinit();
+        const base = b.node("b");
+        const collector = b.node("c");
+        b.voltageSource(base, ground, 0.85);
+        b.voltageSource(collector, ground, 2);
+        const batch = try device.productionCard(&b, kind, card, 1);
+        try batch.instance(&b, &.{ collector, base, ground, ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const step = 1e-4;
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{ .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("dc"), .params = 0 } },
+            .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(0), .sweep = .{ .scale = .linear, .points = 1, .start = 1, .stop = 1 } }}, .dc = &.{.{ .swept = .{ .source = .from(0) }, .start = 0.85 - step, .stop = 0.85 + step, .step = step }} },
+            .accuracy = solved,
+            .machine = &machine,
+        });
+        for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+        const gain = report.results[0].data[2 * columnOf(report.results[0], "i(v1)")];
+        const curve = report.results[1];
+        const at = columnOf(curve, "i(v1)");
+        const slope = (curve.data[2 * curve.varnames.len + at] - curve.data[at]) / (2 * step);
+        try testing.expectApproxEqRel(slope, gain, 1e-5);
+        try testing.expectApproxEqRel(case[1], gain, 1e-5);
+    }
 }

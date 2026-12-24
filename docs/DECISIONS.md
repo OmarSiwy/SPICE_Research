@@ -1846,9 +1846,13 @@ breakdown and Miller charge, instance temperatures, second names. 19 of the corp
 none back. *Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`, whose new branch for RSH at `rdsmod` 0
 asks `$param_given` where the kernels are cut, so that no BSIM4 kernel builds: M14 has its repair in a form they fold.
 *Time*, one core, 9 pairs, 13 decks: 0.99 to 1.02, a bipolar opamp of 148 transistors 0.64.
-*The bipolar's base resistance is frozen in the Jacobian, as ngspice has it.* With IRB or RBM its AC gain is then ngspice's and 12%
-off the slope of the DC curve, ngspice's own curve too: `-1.2646` for `-1.4135`. Ours was the slope. ESpice chose ngspice's, since process kits
-were fitted under it, and so do we; the operating point is the same either way.
+*A model's currents and charges are its definition, and ngspice's C is their oracle; its partials are the slopes of those.* So where ngspice
+leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
+bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
+(`vera_nodiff`), "under which process kits were fitted"; here it is free again, held by a test against the curve, and three decks of the corpus
+stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: MOS1 to 3, 6 and 9, both HFETs and MESA hide `dC/dV` of
+their capacitances and the predictor's voltages, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *One does break
+the rule and is open:* MOS1's body slope with the body forward (at 0.3 V the AC has 1.69e-4 S, the curve 1.33e-4). BSIM4 with VTL did too (M14).
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
