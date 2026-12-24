@@ -295,4 +295,28 @@ If 1 fails, four bytes an index are measured in its place; if both do, the limit
 | 2 | both products of 70,000 rows equal the definition to the bit (`tests/card_oracle.zig`), red with the upper half left out and red with the cut left out. A whole run that wide takes minutes in a Debug build, so it is not in the suite: the first 20 ps of `layout_100k`, the card's kernels on the host in ReleaseFast, take the 62 steps of the host's window, 2.7e-6 V apart at the farthest of 24 nodes, in 18 rounds for its 19 |
 | 3 | 12 lines |
 
-`layout_100k` by count: 1.73 GB of columns for 12 steps; 82 to 88 MB an inverse, both ways, three of them made and room for sixteen held; some 3.8 GB in all, so it fits 8. By this desk's price the card would take 0.023 ms an unknown and 54 ms a round. That stretches a line drawn under 11,000 unknowns 14 times: a guess until it is run.
+By this desk's price the card would take 0.023 ms an unknown and 54 ms a round. That stretches a line drawn under 11,000 unknowns 14 times: a guess until it is run.
+
+## 10. A large layout: `layout_100k`
+
+162,890 transistors of 10 BSIM4 cards, 170,129 capacitors, 79,572 resistors, 45 pulses, 300 ps, its start given. 152,974 unknowns stay in the matrix, with 1,112,512 entries; 658,799 sites bound a step.
+
+**Memory, counted** (each column of the queue as a run on this circuit asks for it), in MB:
+
+| Steps at once | 4 | 8 | 12 | 16 |
+|---|---|---|---|---|
+| Tables: the matrix, its sums, the sites, the devices | 102 | 102 | 102 | 102 |
+| The shape: iterates, charges and rates, the sites', the limiter's points | 139 | 216 | 294 | 372 |
+| The stage: currents, charges, partials, `G`, `C` and `G + w C` | 120 | 242 | 362 | 483 |
+| GMRES: 41 vectors f64, 40 directions f32, eight planes | 319 | 637 | 955 | 1,273 |
+| What goes up and down | 5 | 10 | 15 | 20 |
+| Held inverses: room for 16, 82 to 88 MB each | 2,109 | 2,109 | 2,109 | 2,109 |
+| **On the card** | **2,794** | **3,315** | **3,837** | **4,359** |
+| Pinned on the host | 209 | 411 | 514 | 524 |
+
+So 8 GB hold it whole at every width, under the 6 GB kept free for the desktop, with nothing given up. An H100's 80 GB hold some 18 of it.
+
+**The index, by the bytes read.** An application reads both orders of an inverse once: 13.7 million entries, 82 MB at six bytes, 109 at eight. That is 0.18 against 0.24 ms at the RTX 3070's 448 GB/s, 0.025 against 0.033 at an H100's 3.35 TB/s. The upper half stands once a piece (section 9), so the 16 bits stay and nothing smaller pays for them.
+
+**The first run here: its line, before it (24 December 2026).** The whole circuit on the RTX 3070 at 12 steps, against the host's own window of 12: the same steps, taken and rejected; every node at every step within 1e-5 V; two runs of the same bytes. If a step or a node fails, that is found before anything is timed.
+**What it should take, before it ran:** 4 to 8 s after the process's first run, by the line of section 9 (3.5 s to build, 33 to 40 rounds of 54 ms). Over 8 s that line does not hold for large circuits, and the part that broke it is found first.
