@@ -1,10 +1,10 @@
 # Cards
 
-State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
+State: 2026-12-24. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
 
 ## The answer
 
-1. **Nothing of a simulation runs on a card today.** The kernels are proven and priced on real cards, but the spine refuses any plan that names one ([core gpu](../../research/gpu/REPORT.md#4-first-card-placement)). It is a required item of the plan again, step 5 ([PLAN](sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)).
+1. **Nothing of a simulation runs on a card today.** The first path's kernels were proven and priced on real cards, no simulation reached them, and they left the core ([CORE-CUT](verdicts/08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)). What can come in is a window of time steps solved at once (`research/campaign/card/core/` on `card-core`). It is a required item of the plan again, step 5 ([PLAN](sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)).
 2. A card pays for one thing: **evaluating very many devices in one launch, with the data staying on the card**. Kernel time is flat up to about 4,096 elements, and copies cost more than 16 host cores spend evaluating.
 3. The batch comes from lanes (sweeps, Monte Carlo, corners) or from 10,000 transistors and more. One small circuit has no batch. A window of time steps gives it one, but the sweep in time is a floor: even an infinitely fast card gains only 1.5 to 1.8x over the same window on 16 cores ([WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one), modelled). **So for one circuit: under about 10,000 transistors, no card.**
 4. Sparse factors and solves of a single circuit stay on the host. They are chains, and one card thread walks a chain 100 to 170x slower than a core.
@@ -15,14 +15,14 @@ State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluatio
 
 | Piece | State | Basis |
 |---|---|---|
-| 31 CUDA entries: the hand-written models, limiting, gather, reduce, dense and sparse factor and solve, `y = A x`, the Newton update | built; bits equal the host's scalar run on an L4, two A100 models and an H100, release build | measured in core, [core gpu](../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards) |
-| Typed launches, columns, card description | built | [core gpu](../../research/gpu/REPORT.md#7-what-remains), `src/exec/launch.zig` |
-| Calibration and three card files | built | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
-| Planner gates and prices | built; places all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
+| 31 CUDA entries: the hand-written models, limiting, gather, reduce, dense and sparse factor and solve, `y = A x`, the Newton update | out of the core ([CORE-CUT](verdicts/08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)); their bits equalled the host's scalar run on an L4, two A100 models and an H100, release build | measured in core, [core gpu](../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards) |
+| Typed launches, columns, card description | out; `src/exec/queue.zig` on `card-core` | [core gpu](../../research/gpu/REPORT.md#7-what-remains) |
+| Calibration of a card and three card files | out | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
+| Planner gates and prices | out; placed all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **A device stage that runs a batch on a card** | **missing**: `run.unbuilt` returns `not_built` (request 45) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **BSIM4, PSP103 or any production model on a card** | **missing** (request 46) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
 | A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres) |
-| Card rows for lane batches | missing, so no sweep can be placed | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
+| Card rows for lane batches | never measured; what a sweep would bring back is written down | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
 | AMD | images are built; none has ever run | [r3 hardware](sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip) |
 
 ## What to do
@@ -48,10 +48,10 @@ Build in this order. Each step ends with a run on a card.
 
 | Rule | Number | Basis |
 |---|---|---|
-| Oracle passed on that card model | every exported entry, bit for bit | built, [R3-H4](verdicts/08c-gpu-placement.md#r3-h4-oracle-bit-per-backend-and-card-model-taken) |
-| Host-only part above CPU time / 1.3: no card | 1.3 margin | built, [R3-H1](verdicts/08c-gpu-placement.md#r3-h1-host-ceiling-gate-taken) |
+| Oracle passed on that card model | every exported entry, bit for bit | the rule stands, [R3-H4](verdicts/08c-gpu-placement.md#r3-h4-oracle-bit-per-backend-and-card-model-taken) |
+| Host-only part above CPU time / 1.3: no card | 1.3 margin | the rule stands, [R3-H1](verdicts/08c-gpu-placement.md#r3-h1-host-ceiling-gate-taken) |
 | Lane batch of a factor | max(one call, W x F x 18.1 / 8.3 / 58.4 ps) on A100 / H100 / L4 | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
-| One circuit's factor to the card | after `1.3 x (table build + start) / (host - card)` refactors | rule built, never exercised, [ES-RB](verdicts/08c-gpu-placement.md#es-rb-rent-or-buy-for-the-card-lu-taken) |
+| One circuit's factor to the card | after `1.3 x (table build + start) / (host - card)` refactors | never exercised, [ES-RB](verdicts/08c-gpu-placement.md#es-rb-rent-or-buy-for-the-card-lu-taken) |
 | Evaluation, resident data, against 16 cores at 76 ns | from about 7,800 elements a launch on an A100, 4,400 on an H100 | argued: [example](examples/card_batch_break_even.py) on [r4 gpu](sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios) |
 | Evaluation, copied both ways, same host | never on an A100; about 20,000 on an H100 | argued, same |
 | Right-hand sides before a card solve beats one core | 4 to 16 inverted blocks, 16 to 64 rows | measured on cards, stand-in kernel, [U3](verdicts/08b-gpu-factor-and-solve.md#u3-solve-form-by-right-hand-sides-discarded-no-triangular-solve-is-left-on-a-card) |

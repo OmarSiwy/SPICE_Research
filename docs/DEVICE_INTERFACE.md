@@ -192,15 +192,8 @@ and LRS writes `f_p, f_n, f_i, g_pi, g_ni, g_ip, g_in, g_ii, q_0, c_0i`.
 Each output is one staging column of the batch (`device.staging.column`),
 the lanes of one instance adjacent.
 
-**GPU entries.** Each kernel has a hand-written entry in
-`src/kernel/evaluate/entries.zig` whose parameter list is the flattening of
-the declaration (input columns, output columns, the count, the card's
-fields). Zig cannot generate a parameter list, so each is written out and
-does nothing but call `runElement`; `exec.Launch` checks it against the
-declaration at compile time, and `tests/devices.zig` instantiates the launch
-of every kernel (and compares it with the host bit for bit wherever a CUDA
-device opens: none here). The kernel root exports all ten entries plus
-`gather` and `reduce` in a GPU compilation; they are in the emitted PTX.
+**GPU entries.** None today (docs/DECISIONS.md G9). The bodies stay straight-line
+and free of allocation, so an entry can be written over any of them.
 
 **Around the kernel** (`src/device/assembly/root.zig`, the `assembly` module):
 `evaluate` gathers each unknown column from the unknown plane through the

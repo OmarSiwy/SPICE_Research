@@ -477,3 +477,4 @@ kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
+CORE-CUT	taken: the same bytes on 13 circuits at 1 and 4 workers and the same clock (1.005, inside the spread); an estimate opens no driver, 282 to 5 ms	taken: nothing ran there; the window of steps on `card-core` uses none of it, and a sweep would bring back about 580 of the lines (ES-JG)

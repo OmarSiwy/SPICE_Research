@@ -38,7 +38,7 @@ file imports `exec` for it and for the GPU vocabulary. Alternative: wrap the
 lane family in `exec` and add the functions as members, which repeats every
 member of `Lanes` in a second type.
 
-**F4. A GPU entry has explicit parameters; the launch checks them.**
+**F4. A GPU entry has explicit parameters; the launch checks them (superseded by G9).**
 Brief 6.11 default (explicit kernel parameters). A kernel declares its
 columns and `Params`, hand-writes `entry`, and `exec.Launch` verifies at
 compile time that the entry's parameter list is the flattening of the
@@ -103,7 +103,7 @@ that `build.zig` runs once per case and expects to abort with "reached
 unreachable code". Alternative: test only the predicates an assertion uses,
 which does not prove the assertion is there.
 
-**F14. The GPU oracle runs only where a CUDA device opens.**
+**F14. The GPU oracle runs only where a CUDA device opens (superseded by G9).**
 No card is reachable here and the brief forbids renting one for this step.
 The test in `tests/kernels.zig` compares the emitted kernel with the host
 bit for bit when a device opens and returns otherwise; the gap is listed in
@@ -445,11 +445,10 @@ the same name would make the two the same type.
 **P1. The machine file is ZON, every number a `Known(T)` with its evidence, and an unknown number is absent.**
 The standard library reads and writes it, a person can diff it, and a field
 the schema does not know is a parse error, so a misspelt row cannot price
-nothing silently. A path whose rows are absent is not priced (`rows_absent`)
-and its work stays on the host. Alternative: ESpice's TSV of keyed rows,
+nothing silently. A path whose rows are absent is not priced. Alternative: ESpice's TSV of keyed rows,
 which needs its own reader and writer.
 
-**P2. The example files take the end of each range that favours the host, and leave the rest absent.**
+**P2. The example files take the end of each range that favours the host, and leave the rest absent (superseded by G9).**
 `laptop_rtx4060.zon`, `a100.zon` and `h100.zon` hold only numbers from
 the brief (2.2, 2.5, 2.6), each with its label. The A100 and H100 hosts are
 the unidentified cloud core of round 4 (one core). Card memory of the RTX
@@ -460,6 +459,7 @@ everywhere: no kernel of this core has run on a card.
 `oracle_passed` is true because its walls are ESpice's own engine.
 
 **P3. The margin is 1.3, not ESpice's 3.3.**
+Since G9 it prices no card: it says when a gain of the ordering or of a forecast is more than a tie.
 1.3 is the tie margin of ESpice's placement oracle and the value its
 `calibrate` writes (`08-placement.md`). ESpice's `price.zig` on
 `development` uses 3.3, the largest error of its hand-built fixture, which
@@ -469,7 +469,7 @@ inside the tie margin, except `txl_wide_batch_1000`, whose TXL line has no
 row (a named known miss in `replay.zig`). Alternative: 3.3, safer while the
 fixture is hand-built.
 
-**P4. Rent or buy per pivot epoch: buy after the rent reaches the margin times the price of moving.**
+**P4. Rent or buy per pivot epoch: buy after the rent reaches the margin times the price of moving (superseded by G9).**
 A factor of one circuit moves to a card only when a card call is cheaper
 than a host refactor at the planned threads, and then only after
 `factor_buy_after` refactors, the first count whose saved time reaches 1.3
@@ -478,7 +478,7 @@ needs no guess of how long a pivot sequence lives. Alternative: ESpice's
 fixed device-LU bars (n and F thresholds), which the brief lists as source
 constants.
 
-**P5. The host-ceiling gate runs only where the host prices evaluation, factor and solve.**
+**P5. The host-ceiling gate runs only where the host prices evaluation, factor and solve (superseded by G9).**
 Without all three, the share that stays on the host is unknown, and the
 card must still win on price. The gate for a lane family reads the measured
 host part of the card path when the lane rows carry it.
@@ -491,7 +491,7 @@ weighed, so its gain decides only between equal priced costs. The lane
 width is the measured width of the dearest kernel, else
 `exec.width_suggested` with the reason `unmeasured_default`.
 
-**P7. A card without `oracle_passed` can be pinned, as tolerance class.**
+**P7. A card without `oracle_passed` can be pinned, as tolerance class (superseded by G9).**
 That is how the oracle itself gets run. A `reference` contract refuses the
 pin (`PinForbidden`); the planner never chooses such a card on its own.
 
@@ -3206,7 +3206,7 @@ parameters drawn, not swept), which the session does not carry.
 
 ## GPU: the bitwise oracle on cards, the calibration tool, measured machine files (plan phase 6)
 
-**G1. One oracle test per exported CUDA entry, each entry's output equal bit for bit, a produced NaN equal as a class.**
+**G1. One oracle test per exported CUDA entry, each entry's output equal bit for bit, a produced NaN equal as a class (superseded by G9).**
 `tests/gpu_oracle.zig` holds one test per entry `kernel.exported` lists
 (31 today: `sample_exponential`, the eight hand-written models'
 `linearize` and `residual`, `gather`, `reduce`, `em1_limit`, `em1_shift`,
@@ -3228,7 +3228,7 @@ installed program; `zig build test`, which runs on any host, passes them
 (`runs_on_any_host` in `tests/runner.zig`). Alternative: a tolerance;
 refused, the brief asks for bits.
 
-**G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it.**
+**G2. `exec.EntryLaunch` launches an entry by its parameter list; `Launch(K)` wraps it (superseded by G9).**
 The solver entries take mixed `u32` and `f64` columns and scalars in an
 order of their own, which the kernel contract `K` (inputs, outputs,
 count, params) cannot name. `EntryLaunch(name, entry, backend)` reads the
@@ -3240,14 +3240,14 @@ a card's name, memory, FP32:FP64 ratio, compute capability and clock from
 the driver. The device interface is unchanged (owner rule).
 *23 December 2026:* `Launch(K)` is out, 118 lines less in `src/`: only the calibration and the oracle launched through it, and each lays a kernel's columns and parameters flat in five lines. What is lost: the build named the parameter that disagreed (compile-fail case `kernel_entry_mismatch`); now the oracle names the kernel.
 
-**G3. The machine file records each row's evidence: `Sample`, `Card.driver`, `Machine.calibration`.**
+**G3. The machine file records each row's evidence: `Sample`, `Machine.calibration`.** (`Card.driver` went with G9.)
 A measured row may carry `sample = { repeats, spread }` (spread is the
 range over the median); a card its driver; the file the date and the tool
 (with its commit) that wrote it. `flaw` refuses a sample with no repeats
 or a negative spread. Nothing is guessed: a row the tool cannot measure
 is left out, and the planner refuses what it cannot price, as before.
 
-**G4. What each calibrated row measures.**
+**G4. What each calibrated row measures.** (The card's rows went with G9; the host's stand.)
 Launch and wait: the median of 2,000 launches of `sum2` over one element,
 each synchronised. Bus: the slower of upload and download of 2^25
 doubles from pageable memory, the path `DeviceColumn` takes. Stream:
@@ -3285,7 +3285,7 @@ card; G8). A later commit reaches the volume as a `diff` of the stripped
 trees, applied in order by the build script. Builds run on a 16-core CPU
 sandbox; the cards only run programs.
 
-**G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it.**
+**G6. On the cards the ReleaseFast oracle is the gate; the Debug one is reported beside it (superseded by G9).**
 On every Modal GPU sandbox tried (L4 twice), the Debug build of the
 suite stops with `integer overflow` inside the test runner, before the
 runner prints its first test's name, and then prints no trace within 90
@@ -3304,7 +3304,7 @@ mask only where the count lies between 1 and the processors
 where the sandbox's `model name` reads `unknown`. Open: the Debug
 program on a card host outside gVisor.
 
-**G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.**
+**G7. The bench prices against any machine file: `zig build bench -- machine=<file>`.** (The card files and their plans went with G9.)
 The planner's decisions on a calibrated file can be seen on every case
 without editing the bench's own file; with the argument, each case's
 table is followed by its plan. On the L4, A100 and H100 files the planner
@@ -3325,6 +3325,40 @@ compiled for `nvptx64` by the build as Gompute compiles the hand-written
 ones, `ptxas` per card architecture for SASS beside the PTX, and an oracle
 test per entry. Round 4 measured what it costs (research/gpu/REPORT.md
 section 5); it does not fit this phase's build budget (REQUESTS 46).
+
+**G9. The first path to a card is out: without a pin nothing leaves the host, and a pin to a card is refused.**
+*24 December 2026.* Out of `src/`: the 31 CUDA entries and `launch.zig`, the
+card's calibration, the machine file's cards, every price and verdict on them
+(rent or buy, the host's ceiling, lane rows), the plan's `factor` backend, the
+oracle, and the `.meas` passes a card's lanes would run. `main` at 106e4978 is
+the last that holds them. Kept: `exec.Backend`, `exec.device`, the pin
+`evaluate=cuda` with its refusal, and the sample kernel's entry, so that the
+build still makes a PTX and an HSACO image.
+Why: no simulation reached any of it. `run.unbuilt` refused each plan that named
+a card (request 45), so only the calibration and the oracle launched a kernel.
+What it did to a user, on this machine with its RTX 3070, before and after:
+
+| | Before | After |
+|---|---|---|
+| `estimate`, whole process, `logic_100` | 282 ms: it opened the driver for the card's name | 5 ms |
+| `estimate` says | "No graphics card: the card has not passed the bitwise oracle" | "This build runs nothing on a graphics card" |
+| `estimate --json`, `logic_100` | beside the CPU's 23.5 ms a card at 4.6 ms, which cannot run | the ways that run |
+| `calibrate` | names the card, times it, 300 lines nothing used | the host |
+| the same calibration, the card hidden | "NOT CALIBRATED: each price may be off 3x" | calibrated |
+| `evaluate=cuda` | refused: no body for that evaluate | the same |
+
+What it could do wrong: a card marked as proven in the file, a session without
+pins. A transient of 100,001 stages of the bench's ring was placed on the card,
+because the bytes over the bus were counted by tests alone, and then refused; with
+them the same plan stays on the host and runs. A sweep of 16,384
+transients of 25 stages was refused too, bus or not. `circuit-core` pinned the host and was never
+touched, and BSIM4 had no whole row on a card, so no user's circuit is known to have
+met it. Results: the same bytes on 13 circuits up to 10,000 transistors at 1
+and 4 workers, the plan's two lines about cards apart. A saved calibration that
+lists a card is not read any more: the program says so, and measuring again takes 21 s.
+What a sweep on a card would bring back is in docs/research, ES-JG.
+Alternative: keep it until the window of steps (`card-core`) replaces it; that path
+uses none of it, and neither does a core without a card.
 
 ## The second review
 
@@ -4340,16 +4374,16 @@ spreads are recorded and are smaller than what separates circuits.
 the time taken over the time priced (the pace) replaces the bands. A run of
 the same circuit repeats its counts, so its own record beats all others.
 
-**FC6. A card nobody measured is never picked.** Every row its evaluation
-is priced by must have been measured on a card, on this machine.
+**FC6. A card nobody measured is never picked.** Superseded by G9: no card is an option, and the answer says so.
 
 **FC7. `run.preview` is `run.run` stopped before the analysis**, not a second
 path: a plan foretold by other code would drift from the plan that runs.
 It costs a run's set-up, which is how that is timed.
 
-**FC8. A calibration names its hardware**: the processor's name, the cores,
-the card by its driver's description. On any other it is borrowed, and said
-to be. Alternative: a file per machine name; two machines share a name often.
+**FC8. A calibration names its hardware**: the processor's name and the cores.
+On any other it is borrowed, and said to be. (Until G9 the card too, which
+opened the driver in every estimate and made the host's prices strange when
+the card was away.) Alternative: a file per machine name; two machines share a name often.
 
 **FC9. The time told is `run.run`'s.** Reading the circuit is the front
 end's own. The pick is the least middle time among the ways that run; the
