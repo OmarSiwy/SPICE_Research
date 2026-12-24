@@ -27,3 +27,10 @@ thread and four) and the core (one core and four); each time is the analysis wit
 or five runs, one where a run takes long. A row that others disturbed by `timed.sh`'s own rule is not kept. `run.py table`
 writes `table.tsv`. An error is the root mean square over the run, over the node's own swing, of the worst node watched;
 for an operating point it is in volts.
+
+**The table of 24 December 2026** is the engine of becf724b against ngspice 47 (its last column names the commit of each
+row). Its last line has the three numbers to watch: wrong and called `complete`, stopped where ngspice finishes, refused. `wrong` is an
+answer over 0.5% off and over twice as far as ngspice's own. Eight circuits of the list have no row: chip2, smult20, ram2k,
+mem_plus, pc_frame, grid_1m, power_grid_ibm_tran and layout_100k, and power_grid_ibm was disturbed; ngspice needs over 400 s
+for most of them. References come from 47, which multiplies the base-collector current of a bipolar by its area twice:
+`bandgap` is judged by the head from the next table on.

@@ -10,6 +10,7 @@ table    the results as research/coverage/TABLE.md and logs/table.tsv
 working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
 $COVERAGE is /home/omare/Documents/Projects/Ongoing/spice-work/coverage by default, $NGSPICE the serial build of the oracle."""
 import bisect
+import collections
 import csv
 import glob
 import gzip
@@ -351,7 +352,8 @@ def driver():
 
 def ours(d, stem, word):
     """The core on one core and on four."""
-    record = {"driver": driver(), "core": {}, "stood in": []}
+    with open(DRIVER + ".commit") as file:
+        record = {"driver": driver(), "commit": file.read().strip(), "core": {}, "stood in": []}
     try:
         text = d.core_text()
         if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
@@ -444,10 +446,24 @@ def paths(r):
     return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
 
 
+def verdict(r, one, mine, theirs, ours_):
+    """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong."""
+    first = r["core"]["1"]["status"]
+    if first.startswith("no way in"):
+        return "refused"
+    if not mine:
+        return "stops" if one else "both stop"
+    if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
+        return "wrong"
+    return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
+
+
 def table():
-    """research/coverage/table.tsv from $COVERAGE/results: a row an analysis, seconds and errors to three digits."""
+    """research/coverage/table.tsv from $COVERAGE/results: a row an analysis, seconds and errors to three digits. An error is the
+    root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's."""
     show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
-    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tran\tsaid\tstood in"]
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tverdict\tran\tsaid\tstood in\tcore at"]
+    ends = collections.Counter()
     for c in CIRCUITS:
         for path in sorted(glob.glob(os.path.join(ROOT, "results", c["name"] + ".*.json"))):
             r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
@@ -461,9 +477,14 @@ def table():
             said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
             gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
             error = lambda e: show(e[1], 2) if e else ""
+            theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"]["1"], truth)
+            word_ = verdict(r, one, mine, theirs, ours_)
+            ends[word_] += 1
             out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
                        four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
-                       error(apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth)), error(apart(word, waves["core"]["1"], truth)), paths(first), "; ".join(said), "; ".join(r["stood in"])))))
+                       error(theirs), error(ours_), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
+    out.append(f"# wrong and called complete: {ends['wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
+    print(out[-1])
     with open(os.path.join(HERE, "table.tsv"), "w") as file:
         file.write("\n".join(out) + "\n")
 
