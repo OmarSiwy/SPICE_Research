@@ -18,6 +18,7 @@
 //! - `pub fn isMissing(model: []const u8, written: []const u8) bool`
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
+//! - `pub fn isWarm(model: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -101,6 +102,12 @@ const missing = [_][2][]const u8{
     .{ "b3soidd", "shmod" },
     .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
 };
+
+/// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
+/// held at the circuit's temperature by a card without self-heating.
+pub fn isWarm(model: []const u8) bool {
+    return std.mem.eql(u8, model, "bsimcmg");
+}
 
 /// The type `word`, in any case, names; null for one no card here takes.
 pub fn typeOf(word: []const u8) ?Type {

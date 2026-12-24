@@ -1760,11 +1760,10 @@ built here (`bsim4va`, `diode`, `mos1`, `psp103`) and the kernels have none.
 `all` is every model ESpice `main` builds from `models/` (`build/models.zig`
 has its tables); a comma list names some. `gummel_poon` maps and compiles
 but nothing in the suites or the bench uses it, and it would add a
-ReleaseFast library to every build; `bsimcmg` generates but declares
-`setupInstance`, which the mapping refuses (docs/BENCH.md section 11 has
-every model). `all` is the 48 models the core compiles: the 50 the mapping
-takes less the NQS PSPs, whose size exceeds the core's comptime quotas
-(request 30); `zig build check -Dmodels=all` passes. The suites name
+ReleaseFast library to every build (docs/BENCH.md section 11 has
+every model). `all` is the 48 models the core compiles, and `bsimcmg` since
+M15: what the mapping takes less the NQS PSPs, whose size exceeds the core's
+comptime quotas (request 30); `zig build check -Dmodels=all` passes. The suites name
 `bsim4va` and `psp103` (and the device suite `diode` and `mos1` through
 its default cards), so `zig build test` needs them in the choice.
 Alternative: always build every model, about 90 libraries.
@@ -1947,6 +1946,9 @@ mend above and stood open after it, so no transistor of a layout conducted; 0.5 
 drawing gives it, one finger and four with `sa`, `sb`, `sd`: seen red on 309 of 309 cards of the 1.8 V n, now all currents agree. The ends' nodes hang on the parameters and never on the rounded number, and no other file of `models/` puts a real parameter into an
 integer (`mos1` to `mos9` ask `nrd > 0` as C asks `!= 0`). Currents through ends of a few milliohms are compared to five units in the last place of a volt across them: of 6,789 none is off by more than 4.1. Fingers are judged by 45.2 and by the source of
 23 December: ngspice 47 writes the stress on the mobility over (`b4temp.c:1763` multiplies `mulu0` onto the size's `u0temp` and not the instance's, `ku0` and `ku0we` lost; mended upstream in 51741af74), and is not followed.
+*Two more values* (24 December). `mulu0`, the mobility's multiplier, which the file did not have and every plain transistor of GlobalFoundries' 180 nm kit gives: it stands after stress and the well's edge, as `b4temp.c` had it and has it again (47's fault above); nine of the kit's devices run
+with it, 41 of 58 right for 32. And the fringe capacitance `cf` of a card that gives `toxp` and not `toxe` was worked out before the electrical oxide was: the gate held 0.4% too little (request 71, found by `rivals`); it now stands where the C has it, which gives
+`mtrlmod` its own permittivity too. *Held* by `bsim4_mulu0` and `bsim4_oxide_bare`, n and p, of `tests/fixtures/ngspice_defaults.zon`, both seen red; the first is judged by the source of 23 December.
 *The kit's own benches* (NL13): of SkyWater's 179 devices 146 are ngspice 47's within a thousandth of the curve and 13 radio ones the kit's own record to its last digit. One of the rest is a transistor, `pfet_g5v0d16v0`, 0.43% off: ngspice runs a card that says `version = 4.5` by
 Berkeley's 4.5 code, and this file is 4.8's, 0.2% apart there and equal to every digit where the card says 4.8.2; the other half is ngspice's, whose currents do not add up by 4.8 nA across that device's diodes, 40 picoohms in series.
 *What stays different.* 39 cards that set `vtl` (3 ESD, 36 radio n) differ in no current and by up to 0.77% in one conductance, the drain's by the bulk, and 5e-4 in one capacitance, 1.7e-2 of a small one with four fingers; without `vtl` in none. There ngspice is the one that is off: `b4ld.c` holds a factor of the source's
@@ -1965,6 +1967,14 @@ them inline with the core, both giving the same bits; and the core's
 device interface does not change, `src/device/vera_map.zig` staying the
 one temporary mapping file on the core side. The lead added a third: the
 core's compile cost must not grow with the number of models.
+
+**M15. FinFETs run, by BSIM-CMG as it is published, before there is a kernel for them.** (The lead, 24 December 2026: a right answer at less than ngspice's speed is better than a refusal.)
+*What stood in the way* was the model's `$error`, 46 calls that read the card alone: VerA keeps one as a word in the instance and returns zeros from then on. `card.finish` evaluates a model that has such a word once, at rest, and answers
+`out_of_range`, so the reader names the parameter, as for BSIM4 (M14). Without that a transistor of negative length ran and drew nothing, without a word. `evaluate` turns a word that is set later into NaN, so that no solve takes the zeros.
+*The fifth terminal* is the temperature. An element names four nodes; the fifth is one of the reader's own. Ground would not do: without self-heating the model ties it there by a branch, whose row would be empty.
+*Held by* `tests/finfet.zig`, from a user's deck with ASAP7's cards: ngspice 47 with openvaf-r's build of the same file, a compiler that shares nothing with VerA. Currents and small signals of n and p at 18 biases within 1e-9, with
+self-heating too, noise within 1e-7, a chain of four inverters within 1.4 mV; seen red at tighter limits and without the check of the card. ASAP7 is written for BSIM-CMG 107: `capmod`, `coremod`, `nseg` and `etaqm` are no longer known, and the reader says so.
+*Slow, and said in the guide:* 17.8 s for ngspice's 5.0 on 1,000 transistors (`research/finfet/README.md`). The kernel is request 69's third part. It is no default model. BSIM-BULK and BSIM-IMG run with the same lines and stay out until someone asks.
 
 **ML1. Two link paths, one core: a development build links the model library, a release build compiles the models inline.**
 `build/models.zig` compiles each chosen model as one object, rooted at a
@@ -5600,6 +5610,22 @@ long inner products run in vectors of eight (1.17 to 1.60 times the speed).
 at 300 rad/s beside others at 1e10 comes alone; the result's name says how many it gives.
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
+
+**SS14. An AC segment holds the frequencies whose factors fit a core's cache.** (The line, written before the code.)
+A segment is 64 frequencies whatever the circuit (`core-ac64`). On a grid of 1,042 nodes their factors take 24 MB, and ESpice, which
+finishes a vector of them at a time, needs 0.45 of our time. A trial at 16 and at 8 took 0.48 and 0.43 of it with the same bytes, and lost up to
+1.6 times on circuits of a few nodes. So the length follows the factor: as many as fit 512 KB, a multiple of 8, from 8 to 64. It
+is a number of the circuit alone, never of the machine or the workers. The line: (1) every open AC deck keeps its bytes on 1, 4
+and 16 workers; (2) on one core `grid_ac_1k` at most 0.50 of the time and `filter_bank_1k` at most 0.67, and no open AC deck over 1.03 on one
+core or four; (3) at most 10 lines in `src/`.
+*First form, 512 KB: missed.* `grid_ac_1k` 0.488 and `filter_bank_1k` 0.669 on one core, 0.36 and 0.35 on four, every byte the same on 1, 4 and
+16 workers; but `ac_amp_100` 1.040 and 1.039 where 1.03 was allowed. It keeps 64 frequencies there, 104 unknowns, and at 16 it had taken
+0.67 in the trial: the values, the phasors and the working rows share that cache with the factors.
+*Second line, written before its run: 128 KB of factors.* (1) as before; (2) on one core `ac_amp_100` at most 0.75, `lna_sige` 0.90, `grid_ac_1k`
+0.50, `filter_bank_1k` 0.67, and no open AC deck over 1.03 on one core or four; (3) as before. A miss ends it at the first form's
+record.
+*Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
+0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
 
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
