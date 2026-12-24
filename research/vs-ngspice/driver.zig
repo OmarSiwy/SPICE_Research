@@ -70,6 +70,12 @@ pub fn main(init: std.process.Init) !void {
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
     var session = try description.sessionOf(arena, &circuit, parsed, &bottleneck.machine);
+    const Transient = @typeInfo(@TypeOf(session.parameters.tran)).pointer.child;
+    if (session.parameters.tran.len == 1) {
+        var watching = session.parameters.tran[0];
+        watching.crossings = try deck.turns(@typeInfo(@FieldType(Transient, "crossings")).pointer.child, arena, read);
+        session.parameters.tran = try arena.dupe(Transient, &.{watching});
+    }
     for (arguments[5..]) |argument| {
         if (!description.pin(&session.overrides, argument) and !try description.option(&session.accuracy, argument) and !try description.setting(arena, &session, argument) and !try askNoise(arena, &session, parsed.names, argument)) return error.Usage;
     }

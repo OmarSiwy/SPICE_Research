@@ -117,7 +117,8 @@ pub const Shape = struct {
         return null;
     }
 
-    /// The one row the charge of `site` is stamped into and returned to the reference from, or null.
+    /// The one row the charge of `site` is stamped into and returned to the reference from, or null. A reference behind
+    /// a resistance has no charge: no site returns to it, all of them add up to zero, and it is minus their sum all the same.
     pub fn rowOf(record: *const device.abi.Layout, site: u8) ?u8 {
         var into: ?u8 = null;
         var returned = false;
@@ -131,7 +132,10 @@ pub const Shape = struct {
                 into = stamp.row;
             }
         }
-        return if (returned) into else null;
+        const charged = for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+            if (stamp.row == record.reference) break true;
+        } else false;
+        return if (returned or !charged) into else null;
     }
 
     // ---- private ----

@@ -1810,16 +1810,22 @@ PSP103 and the diode `sim_reads` is all false; MOS1 reads `iteration` and
 static values are exact. A time-domain analysis needs V1 answered before
 MOS1's transient charges can be mapped. Alternative: a host-written
 `SimState` column, which changes the contract.
-*Enforced since 24 December 2026.* MOS2, MOS3, MOS6 and MOS9 have the same
-charge; of the models generated these five alone declare that they read the
-iteration (`sim_reads`). An analysis that reads charges (its `requires`
-holds `fq_split`; a sensitivity, its alternating rows) is refused with the
-model's name (`run.Refusal.charge`) where such a card has an oxide: before,
-it stopped with "timestep too small" or was called complete and wrong. A
-MOS1 or MOS6 card without one runs as before. Of the coverage set's decks
-with these models 29 transients, an AC and a noise analysis are refused,
-operating points and sweeps are not. It goes when the charge is kept as
-ngspice keeps it (request 60).
+*Answered on 24 December 2026, without the flag: Meyer's charge is summed in the model, along the path.* `mos1.va`, `mos2.va`, `mos3.va`, `mos6.va` and `mos9.va` no longer ask for the iteration, the time or the analysis. Each gate
+capacitance's charge is what the last accepted point left plus the mean of the capacitance there and here times the step of its voltage, as ngspice's; it starts at `C v`, whose size counts in the step's error bound; the constant overlaps stay `C v`.
+Three faults had to go, and the first two alone stopped the circuits: (1) the evaluation staged `C(v) v`; the trial that summed it wrote `q = $prev(q) + ...`, and `$prev` of a variable not yet assigned is the point *before* the last, so the model's sum ran one step
+behind the integrator's (a held variable is itself the last point's); (2) `mos2.va` and `mos3.va` set `cgd` to zero below threshold where `DEVqmeyer` splits it between drain and source, so it jumped at `vgst = 0` and no step could cross;
+(3) `mos2.va` clamped the gate at threshold where ngspice without surface states goes on down to `vbin`, which matters with a forward-biased bulk, and held the channel at 0.05 of its length, which halved the current of a card deep in punch-through.
+(4) Which charges bound the step stood right for `mos1` alone: the other four fell under OSDI's rule, every node that holds a charge, where a node's junction and gate charges cancel in part. They test their gate charges now, as `mos2trun.c` and its like do
+(`step_charges.zig`), and all five walk ngspice 47's own points: 235, 231, 232, 230 and 232 on three inverters.
+*Measured against ngspice 47* (its careful run is the truth; rms over a node's swing, ours and ngspice's as it comes): `nand` 0.0014, 0.0014; `add20` 0.0042, 0.0044; `jge` 0.00031, 0.00031; `mux8` 0.0056, 0.0062; `ab_integ` 9e-6, 3.5e-5; `ab_opamp` 8e-6, 8e-6; `gm6` 0.0033, 0.0032; `gm17` 0.0026, 0.0026; `hussamp` 0.0014, 0.0015;
+`g1310` 0.0029, 0.0031; `sqrt` 0.0012, 0.0009 (it ended in a crash). `mem_plus` and `add32` finish; no careful run of theirs does. The three inverters at 24 phases of their input, our rms over ngspice's: 1.02, 1.00, 0.97, 1.00 and 0.97 for levels 1, 2, 3, 6 and 9; 350 DC currents of these cards within 1e-4.
+*Time*, one core, alone: `add20` 0.93 s for ngspice 47's 2.73; `logic_10k_mos1` 2.9 s, for which the coverage table has 149 s of ngspice 47 with KLU, another day's run (without KLU it had not finished after 200 s, where it was stopped).
+*Why `logic_10k_mos1` errs more than ngspice 47 as it comes* (0.062 rms against 0.035 in the coverage table): two causes. (1) The table's reference is none: the careful run went over its time, and what stands there is `trtol=1` at a third of the longest step, 204 points, 0.023 rms from a real one. Against ngspice 47 at a tenth of the step with `reltol=1e-4 trtol=1` (550 points; ours at a tenth lies 0.0003 from it) it is 0.055 for ours and 0.026 for ngspice.
+(2) The rest is truncation, for ours takes 126 points and ngspice 179; Newton's tolerance ten and a hundred times tighter alone moves nothing. Both take the same steps to the digit up to 44.178 ps. There ngspice's Newton does not settle and it cuts the step to an eighth, 29 times in the run, at some hundred iterations each: 5,293 iterations for our 619.
+More room (`itl4=200`) and a Newton tolerance up to 50 times looser leave the failures where they are, and so do cards without junction current; without the gate overlaps they are 35 instead of 2 in the first 60 ps. So the iteration cycles on level 1's gate capacitances. That these forced small steps are what makes it more exact is the likely reading and not shown: no run of ngspice without the failures could be had.
+At `reltol=1e-4` ours is at 0.023, under ngspice's 0.026, in 3.6 s on one core instead of 3.1, where ngspice takes 149. Nothing is changed for it.
+AC: the gate currents of levels 2 and 3 below threshold are the closed form's to 2e-9 (ESpice's deck `mos2_mos3_meyer_weak_inversion`; there were none before); level 1 within 3e-10 at 48 biases; levels 2, 3 and 9 differ by up to 0.03 where ngspice's written-out `gm` is not the slope of its own current (25% at one bias of level 2, by differences), level 6 has no AC in ngspice. 27 of 2,304 DC biases of twelve cards are apart, by 2% at most, all in weak inversion under a forward-biased bulk (level 2 with surface states).
+*What it costs and leaves out.* A small-signal analysis first commits a device's state at its point (`small_signal/linearized.zig`), one evaluation of batches with state. A periodic analysis and an alternating sensitivity are refused with the model's name (`run.Refusal.charge`): neither walks a path. Not this charge: `dac` finds no operating point, and `slowlatch` starts in the other of its two states: ours with node 3 at 5 V and nodes 4 and 5 at 0, ngspice 47 with 3 at 0 and 4 and 5 at 5 V. With `.nodeset v(3)=0 v(4)=5 v(5)=5` ours starts there too, and its rms error falls from 0.56 to 0.0005, ngspice's own being 0.0013.
 
 **M7. A production model runs one point per library call, at any lane width (updated by ML2: one call per chunk, one point per element).**
 The kernel at width W calls the library W times, a lane each, so width W
@@ -1902,17 +1908,20 @@ asks `$param_given` where the kernels are cut, so that no BSIM4 kernel builds: M
 leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
 bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
 (`vera_nodiff`), "under which process kits were fitted"; here it is free again, held by a test against the curve, and three decks of the corpus
-stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: MOS1 to 3, 6 and 9, both HFETs and MESA hide `dC/dV` of
-their capacitances and the predictor's voltages, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *One does break
-the rule and is open:* MOS1's body slope with the body forward (at 0.3 V the AC has 1.69e-4 S, the curve 1.33e-4). BSIM4 with VTL did too (M14).
+stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: both HFETs and MESA hide `dC/dV` of
+their capacitances, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *Two broke
+the rule and are mended:* MOS1's body slope with the body forward (at 0.3 V the AC had 1.69e-4 S, the curve 1.33e-4), which two frozen copies had held at `mos1load.c`'s; and BSIM4 with VTL (M14).
+The survey of partials had missed MOS1's, for it ran default cards, whose `gamma` is 0, beside a bulk junction at a volt that hides every slope of the channel. It runs the five old levels now with a body effect, short-channel terms and hardly a junction (`tests/models.zig`): MOS1 was the only one wrong.
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
 *Held* by `tests/model_defaults.zig`: 18 cards at 6 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
-ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
+ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
+*A charge without a function.* Meyer's capacitances (MOS1, 2, 3, 6 and 9) are no slope of any charge, so the model has none to define: its charge is the sum along the path that ngspice adds up (M6), and its partials are the slopes of that sum from the last accepted point: `(C(v) + C)/2 + C'(v) (v - v0)/2`,
+which is `C` at the accepted point itself, the one an AC analysis stands at. ngspice stamps `C` alone everywhere; the difference is Newton's path, not the solution.
 
 **M14. `bsim4va.va` refuses what Berkeley's C calls fatal, by the C's own tests, and four of its equations are the C's again.**
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
@@ -4313,6 +4322,35 @@ For these devices the sum is the stricter test, and one or two steps in a hundre
 What parts the grids now is not the charges: a step of ours lands on a sine's delay, which ngspice's does not (`mcnc_rca`, `mcnc_opampal`), and a retry of Newton's (`mcnc_latch`).
 Not judged: `bandgap`, refused on this main for the gate charge of its level-1 transistors; VBIC, the MESFETs and `jfet2`, which no circuit here that is not held out has in a transient.
 
+**SC18. A solve that is left with nothing but rounding has converged. (The line below was committed before the code, 24 December 2026; request 70.)**
+*What stops.* With switches in, 4 of 24 runs end in "timestep too small" where ngspice 47 finishes: both converters at `reltol=1e-6`, the self-switching one also at 1e-5 with `trtol=1`.
+*Why, by the verdict of every step* (throwaway builds, the three circuits `relax`, `pwm`, `ripple` of `research/events/decks`). When the switch closes 155 A flow into 200 pF, and the truncation test asks for steps of 1e-13 s and less. ngspice takes such steps too, down to 3e-19 s, and goes on. Here Newton fails there, the retry at an eighth fails eight times worse, and that ends the run.
+It fails because the residual is formed at the rounded iterate: one last digit of 5 V on 22 uF is 2e-4 A at 1e-16 s, so two iterates never agree to `vntol`. ngspice's capacitor puts the same number into the right-hand side whatever the iterate (`capload.c`: `(a + b) - a` is `b` to the bit), so its second iterate repeats the first and passes, with the same error in it.
+*The rule.* Where a lane would fail at its last iteration, no device limiting, it has converged if every row's residual is under 1e-12 of the gross terms it was summed from (the step-size plane times the iterate, the offset, the weight times the charge, the history) plus SPICE's `abstol` on a node and `vntol` on a branch. Times the step that is a charge error a millionth of what the truncation test allows at `reltol=1e-6`.
+*Tightened after the line, before its last runs:* a node has no floor. On a node that next to nothing holds `abstol` is volts. The one row that needed a floor is a branch, whose terms lie in a device. All 88 runs keep their points with it.
+The bound is not a few last digits because a device's own charge is a small difference of large terms: 500 of them were seen on the diode.
+*Not taken, tried first* (request 70 asked for it): judging the first step after an event as a run's first. It finishes 20 of 24 by itself; with this rule it is not needed, and it takes the oscillator's period from 0.02 to 0.13 ns off.
+*The line.*
+1. All 24 runs finish. So do the eight new event circuits of `research/events/decks` (`hold`, `boost`, `pump`, `ring`, `driver`, `trigger`, `chopper`, `two`; not run before this line) at `reltol` 1e-3, 1e-4, 1e-5 and 1e-6, each with the default tolerances and with `vntol=1e-9 abstol=1e-13 trtol=1`, wherever ngspice 47 finishes.
+2. A run that finishes only now is as good as ngspice's at the same tolerances: rms of its output and coil current against a careful run at most 1.1 times ngspice's.
+3. A run in which the rule is never asked keeps its bytes: the 102 circuits of `research/kinds` and the coverage decks. Of the 1,097 netlists no verdict gets worse.
+4. At most 45 lines in `src/` without tests, none in an iteration that is not the last allowed.
+*The second half of request 70, a landing past its level,* is judged apart, after this: by pairs of 11 tolerances our period on `ripple` is 0.9 to 1.5 ns long and ngspice's single runs lie between 9.3 ns short and 2.9 long, so the miss of NL12 rests on one run. It is taken if it lowers the mean error of the events' times on the eleven circuits by a tenth or more, raises none by more than 2%, and costs at most 1% more steps.
+
+*The result* (e5095351 against baa21e32; `research/events/logs`, Zen 2).
+| Of the line | | |
+|---|---|---|
+| 1. runs that stop, of 88 | 0; before 4, ngspice 47 one (`driver` at 1e-6) | met |
+| 2. rms of the runs that only now finish, over ngspice's at the same tolerances | `pwm` 0.004 and 0.02, `ripple` 0.16 to 0.64 | met |
+| 3. decks without a switch | @@BITS@@; 1,097 netlists: 515 pass, none worse | met |
+| 4. lines in `src/` without tests | 33 | met |
+The reference of 2 is our own run with a longest step of 0.25 ns: ngspice goes to the same values as its steps shrink, but slower, for its switch turns at the end of a step (`pwm` at 60 us: 7.56460 V at 1 ns, 7.56715 at 0.06 ns; ours 7.56744 and 7.56741).
+*Not asked for and found.* `pump`, a charge pump of eight switches, never stopped, but took 804,000 to 4.6 million points at `reltol` 1e-5 and 1e-6; now 8,000 to 18,000, where ngspice takes 9,400 to 19,400.
+*A fault found on the way, a wrong run called complete.* The watch for a switch's levels allowed a landing a millionth of `|vh|`, the switch itself a millionth of `|vt| + |vh|`. A step that ended between the two turned the switch unseen, and the level that turns it back was not looked for: in `driver` a coil's current ran to 1.68 A past a level of 0.4 A at the default tolerances. The watch now allows what the switch does. At the default tolerances only `driver` of the eleven circuits changes: 194 events of 194 for 130, 31 ns off where ngspice is 1,202.
+Tighter runs of three more had it too, 13 runs of 88: `ring` lost 76 of 783 events at 1e-5 with the fine tolerances (52 ns off, now 0.2), `two` was 131 ns off at 1e-4 (now 2.4). `relax` at 1e-4 has a little more error than before, 3.3 ns for 2.6.
+*The landing past its level: not taken.* Sent back once more it halves the error of the events' times on `driver` (31.5 to 17.3 ns) and raises it on three (`relax` 1.15 to 1.56 ns, `ring` 0.092 to 0.112, `two` 0.64 to 1.21); a short landing that restarts nothing raises four. `ripple` cannot be read this way, its runs do not have the same number of events.
+*Not covered:* the window (`src/window`) has a Newton of its own without the rule; no circuit that stops there is known.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
@@ -5683,7 +5721,7 @@ A sweep of anything but one source builds the circuit anew at every point: simpl
 **NL5. Where ngspice's rule surprises, ours says so.** `m=` on a call multiplies the elements' own, as HSPICE does,
 where ngspice replaces it. An `.ic` without `uic` is refused, not left out.
 **NL6. The linear controlled sources are in the default build**: E, F, G, H and I need them, and the four take 3.3
-seconds of one core to compile, once.
+seconds of one core to compile, once. So is `ideal_switch`, which S and W are (NL12).
 **NL7. A ledger holds `run.rows_per_query` rows a query.** A run records what a query stands on beside it; a
 ledger of one row a query was written past its end in a release build.
 **NL8. What the simulator tells a device is a value of its card by name**: `$temperature`, `$tnom` and `$gmin`, Verilog-A's
@@ -5718,6 +5756,40 @@ A miss of any of these is a stop, not a wider line.
 *The result: met, with one part judged on another tree.* The formula at whole time constants to 2e-15 on a swing of 2, a fall that is due first among them. The corpus's three decks pass and nothing else moves (pass 477 to 480). 38 lines more in `src/`: the first form had 50, for it held the exact range a source stays in,
 which only the windows' band reads and with a margin; two values that contain it do. Seven decks without an EXP source keep their bytes. `rich3` is 106 transistors of MOS level 3, refused on this branch for their gate charge; merged with `meyer-charge` (d54f903e) it finishes at 0.0038 rms, ngspice 47 as it comes at 0.0044.
 ngspice sets no corners for an EXP source ("no breakpoints (yet)", `vsrcacct.c`); here a step lands on both delays, as on a sine's.
+
+**NL12. A switch, S or W, is a resistance that follows the side its control was last on. (The line below was committed before any code, 24 December 2026.)**
+*Why ngspice's form cannot be copied.* `swload.c` decides the position from the control of the iterate at hand and, inside the hysteresis band, from the position of the iterate before. A model here sees the unknowns and what the last accepted point left, nothing of an iterate.
+Taken so, a switch that moves its own control has no solution at the crossing: a capacitor charged to the upper level and shorted there is above the level with the switch open and inside the band with it closed, where the position is the old one, open; no step is short enough.
+*What it needs instead is here already.* The position within a step is the one the last accepted point left, so a step is as linear as with a resistance and always converges; the position moves at an accepted point; and the point is made to lie on the crossing by the transient's watched crossings (T10, `integrate.watch`), which cut a step where a node passes a level. At rest, with no point accepted before, the position follows from the control alone, as ngspice's operating point has it.
+*What is built.* `vswitch.va` without its events (they never fire here: VerA asks for a transient and a step length, which the contract does not pass; the 64-bit integer of request 52 goes with them). The reader takes `S` and `W`, their two `.model` types, `ON` and `OFF`; it has the transient watch both levels. A `W`, and an `S` whose control is no node against ground, gets a node that carries the control, by a controlled source of gain 1: `cswitch.va` is not needed. A `.dc` over a switch with hysteresis is refused by name: its points do not know one another. A periodic analysis and a transient noise refuse a switch as they do a digital primitive.
+*The line.*
+- The corpus's eleven switch decks pass, `tran/switch_w_on_uic` with them, and no other verdict changes.
+- A relaxation oscillator, 5 V through 1 kohm into 1 nF, shorted by 10 ohm between 3.5 V and 1.5 V: started empty (`uic`): period 847.2979 + 8.5803 ns by hand (`R C ln(3.5/1.5)`, and the like for the discharge toward 49.5 mV); the mean period over 100 us at the defaults errs no more than ngspice 47's.
+- Two converters against a careful ngspice 47 run (`reltol=1e-6`, a longest step at which halving it moves nothing that counts): a 500 kHz step-down one with a pulse for its control, output and coil current rms at most 1.1 times ngspice 47's error; one that switches itself by the ripple of its output within 20 mV, its period no worse than ngspice 47's.
+- `logic_1k_switch` of the coverage set finishes, at most 1.1 times ngspice 47's rms.
+- At most 60 lines more in `src/` without tests, no line in `contract.zig` or the ABI, nothing in the time loop, no other model compiled again; decks without a switch keep their bytes.
+A miss of any of these is a stop, not a wider line. If a converter misses it, what is missing is said, not built.
+
+*Built otherwise than announced, in three places.* (1) The model is a file of ours, `ideal_switch.va`, 27 lines; `vswitch.va` and `cswitch.va` stay as they were copied. (2) Every switch gets the node that carries its control, a grounded one too: one way for all, two unknowns each.
+(3) The time stepping was not to be touched, and two files of it are. `integrate.watch`: a crossing may have a band, a Schmitt trigger's, for a level that no longer turns the switch still cut steps wherever rounding crossed it, down to the shortest; and where the trapezoid's slopes bend the interpolant back (outside 0 to 3 times the secant's), the crossing is sought on the secant: a femtosecond step after a jump leaves its rounding in the slope, which the trapezoid never damps, and the crossing was up to a step off.
+`integrate.clock`, one character, a fault that was there: a step sent back to an event ended on it without being told that it lands (`aimed < target` of two equal numbers), so that nothing restarted at order 1 with a tenth of the step, as after a cut. The digital counter of the bench pays 3.8% for it (26.1 to 27.1 ms), the pulsed converter's settled error falls from 0.0084 and 0.0042 to 0.0052 and 0.0018.
+A step sent to a level is solved anew and ends some 1e-7 V beside it, so a level counts as reached a millionth of itself early.
+
+*The result.* ngspice is 47 throughout.
+| Of the line | Here | ngspice 47 as it comes | |
+|---|---|---|---|
+| eleven decks of the corpus | all pass, 515 with them, nothing worse; the other 1,086 keep their bytes | | met |
+| oscillator, mean period over 100 us | 2.3e-5 short | 8.5% short (0.18% at `reltol=1e-6`) | met |
+| pulsed converter, rms of output and coil, whole run | 0.00053, 0.0012 | 0.00052, 0.0013 | met |
+| the same, its last 40 us | 0.0052, 0.0018 | 0.0050, 0.0017 | met |
+| self-switching converter, mean period; careful runs at steps of 0.5, 0.25 and 0.125 ns give 2,632.80, 2,633.08 and 2,633.23, so some 2,633.35 ns | 1.3 ns long | 0.2 ns short | **missed** |
+| the same, spread of single periods (0.1 in the careful run) | 1.5 ns | 22 ns | |
+| `logic_1k_switch`, rms | 0.0091 | 0.0080 | **missed**, 1.14 where 1.1 was asked |
+| the same over 8 phases of the switch's edge, each with its careful run | 0.0065 | 0.0108 | 0.71 |
+| code lines more in `src/` without tests | 58 | | met |
+Time of `logic_1k_switch`, one core: 0.359 s, ngspice 47 with KLU 1.54 s, 4.3 times.
+*What is missing, said and not built (request 70).* A step that is sent to a level and ends past it is not sent back once more: that is the 1.3 ns. And the step after a turn is judged by differences that reach over the jump of the current: at `reltol=1e-6` that asks for femtoseconds, where the rounding of a large capacitor is above the tolerance. Of 24 runs (the three circuits, `reltol` 1e-3 to 1e-6, with the default `trtol` and with 1) four stop so, both converters at 1e-6 and the self-switching one at 1e-5 with `trtol=1`; ngspice finishes all.
+A switch without a band that moves its own control stops here; ngspice 47 comes to 106 of its 400 us in nine minutes, with 17 million points.
 
 **NL13. The reader is held against the kits' own benches, every point of every curve.** SkyWater ships a bench a kind of device, 179 devices and the number ngspice gave for each;
 GlobalFoundries ships 58 drawings. `research/frontend/kits.py` runs both through the engine and ngspice 47 and compares every sampled current, not the number alone. The kits' files are data: names, sizes and drawings

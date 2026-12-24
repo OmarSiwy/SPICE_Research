@@ -1,0 +1,57 @@
+// A switch: a resistance with two values, `ron` and `roff`, by the side its
+// control was last on. circuit-core's own; the elements S and W of a netlist.
+// Follows ngspice's S and W (`spicelib/devices/sw/swload.c`, `csw/cswload.c`)
+// in its four states, and leaves its form: there the position follows the
+// control of the iterate at hand, here the one the last accepted point left, so
+// that a step is linear in its unknowns whatever the control does within it.
+// The host ends a step where the control passes a level that turns the switch
+// (`tran.Params.crossings`), and at that point it turns. With no point accepted
+// yet, which is every point of an .op, the position follows from the control alone.
+
+`include "constants.vams"
+`include "disciplines.vams"
+
+module ideal_switch(p, n, cp, cn);
+    inout p, n, cp, cn;
+    electrical p, n, cp, cn;
+
+    parameter real vt   = 0.0;                  // V    threshold
+    // V    Half the band's width. Inside the band a positive one keeps the
+    //      position; one of zero or less turns it on entry.
+    parameter real vh   = 0.0;
+    parameter real ron  = 1.0    from (0:inf);  // ohm
+    parameter real roff = 1.0e12 from (0:inf);  // ohm, 1/gmin where not given
+    parameter integer ic = 0;                   // 1: closed where it starts inside a band that keeps
+
+    // Held from accepted point to accepted point. 0 none yet; 1 and -1 above
+    // and below the band (REALLY_ON, REALLY_OFF); 2 and -2 inside it (HYST_ON,
+    // HYST_OFF). Positive is closed.
+    real state;
+    real u, half, now, g;
+
+    analog begin
+        u = V(cp, cn);
+        now = state;
+        // A step that is sent to a level is solved anew and ends a little to
+        // either side of it. So a level counts as reached a millionth early:
+        // the band is wider where entering it turns the switch, else narrower.
+        // Without it such steps halt before the level.
+        half = 1.0e-6 * (abs(vt) + abs(vh)) + 1.0e-12;
+        half = (vh == 0.0 || (vh < 0.0 && abs(now) != 2.0)) ? abs(vh) + half : max(0.0, abs(vh) - half);
+
+        if (u > vt + half) state = 1.0;
+        else if (u < vt - half) state = -1.0;
+        // Where the operating point stands inside: the flag decides (swload.c:43-60)
+        // and a band that keeps keeps it (:69-75); one that turns finds it off before,
+        // for no .op writes the state it reads, and closes whatever the flag (:76-88).
+        else if (state == 0.0) state = (ic > 0 || vh <= 0.0) ? 2.0 : -2.0;
+        else if (vh <= 0.0 && abs(state) == 1.0) state = -2.0 * state;
+        if (now == 0.0) now = state;
+
+        g = (now > 0.0) ? 1.0 / ron : ($param_given(roff) ? 1.0 / roff : $simparam("gmin", 1.0e-12));
+        I(p, n) <+ g * V(p, n);
+        // ngspice (swnoise.c) reads the state before the operating point's
+        // instead, so that a closed switch is open in its small signals: a slip.
+        I(p, n) <+ white_noise(4.0 * 1.38064852e-23 * $temperature * g, "thermal");
+    end
+endmodule

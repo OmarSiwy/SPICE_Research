@@ -3,8 +3,8 @@
 //! out, as the deck `sky130_chain` of `ngspice_transient.py` has them.
 //!
 //! Contents:
-//! - `pub const nfet`, `pub const pfet`: the instance parameters of the inverter's two transistors.
-//! - `pub fn chain(gpa: Allocator, stages: u32) !Circuit`
+//! - `pub fn nfet(drawn: bool) [9]device.Parameter`, `pub fn pfet(drawn: bool) [9]device.Parameter`: the instance parameters of the inverter's two transistors.
+//! - `pub fn chain(gpa: Allocator, stages: u32, drawn: bool) !Circuit`
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -14,18 +14,24 @@ const cards = @import("model_cards");
 const Circuit = core.circuit.Circuit;
 const ground = core.circuit.ground;
 
-/// The two transistors of the kit's inverter: their width, length, junctions, no squares of diffusion and no noise
-/// asked, which leaves three inner nodes and is a kernel's shape.
-pub const nfet = sized(1e-6, 0.265e-12, 2.53e-6);
-pub const pfet = sized(2e-6, 0.53e-12, 4.53e-6);
+/// The two transistors of the kit's inverter: their width, length and junctions, and no noise asked, which is a kernel's
+/// shape. Without squares of diffusion three inner nodes are left; `drawn` as a layout has them, 0.29 um of it at
+/// either end of the gate, five.
+pub fn nfet(drawn: bool) [9]device.Parameter {
+    return if (drawn) sized(1e-6, 0.29e-12, 2.58e-6, 0.29) else sized(1e-6, 0.265e-12, 2.53e-6, 0);
+}
+
+pub fn pfet(drawn: bool) [9]device.Parameter {
+    return if (drawn) sized(2e-6, 0.58e-12, 4.58e-6, 0.145) else sized(2e-6, 0.53e-12, 4.53e-6, 0);
+}
 
 /// `stages` inverters in a row on a 1.8 V supply, 2 fF at each output, a pulse at the input.
-pub fn chain(gpa: Allocator, stages: u32) !Circuit {
+pub fn chain(gpa: Allocator, stages: u32, drawn: bool) !Circuit {
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * (stages + 2), .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = 2 });
     errdefer b.deinit();
-    const pull_down = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &nfet);
+    const pull_down = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &nfet(drawn));
     defer gpa.free(pull_down);
-    const pull_up = try device.prepare(gpa, .bsim4va, cards.sky130_pfet_01v8.parameters, &pfet);
+    const pull_up = try device.prepare(gpa, .bsim4va, cards.sky130_pfet_01v8.parameters, &pfet(drawn));
     defer gpa.free(pull_up);
     const downs = try device.productionCard(&b, .bsim4va, pull_down, stages);
     const ups = try device.productionCard(&b, .bsim4va, pull_up, stages);
@@ -46,12 +52,12 @@ pub fn chain(gpa: Allocator, stages: u32) !Circuit {
 
 // ---- private ----
 
-fn sized(comptime width: f64, comptime area: f64, comptime perimeter: f64) [9]device.Parameter {
+fn sized(width: f64, area: f64, perimeter: f64, squares: f64) [9]device.Parameter {
     return .{
         .{ .name = "w", .value = width },      .{ .name = "l", .value = 0.15e-6 },
         .{ .name = "ad", .value = area },      .{ .name = "as", .value = area },
         .{ .name = "pd", .value = perimeter }, .{ .name = "ps", .value = perimeter },
-        .{ .name = "nrd", .value = 0 },        .{ .name = "nrs", .value = 0 },
+        .{ .name = "nrd", .value = squares },  .{ .name = "nrs", .value = squares },
         .{ .name = "tnoimod", .value = 0 },
     };
 }

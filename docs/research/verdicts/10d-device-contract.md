@@ -254,7 +254,9 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 **2026-12-22, campaign (machine).** Not now. Seventeen models wait for one hook, `setupInstance`: every FinFET. It limits whom the simulator serves, not the 50x. First after the trial. [report](../../../research/campaign/machine/REPORT.md)
 
-### rob-one-book One book for the charge of a device with memory: OPEN
+### rob-one-book One book for the charge of a device with memory: DISCARDED
+
+**2026-12-24, not needed.** The model's sum and the integrator's history are the same book: apart by a step in the trial, through `$prev` of a variable not yet assigned, and equal to the bit at 6,468 accepted points once that was mended. The charge is in the models now (DECISIONS M6).
 
 - **What it is.** A model that adds a charge up from the last accepted point keeps a sum of its own; the integrator keeps the history of the same charge. The history is shifted to the device's sum whenever a step is accepted.
 - **Reasoning.** The two differ by what Newton's last update moved. Over a step `h` that is a current of the difference over `h`, so a shrinking step makes it worse, not better. A shift of the whole history is seen by no divided difference.

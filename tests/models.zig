@@ -51,10 +51,6 @@ const columns_max = 1024;
 const known_partials = [_]struct { name: []const u8, remembered: bool }{
     // Leaves the slope of its capacitances out, as `mesaload.c` does.
     .{ .name = "mesa", .remembered = true },
-    // Meyer's gate charge, request 60: branch meyer-charge mends them, and they go from here then.
-    .{ .name = "mos2", .remembered = false },
-    .{ .name = "mos3", .remembered = false },
-    .{ .name = "mos9", .remembered = false },
     // The drain's current by the gate, some 1e-15 S beside a shunt of 1e-12 S. Its cause is not known.
     .{ .name = "hfet2", .remembered = false },
 };
@@ -103,13 +99,17 @@ fn disagree(kind: device.Kind, where: []const u8, found: @FieldType(Partials, "w
 
 /// The card each model's own claims are checked at: BSIM4's from the
 /// round-4 deck, and the model's defaults for the others, with a 1 um
-/// square channel where the model has one. Caller frees it with `gpa`.
+/// square channel where the model has one, and an oxide where the default
+/// MOS1 and MOS6 have none and so no gate charge. Caller frees it with `gpa`.
 fn defaultCard(gpa: std.mem.Allocator, kind: device.Kind) ![]f64 {
     if (device.inLanes(kind)) return device.example(gpa, kind); // a kernel's own card
     const geometry: []const device.Parameter = &.{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 1e-6 } };
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |name| {
+        if (std.mem.eql(u8, @tagName(kind), name)) return device.prepare(gpa, kind, &.{.{ .name = "tox", .value = 2e-8 }}, geometry);
+    }
     return switch (kind) {
         .bsim4va => device.prepare(gpa, kind, cards.bsim4_nch.parameters, geometry),
-        .psp103, .mos1 => device.prepare(gpa, kind, &.{}, geometry),
+        .psp103 => device.prepare(gpa, kind, &.{}, geometry),
         else => device.prepare(gpa, kind, &.{}, &.{}),
     };
 }
@@ -343,6 +343,36 @@ test "BSIM4's derivatives are its values' slopes under the settings its default 
     }
 }
 
+test "the old MOS levels' derivatives are their values' slopes with a body effect and short-channel terms" {
+    // Oracle: as above. A default card has `gamma` 0, and a bulk junction at a volt conducts so much that no slope of
+    // the channel shows beside it: these cards have the first and hardly any of the second. A body biased forward,
+    // where the root of the body effect goes on as a straight line, is among the biases (DECISIONS M13).
+    const gpa = testing.allocator;
+    const P = device.Parameter;
+    const every = [_]P{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 2e-6 }, .{ .name = "vto", .value = 0.4 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "tox", .value = 2e-8 }, .{ .name = "is", .value = 1e-30 } };
+    const short = [_]P{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "nfs", .value = 1e11 }, .{ .name = "delta", .value = 1 }, .{ .name = "xj", .value = 3e-7 }, .{ .name = "vmax", .value = 1e5 } };
+    const third = short ++ [_]P{ .{ .name = "theta", .value = 0.1 }, .{ .name = "eta", .value = 0.5 }, .{ .name = "kappa", .value = 0.3 } };
+    var wrong: u32 = 0;
+    for ([_]struct { []const u8, []const P }{
+        .{ "mos1", &.{.{ .name = "lambda", .value = 0.05 }} },
+        .{ "mos2", &(short ++ [_]P{ .{ .name = "ucrit", .value = 1e4 }, .{ .name = "uexp", .value = 0.1 }, .{ .name = "neff", .value = 2 } }) },
+        .{ "mos3", &third },
+        .{ "mos6", &.{ .{ .name = "gamma1", .value = 0.05 }, .{ .name = "sigma", .value = 0.05 }, .{ .name = "lambda0", .value = 0.05 }, .{ .name = "lambda1", .value = 0.01 } } },
+        .{ "mos9", &third },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue;
+        const said = try std.mem.concat(gpa, P, &.{ &every, case[1] });
+        defer gpa.free(said);
+        const card = try device.prepare(gpa, kind, said, &.{});
+        defer gpa.free(card);
+        expectSlopes(kind, card, null) catch |err| {
+            if (err == error.OutOfMemory) return err;
+            wrong += 1;
+        };
+    }
+    try testing.expectEqual(0, wrong);
+}
+
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
     // Oracle: the full evaluation, whose values VerA computes in a family
     // that carries every lane; the residual-only one carries the `ddx` lanes only.
@@ -412,6 +442,46 @@ test "a chunk of points equals each point alone, bitwise, in every entry" {
             }
         }
     }
+}
+
+test "a point a device accepts moves none of its own charges" {
+    // Oracle: a charge is a function of the path to a point, and accepting the point adds
+    // nothing to the path. A device that remembered the point before, a step late, would
+    // answer with another charge, which over the next step is a current that grows as the
+    // step shrinks (DECISIONS M6). Four points one after another, from the default state.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xacce);
+    var remembering: u32 = 0;
+    for (production) |kind| {
+        const record = device.layoutOf(kind);
+        if (record.state_count == 0) continue;
+        remembering += 1;
+        const card = try defaultCard(gpa, kind);
+        defer gpa.free(card);
+        const state = @as(usize, record.unknown_count) + record.field_count;
+        for (0..16) |_| {
+            var in: [1][columns_max]f64 = undefined;
+            inputs(record, &in, prng.random());
+            for (0..4) |_| {
+                for (in[0][0..record.unknown_count]) |*value| value.* = 5 * prng.random().float(f64);
+                var before: [1][columns_max]f64 = undefined;
+                var after: [1][columns_max]f64 = undefined;
+                var accepted: [1][columns_max]f64 = undefined;
+                call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &before, record.linearize_count);
+                call(device.entriesOf(kind).accept, card, &in, inputCount(record), &accepted, record.state_count);
+                @memcpy(in[0][state..][0..record.state_count], accepted[0][0..record.state_count]);
+                call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &after, record.linearize_count);
+                for (record.outputs[0..record.linearize_count], 0..) |output, index| if (output.plane == .q) {
+                    testing.expectApproxEqAbs(before[0][index], after[0][index], 1e-12 * @abs(before[0][index]) + 1e-26) catch |failure| {
+                        std.debug.print("{t}: charge {d}\n", .{ kind, output.row });
+                        return failure;
+                    };
+                };
+            }
+        }
+    }
+    // MOS1's gate charge at the least.
+    try testing.expect(remembering >= 1);
 }
 
 test "a production model's DC pattern holds every DC partial at random biases, and BSIM4's gate carries none" {
@@ -719,6 +789,57 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     };
     // mos1's charges move. BSIM4's one held variable does not at any card of these (DECISIONS VK10).
     try testing.expect(moved >= 1);
+}
+
+test "below threshold the gate's AC current is Meyer's capacitance, split between drain and source" {
+    // Oracle: the closed form of `DEVqmeyer` in weak inversion, by ESpice's deck
+    // `mos2_mos3_meyer_weak_inversion`: with cb = vgst Cox / (1.5 phi) + Cox / 3,
+    // Cgd = 2 cb (1 - v^2 / (2 v - vds)^2) and Cgs = 2 cb (1 - (v - vds)^2 / (2 v - vds)^2) at
+    // ngspice's von = 0.7861055 V and v = vdsat = 0.1068236 V (level 2), 0.1271265 V (level 3),
+    // which ngspice 44.2 and 45 meet to 1e-4. The drain or the source moves, the gate is held.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const card_values = [_]device.Parameter{ .{ .name = "vto", .value = 0.62249 }, .{ .name = "gamma", .value = 0.639243 }, .{ .name = "phi", .value = 0.31 }, .{ .name = "tox", .value = 225e-10 }, .{ .name = "nsub", .value = 1.066e16 }, .{ .name = "nfs", .value = 4.55168e12 } };
+    const width = 5e-6;
+    const length = 1.25e-6;
+    const vds = 0.01;
+    for (production) |kind| {
+        const saturation: f64 = if (std.mem.eql(u8, @tagName(kind), "mos2")) 0.1068236 else if (std.mem.eql(u8, @tagName(kind), "mos3")) 0.1271265 else continue;
+        const oxide = 3.9 * 8.854214871e-12 / 225e-10 * width * length;
+        const base = (0.68 - 0.7861055) * oxide / (1.5 * 0.31) + oxide / 3.0;
+        const far = 2 * saturation - vds;
+        const capacitances = [2]f64{ 2 * base * (1 - saturation * saturation / (far * far)), 2 * base * (1 - (saturation - vds) * (saturation - vds) / (far * far)) };
+        const card = try device.prepare(gpa, kind, &card_values, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = length } });
+        defer gpa.free(card);
+        var b: Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 3, .batches = 1 });
+        const drain = b.node("d");
+        const gate = b.node("g");
+        const source = b.node("s");
+        b.voltageSource(drain, ground, vds);
+        b.voltageSource(source, ground, 0);
+        b.voltageSource(gate, ground, 0.68);
+        const transistor = try device.productionCard(&b, kind, card, 1);
+        try transistor.instance(&b, &.{ drain, gate, source, ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        for (capacitances, 0..) |capacitance, driven| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            var ledger: probe.Ledger = try .init(gpa, 1, 2);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+                .circuit = &circuit,
+                .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+                .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(@intCast(driven)), .sweep = .{ .points = 1, .start = 1e6, .stop = 1e6 } }} },
+                .machine = &machine,
+            });
+            // The frequency, then every unknown, real and imaginary: the gate's branch current is the last.
+            const point = report.results[0].data[0 .. 2 * report.results[0].varnames.len];
+            errdefer std.debug.print("{t}, driven at terminal {d}\n", .{ kind, driven });
+            try testing.expectApproxEqRel(2 * std.math.pi * 1e6 * capacitance, point[point.len - 1], 1e-4);
+        }
+    }
 }
 
 test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's within the fixture's tolerance" {
