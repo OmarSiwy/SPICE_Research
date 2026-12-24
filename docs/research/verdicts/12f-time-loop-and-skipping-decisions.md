@@ -178,7 +178,9 @@
 - **What would improve or reopen it.** Replay makes the second iteration nearly free.
 - **Evidence.** One-iterate accept fired on at most 10% of steps in round 3 and breaks ngspice's published point. Best number: at most 10% of steps. [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer), [r3 audit, 5.4](../sources/r3/audit/AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked). Code: none.
 
-### RS-Volt Bound the voltage a device may move in a step: TAKEN (an option for accuracy)
+### RS-Volt Bound the voltage a device may move in a step: DISCARDED (not pursued: RSpice's licence)
+
+**2026-12-23, the lead, to whom the owner left it.** Not pursued. The rule came from RSpice, whose present licence forbids such use, and everything from RSpice is left alone. No new run; the numbers below stay as they were measured on 22 December. This is no verdict on the idea's worth.
 
 **2026-12-22, campaign (no worse).** At 0.4 V a step, one setting: iterations 0.96 to 1.0x of ngspice's on seven of eight small cases (1.09x fewer on pulse trains), errors 0.31 to 1.0 of ngspice's on all of them, never above. It passes its line (1.58x at equal error on sampler_100, 1.35x over the busy group) but as a default it buys accuracy, not speed. It costs a pass over the terminals. Card: the same grid, so nothing gained or lost. [report](../../../research/campaign/steps/REPORT.md).
 
