@@ -56,7 +56,9 @@ pub const Totals = struct {
     iterations: u64 = 0,
     /// Lane solves done directly instead (every outcome but `converged`).
     fallbacks: u64 = 0,
-    /// Of those, the ones whose preconditioner was refused.
+    /// Held solves tried again in f64, where directions in f32 no longer shrank or ran out.
+    second_tries: u64 = 0,
+    /// Of the fallbacks, the ones whose preconditioner was refused.
     refused: u64 = 0,
     /// Multiply-adds of the Krylov solves: operator, preconditioner,
     /// orthogonalisation and the recomputed residual; the direct

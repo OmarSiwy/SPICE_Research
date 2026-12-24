@@ -365,6 +365,7 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     }
     lane.shelf.settle();
     if (ending == .solved) return true;
+    lane.totals.second_tries += 1;
     if (lane.precise == null) lane.precise = try .init(gpa, structure);
     asked = .{ .system = given, .stop = .{ .share = options.stop.share, .loose = 0 }, .limit = gcr.directions_max };
     ending = try lane.run(f64, &lane.precise.?, solving, asked);
