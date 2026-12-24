@@ -2069,7 +2069,13 @@ near miss is not possible. Order: the shapes that also fold the cards'
 zeros and ones, then the same shapes with flags only, then VerA's own
 evaluation, as before. Built: the bench cards with the decks' junction
 areas and without any (without, `eval` skips both diodes: another set of
-flags) and PTM 45 nm HP. PSP103 has none (VK7). A kernel is a production model of its own in the device table,
+flags) and PTM 45 nm HP; since `bsim4va_ends_flags` also the bench cards with
+a square of resistive diffusion at each end (`rdsmod = 1`: a drain and a
+source node inside, six unknowns). That one is seven lines of
+`build/shapes.zig`: `logic_10k` with such cards takes 0.42 of the time on one
+core and 0.52 on four (0.24 and 0.27 of the `evaluate` region), 1,000 of them 0.32 and
+0.60, at the same steps, iterations and error against ngspice (Ryzen 9 3950X,
+three rounds of least times). PSP103 has none (VK7). A kernel is a production model of its own in the device table,
 with its own layout record, and `productionCard` picks it, so no stage
 knows of kernels and the device interface does not change.
 
