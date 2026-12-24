@@ -20,9 +20,10 @@
 //!
 //! A batch replays when the rule has been judged for its model: BSIM4 as a
 //! kernel, four terminals, the source its reference, and no memory from step
-//! to step. Any other batch is evaluated whole, as without replay. The nodes a card
-//! has inside are sides like its terminals: their moves wake it too. Where they leave the matrix (`inner.zig`)
-//! a sleeping transistor's follow from its terminals along its own line, exactly.
+//! to step. Any other batch is evaluated whole, as without replay. One with
+//! nodes inside replays where they leave the matrix (`inner.zig`): the rule reads the partials its terminals
+//! show, a sleeping one's inner nodes follow from its terminals along its own line, exactly, and what they do beside that,
+//! as their charges' past moves, counts as a move of every terminal.
 //! Cites: docs/DECISIONS.md RB1 to RB4; the testbed's `ideas/a-timed.cpp`
 //! (`test`, `evaluate`, `learn`); docs/research/verdicts/10c, `r5-eval-freeze`
 //! (packing: 22 to 28 ns an element moved).
@@ -48,7 +49,6 @@ const budget = solver.nonlinear.budget;
 const blocks = @import("blocks.zig");
 const inner = @import("inner.zig");
 const nodes_max = @import("kept_shape.zig").nodes_max;
-const sides_max = @import("kept_shape.zig").sides_max;
 const turned = @import("turned.zig").turned;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
@@ -107,6 +107,7 @@ const Pass = struct {
         switch (task.shape.node_count) {
             inline 0...nodes_max => |nodes| {
                 pass.gather(nodes, &task, at, .set);
+                if (task.reforms) task.reform(nodes, at.from, at.end);
                 const awake = task.awakeOf(nodes, at.from, at.end);
                 @memset(found, 0);
                 if (found.len == 1) found[0] = @intCast(awake.len) else for (awake) |element| found[element % found.len] += 1;
@@ -179,15 +180,9 @@ const Task = struct {
     /// Whether every element's block or line is to be formed anew.
     reforms: bool,
 
-    /// The batch's column of a kept quantity.
-    fn own(task: Task, of: Quantity, side: usize) []f64 {
-        return task.kept.column(task.offsets.batch, task.elements, of, side);
-    }
-
-    /// What the batch's elements have shown.
-    fn shown(task: Task, comptime sides: usize) []state.Shown(sides) {
-        const numbers = task.kept.shown[task.kept.first_shown[task.offsets.batch]..][0 .. task.elements * @sizeOf(state.Shown(sides)) / @sizeOf(f32)];
-        return @ptrCast(@alignCast(numbers));
+    /// The batch's column `k` of a kept quantity.
+    fn own(task: Task, of: Quantity, k: usize) []f64 {
+        return task.kept.column(task.offsets.batch, task.elements, of, k);
     }
 
     /// Unknown `at` of the batch in `plane`, `stage.unknowns` or `stage.limited`.
@@ -225,39 +220,46 @@ const Task = struct {
 
     /// Writes the elements `from .. end` that must be evaluated into `out`, ascending, and returns how many.
     fn testAt(task: *const Task, comptime W: usize, comptime nodes: usize, from: usize, end: usize, out: []u32) u32 {
-        const sides = directions + nodes;
-        var iterate: [sides][]const f64 = undefined;
-        for (&iterate, task.shape.unknown[0..sides]) |*column, at| column.* = task.unknown(task.stage.unknowns, at);
+        // Its line not at hand, its inner nodes may be anywhere.
+        if (nodes > 0 and task.blocked == null) {
+            for (out, from..) |*element, at| element.* = @intCast(at);
+            return @intCast(end - from);
+        }
+        const lag: []const f64 = if (nodes > 0) task.own(.lag, 0) else &.{};
+        var iterate: [directions][]const f64 = undefined;
+        for (&iterate, task.shape.unknown[0..directions]) |*column, at| column.* = task.unknown(task.stage.unknowns, at);
         const reference = task.unknown(task.stage.unknowns, task.shape.reference);
-        var held: [3][sides][]const f64 = undefined;
+        var held: [3][directions][]const f64 = undefined;
         inline for (.{ .at, .weight, .travelled }, &held) |quantity, *columns| for (columns, 0..) |*column, k| {
             column.* = task.own(quantity, k);
         };
         var count: u32 = 0;
         var element = from;
-        while (element + W <= end) : (element += W) count = task.testLanes(W, sides, element, iterate, reference, held, out, count);
-        while (element < end) : (element += 1) count = task.testLanes(1, sides, element, iterate, reference, held, out, count);
+        while (element + W <= end) : (element += W) count = task.testLanes(W, element, iterate, reference, held, lag, out, count);
+        while (element < end) : (element += 1) count = task.testLanes(1, element, iterate, reference, held, lag, out, count);
         return count;
     }
 
-    inline fn testLanes(task: *const Task, comptime W: usize, comptime sides: usize, element: usize, iterate: [sides][]const f64, reference: []const f64, held: [3][sides][]const f64, out: []u32, before: u32) u32 {
+    inline fn testLanes(task: *const Task, comptime W: usize, element: usize, iterate: [directions][]const f64, reference: []const f64, held: [3][directions][]const f64, lag: []const f64, out: []u32, before: u32) u32 {
         const F = core.lanes.Lanes(f64, W);
         const base = F.load(reference, element);
-        var move: [sides]F.V = undefined;
-        var weight: [sides]F.V = undefined;
-        var travelled: [sides]F.V = undefined;
+        var move: [directions]F.V = undefined;
+        var weight: [directions]F.V = undefined;
+        var travelled: [directions]F.V = undefined;
         var crossed: F.Mask = F.none;
-        for (0..sides) |k| {
+        for (0..directions) |k| {
             const now = F.load(iterate[k], element) - base;
             const at = F.load(held[0][k], element);
             move[k] = now - at;
+            // What an inner node does beside following the terminals may enter along any of them.
+            if (lag.len > 0) move[k] = @abs(move[k]) + F.load(lag, element);
             weight[k] = F.load(held[1][k], element);
             travelled[k] = F.load(held[2][k], element);
             // The drain, a MOS model's first terminal: at the source's voltage the two change roles.
             if (k == 0) crossed = F.cmp(.neq, F.select(F.cmp(.gte, now, F.splat(0)), F.splat(1), F.splat(0)), F.select(F.cmp(.gte, at, F.splat(0)), F.splat(1), F.splat(0)));
         }
         var count = before;
-        var awake = F.each(budget.awake(F, sides, task.rule, move, crossed, weight, travelled));
+        var awake = F.each(budget.awake(F, task.rule, move, crossed, weight, travelled));
         while (awake.next()) |lane| {
             out[count] = @intCast(element + lane);
             count += 1;
@@ -286,21 +288,27 @@ const Task = struct {
     fn carryRows(task: *const Task, comptime nodes: usize, blocked: *const blocks.Blocked, from: usize, end: usize) void {
         const stage = task.stage;
         for (0..rows + nodes) |at| @memcpy(task.unknown(stage.limited, at)[from..end], task.unknown(stage.unknowns, at)[from..end]);
-        if (task.reforms) {
-            var zero: [2][sides_max][]const f64 = @splat(@splat(&.{}));
-            for (0..directions + nodes) |r| {
-                zero[0][r] = task.own(.current, r);
-                zero[1][r] = task.own(.charge, r);
-            }
-            if (nodes > 0) inner.formRange(stage, blocked, &zero, from, end, task.width) else {
-                blocks.formRange(stage, blocked, from, end, stage.expected_weights, task.width);
-                blocks.formLines(stage, blocked, &.{ zero[0][0..directions].*, zero[1][0..directions].* }, from, end, stage.expected_weights);
-            }
-        }
         var at: [rows][*]const f64 = undefined;
         for (at[0..directions], task.shape.unknown[0..directions]) |*column, unknown_| column.* = task.unknown(stage.unknowns, unknown_)[from..].ptr;
         at[directions] = task.unknown(stage.unknowns, task.shape.reference)[from..].ptr;
         blocks.formRowsAlong(stage, blocked, &at, from, end, task.width);
+    }
+
+    /// Forms the blocks, the lines and what gives the inner nodes of elements `from .. end` anew, at the weights and with the past the stage expects.
+    fn reform(task: *const Task, comptime nodes: usize, from: usize, end: usize) void {
+        const blocked = task.blocked orelse return;
+        var kept: inner.Kept = .{ .zero = @splat(@splat(&.{})), .at = @splat(&.{}), .lag = &.{} };
+        for (0..directions + nodes) |r| {
+            kept.zero[0][r] = task.own(.current, r);
+            kept.zero[1][r] = task.own(.charge, r);
+            kept.at[r] = task.own(.at, r);
+        }
+        if (nodes > 0) {
+            kept.lag = task.own(.lag, 0);
+            return inner.formRange(task.stage, blocked, &kept, from, end, task.width);
+        }
+        blocks.formRange(task.stage, blocked, from, end, task.stage.expected_weights, task.width);
+        blocks.formLines(task.stage, blocked, &.{ kept.zero[0][0..directions].*, kept.zero[1][0..directions].* }, from, end, task.stage.expected_weights);
     }
 
     fn carryRow(task: *const Task, comptime sides: usize, from: usize, end: usize, volts: *const [sides][block_len]f64, output: u8, base: Quantity, row: usize, partials: *const [sides]u8) void {
@@ -372,8 +380,9 @@ const Task = struct {
         kernel.moved.mark(.{ .lanes = stage.moved_lanes, .elements = elements, .unknown_count = n }, @ptrCast(pointers.ptr), @ptrCast(pointers[n..].ptr), 0, elements.len);
     }
 
-    /// Writes the blocks of `elements` from their partials, their lines from their currents and charges at zero volts, and their row entries at `volts`.
-    inline fn keepBlock(task: *const Task, comptime F: type, comptime nodes: usize, elements: *const [F.width]u32, now: budget.Partials(F.V, directions + nodes), zero: *const [2][directions + nodes]F.V, volts: [directions]F.V) void {
+    /// Writes the blocks of `elements` from their partials, their lines from their currents and charges at zero volts, and their row entries at `volts`;
+    /// `stood` are the potentials they were evaluated at.
+    inline fn keepBlock(task: *const Task, comptime F: type, comptime nodes: usize, elements: *const [F.width]u32, g: *const [directions + nodes][directions + nodes]F.V, c: *const [directions + nodes][directions + nodes]F.V, zero: *const [2][directions + nodes]F.V, stood: [directions + nodes]F.V, volts: [directions]F.V) void {
         const sides = directions + nodes;
         const stage = task.stage;
         const blocked = task.blocked.?;
@@ -384,10 +393,10 @@ const Task = struct {
         var line: [sides]F.V = undefined;
         inline for (&line, zero[0], zero[1]) |*at_zero, current, charge| at_zero.* = current + weight * charge;
         var past = F.splat(0);
-        const closed: inner.Closed(F.V, nodes) = if (nodes == 0) .{ .block = blocks.of(F, now.g, now.c, weight), .row = line, .past = past, .step = .{}, .slopes = .{} } else solved: {
+        const closed: inner.Closed(F.V, nodes) = if (nodes == 0) .{ .block = blocks.of(F, g.*, c.*, weight), .row = line, .past = past, .step = .{}, .slopes = .{} } else solved: {
             var whole: [sides][sides]F.V = undefined;
             inline for (0..sides) |r| inline for (0..sides) |k| {
-                whole[r][k] = now.g[r][k] + weight * now.c[r][k];
+                whole[r][k] = g[r][k] + weight * c[r][k];
             };
             inline for (0..nodes) |node| {
                 const before = gathered(F, stage.expected_history[(blocked.first_node + node * blocked.instance_count) * lanes ..][0..task.elements], elements);
@@ -402,6 +411,7 @@ const Task = struct {
         var entries = blocks.along(F, closed.row, slopes, volts);
         if (nodes > 0) {
             entries[directions] += past;
+            scatter(F, task.own(.lag, 0), elements, closed.lag(F, stood));
             task.put(F, blocked.line_column[directions], elements, past);
             inline for (0..nodes) |node| {
                 task.put(F, @intCast(blocked.node_column + node), elements, closed.step[node]);
@@ -477,80 +487,77 @@ fn Made(comptime nodes: usize) type {
         outputs: []const [*]f64,
 
         const sides = directions + nodes;
-        const eights = state.eights(sides);
 
         /// Learns from `elements`, which lie at `at ..` of the pack, and writes them back.
         inline fn keep(made: @This(), comptime W: usize, comptime reads: Reads, at: usize, elements: *const [W]u32) void {
             const F = core.lanes.Lanes(f64, W);
             const task = made.task;
             const shape = task.shape;
-            const shown = task.shown(sides);
-            // The potentials of its rows, the reference's last.
-            var volts: [sides + 1]F.V = undefined;
-            for (volts[0..sides], shape.unknown[0..sides]) |*value, unknown| value.* = F.load(made.point[unknown], at);
-            volts[sides] = F.load(made.point[shape.reference], at);
+            const shown = task.kept.shown[task.first..][0..task.elements];
+            // The potentials of its terminals, the reference's last, and of all sides against it.
+            var volts: [rows]F.V = undefined;
+            for (volts[0..directions], shape.unknown[0..directions]) |*value, unknown| value.* = F.load(made.point[unknown], at);
+            volts[directions] = F.load(made.point[shape.reference], at);
+            var stood: [sides]F.V = undefined;
+            for (&stood, shape.unknown[0..sides]) |*value, unknown| value.* = F.load(made.point[unknown], at) - volts[directions];
             var iterate: [sides]F.V = undefined;
             for (&iterate, shape.unknown[0..sides]) |*value, unknown| value.* = F.load(made.iterate[unknown], at) - F.load(made.iterate[shape.reference], at);
-            var known: budget.Known(F.V, sides) = undefined;
-            var move: [sides]F.V = undefined;
-            var now: budget.Partials(F.V, sides) = undefined;
-            var before: budget.Partials(F.V, sides) = undefined;
+            var known: budget.Known(F.V) = undefined;
+            var move: [directions]F.V = undefined;
+            // Its partials now and before, row by side: the conductances, then the capacitances.
+            var now: [2][sides][sides]F.V = undefined;
+            var before: [2][sides][sides]F.V = undefined;
             var zero: [2][sides]F.V = undefined;
-            for (0..sides) |k| {
-                const here = volts[k] - volts[sides];
-                move[k] = here - gathered(F, task.own(.at, k), elements);
-                scatter(F, task.own(.at, k), elements, here);
+            for (0..directions) |k| {
+                move[k] = stood[k] - gathered(F, task.own(.at, k), elements);
                 known.travelled[k] = gathered(F, task.own(.travelled, k), elements);
-                inline for (0..eights) |eight| {
-                    var held: [W]@Vector(8, f32) = undefined;
-                    inline for (&held, elements) |*of, element| of.* = shown[element][k][eight];
-                    const lanes = turned(W, 8, held);
-                    inline for (lanes, 8 * eight..) |lane, place| if (made.shownAt(F, &known, k, place)) |quantity| {
-                        quantity.* = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lane[0] else lane));
-                    };
+                var held: [W]@Vector(2 * rows, f32) = undefined;
+                inline for (&held, elements) |*of, element| of.* = shown[element][k];
+                const lanes = turned(W, 2 * rows, held);
+                inline for (0..rows) |r| {
+                    known.current[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[r][0] else lanes[r]));
+                    known.charge[k][r] = @floatCast(@as(core.lanes.Lanes(f32, W).V, if (W == 1) lanes[rows + r][0] else lanes[rows + r]));
                 }
             }
+            for (0..sides) |k| scatter(F, task.own(.at, k), elements, stood[k]);
             for (0..sides) |r| {
                 var current = made.output(F, shape.current[r], at);
                 var charge = made.output(F, shape.charge[r], at);
                 for (0..sides) |k| {
-                    const here = volts[k] - volts[sides];
-                    now.g[r][k] = made.output(F, shape.conductance[r][k], at);
-                    now.c[r][k] = made.output(F, shape.capacitance[r][k], at);
-                    before.g[r][k] = made.exchange(F, shape.conductance[r][k], elements, now.g[r][k]);
-                    before.c[r][k] = made.exchange(F, shape.capacitance[r][k], elements, now.c[r][k]);
-                    current -= now.g[r][k] * here;
-                    charge -= now.c[r][k] * here;
+                    now[0][r][k] = made.output(F, shape.conductance[r][k], at);
+                    now[1][r][k] = made.output(F, shape.capacitance[r][k], at);
+                    before[0][r][k] = made.exchange(F, shape.conductance[r][k], elements, now[0][r][k]);
+                    before[1][r][k] = made.exchange(F, shape.capacitance[r][k], elements, now[1][r][k]);
+                    current -= now[0][r][k] * stood[k];
+                    charge -= now[1][r][k] * stood[k];
                 }
                 scatter(F, task.own(.current, r), elements, current);
                 scatter(F, task.own(.charge, r), elements, charge);
                 zero[0][r] = current;
                 zero[1][r] = charge;
             }
-            if (reads == .blocks) task.keepBlock(F, nodes, elements, now, &zero, iterate[0..directions].*) else for (0..sides) |r| {
-                if (task.cells(shape.current[r])) |column| scatter(F, column, elements, along(F, sides, zero[0][r], now.g[r], iterate));
-                if (task.cells(shape.charge[r])) |column| scatter(F, column, elements, along(F, sides, zero[1][r], now.c[r], iterate));
+            if (reads == .blocks) task.keepBlock(F, nodes, elements, &now[0], &now[1], &zero, stood, iterate[0..directions].*) else for (0..sides) |r| {
+                if (task.cells(shape.current[r])) |column| scatter(F, column, elements, along(F, sides, zero[0][r], now[0][r], iterate));
+                if (task.cells(shape.charge[r])) |column| scatter(F, column, elements, along(F, sides, zero[1][r], now[1][r], iterate));
             }
-            const weight = budget.learn(F, sides, task.rule, &known, move, volts, now, before);
-            for (0..sides) |k| {
+            const weight = budget.learn(F, task.rule, &known, move, volts, made.shows(F, &now), made.shows(F, &before));
+            for (0..directions) |k| {
                 scatter(F, task.own(.weight, k), elements, weight[k]);
                 scatter(F, task.own(.travelled, k), elements, known.travelled[k]);
-                inline for (0..eights) |eight| {
-                    var lanes: [8]@Vector(W, f32) = @splat(@splat(0));
-                    inline for (&lanes, 8 * eight..) |*lane, place| if (made.shownAt(F, &known, k, place)) |quantity| {
-                        lane.* = narrowed(W, quantity.*);
-                    };
-                    const held = turned(8, W, lanes);
-                    inline for (elements, held) |element, of| shown[element][k][eight] = of;
+                var lanes: [2 * rows]@Vector(W, f32) = undefined;
+                inline for (0..rows) |r| {
+                    lanes[r] = narrowed(W, known.current[k][r]);
+                    lanes[rows + r] = narrowed(W, known.charge[k][r]);
                 }
+                const held = turned(2 * rows, W, lanes);
+                inline for (elements, held) |element, of| shown[element][k] = of;
             }
         }
 
-        /// What number `place` of direction `k` in `Shown` is; null past the last.
-        inline fn shownAt(_: @This(), comptime F: type, known: *budget.Known(F.V, sides), k: usize, comptime place: usize) ?*F.V {
-            if (place <= sides) return &known.current[k][place];
-            if (place < 2 * (sides + 1)) return &known.charge[k][place - (sides + 1)];
-            return null;
+        /// The partials the rule reads: what the terminals show, its inner nodes solved for.
+        inline fn shows(_: @This(), comptime F: type, partials: *const [2][sides][sides]F.V) budget.Partials(F.V) {
+            const closed = if (nodes == 0) partials.* else inner.slopes(F, nodes, partials[0], partials[1]);
+            return .{ .g = closed[0], .c = closed[1] };
         }
 
         /// Output `output` of elements `at ..`; zero for one the card makes zero.

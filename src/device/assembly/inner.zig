@@ -21,10 +21,13 @@
 //!
 //! Contents:
 //! - `pub fn Closed(comptime V: type, comptime nodes: usize) type`: what one device gives, solved for its inner nodes.
+//!     - `pub inline fn lag(closed: @This(), comptime F: type, stood: [directions + nodes]V) V`
 //! - `pub const Closing = struct`: the planes of one closing of every element.
 //! - `pub inline fn solved(comptime F: type, comptime nodes: usize, block: *[directions + nodes][directions + nodes]F.V, right: *[directions + nodes]F.V, past: F.V) Closed(F.V, nodes)`
+//! - `pub inline fn slopes(comptime F: type, comptime nodes: usize, g: [directions + nodes][directions + nodes]F.V, c: [directions + nodes][directions + nodes]F.V) [2][directions][directions]F.V`
 //! - `pub fn close(closing: *const Closing, pool: *exec.Pool) void`
-//! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, zero: *const [2][sides_max][]const f64, from: usize, end: usize, width: exec.Width) void`
+//! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, kept: *const Kept, from: usize, end: usize, width: exec.Width) void`
+//! - `pub const Kept = struct`: what a replaying batch keeps that its closing reads and says.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -81,6 +84,10 @@ pub const Closing = struct {
     }
 };
 
+/// What a batch that replays keeps, columns of its elements: its currents and its charges at zero volts and the potentials
+/// where each was evaluated, in; how far its inner nodes stand from there with the terminals where they were, out.
+pub const Kept = struct { zero: [2][sides_max][]const f64, at: [sides_max][]const f64, lag: []f64 };
+
 /// Elements a worker takes at a time.
 const part_len = 256;
 
@@ -103,6 +110,7 @@ const Lines = struct {
     past: ?[*]const f64,
     /// The first unknown's volts; the next ones a stride on.
     volts: ?[*]const f64,
+    kept: ?*const Kept = null,
 
     fn read(lines: *Lines, cells: []const f64, nothing: *const [part_len]f64) void {
         const staged = cells[@as(usize, lines.blocked.first_cell) * lines.lane_count + lines.from ..];
@@ -165,6 +173,12 @@ const Lines = struct {
             lines.put(F, blocked.node_column + node, element, step);
             inline for (0..directions) |k| lines.put(F, blocked.node_column + nodes + directions * node + k, element, closed.slopes[node][k]);
         }
+        if (given == .at_zero) {
+            const kept = lines.kept.?;
+            var stood: [sides]F.V = undefined;
+            inline for (&stood, kept.at[0..sides]) |*volt, column| volt.* = F.load(column, lines.from + element);
+            F.store(kept.lag, lines.from + element, closed.lag(F, stood));
+        }
     }
 
     inline fn at(comptime F: type, column: [*]const f64, element: usize) F.V {
@@ -180,7 +194,26 @@ const Lines = struct {
 /// terminals' rows and the past its reference's row has beside minus their sum, at the
 /// volts its currents were given for, and per inner node its row over its pivot there and along each terminal.
 pub fn Closed(comptime V: type, comptime nodes: usize) type {
-    return struct { block: [rows][rows]V, row: [directions]V, past: V, step: [nodes]V, slopes: [nodes][directions]V };
+    return struct {
+        block: [rows][rows]V,
+        row: [directions]V,
+        past: V,
+        step: [nodes]V,
+        slopes: [nodes][directions]V,
+
+        /// Of one closed at zero volts: the most volts an inner node is from `stood`, the potentials of
+        /// all sides at an evaluation, when the terminals are there; what replay adds to every move.
+        pub inline fn lag(closed: @This(), comptime F: type, stood: [directions + nodes]V) V {
+            var most = F.splat(0);
+            inline for (closed.step, closed.slopes, stood[directions..]) |step, along, was| {
+                var off = was + step;
+                inline for (along, stood[0..directions]) |slope, volt| off += slope * volt;
+                // A NaN stays one, and wakes.
+                most = F.select(F.cmp(.lte, @abs(off), most), most, @abs(off));
+            }
+            return most;
+        }
+    };
 }
 
 /// Solves the inner rows of a device's `block` and `right`, sides by sides, for the inner
@@ -213,6 +246,56 @@ pub inline fn solved(comptime F: type, comptime nodes: usize, block: *[direction
     return closed;
 }
 
+/// The conductances and the capacitances that a device's terminals show with its inner nodes
+/// solved for at rest: `G_oo - G_oi G_ii^-1 G_io`, and the charge its terminals and, by the same shares, its inner nodes
+/// take. `J` closed is `G + w C` of these up to the square of `w`: what the rule of replay reads, not what is solved.
+pub inline fn slopes(comptime F: type, comptime nodes: usize, g: [directions + nodes][directions + nodes]F.V, c: [directions + nodes][directions + nodes]F.V) [2][directions][directions]F.V {
+    const sides = directions + nodes;
+    var block = g;
+    var inverse: [nodes][nodes]F.V = @splat(@splat(F.splat(0)));
+    inline for (0..nodes) |node| inverse[node][node] = F.splat(1);
+    inline for (0..nodes) |pivot| {
+        const over = F.splat(1) / block[directions + pivot][directions + pivot];
+        inline for (pivot + 1..nodes) |k| block[directions + pivot][directions + k] *= over;
+        inline for (0..pivot + 1) |k| inverse[pivot][k] *= over;
+        inline for (0..nodes) |row| if (row != pivot) {
+            const share = block[directions + row][directions + pivot];
+            inline for (pivot + 1..nodes) |k| block[directions + row][directions + k] -= share * block[directions + pivot][directions + k];
+            inline for (0..pivot + 1) |k| inverse[row][k] -= share * inverse[pivot][k];
+        };
+    }
+    // The inner nodes' volts along the terminals', and the terminals' currents along the inner rows', both negated.
+    var along: [nodes][directions]F.V = undefined;
+    var shares: [directions][nodes]F.V = undefined;
+    inline for (0..nodes) |node| inline for (0..directions) |k| {
+        var volts = F.splat(0);
+        var current = F.splat(0);
+        inline for (0..nodes) |other| {
+            volts += inverse[node][other] * g[directions + other][k];
+            current += g[k][directions + other] * inverse[other][node];
+        }
+        along[node][k] = volts;
+        shares[k][node] = current;
+    };
+    var closed: [2][directions][directions]F.V = undefined;
+    inline for (0..directions) |k| {
+        var charges: [sides]F.V = undefined;
+        inline for (&charges, 0..) |*charge, r| {
+            charge.* = c[r][k];
+            inline for (0..nodes) |node| charge.* -= c[r][directions + node] * along[node][k];
+        }
+        inline for (0..directions) |r| {
+            closed[0][r][k] = g[r][k];
+            closed[1][r][k] = charges[r];
+            inline for (0..nodes) |node| {
+                closed[0][r][k] -= g[r][directions + node] * along[node][k];
+                closed[1][r][k] -= shares[r][node] * charges[directions + node];
+            }
+        }
+    }
+    return closed;
+}
+
 /// Closes every element over its inner nodes. Allocates nothing.
 /// The bytes depend neither on the width nor on the workers.
 pub fn close(closing: *const Closing, pool: *exec.Pool) void {
@@ -223,14 +306,13 @@ pub fn close(closing: *const Closing, pool: *exec.Pool) void {
 }
 
 /// Forms the block, the line and what gives the inner nodes of elements `from .. end`, at most 256, of `blocked`
-/// from their staged partials and `zero`, their currents and charges at zero volts as columns of the batch's
-/// elements, at the weight and with the past that `stage` was told of (`Stage.expect`).
-pub fn formRange(stage: *const Stage, blocked: *const Blocked, zero: *const [2][sides_max][]const f64, from: usize, end: usize, width: exec.Width) void {
+/// from their staged partials and what is `kept` of them, at the weight and with the past that `stage` was told of (`Stage.expect`).
+pub fn formRange(stage: *const Stage, blocked: *const Blocked, kept: *const Kept, from: usize, end: usize, width: exec.Width) void {
     const nothing: [part_len]f64 = @splat(0);
     const stride = @as(usize, blocked.instance_count) * stage.lane_count;
-    var lines: Lines = .{ .blocked = blocked, .from = from, .count = end - from, .stride = stride, .lane_count = stage.lane_count, .weights = stage.expected_weights, .out = blocked.entries(stage, 0, from).?, .partials = undefined, .zero = undefined, .past = null, .volts = null };
+    var lines: Lines = .{ .blocked = blocked, .from = from, .count = end - from, .stride = stride, .lane_count = stage.lane_count, .weights = stage.expected_weights, .out = blocked.entries(stage, 0, from).?, .partials = undefined, .zero = undefined, .past = null, .volts = null, .kept = kept };
     lines.read(stage.cells, &nothing);
-    for (&lines.zero, zero, 0..) |*columns, plane, which| for (columns, plane, 0..) |*column, values, side| {
+    for (&lines.zero, kept.zero, 0..) |*columns, plane, which| for (columns, plane, 0..) |*column, values, side| {
         const output = if (which == 0) blocked.shape.current[side] else blocked.shape.charge[side];
         column.* = if (output == Shape.absent) &nothing else values[from..].ptr;
     };
@@ -350,6 +432,37 @@ test "a closed device's block, rows and inner volts are those of its whole syste
             }
             for (sums) |sum| try testing.expectApproxEqAbs(@as(f64, 0), sum, 1e-13);
         }
+    }
+}
+
+test "what a closed device's terminals show of its conductances and capacitances is its closed matrix's value and slope at rest" {
+    // Oracle: the closed matrix itself at no weight and at a small one of either sign, whose
+    // difference over twice the weight is its slope up to the weight's square. Random devices with three inner nodes.
+    var random_state: std.Random.DefaultPrng = .init(0xd3);
+    const random = random_state.random();
+    const F = core.lanes.Lanes(f64, 1);
+    const nodes = 3;
+    const sides = directions + nodes;
+    for (0..200) |_| {
+        var planes: [2][sides][sides]f64 = undefined;
+        for (&planes) |*plane| for (plane, 0..) |*row, r| for (row, 0..) |*value, k| {
+            value.* = random.float(f64) - 0.5 + @as(f64, if (r == k) 4 else 0);
+        };
+        const shown = slopes(F, nodes, planes[0], planes[1]);
+        const small = 1e-5;
+        var at: [3][rows][rows]f64 = undefined;
+        for (&at, [3]f64{ 0, -small, small }) |*block, weight| {
+            var whole: [sides][sides]f64 = undefined;
+            for (&whole, planes[0], planes[1]) |*row, g, c| for (row, g, c) |*value, conductance, capacitance| {
+                value.* = conductance + weight * capacitance;
+            };
+            var right: [sides]f64 = @splat(0);
+            block.* = solved(F, nodes, &whole, &right, 0).block;
+        }
+        for (0..directions) |r| for (0..directions) |k| {
+            try testing.expectApproxEqAbs(at[0][r][k], shown[0][r][k], 1e-13);
+            try testing.expectApproxEqAbs((at[2][r][k] - at[1][r][k]) / (2 * small), shown[1][r][k], 1e-8);
+        };
     }
 }
 
