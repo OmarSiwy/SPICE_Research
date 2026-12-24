@@ -3574,7 +3574,7 @@ section 5); it does not fit this phase's build budget (REQUESTS 46).
 *24 December 2026.* Out of `src/`: the 31 CUDA entries and `launch.zig`, the
 card's calibration, the machine file's cards, every price and verdict on them
 (rent or buy, the host's ceiling, lane rows), the plan's `factor` backend, the
-oracle, and the `.meas` passes a card's lanes would run. `main` at 106e4978 is
+oracle, and, by the owner's word, the `.meas` passes a card's lanes would run (`src/output/`). `main` at 106e4978 is
 the last that holds them. Kept: `exec.Backend`, `exec.device`, the pin
 `evaluate=cuda` with its refusal, and the sample kernel's entry, so that the
 build still makes a PTX and an HSACO image.
@@ -5330,7 +5330,7 @@ single run of a second gains nothing from this card, and nothing picks one unask
 On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
 *Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
 the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
-`src/` is 867 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
+`src/` is 863 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
 
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass

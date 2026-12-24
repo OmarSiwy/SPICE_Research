@@ -73,7 +73,7 @@ cases.
 | `circuit_core` | `src/root.zig` | all of the above except `circuits`, `cases` | re-exports | real |
 | `circuits` | `src/bench/circuits/root.zig` | `core`, `device` | the bench's circuit generators: chain, ring (bare, RC-wired, slow supply), SRAM-like array, toggling flip-flops, RC ladder and mesh, a ripple counter of toggle flip-flops (`digital`), a driven diode ladder (`driven`), a production model's CMOS chain and its inverter chains on two RC supply meshes (`cmos`, `grid`) | real |
 | `bench_cards` | `bench/cards/root.zig` | `circuits` | the `.model` cards of the round-4 BSIM4 deck, one constant per card, for every case and test that names one | real |
-| `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, unchanged |
+| `measure` | `src/output/measure/root.zig` | `core` | `.meas` evaluation over a result | real, ESpice's, without its device passes (DECISIONS G9) |
 | `output` | `src/output/root.zig` | `core`, `measure` | the writers (raw, CSV, PSF, Touchstone, CITI, SST2, FSDB, print), plots and the session | real, ESpice's, unchanged; no importer yet |
 | `sched` | `src/sched/root.zig` | `core`, `exec` | the request tables (queries, edges), the schedule (waves, lane batches, symbolic steps), the run; section 13 | real |
 | `plan` | `src/plan/root.zig` | `core`, `probe`, `exec` | the machine file, problem features, the registered items and the accuracy contract, the cost model, `place` and the plan; section 14 | real |
@@ -449,7 +449,8 @@ distance from the reference path. Every alternative path declares one, and
 
 ## 7. The result boundary
 
-`src/output/` is ESpice's output layer, copied unchanged. It reads a result
+`src/output/` is ESpice's output layer, copied less the device passes of `.meas`,
+which the owner had removed on 24 December 2026 (DECISIONS G9). It reads a result
 only through plain data in `core`: `core.Result`, the two schemas, the
 analysis tag `core.query.Kind` and the measure types. An analysis fills
 those and the layer writes them. docs/OUTPUT.md is the note for analysis
