@@ -68,7 +68,7 @@ const Reader = struct {
                 if (cursor.name() != comptime names.of("targ")) return reader.refuse(control.card, "a 'trig' without its 'targ'", .{});
                 try reader.clause(cursor, analysis == .ac, &made.second, .value);
                 for ([_]Clause{ made.first, made.second }) |one| {
-                    if (one.rise == core.measure_unset and one.fall == core.measure_unset and one.cross == core.measure_unset and one.at == core.measure_no_at) return reader.refuse(control.card, "which edge: 'rise=', 'fall=', 'cross=' or 'at='", .{});
+                    if (one.rise == core.measure_unset and one.fall == core.measure_unset and one.cross == core.measure_unset and !isPlaced(one)) return reader.refuse(control.card, "which edge: 'rise=', 'fall=', 'cross=' or 'at='", .{});
                 }
                 if (made.second.from == open.from) made.second.from = made.first.from;
             },
@@ -77,7 +77,7 @@ const Reader = struct {
                 if (cursor.peek() != 0) {
                     if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
                     try reader.clause(cursor, analysis == .ac, &made.second, .level);
-                } else if (made.first.at == core.measure_no_at) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
+                } else if (!isPlaced(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
             },
             .when => try reader.clause(cursor, analysis == .ac, &made.first, .level),
             else => try reader.clause(cursor, analysis == .ac, &made.first, .value),
@@ -290,4 +290,12 @@ pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
         try reader.measures.append(arena, read);
     };
     return reader.measures.items;
+}
+
+// ---- private ----
+
+/// Whether a clause says where: by a number, or by an earlier measurement.
+fn isPlaced(clause: Clause) bool {
+    for (clause.refs) |ref| if (ref.field == .at) return true;
+    return clause.at != core.measure_no_at;
 }

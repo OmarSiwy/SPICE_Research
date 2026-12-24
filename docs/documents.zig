@@ -11,7 +11,7 @@
 /// docs/TESTING.md, whose known-gap table `tests/known_gaps.zig` checks.
 pub const testing = @embedFile("TESTING.md");
 
-/// The guide to the netlist language, whose decks `tests/frontend_guide.zig` runs.
+/// The guide to the netlist language, whose decks `tests/frontend/guide.zig` runs.
 pub const guide = [_][2][]const u8{
     .{ "README.md", @embedFile("frontend/README.md") },
     .{ "1-first-netlists.md", @embedFile("frontend/1-first-netlists.md") },
