@@ -30,6 +30,7 @@ const Built = @import("place.zig").Built;
 const Names = @import("place.zig").Names;
 const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
+const withParameters = @import("ports.zig").withParameters;
 const Result = core.Result;
 const Error = Notes.Error;
 
@@ -54,7 +55,16 @@ pub const Answers = struct {
         const arena = answers.arena;
         for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
+            // The runs of one card's ports follow each other, and the last has them all behind it.
+            if (ask.ports.len > 0 and query + 1 < job.asks.len and job.asks[query + 1].control == ask.control) continue;
             var named = try shown(arena, &job.built.names, result, ask.without);
+            if (ask.ports.len > 0) {
+                const parameters = try withParameters(arena, ask.ports, report.results[query + 1 - ask.ports.len ..][0..ask.ports.len], named);
+                var worst = status;
+                for (report.statuses[query + 1 - ask.ports.len .. query]) |one| worst = if (worst == .complete) one else worst;
+                try answers.rows.append(arena, .{ .step = job.pass.step, .control = ask.control, .label = try arena.dupe(u8, job.pass.label), .status = worst, .result = parameters });
+                continue;
+            }
             if (ask.solves) named = try answers.withInside(job.built, result, named);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.

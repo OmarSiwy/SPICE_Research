@@ -34,6 +34,7 @@ const Files = @import("files.zig").Files;
 const Code = @import("notes.zig").Code;
 const Notes = @import("notes.zig").Notes;
 const Place = @import("cursor.zig").Place;
+const Port = @import("ports.zig").Port;
 const Source = @import("source.zig").Source;
 const Variant = elaborate.Variant;
 const Error = Notes.Error;
@@ -109,6 +110,8 @@ pub const Built = struct {
     parted: bool,
     /// Where its switches turn.
     turns: []const Turn,
+    /// The sources that are ports, as they were placed.
+    ports: []const Port,
 };
 
 /// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
@@ -171,6 +174,7 @@ const Placer = struct {
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
+    impedances: std.ArrayList(Port) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -253,10 +257,17 @@ const Placer = struct {
         const ground = core.circuit.ground;
         const rows = variant.template.of('v');
         for (rows.node, variant.sources, rows.place, 0..) |at, source, place, row| {
-            const plus, var minus = nodes.pair(at);
+            var plus, var minus = nodes.pair(at);
             if (plus == minus) {
                 try placer.fault(.value, place, "both ends of this source are one node", .{});
                 continue;
+            }
+            if (source.port != 0) {
+                try placer.impedances.append(placer.elaborator.kept, .{ .number = source.port, .source = @intCast(placer.sources.items.len), .plus = plus, .minus = minus, .ohms = source.ohms });
+                // The source itself, behind its impedance, holds a node ngspice calls so.
+                const inner = placer.builder.node(try placer.arena.print("{s}#res", .{try placer.inPath(placer.elaborator.outline.files.wordAt(place))}));
+                try placer.device(variant.behind[row], &.{ plus, inner, plus, inner }, place, false);
+                plus = inner;
             }
             // Whoever follows this source's current stands in line behind it.
             for ("fhw") |letter| {
@@ -441,7 +452,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;
         for (variant.drivers) |driver| counts[driver.card] += times;
-        for (variant.quiet) |quiet| if (quiet.card != outlines.none) {
+        for ([_][]const elaborate.Placed{ variant.quiet, variant.behind }) |list| for (list) |quiet| if (quiet.card != outlines.none) {
             counts[quiet.card] += times;
         };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
@@ -508,7 +519,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         opened += @intFromBool(is);
     }
     assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .ports = placer.impedances.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .grounded = placer.grounded.items,
@@ -567,6 +578,11 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
         inner += template.of(letter).place.len;
         for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
     }
+    // And one between a port's source and its impedance.
+    for (variant.sources, template.of('v').place) |source, place| if (source.port != 0) {
+        inner += 1;
+        extent.bytes += files.wordAt(place).len + "#res".len;
+    };
     extent.nodes += extent.own + inner;
     extent.ranks = own;
     extent.ports = ports;

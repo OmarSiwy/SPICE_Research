@@ -25,6 +25,7 @@ const number = @import("number.zig");
 const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const place = @import("place.zig");
+const ports_module = @import("ports.zig");
 const Built = place.Built;
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
@@ -47,9 +48,10 @@ pub const Asked = struct {
 
 /// A query's card, a row of `Outline.controls`; the first time a transient
 /// prints; how far a small signal is turned, in degrees; what the axis of a
-/// sweep is called; what the names of columns nobody asked for start with; and
-/// whether every point of its result is one the circuit was solved at.
-pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "" };
+/// sweep is called; what the names of columns nobody asked for start with;
+/// whether every point of its result is one the circuit was solved at; and of
+/// a run that drives one port the circuit's ports, in the order of their runs.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "", ports: []const ports_module.Port = &.{} };
 
 const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
 
@@ -135,10 +137,21 @@ const Asker = struct {
                 try asker.query("pz", asker.pz.items.len - 1);
                 asker.asks.items[asker.asks.items.len - 1].without = without;
             },
+            .sp => {
+                const ports = try asker.portsOf(control);
+                const sweep = try asker.sweepOf(control, cursor);
+                const at = cursor.place();
+                if (cursor.peek() != 0 and try evaluator.value(cursor) != 0) return asker.refuse(.unsupported, at, "the noise of ports is not built", .{});
+                for (ports) |port| {
+                    try asker.ac.append(arena, .{ .source = .from(port.source), .sweep = sweep });
+                    try asker.query("ac", asker.ac.items.len - 1);
+                    asker.asks.items[asker.asks.items.len - 1].ports = ports;
+                }
+            },
             .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
         }
         const reads_all = switch (control.kind) {
-            .op, .ac, .noise, .tf, .pz => false,
+            .op, .ac, .noise, .tf, .pz, .sp => false,
             // They look at the rest of their card themselves, or in a place of their own.
             .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => true,
         };
@@ -151,6 +164,20 @@ const Asker = struct {
             if (cursor.peek() == 0) return evaluator.notes.warn(&evaluator.outline.files, .ignored, at, "the noise of each element is not given, only the sum", .{});
         }
         return asker.refuse(.unsupported, at, "what stands from here on this card is not read", .{});
+    }
+
+    /// The circuit's ports by number: 1, 2 and so on, each once.
+    fn portsOf(asker: *Asker, control: Control) Error![]const ports_module.Port {
+        const ports = try asker.arena.dupe(ports_module.Port, asker.built.ports);
+        std.mem.sort(ports_module.Port, ports, {}, ports_module.before);
+        if (ports.len == 0) return asker.refuse(.form, control.card, "no source is a port ('v1 in 0 portnum 1 z0 50')", .{});
+        for (ports, 1..) |port, due| {
+            if (port.number == due) continue;
+            const place_of = asker.built.names.sources[port.source].place;
+            if (port.number < due) return asker.refuse(.form, place_of, "port {d} is there twice", .{port.number});
+            return asker.refuse(.form, place_of, "a circuit with a port {d} has no port {d}", .{ port.number, due });
+        }
+        return ports;
     }
 
     /// `.pz in+ in- out 0 vol pol|zer|pz`; `.pz v(out) source`; or `.pz`
@@ -409,7 +436,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 /// Whether any card asks for an analysis; refused where none does.
 pub fn asksAny(evaluator: *Evaluator) Error!void {
     for (evaluator.outline.controls.items) |control| switch (control.kind) {
-        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz => return,
+        .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp => return,
         .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
     };
     return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
@@ -428,11 +455,11 @@ fn refuse(evaluator: *Evaluator, code: Code, at: Place, comptime format: []const
 
 fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Asked, rests: *bool) Error!void {
     switch (control.kind) {
-        .op, .dc, .ac, .noise, .tf, .sens, .pz => {
+        .op, .dc, .ac, .noise, .tf, .sens, .pz, .sp => {
             rests.* = true;
             asked.settings.noise = asked.settings.noise or control.kind == .noise;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
-            asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz;
+            asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz or control.kind == .sp;
         },
         .temperature => asked.settings.temperature = try evaluator.value(cursor),
         .tran => {

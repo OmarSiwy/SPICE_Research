@@ -127,6 +127,8 @@
         .{ .path = "frontend/root.zig", .probe = .both },
         // A netlist's switches: where they stand and turn, an oscillator against its closed form, what is refused.
         .{ .path = "frontend/switches.zig" },
+        // A netlist's cards for radio circuits: ports of any number, each against what is worked out by hand.
+        .{ .path = "frontend/radio.zig" },
         // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
         .{ .path = "frontend/guide.zig" },
         .{ .path = "placement/root.zig" },

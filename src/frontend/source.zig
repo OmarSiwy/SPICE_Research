@@ -34,7 +34,13 @@ pub const Source = struct {
     shape: ?waveform.Shape = null,
     /// How many of it stand side by side: a current source's alone.
     parallel: f64 = 1,
+    /// Its number as a port, 0 for none, and the ohms a port has in series.
+    port: u32 = 0,
+    ohms: f64 = 50,
 };
+
+/// The most ports of a circuit: each is a run of its own, and their parameters are three columns a pair.
+const ports_max = 1000;
 
 const Keyword = enum { dc, ac, m, pulse, sin, sine, pwl, td, r, exp, sffm, am, trnoise, trrandom, external, pat, distof1, distof2, portnum, z0 };
 
@@ -75,7 +81,15 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             .r => if (try evaluator.value(cursor) >= -0.5) return refuse(evaluator, .unsupported, item.place, "a pwl that repeats is not built", .{}),
             .exp => source.shape = try exponential(evaluator, item.place, try numbers(evaluator, cursor, 2, 6), clock),
             .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
-            .portnum, .z0 => return refuse(evaluator, .unsupported, item.place, "a source with an impedance of its own is not built", .{}),
+            .portnum => {
+                const number = try evaluator.value(cursor);
+                if (!(number >= 0 and number <= ports_max) or number != @trunc(number)) return refuse(evaluator, .value, item.place, "'portnum' counts the ports from 1, not {d}", .{number});
+                source.port = @intFromFloat(number);
+            },
+            .z0 => {
+                source.ohms = try evaluator.value(cursor);
+                if (!(source.ohms > 0) or !std.math.isFinite(source.ohms)) return refuse(evaluator, .value, item.place, "'z0' is a resistance above zero, not {d}", .{source.ohms});
+            },
             .distof1, .distof2 => {
                 try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "'{s}' of a source is not read: no analysis here asks for it", .{word});
                 while (opensValue(cursor.peek())) _ = try evaluator.value(cursor);
