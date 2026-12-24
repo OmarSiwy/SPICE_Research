@@ -181,7 +181,6 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         .{ .bar = .ngspice_point, .reason = .ngspice_point_asked },
         .{ .bar = .grid_or_method, .reason = .replay_not_judged },
         .{ .bar = .crossings, .reason = .replay_not_judged },
-        .{ .bar = .kept_state, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 4 }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 1 }, .bypass = .budget, .reason = .registered },
         .{ .pins = .{ .bypass = .none }, .reason = .pinned },

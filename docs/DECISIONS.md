@@ -3979,7 +3979,7 @@ The plan took TR-BDF2 for every transient with one digital block, however small,
 Nobody chose it otherwise. *Who still needed it:* the window, the forecast, the periodic analyses and the crossings did not. A digital block's events are located on the dense output of the trapezoid's step, and `tests/digital.zig` counts the same edges with it as before; shooting's opening step needed one number, `gamma`, and has it (`periodic/flow.zig`).
 *What went with it:* its stages in the clock, the past and Newton's first iterate, a plane that every transient multiplied by zero at every step, the defect audit (`Steps.audit`), the feature `digital_share` and the item. 593 lines fewer in `src/`, 259 in tests and build.
 *Measured:* `logic_1k_flipflop`, 1,000 transistors and one divider, 0.186 of its time at one worker and at four (nine turns, Zen 2; 5,231 iterations to 1,180). Every other circuit of the 102 has the same bytes, at one worker and at four, and takes 0.991 and 0.992 of the time (seven decks, eleven pairs).
-*Replay does not come back beside a digital block:* RB5's bar for a model that keeps state is a rule of its own. Pinned, replay takes that deck to 0.117 and 0.069. The bar was judged and stays by its line, though what missed was mostly the test: dividers that never switched on four of seven decks. Where they switched the arms are at most 0.3 uV apart.
+*Replay came back beside a digital block a day later* (RB9): RB5 had a bar of its own for a model that keeps state. That deck is then at 0.117 and 0.069 of its old time.
 *If it is wanted again:* the last commit with it is 89c3445a, and its index rows say what it must win.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
@@ -4875,10 +4875,10 @@ A model with memory from step to step does not replay: BSIM4 has none (VK10).
 **RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
 A run that nobody asked to replay must not fail because it would. So the
 planner leaves replay out, and the plan's reason says it, where a
-batch asks for or holds what it was not judged with: ngspice's own point
+batch asks for what it was not judged with: ngspice's own point
 (`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
-watched crossings, a pinned window of steps, or a model that
-keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
+watched crossings, or a pinned window of steps (`Reason.replay_not_judged`).
+A model that keeps state was in the list until RB9. What the rows ask is one feature,
 `Features.replay_bar`, read from every transient row of the session and not
 from those of one batch, so that no row's point depends on how the rows are
 cut into batches. A pin of replay still runs on another grid, with another
@@ -4936,6 +4936,12 @@ where the staged current and charge took 30; those now stay behind until a step 
 *Measured* (Ryzen 9 3950X): the dealing, four workers, `digital_pll` 0.94 and `logic_10k` 0.97 of the whole run, evaluation 0.82 and 0.86;
 one worker 0.99 to 1.02. The lines alone gave nothing by the clock (0.99 to 1.005), against what the count of numbers promised; they stay since they are no more code.
 *Bits.* The rows round otherwise: at most 1.6e-9 V over 14 decks, the same steps.
+
+**RB9. What keeps state bars its own batch from replay, not its circuit.** (24 December 2026; the lead's rule, `research/kinds/README.md`, "Second try".)
+A sleeper's state must not change while it sleeps. That is a condition on the batch that sleeps, and replay asked it already: it takes a BSIM4 whose model keeps no state (`kept_shape.zig`). A divider beside the transistors is evaluated whole at every iteration and has no business in a transistor's line. The planner had a second bar, on the whole circuit, for want of a test: one divider and nobody slept.
+*Judged* on eight decks with dividers that switch, by a line written first: the same steps, and the two loops as far apart as without dividers, at most 1.55 uV. The bar is out of `plan.ReplayBar`.
+*Gives:* `logic_1k_flipflop` 0.636 of its time at one worker, 0.373 at four. Circuits without such a model keep their bytes.
+*For later models:* a switch, a line or a transistor that keeps something from step to step needs nothing here; its own batch does not replay until its state is part of the rule.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 
