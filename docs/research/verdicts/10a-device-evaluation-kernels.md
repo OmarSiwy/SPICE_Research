@@ -303,6 +303,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Measured.** 365 to 49 ns an evaluation on 1,002 transistors of one card, 73 on 148 of two, 103 on 14, 156 to 278 where one or two transistors fill one lane of four. So a small circuit of ten cards keeps about a third of the gain a large one has.
 - **Missed.** The same steps, on one oscillator, and iterations within 1%, on one sweep and one operating point, all three by rounding (moving a card's value by 1e-14 moves them as far without a kernel); the library's compile time, by 3 s of 30; the 1.5 times ngspice I expected (1.0).
 - **Lesson.** A fact about every kernel ("kernels are made of gated models alone") was written as a shortcut in the wave order's admission; the first other kernel made it false, and bipolar sweeps five times slower. Look for what the code concludes from a thing being there.
+- **Not clean.** `vreg` and `gilbert_mixer` are held-out circuits, and the line and two shapes were made with them in view.
 - **Lesson.** A kernel's other cost is what the core stores for it: see `reference-entries`, without which two of five times were missed.
 - **On a card.** The same shapes; not timed.
 - **Evidence.** [DECISIONS VK12](../../DECISIONS.md).

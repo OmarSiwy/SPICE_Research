@@ -2467,7 +2467,9 @@ before the card (now the card first). Shapes differ where a card fixes a whole e
 - The 141 decks without a bipolar keep their bytes.
 *Against ngspice 47*, both run again side by side, one core: 0.43 to 4.5, **1.0 in the middle** of 15 rows (0.67 of 16 before; `bandgap.tran` is refused for its MOS1's charge);
 (On the tree merged with `main`, with the shapes against without: `ecl_chain_1k` 0.32, `mcnc_opampal` 0.45, `mcnc_latch` 0.52, `gilbert_mixer.tran` 0.50, `vreg` 0.52, `linear_supply` 0.91.)
-`ecl_chain_1k` 2.30, `gilbert_mixer.tran` 1.27, `mcnc_opampal` 1.00, `vreg` 0.73, `bandgap.dc` 0.43. Less than the 1.5 expected. Evaluation is now 20 to 50% of a run; the rest is
+`ecl_chain_1k` 2.30, `gilbert_mixer.tran` 1.27, `mcnc_opampal` 1.00, `vreg` 0.73, `bandgap.dc` 0.43. Less than the 1.5 expected.
+*Held-out circuits were used,* against the rule of `research/coverage/circuits.tsv`: the line itself judges by `gilbert_mixer` and `vreg`, and the two shapes without a resistance are `vreg`'s own cards.
+So neither says anything of a circuit not seen; without them the middle is 0.95 of 12 rows. Evaluation is now 20 to 50% of a run; the rest is
 assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
 
 **VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
