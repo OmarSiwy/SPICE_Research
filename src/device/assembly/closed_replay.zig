@@ -30,6 +30,7 @@ const state = @import("replayed.zig");
 const Blocked = @import("blocks.zig").Blocked;
 const Shape = @import("kept_shape.zig").Shape;
 const nodes_max = @import("kept_shape.zig").nodes_max;
+const sides_max = @import("kept_shape.zig").sides_max;
 const Stage = @import("stage.zig").Stage;
 const turned = @import("turned.zig").turned;
 const budget = solver.nonlinear.budget;
@@ -77,14 +78,33 @@ pub const Transistors = struct {
     pub fn charges(own: *const Transistors, from: usize, end: usize) void {
         const shape = &own.blocked.shape;
         const sides = shape.sides();
-        const base = own.iterateOf(shape.unknown[directions]);
-        for (shape.charge[0..sides], shape.capacitance[0..sides]) |charge, partials| {
+        var potentials: [sides_max][]const f64 = undefined;
+        for (potentials[0..sides], 0..) |*of, side| of.* = own.iterateOf(shape.unknown[side + @intFromBool(side >= directions)]);
+        const reference = own.iterateOf(shape.unknown[directions]);
+        // A row's charge after the other, each with its partials: one pass over a record.
+        var sites: [sides_max]struct { charge: u8, out: []f64, first: u8, end: u8 } = undefined;
+        var partials: [sides_max * sides_max]struct { output: u8, side: u8 } = undefined;
+        var site_count: usize = 0;
+        var count: u8 = 0;
+        for (shape.charge[0..sides], shape.capacitance[0..sides]) |charge, along| {
             const out = own.staged(charge) orelse continue;
-            for (out[from..end], from..) |*value, element| value.* = own.recordOf(element)[charge];
-            for (partials[0..sides], 0..) |partial, k| if (partial != Shape.absent) {
-                const volts = own.iterateOf(shape.unknown[k + @intFromBool(k >= directions)]);
-                for (out[from..end], from..) |*value, element| value.* += own.recordOf(element)[partial] * (volts[element] - base[element]);
+            const first = count;
+            for (along[0..sides], 0..) |partial, side| if (partial != Shape.absent) {
+                partials[count] = .{ .output = partial, .side = @intCast(side) };
+                count += 1;
             };
+            sites[site_count] = .{ .charge = charge, .out = out, .first = first, .end = count };
+            site_count += 1;
+        }
+        for (from..end) |element| {
+            const record = own.recordOf(element);
+            var volts: [sides_max]f64 = undefined;
+            for (volts[0..sides], potentials[0..sides]) |*volt, of| volt.* = of[element] - reference[element];
+            for (sites[0..site_count]) |site| {
+                var charge = record[site.charge];
+                for (partials[site.first..site.end]) |partial| charge += record[partial.output] * volts[partial.side];
+                site.out[element] = charge;
+            }
         }
     }
 

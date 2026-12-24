@@ -504,7 +504,7 @@ fn Batch(comptime T: type) type {
             const assembled = probe.begin(site.io);
             const read: [4][]const f64 = .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] };
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
-            integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
+            if (self.interpolates(context)) integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
@@ -585,11 +585,17 @@ fn Batch(comptime T: type) type {
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
         }
 
+        /// Whether some step's dense output is read, which alone takes the unknowns' rates: where a crossing is watched, or B5 audits its steps.
+        fn interpolates(self: *const Self, context: Context(T)) bool {
+            return self.watch.sides.len > 0 or context.integrator == .step_machine;
+        }
+
         /// The rates of the new point's charges and unknowns and, for the
         /// bound of a step, the devices' own charges and theirs: B5 bounds a
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
-            for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
+            self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
+            if (self.interpolates(context)) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
             if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 
