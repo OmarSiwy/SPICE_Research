@@ -4,3 +4,5 @@ zig-pkg
 .foundation-done
 __pycache__/
 *.whl
+bsim4*.out
+b3v3*check.log

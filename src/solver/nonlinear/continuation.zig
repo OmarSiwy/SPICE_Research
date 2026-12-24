@@ -50,6 +50,7 @@
 //!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn startSettled(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn acceptSettled(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn ends(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn loading(ladder: Ladder) bool`
@@ -271,6 +272,13 @@ pub const Ladder = struct {
         assert(!ladder.loads(lane));
         ladder.phases[lane] = .settled;
         return ladder.options.itl1;
+    }
+
+    /// Ends the climb of `lane`, which failed on every rung, at the point the
+    /// caller let it settle at: no solve can confirm one whose level only a charge holds.
+    pub fn acceptSettled(ladder: *Ladder, lane: usize) void {
+        _ = ladder.startSettled(lane);
+        _ = ladder.finish(lane, .transient);
     }
 
     /// Whether `lane` has just been moved to a plain Newton from zero, which
