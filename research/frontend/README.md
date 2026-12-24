@@ -8,6 +8,7 @@ What `tests/frontend/` is too small for. The reader is `src/frontend/`; its plan
 | `driver.zig` | `zig build frontend-driver`: times reading and building a deck, compares its circuit with a dump's (`same=`), runs it (`run`, `run=<raw file>`) |
 | `same.py` | writes the 36 circuits of `research/vs-ngspice/compare.py` as decks and as dumps and asks the driver whether each pair is one circuit, bit for bit |
 | `corpus.py` | runs ESpice's decks with known answers (Scouren/Conformance-Suite, `tests/netlist`) and gives each a verdict: `pass`, `refused` and why, `wrong`, `failed` (stopped), `crashed`, `unjudged` |
+| `expressions.py` | asks ngspice for every expression of the test in `src/frontend/expression.zig`; three differ, on purpose |
 | `prototype.zig` | the throwaway the plan's timings come from: the masks, the names in one table and in shards, with and without prefetch, beside a plain reader |
 | `decks/sky130_inverter.sp` | two transistors of SkyWater's 130 nm process |
 

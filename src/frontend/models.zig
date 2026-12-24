@@ -13,7 +13,6 @@
 //! - `pub fn kindOf(name: []const u8) ?device.Kind`
 //! - `pub fn polarityOf(name: []const u8) ?[]const u8`
 //! - `pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8`
-//! - `pub fn isBinned(name: []const u8) bool`
 //! - `pub fn inMetres(name: []const u8, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 
@@ -111,11 +110,6 @@ pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8 {
         }
     }
     return null;
-}
-
-/// Whether ngspice picks among the bins of model `name` by a transistor's length and width.
-pub fn isBinned(name: []const u8) bool {
-    return std.mem.eql(u8, name, "bsim3") or std.mem.eql(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "hisim");
 }
 
 /// Turns the mobility of a BSIM4 card in square centimetres into square

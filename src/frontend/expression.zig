@@ -551,8 +551,8 @@ const Walked = struct {
 };
 
 test "expressions bind and round as ngspice's formula does" {
-    // Oracle: each value worked by hand from `xpressn.c`; those that surprise were also
-    // printed by ngspice 47 (`research/frontend/expressions.py`).
+    // Oracle: each value worked by hand from `xpressn.c`, and ngspice 47's own
+    // but for three of them (`research/frontend/expressions.py`).
     const cases = [_]struct { []const u8, f64 }{
         .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
         .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
