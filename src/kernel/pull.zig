@@ -121,12 +121,14 @@ fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, co
     pool.run(context.active, context, struct {
         fn share(given: *const Context, index: u32, _: u32) void {
             // A copy nothing else names: read through `given`, each slice would be loaded again after every value written.
-            const shared = &@as(Context, given.*);
+            var shared = given.*;
             const end = cutAt(shared.order.work, index + 1, shared.active);
             const refs = shared.order.refs[cutAt(shared.order.work, index, shared.active)..end];
-            for (refs) |ref| {
-                if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk) else chunk(W, dynamics, .matrix, shared, ref.chunk);
-            }
+            // One lane, as nearly every run has, is compiled for itself: no loop over lanes, no product in an index.
+            if (shared.lane_count == 1) {
+                shared.lane_count = 1;
+                for (refs) |ref| either(W, dynamics, &shared, ref);
+            } else for (refs) |ref| either(W, dynamics, &shared, ref);
         }
     }.share);
 }
@@ -146,9 +148,14 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
     return low;
 }
 
+/// Chunk `ref` of either table.
+inline fn either(comptime W: usize, comptime dynamics: Dynamics, shared: *const Context, ref: Order.Ref) void {
+    if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk) else chunk(W, dynamics, .matrix, shared, ref.chunk);
+}
+
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups or one at a time.
-fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
+inline fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
     // The lanes' types of eight inlined destinations.
     @setEvalBranchQuota(20_000);
     const lists = &@as(Table, (if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table).*);
