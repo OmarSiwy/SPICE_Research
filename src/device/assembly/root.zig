@@ -69,6 +69,7 @@ const kept_shape = @import("kept_shape.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
+const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
@@ -190,8 +191,11 @@ pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: 
 /// that point for the next iteration. Every other batch is evaluated as
 /// `evaluate` evaluates it. With bypass, only the instances whose inputs
 /// changed are evaluated, each distinct state once, and the staged bytes
-/// are the same. Opens one `evaluate` region per batch, with the instances
-/// evaluated times lanes as items; the limiting kernels run inside it. The
+/// are the same. But for a cold start and with bypass, the production
+/// batches go as one run across `pool`, cut over all of them
+/// (`kernel.library.run`). Opens one `evaluate` region for those and one for
+/// every other batch, with the instances evaluated times lanes as items; the
+/// limiting kernels run inside it. The
 /// staged bytes do not depend on the worker count, nor on `width`.
 /// Allocates nothing.
 /// Asserts the size of `x` and that its ground entry is zero in every lane.
@@ -224,8 +228,24 @@ pub fn linearize(
         const scope = probe.begin(site.io);
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
     }
+    const sharing = probe.begin(site.io);
+    var shares: usize = 0;
+    var columns: usize = 0;
+    var shared: u64 = 0;
     for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        if (batch.plane != plane) continue;
+        if (batch.plane != plane or !goesShared(stage, batch, index, starting)) continue;
+        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
+        stage.shares[shares] = run.shareOf(stage.columns[columns..], batch, offsets, stage, .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count }, .moved, layout.widthOf(index, width));
+        shares += 1;
+        columns += planes.columnsNeeded(batch);
+        shared += @as(u64, batch.instance_count) * lane_count;
+    }
+    if (shares > 0) {
+        kernel.library.run(pool, stage.shares[0..shares]);
+        probe.end(sharing, site.io, site.ledger, site.worker, site.query, .evaluate, shared);
+    }
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        if (batch.plane != plane or goesShared(stage, batch, index, starting)) continue;
         if (stage.kept) |kept| if (kept.replays(index)) continue;
         const scope = probe.begin(site.io);
         const record = device.layoutOf(device.kindOf(batch));
@@ -387,6 +407,15 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 }
 
 // ---- private ----
+
+/// Whether `linearize` evaluates batch `index` in the run it shares out over
+/// batches: one that goes through its library, whole and at its own iterate.
+fn goesShared(stage: *const Stage, batch: Batch, index: usize, starting: bool) bool {
+    if (stage.bypass != null) return false;
+    if (stage.kept) |kept| if (kept.replays(index)) return false;
+    const kind = device.kindOf(batch);
+    return device.handWrittenOf(kind) == null and !(starting and device.layoutOf(kind).limits);
+}
 
 /// Gathers the unknowns of instances `first .. end` of batch `index` from
 /// `x` into their columns of `plane` (`stage.unknowns` or `stage.limited`).

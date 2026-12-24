@@ -97,4 +97,5 @@ test {
     _ = limit;
     _ = sum;
     _ = accept;
+    _ = library;
 }

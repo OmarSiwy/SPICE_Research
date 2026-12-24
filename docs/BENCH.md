@@ -34,7 +34,7 @@ the stage's own unit, so `ns/item` is the stage's cost per unit of work.
 | `stamp_linear` | `op.Batch.start`: the step-size planes (constant batches pulled, linear elements stamped by slot, source values); once per lane batch | slots and rows written, times lanes |
 | `transfer` | host to device and back | bytes (no case runs on a card: never opened) |
 | `launch_sync` | kernel launches and their syncs | launches (never opened) |
-| `evaluate` | `assembly.linearize`: one region per device batch, the device limiting (`Limit`, `Shift`: EM1's junctions, SQL's gate and drain) inside it (request 14, DECISIONS L3, C6) | instances times lanes |
+| `evaluate` | `assembly.linearize`: one region for the production batches that are evaluated whole (KR9), one for those that replay, one for every other batch, the device limiting (`Limit`, `Shift`: EM1's junctions, SQL's gate and drain) inside it (request 14, DECISIONS L3, C6) | instances times lanes |
 | `assemble` | the technique's `assemble`: the iteration plane pulled, `J = G_step + G`, the residual `G_step x + offset + f` (one matrix-vector product); then, while some lane is on a rung of the ladder or holds nodesets, `homotopy.load` (a second call) | slots and rows, times lanes; for the load, the entries it wrote |
 | `factor` | `direct.factor` (each lane's first, pivoted factor, then replays; or dense LU, pinned) and the singular flags | multiply-add pairs done, every lane's |
 | `solve` | the right-hand side `-r` and `direct.solve` | right-hand sides |

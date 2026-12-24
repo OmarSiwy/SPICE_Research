@@ -289,3 +289,46 @@ It packs the commit (`pack.sh`: the build's paths, comments and test blocks blan
 `launch.py`'s `main` strings together the steps this measurement ran one at a time; it has not itself been run end to end, as the shell here cannot reach Modal. Where it cannot (as here), the same steps go through the Modal tools: `pack.sh <commit> <dir>`; each chunk and script put with `launch.py`'s `put` and `script` in one `modal_exec_python` call each (the sha256 prefix checked before the write); the image built with `modal-image-build < Dockerfile`; the sandbox started with `start`; the outputs bundled by `compact.py`'s functions on the Modal side and read back as base64 through a tool result saved to a file (under 30,000 characters a call, so in parts); then `python3 -I report.py runs/<run> [runs/<other run>]` here.
 
 Files: `remote.sh` (every phase in the container), `measure.py` (the runs), `pool_probe.zig`, `siblings.c` and `cores.py` (the cores), `compact.py`, `report.py`, `launch.py`, `pack.sh`, `strip.py`, `Dockerfile`, `models.sha256`; `SPEND.md` the ledger; `runs/` every container's outputs (`probe-1`, `run-1` to `run-4`; `run-2` and `run-4` complete; the full records stay on the volume).
+
+## One evaluation shared out over all cards (24 December 2026)
+
+**What was seen** (Ryzen 9 3950X, one L3, 4631fcd9). Without replay the evaluation of the transistors runs on one worker whatever the pool has: `logic_1k` 195 ms at one and 197 at four, `logic_100` 19.2 and 19.3. A run is cut at 8,192 outputs, 424 transistors with a kernel (VK8, "Open: the grain"), and each card is a run of its own: `logic_1k` has cards of 261, 262, 339 and 184, `logic_100` of 25, 24, 35 and 14.
+An iteration of `logic_100` takes 21 us at one worker: 77% is the evaluation, four runs of some 4 us with a pool's worth of nothing between them; the matrix pull is 2.2, and every other run under 1 us. So the evaluation is what there is to share, and the rest is not.
+A scan of the one constant (whole runs at four workers over today's at four; geometric means): three decks of 1,000 transistors 0.53, 0.49 and 0.47 at 2,048, 1,024 and 512 outputs; five of about 100 1.00, 0.99 and 0.85. A finer grain cannot help cards smaller than it.
+
+**The form.** One pool run over every card that goes through its library, cut into as many pieces of like cost as there are workers, at whole vectors, and into fewer where a piece would be too small to pay for a meeting. Where it is cut moves no byte: every element is computed alone, at any width (VK1), so F6's reason for chunks that do not follow the workers does not hold here. At one worker it is today's calls.
+Hand-written models, a cold start and bit-equal bypass keep their way.
+
+**Line, committed before its code.** Whole runs, pairs, undisturbed, over today's program at as many workers:
+
+| Decks | 1 worker | 2 workers | 4 workers |
+|---|---|---|---|
+| about 100 transistors: `ring_100`, `logic_100`, `sram_100`, `sampler_100`, `mesh_100` | mean at most 1.01, none over 1.02 | mean at most 0.80 | mean at most 0.65, none over 0.85 |
+| 1,000 without replay: `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `mesh_600` | the same | mean at most 0.70 | mean at most 0.45, none over 0.65 |
+| another model: `ring_1k_bsim3`, `logic_1k_b3soifd` | the same | | mean at most 0.60 |
+| guard, 15 decks as they come | mean at most 1.01, none over 1.02 | | the same |
+
+The same bytes at 1, 2, 4, 8 and 16 workers and as today on the 102 circuits of `research/kinds`. At most 80 lines more in `src/`. One miss and it is not merged as it stands.
+**Not covered:** other hosts. On a Xeon 6975P-C a second worker cost 7 to 12% on 1,000 transistors without replay (KR6).
+
+**Result** (d473076b against 4631fcd9; [shared-evaluation.txt](logs-zen2/shared-evaluation.txt)). It misses the line in two numbers, both at four workers on 1,000 transistors without replay.
+
+| Decks | 1 worker | 2 workers | 4 workers |
+|---|---|---|---|
+| about 100 | 0.996, worst 1.002 | 0.705 | 0.562, worst 0.762 |
+| 1,000 without replay | 1.002, worst 1.003 | 0.653 | **0.459** (at most 0.45), worst **0.704**, `mesh_600` (at most 0.65); the other four 0.397 to 0.432 |
+| another model | 0.996 | | 0.547 |
+| guard, 15 decks | 0.998 to 1.002 by group, worst 1.007 | | see below |
+
+- *The guard at four workers* read 1.005, 0.994 and 0.997 by group, with `tran_chain_1k` at 1.072 and `sram_1k` at 1.030 in seven runs, both over the line's 1.02. Two repeats of 20 runs, the old program entered twice, read 0.965 and 0.990, 0.987 and 0.980, no deck over 1.001, the old program against itself 0.995 to 1.004. I take the seven runs for scatter.
+- *Why `mesh_600` cannot make it.* Its evaluation is 0.32 of its run at one worker. Cut in four without loss it would leave 0.69 of the time at four. The line asked for 0.65 without looking at that share, which stood in the region table already.
+- *Bytes*: the same on 102 circuits at 1, 2, 4, 8 and 16 workers, as planned and with replay off (1,020 runs). *Lines*: 77 more in `src/`, 115 with the test.
+
+**The three questions on small circuits** (`logic_100`, one worker, an iteration of 21 us).
+
+1. *Meetings an iteration*: none before, with 17 to 19 pool runs, each of one chunk. Now one, for the evaluation.
+2. *Work between two of them*: 16 us of evaluation, so about 4 us a worker at four, against the microsecond a meeting takes.
+3. *What nobody shares out*: 5 us an iteration, of which the matrix pull 2.2, the exact factor 0.85, the solve 0.5, the bound, histories, rates and Newton's test under 0.8 each. It does not get shorter on four workers, and of `logic_100` it is now 40% of the run.
+
+**Is one core right below some size?** Twenty circuits of 2 to 100 transistors, not in the line: 0.830 at four workers, 0.901 at two, 0.995 at one; worst 1.006, 1.020 and 1.005. The size is not a count of transistors but of vectors: a piece has to hold 24 outputs of a whole vector, and BSIM4 has 19, so two workers share from three vectors on. One card of up to 16 transistors, or two of up to 8 (`w_tank`, `snap`, `sleeper`), stays on one core, and seven transistors in four cards (`opamp_loop`) take 0.76 on four. The first form asked for 48, by arithmetic; a scan of 48, 24 and 12 over 14 circuits read 0.930, 0.844 and 0.833, with 12 costing `w_tank` 6% and `pulse_train` 9% ([shared-evaluation-first-form.txt](logs-zen2/shared-evaluation-first-form.txt)). 24 was chosen on 14 of these twenty.
+With two vectors or fewer, more workers give nothing, and there one core has to get faster.
