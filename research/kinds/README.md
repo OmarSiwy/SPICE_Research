@@ -103,3 +103,13 @@ The plan takes the step machine for every transient with a digital share above z
 - **Fewer steps, the ground of T11, do not appear:** 1.46 times as many are tried, a rejected one counted. T11's decks are slow pulses that settle, where a restart behind every edge is the cost; `pulse_train`, the nearest here, has 0.98 of the steps and 1.19 of the work.
 - **A divider that switches**, `logic_1k_flipflop`: 640 steps, 465 rejections and 5,231 iterations by default, 422, 0 and 1,180 with the trapezoid pinned. It has no reference, so nothing is said of its error.
 - **Not measured:** time. Replay does not run with the step machine, so each iteration costs more there than here counted. Other digital blocks than a divider.
+
+# Replay beside a model that keeps state (RB5's bar `kept_state`)
+
+The planner leaves replay out of a whole circuit as soon as one model in it remembers something from step to step, a divider for one. Only BSIM4 replays, it keeps no state, and the divider is evaluated in full at every iteration beside it (RB3), so nothing should be lost; but it was never judged.
+
+## Line, committed before its runs
+
+**Decks:** `logic_1k_flipflop`, and `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `tran_post_2k` and `digital_pll` with two dividers that switch: the first clocked by a node of the circuit that swings, the second by the first, each output on the circuit's next watched node through 2 fF, so that the state acts back.
+**Arms** B and C as above, all tolerances at 20 settings from 0.999 to 1.001.
+**The bar goes** if on every deck and setting both arms take the same steps, rejections and events, every divider switches at least once, and the largest difference between the arms' waveforms is at most twice that of the same deck without dividers, or under 1 uV. One miss and it stays.
