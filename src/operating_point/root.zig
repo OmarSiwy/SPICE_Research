@@ -31,6 +31,7 @@
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
 //! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
 //! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
+//! - `pub const Record`: how a lane's point was reached.
 //! - `pub const balance`: whether a lane's currents balance (`balance.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
@@ -103,6 +104,9 @@ pub const Point = struct {
 /// still behind it (`wave_order`); `plan.Initialiser` names the same
 /// choice, and `none` is its tag for a batch that solves no operating point.
 pub const Initialiser = enum { none, continuation, wave_order };
+
+/// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
+pub const Record = continuation.Record;
 
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;

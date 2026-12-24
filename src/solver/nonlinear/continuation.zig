@@ -37,6 +37,7 @@
 //! Contents:
 //! - `pub const Rung`, from `rungs.zig` with the next two: plain Newton, gmin stepping, the devices' own, source stepping, a transient.
 //! - `pub const Record`: how one lane's operating point was reached.
+//! - `pub const Missing`: a row that does not balance (`rungs.zig`).
 //! - `pub const Options`: the accuracy options the ladder reads.
 //! - `pub const Ladder = struct`: the ladder state of every lane of a batch.
 //!     - `pub fn init(gpa: Allocator, lane_count: u32, unknown_count: u32, options: Options) Allocator.Error!Ladder`

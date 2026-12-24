@@ -53,6 +53,11 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// A chain's nodes: `vdd`, `in`, then each stage's output.
 const first_output = 2;
 
+/// The nodes of `trigger`, its supply and its input the first two.
+const trigger_nodes = 7;
+/// The starts of one batch.
+const lanes_from = 4;
+
 const LadderFixture = struct {
     ngspice_deviation_volts: f64,
     chains: []const struct { stages: u32, input_volts: f64, outputs: []const f64 },
@@ -127,11 +132,6 @@ fn trigger(gpa: Allocator) !Circuit {
     pair.instance(&b, .{ c2, b2, e }, .{ .is = 1e-15 });
     return b.finish();
 }
-
-/// The nodes of `trigger`, its supply and its input the first two.
-const trigger_nodes = 7;
-/// The starts of one batch.
-const lanes_from = 4;
 
 /// `lanes_from` starts of `trigger`, node by node: its sources at their values, any other node anywhere from 0 to 5 V.
 fn startAnywhere(gpa: Allocator, random: std.Random) ![]f64 {
