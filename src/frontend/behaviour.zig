@@ -58,16 +58,19 @@ pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8,
     var cursor = elaborator.outline.files.at(place);
     _ = cursor.nodeName();
     const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
+    if (read.is_tempered) try nominalTold(elaborator, place);
+    if (read.is_elsewhere) try told(elaborator, place, "'temp' and 'dtemp' of an element by formula are left out, as ngspice does", .{});
     if (letter == 'r') {
         if (elaborator.settings.noise) {
             if (read.is_noisy) return elaborator.refuse(.unsupported, place, "the noise of a resistor that follows the circuit is not built", .{});
-            try elaborator.evaluator.notes.warn(&elaborator.outline.files, .unsupported, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
+            try told(elaborator, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
         }
         const ohms = try scaled(elaborator, formula, read.amount, read.factor / parallel);
         const current = try formula.record(arena, .over, &.{ try formula.voltage(arena, plus, minus), ohms });
         return cardOf(elaborator, template, .amperes, formula, current, place);
     }
     if (letter != 'c') return elaborator.refuse(.unsupported, place, "an inductance that follows the circuit is not built", .{});
+    if (read.is_tempered) try told(elaborator, place, "the temperature coefficients of a capacitor by formula multiply it, as those of a plain one do and as ngspice's manual has it; ngspice 47 divides by them", .{});
     // ngspice makes `c dv/dt` of farads by formula, which loses charge on every swing.
     const charge = if (read.is_charge) read.amount else try formula.charge(arena, read.amount, plus, minus) orelse return elaborator.refuse(.unsupported, place, "the charge of this capacitance is not known here: it is of whole powers of the capacitor's own voltage and tanh of lines in it; write the charge itself, as q=", .{});
     return cardOf(elaborator, template, .coulombs, formula, try scaled(elaborator, formula, charge, read.factor * parallel), place);
@@ -114,12 +117,22 @@ fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, 
             .reciproctc => is_inverse = worth != 0,
         }
     }
-    // `asrcload.c`: from 27 degrees, whatever `tnom` says.
-    const above = (own orelse elaborator.settings.temperature) + warmer - 27;
+    const above = (own orelse elaborator.settings.temperature) + warmer - elaborator.settings.nominal;
     const factor = 1 + first * above + second * above * above;
+    if (factor != 1) try nominalTold(elaborator, place);
     // Side by side, voltages are one and currents add.
     const sides = if (gives == .volts) 1 else several;
     return cardOf(elaborator, template, gives, &formula, try scaled(elaborator, &formula, value, sides * if (is_inverse) 1 / factor else factor), place);
+}
+
+/// Says what a user who compares would else find out.
+fn told(elaborator: *Elaborator, place: Place, comptime format: []const u8, arguments: anytype) Error!void {
+    return elaborator.evaluator.notes.warn(&elaborator.outline.files, .unsupported, place, format, arguments);
+}
+
+/// `asrcload.c` counts from 27 degrees whatever `tnom` says, and its manual from `tnom`.
+fn nominalTold(elaborator: *Elaborator, place: Place) Error!void {
+    if (elaborator.settings.nominal != 27) try told(elaborator, place, "temperature coefficients count from tnom, as ngspice's manual has it; ngspice 47 counts those of a formula from 27 degrees", .{});
 }
 
 /// `factor` times `value`, which may be a number.

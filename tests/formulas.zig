@@ -123,9 +123,7 @@ test "and its small signal is the slope of that value" {
 }
 
 test "resistors and sources of current by formula draw ngspice's currents" {
-    // Oracle: the fixture: temperature coefficients, devices side by side, ends off ground. By hand for `dtemp` on a
-    // resistor by formula, which ngspice loses on its way to a B source and applies to every other: 1.2 kohm at -2 V,
-    // 20 degrees above at 2e-3 and 1e-6.
+    // Oracle: the fixture: temperature coefficients, devices side by side, ends off ground.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     for (fixture.currents) |current| for (fixture.points, current.amperes) |point, amperes| {
@@ -133,8 +131,43 @@ test "resistors and sources of current by formula draw ngspice's currents" {
         const text = try std.fmt.allocPrint(arena.allocator(), "current\n{s}vx x 0 {d}\nvy y 0 {d}\n{s}\n.op\n.end\n", .{ rest, point[0], point[1], current.card });
         try testing.expectApproxEqAbs(amperes, try at(try only(arena.allocator(), text), 0, "i(vx)"), 1e-9 * @abs(amperes) + 1e-15);
     };
-    const warm = try only(arena.allocator(), "warm\n" ++ rest ++ "vx x 0 -2\nr1 x 0 r='1k*(1+0.1*abs(v(x)))' dtemp=20 tc1=2m tc2=1u\n.op\n.end\n");
-    try testing.expectApproxEqRel(2.0 / (1200.0 * (1 + 2e-3 * 20 + 1e-6 * 400.0)), try at(warm, 0, "i(vx)"), 1e-9);
+}
+
+test "temperature on an element by formula: its own is left out, a capacitor's factor multiplies, and both are said" {
+    // Oracle: ngspice 47 drops `dtemp` of a resistor by formula (measured, `inpcom.c`): 1.2 kohm at -2 V. For the farads
+    // ngspice's manual, equation 3.13, and its plain capacitor: 1.1 pF at 127 degrees with 1e-3; 47 gives 0.909 by formula.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    const a = arena.allocator();
+    const warm = try only(a, "warm\n" ++ rest ++ "vx x 0 -2\nr1 x 0 r='1k*(1+0.1*abs(v(x)))' dtemp=20 tc1=2m\n.op\n.end\n");
+    try testing.expectApproxEqRel(2.0 / 1200.0, try at(warm, 0, "i(vx)"), 1e-9);
+    const omega = 2 * std.math.pi * 1e9;
+    for ([_][]const u8{ "1p", "q='1p*v(a)'" }) |farads| {
+        const text = try std.fmt.allocPrint(a, "hot\n.temp 127\nr0 s a 1\nv1 s 0 0 ac 1\nc1 a 0 {s} tc1=1m\n.ac lin 1 1g 1g\n.end\n", .{farads});
+        const turn = omega * 1.1e-12;
+        try testing.expectApproxEqRel(1.0 / (1.0 + turn * turn), try at(try only(a, text), 0, "v(a)"), 1e-7);
+    }
+    for ([_][2][]const u8{
+        .{ "r1 a 0 '1k*(1+v(a))' dtemp=20", "'temp' and 'dtemp' of an element by formula are left out" },
+        .{ "c1 a 0 q='1p*v(a)' tc1=1m", "ngspice 47 divides by them" },
+        .{ "b1 a 0 i=1m*v(a) tc1=1m\n.options tnom=25", "count from tnom" },
+    }) |case| {
+        const deck = try std.fmt.allocPrint(a, "said\n.temp 127\nv1 a 0 1\n{s}\n.op\n.end\n", .{case[0]});
+        var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
+        defer pool.deinit(testing.allocator);
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        var read = try frontend.readText(testing.allocator, testing.io, &pool, &notes, "deck", deck);
+        defer read.deinit();
+        var memory: run.Memory = .init(testing.allocator, testing.io);
+        defer memory.deinit();
+        _ = try read.simulate(&memory, a, testing.io, &pool, &notes, &machine, Unpinned{});
+        errdefer for (notes.rows.items) |note| std.debug.print("{s}\n", .{note.text});
+        try testing.expect(for (notes.rows.items) |note| {
+            if (std.mem.find(u8, note.text, case[1]) != null) break true;
+        } else false);
+    }
 }
 
 test "an E by value gives volts in each of its spellings, and a B's current is an answer" {

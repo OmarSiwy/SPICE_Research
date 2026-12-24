@@ -118,7 +118,12 @@ These need a model that a plain build leaves out, for it takes longer to compile
 
 **A capacitor by formula keeps its charge here, and loses some in ngspice.** Written as a charge, `c1 a 0 q='1p*(v(a)+0.1*v(a)^2)'`, both agree. Written as farads, `c='1p*(1+0.2*v(a))'`, ngspice 47 takes the farads at each moment times the change of the voltage. That sum does not come back to zero: a gf180 MOS capacitor lost 12% of a swing in ten pulses at ngspice's own time steps. Here the farads are integrated and the charge is exact, so expect the two to differ. That works for whole powers of the capacitor's own voltage and for `tanh` of a line in it; any other shape is refused, and you write the charge yourself.
 
-Two more differences from ngspice 47, each where its formula resistor or capacitor does not do what its plain one does: `dtemp` on a resistor by formula counts here and is lost there; `tc1` and `tc2` on a capacitor by formula multiply it here and divide it there. A power of a negative number has the right slope here in `.ac`; ngspice's has the wrong sign for `v(a)^3`.
+What differs from ngspice 47, and is said when a deck uses it:
+
+- `tc1` and `tc2` multiply a capacitor by formula, as ngspice's manual has it and as they do a plain one. ngspice 47 divides by them.
+- The coefficients of a formula count from `tnom`, as the manual has it. ngspice 47 counts from 27 degrees.
+
+A power of a negative number has the slope of its value in `.ac`; ngspice's has the wrong sign for `v(a)^3`. As in ngspice, `temp` and `dtemp` of an R or a C by formula are left out, with a word, and such a resistor makes no noise.
 
 ## S, W
 
