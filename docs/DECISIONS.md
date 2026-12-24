@@ -1276,9 +1276,33 @@ every byte, and 65 of the 66 open coverage decks that had a right answer (six
 decks more fail with and without the check, alike). `logic_10k_mos1` takes 91 iterations for 90:
 3.3 pA are missing between two transistors that carry 4.8 pA, and the point
 moves by 19 uV where Newton allows 423.
+*The limit, chosen by the margin* (the same evening, after that miss). At
+points Newton was right to accept a row misses up to 3.3 of those tolerances
+(20,000 random starts), 2.8 on 139 runs of our decks and the open coverage
+decks (`logic_10k_mos1`). At false points it misses 956 or more, of the 1,000
+that all of the current is. The check refuses past `1 / sqrt(reltol)`, 32 at
+the default: halfway between SPICE's tolerance and nothing balanced, in orders
+of magnitude. With it clause (2) holds: 164 decks, ours and the open coverage
+ones, operating points, sweeps, AC and noise, keep every byte and count, 153
+of them with an answer. An operating point takes 1.00 to 1.03 of the time, from
+0.03 ms (`colpitts`) to 28 ms (`sense_amp_column`), at one worker and at four.
+The cards of SkyWater's process are not among them: none loads (request 57).
+*Shooting and harmonic balance* have it too (`solver/nonlinear/balance.zig`),
+with what the charges move counted among a row's currents; a point that does
+not balance is not accepted yet and Newton goes on. Shooting puts a period's
+start where its own Newton wants it and limits from there. From random starts
+of the trigger it called steps of millions of volts converged, and harmonic
+balance 68 of 1,543 periodic states up to 1e16 V; now neither does.
+*The start stays.* Three other things an unsettled component could hand over
+were tried (`research/starts/unsettled.txt`): its volts with the last point its
+devices were really limited at, which changes nothing on small circuits and
+takes rings of 1,000 and 10,000 stages from 9 iterations to 48; the component
+from zero, and the whole lane cold, 21 or 22 iterations for 5 to 8 on most
+inputs of the trigger. Where that deck takes 150 to 380 iterations, 1.05 to
+1.28 V, ngspice 47 steps gmin too at five of seven inputs, 169 to 269
+iterations; at 1.05 and 1.20 V it gets by with 51 and 32.
 *Elsewhere.* A time step tells the limiter the last accepted point, which
-balanced, and predicts after that; shooting steps the same way, and harmonic
-balance starts from such a run. Neither has the check. A transient from
+balanced, and predicts after that; it has no check. A transient from
 voltages the caller gives (`Start.initial`) tells the limiter those: from
 2,000 random ones of the trigger 474 runs completed, five of them with false
 points and one with nothing else. ngspice takes given voltages the same way. Open.
@@ -3989,7 +4013,7 @@ The plan took TR-BDF2 for every transient with one digital block, however small,
 Nobody chose it otherwise. *Who still needed it:* the window, the forecast, the periodic analyses and the crossings did not. A digital block's events are located on the dense output of the trapezoid's step, and `tests/digital.zig` counts the same edges with it as before; shooting's opening step needed one number, `gamma`, and has it (`periodic/flow.zig`).
 *What went with it:* its stages in the clock, the past and Newton's first iterate, a plane that every transient multiplied by zero at every step, the defect audit (`Steps.audit`), the feature `digital_share` and the item. 593 lines fewer in `src/`, 259 in tests and build.
 *Measured:* `logic_1k_flipflop`, 1,000 transistors and one divider, 0.186 of its time at one worker and at four (nine turns, Zen 2; 5,231 iterations to 1,180). Every other circuit of the 102 has the same bytes, at one worker and at four, and takes 0.991 and 0.992 of the time (seven decks, eleven pairs).
-*Replay does not come back beside a digital block:* RB5's bar for a model that keeps state is a rule of its own. Pinned, replay takes that deck to 0.117 and 0.069. The bar was judged and stays by its line, though what missed was mostly the test: dividers that never switched on four of seven decks. Where they switched the arms are at most 0.3 uV apart.
+*Replay came back beside a digital block a day later* (RB9): RB5 had a bar of its own for a model that keeps state. That deck is then at 0.117 and 0.069 of its old time.
 *If it is wanted again:* the last commit with it is 89c3445a, and its index rows say what it must win.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
@@ -4083,6 +4107,33 @@ at most 64 segments of 4 points or more; from zero it costs tens of
 iterations, so those segments keep 32. The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
+
+**ST12. A sweep is joined only where both sides of a seam are one solution.** (In; the line was written before the code.)
+A sweep means that every point starts from the one before it (ngspice's
+`dctrcurv.c`), so where a circuit has two solutions the way there picks one.
+ST9's segments each start afresh and are joined unchecked: `schmitt_sweep`
+publishes its unstable middle solution from 1.33 to 2.15 V going up and from
+2.11 to 1.29 V going down, 62 and 76 of 401 points. From here a segment also
+solves the next one's first point from its own last; where the two are not one
+solution by the acceptance test at twice its tolerance, the next segment is
+solved again, in order, from there. The line: (1) all 401 points of
+`schmitt_sweep`, up and down, equal ngspice 47's own sweep within that test,
+seen red first; (2) a sweep without hysteresis keeps its bytes at every worker
+count, and its time grows by no more than the seams' solves; (3) no sweep
+publishes a solution that its own order does not reach.
+*What came out* (`src/analysis/dc.zig`; the counts above are an older build's: on `main` 83 points each way).
+(1) Held: 0 of 401 points off ngspice 47's sweep, up and down. `schmitfast`, a
+MOS trigger, was off at 1,222 of 2,001 points by up to 5 V and nobody had
+seen it; now at none. (2) Held: `dc_sweep_64` and `dc_sweep_1024` keep every
+byte, and `schmitt_sweep`'s are the same on 1, 4 and 16 workers. The seams'
+solves are 1.23 of the time on 64 points, cut into 16 segments, and 1.05 to 1.07 on
+1,024; a sweep with hysteresis is solved again behind every seam that parts,
+in order and so on one worker: 1.16 to 1.26 on `schmitt_sweep`, 1.56 and 2.76
+on `schmitfast`. (3) Held by construction, but for a seam whose solve from the
+last point fails: the segment's own start then stands, unchecked.
+*What is left.* `bandgap` is off ngspice at six points, 0.80 to 0.90 V, with
+and without this: a node of it hangs on 1 pA there. Longer segments would
+halve the price on short sweeps, and move their bytes.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
@@ -4792,6 +4843,8 @@ solve more than the same circuit without those nodes; iterations within 1%; the 
 iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on 1,000 transistors, which are ngspice's own counts on both decks;
 the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
 On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
+*What it closed besides.* The wave-order start clamps voltage steps alone, so until 5bc58516 a bipolar's inner base ran free there, and operating
+points of bipolar circuits could come back at hundreds of kilovolts (C12). Rows on bipolars from builds before `main` b9c08d6c do not count.
 *What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
 *On kinds of circuit* (23 December, `research/kinds/README.md`): 1.000 of the exact factor's rms and worst error on six circuits with such nodes, a logic, an SRAM, an amplifier, a ring, a resonator and a chain with wires.
 
@@ -4885,10 +4938,10 @@ A model with memory from step to step does not replay: BSIM4 has none (VK10).
 **RB5. Chosen by the planner, replay steps back; only a pin of both is refused.**
 A run that nobody asked to replay must not fail because it would. So the
 planner leaves replay out, and the plan's reason says it, where a
-batch asks for or holds what it was not judged with: ngspice's own point
+batch asks for what it was not judged with: ngspice's own point
 (`Reason.ngspice_point_asked`); another grid or method than ngspice's trapezoid,
-watched crossings, a pinned window of steps, or a model that
-keeps state (`Reason.replay_not_judged`). What the rows ask is one feature,
+watched crossings, or a pinned window of steps (`Reason.replay_not_judged`).
+A model that keeps state was in the list until RB9. What the rows ask is one feature,
 `Features.replay_bar`, read from every transient row of the session and not
 from those of one batch, so that no row's point depends on how the rows are
 cut into batches. A pin of replay still runs on another grid, with another
@@ -4946,6 +4999,12 @@ where the staged current and charge took 30; those now stay behind until a step 
 *Measured* (Ryzen 9 3950X): the dealing, four workers, `digital_pll` 0.94 and `logic_10k` 0.97 of the whole run, evaluation 0.82 and 0.86;
 one worker 0.99 to 1.02. The lines alone gave nothing by the clock (0.99 to 1.005), against what the count of numbers promised; they stay since they are no more code.
 *Bits.* The rows round otherwise: at most 1.6e-9 V over 14 decks, the same steps.
+
+**RB9. What keeps state bars its own batch from replay, not its circuit.** (24 December 2026; the lead's rule, `research/kinds/README.md`, "Second try".)
+A sleeper's state must not change while it sleeps. That is a condition on the batch that sleeps, and replay asked it already: it takes a BSIM4 whose model keeps no state (`kept_shape.zig`). A divider beside the transistors is evaluated whole at every iteration and has no business in a transistor's line. The planner had a second bar, on the whole circuit, for want of a test: one divider and nobody slept.
+*Judged* on eight decks with dividers that switch, by a line written first: the same steps, and the two loops as far apart as without dividers, at most 1.55 uV. The bar is out of `plan.ReplayBar`.
+*Gives:* `logic_1k_flipflop` 0.636 of its time at one worker, 0.373 at four. Circuits without such a model keep their bytes.
+*For later models:* a switch, a line or a transistor that keeps something from step to step needs nothing here; its own batch does not replay until its state is part of the rule.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 

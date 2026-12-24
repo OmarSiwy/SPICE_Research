@@ -107,8 +107,9 @@ pub const FixedNodes = enum(u8) {
     other_solver,
 };
 
-/// What a transient asks for, or its circuit holds, that replay on a budget
-/// was not judged with: the planner then never chooses it (DECISIONS RB5).
+/// What a transient asks for that replay on a budget was not judged with:
+/// the planner then never chooses it (DECISIONS RB5). What a circuit holds is
+/// no bar: a batch that cannot replay is evaluated whole beside those that do (RB9).
 pub const ReplayBar = enum(u8) {
     none,
     /// A row asks for ngspice's own point; replay publishes the one after Newton's last update.
@@ -117,8 +118,6 @@ pub const ReplayBar = enum(u8) {
     grid_or_method,
     /// A row watches crossings, which are found on the published points.
     crossings,
-    /// A model keeps state from step to step.
-    kept_state,
 };
 
 /// Everything the planner knows about one query. Plain data; every count is

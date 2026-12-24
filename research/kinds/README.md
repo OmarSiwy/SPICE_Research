@@ -151,3 +151,19 @@ What I expect: it does little where nearly every step stands at the longest leng
 - **`trtol` falls** by the first half of its line: at 1 it leaves more than 0.8 of the rms error in four kinds, logic 0.97, amplifier 0.93, resonator 0.97 and layout 1.02. It holds the second half, 0.89 of the iterations of a shorter step at the same error.
 - **What I expected** was right for chains, meshes, rings, resonators and layouts, and wrong in leaving out amplifiers and most of the logic.
 - **`pll_1k` stands on an edge** ([log](logs/pll-steps.txt)): at a longest step of 0.18 to 0.35 of ngspice's it takes another path and is 425 mV off, at an eighth it is back at the reference. Its error at one step says which path was taken, not how careful the run was.
+
+## Second try: its line, committed before its runs (23 December 2026)
+
+**The rule.** A sleeper's state must not change while it sleeps. That is a condition on the batch that sleeps, and replay asks it already: it takes a BSIM4 whose model keeps no state (`kept_shape.zig`, `state_count != 0` refuses the batch). Another model's state is no business of a transistor's line: the batch that keeps it is evaluated whole at every iteration. So the bar on the circuit says the same a second time and too widely, and goes.
+
+**Decks**, eight, each run 4 to 16 times its own length, so that the dividers' outputs (1 ns) can follow: `logic_1k_flipflop`, and with two dividers `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `tran_post_2k`, `digital_pll` and `mesh_600`. The first divider is clocked by the watched node that rises most often, the second by the first; each pulls a node of the circuit through 20 kohm. Looked at beforehand with every transistor evaluated: the outputs switch 16; 12 and 4; 4 and 2; 2 and 1; 29 and 15; 1 and 1; 28 and 14; 16 and 8 times.
+**Arms** B and C, 20 settings.
+**The bar goes** if on every deck and setting both arms take as many steps and rejections, at times within 1e-15 s, every divider switches as looked at (at least once), and the arms' largest difference is at most twice that of the same deck without dividers, or under 1 uV. One miss and it stays for good.
+**After it is gone:** the default on `logic_1k_flipflop` must give the bits of the pin, and the 102 circuits of the table, none of which keeps state, their own.
+
+## Result: it holds, and the bar is gone (24 December 2026)
+
+[Log](logs/kept-state-again.txt), core 6475656c's; DECISIONS RB9. On all eight decks both arms take the same steps and rejections, every divider switches as looked at, and the arms are as far apart with dividers as without: at most 1.55 uV (`logic_1k`, both ways), 1.31 on `logic_1k_flipflop` both ways.
+The first printout said MISSES for `logic_1k_flipflop`. The line compares each deck with itself without dividers, and the program had left that out for this one deck, so it held it to 1 uV alone. The comparison was added as the line has it and everything run again; both printouts are in the log.
+Afterwards: the default gives the bits of the pin, the 102 circuits keep theirs, at one worker and at four, and `logic_1k_flipflop` takes 0.636 of its time at one worker and 0.373 at four; 0.117 and 0.069 of what it took with the step machine.
+Not tried: a model with state other than the divider. None of ours that keeps state is a BSIM4.
