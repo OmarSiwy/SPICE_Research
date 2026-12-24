@@ -53,7 +53,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // C tests some values after binning, a range the card's own number: pclm, dsub, drout and delta, which real cards give under
 // C's bound and binning lifts, and nigc, nigbinv, nigbacc, pigcd and poxedge, which C asks only with a gate current, have no
 // bound here. Kept: ndep, nsd and ngate end where C would read a value per cubic metre, which this file does not do, and
-// tnoimod at 1, for 2 is not in this file. Written by research/kernels/ranges.py; docs/DECISIONS.md M13.
+// tnoimod at 1, for 2 is not in this file. Written by research/kernels/ranges.py; docs/DECISIONS.md M14.
 
 // [flatten] annex D `include "disciplines.vams" — supplied by FastVAF
 // [flatten] annex D `include "constants.vams" — supplied by FastVAF
@@ -1294,7 +1294,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( wcigd  ,0.0              ,""            ,"")
     `MPRnb( lcigd  ,0.0              ,""            ,"")
     `MPRnb( pcigd  ,0.0              ,""            ,"")
-    `IPRnb( delvto  ,0.0             ,"V"            ,"")
+    `IPRnb( delvto  ,0.0             ,"V"            ,"")   // changed here, 24 December 2026: of either sign, as b4par.c takes it; it was 0 to 1
     `MPRnb( ados  ,1.0              ,""            ,"")
     `MPRnb( bdos  ,1.0              ,""            ,"")
     `MPRnb( agisl  ,0.0              ,"mS"            ,"")

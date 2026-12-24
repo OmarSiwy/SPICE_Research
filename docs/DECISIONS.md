@@ -1818,10 +1818,26 @@ gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
 
-**M13. The ranges in `models/bsim4va.va` are the values Berkeley's C calls fatal; every card is still checked.**
+**M13. A model file is mended where it differs from the C it was written from.** (In.)
+`models/` came as copies, and a copy that is wrong is wrong for every user: the coverage table
+(research/coverage) found that what a card leaves out was often filled in by a rule of the file's own. ngspice's C is the oracle;
+the file says at its head what was changed and when. *Mended on 24 December 2026:*
+`gummel_poon`, AREAB and AREAC are AREA where not given (they were 1, so a bipolar of area 8 had an eighth of its base-collector
+charge), a pnp without SUBS is lateral, a lateral one's substrate diode points the other way, and the base-collector transport current scales
+with its own junction's area; `mos2`, one square of RSH where NRD and NRS are not given (it was none: `ab_integ` ended 2.3
+swings off); `mos6`, none there (it was one: ngspice makes the inner node before it fills in the square); `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, MJ and MJSW past 1, FC
+of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm where not given and never under
+0.01 (RBP was a milliohm, whose noise ngspice puts across RE: five times the output's above 1 GHz), and a pnp is one
+(the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
+*Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+ngspice, and by a VBIC deck in `tests/device_noise.zig`. Both skip a model that is not in the build, so `-Dmodels=all`
+runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
+so bipolars with an area are judged by its head (5314f238).
+
+**M14. The ranges in `models/bsim4va.va` are the values Berkeley's C calls fatal; every card is still checked.**
 The port's own ranges were not BSIM4's (`binunit` 0 to 1 where the model has 1 and 2, `ua`, `k3` and `lpeb` from 0 up), and all of the 918 typical BSIM4 cards of SkyWater's 130 nm kit were refused; ngspice runs them. `research/kernels/ranges.py` reads
-`b4check.c` and `b4set.c` of ngspice 47 and writes 487 range lines, a bound where C stops and none where it takes any number; its list is `research/kernels/logs/bsim4va-ranges.txt`. No equation changed. This is the one named exception to M2's copy
-byte for byte: a note at the head of the file, a row in PROVENANCE and one in `models/LICENSES.md`.
+`b4check.c` and `b4set.c` of ngspice 47 and writes 487 range lines, a bound where C stops and none where it takes any number; its list is `research/kernels/logs/bsim4va-ranges.txt`. No equation changed. M13's
+rule, on every range of one file: a note at the head of the file, a row in PROVENANCE and one in `models/LICENSES.md`.
 *What it does not refuse.* C tests some values after binning, a range the card's own number. Nine parameters have no bound for that: `pclm`, `dsub`, `drout`, `delta`, which 210 real cards give under C's bound and binning lifts, and `nigc`, `nigbinv`,
 `nigbacc`, `pigcd`, `poxedge`, which C asks only with a gate current. A card whose binned value is fatal there runs here and stops in ngspice. VerA drops a range that names another parameter without a word (request 62), so the file cannot say it today.
 *Alternatives:* the ranges not asked at all, which lets a card pass that Berkeley refuses (refused by the lead); the model's own messages through `--display=record`, which keeps state the kernels do not carry, so no card would have one.
@@ -5038,7 +5054,7 @@ A sleeper's state must not change while it sleeps. That is a condition on the ba
 ## A device's own nodes (branch `sky130`)
 
 **DN1. The cards of a real process as fast as our own: what it takes, and the lines.**
-SkyWater's 130 nm cards, the only open kit's, did not load (M13), then took VerA's evaluation at width 1 with five nodes inside every transistor: `logic_1k` 5.4 s and `logic_10k` 26 s for 0.17 and
+SkyWater's 130 nm cards, the only open kit's, did not load (M14), then took VerA's evaluation at width 1 with five nodes inside every transistor: `logic_1k` 5.4 s and `logic_10k` 26 s for 0.17 and
 0.33 with our cards (one busy run each). Two of the five are no nodes of the process: with `tnoimod = 1` the model file keeps a drain and a source node behind 1,000 S for the channel's
 noise, and ngspice makes them only where a noise analysis is asked for (3,680 equations on `logic_1k`, three a transistor). Who builds a circuit asks for `tnoimod = 0` where no noise is.
 Three stay: the body network's.

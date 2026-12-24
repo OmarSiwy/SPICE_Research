@@ -6,6 +6,7 @@
 // depletion sharing, Meyer gate capacitances).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos3temp.c takes them.
 //
 // Laid out section for section like mos1.va; the parameter set and the drain
 // current section are what differ.
@@ -75,13 +76,13 @@ module mos3(d, g, s, b);
     parameter real    is   = 1e-14 from [0:inf);  // saturation current [A]
     parameter real    js   = 0.0 from [0:inf);    // saturation current density [A/m^2]
     parameter real    pb   = 0.8 from (0:inf);    // junction potential [V]
-    parameter real    fc   = 0.5 from (0:1);      // forward-bias cap factor
+    parameter real    fc   = 0.5 from [0:1);      // forward-bias cap factor
     parameter real    cbd  = 0.0 from [0:inf);    // b-d zero-bias cap [F]
     parameter real    cbs  = 0.0 from [0:inf);    // b-s zero-bias cap [F]
     parameter real    cj   = 0.0 from [0:inf);    // bottom cap [F/m^2]
     parameter real    cjsw = 0.0 from [0:inf);    // sidewall cap [F/m]
-    parameter real    mj   = 0.5 from (0:1);      // bottom grading
-    parameter real    mjsw = 0.33 from (0:1);     // sidewall grading
+    parameter real    mj   = 0.5 from [0:inf) exclude 1.0;      // bottom grading
+    parameter real    mjsw = 0.33 from [0:inf) exclude 1.0;     // sidewall grading
     parameter real    gmin = $simparam("gmin") from [0:inf);  // junction conductance floor [S]
 
     // ---- gate overlap capacitance --------------------------------------
