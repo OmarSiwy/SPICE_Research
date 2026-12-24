@@ -95,9 +95,9 @@ fn Pass(comptime kind: device.HandWritten) type {
     const n = contract.unknownCount(D);
     const field_count = @typeInfo(D.Instance).@"struct".field_names.len;
     return struct {
-        evaluate: exec.Launch(Evaluate, .cuda),
-        limit: if (Limit == void) void else exec.Launch(Limit, .cuda),
-        shift: if (Shift == void) void else exec.Launch(Shift, .cuda),
+        evaluate: exec.EntryLaunch(Evaluate.name, Evaluate.entry, .cuda),
+        limit: if (Limit == void) void else exec.EntryLaunch(Limit.name, Limit.entry, .cuda),
+        shift: if (Shift == void) void else exec.EntryLaunch(Shift.name, Shift.entry, .cuda),
         /// The evaluation's inputs: the unknowns (the limited point of a
         /// limiting model), the instance fields, the committed state.
         inputs: [Evaluate.input_count]Column,
@@ -148,26 +148,28 @@ fn Pass(comptime kind: device.HandWritten) type {
 
         /// The launches, then one wait for them.
         fn run(pass: *Self) exec.Error!void {
-            if (Limit != void) {
-                var limit: exec.Launch(Limit, .cuda).Args = .{ .inputs = undefined, .outputs = undefined, .params = .{} };
-                for (limit.inputs[0..n], &pass.iterate) |*slot, *column| slot.* = column;
-                for (limit.inputs[n..], pass.inputs[0 .. n + field_count]) |*slot, *column| slot.* = column;
-                for (&limit.outputs, pass.inputs[0..n]) |*slot, *column| slot.* = column;
-                try pass.limit.run(limit);
-            }
-            var evaluate: exec.Launch(Evaluate, .cuda).Args = .{ .inputs = undefined, .outputs = undefined, .params = .{} };
-            for (&evaluate.inputs, &pass.inputs) |*slot, *column| slot.* = column;
-            for (&evaluate.outputs, &pass.outputs) |*slot, *column| slot.* = column;
-            try pass.evaluate.run(evaluate);
-            if (Shift != void) {
-                var shift: exec.Launch(Shift, .cuda).Args = .{ .inputs = undefined, .outputs = undefined, .params = .{} };
-                for (shift.inputs[0..n], &pass.iterate) |*slot, *column| slot.* = column;
-                for (shift.inputs[n .. 2 * n], pass.inputs[0..n]) |*slot, *column| slot.* = column;
-                for (shift.inputs[2 * n ..], pass.outputs[0 .. Shift.input_count - 2 * n]) |*slot, *column| slot.* = column;
-                for (&shift.outputs, pass.outputs[0..Shift.output_count]) |*slot, *column| slot.* = column;
-                try pass.shift.run(shift);
-            }
+            var limited: [n + field_count]*Column = undefined;
+            for (&limited, pass.inputs[0 .. n + field_count]) |*slot, *column| slot.* = column;
+            var iterate: [pass.iterate.len]*Column = undefined;
+            for (&iterate, &pass.iterate) |*slot, *column| slot.* = column;
+            var inputs: [Evaluate.input_count]*Column = undefined;
+            for (&inputs, &pass.inputs) |*slot, *column| slot.* = column;
+            var outputs: [Evaluate.output_count]*Column = undefined;
+            for (&outputs, &pass.outputs) |*slot, *column| slot.* = column;
+            if (Limit != void) try over(Limit, &pass.limit, iterate ++ limited ++ limited[0..n].*);
+            try over(Evaluate, &pass.evaluate, inputs ++ outputs);
+            if (Shift != void) try over(Shift, &pass.shift, iterate ++ limited[0..n].* ++ outputs[0 .. Shift.input_count - 2 * n].* ++ outputs[0..Shift.output_count].*);
             try pass.evaluate.synchronize();
         }
     };
+}
+
+/// Queues kernel `K` over whole columns, its inputs then its outputs, with its card's defaults.
+fn over(comptime K: type, launch: *exec.EntryLaunch(K.name, K.entry, .cuda), columns: [K.input_count + K.output_count]*Column) exec.Error!void {
+    const params: K.Params = .{};
+    var args: @TypeOf(launch.*).Args = undefined;
+    inline for (columns, 0..) |column, position| args[position] = column;
+    args[columns.len] = columns[0].len;
+    inline for (@typeInfo(K.Params).@"struct".field_names, columns.len + 1..) |field, position| args[position] = @field(params, field);
+    return launch.run(args);
 }

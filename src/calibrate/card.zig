@@ -68,7 +68,8 @@ pub const Opened = struct {
 
 /// The kernel every constant of the card is timed with: two columns in, their sum out.
 const Sum = kernel.sum.Sum(2);
-const SumLaunch = exec.Launch(Sum, .cuda);
+const SumLaunch = exec.EntryLaunch(Sum.name, Sum.entry, .cuda);
+const Column = exec.DeviceColumn(.cuda, f64);
 
 /// Opens CUDA device `ordinal` and times what the first opening costs.
 /// Call it before any other driver call of the process, or the start is
@@ -80,10 +81,10 @@ pub fn open(io: std.Io, ordinal: u32) !?Opened {
     const description = try exec.describe(.cuda, ordinal);
     var launch: SumLaunch = try .init(ordinal);
     defer launch.deinit();
-    var a = try launch.alloc(1);
+    var a = try launch.alloc(f64, 1);
     defer a.free();
     try a.upload(&.{1});
-    try launch.run(.{ .inputs = .{ &a, &a }, .outputs = .{&a}, .params = .{} });
+    try launch.run(.{ &a, &a, &a, 1 });
     try launch.synchronize();
     var runs = [1]f64{@floatFromInt(started.durationTo(.now(io, .awake)).nanoseconds)};
     assert(runs[0] > 0);
@@ -127,14 +128,14 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, host: *const Host, 
 
 /// One launch of the sum kernel over one element and the wait for it.
 fn launchWait(io: std.Io, launch: *SumLaunch, sizes: Sizes) !Known(f64) {
-    var a = try launch.alloc(1);
+    var a = try launch.alloc(f64, 1);
     defer a.free();
     try a.upload(&.{1});
     const Wait = struct {
         launch: *SumLaunch,
-        a: *SumLaunch.Column,
+        a: *Column,
         fn run(work: *const @This()) exec.Error!void {
-            try work.launch.run(.{ .inputs = .{ work.a, work.a }, .outputs = .{work.a}, .params = .{} });
+            try work.launch.run(.{ work.a, work.a, work.a, 1 });
             try work.launch.synchronize();
         }
     };
@@ -148,10 +149,10 @@ fn bus(gpa: Allocator, io: std.Io, launch: *SumLaunch, sizes: Sizes) !Known(f64)
     const values = try gpa.alloc(f64, sizes.bus_elements);
     defer gpa.free(values);
     @memset(values, 0.5);
-    var column = try launch.alloc(values.len);
+    var column = try launch.alloc(f64, values.len);
     defer column.free();
     const Copy = struct {
-        column: *SumLaunch.Column,
+        column: *Column,
         values: []f64,
         fn up(work: *const @This()) exec.Error!void {
             try work.column.upload(work.values);
@@ -174,20 +175,20 @@ fn sumRate(gpa: Allocator, io: std.Io, launch: *SumLaunch, elements: usize, laun
     const values = try gpa.alloc(f64, elements);
     defer gpa.free(values);
     for (values, 0..) |*value, index| value.* = @floatFromInt(index % 1024);
-    var columns: [3]SumLaunch.Column = undefined;
+    var columns: [3]Column = undefined;
     var made: usize = 0;
     defer for (columns[0..made]) |*column| column.free();
     for (&columns) |*column| {
-        column.* = try launch.alloc(elements);
+        column.* = try launch.alloc(f64, elements);
         made += 1;
         try column.upload(values);
     }
     const Stream = struct {
         launch: *SumLaunch,
-        columns: *[3]SumLaunch.Column,
+        columns: *[3]Column,
         launches: u32,
         fn run(work: *const @This()) exec.Error!void {
-            for (0..work.launches) |_| try work.launch.run(.{ .inputs = .{ &work.columns[0], &work.columns[1] }, .outputs = .{&work.columns[2]}, .params = .{} });
+            for (0..work.launches) |_| try work.launch.run(.{ &work.columns[0], &work.columns[1], &work.columns[2], work.columns[0].len });
             try work.launch.synchronize();
         }
     };

@@ -364,7 +364,8 @@ fn cardOpens() error{NoCudaDevice}!bool {
 /// host's width-1 run. Returns without a CUDA device.
 fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
     const gpa = testing.allocator;
-    const Launch = exec.Launch(K, .cuda);
+    const Launch = exec.EntryLaunch(K.name, K.entry, .cuda);
+    const column_count = K.input_count + K.output_count;
     const expected = try gpa.alloc(f64, K.output_count * length);
     defer gpa.free(expected);
     var args: exec.HostArgs(K) = .{ .inputs = undefined, .outputs = undefined, .params = params };
@@ -377,20 +378,21 @@ fn expectOnCard(comptime K: type, inputs: Inputs(K), params: K.Params) !void {
 
     var launch: Launch = try .init(0);
     defer launch.deinit();
-    var columns: [K.input_count + K.output_count]Launch.Column = undefined;
+    var columns: [column_count]exec.DeviceColumn(.cuda, K.Scalar) = undefined;
     var made: usize = 0;
     defer for (columns[0..made]) |*column| column.free();
     for (&columns) |*column| {
-        column.* = try launch.alloc(length);
+        column.* = try launch.alloc(K.Scalar, length);
         made += 1;
     }
-    var device_args: Launch.Args = .{ .inputs = undefined, .outputs = undefined, .params = params };
-    for (&device_args.inputs, columns[0..K.input_count], inputs.columns) |*column, *on_card, values| {
-        column.* = on_card;
-        try on_card.upload(values);
-    }
-    for (&device_args.outputs, columns[K.input_count..]) |*column, *on_card| column.* = on_card;
-    try launch.run(device_args);
+    for (columns[0..K.input_count], inputs.columns) |*on_card, values| try on_card.upload(values);
+    // The declaration laid flat: an entry with another list does not compile here.
+    var flat: Launch.Args = undefined;
+    if (flat.len != column_count + 1 + @typeInfo(K.Params).@"struct".field_names.len) @compileError("the entry of '" ++ K.name ++ "' takes another list than its declaration laid flat");
+    inline for (&columns, 0..) |*on_card, position| flat[position] = on_card;
+    flat[column_count] = length;
+    inline for (@typeInfo(K.Params).@"struct".field_names, column_count + 1..) |field, position| flat[position] = @field(params, field);
+    try launch.run(flat);
     try launch.synchronize();
     const actual = try gpa.alloc(f64, length);
     defer gpa.free(actual);

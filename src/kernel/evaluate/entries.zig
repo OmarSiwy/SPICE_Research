@@ -1,12 +1,12 @@
 //! The GPU entries of the device evaluation kernels: a device and a mode
 //! in, the exported function of that kernel out. An entry's parameter list
-//! is the flattening the typed launch checks (input columns, output
-//! columns, the count, then every field of the card), which Zig cannot
+//! is its declaration laid flat (input columns, output columns, the
+//! count, then every field of the card), which Zig cannot
 //! generate from a declaration, so each is written out here and does
 //! nothing but hand its parameters to `runElement`. A list that disagrees
 //! with its device does not compile: `runElement` takes arrays of the
-//! declared lengths, and `exec.Launch` checks the order and the types
-//! (`tests/devices.zig`, the GPU oracle test).
+//! declared lengths, and a launch laid out from the declaration does not
+//! fit another entry (`tests/gpu_oracle.zig`, which launches every one).
 //! Cites: docs/ARCHITECTURE.md section 6.1; docs/DECISIONS.md F4 (explicit
 //! kernel parameters) and D6.
 //!

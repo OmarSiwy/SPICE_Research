@@ -9,14 +9,11 @@
 const exec = @import("exec");
 const kernel = @import("kernel");
 
-const Launch = exec.Launch(kernel.exponential, .cuda);
+const Launch = exec.EntryLaunch(kernel.exponential.name, kernel.exponential.entry, .cuda);
+const Column = exec.DeviceColumn(.cuda, f64);
 
-pub fn wrongColumn(launch: *Launch, voltage: *Launch.Column, scale: *Launch.Column, current: *exec.DeviceColumn(.cuda, f32)) !void {
-    try launch.run(.{
-        .inputs = .{ voltage, scale },
-        .outputs = .{current},
-        .params = .{ .thermal_voltage = 0.025, .slope = 0, .limit = 1 },
-    });
+pub fn wrongColumn(launch: *Launch, voltage: *Column, scale: *Column, current: *exec.DeviceColumn(.cuda, f32)) !void {
+    try launch.run(.{ voltage, scale, current, 1, 0.025, 0, 1 });
 }
 
 comptime {

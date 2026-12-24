@@ -227,11 +227,6 @@
             .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
         },
         .{
-            .name = "kernel_entry_mismatch",
-            .path = "tests/compile_fail/kernel_entry_mismatch.zig",
-            .message = "kernel 'mismatched': entry parameter 1 is [*]f32, its declaration needs [*]f64",
-        },
-        .{
             .name = "requirement_unmet",
             .path = "tests/compile_fail/requirement_unmet.zig",
             .message = "pss on tableau: requires R5 (adjoint_solves) R9 (matrix_free), which the combination does not provide",
