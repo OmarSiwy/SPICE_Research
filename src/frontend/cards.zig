@@ -14,6 +14,7 @@
 //! - `pub const Card = struct`: a model at a size.
 //! - `pub const Cards = struct`
 //!     - `pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found`
+//!     - `pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found`
 //!     - `pub fn evaluate(cards: *Cards, evaluator: *Evaluator, found: Found) Error!*const Model`
 //!     - `pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
@@ -31,6 +32,7 @@ const expression = @import("expression.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const passive = @import("passive.zig");
 const Notes = @import("notes.zig").Notes;
 const Evaluator = expression.Evaluator;
 const Frame = expression.Frame;
@@ -91,22 +93,30 @@ pub const Cards = struct {
     /// metres) in the evaluator's frame: the one of that name, else the first
     /// of its bins that holds the size. `place` is where it is named.
     pub fn find(cards: *Cards, evaluator: *Evaluator, name: Key, place: Place, size: ?[2]f64) Error!Found {
+        if (try cards.choose(evaluator, name, size)) |found| return found;
+        if (!evaluator.knowsModel(name)) return refuse(evaluator, .unknown, place, "no .model is called this", .{});
+        const wanted = size orelse return refuse(evaluator, .unknown, place, "this model has bins, and the element no length and width to choose one", .{});
+        return refuse(evaluator, .unknown, place, "no bin of this model holds a length of {e} and a width of {e}", .{ wanted[0], wanted[1] });
+    }
+
+    /// As `find`, and null where there is none.
+    pub fn choose(cards: *Cards, evaluator: *Evaluator, name: Key, size: ?[2]f64) Error!?Found {
         const outline = evaluator.outline;
         var at: ?*Frame = evaluator.frame;
         while (at) |frame| : (at = frame.up) {
             if (frame.scope == outlines.none) continue;
             const bins = outline.scopes.items[frame.scope].models.get(name) orelse continue;
             if (bins.exact != outlines.none) return .{ .row = bins.exact, .frame = frame };
-            const wanted = size orelse return refuse(evaluator, .unknown, place, "this model has bins, and the element no length and width to choose one", .{});
+            const wanted = size orelse return null;
             for (try cards.limitsOf(evaluator, bins.first, frame), 0..) |limits, bin| {
                 if (!within(wanted[0], limits.length) or !within(wanted[1], limits.width)) continue;
                 var row = bins.first;
                 for (0..bin) |_| row = outline.models.items[row].next;
                 return .{ .row = row, .frame = frame };
             }
-            return refuse(evaluator, .unknown, place, "no bin of this model holds a length of {e} and a width of {e}", .{ wanted[0], wanted[1] });
+            return null;
         }
-        return refuse(evaluator, .unknown, place, "no .model is called this", .{});
+        return null;
     }
 
     /// The card of `found` read in its frame, once.
@@ -170,7 +180,7 @@ pub const Cards = struct {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
             models.inUnits(name, version, made.parameters);
-        }
+        } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
         return made;
