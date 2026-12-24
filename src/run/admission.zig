@@ -19,7 +19,7 @@
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
-//! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
+//! - `pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
 //! - `pub fn layingOf(queries: []const core.Query) Technique.Laying`
 //! - `pub fn blocksOf(overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Technique.Blocks`
@@ -109,8 +109,8 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         inline else => |tag| if (!@hasDecl(analyses.Module(tag), "reduces")) return .read_whole,
     };
-    // N2 may tear a mesh out of the whole matrix; a session whose transient may hold a factor has the better of it without.
-    if (overrides.linear == null and contract.allows(plan.Item.torn_krylov.class()) and !mayHold(circuit, overrides, contract, queries)) {
+    // N2 may tear a mesh out of the whole matrix, never of a linear circuit, which factors once; a session whose transient may hold a factor has the better of it without.
+    if (overrides.linear == null and !circuit.isLinear() and contract.allows(plan.Item.torn_krylov.class()) and !mayHold(circuit, overrides, contract, queries)) {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         if (blocks.count() != 0) return .mesh_may_tear;
@@ -131,12 +131,13 @@ pub fn readsNoCharge(queries: []const core.Query) bool {
 /// session builds it beside the incumbent's, else null: a pin names the
 /// ordering, or the factor is pinned to a card (where its depth binds), or,
 /// with no ordering pinned and the item proven under `contract`, its counts
-/// repay it over a lane's expected refactors (`dissectionThatPays`).
-pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic {
+/// repay it over a lane's expected refactors (`dissectionThatPays`): one in a
+/// `linear` circuit where neither a device nor a step size moves the matrix.
+pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic {
     const pinned = overrides.ordering == .nested_dissection or (overrides.factor orelse .cpu) != .cpu;
     if (pinned) return try .init(gpa, pattern, .nested_dissection);
     if (overrides.ordering != null or !contract.proven.contains(.nested_dissection)) return null;
-    var pivots = try dissectionThatPays(gpa, pattern, incumbent, expectedRefactors(queries)) orelse return null;
+    var pivots = try dissectionThatPays(gpa, pattern, incumbent, if (linear and readsNoCharge(queries)) 1 else expectedRefactors(queries)) orelse return null;
     errdefer pivots.deinit(gpa);
     return try .initOn(gpa, pattern, pivots);
 }
@@ -299,9 +300,9 @@ pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, s
 
 /// Whether a session may solve a transient behind a held factor: one it
 /// pins, or one its contract may choose; never without a transient, on a
-/// card, or on a circuit with no device, whose exact factor stands anyway.
+/// card, or on a linear circuit, whose exact factor stands anyway.
 pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool {
-    if ((overrides.factor orelse .cpu) != .cpu or circuit.batches.len == 0) return false;
+    if ((overrides.factor orelse .cpu) != .cpu or circuit.isLinear()) return false;
     if (!contract.allows(plan.Item.held_factor.class())) return false;
     if (overrides.linear) |pin| {
         if (pin != .held_factor) return false;
@@ -467,8 +468,8 @@ test "nested dissection is admitted by the kinds of analysis asked for, never by
         defer incumbent.deinit(gpa);
         if (try paysFor(gpa, grid.pattern, &incumbent, alone)) continue;
         if (!try paysFor(gpa, grid.pattern, &incumbent, alone * many.len)) continue;
-        try testing.expectEqual(null, try dissectedOf(gpa, grid.pattern, &incumbent, .{}, .{}, many[0..1]));
-        try testing.expectEqual(null, try dissectedOf(gpa, grid.pattern, &incumbent, .{}, .{}, many));
+        try testing.expectEqual(null, try dissectedOf(gpa, false, grid.pattern, &incumbent, .{}, .{}, many[0..1]));
+        try testing.expectEqual(null, try dissectedOf(gpa, false, grid.pattern, &incumbent, .{}, .{}, many));
         return;
     }
     return error.NoGridTellsThemApart;

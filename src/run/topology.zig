@@ -126,7 +126,7 @@ pub const Topology = struct {
         if (topology.put_off) {
             const entries = if (topology.held) |held| held.entries else null;
             const idle = if (entries) |count| admission.holdsWhateverOrder(topology.factored(), topology.sparse.counts, topology.laneCounts(), count, session.overrides, session.queries) else false;
-            if (!idle) topology.dissected = try admission.dissectedOf(gpa, topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
+            if (!idle) topology.dissected = try admission.dissectedOf(gpa, session.circuit.isLinear(), topology.factored(), &topology.sparse, session.overrides, session.contract, session.queries);
             topology.put_off = false;
         }
         if (session.overrides.solve_form) |form| if (form != .replay) {
@@ -141,7 +141,7 @@ pub const Topology = struct {
         var blocks = try core.classes.meshBlocks(gpa, circuit, plan.mesh_block_unknowns_min);
         defer blocks.deinit(gpa);
         const full = if (topology.dissected) |*dissected| dissected else &topology.sparse;
-        if (!pinned and !admission.tearingMayPay(blocks, full.counts)) return;
+        if (!pinned and (circuit.isLinear() or !admission.tearingMayPay(blocks, full.counts))) return;
         const pattern = topology.system.conductance.pattern;
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
@@ -197,7 +197,7 @@ pub const Topology = struct {
         const pattern = factoredOf(&system);
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
         const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
-        var dissected = if (put_off) null else try admission.dissectedOf(gpa, pattern, &sparse, session.overrides, session.contract, session.queries);
+        var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.contract, session.queries);
         errdefer if (dissected) |*made| made.deinit(gpa);
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();
