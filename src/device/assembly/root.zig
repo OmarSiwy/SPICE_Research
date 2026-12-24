@@ -454,4 +454,5 @@ test {
     _ = step_charges;
     _ = moved_charges;
     _ = replay;
+    _ = @import("turned.zig");
 }

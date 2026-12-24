@@ -136,6 +136,12 @@ pub fn build(b: *std.Build) void {
         b.step(driver.name, b.fmt("Install {s}", .{driver.path})).dependOn(&program.step);
     }
 
+    // The command line of a build whose models have no kernel: only there is the table of kernels empty.
+    var bare = shared;
+    bare.models.names = production_models.noKernels(b, "\"diode\"");
+    const plain = bare.instance(target, optimize, probe);
+    check.dependOn(&b.addExecutable(.{ .name = "no-kernels", .root_module = consumer(b, &plain, b.path("tools/circuit_core.zig"), target, optimize) }).step);
+
     const fast = shared.instance(target, .fast, true);
     const compiled = b.addExecutable(.{ .name = "circuit-core", .root_module = consumer(b, &fast, b.path("tools/programs.zig"), target, .fast) });
     const names = b.addWriteFiles();
@@ -192,7 +198,7 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     var made: Modules = .empty;
     made.put(b.graph.arena, "gompute", gompute.module("gompute_device")) catch @panic("OOM");
     made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
-    made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noNames(b) })) catch @panic("OOM");
+    made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noKernels(b, "") })) catch @panic("OOM");
     return resolve(b, &made, &.{ "core", "exec", "device", "solver" }, .make, target, optimize);
 }
 
@@ -270,7 +276,7 @@ fn addChecks(shared: Shared, tests: *std.Build.Step, own: *const Modules, target
 
     // One processor and mode whatever the build's, so that a verdict is the source's.
     const fixed = b.resolveTargetQuery(.{ .cpu_arch = .x86_64, .os_tag = .linux, .cpu_model = .{ .explicit = &std.Target.x86.cpu.x86_64_v3 } });
-    var made = shared.outside(fixed, .fast, false, production_models.noNames(b));
+    var made = shared.outside(fixed, .fast, false, production_models.noKernels(b, ""));
     const probed = b.createModule(.{ .root_source_file = b.path("tests/codegen.zig"), .target = fixed, .optimize = .fast, .imports = resolve(b, &made, &.{ "core", "probe", "exec", "device", "kernel", "solver" }, .make, fixed, .fast) });
     const residue = b.addSystemCommand(&.{ "python3", "tools/asm_probe.py" });
     residue.addFileArg(b.addObject(.{ .name = "codegen-probe", .root_module = probed }).getEmittedAsm());
