@@ -241,8 +241,8 @@ pub fn Flow(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, context.site);
             T.assemble(system, flow.stage, &flow.planes, flow.x[0..plane], context.pool, context.width, context.site);
             const started = probe.begin(site.io);
-            T.capacitance(system, flow.stage, &flow.planes, context.pool, context.width);
-            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
+            T.capacitance(system, &flow.stage, &flow.planes, context.pool, context.width);
+            T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
             for (0..n) |row| for (0..lanes) |lane| {
                 const at = laneIndex(row, lane, lanes);
                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
@@ -327,7 +327,7 @@ pub fn Flow(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
             const measured = probe.begin(site.io);
-            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+            T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
             published.stepsOf(flow.rhs, flow.settled, flow.update);
@@ -400,7 +400,7 @@ pub fn Flow(comptime T: type) type {
             for (0..context.accuracy.itl4) |iteration| {
                 if (!flow.state.running()) break;
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
-                T.assembleTransient(system, flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
+                T.assembleTransient(system, &flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
                 const factored = probe.begin(site.io);
                 const pairs = try direct.factor(context.linear, &flow.numeric, .{ .jacobian = flow.planes.jacobian, .jacobian_step = flow.jacobian_step, .weights = flow.weights }, context.accuracy, gpa, context.pool, context.width);
                 flow.state.fail(flow.numeric.singular());
@@ -410,7 +410,7 @@ pub fn Flow(comptime T: type) type {
                 try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
                 const converged = probe.begin(site.io);
-                assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited);
+                assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
                 newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
                 flow.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);

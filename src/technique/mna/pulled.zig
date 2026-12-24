@@ -205,8 +205,7 @@ pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count:
 /// the slots of `stepped`, then its terms of `currents` and of `charges`.
 pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table {
     assert(currents.slotCount() == stepped.pattern.unknownCount());
-    var products: grouping.Products = try .init(gpa, stepped);
-    defer products.deinit(gpa);
+    const products: grouping.Products = try .init(memory, stepped);
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
     return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products, .zero = zero }, laying, &.{currents.slotCount()});

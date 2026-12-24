@@ -337,7 +337,7 @@ pub fn Batch(comptime T: type) type {
 
             const converged = probe.begin(site.io);
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
-            assembly.limitedLanes(context.circuit, context.layout, batch.stage, batch.state.limited);
+            assembly.limitedLanes(context.circuit, context.layout, &batch.stage, batch.state.limited);
             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
             try batch.refuseUnbalanced(gpa, context);
             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
@@ -463,7 +463,7 @@ pub fn Batch(comptime T: type) type {
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, lanes);
                 if (!shared) return false;
                 const converged = probe.begin(site.io);
-                assembly.limitedLanes(context.circuit, context.layout, batch.stage, chords.limited);
+                assembly.limitedLanes(context.circuit, context.layout, &batch.stage, chords.limited);
                 newton.accept(chords, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, lanes);
             }
