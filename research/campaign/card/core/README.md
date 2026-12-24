@@ -162,8 +162,8 @@ After `main` b9c08d6c was merged, three turns, ALONE: 799.0 ms for 1,002.0 (0.79
 | | An application | A round | The card | With the host's 82 to 139 ms | Against four cores' 988 ms |
 |---|---|---|---|---|---|
 | RTX 3070, measured | 104 us of work | 1,140 us | 640 ms | **784 ms** | 1.26 times faster |
-| H100 | 41 to 106 us | 122 to 233 | 126 to 302 ms | **0.21 to 0.44 s** | 2.2 to 4.7 |
-| A100 | 52 to 126 us | 173 to 306 | 166 to 368 ms | **0.25 to 0.51 s** | 1.9 to 4.0 |
+| H100 | 41 to 106 us | 120 to 232 | 125 to 301 ms | **0.21 to 0.44 s** | 2.2 to 4.8 |
+| A100 | 52 to 126 us | 170 to 304 | 166 to 366 ms | **0.25 to 0.51 s** | 2.0 to 4.0 |
 
 Section 3 said 0.18 to 0.31 s for an H100. That was too hopeful: it counted 60 ms of host, and let latency shrink with bandwidth.
 
