@@ -574,7 +574,9 @@ A lane converges when no device limited it in the iteration, the iteration
 is not the first, and every unknown moved by at most `reltol * max(|new|,
 |old|)` plus `vntol` (a node) or `abstol` (any other unknown), NaN failing.
 ESpice's row-scaled residual gate, its runaway bound and its INITFIX pass
-are numbers or modes of its own and are left out (brief 6.1). ngspice's
+are numbers or modes of its own and are left out (brief 6.1). The point that
+ends an operating point's climb must also balance its currents, by SPICE's own
+tolerances (C12). ngspice's
 device convergence tests are dead in 44.2 (ESpice `converger.zig`) and are
 not built. The loop is bounded by `itl1` as given; ngspice raises a smaller
 limit to 100 inside `NIiter`, which this core does not copy.
@@ -1238,7 +1240,7 @@ needs either rung, so the suite sets the limits low: BSIM4 inverters and a chain
 that way stand within 1e-14 V of ngspice's points on the devices' own gmin and
 on the settling both. A node between two capacitors fails.
 
-**C12. An operating point is accepted only where its currents balance.** (The line, written before the code.)
+**C12. An operating point is accepted only where its currents balance.** (In; the line was written before the code.)
 A 5 V Schmitt trigger of two bipolars came back `complete` at -330 kV
 (48a28319): a junction of 2e21 S beside resistors of 1 mS, all nodes moving
 together by 1.1 V where the row test allowed 330 V, and 5.7e17 A missing at
@@ -1251,6 +1253,35 @@ names the row and what is missing. Its line: (1) the false points of that deck
 are refused, seen red first; (2) every deck of ours and every open coverage
 circuit whose answer was right keeps its bytes and its iteration counts; (3)
 an operating point costs at most one evaluation more, and a transient's step nothing.
+*The cause.* The wave-order pass clamped voltage steps alone, and a device's
+inner nodes counted as currents: it left 2.23 V across a junction, and the
+limiter was then told that this was its last point. HF12 marks inner nodes as
+voltages, so the pass clamps them, and the deck comes right on `main`: 1,378
+operating points around it, none false. That closes one way in, not the class.
+A component the pass has not settled still gives the better start in 33 of 42
+inputs of that deck, and costs its ten iterations in the other nine; on our
+rings 9 iterations for 25 to 35. So nothing else of the pass changed.
+*The tolerance.* A node's row may miss `reltol` of the currents that meet
+there, `abstol`, and what `vntol` moves through the node's own conductance; a
+device's inner node, whose row is one sum, is held against its device's
+largest current; a branch's row against `vntol`. No number of ours, which is
+why L4 left ESpice's gate out.
+*What held.* (1) The five false points of 48a28319 are refused and come right
+on the same rung in 21 or 22 iterations. From 20,000 random starts of the
+trigger with EM1, 932 ended `complete` at up to 1e16 V before and none after;
+the longest takes the same 133 iterations. (3) By instructions 1.006 to 1.028
+of an operating point and 1.02 to 1.05 of a sweep; a lane once refused may be looked at again.
+*What did not.* (2) The 21 of our decks that have an operating point keep
+every byte, and 65 of the 66 open coverage decks that had a right answer (six
+decks more fail with and without the check, alike). `logic_10k_mos1` takes 91 iterations for 90:
+3.3 pA are missing between two transistors that carry 4.8 pA, and the point
+moves by 19 uV where Newton allows 423.
+*Elsewhere.* A time step tells the limiter the last accepted point, which
+balanced, and predicts after that; shooting steps the same way, and harmonic
+balance starts from such a run. Neither has the check. A transient from
+voltages the caller gives (`Start.initial`) tells the limiter those: from
+2,000 random ones of the trigger 474 runs completed, five of them with false
+points and one with nothing else. ngspice takes given voltages the same way. Open.
 
 ## The transient loop and B5 (plan phase 2)
 
