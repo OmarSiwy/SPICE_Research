@@ -343,3 +343,32 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Lesson.** r3-clamp and ES-DVOPT are per-node clamps, which bend the direction. Their results say nothing about this one.
 - **Improve or reopen.** The step scale already exists in `newton.zig`. Compare no bound, clamp and scale on PSP103 operating points. Dead if scaling saves under 20% of iterations against the clamp, or one circuit stops converging.
 - **Evidence.** [ESpice 13, open decision](../sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### C12-balance Balance of currents at an accepted operating point: TAKEN
+
+- **What it is.** Where a lane's climb would end, every row's residual is held against its own currents. A lane that fails iterates on and names the row.
+- **Why it is needed.** Newton's test reads the last step, relative to the voltages. One junction with volts across it carries 1e20 A; beside its conductance the resistors fall under the matrix's last digit, all nodes run off together, and the step is small because it is noise. ngspice has the same test and is kept out of there by its cold junctions; our starts are our own.
+- **Measured.** From 20,000 random starts of a trigger of two EM1 transistors 932 ended `complete` at up to 1e16 V, with the check none, and the longest climb is as long as before. 1.006 to 1.028 of an operating point's instructions, 1.02 to 1.05 of a sweep's.
+- **Two looks.** The residual of the last iteration is there for nothing and settles nearly every circuit. Rings, a multiplexer and a few points of the bipolar sweeps fail it by up to 950 times and balance at the point itself, one Newton step on; without that second look a ring takes an iteration more and moves its bytes.
+- **The margin.** Right points miss up to 3.3 of SPICE's tolerances, false ones 956 or more of a possible 1,000; the limit is `1 / sqrt(reltol)`, 32. 164 decks keep every byte with it, and an operating point takes 1.00 to 1.03 of the time. Held to one tolerance, as first built, it cost `logic_10k_mos1` an iteration over 3.3 pA.
+- **What it cost, held to one tolerance.** Its line asked that every right answer keep its bytes. 21 of our decks and 65 of 66 coverage decks do; `logic_10k_mos1` takes one iteration more over 3.3 pA.
+- **Beside it.** ESpice's gate allows 10 times the diagonal times its voltage tolerance: at 330 kV and 1e19 S that is no gate. ngspice 47's test of each device's own current ([NG-Currents](13-against-ngspice.md#ng-currents-newton-goes-on-until-every-devices-own-current-has-settled-open)) would see this point too, by argument, but costs in every iteration and does not see a wrong matrix.
+- **On a card.** One reduction over the rows, once an operating point.
+- **Shooting and harmonic balance.** Needed there as well: without it 68 of 1,543 periodic states of the trigger, from random guesses, are nonsense called converged.
+- **The start beside it.** What an unsettled component of the wave order hands over stays as it was: each other form costs more iterations (DECISIONS C12).
+- **Open.** A transient from voltages the caller gives. **Where:** `src/solver/nonlinear/balance.zig`.
+### rv-linear First solve of a step without an evaluation: OPEN
+
+- **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.
+- **Reasoning.** VACASK starts from the last point without a predictor, so this saves it one evaluation a step for nothing: 49.9 to 37.7 s on c6288 at the same iterations (its benchmark page, its machine). We start from the straight line, whose error is of the same order in the step as this solve's. So for us it is another guess, at the price of one more solve a step, and pays only where fewer transistors wake at the better point: 29% of the wakings are in later iterations after a move under one of Newton's tests ([matrix](../../../research/campaign/matrix/REPORT.md)).
+- **What it assumes.** That evaluation costs more than a held solve and its assembly: true on `sram_10k`, not on layouts.
+- **What would improve or reopen it.** Count wakings a step with both guesses in the testbed on `sram_10k` and `logic_1k`. Dead over 0.85 of today's.
+- **Evidence.** VACASK bcba8f49, `lib/coretran.cpp`, `lib/nrsolver.cpp`, `benchmark/README.md`. [rivals](../../../research/rivals/README.md).
+
+### rv-mosfet Homotopy in a transistor's gain and curve: DISCARDED
+
+- **What it is.** Roychowdhury and Melville's two artificial parameters inside every transistor, one for its gain and one for how its current saturates; Xyce runs it by `.options nonlin continuation=2`.
+- **Reasoning.** It needs parameters inside each model, which no Verilog-A model has, and 33 circuits and operating points of the testbed finish without one gmin or source rung.
+- **On a card.** The same circuits; their operating points are found on the host.
+- **What would improve or reopen it.** A start on which every rung of ours fails and Xyce's does not.
+- **Evidence.** Xyce 69b98784, Users' Guide, "MOSFET Continuation". Not run against ours on a hard start: we have none.

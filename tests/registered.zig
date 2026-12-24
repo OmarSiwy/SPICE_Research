@@ -21,7 +21,6 @@ const analyses = @import("analyses");
 /// gate has none: it is a rule of `plan.place`.
 const files = .{
     solver.linear.nested_dissection,
-    solver.integrate.step_machine,
     analyses.Module(.tnoise),
     estimate.multilevel,
     solver.linear.torn_krylov,

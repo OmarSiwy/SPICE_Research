@@ -1,0 +1,53 @@
+# Iterations of an operating point where the wave-order pass leaves a component unsettled, by what that component hands to Newton (debug build of 37211638):
+# as today: its volts, which the limiter takes for its last point; true memory: its volts, and the point its devices were last limited at;
+# component from zero: neither, that component alone; whole lane cold: neither, every component. trigger_<v>: coverage/found/schmitt_op_330kV.txt at that input.
+circuit: as today, true memory, component from zero, whole lane cold | plain start
+ring_100:  9  9  35  35  | plain 25
+mcnc_latch.tran:  5  5  33  33  | plain 23
+ring_100.tran:  9  9  35  35  | plain 25
+ring_10k.tran:  9  48  48  48  | plain 38
+ring_1k.tran:  9  48  48  48  | plain 38
+schmitecl.tran:  18  18  10  8  | plain 8
+v_ring_0v6.tran:  439  439  433  439  | plain 429
+trigger_1.05:  156  156  156  156  | plain 146
+trigger_1.10:  169  169  169  169  | plain 159
+trigger_1.15:  152  152  152  152  | plain 142
+trigger_1.20:  227  227  227  227  | plain 217
+trigger_1.25:  59  59  59  59  | plain 49
+trigger_2.20:  23  23  23  23  | plain 13
+trigger_2.25:  23  23  23  23  | plain 13
+trigger_2.30:  6  6  23  23  | plain 13
+trigger_2.35:  23  23  23  23  | plain 13
+trigger_2.40:  23  23  23  23  | plain 13
+trigger_2.45:  9  9  22  22  | plain 12
+trigger_2.50:  8  8  22  22  | plain 12
+trigger_2.55:  7  7  22  22  | plain 12
+trigger_2.60:  8  8  22  22  | plain 12
+trigger_2.65:  7  7  22  22  | plain 12
+trigger_2.70:  7  7  22  22  | plain 12
+trigger_2.75:  7  7  22  22  | plain 12
+trigger_2.80:  7  7  22  22  | plain 12
+trigger_2.85:  7  7  22  22  | plain 12
+trigger_2.90:  6  6  22  22  | plain 12
+trigger_2.95:  7  7  21  21  | plain 11
+trigger_3.00:  7  7  21  21  | plain 11
+trigger_3.05:  7  7  21  21  | plain 11
+trigger_3.10:  7  7  21  21  | plain 11
+trigger_3.15:  7  7  21  21  | plain 11
+trigger_3.20:  6  6  21  21  | plain 11
+trigger_3.25:  6  6  21  21  | plain 11
+trigger_3.30:  6  6  21  21  | plain 11
+trigger_3.35:  6  6  21  21  | plain 11
+trigger_3.40:  6  6  20  10  | plain 10
+trigger_3.45:  6  6  20  10  | plain 10
+trigger_3.50:  6  6  20  10  | plain 10
+trigger_3.55:  6  6  20  10  | plain 10
+trigger_3.60:  5  5  21  21  | plain 11
+trigger_3.65:  6  6  21  21  | plain 11
+trigger_3.70:  6  6  21  21  | plain 11
+trigger_3.75:  6  6  21  21  | plain 11
+trigger_3.80:  5  5  21  21  | plain 11
+trigger_3.85:  6  6  21  21  | plain 11
+trigger_3.90:  6  6  21  21  | plain 11
+trigger_3.95:  5  5  21  21  | plain 11
+trigger_4.00:  5  5  21  21  | plain 11

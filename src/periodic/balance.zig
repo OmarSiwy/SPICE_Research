@@ -230,7 +230,8 @@ pub fn Balance(comptime T: type) type {
                 const settled = iteration > 0 and
                     std.mem.findScalar(bool, balance.limited, true) == null and
                     balance.within(context, step[0..plane]) and
-                    @abs(frequency_step) <= context.accuracy.reltol * @abs(omega);
+                    @abs(frequency_step) <= context.accuracy.reltol * @abs(omega) and
+                    try balance.balanced(gpa, context);
                 for (balance.x[0..plane], step[0..plane]) |*value, change| value.* += change;
                 omega += frequency_step;
                 probe.end(converging, site.io, site.ledger, site.worker, site.query, .converge, samples);
@@ -296,6 +297,10 @@ pub fn Balance(comptime T: type) type {
             if (balance.order) |*order| order.deinit(gpa);
             balance.order = null;
             balance.order = try .init(gpa, context.linear.member.sparse_lu.symbolic, balance.mean[0], 0, 1, context.accuracy, context.pool);
+            // The planes of the last factor are laid out for the last order.
+            const seated: sparse_lu.ComplexNumeric = try .init(gpa, lanes);
+            balance.factor.deinit(gpa);
+            balance.factor = seated;
             const pairs = try sparse_lu.factor(balance.order.?.symbolic(), &balance.factor, .{ .re = balance.admittances.re, .im = balance.admittances.im }, .of(context.accuracy), gpa, context.pool, context.width);
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
         }
@@ -326,6 +331,16 @@ pub fn Balance(comptime T: type) type {
         }
 
         /// Whether `step` passes SPICE's test on every sample.
+        /// Whether every row balances at every sample, the charges' rates counted (DECISIONS C12), by the last residual.
+        fn balanced(balance: *const Self, gpa: Allocator, context: anytype) Allocator.Error!bool {
+            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            defer gpa.free(room);
+            for (0..balance.sample_count) |sample| {
+                if (solver.nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.rhs }, sample) != null) return false;
+            }
+            return true;
+        }
+
         fn within(balance: *const Self, context: anytype, step: []const f64) bool {
             const accuracy = context.accuracy;
             const samples_count = balance.sample_count;

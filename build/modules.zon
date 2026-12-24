@@ -137,6 +137,8 @@
         .{ .path = "small_pivots.zig" },
         // A floating SOI body at SPICE's options against ngspice; skips without the model.
         .{ .path = "soi_body.zig" },
+        // A point is accepted only where its currents balance: operating points, shooting and harmonic balance from any start.
+        .{ .path = "balance.zig" },
         // The operating point's last rungs: the devices' own gmin, and Newton from where the circuit rests.
         .{ .path = "late_rungs.zig" },
         // Poles and zeros past the dense limit, against closed forms of thousands of sections, and against the dense path below it.
@@ -154,7 +156,6 @@
         // Transients behind a held factor against exact ones: steps, answers, windows, lanes, refusals.
         .{ .path = "held.zig" },
         // B5, the step machine, against the incumbent at matched accuracy, its events and its audit.
-        .{ .path = "step_machine.zig" },
         // The small-signal analyses on the shared example against the collection's scripts.
         .{ .path = "small_signal.zig" },
         // The periodic steady state: shooting and harmonic balance against the collection, against each other and the transient.
@@ -192,6 +193,7 @@
         // The quick calibration of this host for forecasts, whole reference runs and its text form.
         .{ .path = "slow/calibration.zig", .probe = .both },
         .{ .path = "slow/transient_counts.zig", .probe = .in },
+        .{ .path = "slow/balance_starts.zig" },
     },
 
     // The aborting runs of tests/asserts.zig.

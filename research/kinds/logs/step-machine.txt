@@ -1,0 +1,104 @@
+# digital.py judge: TR-BDF2 (S) against the trapezoid (T) with an idle divider in every deck, core becf724b, 23 December 2026; without four circuits whose error eight times the care does not lower
+work at equal error      1.557 over 54 families; logic 1.81 wires 1.99 memory 1.41 amplifier 1.37 sampler 1.72 ring 1.38 resonator 1.55 power 1.17 layout 1.44 nodes 1.37
+rms error at level 1     0.341 over 54 families; logic 0.40 wires 0.31 memory 0.28 amplifier 0.45 sampler 0.43 ring 0.24 resonator 0.48 power 0.14 layout 0.52 nodes 0.34
+iterations at level 1    2.637 over 54 families; logic 2.99 wires 3.47 memory 2.71 amplifier 2.07 sampler 2.84 ring 2.41 resonator 2.41 power 2.39 layout 1.95 nodes 2.48
+steps tried at level 1   1.447 over 54 families; logic 1.67 wires 1.95 memory 1.41 amplifier 1.05 sampler 1.57 ring 1.45 resonator 1.28 power 1.28 layout 1.07 nodes 1.31
+over 1.10 of the error for more iterations: none
+under the floor: logic_10k_asleep tran_chain_10k tran_post_2k u_feedback_chain v_feedback_chain w_feedback_chain opamp_two_stage filter_bank_1k v_ring_0v6
+  v_logic_wires          wires     work 2.881       error 0.271 of 0.7338 mV, iterations 4.416, steps 2.632
+  v_logic_0v8            logic     work 2.831       error 0.468 of 0.3268 mV, iterations 4.507, steps 2.603
+  v_logic_5k             logic     work 2.683       error 0.378 of 0.2426 mV, iterations 4.872, steps 2.927
+  logic_100_t50          logic     work 2.658       error 0.311 of 3.1425 mV, iterations 4.374, steps 2.459
+  logic_1k_t50           logic     work 2.625       error 0.323 of 0.8266 mV, iterations 5.185, steps 3.111
+  logic_10k_awake        logic     work 2.538       error 0.253 of 2.4226 mV, iterations 4.549, steps 2.760
+  u_logic_wires          wires     work 2.493       error 0.338 of 0.8158 mV, iterations 4.489, steps 2.674
+  snap                   logic     work 2.389       error 0.491 of 0.9848 mV, iterations 3.056, steps 1.715
+  sampler_1k_t50         sampler   work 2.380       error 0.318 of 1.6022 mV, iterations 4.571, steps 2.802
+  logic_1k               logic     work 2.338       error 0.295 of 0.5817 mV, iterations 4.433, steps 2.618
+  logic_100              logic     work 2.313       error 0.393 of 1.6688 mV, iterations 3.696, steps 2.087
+  logic_1k_pwl           logic     work 2.309       error 0.274 of 0.7407 mV, iterations 5.490, steps 3.381
+  w_logic_2k             logic     work 2.281       error 0.225 of 1.1283 mV, iterations 4.665, steps 2.788
+  u_logic_2k             logic     work 2.226       error 0.272 of 0.6224 mV, iterations 4.620, steps 2.768
+  logic_100_rc           wires     work 2.202       error 0.380 of 1.3518 mV, iterations 3.624, steps 2.055
+  bus_32                 wires     work 2.187       error 0.333 of 2.2560 mV, iterations 3.796, steps 2.251
+  w_logic_wires_1v0      wires     work 2.184       error 0.272 of 0.6462 mV, iterations 4.515, steps 2.734
+  logic_1k_ammeter       wires     work 2.175       error 0.201 of 0.8325 mV, iterations 4.436, steps 2.618
+  logic_1k_coil          wires     work 2.170       error 0.192 of 0.9421 mV, iterations 4.405, steps 2.597
+  logic_10k_coil         wires     work 2.157       error 0.382 of 0.0319 mV, iterations 4.194, steps 2.495
+  sampler_100_t50        sampler   work 2.156       error 0.308 of 1.5297 mV, iterations 4.212, steps 2.529
+  logic_10k              logic     work 2.149       error 0.534 of 0.0612 mV, iterations 4.147, steps 2.438
+  v_logic_1v2            logic     work 2.145       error 0.228 of 0.5124 mV, iterations 4.558, steps 2.715
+  ring_pss_1k            ring      work 2.030       error 0.296 of 69.0206 mV, iterations 5.168, steps 3.722
+  u_logic_1v0            logic     work 1.996 (end) error 0.224 of 0.5446 mV, iterations 4.460, steps 2.651
+  logic_1k_rc            wires     work 1.934       error 0.249 of 0.6111 mV, iterations 4.328, steps 2.574
+  opamp_open             amplifier work 1.920       error 0.961 of 0.0303 mV, iterations 2.002, steps 1.010
+  lc_vco                 resonator work 1.888       error 0.460 of 544.9432 mV, iterations 3.520, steps 2.088
+  digital_pll            layout    work 1.866       error 0.784 of 0.2302 mV, iterations 2.209, steps 1.146
+  u_mixed_chain          logic     work 1.858       error 0.604 of 0.3228 mV, iterations 2.356, steps 1.173
+  sampler_100            sampler   work 1.847       error 0.374 of 1.0084 mV, iterations 3.005, steps 1.647
+  logic_1k_resistive     nodes     work 1.813       error 0.208 of 0.9571 mV, iterations 3.908, steps 2.275
+  w_mixed_chain          logic     work 1.785       error 0.325 of 0.2103 mV, iterations 2.544, steps 1.294
+  ring_1k                ring      work 1.721       error 0.661 of 0.3522 mV, iterations 2.092, steps 1.141
+  tran_post_200          wires     work 1.717       error 0.432 of 0.1260 mV, iterations 2.405, steps 1.173
+  w_sram_1v1             memory    work 1.692       error 0.176 of 1.2533 mV, iterations 3.510, steps 1.957
+  sram_10k               memory    work 1.684       error 0.163 of 0.5603 mV, iterations 3.601, steps 2.019
+  sampler_1k             sampler   work 1.681       error 0.335 of 1.1113 mV, iterations 3.140, steps 1.752
+  hussamp                amplifier work 1.648       error 0.512 of 0.6614 mV, iterations 2.294, steps 1.205
+  sram_100               memory    work 1.625       error 0.131 of 2.4520 mV, iterations 3.537, steps 1.894
+  n_tran_post_200        nodes     work 1.624       error 0.436 of 0.1276 mV, iterations 2.313, steps 1.139
+  sram_1k                memory    work 1.617       error 0.118 of 2.0233 mV, iterations 3.571, steps 1.979
+  u_ring_0v7             ring      work 1.601       error 0.649 of 0.0121 mV, iterations 2.207, steps 1.095
+  mesh_600               wires     work 1.599       error 0.302 of 0.7481 mV, iterations 2.483, steps 1.331
+  tran_chain_1k          logic     work 1.582       error 0.524 of 0.0948 mV, iterations 2.023, steps 1.173
+  v_mixed_chain          logic     work 1.577       error 0.383 of 0.1947 mV, iterations 2.502, steps 1.320
+  ring_100               ring      work 1.576       error 0.594 of 0.3995 mV, iterations 1.969, steps 1.089
+  tran_chain_100         logic     work 1.568       error 0.478 of 0.5302 mV, iterations 2.023, steps 1.173
+  sleeper                logic     work 1.559       error 0.511 of 0.2842 mV, iterations 2.037, steps 1.049
+  crowd                  logic     work 1.548       error 0.486 of 0.2794 mV, iterations 2.043, steps 1.175
+  caravel_clocking       layout    work 1.546       error 0.416 of 0.1020 mV, iterations 2.256, steps 1.207
+  cell_corners           logic     work 1.536       error 0.451 of 0.7437 mV, iterations 2.216, steps 1.135
+  w_wired_mesh           wires     work 1.533       error 0.279 of 0.7147 mV, iterations 2.454, steps 1.314
+  sense_amp_column       memory    work 1.517       error 0.438 of 0.6011 mV, iterations 2.585, steps 1.313
+  strongarm_offset       memory    work 1.517       error 0.443 of 0.3302 mV, iterations 2.079, steps 1.045
+  u_ring_600             ring      work 1.493       error 0.513 of 0.7224 mV, iterations 2.116, steps 1.244
+  v_ring_wires           ring      work 1.468       error 0.531 of 0.4837 mV, iterations 2.016, steps 1.205
+  w_ring_wires           ring      work 1.450       error 0.604 of 0.4329 mV, iterations 1.915, steps 1.174
+  v_sram_0v8             memory    work 1.446       error 0.187 of 0.8806 mV, iterations 3.576, steps 1.871
+  u_sram_500             memory    work 1.431 (end) error 0.061 of 1.5272 mV, iterations 3.672, steps 2.014
+  opamp_macromodel       amplifier work 1.426       error 0.538 of 1.7854 mV, iterations 1.997, steps 0.998
+  mesh_100               wires     work 1.423       error 0.248 of 0.8783 mV, iterations 2.470, steps 1.311
+  u_wired_mesh           wires     work 1.420       error 0.228 of 0.6158 mV, iterations 2.502, steps 1.319
+  w_tank                 resonator work 1.405       error 0.494 of 0.3812 mV, iterations 1.991, steps 0.999
+  v_ring_long            ring      work 1.403       error 0.513 of 1.9451 mV, iterations 1.897, steps 1.101
+  ring_10k               ring      work 1.399       error 0.390 of 0.4953 mV, iterations 2.265, steps 1.265
+  t_tank                 resonator work 1.395       error 0.488 of 0.7208 mV, iterations 1.993, steps 0.997
+  n_t_tank               nodes     work 1.394       error 0.488 of 2.7206 mV, iterations 1.993, steps 0.997
+  v_wired_mesh           wires     work 1.364       error 0.229 of 0.4315 mV, iterations 2.494, steps 1.319
+  n_sram_100             nodes     work 1.319       error 0.142 of 1.5886 mV, iterations 3.299, steps 1.782
+  crossing               sampler   work 1.286       error 0.724 of 0.1426 mV, iterations 1.697, steps 0.851
+  w_ring_many            ring      work 1.277       error 0.535 of 11.2012 mV, iterations 1.632, steps 1.010
+  pll_1k                 ring      work 1.275       error 0.017 of 463.2087 mV, iterations 2.776, steps 1.555
+  digital_pll_use        layout    work 1.271       error 0.479 of 0.1232 mV, iterations 1.787, steps 0.996
+  opamp_loop             amplifier work 1.237       error 0.519 of 0.0240 mV, iterations 2.104, steps 1.048
+  w_ring_0v9             ring      work 1.226       error 0.300 of 0.2958 mV, iterations 2.112, steps 1.136
+  n_ring_100             nodes     work 1.219       error 0.561 of 0.4132 mV, iterations 1.864, steps 1.066
+  charge_pump            power     work 1.207       error 0.277 of 2.4619 mV, iterations 2.686, steps 1.483
+  v_ring_0v8             ring      work 1.204       error 0.333 of 0.1138 mV, iterations 2.253, steps 1.127
+  pulse_train            logic     work 1.189       error 0.414 of 3.9239 mV, iterations 1.928, steps 0.975
+  caravel_clocking_use   layout    work 1.175       error 0.457 of 0.0817 mV, iterations 1.640, steps 0.965
+  load_switch            power     work 1.143 (end) error 0.071 of 182.6618 mV, iterations 2.134, steps 1.111
+  chain_analog           amplifier work 1.089       error 0.239 of 5.7372 mV, iterations 2.032, steps 1.038
+  ldo_load_step          amplifier work 1.075       error 0.255 of 0.8604 mV, iterations 1.984, steps 0.994
+  n_opamp_loop           nodes     work 1.023       error 0.407 of 0.0250 mV, iterations 2.081, steps 1.038
+  latch                  memory    work 0.969       error 0.472 of 0.6209 mV, iterations 2.127, steps 1.056
+  adder_monte_carlo      logic     work 0.924 (end) error 0.547 of 0.0882 mV, iterations 2.385, steps 1.243
+  soi_ring               ring      work 0.890       error 0.072 of 37.2794 mV, iterations 2.662, steps 1.858
+refused: {('gm6', 'S', 'failed'): 10, ('gm6', 'T', 'failed'): 2}
+# the same without the kind nodes
+work at equal error      1.581 over 48 families; logic 1.81 wires 1.99 memory 1.41 amplifier 1.37 sampler 1.72 ring 1.38 resonator 1.55 power 1.17 layout 1.44
+rms error at level 1     0.342 over 48 families; logic 0.40 wires 0.31 memory 0.28 amplifier 0.45 sampler 0.43 ring 0.24 resonator 0.48 power 0.14 layout 0.52
+iterations at level 1    2.658 over 48 families; logic 2.99 wires 3.47 memory 2.71 amplifier 2.07 sampler 2.84 ring 2.41 resonator 2.41 power 2.39 layout 1.95
+steps tried at level 1   1.465 over 48 families; logic 1.67 wires 1.95 memory 1.41 amplifier 1.05 sampler 1.57 ring 1.45 resonator 1.28 power 1.28 layout 1.07
+# a divider that switches
+live divider, default: steps accepted 640 rejected 465 iterations 5231 factors 5231 rounds 52 linear=held_factor integrator=step_machine bypass=none 
+live divider, integrator=trapezoid_gear2: steps accepted 422 rejected 0 iterations 1180 factors 1180 rounds 1180 linear=held_factor integrator=trapezoid_gear2 bypass=none 

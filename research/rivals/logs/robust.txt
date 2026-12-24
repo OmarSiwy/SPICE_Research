@@ -1,0 +1,72 @@
+ab_integ.tran	core ok 2.3 2.3	ngspice ok 4.3e-05 3.5e-05	Xyce ok 0.00018 0.00013	VACASK ok 0.00015 0.00012
+ab_opamp.tran	core ok 0.02 0.02	ngspice ok 0.00012 7.7e-06	Xyce ok 7.8e-05 8.2e-06	VACASK ok 6.4e-06 2.9e-06
+add20.tran	core failed	ngspice ok 0.06 0.0044	Xyce over 60 s	VACASK stopped: worst residual=0.00e+00 @ (unknown), worst delta=0.00e+00 >TOL @ (unknown)
+adder_monte_carlo.op	core ok 4.4e-13 4.4e-13	ngspice ok 2.2e-13 2.2e-13	Xyce ok 4.4e-13 4.4e-13	VACASK ok 6.7e-13 6.7e-13
+adder_monte_carlo.tran	core ok 0.014 0.0022	ngspice ok 0.0098 0.0014	Xyce ok 0.013 0.002	VACASK ok 0.01 0.0016
+bandgap.dc	core ok 0.23 0.015	ngspice ok 8.9e-05 9.6e-06	Xyce ok 0.032 0.0061	VACASK ok 0.025 0.0022
+bandgap.tran	core ok 0.11 0.019	ngspice ok 0.0013 6.8e-05	Xyce ok 0.0013 8e-05	VACASK ok 0.0015 8.1e-05
+behavioural_limiter.tran	core refused: a behavioural expression: its tape is an array, and a card takes named numbers	ngspice ok	Xyce ok	VACASK refused: no way to write b1 0 out i=1e-3*tanh(3*v(in))
+bus_32.tran	core ok 0.016 0.0037	ngspice ok 0.015 0.0025	Xyce ok 0.003 0.00073	VACASK ok 0.032 0.007
+cell_corners.tran	core ok 0.0028 0.0007	ngspice ok 0.0026 0.00065	Xyce refused: Netlist error in file deck.cir at or near line 2	VACASK ok 0.0014 0.00035
+charge_pump.tran	core ok 0.00021 0.00018	ngspice ok 0.00022 0.00018	Xyce ok 0.00019 0.00015	VACASK ok 0.00043 0.00036
+colpitts.op	core ok 0.012 0.012	ngspice ok 0.0043 0.0043	Xyce ok 0.013 0.013	VACASK ok 0.72 0.72
+colpitts.tran	core ok 0.99 0.53	ngspice ok 0.99 0.55	Xyce ok 0.47 0.21	VACASK ok 0.99 0.52
+crystal_oscillator.tran	core ok 0.79 0.36	ngspice ok 0.79 0.35	Xyce ok 0.4 0.24	VACASK ok 0.78 0.35
+dac.tran	core cancelled	ngspice ok	Xyce over 60 s	VACASK refused: Syntax error, unexpected string.
+ecl_chain_1k.op	core ok 1.5e-14 1.5e-14	ngspice ok 3.7e-14 3.7e-14	Xyce ok 0.9 0.9	VACASK ok 3.5e-07 3.5e-07
+ecl_chain_1k.tran	core ok 0.96 0.11	ngspice ok 1 0.13	Xyce ok 0.99 0.13	VACASK ok 0.23 0.013
+filter_bank_1k.op	core ok 1.1e-13 1.1e-13	ngspice ok 6.8e-08 6.8e-08	Xyce ok 0.59 0.59	VACASK ok 6.2e-07 6.2e-07
+filter_bank_1k.tran	core ok 0.00021 7e-05	ngspice ok 8.5e-05 2.2e-05	Xyce ok 0.00095 8.2e-05	VACASK ok 0.00019 2.5e-05
+finfet_sram.tran	core refused: bsimcmg: the model does not build into the core	ngspice stopped: no simulations run!	Xyce refused: Netlist error in file deck.cir at or near line 37	VACASK refused: no model for 'bsimcmg_va'
+g1310.tran	core ok 0.022 0.003	ngspice ok 0.025 0.0031	Xyce ok 0.0059 0.00097	VACASK ok 0.027 0.0027
+gan_half_bridge.tran	core refused: asmhemt: the model does not build into the core	ngspice stopped: no simulations run!	Xyce refused: Netlist error in file deck.cir at or near line 6	VACASK refused: no model for 'asmhemt'
+gm17.tran	core ok	ngspice ok	Xyce ok	VACASK stopped: NR solver failed to converge.
+gm6.tran	core ok 0.21 0.1	ngspice ok 0.031 0.0032	Xyce stopped: Time step too small near step number: 1412  Exiting transient loop.	VACASK ok 0.06 0.0067
+hussamp.tran	core ok	ngspice ok	Xyce ok	VACASK stopped: NR solver failed to converge.
+jfet_preamp.op	core ok 1.4e-08 1.4e-08	ngspice ok 1.4e-08 1.4e-08	Xyce ok 5.6e-07 5.6e-07	VACASK ok 0.00058 0.00058
+jfet_preamp.tran	core ok 0.0002 0.00012	ngspice ok 0.0002 0.00012	Xyce ok 0.00028 0.00017	VACASK ok 0.003 0.0012
+jge.tran	core failed	ngspice ok 0.0044 0.00031	Xyce stopped: Time step too small near step number: 2198  Exiting transient loop.	VACASK stopped: NR solver failed to converge.
+latches_1k.op	core ok 1.8e-12 1.8e-12	ngspice ok 2e-12 2e-12	Xyce ok 1.8e-12 1.8e-12	VACASK ok 0.00026 0.00026
+lc_vco.tran	core ok 0.99 0.55	ngspice ok 0.98 0.55	Xyce ok 0.62 0.29	VACASK ok 0.99 0.55
+ldo_load_step.op	core ok 3.9e-06 3.9e-06	ngspice ok 1.4e-13 1.4e-13	Xyce ok 0.021 0.021	VACASK refused: Parameter 'm' not found.
+ldo_load_step.tran	core ok 0.014 0.0016	ngspice ok 0.014 0.0015	Xyce ok 0.01 0.0012	VACASK refused: Parameter 'm' not found.
+linear_supply.tran	core ok 0.0019 0.00038	ngspice ok 0.0037 0.00064	Xyce ok 0.0047 0.00068	VACASK refused: no way to write k4 l1 l2 0.9995
+lna_sige.op	core ok 0 0	ngspice ok 0 0	Xyce refused: Netlist error in file deck.cir at or near line 10	VACASK refused: no model for ('bjt', '4')
+load_switch.tran	core ok	ngspice ok	Xyce refused: Netlist error in file deck.cir at or near line 9	VACASK ok
+logic_10k_asleep.tran	core ok 0.024 0.0032	ngspice stopped after 60 s	Xyce ok 0.024 0.0033	VACASK ok 0.031 0.0055
+logic_10k_awake.tran	core ok	ngspice ok	Xyce ok	VACASK ok
+logic_10k_coil.tran	core ok 0.0061 0.0016	ngspice stopped after 60 s	Xyce ok 0.0041 0.0011	VACASK ok 0.015 0.0032
+logic_10k_mos1.tran	core ok	ngspice stopped after 60 s	Xyce over 60 s	VACASK over 60 s
+logic_1k_ammeter.tran	core ok 0.026 0.0062	ngspice ok 0.016 0.0037	Xyce ok 0.0064 0.0015	VACASK ok 0.019 0.0042
+logic_1k_coil.tran	core ok 0.029 0.0093	ngspice ok 0.017 0.0056	Xyce ok 0.0073 0.0023	VACASK ok 0.026 0.0057
+logic_1k_line.tran	core refused: a transmission line: no model of one builds	ngspice ok 0.0043 0.00092	Xyce ok 0.0026 0.00049	VACASK refused: no way to write t1055 g11_3 0 far 0 z0=50.0 td=1e-10
+logic_1k_psp.tran	core failed	ngspice stopped: no simulations run!	Xyce refused: Netlist error in file deck.cir at or near line 13	VACASK refused: no model for 'psp103va'
+logic_1k_pwl.tran	core ok 0.053 0.0089	ngspice ok 0.036 0.0062	Xyce ok 0.014 0.0021	VACASK ok 0.075 0.012
+logic_1k_resistive.tran	core ok 0.027 0.0087	ngspice ok 0.016 0.0052	Xyce refused: Netlist error in file deck.cir at or near line 2	VACASK ok 0.008 0.0022
+logic_1k_switch.tran	core refused: a switch: no model of one builds	ngspice ok 0.13 0.008	Xyce refused: Netlist error in file deck.cir at or near line 1061	VACASK refused: no model for 'sw'
+mcnc_latch.tran	core ok 0.0079 0.0012	ngspice ok 0.047 0.0059	Xyce ok 0.017 0.0021	VACASK ok 0.039 0.0057
+mcnc_opampal.tran	core ok 0.0038 0.00035	ngspice ok 0.0041 0.00022	Xyce ok 0.0043 0.00036	VACASK ok 0.0033 0.00016
+mcnc_rca.tran	core ok	ngspice ok	Xyce ok	VACASK ok
+mem_plus.tran	core cancelled	ngspice stopped after 60 s	Xyce ok	VACASK over 60 s
+mux8.tran	core failed	ngspice ok 0.07 0.0062	Xyce ok 0.012 0.00078	VACASK stopped: NR solver failed to converge.
+nand.tran	core failed	ngspice ok 0.018 0.0014	Xyce stopped: Time step too small near step number: 2092  Exiting transient loop.	VACASK ok 0.023 0.0018
+opamp_macromodel.op	core ok 0 0	ngspice ok 0 0	Xyce ok 0 0	VACASK ok 9.1e-24 9.1e-24
+opamp_macromodel.tran	core ok 0.0033 0.0003	ngspice ok 0.0045 0.00037	Xyce ok 0.00076 8e-05	VACASK ok 0.0035 0.00029
+opamp_two_stage.op	core ok 1.2e-15 1.2e-15	ngspice ok 2.6e-15 2.6e-15	Xyce ok 0.7 0.7	VACASK ok 3.4e-10 3.4e-10
+opamp_two_stage.tran	core ok 0.0017 8.8e-05	ngspice ok 0.0017 8.8e-05	Xyce ok 0.031 0.0016	VACASK ok 0.0066 0.00033
+pchip.tran	core failed	ngspice wrong end	Xyce over 60 s	VACASK refused: Syntax error, unexpected string.
+pll_1k.tran	core ok 0.99 0.51	ngspice ok 0.082 0.021	Xyce ok 0.34 0.096	VACASK ok 1 0.83
+rich3.tran	core refused: a source of the shape EXP	ngspice ok 0.046 0.0044	Xyce stopped: Time step too small near step number: 17792  Exiting transient loop.	VACASK stopped: worst residual=0.00e+00 >TOL @ (unknown), worst delta=0.00e+00 >TOL @ (unknown)
+ring_pss_1k.tran	core ok 0.98 0.14	ngspice ok 0.88 0.13	Xyce ok 0.43 0.04	VACASK ok 0.012 0.0011
+schmitecl.tran	core ok 0.49 0.052	ngspice ok 0.49 0.052	Xyce ok 0.15 0.011	VACASK ok 0.32 0.03
+schmitfast.dc	core ok	ngspice ok	Xyce ok	VACASK stopped: worst residual=0.00e+00 @ (unknown), worst delta=0.00e+00 >TOL @ (unknown)
+schmitt_sweep.dc	core ok 5.1e+05 5.5e+04	ngspice ok 7.4e-05 4.2e-06	Xyce ok 6.4e-05 8.2e-06	VACASK ok 0.00023 1.2e-05
+schmitt_sweep.down	core ok 1 0.32	ngspice ok 7.2e-05 3.8e-06	Xyce ok 5.1e-05 7.3e-06	VACASK ok 0.00014 1.3e-05
+sense_amp_column.op	core ok 3.5e-14 3.5e-14	ngspice ok 2.2e-14 2.2e-14	Xyce ok 0.54 0.54	VACASK ok 0.54 0.54
+sense_amp_column.tran	core ok 0.048 0.0034	ngspice ok 0.029 0.002	Xyce ok 3.3 2.4	VACASK ok 3.3 2.4
+slowlatch.tran	core failed	ngspice ok 0.024 0.0013	Xyce ok 0.0016 0.00021	VACASK stopped: NR solver failed to converge.
+soi_ring.op	core ok	ngspice stopped after 60 s	Xyce refused: Netlist error in file deck.cir at or near line 5	VACASK refused: no model for ('mos', '56')
+soi_ring.tran	core ok 0.67 0.089	ngspice ok 0.61 0.086	Xyce refused: Netlist error in file deck.cir at or near line 5	VACASK refused: no model for ('mos', '56')
+sqrt.tran	core failed	ngspice ok 0.01 0.00089	Xyce ok 0.024 0.002	VACASK refused: Syntax error, unexpected string.
+strongarm_offset.tran	core ok 0.0011 0.00049	ngspice ok 0.0011 0.00049	Xyce refused: Netlist error in file deck.cir at or near line 2	VACASK ok 0.0023 0.00091
+todd3.tran	core ok	ngspice ok	Xyce ok	VACASK stopped: worst residual=0.00e+00 @ (unknown), worst delta=0.00e+00 >TOL @ (unknown)

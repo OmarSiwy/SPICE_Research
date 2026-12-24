@@ -32,6 +32,8 @@ pub const Run = struct {
     /// The source the lane holds constant, whose edges it does not have,
     /// as its row of the source table; `maxInt` for none.
     held: u32 = std.math.maxInt(u32),
+    /// A breakpoint of the run and of no source; past the end for none.
+    corner: f64 = std.math.inf(f64),
 };
 
 /// What becomes of the last two steps before a breakpoint: on a grid whose
@@ -49,8 +51,8 @@ pub const Clip = struct {
 
 /// Every lane's breakpoints, in one allocation the caller owns and frees
 /// with `gpa`: the edges of each source's shape inside the lane's run
-/// (`waveform.breakpoints`; none for the source it holds), ascending,
-/// merged within its `merge`, then its end. Lane `l`'s are at
+/// (`waveform.breakpoints`; none for the source it holds) and its own corner,
+/// ascending, merged within its `merge`, then its end. Lane `l`'s are at
 /// `[starts[l] .. starts[l + 1]]`. Errors: `OutOfMemory`, with nothing
 /// allocated. Asserts one start per lane plus one.
 pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts: []u32) Allocator.Error![]f64 {
@@ -62,7 +64,7 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
             if (source == run.held) continue;
             total += waveform.breakpoints(sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], run.end, null);
         }
-        total += 1;
+        total += 2;
     }
     const list = try gpa.alloc(f64, total);
     var next: u32 = 0;
@@ -72,8 +74,9 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
             if (source == run.held) continue;
             next += waveform.breakpoints(sources.shapes[source], sources.parameters[sources.parameter_starts[source]..], run.end, list[next..]);
         }
-        list[next] = run.end;
-        next += 1;
+        list[next] = @min(run.corner, run.end);
+        list[next + 1] = run.end;
+        next += 2;
         const own = list[starts[lane]..next];
         std.mem.sort(f64, own, {}, std.sort.asc(f64));
         next = starts[lane] + merge(own, run.merge, run.end);
@@ -201,4 +204,21 @@ test "each lane gathers its sources' edges inside its run, merged, its end last,
     try testing.expectEqualSlices(f64, &.{ 1, 2, 2.5, 3, 4.5, 5, 10 }, list[starts[0]..starts[1]]);
     try testing.expectEqualSlices(f64, &.{ 1, 3, 10 }, list[starts[1]..starts[2]]);
     try testing.expectEqualSlices(f64, &.{ 1, 2.5 }, list[starts[2]..starts[3]]);
+}
+
+test "a corner of no source stands among the sources' own, merged with one as near, and none lies past the end" {
+    // Oracle: by hand. The source ramps over [1, 3] s; the corner given is at 2 s, then
+    // 1e-12 s before the source's at 3 s, then past the end of the run at 10 s.
+    const gpa = testing.allocator;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .voltage_sources = 1, .waveform_values = 4 });
+    errdefer b.deinit();
+    b.voltageWaveform(b.node("x"), .none, .{ .step = .{ .from = 0, .to = 1, .delay = 1, .rise = 2 } });
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var starts: [4]u32 = undefined;
+    const list = try gather(gpa, &circuit, &.{ .{ .end = 10, .merge = 1e-11, .corner = 2 }, .{ .end = 10, .merge = 1e-11, .corner = 3 - 1e-12 }, .{ .end = 10, .merge = 1e-11, .corner = 11 } }, &starts);
+    defer gpa.free(list);
+    try testing.expectEqualSlices(f64, &.{ 1, 2, 3, 10 }, list[starts[0]..starts[1]]);
+    try testing.expectEqualSlices(f64, &.{ 1, 3, 10 }, list[starts[1]..starts[2]]);
+    try testing.expectEqualSlices(f64, &.{ 1, 3, 10 }, list[starts[2]..starts[3]]);
 }
