@@ -114,6 +114,8 @@ Order: the inverse; `exec`; the kernels on the host against the CPU window; the 
 | 3. `logic_10k`, W 6 | 220 ms | 205.1 ms (202.3 to 240.5): **holds**; four cores take 169.9 |
 | Beside it, no verdict | newest `main` b9c08d6c | 999.4 and 144.2 ms: the card path takes 0.792 and 1.422 of them |
 
+After `main` b9c08d6c was merged, three turns, ALONE: 799.0 ms for 1,002.0 (0.797) and 195.9 ms; the same published bytes.
+
 **What it does not say.**
 - The first run of a process opens the card: 1,077 and 374 ms in all. One short run gains nothing over four cores.
 - `logic_10k` holds at a width of 6. The design said 16, which takes 261 ms here: a wide window evaluates more often, and double precision is this card's weak side. The width was chosen on this card, on the two circuits of the line. A card with full double precision will want another.
