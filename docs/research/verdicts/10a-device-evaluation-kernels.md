@@ -303,6 +303,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Measured.** 365 to 49 ns an evaluation on 1,002 transistors of one card, 73 on 148 of two, 103 on 14, 156 to 278 where one or two transistors fill one lane of four. So a small circuit of ten cards keeps about a third of the gain a large one has.
 - **Missed.** The same steps, on one oscillator, and iterations within 1%, on one sweep and one operating point, all three by rounding (moving a card's value by 1e-14 moves them as far without a kernel); the library's compile time, by 3 s of 30; the 1.5 times ngspice I expected (1.0).
 - **Lesson.** A fact about every kernel ("kernels are made of gated models alone") was written as a shortcut in the wave order's admission; the first other kernel made it false, and bipolar sweeps five times slower. Look for what the code concludes from a thing being there.
+- **Not clean.** `vreg` and `gilbert_mixer` are held-out circuits, and the line and two shapes were made with them in view.
 - **Lesson.** A kernel's other cost is what the core stores for it: see `reference-entries`, without which two of five times were missed.
 - **On a card.** The same shapes; not timed.
 - **Evidence.** [DECISIONS VK12](../../DECISIONS.md).
@@ -314,6 +315,23 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Measured.** 0.78 to 0.87 of the time on bipolar decks beyond what the kernel gave, 0.97 on BSIM4 with resistive ends.
 - **On a card.** Fewer entries in the same launches; not timed.
 - **Evidence.** [DECISIONS VK13](../../DECISIONS.md).
+
+### kernel-diode Kernels for the junction diode: TAKEN
+
+- **What it is.** Five shapes; the generator took the model as it stands.
+- **Measured.** `charge_pump` (11 of one card) 0.77, `linear_supply` (5 of two) 0.80, one or two diodes among other devices 0.92 to 0.98; within 7.9e-14 of VerA's own at 5,260 points a shape.
+- **What went wrong on the way.** One diode gained nothing, so two shapes were left out and a held-out deck came out 4% slower. The cause was no property of the diode: see `kernel-one`, after which both went in.
+- **Lesson.** Points within a supply's range do not reach a 10 V breakdown: a card of the suite has to bring the arm to the points.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK14](../../DECISIONS.md).
+
+### kernel-one A chunk of one element at width 1: TAKEN
+
+- **What it is.** A kernel runs whole vectors and fills the last with copies. For one device that is a pair, written as single values and read back as a vector, which waits until the stores have left the store buffer (that this is the cause is inferred from `w2` gaining nothing and `w1` 15%, not counted).
+- **Measured.** 0.86 to 0.90 where a card has one device; the same bytes on 157 decks. So a small circuit of many cards gains most.
+- **Tried first and not taken:** the same choice for a lone element behind whole vectors. It slowed two transistors by 4%, whose path is another; not understood.
+- **On a card.** Does not apply.
+- **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
 
 ### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
 
