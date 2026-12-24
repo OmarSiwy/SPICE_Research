@@ -151,6 +151,7 @@ test "temperature on an element by formula: its own is left out, a capacitor's f
     for ([_][2][]const u8{
         .{ "r1 a 0 '1k*(1+v(a))' dtemp=20", "'temp' and 'dtemp' of an element by formula are left out" },
         .{ "c1 a 0 q='1p*v(a)' tc1=1m", "ngspice 47 divides by them" },
+        .{ ".model poly r tc1=1m\nr1 a 0 poly r='1k*(1+v(a))'", "coefficients of its .model do not reach" },
         .{ "b1 a 0 i=1m*v(a) tc1=1m\n.options tnom=25", "count from tnom" },
     }) |case| {
         const deck = try std.fmt.allocPrint(a, "said\n.temp 127\nv1 a 0 1\n{s}\n.op\n.end\n", .{case[0]});

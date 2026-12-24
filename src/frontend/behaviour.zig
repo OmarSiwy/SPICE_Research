@@ -31,6 +31,11 @@ const Place = cursors.Place;
 const Template = templates.Template;
 const Error = Notes.Error;
 
+/// What a card's formula gives, and by it the variant of `bsource.va`.
+const Quantity = enum { volts, amperes, coulombs };
+
+const Extra = enum { m, tc1, tc2, temp, dtemp, reciproctc };
+
 /// `v=formula` or `i=formula`, then `key=value ...`, after the two nodes of the B at `place`.
 pub fn sourceAt(elaborator: *Elaborator, template: *const Template, place: Place, parallel: f64) Error!Placed {
     var cursor = elaborator.outline.files.at(place);
@@ -59,6 +64,7 @@ pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8,
     _ = cursor.nodeName();
     const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
     if (read.is_tempered) try nominalTold(elaborator, place);
+    if (read.loses_model) try told(elaborator, place, "the temperature coefficients of its .model do not reach an element by formula, as in ngspice: write them on its own line", .{});
     if (read.is_elsewhere) try told(elaborator, place, "'temp' and 'dtemp' of an element by formula are left out, as ngspice does", .{});
     if (letter == 'r') {
         if (elaborator.settings.noise) {
@@ -88,11 +94,6 @@ pub fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []con
 }
 
 // ---- private ----
-
-/// What a card's formula gives, and by it the variant of `bsource.va`.
-const Quantity = enum { volts, amperes, coulombs };
-
-const Extra = enum { m, tc1, tc2, temp, dtemp, reciproctc };
 
 /// The formula at the cursor and what follows it on the card of a source.
 fn sourced(elaborator: *Elaborator, template: *const Template, gives: Quantity, cursor: *Cursor, place: Place, parallel: f64) Error!Placed {

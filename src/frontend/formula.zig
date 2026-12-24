@@ -30,12 +30,6 @@ const Key = names.Key;
 
 /// The nodes one card of `bsource.va` follows.
 pub const controls_max = 8;
-/// What one card of it holds.
-const steps_max = 64;
-const numbers_max = 32;
-const stack_max = 16;
-/// The reference node, by the name every spelling of it gets here.
-const ground = names.of("0");
 
 /// An operation. Numbers as in `models/bsource.va`, whose text says what each does to the stack.
 pub const Code = enum(u8) {
@@ -75,25 +69,21 @@ pub const Code = enum(u8) {
     tanh = 32,
     floor = 33,
     ceil = 34,
+    cosh = 38,
+    sinh = 39,
+    /// Of the base's absolute value, to the number `of[1]`, with the base's sign.
+    signed_power = 40,
 
     /// How many values it takes.
     fn arity(code: Code) u8 {
         return switch (code) {
             .number, .volts, .across => 0,
-            .minus, .not, .whole_power, .power, .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil => 1,
+            .minus, .not, .whole_power, .power, .signed_power, .cosh, .sinh, .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil => 1,
             .plus, .less, .times, .over, .below, .above, .at_most, .at_least, .equal, .unequal, .both, .either, .min, .max => 2,
             .select => 3,
         };
     }
 };
-
-/// The upper half of a value that follows the circuit.
-const mark: u64 = 0x7ff8_766f;
-
-/// Whether `value` is a row of a formula and no number.
-pub fn isFollowing(value: f64) bool {
-    return @as(u64, @bitCast(value)) >> 32 == mark;
-}
 
 /// The operations of one expression, each after those it takes.
 pub const Formula = struct {
@@ -156,6 +146,8 @@ pub const Formula = struct {
             .arctan, .atan => .atan,
             .abs => .abs,
             .tanh => .tanh,
+            .sinh => .sinh,
+            .cosh => .cosh,
             .floor => .floor,
             .ceil => .ceil,
             else => null, // else: made of several below, or not at all
@@ -164,11 +156,7 @@ pub const Formula = struct {
         switch (function) {
             .sqr => return try formula.record(arena, .times, &.{ x, x }),
             .pow => return formula.power(arena, x, given[1]),
-            .pwr => {
-                if (isFollowing(given[1])) return null;
-                const size = try formula.record(arena, .power, &.{ x, given[1] });
-                return try formula.record(arena, .select, &.{ try formula.record(arena, .below, &.{ x, 0 }), try formula.record(arena, .minus, &.{size}), size });
-            },
+            .pwr => return if (isFollowing(given[1])) null else try formula.record(arena, .signed_power, &.{ x, given[1] }),
             .min, .max => {
                 var found = x;
                 for (given[1..]) |other| found = try formula.record(arena, if (function == .min) .min else .max, &.{ found, other });
@@ -176,11 +164,6 @@ pub const Formula = struct {
             },
             .ternary_fcn => return try formula.record(arena, .select, given),
             .sgn => return try formula.record(arena, .less, &.{ try formula.record(arena, .above, &.{ x, 0 }), try formula.record(arena, .below, &.{ x, 0 }) }),
-            .sinh, .cosh => {
-                const up = try formula.record(arena, .exp, &.{x});
-                const down = try formula.record(arena, .exp, &.{try formula.record(arena, .minus, &.{x})});
-                return try formula.record(arena, .times, &.{ 0.5, try formula.record(arena, if (function == .sinh) .less else .plus, &.{ up, down }) });
-            },
             .asin, .acos => {
                 const side = try formula.record(arena, .sqrt, &.{try formula.record(arena, .less, &.{ 1, try formula.record(arena, .times, &.{ x, x }) })});
                 const angle = try formula.record(arena, .atan, &.{try formula.record(arena, .over, &.{ x, side })});
@@ -302,7 +285,15 @@ pub const Formula = struct {
     }
 };
 
-// ---- private ----
+/// What one card of `bsource.va` holds.
+const steps_max = 64;
+const numbers_max = 32;
+const stack_max = 16;
+/// The reference node, by the name every spelling of it gets here.
+const ground = names.of("0");
+
+/// The upper half of a value that follows the circuit.
+const mark: u64 = 0x7ff8_766f;
 
 /// A sum of whole powers of a voltage, the constant first, and of steps `height tanh(slope v + offset)`.
 const Shape = struct {
@@ -381,7 +372,7 @@ const Writer = struct {
         switch (from.code) {
             .volts, .across => return writer.step(from.code, @intFromFloat(from.of[0]), @intFromFloat(from.of[1])),
             .whole_power => return writer.step(from.code, @intFromFloat(from.of[1]), 0),
-            .power => return writer.step(from.code, try writer.number(from.of[1]), 0),
+            .power, .signed_power => return writer.step(from.code, try writer.number(from.of[1]), 0),
             else => return writer.step(from.code, 0, 0), // else: it takes its operands from the stack alone
         }
     }
@@ -404,6 +395,13 @@ const Writer = struct {
         return writer.number_count - 1;
     }
 };
+
+/// Whether `value` is a row of a formula and no number.
+pub fn isFollowing(value: f64) bool {
+    return @as(u64, @bitCast(value)) >> 32 == mark;
+}
+
+// ---- private ----
 
 /// `node`, or the one name of the reference node.
 fn named(node: Key) Key {

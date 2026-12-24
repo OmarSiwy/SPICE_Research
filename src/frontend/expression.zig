@@ -73,6 +73,94 @@ pub const Frame = struct {
 /// The frames an evaluator stood in before it entered another.
 pub const Caller = struct { frame: *Frame, watched: ?*Frame };
 
+/// ngspice's functions. The last six draw at random there; here they give
+/// their nominal value, their first argument.
+pub const Builtin = enum {
+    sqr,
+    sqrt,
+    sin,
+    cos,
+    exp,
+    ln,
+    arctan,
+    abs,
+    pow,
+    pwr,
+    max,
+    min,
+    int,
+    log,
+    log10,
+    sinh,
+    cosh,
+    tanh,
+    ternary_fcn,
+    sgn,
+    ceil,
+    floor,
+    asin,
+    acos,
+    atan,
+    asinh,
+    acosh,
+    atanh,
+    tan,
+    nint,
+    agauss,
+    gauss,
+    unif,
+    aunif,
+    limit,
+
+    fn takes(function: Builtin) [2]usize {
+        return switch (function) {
+            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
+            // ESpice takes more than two of these; ngspice reads two.
+            .max, .min => .{ 2, arguments_max },
+            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
+            else => .{ 1, 1 },
+        };
+    }
+
+    fn of(function: Builtin, given: []const f64) f64 {
+        const x = given[0];
+        return switch (function) {
+            .sqr => x * x,
+            .sqrt => @sqrt(x),
+            .sin => @sin(x),
+            .cos => @cos(x),
+            .exp => @exp(x),
+            .ln, .log => @log(x),
+            .log10 => @log10(x),
+            .arctan, .atan => std.math.atan(x),
+            .abs => @abs(x),
+            .pow => pow(x, given[1]),
+            .pwr => pow(@abs(x), given[1]),
+            .max, .min => extreme: {
+                var found = x;
+                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
+                break :extreme found;
+            },
+            .int => @trunc(x),
+            .nint => nearest(x),
+            .sinh => std.math.sinh(x),
+            .cosh => std.math.cosh(x),
+            .tanh => std.math.tanh(x),
+            .ternary_fcn => if (x != 0) given[1] else given[2],
+            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
+            .ceil => @ceil(x),
+            .floor => @floor(x),
+            .asin => std.math.asin(x),
+            .acos => std.math.acos(x),
+            .asinh => std.math.asinh(x),
+            .acosh => std.math.acosh(x),
+            .atanh => std.math.atanh(x),
+            .tan => @tan(x),
+            .agauss, .gauss, .unif, .aunif, .limit => x,
+        };
+    }
+};
+
 /// Reads expressions in the names of a frame.
 pub const Evaluator = struct {
     outline: *const Outline,
@@ -449,94 +537,6 @@ const Operator = enum {
         return switch (operator) {
             .equal, .unequal, .at_most, .at_least, .both, .either => 2,
             else => 1,
-        };
-    }
-};
-
-/// ngspice's functions. The last six draw at random there; here they give
-/// their nominal value, their first argument.
-pub const Builtin = enum {
-    sqr,
-    sqrt,
-    sin,
-    cos,
-    exp,
-    ln,
-    arctan,
-    abs,
-    pow,
-    pwr,
-    max,
-    min,
-    int,
-    log,
-    log10,
-    sinh,
-    cosh,
-    tanh,
-    ternary_fcn,
-    sgn,
-    ceil,
-    floor,
-    asin,
-    acos,
-    atan,
-    asinh,
-    acosh,
-    atanh,
-    tan,
-    nint,
-    agauss,
-    gauss,
-    unif,
-    aunif,
-    limit,
-
-    fn takes(function: Builtin) [2]usize {
-        return switch (function) {
-            .pow, .pwr, .unif, .aunif, .limit => .{ 2, 2 },
-            // ESpice takes more than two of these; ngspice reads two.
-            .max, .min => .{ 2, arguments_max },
-            .ternary_fcn, .agauss, .gauss => .{ 3, 3 },
-            else => .{ 1, 1 },
-        };
-    }
-
-    fn of(function: Builtin, given: []const f64) f64 {
-        const x = given[0];
-        return switch (function) {
-            .sqr => x * x,
-            .sqrt => @sqrt(x),
-            .sin => @sin(x),
-            .cos => @cos(x),
-            .exp => @exp(x),
-            .ln, .log => @log(x),
-            .log10 => @log10(x),
-            .arctan, .atan => std.math.atan(x),
-            .abs => @abs(x),
-            .pow => pow(x, given[1]),
-            .pwr => pow(@abs(x), given[1]),
-            .max, .min => extreme: {
-                var found = x;
-                for (given[1..]) |other| found = if ((other > found) == (function == .max)) other else found;
-                break :extreme found;
-            },
-            .int => @trunc(x),
-            .nint => nearest(x),
-            .sinh => std.math.sinh(x),
-            .cosh => std.math.cosh(x),
-            .tanh => std.math.tanh(x),
-            .ternary_fcn => if (x != 0) given[1] else given[2],
-            .sgn => if (x > 0) 1 else if (x == 0) 0 else -1,
-            .ceil => @ceil(x),
-            .floor => @floor(x),
-            .asin => std.math.asin(x),
-            .acos => std.math.acos(x),
-            .asinh => std.math.asinh(x),
-            .acosh => std.math.acosh(x),
-            .atanh => std.math.atanh(x),
-            .tan => @tan(x),
-            .agauss, .gauss, .unif, .aunif, .limit => x,
         };
     }
 };

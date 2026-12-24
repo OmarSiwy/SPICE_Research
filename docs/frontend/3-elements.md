@@ -123,7 +123,7 @@ What differs from ngspice 47, and is said when a deck uses it:
 - `tc1` and `tc2` multiply a capacitor by formula, as ngspice's manual has it and as they do a plain one. ngspice 47 divides by them.
 - The coefficients of a formula count from `tnom`, as the manual has it. ngspice 47 counts from 27 degrees.
 
-A power of a negative number has the slope of its value in `.ac`; ngspice's has the wrong sign for `v(a)^3`. As in ngspice, `temp` and `dtemp` of an R or a C by formula are left out, with a word, and such a resistor makes no noise.
+A power of a negative number has the slope of its value in `.ac`; ngspice's has the wrong sign for `v(a)^3`. As in ngspice, `temp`, `dtemp` and the temperature coefficients of a `.model` are left out for an R or a C by formula, with a word, and such a resistor makes no noise.
 
 ## S, W
 

@@ -33,8 +33,9 @@ pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, st
 /// In ohms, farads or henries, all counted. Where `amount` follows the circuit it is a row of the formula, and `factor`
 /// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
 /// one that is said to make some; `is_charge`: coulombs, not farads; `is_elsewhere`: it asks for a temperature that is not
-/// the circuit's; `is_tempered`: its coefficients count in `factor`.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false };
+/// the circuit's; `is_tempered`: its coefficients count in `factor`;
+/// `loses_model`: those of its `.model` do not.
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false, is_elsewhere: bool = false, is_tempered: bool = false, loses_model: bool = false };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -158,10 +159,12 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     if (is_charge or isFollowing(at_nominal)) {
-        // ngspice's B source in its place stands at the circuit's temperature, whatever the element says (`inpcom.c`).
-        const warmth = around.temperature - nominal;
-        const factor = ((second * warmth + first) * warmth + 1) * given.scale;
-        return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = above != warmth, .is_tempered = (second * warmth + first) * warmth != 0 };
+        // ngspice's B source in its place stands at the circuit's temperature, whatever the element says, and has the
+        // coefficients of the element's own line (`inpcom.c`, `eval_tc`).
+        const warmth = around.temperature - around.nominal;
+        const change = ((given.second orelse 0) * warmth + (given.first orelse 0)) * warmth;
+        const factor = (change + 1) * given.scale;
+        return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge, .is_elsewhere = own != null or (given.warmer orelse 0) != 0, .is_tempered = change != 0, .loses_model = (second * above + first) * above != 0 and given.first == null and given.second == null };
     }
     const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
     return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };

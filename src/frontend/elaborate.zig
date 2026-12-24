@@ -17,6 +17,9 @@
 //! - `pub const device_letters`: the elements that are cards of the engine's models.
 //! - `pub const Elaborator = struct`
 //!     - `pub fn run(elaborator: *Elaborator) Notes.Error!void`
+//!     - `pub fn places(elaborator: *Elaborator, count: usize) Error![]Placed`
+//!     - `pub fn linear(elaborator: *Elaborator, letter: u8, gain: f64, at: Place, place: Place) Error!u32`
+//!     - `pub fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error`
 
 const std = @import("std");
 const assert = std.debug.assert;
