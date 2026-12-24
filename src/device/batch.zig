@@ -30,6 +30,9 @@
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
+//! - `pub fn insideOf(batch: Batch) []const [*:0]const u8`: the values its model names of itself.
+//! - `pub const Points = struct`: solved points of a circuit.
+//! - `pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: []f64) Allocator.Error!void`: those of one instance at them.
 //! - `pub fn gated(batch: Batch) bool`: whether a terminal steers it without DC current of its own.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
@@ -50,6 +53,10 @@ const Builder = circuit.Builder;
 const Batch = circuit.Batch;
 const NodeId = circuit.NodeId;
 const ValuePlane = circuit.ValuePlane;
+
+/// Points of a solved circuit, as a result holds them: each point `stride`
+/// values, the circuit's unknowns in their order from the `first` on.
+pub const Points = struct { data: []const f64, stride: usize, first: usize = 0 };
 
 /// A batch of a production model in a builder: the handle instances are added through.
 pub const ProductionCard = struct {
@@ -306,6 +313,57 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
         for (batch.merges, rows) |root, *row| row.* = rows[root];
     }
     if (std.debug.runtime_safety and rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
+}
+
+/// The values the model of `batch` names of itself, in the order `inside`
+/// gives them, as its source spells them; none for a model without any and
+/// for a hand-written one.
+pub fn insideOf(batch: Batch) []const [*:0]const u8 {
+    return vera_map.insideOf(models.productionOf(kindOf(batch)) orelse return &.{});
+}
+
+/// Writes into `out` the values `insideOf` names of `instance` at every one
+/// of `points`, value by value: value `k` at point `p` stands at
+/// `k * points + p`. For a caller with solved points in hand: it costs the
+/// card's set-up and a full evaluation of the model a point, which no run
+/// pays. A kernel's batch is asked through its model, whose merged unknowns
+/// are at their root's value, at the state a circuit starts with. `gpa`
+/// holds its columns while it works.
+/// Asserts that the model names a value and that `out` holds them all.
+pub fn inside(gpa: Allocator, batch: Batch, instance: u32, points: Points, out: []f64) Allocator.Error!void {
+    const served = models.productionOf(kindOf(batch)).?;
+    const model = vera_map.baseOf(served);
+    const record = vera_map.layout(model);
+    const count = points.data.len / points.stride;
+    const names = vera_map.insideOf(model);
+    assert(names.len > 0 and out.len == names.len * count);
+    const unknowns: usize = record.unknown_count;
+    const inputs = try gpa.alloc([*]const f64, unknowns + record.field_count + record.state_count);
+    defer gpa.free(inputs);
+    const outputs = try gpa.alloc([*]f64, names.len);
+    defer gpa.free(outputs);
+    const columns = try gpa.alloc(f64, inputs.len * count);
+    defer gpa.free(columns);
+    for (inputs, 0..) |*input, at| input.* = columns[at * count ..].ptr;
+    for (outputs, 0..) |*output, at| output.* = out[at * count ..].ptr;
+
+    var buffer: [64]u8 = undefined;
+    const roots = vera_map.merges(model, batch.card, buffer[0..unknowns]);
+    for (roots, 0..) |root, unknown| {
+        const column = columns[unknown * count ..][0..count];
+        if (root != unknown) {
+            inputs[unknown] = inputs[root];
+            continue;
+        }
+        // A kernel's unknowns are the model's that merge into nothing, in their order.
+        var own: u8 = 0;
+        for (roots[0..unknown], 0..) |other, earlier| own += @intFromBool(other == earlier);
+        const at = batch.unknownOf(if (served == model) root else own, instance);
+        for (column, 0..) |*value, point| value.* = if (at == .none) 0 else points.data[point * points.stride + points.first + at.index()];
+    }
+    for (0..record.field_count) |field| @memset(columns[(unknowns + field) * count ..][0..count], batch.field(@intCast(field))[instance]);
+    for (record.state_defaults[0..record.state_count], unknowns + record.field_count..) |value, at| @memset(columns[at * count ..][0..count], value);
+    vera_map.inside(model, batch.card, inputs, outputs, count);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither
