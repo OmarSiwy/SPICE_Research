@@ -1794,6 +1794,12 @@ gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
 
+**M13. The ranges `bsim4va.va` declares are not asked of a card.** (To be confirmed by the lead.)
+They are not BSIM4's: `binunit` 0 to 1 where the model has 1 and 2, `ua`, `k3`, `dvt0w`, `lpeb`, `dwg` and `lint` from 0 up. ngspice's C model has none of them and runs cards
+outside; none of the 921 transistor cards of SkyWater's 130 nm process lies within them all, so none loaded. The model file is copied byte for byte and stays so: `build/models.zig` names the models
+whose ranges are not asked (`unranged`), and their cards go through `prepare` without `checkRange`. What the model itself refuses at set-up (`checkCard`) it still refuses, and every other model's ranges are asked.
+*Alternative:* the ranges widened in the file, which is another's, or a warning in place of the refusal, which nobody would read for 921 cards of 921.
+
 ## The model library (production models precompiled)
 
 The owner's two rules for this work: development builds link the
@@ -2123,7 +2129,9 @@ source node inside, six unknowns). That one is seven lines of
 `build/shapes.zig`: `logic_10k` with such cards takes 0.42 of the time on one
 core and 0.52 on four (0.24 and 0.27 of the `evaluate` region), 1,000 of them 0.32 and
 0.60, at the same steps, iterations and error against ngspice (Ryzen 9 3950X,
-three rounds of least times). PSP103 has none (VK7). A kernel is a production model of its own in the device table,
+three rounds of least times). For SkyWater's 130 nm cards there are four, an n and a p with and without their zeros and ones (`bsim4va_sky130_*`): they serve 635 of the kit's 921 transistor cards at the
+typical corner, all of `nfet_01v8`, `nfet_01v8_lvt` and `pfet_g5v0d10v5`, 102 of 108 `pfet_01v8` and 174 of 198 `pfet_01v8_hvt`; not the n of 5 V, the low-threshold p, the radio, ESD and native types. The two that also fold
+zeros and ones take 159 of them and 0.95 of the time of a run (measured). PSP103 has none (VK7). A kernel is a production model of its own in the device table,
 with its own layout record, and `productionCard` picks it, so no stage
 knows of kernels and the device interface does not change.
 
@@ -4960,6 +4968,27 @@ charges 20, the inner step 25, 31,000 more unknowns in the vectors 25. Together 
 *The lines, before the elimination is written.* The owner's: `logic_1k`, `logic_10k` and `digital_pll_use` with SkyWater's cards in at most 1.00 of the time with ours, at one worker and at four. What the arithmetic
 gives: 1.8. Both are to be read from the same runs. In either case the iterations are ngspice 47's within 1% and the error its own within 1%, with the cards at `version = 4.8.2`, which is our model's (the kit says 4.5, for which ngspice
 has an older model: the distance between the two is given beside it); and every circuit without such cards keeps its bytes and its time (1.01).
+*Built and measured* (24 December 2026, `research/kernels/logs/sky130-lines.txt`). Both lines of time are missed. The time with SkyWater's cards over the time with ours, one worker and four: `logic_1k` 2.62 and 2.18, `logic_10k` 2.78 and 3.09,
+`digital_pll_use` 2.75 and 3.36; an iteration 1.8 to 2.8. `logic_10k` with these cards went from 26 s to 0.89, ngspice 47 takes 21.6. The rest of the line holds: iterations 1,399 and 1,399 on `logic_1k`; 347 and 351 on `logic_10k`, one step apart where a
+step ends on a corner to the last digit; error 1.0002 and 1.005 of ngspice's own; its 4.5 model's error is its 4.8.2's to five digits, so the version does not matter here; 25 decks without such cards keep their bytes. Five of the kit's inverters are
+ngspice's within 2.7e-14 V over 232 points (`tests/ngspice_transient.zig`).
+*Why not 1.00.* Newton takes 1.17 to 1.19 times the iterations, and ngspice takes them too. An evaluation is 1.4 times dearer by the clock (182 ns for 132 on `logic_10k`: more than twice the exponentials, 108 divisions), and 1.25 to 1.44 times as many transistors are awake an iteration, on an edge half
+as high again. On `logic_10k` a held solve takes 11.8 directions for 5.5: these transistors conduct more for their capacitance (each one's own conductance in place of the batch's mean is worse on three decks of four). If all that is new here were free and the rest as with our cards, those alone would give 1.6 (from the regions of both runs).
+*Why not 1.8.* The arithmetic counted operations and not lines of memory. A closed transistor's numbers take 1,040 bytes for a plain one's 660, and 31,000 more unknowns stand in every vector: ten thousand of them do not fit a 16 MB cache. Closing each sleeper once a step, counted at 20 ms, takes 84; giving the inner nodes back some 40.
+*What was wrong on the way, each found by a test or a count.* The reference's row is minus the others' sum plus the past of the inner charges, which no terminal returns: without it the supply's current never settled. A transistor with every terminal on a source leaves
+nothing to solve once closed, and stays open. The wave-order start walks from node to node and takes a system of its own with the inner ones.
+
+**DN2. Where devices are closed over their inner nodes, and what reads them then.**
+`Layout.closeInner`, asked by `run/topology.zig` where every query is an operating point or a transient that watches no crossing (`admission.mayClose`) and a source's node leaves the matrix (AS1); any other session has the matrix with the nodes, which stays the oracle (`unknowns=whole`
+pins it; `tests/inner_nodes.zig`: the same steps and iterations, answers within 1e-6 of a column's greatest). Any kernel of four terminals with one to five inner nodes and no current among its unknowns is closed: `rdsmod = 1`, gate resistances and PSP103's nodes as well as a body network.
+The whole pattern then has no entry of an inner node, the row tables no row; the solver gives the terminals' steps and `reduction.giveOwn` the inner nodes', by the devices' own numbers. The balance of an accepted operating point (C12) reads an inner row as its device's staged currents.
+A start given by its nodes (`uic`) leaves inner nodes at zero volts, which inside a transistor at the supply holds a junction on; such nodes are put where they rest with their terminals held (`assembly.settleInner`).
+
+**DN3. A closed transistor replays by the rule as it was judged.**
+To its terminals it is a device of three directions and four rows, so `ce-budget` reads the conductances and capacitances they show, `G_oo - G_oi G_ii^-1 G_io` and the charge taken by the same shares, and nothing of the rule changes. A sleeper's inner nodes follow from its terminals along its own line, exactly. What they do
+beside that, as the past of their charges moves, is one number a step, its lag: added to the move of every terminal. Two decks give the error of evaluating every transistor to six digits, at 1,398 iterations for 1,399 and 349 for 347.
+*Alternative, built and dropped:* the inner nodes as directions of the rule. The same iterations, but 384 bytes learnt a transistor for 96 and 49 entries for 12: 397 ns an evaluated transistor beside its evaluation, where this takes 204.
+Its partials and line lie together, a record of six cache lines, and its block, rows and inner nodes another of five, where a column a number touched some 130. Plain transistors keep their columns and their code.
 
 ## The gaps to the original plan (branch `analyses-gaps`)
 

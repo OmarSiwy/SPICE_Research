@@ -472,8 +472,10 @@ ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread 
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
 coil-start	planned: an edge more in a search that runs once	the start is the host's; a card would save the same exact factors
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
-replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
-kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
+inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
+held-own-g	closed: more directions on three decks of four	the same counts
+kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's

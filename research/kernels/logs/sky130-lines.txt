@@ -1,0 +1,17 @@
+DN1's three decks: SkyWater's own cards against our own cards, the same decks otherwise, one build in turns, the median of 7 pairs, Ryzen 9 3950X.
+The decks: logic_1k, logic_10k, digital_pll_use with nfet_01v8 1/0.15 and pfet_01v8 2/0.15 (tt, tnoimod=0, nrd=nrs=0) from 1.8 V in place of the bench's cards from 1.2 V.
+
+sky_1k         1w    437.0 ms against    166.5: 2.622 [2.607, 2.630], iterations 1398 against 1180, an iteration 2.213
+sky_10k        1w    891.9 ms against    327.3: 2.783 [2.700, 2.861], iterations 349 against 297, an iteration 2.368
+sky_pll_use    1w   6601.5 ms against   2393.8: 2.746 [2.681, 2.839], iterations 3640 against 3077, an iteration 2.321
+ALONE on 0-3 (others: 13% of a core)
+sky_1k         4w    202.1 ms against     93.1: 2.175 [2.160, 2.209], iterations 1398 against 1180, an iteration 1.836
+sky_10k        4w    419.2 ms against    141.7: 3.086 [2.958, 3.185], iterations 349 against 297, an iteration 2.626
+sky_pll_use    4w   3287.4 ms against    974.4: 3.356 [3.318, 3.420], iterations 3640 against 3077, an iteration 2.837
+ALONE on 0-3 (others: -2% of a core)
+
+Error against ngspice 47 at reltol 1e-5, vntol 1e-8, abstol 1e-14, chgtol 1e-16, trtol 1 and steps of 1 and 0.5 ps, over 24 watched nodes at each run's own points:
+sky_1k   ngspice 47 (4.8.2) rms 1.97523 mV worst 39.9419, its 4.5 model 1.97521 and 39.9417, the core 1.97554 and 39.9457, without replay the same to six digits
+sky_10k  ngspice 47 (4.8.2) rms 0.60994 mV worst  7.9359, its 4.5 model 0.60995 and  7.9360, the core 0.61279 and  7.9363, without replay the same to six digits
+Iterations: sky_1k 1399 and 1399, 423 points each, at most 4.2 uV apart; the core with replay 1398. sky_10k 351 and 347, 107 points and 106: at 322.8 ps
+the longest step ends on a source's corner to the last digit; ngspice halves it, the core does not. Until there at most 35 nV apart.
