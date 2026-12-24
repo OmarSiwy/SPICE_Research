@@ -5,13 +5,13 @@ import re, statistics, sys
 text = open(sys.argv[1]).read()
 LAYOUTS, LOGIC = ("digital_pll_use", "caravel_clocking_use"), ("logic_10k", "sram_10k")
 runs = re.split(r"^@ ", text, flags=re.M)[1:]
-card, cpu, checks, kernels, tune = {}, {}, {}, {}, {}
+card, cpu, spread, checks, kernels, tune = {}, {}, {}, {}, {}, {}
 for run in runs:
     head, _, body = run.partition("\n")
     words = head.split()
     if words[0] == "cpu":
         ns = [int(x) / 1e6 for x in head.split("run_ns")[1].split()]
-        cpu[words[1], words[2]] = statistics.median(ns[1:])
+        cpu[words[1], words[2]] = statistics.median(ns[1:]); spread[words[1], words[2]] = (min(ns[1:]), max(ns[1:]))
         continue
     deck, lanes, how = words[0], int(words[1][6:]), words[2:]
     ms = [float(a) + float(b) for a, b in re.findall(r"ms: op ([\d.]+), transient ([\d.]+)", body)]
@@ -42,6 +42,8 @@ for deck in LAYOUTS + LOGIC:
     limit = 0.40 if deck in LAYOUTS else 1.0
     verdicts.append("in" if a / b <= limit else "out" if deck in LAYOUTS and a / b > 0.67 else "between")
     print(f"{deck}: the card {a:.1f} ms (W {w}), the CPU {b:.1f} ({n}): {a / b:.3f}, line {limit}: {verdicts[-1]}")
+    least, most = spread[deck, n]
+    print(f"{'':{len(deck)}}  by the CPU's least time {least:.1f} ms: {a / least:.3f}{'' if most <= 1.15 * least else f'. UNSTEADY HOST, up to {most:.1f}: read this one, or run again'}")
     four = cpu.get((deck, "workers=4"))
     if four: print(f"{'':{len(deck)}}  the CPU on four cores {four:.1f} ms: {a / four:.3f}")
 two = verdicts[:2]
