@@ -11,6 +11,7 @@ const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
 const device = @import("device");
+const assembly = @import("assembly");
 const cards = @import("fixtures/models/circuits.zig").cards;
 const abi = device.abi;
 
@@ -84,31 +85,17 @@ fn staticCount(record: *const abi.Layout) usize {
 }
 
 /// The staged outputs of one element as `f`, `g`, `q` and `c` by row and
-/// column: charges at the rows their sites stamp, the reference's row and
-/// column restored, and every unknown at `place` when it is given.
+/// column, each where the core places it (`assembly.placesOf`), and every
+/// unknown at `place` when it is given.
 fn gathered(record: *const abi.Layout, out: *const Columns, element: usize, place: ?*const [64]u8) [4][64][64]f64 {
     var planes: [4][64][64]f64 = @splat(@splat(@splat(0)));
-    const floats = struct {
-        fn of(layout: *const abi.Layout, unknown: u8) bool {
-            return layout.floating >> @intCast(unknown) & 1 != 0;
-        }
-    }.of;
+    var buffer: [assembly.places_max]assembly.Place = undefined;
     for (record.outputs[0..record.linearize_count], 0..) |output, index| {
         const value = out.values[index][element];
-        const plane = &planes[@backingInt(output.plane)];
-        const partial = output.plane == .g or output.plane == .c;
-        for (0..record.unknown_count) |row| {
-            var sign: f64 = 0;
-            if (output.plane == .f or output.plane == .g) {
-                if (row == output.row) sign = 1 else if (row == record.reference and floats(record, output.row)) sign = -1;
-            } else for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
-                if (stamp.site == output.row and stamp.row == row) sign += if (stamp.minus) -1 else 1;
-            }
-            if (sign == 0) continue;
-            const at = if (place) |merged| merged[row] else row;
-            const column = if (!partial) 0 else if (place) |merged| merged[output.column] else output.column;
-            plane[at][column] += sign * value;
-            if (partial and floats(record, output.column)) plane[at][record.reference] -= sign * value;
+        for (assembly.placesOf(record, output, &buffer)) |entry| {
+            const row = if (place) |merged| merged[entry.row] else entry.row;
+            const column = if (entry.column) |own| (if (place) |merged| merged[own] else own) else 0;
+            planes[@backingInt(output.plane)][row][column] += if (entry.minus) -value else value;
         }
     }
     return planes;
@@ -187,7 +174,8 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     // dual family, which shares neither the kernel's arithmetic nor its
     // derivatives. The model's rows and columns are summed over the
     // unknowns the card merges, and the kernel's reference restored as
-    // minus the others' sum. Relative to the largest entry of the group,
+    // minus the others' sum where the core stores it: an entry it leaves out
+    // (`abi.Coupling`) stands here as zero against VerA's value. Relative to the largest entry of the group,
     // currents, charges and conductances agree within 1e-9 and
     // capacitances within 1e-6 on +-1.2 V, with a floor of 1e-18 A, 1e-26 C,
     // 1e-15 S and 1e-26 F under them: near `vds = 0` a conductance is a
@@ -359,5 +347,29 @@ test "a kernel at a voltage that is no number gives currents that are none, and 
         for (out.values[0..record.row_count], clean.values[0..record.row_count]) |column, expected| for (column, expected, 0..) |value, known, element| {
             if (element % 8 == 3 and element / 8 < bad.len) try testing.expect(std.math.isNan(value)) else try testing.expectEqual(known, value);
         };
+    }
+}
+
+test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or not" {
+    // Oracle: the devices. A gate draws no DC current, which is why the wave order pays for a MOS
+    // circuit (DECISIONS RM6); a base and an anode draw one.
+    const gpa = testing.allocator;
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+        var circuit = built: {
+            errdefer builder.deinit();
+            const batch = try device.productionCard(&builder, device.modelOfKernel(kind), card, 1);
+            const nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
+            try batch.instance(&builder, nodes[0..device.layoutOf(kind).terminal_count], &.{});
+            break :built try builder.finish();
+        };
+        defer circuit.deinit();
+        const name = std.mem.span(device.layoutOf(kind).name);
+        const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
+        errdefer std.debug.print("{t}\n", .{kind});
+        try testing.expectEqual(steered, device.gated(circuit.batches[0]));
     }
 }

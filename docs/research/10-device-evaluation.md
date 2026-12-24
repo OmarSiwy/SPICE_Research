@@ -105,6 +105,8 @@ Ordered by what I would test first.
 10. **Flicker noise** waits on one signature (V18).
 11. **Contradiction, settled by the later measurement:** r5 `evaluation` closed per-device skipping for kernels by argument; the check measured the combination and it works.
 
+**Added 2026-12-24: the bipolar has kernels** ([kernel-bipolar](verdicts/10a-device-evaluation-kernels.md#kernel-bipolar-kernels-for-the-gummel-poon-bipolar-taken)), and a kernel's reference is stored only where the model has it ([reference-entries](verdicts/10a-device-evaluation-kernels.md#reference-entries-the-references-row-and-column-only-where-the-model-has-them-taken)). The diode, MOS1 to 3 and BSIM3 have none.
+
 **Added by the check, 2026-12-22: 36 of ESpice's 86 models do not run in the core,** every FinFET model among them ([BN-Models](verdicts/10d-device-contract.md#bn-models-which-production-models-the-core-can-run-open)). 17 of them wait for one hook, `setupInstance`.
 
 ## Where it lives in the code
