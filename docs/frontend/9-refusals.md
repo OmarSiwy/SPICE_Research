@@ -26,6 +26,7 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 If the first element is missing, it stood on the first line, which is the title.
 
 `NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
+Where the engine would not run the analysis at all, the last line says why: `refused: the gate charge of mos2 ...` is a MOS level 1 (with `tox`), 2, 3, 6 or 9 in time, in small signal or in noise, which are not right yet; `.op` and `.dc` are.
 
 ## Not built
 
@@ -51,4 +52,4 @@ If the first element is missing, it stood on the first line, which is the title.
 - `.step` is ESpice's; ngspice has no such card.
 - Statistical functions give their nominal value.
 - `.end` does not end the deck: cards after it are read, as in ngspice.
-- Results named `i(...)` exist for V, L, E and H. ngspice's `@m1[id]` does not.
+- Results named `i(...)` exist for V, L, E and H. ngspice's `@m1[id]`, a quantity inside a device, does not: a `.save` that names one says so and gives the rest.

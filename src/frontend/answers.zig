@@ -32,10 +32,13 @@ const Error = Notes.Error;
 pub const Answers = struct {
     arena: Allocator,
     rows: std.ArrayList(Row) = .empty,
+    /// Why the engine did not run the first query it refused.
+    refusal: ?run.Refusal = null,
 
     /// Takes the results of one pass, whose data it copies.
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
+        for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             var named = try shown(arena, &job.built.names, result, ask.without);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
@@ -82,7 +85,12 @@ pub const Answers = struct {
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
         for (saved, found) |one, was| {
-            if (!was and results.len != 0) try evaluator.notes.warn(&evaluator.outline.files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
+            if (was or results.len == 0) continue;
+            const files = &evaluator.outline.files;
+            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
+            if (std.mem.startsWith(u8, one.column, "v(@")) {
+                try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: the engine hands out no quantity inside a device", .{one.column[2 .. one.column.len - 1]});
+            } else try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
         }
         return results;
     }

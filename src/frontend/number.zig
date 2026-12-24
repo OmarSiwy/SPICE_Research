@@ -166,6 +166,18 @@ test "read takes ngspice's suffixes, exponents and long digits to the last bit" 
     for ([_][:0]const u8{ "0", "1", "-1.8", "+3", ".5", "5.", "1k", "1.5MEG", "3mil", "2m", "10pF", "1e-9", "1d-3", "2E+3k", "1e-6u", "7t", "4g", "6a", "8f", "0.1", "1.3e-06", "0.4e-6", "123456789012345678901", "0.12345678901234567890123", "1.0000000000000002e-3" }) |token| try expectRead(token);
 }
 
+test "one number spelled two ways is two doubles, as in ngspice" {
+    // Oracle: ngspice 47, `print @n1[ngate]` of a BSIM4 card with each spelling: above 1e23 its model takes the
+    // value as one per cubic metre, so `ngate=1e+23` is 1e17 there and `ngate=1.0e+23` stays 1e23. `1e+23` is one
+    // times C's `pow(10, 23)`, which is a unit above; `1.0e+23` is ten times `pow(10, 22)`, which is exact.
+    for ([_]struct { [:0]const u8, u64 }{ .{ "1e+23\n", 0x44b52d02c7e14af7 }, .{ "1.0e+23\n", 0x44b52d02c7e14af6 } }) |case| {
+        var at: u32 = 0;
+        const value = read(case[0].ptr, &at).?;
+        try testing.expectEqual(case[1], @as(u64, @bitCast(value)));
+        try testing.expectEqual(case[1] & 1 == 1, value > 1.0e23);
+    }
+}
+
 test "read gives ngspice's bits on random numbers" {
     // Oracle: as above.
     var random: std.Random.DefaultPrng = .init(20261223);

@@ -3,19 +3,20 @@
 //! build, or why there is none, out.
 //! Cites: ngspice 47 `spicelib/parser/inpdomod.c` (the types and levels);
 //! ESpice `docs/using/devices.md` (the numbers ngspice does not have: 1040,
-//! HSPICE's 6 and 72 to 78); ngspice `spicelib/devices/bsim4/b4temp.c` (a
-//! mobility above one is in square centimetres).
+//! HSPICE's 6 and 72 to 78); ngspice `spicelib/devices/*/*mpar.c` and
+//! `bsim4/b4temp.c` (the units a card's values are taken in).
 //!
 //! Contents:
 //! - `pub const Type = struct`: what a `.model`'s type says.
 //! - `pub const unread`: what ngspice's models do not read of a card, by model.
+//! - `pub const noisy`: what acts only where the deck asks for a noise, by model.
 //! - `pub fn typeOf(word: []const u8) ?Type`
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
 //! - `pub fn kindOf(name: []const u8) ?device.Kind`
 //! - `pub fn polarityOf(name: []const u8) ?[]const u8`
 //! - `pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8`
 //! - `pub fn isMissing(model: []const u8, written: []const u8) bool`
-//! - `pub fn inUnits(name: []const u8, parameters: []device.Parameter) void`
+//! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
 
 const std = @import("std");
@@ -27,6 +28,11 @@ pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = nul
 
 /// A model and a parameter the engine's has and ngspice's does not read on a `.model`.
 pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" }, .{ "mesa", "tnom" }, .{ "bsim1", "temp" } };
+
+/// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
+/// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
+/// that says 1. Without a noise in the deck they say nothing, and are taken out.
+pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "lintnoi" }, .{ "bsim4va", "idovvds" } };
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
@@ -68,16 +74,18 @@ const synonyms = [_][2][]const u8{
     .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
     .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
+    .{ "jfet2", "vbi=pb" },
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
     .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu m=mj" },
-    .{ "bsim3", "vtho=vth0" },
+    .{ "bsim3", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0" },
     .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
     .{ "*", "vt0=vto" },
 };
 
 /// Per model what ngspice 47's reads and the engine's has no parameter for:
-/// `research/frontend/missing.py` finds them. Left out here are names that do
-/// nothing without another of them, and self-heating's, which is off.
+/// `research/frontend/missing.py` finds them and fails where this list and
+/// the engine's models differ; the names it leaves out, each with its reason,
+/// are in that script. A dependence on length or width needs no row.
 const missing = [_][2][]const u8{
     .{ "diode", "ikp rsw ttt1 ttt2 vp" },
     .{ "gummel_poon", "ibc ibe rco" },
@@ -85,6 +93,10 @@ const missing = [_][2][]const u8{
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },
+    .{ "bsim3", "acm lmlt" },
+    .{ "b3soifd", "shmod" },
+    .{ "b3soidd", "shmod" },
+    .{ "bsim4va", "gidlclamp idovvds ketac lintnoi lketac pketac wketac" },
 };
 
 /// The type `word`, in any case, names; null for one no card here takes.
@@ -141,12 +153,28 @@ pub fn isMissing(model: []const u8, written: []const u8) bool {
     return false;
 }
 
-/// Turns a card's values into the units its engine model reads: the mobility
-/// of a BSIM4 card in square centimetres into square metres, its dependences
-/// on length and width with it. ngspice does so to the mobility at hand, which is above one exactly
-/// where the card's is.
-pub fn inUnits(name: []const u8, parameters: []device.Parameter) void {
+/// Turns a card's values into the units its engine model reads: a
+/// diode's oxides from angstrom into metres; BSIM4's concentrations from one
+/// per cubic metre into one per cubic centimetre where they are too large to
+/// be that; and its mobility in square centimetres into square metres, its dependences on length and width with
+/// it. ngspice does so to the mobility at hand, which is above one exactly
+/// where the card's is. `version` is the card's: before 4.8
+/// ngspice's limit for two of the concentrations is ten times higher.
+pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void {
+    if (std.mem.eql(u8, name, "diode")) for (parameters) |*parameter| {
+        if (std.ascii.eqlIgnoreCase(parameter.name, "xom") or std.ascii.eqlIgnoreCase(parameter.name, "xoi")) parameter.value *= 1e-10;
+    };
     if (!std.mem.eql(u8, name, "bsim4va")) return;
+    const early: f64 = if (version < 4.75) 1.000001e24 else 1e23;
+    const concentrations = [_]struct { []const u8, f64 }{ .{ "ndep", 1e20 }, .{ "nsd", early }, .{ "ngate", early } };
+    for (parameters) |*parameter| {
+        // `lngate`, how `ngate` changes with length: its limit is one in every release.
+        const binned = std.mem.findScalar(u8, "lwp", std.ascii.toLower(parameter.name[0])) != null;
+        for (concentrations) |row| {
+            if (!std.ascii.eqlIgnoreCase(parameter.name[@intFromBool(binned)..], row[0])) continue;
+            if (parameter.value > if (binned) @min(row[1], 1e23) else row[1]) parameter.value *= 1e-6;
+        }
+    }
     const mobilities = [_][]const u8{ "u0", "lu0", "wu0", "pu0" };
     var last: f64 = 0;
     for (parameters) |parameter| last = if (std.ascii.eqlIgnoreCase(parameter.name, "u0")) parameter.value else last;
@@ -186,14 +214,43 @@ test "a second spelling is the parameter ngspice gives the same number" {
     // `vdmos.c:121`: a card's `m` is the body diode's grading.
     try testing.expectEqualStrings("mj", synonymOf("vdmos", "m").?);
     try testing.expectEqualStrings("vto", synonymOf("mos1", "VT0").?);
+    // `jfet2parm.h`: both are number 131.
+    try testing.expectEqualStrings("pb", synonymOf("jfet2", "vbi").?);
     try testing.expectEqual(@as(?[]const u8, null), synonymOf("mos1", "vb"));
 }
 
 test "a mobility in square centimetres is one in square metres, and one in metres stays" {
     // Oracle: `b4temp.c`: `if (u0 > 1.0) u0 /= 1.0e4`.
     var card = [_]device.Parameter{ .{ .name = "U0", .value = 100 }, .{ .name = "lu0", .value = 2 }, .{ .name = "ua", .value = 5 } };
-    inUnits("bsim4va", &card);
+    inUnits("bsim4va", 4.8, &card);
     try testing.expectEqual([3]f64{ 0.01, 2e-4, 5 }, [3]f64{ card[0].value, card[1].value, card[2].value });
-    inUnits("bsim4va", &card);
+    inUnits("bsim4va", 4.8, &card);
     try testing.expectEqual(@as(f64, 0.01), card[0].value);
+}
+
+test "a concentration per cubic metre is one per cubic centimetre from the limit of its release on" {
+    // Oracle: ngspice 47, `print @n1[ngate]` and the others with 17 digits, a BSIM4 card a release and a value.
+    // 1.0000000000000001e23 is how it reads `1e+23`, and 9.9999999999999992e22 how it reads `1.0e+23`.
+    for ([_]struct { f64, f64, [4]f64 }{
+        .{ 4.5, 1.0000000000000001e23, .{ 1.0000000000000001e23, 1.0000000000000001e23, 2e14, 1e17 } },
+        .{ 4.5, 9.9999999999999992e22, .{ 9.9999999999999992e22, 9.9999999999999992e22, 2e14, 9.9999999999999992e22 } },
+        .{ 4.7, 5.0000000000000006e23, .{ 5.0000000000000006e23, 5.0000000000000006e23, 2e14, 5.0000000000000006e17 } },
+        .{ 4.7, 2e24, .{ 2e18, 2e18, 2e14, 2e18 } },
+        .{ 4.8, 1.0000000000000001e23, .{ 1e17, 1e17, 2e14, 1e17 } },
+        .{ 4.8, 9.9999999999999992e22, .{ 9.9999999999999992e22, 9.9999999999999992e22, 2e14, 9.9999999999999992e22 } },
+        .{ 4.8, 5.0000000000000006e23, .{ 5.0000000000000006e17, 5.0000000000000006e17, 2e14, 5.0000000000000006e17 } },
+    }) |case| {
+        var card = [_]device.Parameter{ .{ .name = "ngate", .value = case[1] }, .{ .name = "NSD", .value = case[1] }, .{ .name = "ndep", .value = 2e20 }, .{ .name = "lngate", .value = case[1] } };
+        inUnits("bsim4va", case[0], &card);
+        for (case[2], card) |wanted, found| try testing.expectApproxEqRel(wanted, found.value, 1e-15);
+    }
+}
+
+test "a diode's oxides are in angstrom" {
+    // Oracle: ngspice 47 on an AC of a diode with `xom=5000 xoi=2000 lm=wm=10u lp=wp=5u` and no junction:
+    // 7.05141973e-8 S at 1 MHz, which is 3.9 e0 (100e-12/500e-9 + 25e-12/200e-9) times 2 pi 1e6.
+    var card = [_]device.Parameter{ .{ .name = "xom", .value = 5000 }, .{ .name = "XOI", .value = 2000 } };
+    inUnits("diode", 4.8, &card);
+    try testing.expectApproxEqRel(@as(f64, 500e-9), card[0].value, 1e-15);
+    try testing.expectApproxEqRel(@as(f64, 200e-9), card[1].value, 1e-15);
 }

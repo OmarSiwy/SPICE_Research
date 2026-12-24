@@ -174,7 +174,9 @@ def verdict(spice, deck):
             plots.remove(found)
             wrong = judge(want, found)
             if wrong:
-                return "wrong", f"{want['name']}: {wrong}"
+                # A quantity inside a device: the reader said it does not give it.
+                told = wrong.startswith("no column @") and "is not given" in done.stderr
+                return "refused" if told else "wrong", f"{want['name']}: {wrong}"
         for check in expect.get("checks", []):
             if check["kind"] == "pole_zero_sets":
                 found = next((p for p in plots if p[0].lower() == check["plot"].lower()), (None, [], []))
