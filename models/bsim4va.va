@@ -51,8 +51,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
-// - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed.
-// - ndep, nsd and ngate above 1e20, 1e23 and 1e23 are per cubic metre (b4mpar.c);
+// - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed;
 // - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
 //   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
 // And in the ranges of its parameters, which were tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every
@@ -2122,10 +2121,10 @@ module bsim4va(d, g, s, b);
             BSIM4a2 = a2;
             BSIM4keta = keta;
             BSIM4nsub = nsub;
-            BSIM4ndep = ndep > 1.0e20 ? 1.0e-6 * ndep : ndep; // given per cubic metre, as b4mpar.c takes it
-            BSIM4nsd = nsd > 1.0e23 ? 1.0e-6 * nsd : nsd;
+            BSIM4ndep = ndep;
+            BSIM4nsd = nsd;
             BSIM4phin = phin;
-            BSIM4ngate = ngate > 1.0e23 ? 1.0e-6 * ngate : ngate;
+            BSIM4ngate = ngate;
             BSIM4gamma1 = gamma1;
             BSIM4gamma2 = gamma2;
             BSIM4vbx = vbx;
@@ -2300,10 +2299,10 @@ module bsim4va(d, g, s, b);
             BSIM4la2 = la2;
             BSIM4lketa = lketa;
             BSIM4lnsub = lnsub;
-            BSIM4lndep = lndep > 1.0e20 ? 1.0e-6 * lndep : lndep;
-            BSIM4lnsd = lnsd > 1.0e23 ? 1.0e-6 * lnsd : lnsd;
+            BSIM4lndep = lndep;
+            BSIM4lnsd = lnsd;
             BSIM4lphin = lphin;
-            BSIM4lngate = lngate > 1.0e23 ? 1.0e-6 * lngate : lngate;
+            BSIM4lngate = lngate;
             BSIM4lgamma1 = lgamma1;
             BSIM4lgamma2 = lgamma2;
             BSIM4lvbx = lvbx;
@@ -2417,10 +2416,10 @@ module bsim4va(d, g, s, b);
             BSIM4wa2 = wa2;
             BSIM4wketa = wketa;
             BSIM4wnsub = wnsub;
-            BSIM4wndep = wndep > 1.0e20 ? 1.0e-6 * wndep : wndep;
-            BSIM4wnsd = wnsd > 1.0e23 ? 1.0e-6 * wnsd : wnsd;
+            BSIM4wndep = wndep;
+            BSIM4wnsd = wnsd;
             BSIM4wphin = wphin;
-            BSIM4wngate = wngate > 1.0e23 ? 1.0e-6 * wngate : wngate;
+            BSIM4wngate = wngate;
             BSIM4wgamma1 = wgamma1;
             BSIM4wgamma2 = wgamma2;
             BSIM4wvbx = wvbx;
@@ -2534,10 +2533,10 @@ module bsim4va(d, g, s, b);
             BSIM4pa2 = pa2;
             BSIM4pketa = pketa;
             BSIM4pnsub = pnsub;
-            BSIM4pndep = pndep > 1.0e20 ? 1.0e-6 * pndep : pndep;
-            BSIM4pnsd = pnsd > 1.0e23 ? 1.0e-6 * pnsd : pnsd;
+            BSIM4pndep = pndep;
+            BSIM4pnsd = pnsd;
             BSIM4pphin = pphin;
-            BSIM4pngate = pngate > 1.0e23 ? 1.0e-6 * pngate : pngate;
+            BSIM4pngate = pngate;
             BSIM4pgamma1 = pgamma1;
             BSIM4pgamma2 = pgamma2;
             BSIM4pvbx = pvbx;

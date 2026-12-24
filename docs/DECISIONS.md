@@ -1838,14 +1838,14 @@ so bipolars with an area are judged by its head (5314f238).
 M13's rule on one file, for SkyWater's 130 nm cards. *Refusal.* The file's ranges were tighter than BSIM4 (`binunit` 0 to 1 where it has 1 and 2, `ua`, `k3`, `lpeb` from 0 up) and refused every card of the kit. C has no ranges: `b4check.c` tests 58
 conditions, some on the number after binning, some on what the model works out (`phi`, `u0` and `vsat` at temperature, `lpe0` against Leff, `w0` against Weff, `xgl` against L), some only under a selector, and no range can say those. The port
 carries the same tests and nothing listened. Now `Fatal_Flag` is an operating-point variable, `src/vera/card.zig` asks it once when a card is finished, and the ranges are open but for six the file cannot do without (`research/kernels/ranges.py` writes
-them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were brought to C's: a gate current's only where there is one, `phin` none, `tempeot` one, `ndep`, `nsd` and `ngate` per cubic metre converted. *Held* by `tests/fixtures/ngspice_fatals.zon`:
-59 cards that ngspice 47 refuses and 22 beside them that it runs. Not in it: `lintnoi` (request 61) and `m`, an element's here.
+them; its list is `research/kernels/logs/bsim4va-ranges.txt`). The tests were brought to C's: a gate current's only where there is one, `phin` none, `tempeot` one. The units of a card stay the reader's (NL10). *Held* by `tests/fixtures/ngspice_fatals.zon`:
+59 cards that ngspice 47 refuses and 19 beside them that it runs. Not in it: `lintnoi` (request 61) and `m`, an element's here.
 *Equations*, found by comparing the kit's 918 BSIM4 cards by value (`research/kernels/values.py`, 24 biases, currents, conductances, capacitances): `rsh` with `nrd`, `nrs` or `rgeomod` at `rdsmod = 0` is a resistance and not a short (ESpice 0830f89f); the
 gate's resistance at `rgatemod = 2` counts once; at `rgatemod = 3` the overlaps' charge reaches the gate's middle node; GIDL and GISL at `rdsmod = 1` take the depleted gate's volts. *Held* by three cards, n and p, of `tests/fixtures/ngspice_defaults.zon`,
 each seen red. Every kernel keeps its bits at 5,000 points.
 *What stays different.* 39 cards that set `vtl` (3 ESD, 36 radio n) differ by up to 5e-4 in one conductance and 1e-3 in one capacitance, and in no current: C and the port each hold a factor of the source's velocity limit fixed in its derivative, and
 neither is the slope of its own current (some 3e-4 off on the card looked at). Without `vtl` all agree. Five cards of the 16 V n agree with 45.2 within 2.4e-14 A one bias at a time; in one deck ngspice stops short.
-*Alternatives:* the ranges bent to C's numbers, which refused five cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
+*Alternatives:* the ranges bent to C's numbers, which refused two cards of the fixture that ngspice runs and let twenty pass that it refuses; the model's messages through `--display=record` or `$fatal`, both of which keep state in the device, so no card would have a kernel.
 
 ## The model library (production models precompiled)
 

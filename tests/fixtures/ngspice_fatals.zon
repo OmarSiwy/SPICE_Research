@@ -78,7 +78,4 @@
     .{ .card = "noff=4", .parameters = .{ .{ .name = "noff", .value = 4.0 } }, .refused = null },
     .{ .card = "tnoia=20", .parameters = .{ .{ .name = "tnoia", .value = 20.0 } }, .refused = null },
     .{ .card = "delvto=-0.1", .parameters = .{ .{ .name = "delvto", .value = -0.1 } }, .refused = null },
-    .{ .card = "ndep=2e23", .parameters = .{ .{ .name = "ndep", .value = 2e+23 } }, .refused = null },
-    .{ .card = "nsd=2e26", .parameters = .{ .{ .name = "nsd", .value = 2e+26 } }, .refused = null },
-    .{ .card = "ngate=2e26", .parameters = .{ .{ .name = "ngate", .value = 2e+26 } }, .refused = null },
 }
