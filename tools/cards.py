@@ -16,7 +16,6 @@ Rules for `NMOS`/`PMOS` with `LEVEL=54` (BSIM4) onto `bsim4va`:
   `BSIM4u0 > 1.0` rule) and `bsim4va.va` apply it to the binned value, and
   `bsim4va.va` declares a range of 0 to 1 for the card's. Equal to theirs only for
   a card without `lu0`, `wu0` or `pu0`; a card with them and a `u0` above 1 is refused here.
-- `lintnoi`, a length of the flicker noise alone, is no parameter of `bsim4va.va` and is dropped.
 Rules for `.model <name> psp103 ...` (a deck written for ngspice with OSDI):
 - the parameters pass through unchanged.
 
@@ -81,7 +80,7 @@ def bsim4(kind, params):
             if number(value) not in (14, 54):
                 raise SystemExit(f"cards.py: LEVEL={value} is not BSIM4")
             continue
-        if name in ("version", "lintnoi"):
+        if name == "version":
             continue
         converted = number(value)
         if name == "u0" and converted > 1.0:

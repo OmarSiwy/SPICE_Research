@@ -17,7 +17,7 @@ gidlMod GISL:agisl, bgisl, cgisl, egisl, rgisl, kgisl, and fgisl
 
 Limitations:
 PNlim, Fetlim: added by ESPice (b4ld.c vgs/vds/vbs-vbd limiting, see "Get voltages"); the rbodyMod, rgateMod and rdsMod limits are not ported
-noise:lintnoi, tnoic, rnoic not required to support
+noise:tnoic, rnoic not required to support
 .option scale, scalem not applied to this VA model
 
 Extra model parameters:
@@ -52,6 +52,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
 // - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed;
+// - lintnoi, which was not here: the channel of the flicker noise is Leff - 2 lintnoi (b4noi.c), but under the threshold's term;
 // - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
 //   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
 // And in the ranges of its parameters, which were tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every
@@ -1193,6 +1194,7 @@ module bsim4va(d, g, s, b);
     // ngspice b4set.c defaults NOIC to 8.75e9, the oracle; the upstream VA had
     // 8.75 within [0, 100] (#80).
     `MPRnb( noic  ,8.75e9            ,""            ,"Flicker noise parameter")
+    `MPRnb( lintnoi  ,0.0              ,"m"            ,"Offset of the channel length for the flicker noise")
     `MPRnb( tnoia  ,1.5              ,""            ,"Thermal noise parameter")
     `MPRnb( tnoib  ,3.5              ,""            ,"Thermal noise parameter")
     `MPRnb( tnoic  ,0.0              ,""            ,"Thermal noise parameter")
@@ -1576,6 +1578,7 @@ module bsim4va(d, g, s, b);
     real BSIM4pditsl, BSIM4toxref, BSIM4ijthdfwd, BSIM4ijthsfwd, BSIM4ijthdrev;
     real BSIM4ijthsrev, BSIM4xjbvd, BSIM4xjbvs, BSIM4bvd, BSIM4bvs, BSIM4gbmin;
     //real BSIM4noia, BSIM4noib, BSIM4noic,
+    real BSIM4lintnoi;
     real BSIM4tnoia, BSIM4tnoib, BSIM4ntnoi;
 
     /* CV model and Parasitics */
@@ -2247,6 +2250,7 @@ module bsim4va(d, g, s, b);
             BSIM4oxideTrapDensityA = noia;
             BSIM4oxideTrapDensityB = noib;
             BSIM4oxideTrapDensityC = noic;
+            BSIM4lintnoi = lintnoi;
             BSIM4tnoia = tnoia;
             BSIM4tnoib = tnoib;
             BSIM4tnoic = tnoic;
@@ -5619,6 +5623,10 @@ module bsim4va(d, g, s, b);
 
             if (BSIM4lpe0 < -BSIM4leff) begin
                 $strobe("Fatal: Lpe0 = %g is less than -Leff.\n", BSIM4lpe0);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4lintnoi > BSIM4leff / 2) begin
+                $strobe("Fatal: Lintnoi = %g is too large - Leff for noise is negative.\n", BSIM4lintnoi);
                 Fatal_Flag = 1;
             end
             if (BSIM4lpeb < -BSIM4leff) begin
@@ -9831,7 +9839,7 @@ module bsim4va(d, g, s, b);
                         DelClm = 0.0;
                 end
                 T1 = 1.6021766208e-19 * 1.6021766208e-19 * 1.38064852e-23 * abs(cdrain) * T * ueff;
-                T2 = 1.0e10 * here_Abulk * BSIM4coxe * Leff * Leff;
+                T2 = 1.0e10 * here_Abulk * BSIM4coxe * (Leff - 2.0 * BSIM4lintnoi) * (Leff - 2.0 * BSIM4lintnoi);
                 N0 = BSIM4coxe * here_Vgsteff / 1.6021766208e-19;
                 Nl = BSIM4coxe * here_Vgsteff *
                 (1.0 - AbovVgst2Vtm * here_Vdseff) / 1.6021766208e-19;
@@ -9841,7 +9849,7 @@ module bsim4va(d, g, s, b);
                 T5 = BSIM4oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
                 T6 = 1.38064852e-23 * T * cdrain * cdrain;
                 // b4noi.c: pParam weff * nf, not the bias-dependent Weff.
-                T7 = 1.0e10 * Leff * Leff * BSIM4weff * BSIM4nf;
+                T7 = 1.0e10 * (Leff - 2.0 * BSIM4lintnoi) * (Leff - 2.0 * BSIM4lintnoi) * BSIM4weff * BSIM4nf;
                 T8 = BSIM4oxideTrapDensityA + BSIM4oxideTrapDensityB * Nl +
                 BSIM4oxideTrapDensityC * Nl * Nl;
                 T9 = (Nl + BSIM4nstar) * (Nl + BSIM4nstar);

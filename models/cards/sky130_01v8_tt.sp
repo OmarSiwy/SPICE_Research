@@ -11,6 +11,7 @@
 
 * nfet_01v8__tt: w = 1 um, l = 0.15 um
 .model sky130_nfet_01v8 nmos level=54 version=4.5
++ lintnoi=-1.0e-07
 + lmin=1.5e-07 lmax=1.8e-07 wmin=8.4e-07 wmax=1.0e-06 binunit=2.0 mobmod=0.0 capmod=2.0 igcmod=0.0 igbmod=0.0 geomod=0.0 diomod=1.0 rdsmod=0.0
 + rbodymod=1.0 rgatemod=0.0 permod=1.0 acnqsmod=0.0 trnqsmod=0.0 fnoimod=1.0 tnoimod=1.0 tempmod=0.0 toxe=4.148e-09 toxm=4.148e-09 dtox=0.0 epsrox=3.9
 + xj=1.5e-07 ngate=1.0e+23 ndep=1.7e+17 nsd=1.0e+20 rsh=1.0 rshg=0.1 wint=2.1859e-08 lint=1.1932e-08 vth0=0.4112311471 lvth0=1.313819688e-08
@@ -42,6 +43,7 @@
 + wlodku0=1.0 kvsat=0.2 steta0=0.0
 * pfet_01v8__tt: w = 2 um, l = 0.15 um
 .model sky130_pfet_01v8 pmos level=54 version=4.5
++ lintnoi=-2.0e-07
 + lmin=1.5e-07 lmax=1.8e-07 wmin=1.68e-06 wmax=2.0e-06 tnom=30.0 toxm=4.23e-09 xj=1.5e-07 lln=1.0 lwn=1.0 wln=1.0 wwn=1.0 lint=-1.3994e-08 ll=0.0 lw=0.0
 + lwl=0.0 wint=7.3039e-09 wl=0.0 ww=0.0 wwl=0.0 xl=0.0 xw=0.0 mobmod=0.0 binunit=2.0 dwg=-5.722e-09 dwb=-1.7864e-08 igcmod=0.0 igbmod=0.0 rgatemod=0.0
 + rbodymod=1.0 trnqsmod=0.0 acnqsmod=0.0 fnoimod=1.0 tnoimod=1.0 permod=1.0 geomod=0.0 rdsmod=0.0 tempmod=0.0 vfbsdoff=0.0 lambda=0.0 vtl=0.0 lc=5.0e-09

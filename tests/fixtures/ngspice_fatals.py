@@ -6,8 +6,8 @@ Usage:
     python3 -I tests/fixtures/ngspice_fatals.py <ngspice 47> > tests/fixtures/ngspice_fatals.zon
 
 Each row is said over the bench's n card at 1 um by 0.1 um, and ngspice is asked: its sentence stands beside the row, and
-none where it finds an operating point. Left out of the C's 58 conditions: `lintnoi`, which the model file does not have
-(docs/REQUESTS.md 61), and `m`, which here is the element's count and not the card's. Units are the reader's.
+none where it finds an operating point. Left out of the C's 58 conditions: `m`, which here is the element's count and not the
+card's. Units are the reader's.
 """
 import os
 import re
@@ -25,9 +25,9 @@ ROWS = [
     "ndep=0", "nsub=0", "ngate=-1", "ngate=1e32", "xj=0", "dvt1=-1", "dvt1w=-1", "dsub=-1", "delta=-1", "pclm=0", "drout=-1", "fprout=-1", "pdits=-1", "clc=-1",
     "igbmod=1 nigbinv=0", "igbmod=1 nigbacc=0", "igcmod=1 nigc=0", "igcmod=1 poxedge=0", "igcmod=1 pigcd=0", "pclm=1 lpclm=-0.2", "xj=1.5e-7 wxj=-2e-7",
     # On what the model works out.
-    "lpe0=-2e-7", "lpeb=-2e-7", "phin=-2", "w0=-1e-6", "b1=-1e-6", "u0=0", "vsat=0", "vsat=1e5 at=1e6 tnom=-150", "xgl=2e-7",
+    "lpe0=-2e-7", "lintnoi=6e-8", "lpeb=-2e-7", "phin=-2", "w0=-1e-6", "b1=-1e-6", "u0=0", "vsat=0", "vsat=1e5 at=1e6 tnom=-150", "xgl=2e-7",
     # Beside them: ngspice takes these.
-    "nigbinv=0", "nigbacc=0", "nigc=0", "poxedge=0", "pigcd=0", "paramchk=0 rbps0=0", "saref=0", "phin=-0.5", "pclm=-0.6 lpclm=0.1", "dsub=-0.1 ldsub=0.1", "lpe0=-5e-8",
+    "nigbinv=0", "nigbacc=0", "nigc=0", "poxedge=0", "pigcd=0", "paramchk=0 rbps0=0", "saref=0", "phin=-0.5", "pclm=-0.6 lpclm=0.1", "dsub=-0.1 ldsub=0.1", "lpe0=-5e-8", "lintnoi=4e-8", "lintnoi=-1e-7",
     "binunit=2", "ua=-1e-9", "k3=-2", "dwg=-1e-9", "lint=-1e-9", "noff=4", "tnoia=20", "delvto=-0.1",
 ]
 INSTANCE = {"nf", "sa", "sb", "sd", "delvto"}

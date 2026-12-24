@@ -44,7 +44,7 @@ CARDS = {
 TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
 # The first at which ngspice finds the operating point: a gate behind a resistance that is all but open stops it at the tighter.
 TOLERANCES = ("reltol=1e-9 vntol=1e-12 abstol=1e-18", "reltol=1e-7 vntol=1e-10 abstol=1e-15")
-NOT_OURS = {"level", "version", "lintnoi"}
+NOT_OURS = {"level", "version"}
 
 
 def bsim4(polarity):
