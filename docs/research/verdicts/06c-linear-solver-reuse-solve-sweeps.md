@@ -427,9 +427,10 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### held-shape The held factor's shape tried at a step that circuits take: OPEN
 
-- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good, at whatever step it runs. A bias node behind a coupling capacitor is such a pair.
-- **What it would take.** The shape needs no pivots, only which entries stay: a pivot that is not positive could stand at its diagonal's last place there. The steps' own factors are judged on their own (HF15).
-- **Not measured.** What a large circuit with one such node loses: up to what the held factor wins it, 5 times on `logic_10k`.
+- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good.
+- **Who it hits, 2026-12-24** ([log](../../../research/held/logs/held-shape.txt)): nobody we have. Of 138 decks asked, layouts and coverage set, none is refused at 1 ps; of the corpus' 45 one is, at every step alike. Three small circuits stand near the rounding, no large one. **What it costs:** `logic_10k` with one such pair 1,727 ms for 319.
+- **The cheap form is closed.** Asked at the run's own step the trial would pass and the steps' factors would not: at 10 ps the pair's hold is 1.2e-7 of its diagonal, which f32 does not see ([held-blind](#held-blind-a-held-matrix-with-something-in-it-that-f32-does-not-see-taken)). The exact factor is right for such a matrix as it stands.
+- **What is left.** The nodes taken out before the solve, as HF13 takes out currents: a node with two branches is a link of a chain, and taken out exactly it leaves one branch and no fill. To be built when a real circuit of some thousand transistors is hit.
 
 ### coil-start A coil taken for a wire where the operating point looks for supplies: TAKEN
 
