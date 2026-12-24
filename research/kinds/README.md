@@ -31,4 +31,9 @@ An arm whose pin a circuit does not admit is left out there and named.
 **A verdict falls** if, in rms or in the worst error, the mean over all families is over 1.02, or any single circuit is over 1.10, each by two standard errors.
 Known before: verdict 1 has 1.28 on `ring_1k` (one run, against 47), so it falls on one circuit at least; what is asked is how many kinds do that and by how much.
 
+`n_logic_100` was in the list and left it before any error was read: ngspice finishes its reference at no tolerance. `logic_1k_resistive` stands for that family.
+
+**Found while checking which arms run, before any error was read** (`run.py admits`). `linear=held_factor` pinned on a circuit with a coil or a zero volt source ends the run as `failed`, where other pins that do not apply are refused by name: `logic_1k_coil`, `logic_10k_coil`, `logic_1k_ammeter`, `lc_vco`, `crystal_oscillator` have no arm D. The plan never chooses it there. The core's iteration count stops at 65,535.
+Several 10,000-transistor decks and the layouts take ngspice over 5 s, so there default over 47 stands against one run of ngspice.
+
 Bipolar circuits wait for the operating point `espice` is mending. The nine circuits held out by the coverage list are not touched.

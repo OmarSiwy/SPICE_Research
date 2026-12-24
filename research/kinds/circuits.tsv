@@ -94,7 +94,6 @@ layout	digital_pll	digital_pll	fine
 layout	digital_pll	digital_pll_use	fine
 layout	caravel_clocking	caravel_clocking	fine
 layout	caravel_clocking	caravel_clocking_use	fine
-nodes	logic	n_logic_100	fine
 nodes	logic	logic_1k_resistive	coverage
 nodes	SRAM	n_sram_100	fine
 nodes	amplifier	n_opamp_loop	fine
