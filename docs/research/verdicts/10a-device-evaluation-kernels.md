@@ -295,6 +295,25 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** "Serves all bins" was a count of the cards' flags and stood in the index for a day as a count of what the core does. Ask the core.
 - **What it would take.** The ranges first. Then flags-only shapes, estimated at three: a 1.8 V n, a 5 V n and a p. With their inner nodes such cards need HF12 for the held factor, which they have.
 
+### kernel-bipolar Kernels for the Gummel-Poon bipolar: TAKEN
+
+- **What it is.** Eight more shapes of `build/shapes.zig`. The generator had refused the model with "its reference terminal is tied to ground", whichever terminal it was measured from.
+- **What stood in the way.** The excess-phase filter's two nodes were measured from ground; a kernel knows differences from one reference and no ground. Measured from the substrate they are the same filter: each of its nodes balances alone, so it sends nothing into the substrate. Tying the unused nodes to the emitter, the collector or a node inside did not help, only what the filter itself is measured from. Then one condition asked a voltage before the card.
+- **Shapes split where a card fixes a whole exponent or an arm:** `mjs` 0 or given, `ikf`, the leakages, `tf`, each resistance. The generator names the first difference it meets, so two cards of one shape must agree in all of these.
+- **Measured.** 365 to 49 ns an evaluation on 1,002 transistors of one card, 73 on 148 of two, 103 on 14, 156 to 278 where one or two transistors fill one lane of four. So a small circuit of ten cards keeps about a third of the gain a large one has.
+- **Missed.** The same steps, on one oscillator, by its rounding; the library's compile time, by 3 s of 30; the 1.5 times ngspice I expected (1.0).
+- **Lesson.** A kernel's other cost is what the core stores for it: see `reference-entries`, without which two of five times were missed.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK12](../../DECISIONS.md).
+
+### reference-entries The reference's row and column only where the model has them: TAKEN
+
+- **What it is.** A kernel stages nothing for its reference (VK3) and the core restored every entry of its row and column as minus the sum of the others'. For BSIM4 without inner nodes all of those exist. For a bipolar measured from its emitter, which stands behind a resistance, only the inner emitter's row and the emitter's own do; the rest were zeros, stored, added and eliminated.
+- **How.** The model's own patterns say which exist, two masks a plane in the layout record; one test where an output is placed.
+- **Measured.** 0.78 to 0.87 of the time on bipolar decks beyond what the kernel gave, 0.97 on BSIM4 with resistive ends.
+- **On a card.** Fewer entries in the same launches; not timed.
+- **Evidence.** [DECISIONS VK13](../../DECISIONS.md).
+
 ### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.

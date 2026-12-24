@@ -1861,7 +1861,8 @@ the rule and are open:* MOS1's body slope with the body forward (at 0.3 V the AC
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
-*Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
+*Held* by `tests/model_defaults.zig`: 18 cards at 6 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
@@ -2204,7 +2205,8 @@ Leaves are voltages against the source, so three partials a row where the
 model has four, and the source's row and column are minus the others'
 sums. The layout record says so (`reference`, `floating`), and the
 pattern builder of `charge_flux_mna.zig` expands them into the matrix
-entries they are; nothing is computed or stored for them.
+entries they are; nothing is computed or stored for them. Since VK13 only
+into the entries the model has.
 
 **VK4. A batch stages the unknowns its card leaves free.**
 Outputs of unknowns the card collapses inside one device are summed as they
@@ -2441,6 +2443,28 @@ Its reference is the emitter: measured from the substrate, which most decks tie 
 - A deck without a bipolar keeps its bytes.
 - The model library takes at most 30 s of processor time more.
 What the rows are worth against ngspice 47 afterwards is measured and said, and is no part of the line: 3 is asked, about 1.5 is expected.
+*Built:* eight shapes of `build/shapes.zig`, which serve every bipolar of the table's decks. Two things stood in the way, both in how `gummel_poon.va` is
+written and neither in what it says: the two nodes of its excess-phase filter were measured from ground, where a kernel knows one reference (now
+from the substrate, into which the filter sends nothing, since each of its nodes balances alone); and `tf > 0 && vbe > 0 && xtf > 0` asked the voltage
+before the card (now the card first). Shapes differ where a card fixes a whole exponent: `mjs` 0 or given, `ikf`, the leakages, which resistances there are.
+*Against the line*, one core, 9 pairs, VK12 alone and then with VK13:
+
+| | VK12 | with VK13 | asked |
+|---|---|---|---|
+| `ecl_chain_1k` | 0.42 | 0.33 | 0.50 |
+| `mcnc_opampal` | **0.59** | 0.46 | 0.55 |
+| `mcnc_latch` | **0.656** | 0.54 | 0.65 |
+| `gilbert_mixer.tran`, `vreg` | 0.63, 0.52 | 0.54, 0.53 | 0.75 |
+| the others, worst | 0.97 | 0.93 (`linear_supply`) | 1.00 |
+
+- 5,260 points a shape, half on ties, widths 1 and 4: all finite, at most 5.2e-13 of the plane's largest from VerA's (12 of 16 under 3e-14). 49 ns an evaluation on `ecl_chain_1k`.
+- **Missed: the same steps.** `colpitts.tran` takes 2,404 for 2,422, its iterations within 0.2%. It is an oscillator: `is` moved by 1 to 5 parts in 1e14 takes the
+  code before the kernels to between 2,382 and 2,421. Every other transient keeps its steps, and iterations within 0.2%.
+- **Missed by 3 s: the library's time.** The eight objects take 26 s, the programs that write them 7 more.
+- The 141 decks without a bipolar keep their bytes.
+*Against ngspice 47*, both run again side by side, one core: 0.43 to 4.5, **1.0 in the middle** of 15 rows (0.67 of 16 before; `bandgap.tran` is refused for its MOS1's charge);
+`ecl_chain_1k` 2.30, `gilbert_mixer.tran` 1.27, `mcnc_opampal` 1.00, `vreg` 0.73, `bandgap.dc` 0.43. Less than the 1.5 expected. Evaluation is now 20 to 50% of a run; the rest is
+assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
 
 **VK13. The reference's row and column only where the model has them. (The line below was committed before its code, 24 December 2026.)**
 A kernel stages nothing for its reference (VK3); the core restores its row and column as minus the sum of the others', for every partial. Where
@@ -2450,6 +2474,10 @@ row and the emitter's own are not. They are stored, added and eliminated all the
 *The line.* By pairs on one core against the commit before it (VK12's kernels): `mcnc_opampal` at most 0.87, `ecl_chain_1k` 0.88, `mcnc_latch` 0.93; `logic_1k_resistive`, whose BSIM4
 has a drain and a source inside, at most 1.00. A device without an inner node keeps its entries, so every deck of plain BSIM4 keeps its bytes. The others keep
 their steps, and their iterations within 1%. No model compiles more code. One miss and it does not go in.
+*In:* `mcnc_opampal` 0.78, `ecl_chain_1k` 0.79, `mcnc_latch` 0.82, `gilbert_mixer.tran` 0.87, `logic_1k_resistive` 0.97 with the same steps and iterations, `logic_1k` 1.00. 140 of the 141
+decks without a bipolar keep their bytes, that one being the other. Iterations within 0.4%; steps the same but on `colpitts.tran` (2,404 for 2,425, as under VK12). The record holds which entries the
+reference has (`abi.Coupling`, made from VerA's own patterns, ABI version 7) and `assembly.placesOf` places those. The kernel suite reads a kernel's matrix through it, so an entry
+left out in error stands as zero against VerA's value; seen red with one forgotten. A transistor kept by replay needs all four places of a partial (`kept_shape.zig`), and a kernel without them is refused there.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
