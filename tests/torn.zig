@@ -73,6 +73,36 @@ test "the mesh blocks of the SRAM array are its supply mesh and its word lines, 
     for (0..points) |point| try testing.expectEqual(@as(u32, 0), blocks.block_of[point]);
 }
 
+test "a supply grid that is the whole circuit has an operating point, with nothing left to tear it from" {
+    // Oracle: symmetry. A square grid of equal resistors with one corner at 1 V and the opposite
+    // one at 0: turned round, it is the same grid with its supply reversed, so each node and the
+    // one opposite add up to 1 V. Such a grid stopped on an assertion once it was large enough to be a mesh.
+    const gpa = testing.allocator;
+    const side = 24;
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = side * side, .name_bytes = 8 * side * side, .voltage_sources = 1, .resistors = 2 * side * (side - 1) + 1 });
+    errdefer b.deinit();
+    var nodes: [side * side]core.circuit.NodeId = undefined;
+    var name: [8]u8 = undefined;
+    for (&nodes, 0..) |*node, k| node.* = b.node(try std.fmt.bufPrint(&name, "n{d}", .{k}));
+    b.voltageSource(nodes[0], core.circuit.ground, 1);
+    for (0..side) |row| for (0..side) |column| {
+        const at = row * side + column;
+        if (column + 1 < side) b.resistor(nodes[at], nodes[at + 1], 1);
+        if (row + 1 < side) b.resistor(nodes[at], nodes[at + side], 1);
+    };
+    b.resistor(nodes[nodes.len - 1], core.circuit.ground, 1e-9);
+    var circuit = try b.finish();
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const report = try session(gpa, arena.allocator(), &pool, &circuit, &.{.{}}, .{}, .{});
+    try testing.expectEqual(.complete, report.statuses[0]);
+    const volts = report.results[0].data;
+    for (0..nodes.len / 2) |k| try testing.expectApproxEqAbs(1, volts[k] + volts[nodes.len - 1 - k], 1e-6);
+}
+
 test "a pinned N2 runs in the spine and lands within Newton's test of the direct path" {
     // Oracle: the same operating point by the direct path (sparse LU with replay,
     // the reference): every unknown within reltol plus vntol (abstol on a current),
