@@ -57,7 +57,7 @@ pub const Held = struct {
 };
 
 /// The inner nodes of one batch of devices, for which each device has solved
-/// already. Their volts after the step follow from the terminals' by the devices' plane from
+/// already: the whole pattern has no entry of theirs. Their volts after the step follow from the terminals' by the devices' plane from
 /// cell `first_cell` on, a column of instances each: per node its volts against the last terminal where all
 /// terminals are there, then per node its slope along each other terminal, all negated.
 pub const Own = struct {
@@ -122,7 +122,6 @@ pub const Reduction = struct {
         for (own) |batch| {
             const count = @as(usize, batch.node_count) * batch.instance_count;
             @memset(number[batch.first_node..][0..count], none);
-            @memset(held_by[batch.first_node..][0..count], solved);
             inner += count;
         }
         const unknowns = try memory.alloc(u32, n - 2 * sources.len - inner);
@@ -149,7 +148,7 @@ pub const Reduction = struct {
                 .inside => inside += 1,
                 .row => row_starts[held_by[row] + 1] += 1,
                 .column => column_starts[held_by[column] + 1] += 1,
-                .incidence, .own => {},
+                .incidence => {},
             }
         };
         row_starts[0] = inside;
@@ -196,7 +195,7 @@ pub const Reduction = struct {
                         cursor.* += 1;
                         break :held cursor.* - 1;
                     },
-                    .incidence, .own => continue,
+                    .incidence => continue,
                 };
                 from[entry] = @intCast(slot);
                 entry_of[slot] = entry;
@@ -332,9 +331,6 @@ pub const Reduction = struct {
 /// No entry of the reduction's plane, or no unknown of the remaining system.
 const none = std.math.maxInt(u32);
 
-/// In `held_by`, an inner node of a device.
-const solved = none - 1;
-
 /// The way back of the devices' own nodes, 256 elements a part.
 const Giving = struct {
     reduction: *const Reduction,
@@ -464,7 +460,7 @@ const Context = struct {
 };
 
 /// Where a slot of the whole pattern goes.
-const Kind = enum { inside, row, column, incidence, own };
+const Kind = enum { inside, row, column, incidence };
 
 // ---- private ----
 
@@ -472,7 +468,6 @@ const Kind = enum { inside, row, column, incidence, own };
 /// that remain, `held_by` the source of each held node; an unknown in
 /// neither is a held source's branch.
 fn kindOf(number: []const u32, held_by: []const u32, row: usize, column: usize) Kind {
-    if (held_by[row] == solved or held_by[column] == solved) return .own;
     const row_held = held_by[row] != none;
     const column_held = held_by[column] != none;
     const branch = (number[row] == none and !row_held) or (number[column] == none and !column_held);

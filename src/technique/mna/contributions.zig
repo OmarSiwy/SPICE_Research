@@ -157,10 +157,12 @@ pub const Entries = struct {
         }
         for (circuit.batches, layout.staged, stencils, pairs_of, 0..) |batch, staged, *stencil, *pairs, batch_index| {
             const record = device.layoutOf(device.kindOf(batch));
+            const closed_over = layout.closedOf(batch_index);
             const starts = try memory.alloc(u32, staged.outputs.len + 1);
             starts[0] = 0;
             for (staged.outputs, staged.place_counts, starts[0..staged.outputs.len], starts[1..]) |output, places, start, *end| {
-                end.* = start + if (output.plane == .g or output.plane == .c and charges) places else 0;
+                // One closed over its inner nodes gives its block's entries alone.
+                end.* = start + if (closed_over == null and (output.plane == .g or output.plane == .c and charges)) places else 0;
             }
             const places = try memory.alloc(Placed, starts[staged.outputs.len]);
             var hits: std.ArrayList([2]u16) = .empty;
@@ -182,17 +184,12 @@ pub const Entries = struct {
             }
             // The block of an instance closed over its inner nodes joins every terminal to every other.
             var closed: [closed_max][closed_max]u16 = undefined;
-            if (layout.closedOf(batch_index)) |own| {
+            if (closed_over) |own| {
                 const terminals = own.terminals();
                 for (terminals, &closed) |row, *line| for (terminals, line) |across, *place| {
-                    const pair = [2]u8{ row, across };
-                    place.* = for (pairs.items, 0..) |known, at| {
-                        if (std.meta.eql(known, pair)) break @intCast(at);
-                    } else new: {
-                        try pairs.append(gpa, pair);
-                        try hits.append(memory, .{ 0, 0 });
-                        break :new @intCast(pairs.items.len - 1);
-                    };
+                    place.* = @intCast(pairs.items.len);
+                    try pairs.append(gpa, .{ row, across });
+                    try hits.append(memory, .{ 0, 0 });
                 };
             }
             stencil.* = .{ .first = device_count, .instance_count = batch.instance_count, .place_starts = starts, .places = places, .hits = hits.items, .closed = closed };

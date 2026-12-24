@@ -16,7 +16,7 @@
 //! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, with_blocks: bool) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
-//! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
+//! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, closed: []const assembly.Blocked, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn segmentOf(map: PullMap, slot: usize) []const Term`
 
 const std = @import("std");
@@ -205,14 +205,17 @@ pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count:
 }
 
 /// The residual's table: each row its product with the step-size plane on
-/// the slots of `stepped`, then its terms of `currents` and of `charges`.
-pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table {
+/// the slots of `stepped`, then its terms of `currents` and of `charges`; without the rows of the inner nodes of `closed`.
+pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, closed: []const assembly.Blocked, zero: u32, laying: Laying) Allocator.Error!Table {
     assert(currents.slotCount() == stepped.pattern.unknownCount());
     var products: grouping.Products = try .init(gpa, stepped);
     defer products.deinit(gpa);
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
-    return grouping.build(memory, gpa, .{ .from = own, .segment_of = own, .first = currents, .second = charges, .products = products, .zero = zero }, laying, &.{currents.slotCount()});
+    const segment_of = try gpa.dupe(u32, own);
+    defer gpa.free(segment_of);
+    for (closed) |*blocked| @memset(segment_of[blocked.first_node..][0 .. blocked.shape.node_count * blocked.instance_count], grouping.Lists.none);
+    return grouping.build(memory, gpa, .{ .from = own, .segment_of = segment_of, .first = currents, .second = charges, .products = products, .zero = zero }, laying, &.{currents.slotCount()});
 }
 
 /// The terms of slot `slot` of `map`.

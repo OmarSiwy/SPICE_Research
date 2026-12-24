@@ -454,14 +454,14 @@ pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Pl
 /// step` and the staged ones of the devices (`assembly.moveCharges`).
 /// `step` is laid out as `linearize`'s `x`, ground's entries zero. Leaves
 /// `C step` in `moved` and `C` in `planes.capacitance`, but where the stage
-/// replays: there both are left as they were. Allocates nothing.
+/// replays or the devices are closed over their inner nodes: there both are left as they were. Allocates nothing.
 /// Asserts the planes' sizes.
 pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void {
     const entries = @as(usize, system.unknown_count) * planes.lane_count;
     assert(step.len == entries + planes.lane_count);
     assert(x.len == entries and charge.len == entries and moved.len == entries);
-    if (stage.kept != null) {
-        // Every kept model's charges are read again where it stands, and the rows' summed from them: no matrix is.
+    if (stage.kept != null or system.closed != null) {
+        // Every model's charges are read again where it stands, and the rows' summed from them: no matrix is.
         exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
         assembly.moveCharges(circuit, layout, stage, step, pool, width);
         return charges(system, stage.*, planes, x, charge, pool, width);
@@ -477,7 +477,7 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
 /// linearised at into `planes.capacitance`. Allocates nothing.
 pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
-    assert(stage.lane_count == lane_count);
+    assert(stage.lane_count == lane_count and system.closed == null);
     kernel.reduce.run(pool, width, system.capacitance_iteration, stage.cells, planes.capacitance, lane_count);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ planes.capacitance_step, planes.capacitance }, .outputs = .{planes.capacitance}, .params = .{} });
 }
@@ -611,9 +611,9 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const charge_pulls: Pulls = if (wanted.charges) .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .q, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .q, .iteration) } else .{ .step = nothing, .iteration = nothing };
     // Closed over their inner nodes, the devices give the matrix and the rows entries of their own in place of their partials.
     const closed: ?pulled.Jacobian = if (!layout.closed) null else try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, false);
-    const rows = if (closed == null) try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying) else closed_rows: {
+    const rows = if (closed == null) try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, &.{}, layout.cell_count, wanted.laying) else closed_rows: {
         const terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, false);
-        break :closed_rows try pulled.rowsTable(memory, gpa, stepped, terms[0], terms[1], layout.cell_count, wanted.laying);
+        break :closed_rows try pulled.rowsTable(memory, gpa, stepped, terms[0], terms[1], layout.blocked, layout.cell_count, wanted.laying);
     };
     const reduced: ?Reduced = if (begun.split) |*split| .{ .split = split.*, .tables = try .init(memory, try reducedTable(memory, gpa, split, closed orelse jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying), rows) } else null;
     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
@@ -622,12 +622,12 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and (layout.closed or partials.scattered()))) made: {
         const terms = try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, true);
         const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, true);
-        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
+        const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], if (layout.closed) layout.blocked else &.{}, layout.cell_count, wanted.laying);
         const block_matrix = if (reduced) |*part| try reducedTable(memory, gpa, &part.split, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying) else try pulled.wholeTable(memory, gpa, terms, both.pattern.slotCount(), layout.cell_count, wanted.laying);
         break :made try .init(memory, block_matrix, block_rows);
     } else null;
     const charge_slots = try steppedSlots(memory, gpa, inner.pattern, &.{.{ capacitance_matrix, null }});
-    const row_charges: Tables = try .init(memory, .empty, try pulled.rowsTable(memory, gpa, charge_slots, charge_pulls.iteration, nothing, layout.cell_count, wanted.laying));
+    const row_charges: Tables = try .init(memory, .empty, try pulled.rowsTable(memory, gpa, charge_slots, charge_pulls.iteration, nothing, &.{}, layout.cell_count, wanted.laying));
     // Last: the arena is copied into the result, so nothing may allocate after it.
     return .{
         .arena = begun.arena,
