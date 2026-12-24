@@ -32,6 +32,7 @@ import blocks  # noqa: E402
 import compare  # noqa: E402
 import deck  # noqa: E402
 import fetched  # noqa: E402
+import unseen  # noqa: E402
 import user  # noqa: E402
 
 ROOT = os.environ.get("COVERAGE", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage")
@@ -58,6 +59,7 @@ MORE = {
     "filter_bank_1k": {"op": ("op",), "ac": ("ac", "vin0", 20, 1e3, 1e10), "noise": ("noise", "vin0", 10, 1e3, 1e9)},
     "opamp_macromodel": {"op": ("op",), "ac": ("ac", "vin", 20, 1.0, 1e8)},
     "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "schmitt_sweep": {"down": ("dc", "vin", 4.0, 0.0, -0.01)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
+    "opamp_741": {"ac": ("ac", "vin", 20, 1.0, 1e7)},
 }
 
 # The testbed's cases as research/testbed/cases.py and campaign/matrix write them.
@@ -67,7 +69,7 @@ CASES = os.environ.get("TESTBED_DATA", "/home/omare/Documents/Projects/Ongoing/s
 def decks(name):
     """(word, Deck) per analysis of a circuit, its own first; none if it is not written yet."""
     row = next((c for c in CIRCUITS if c["name"] == name), {"source": "", "set": ""})
-    make = fetched.circuitsim90(name) if row["source"].startswith("CircuitSim90") else FETCHED.get(name) or getattr(blocks, name, None) or getattr(user, name, None)
+    make = fetched.circuitsim90(name) if row["source"].startswith("CircuitSim90") else FETCHED.get(name) or getattr(blocks, name, None) or getattr(user, name, None) or getattr(unseen, name, None)
     if row["set"] == "have":
         make = lambda: deck.of(compare.CASES[name](), name) if name in compare.CASES else deck.of_text(os.path.join(CASES, name + ".txt"), name)
     if make is None:
