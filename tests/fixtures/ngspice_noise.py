@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates tests/fixtures/ngspice_noise.zon: ngspice 45.2's output noise of
+"""Generates tests/fixtures/ngspice_noise.zon: ngspice 47's output noise of
 small circuits, one or more a model, from 1 Hz to 1 GHz.
 
 Usage:

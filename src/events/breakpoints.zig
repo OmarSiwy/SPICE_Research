@@ -3,7 +3,8 @@
 //! breakpoints out (`gather`); then the current time, a proposed step, the
 //! partition's step bound and the breakpoints in, the step that lands on
 //! the next breakpoint out (`clip`). A step that would pass a breakpoint is
-//! clipped to end on it, so finding one costs no rejection.
+//! clipped to end on it, so finding one costs no rejection, and the last two
+//! before one are equal.
 //! Cites: build brief 4.7 ("an event known in advance is landed by clipping
 //! the step"); ngspice `dctran.c` (a step that would pass a breakpoint is
 //! cut to land on it, and a breakpoint closer than `delmin` counts as
@@ -13,7 +14,8 @@
 //! - `pub const Run = struct`: what `gather` reads of one lane.
 //! - `pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts: []u32) Allocator.Error![]f64`
 //! - `pub const Clip = struct`: the step to take and whether it ends on a breakpoint.
-//! - `pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, resolution: f64) Clip`
+//! - `pub const LastTwo = enum`: whether the last two steps before a breakpoint are made equal.
+//! - `pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, resolution: f64, last_two: LastTwo) Clip`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -31,6 +33,10 @@ pub const Run = struct {
     /// as its row of the source table; `maxInt` for none.
     held: u32 = std.math.maxInt(u32),
 };
+
+/// What becomes of the last two steps before a breakpoint: on a grid whose
+/// steps the error chooses they are made equal, on one whose steps the user chose they stay his.
+pub const LastTwo = enum { equal, proposed };
 
 /// The step a policy takes from `now`.
 pub const Clip = struct {
@@ -78,12 +84,15 @@ pub fn gather(gpa: Allocator, circuit: *const Circuit, runs: []const Run, starts
 }
 
 /// Clips `proposed` to the partition's `step_max`, then to end on the first
-/// breakpoint after `now`. A breakpoint within `resolution` of `now` counts
+/// breakpoint after `now`. A step that ends before it, but leaves less than
+/// nine tenths of itself, takes half of the gap if the last two are to be
+/// `equal`: two steps end on the breakpoint, not a whole one and a sliver
+/// (ngspice since release 46; DECISIONS SC13). A breakpoint within `resolution` of `now` counts
 /// as reached, and a step that ends within `resolution` before one is
 /// stretched to land on it, so no step shorter than `resolution` is left
 /// over. Asserts a positive step and bound, a non-negative resolution, and
 /// `breakpoints` ascending around the one found.
-pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, resolution: f64) Clip {
+pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, resolution: f64, last_two: LastTwo) Clip {
     assert(proposed > 0);
     assert(step_max > 0);
     assert(resolution >= 0);
@@ -93,7 +102,7 @@ pub fn clip(now: f64, proposed: f64, step_max: f64, breakpoints: []const f64, re
     if (next > 0) assert(breakpoints[next - 1] <= breakpoints[next]);
     const gap = breakpoints[next] - now;
     assert(gap > resolution);
-    if (bounded < gap - resolution) return .{ .step = bounded, .lands = false };
+    if (bounded < gap - resolution) return .{ .step = if (last_two == .equal and now + 1.9 * bounded > breakpoints[next]) gap / 2 else bounded, .lands = false };
     return .{ .step = gap, .lands = true };
 }
 
@@ -129,26 +138,46 @@ const testing = std.testing;
 test "a step that would pass a breakpoint is clipped to end on it" {
     // Oracle: hand arithmetic on a grid of edges at 1, 2 and 3 seconds.
     const edges = [_]f64{ 1, 2, 3 };
-    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(0, 0.5, 10, &edges, 1e-9));
-    try testing.expectEqual(Clip{ .step = 1, .lands = true }, clip(0, 1.5, 10, &edges, 1e-9));
-    try testing.expectEqual(Clip{ .step = 0.75, .lands = true }, clip(1.25, 5, 10, &edges, 1e-9));
-    try testing.expectEqual(Clip{ .step = 4, .lands = false }, clip(3, 4, 10, &edges, 1e-9));
+    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(0, 0.5, 10, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 1, .lands = true }, clip(0, 1.5, 10, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 0.75, .lands = true }, clip(1.25, 5, 10, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 4, .lands = false }, clip(3, 4, 10, &edges, 1e-9, .equal));
+}
+
+test "a step that would leave less than nine tenths of itself before a breakpoint takes half of the gap" {
+    // Oracle: hand arithmetic, and ngspice 47's rule walked over an edge of 20 ps whose step doubles from 1 ps: 1, 2, 4,
+    // then 13 are left where a step of 8 would leave 5, so 6.5 twice.
+    const edges = [_]f64{ 1, 2, 3 };
+    try testing.expectEqual(Clip{ .step = 0.52, .lands = false }, clip(0, 0.52, 10, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(0, 0.53, 10, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(1, 0.9, 10, &edges, 1e-9, .equal));
+    // The bound first, then the rule: 0.6 of a gap of 1.
+    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(2, 5, 0.6, &edges, 1e-9, .equal));
+    // Steps the user chose stay his.
+    try testing.expectEqual(Clip{ .step = 0.9, .lands = false }, clip(1, 0.9, 10, &edges, 1e-9, .proposed));
+    var now: f64 = 0;
+    var proposed: f64 = 1;
+    for ([_]Clip{ .{ .step = 1, .lands = false }, .{ .step = 2, .lands = false }, .{ .step = 4, .lands = false }, .{ .step = 6.5, .lands = false }, .{ .step = 6.5, .lands = true } }) |taken| {
+        try testing.expectEqual(taken, clip(now, proposed, 100, &.{20}, 1e-3, .equal));
+        now += taken.step;
+        proposed = 2 * taken.step;
+    }
 }
 
 test "the partition's bound clips before the breakpoint does" {
     // Oracle: hand arithmetic; the bound 0.25 is shorter than the gap to the edge at 1.
     const edges = [_]f64{1};
-    try testing.expectEqual(Clip{ .step = 0.25, .lands = false }, clip(0, 0.9, 0.25, &edges, 1e-9));
-    try testing.expectEqual(Clip{ .step = 0.25, .lands = true }, clip(0.75, 0.9, 0.5, &edges, 1e-9));
+    try testing.expectEqual(Clip{ .step = 0.25, .lands = false }, clip(0, 0.9, 0.25, &edges, 1e-9, .equal));
+    try testing.expectEqual(Clip{ .step = 0.25, .lands = true }, clip(0.75, 0.9, 0.5, &edges, 1e-9, .equal));
 }
 
 test "a breakpoint within the resolution counts as reached, and none is left a sliver short" {
     // Oracle: hand arithmetic with a resolution of 1e-3 around an edge at 1.
     const edges = [_]f64{ 1, 2 };
     // At 0.9995 the edge at 1 is reached; the next is 2.
-    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(0.9995, 0.5, 10, &edges, 1e-3));
+    try testing.expectEqual(Clip{ .step = 0.5, .lands = false }, clip(0.9995, 0.5, 10, &edges, 1e-3, .equal));
     // A step ending 5e-4 before the edge is stretched to land on it.
-    const stretched = clip(0.5, 0.4995, 10, &edges, 1e-3);
+    const stretched = clip(0.5, 0.4995, 10, &edges, 1e-3, .equal);
     try testing.expect(stretched.lands);
     try testing.expectEqual(@as(f64, 0.5), stretched.step);
 }

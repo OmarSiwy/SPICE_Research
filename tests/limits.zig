@@ -122,7 +122,7 @@ test "a clamped bulk junction and an iterate that is not a number are refused" {
 }
 
 test "a transient on a resistive supply mesh takes ngspice's steps" {
-    // Oracle: stock ngspice 45.2 on the same deck: 120 points with the first, no step
+    // Oracle: stock ngspice 47 on the same deck, and 45.2: 120 points with the first, no step
     // rejected, 284 iterations. The deck is `mesh_16` of `research/vs-ngspice/compare.py`
     // with transistors of a width and a length alone, as `cmosGrid` makes them; with its
     // junction areas ngspice takes 278. No source holds the rails, so a transistor that
