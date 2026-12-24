@@ -250,13 +250,57 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     }
 }
 
+test "no kernel gives anything but numbers at 5,000 points, half of them full of ties" {
+    // Oracle: the devices' own: a current, a charge and their partials exist
+    // at every finite voltage. An arm no point takes there is computed all
+    // the same, and its NaN must not come out (DECISIONS VK7, VK11). Ties
+    // (terminals at 0, 0.35, 0.7 and 1.2 V) are where such arms begin.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x5000);
+    const random = prng.random();
+    var buffer: [64]device.Kind = undefined;
+    var bad_total: u32 = 0;
+    for (kernels(&buffer)) |kind| {
+        const record = device.layoutOf(kind);
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        var in: Columns = try .init(gpa, n + record.field_count + record.state_count);
+        defer in.deinit(gpa);
+        var out: Columns = try .init(gpa, record.linearize_count);
+        defer out.deinit(gpa);
+        for (in.values[n..]) |*column| @memset(column, 0);
+        @memset(&in.values[n], 1);
+        for ([_]u32{ 1, 4 }) |width| {
+            var bad: u32 = 0;
+            var done: u32 = 0;
+            while (done < 5000) : (done += count) {
+                for (in.values[0..n]) |*column| for (column, 0..) |*value, element| {
+                    value.* = if (done + element < 2500) ([_]f64{ 0, 0.35, 0.7, 1.2 })[random.uintLessThan(usize, 4)] else 1.2 * (2 * random.float(f64) - 1);
+                };
+                out.run(device.entriesOf(kind).linearize, card, &in, width, 0, count);
+                for (0..count) |element| {
+                    var finite = true;
+                    for (out.values) |*column| finite = finite and std.math.isFinite(column[element]);
+                    bad += @intFromBool(!finite);
+                }
+            }
+            if (bad > 0) std.debug.print("{t}, width {d}: {d} of {d} points give something that is no number\n", .{ kind, width, bad, done });
+            bad_total += bad;
+        }
+    }
+    try testing.expectEqual(@as(u32, 0), bad_total);
+}
+
 test "a card is evaluated by the first kernel whose shape it has, else by its model" {
     // Oracle: `build/shapes.zig`'s order and the shapes' own cards. The
     // bench n card is its shape's with the decks' junctions and the bare
     // shape's without; `k3b`, zero on both bench cards and read by no
     // decision, breaks a pattern of zeros and leaves the flags; `rdsmod = 1` with a
     // square of diffusion at each end keeps two internal nodes, a shape of its own; `mobmod = 1`
-    // is a flag no built shape has, so the model itself serves it.
+    // is a flag no built shape has, so the model itself serves it. A PSP103 card with an overlap
+    // `lov` has a shape a polarity; the default card, which has none, no shape; nor has one whose
+    // saturation exponent is a whole number (`ax` = 6 at 0.2 um here), a power by products.
     const gpa = testing.allocator;
     const Case = struct { more: []const device.Parameter, kind: device.Kind };
     const junctions = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
@@ -279,6 +323,13 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
         try testing.expectEqual(case.kind, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
         device.withoutKernel(.bsim4va, card);
         try testing.expectEqual(device.Kind.bsim4va, (try device.productionCard(&builder, .bsim4va, card, 1)).kind);
+    }
+    for ([_][3]f64{ .{ 1, 2e-8, 1.3e-7 }, .{ -1, 2e-8, 1.3e-7 }, .{ 1, 0, 1.3e-7 }, .{ 1, 2e-8, 2e-7 } }, [_]device.Kind{ .psp103_n, .psp103_p, .psp103, .psp103 }) |given, kind| {
+        const card = try device.prepare(gpa, .psp103, &.{ .{ .name = "type", .value = given[0] }, .{ .name = "lov", .value = given[1] } }, &.{ .{ .name = "w", .value = 5e-7 }, .{ .name = "l", .value = given[2] } });
+        defer gpa.free(card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 2 });
+        defer builder.deinit();
+        try testing.expectEqual(kind, (try device.productionCard(&builder, .psp103, card, 1)).kind);
     }
 }
 

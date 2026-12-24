@@ -89,7 +89,7 @@ It is ngspice 27's transient (no equal steps before a corner), and stops on `sra
 | BSIM4 4.8.3; PSP 103.4 | ECL-2.0; NXP's, Delft's and CEA's own | free; a product with PSP names the three |
 | CUDA 13.5 | NVIDIA's agreement | no clause on benchmarks found; no reverse engineering |
 | The c6288 deck | VACASK's AGPL, having no notice of its own | read from a clone, never stored here |
-| **Cogenda's BSIM3 and BSIM4** in VACASK (`devices/bsim3v3.va`, `bsim4v8.va`) | **CC-BY-NC 4.0** | **left out** (`build.sh`); no deck here used them |
+| **Cogenda's BSIM3 and BSIM4** in VACASK (`devices/bsim3v3.va`, `bsim4v8.va`) | **CC-BY-NC 4.0** | **deleted, and left out of the recipe** (`build.sh`); the decks' BSIM4 is VACASK's other one, `devices/spice/bsim4v8.va`, converted by its Verilog-A Distiller from ngspice's C (AGPL-3 as VACASK) |
 
 ## Not compared
 
