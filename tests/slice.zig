@@ -262,7 +262,7 @@ test "G and C at the operating point match section 4" {
     const Check = struct {
         fn after(circuit: *const Circuit, topology: *Topology, batch: *op.Batch(technique), pool: *exec.Pool) !void {
             if (batch.state.verdicts[0] != .converged) return;
-            technique.capacitance(&topology.system, batch.stage, &batch.planes, pool, .w1);
+            technique.capacitance(&topology.system, &batch.stage, &batch.planes, pool, .w1);
             const block = reduced(circuit);
             for (block, 0..) |row, r| for (block, 0..) |column, c| {
                 const g = entry(topology.system.conductance.pattern, batch.planes.jacobian, row, column);

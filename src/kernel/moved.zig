@@ -52,11 +52,11 @@ pub fn mark(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]con
 // ---- private ----
 
 fn markOne(flags: Flags, iterate: [*]const [*]const f64, point: [*]const [*]const f64, element: usize) void {
-    const lane = &flags.lanes[(if (flags.elements) |taken| taken[element] else flags.offset + element) % flags.lanes.len];
     for (iterate[0..flags.unknown_count], point[0..flags.unknown_count]) |at, evaluated| {
         if (at[element] == evaluated[element]) continue;
         if (rebuilt(flags.unknown_count, iterate, point, at[element], evaluated[element], element)) continue;
-        @atomicStore(bool, lane, true, .monotonic);
+        const lane = (if (flags.elements) |taken| taken[element] else flags.offset + element) % flags.lanes.len;
+        @atomicStore(bool, &flags.lanes[lane], true, .monotonic);
         return;
     }
 }

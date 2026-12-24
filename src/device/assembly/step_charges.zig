@@ -25,10 +25,10 @@
 //! - `pub const StepCharges = struct`: one lane batch's charges and their past.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32) Allocator.Error!StepCharges`
 //!     - `pub fn deinit(charges: *StepCharges, gpa: Allocator) void`
-//!     - `pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn ruleOf(kind: device.Kind) Rule`
 //!
 //! `AddScaled` is an `exec.map` kernel, whose `pub` members the map reads:
@@ -140,7 +140,7 @@ pub const StepCharges = struct {
 
     /// Starts every lane at rest at the charges of the evaluated point `x`
     /// (every unknown's lanes, then ground's). Asserts that plane's length.
-    pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void {
         charges.scale(circuit, stage);
         charges.read(circuit, stage, x, charges.history, pool, width);
         charges.past.start(charges.history);
@@ -150,7 +150,7 @@ pub const StepCharges = struct {
     /// the step: `weights` on what `Past.reads` gives and `current` on the
     /// new charge, as the rows' own. Allocates nothing.
     /// Asserts one weight a lane and the plane's length.
-    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
         assert(current.len == stage.lane_count);
         charges.read(circuit, stage, x, charges.past.at[0], pool, width);
         integrate.companion.history(pool, width, weights, charges.past.reads(), charges.history);
@@ -161,7 +161,7 @@ pub const StepCharges = struct {
     /// evaluated for and `x` holds, `duration` seconds after its start: its
     /// charges there, their rate the secant's, as the order-1 step that
     /// follows an event begins from. Asserts a positive duration.
-    pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void {
         assert(duration > 0);
         charges.read(circuit, stage, x, charges.history, pool, width);
         for (0..charges.history.len / stage.lane_count) |charge| {
@@ -174,7 +174,7 @@ pub const StepCharges = struct {
     /// Writes every charge at the point `stage` was evaluated for and `x`
     /// holds into `out`. Reads nothing of the past, so lanes with planes of
     /// their own may share one list. Allocates nothing. Asserts the planes' sizes.
-    pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: *const Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
         const lanes: usize = stage.lane_count;
         assert(x.len == (@as(usize, circuit.unknown_count) + 1) * lanes);
         assert(out.len == charges.history.len);
@@ -193,7 +193,7 @@ pub const StepCharges = struct {
     // ---- private ----
 
     /// Writes `scales` from the instances' multipliers in `stage`.
-    fn scale(charges: *StepCharges, circuit: *const Circuit, stage: Stage) void {
+    fn scale(charges: *StepCharges, circuit: *const Circuit, stage: *const Stage) void {
         const lanes: usize = stage.lane_count;
         @memset(charges.scales, 1);
         for (charges.columns) |column| {
@@ -404,7 +404,7 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     @memset(stage.cells, 0);
     stage.cells[charges.partials[0].cell] = 2e-6;
     const x = [_]f64{ 2, 0.5, 3, 0 }; // a, c, the coil's current, ground
-    charges.start(&circuit, stage, &x, &pool, .w4);
+    charges.start(&circuit, &stage, &x, &pool, .w4);
     for ([_]f64{ 6e-6, 2e-12, 7.5e-12 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
 
@@ -449,7 +449,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     const x = try gpa.alloc(f64, circuit.unknown_count + 1);
     defer gpa.free(x);
     @memset(x, 0);
-    charges.start(&circuit, stage, x, &pool, .w4);
+    charges.start(&circuit, &stage, x, &pool, .w4);
     // Terminal by terminal (drain, gate, bulk), the two instances side by side.
     for ([_]f64{ -9990, -24975, 1, 2.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
@@ -487,7 +487,7 @@ test "a kernel gives the step bound its model's charges, tied terminals and para
         const x = [_]f64{ 0.9, 0.7, 0.2, 0 };
         for (layout.entries, stage.unknowns) |entry, *value| value.* = x[entry];
         @import("run.zig").evaluate(.linearize, circuit.batches[0], layout.offsets[0], &stage, &pool, .w4);
-        charges.start(&circuit, stage, &x, &pool, .w4);
+        charges.start(&circuit, &stage, &x, &pool, .w4);
         @memcpy(values, charges.past.at[1]);
     }
     for (found[0], found[1]) |kernel, model| try testing.expectApproxEqRel(model, kernel, 1e-11);

@@ -128,7 +128,11 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             var read: f64 = 0;
             while (alone.state.running()) {
                 const asked = alone.ladder.device_gmin[0];
-                if (asked != 0 and asked != read) devices.set(asked);
+                if (asked != 0 and asked != read) {
+                    devices.set(asked);
+                    // A batch may have gone from its own card to the given one or back, on the same circuit.
+                    alone.stage.shared.asked = null;
+                }
                 read = asked;
                 try alone.iterate(gpa, if (asked != 0) stepped else context);
             }
@@ -207,7 +211,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
     T.stampLinear(&system, circuit, stage, &planes, volts, pool, width, site);
     assembly.seedLimits(circuit, layout, &stage, x, pool);
     assembly.linearize(.iteration, circuit, layout, &stage, x, pool, width, site);
-    T.charges(&system, stage, &planes, x[0..n], charge, pool, width);
+    T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
 
     var options: newton.Options = .of(context.accuracy);
     options.keeps_last_step = false;
@@ -221,7 +225,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
         if (state.verdicts[0] != .active) state.restart(0, context.accuracy.itl4);
         while (state.running()) {
             assembly.linearize(.iteration, circuit, layout, &stage, next, pool, width, site);
-            T.assembleTransient(&system, stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
+            T.assembleTransient(&system, &stage, &planes, next[0..n], .{ .weights = &weight, .jacobian_step = jacobian_step, .history = history }, pool, width, site);
             const factored = probe.begin(site.io);
             const pairs = try sparse_lu.factor(&symbolic, &numeric, planes.jacobian, .of(context.accuracy), gpa, pool, width);
             state.fail(numeric.singular);
@@ -229,7 +233,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
             const solved = probe.begin(site.io);
             for (step, planes.residual) |*entry, residual| entry.* = -residual;
             sparse_lu.solve(&numeric, step, pool, width);
-            assembly.limitedLanes(circuit, layout, stage, state.limited);
+            assembly.limitedLanes(circuit, layout, &stage, state.limited);
             newton.accept(&state, next[0..n], step, system.voltage, options, pool, width);
             probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, 1);
         }
@@ -244,7 +248,7 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
             still = still and newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, if (is_voltage) context.accuracy.vntol else context.accuracy.abstol, context.accuracy.reltol);
         }
         @memcpy(x, next);
-        T.charges(&system, stage, &planes, x[0..n], charge, pool, width);
+        T.charges(&system, &stage, &planes, x[0..n], charge, pool, width);
         if (still) {
             // The resting currents alone: the step's residual without what its charges moved.
             for (step, planes.residual, history, charge) |*rest, residual, past, q| rest.* = residual - (weight[0] * q + past);

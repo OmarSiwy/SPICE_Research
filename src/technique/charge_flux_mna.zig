@@ -57,14 +57,14 @@
 //! - `pub fn begin(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, wanted: Wanted) Allocator.Error!Begun`
 //! - `pub fn stampLinear(system: *const System, circuit: *const Circuit, stage: assembly.Stage, planes: *Planes, volts: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn assemble(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
-//! - `pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn capacitance(system: *const System, stage: *const assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []const f64, jacobian_step: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn assembleTransient(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//! - `pub fn assembleTransient(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, companion: Companion, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn restingJacobian(system: *const System, stage: assembly.Stage, planes: *Planes) void`
 //! - `pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.Layout, stage: *assembly.Stage, planes: *Planes, step: []const f64, x: []f64, charge: []f64, moved: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
+//! - `pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void`
 //! - `pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, volts: []const f64) void`
-//! - `pub fn charges(system: *const System, stage: assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -425,7 +425,7 @@ pub fn assemble(
     assert(stage.lane_count == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
     const scope = probe.begin(site.io);
-    pull(system, stage, planes, x, .rest, .{ .weights = &.{}, .jacobian_step = planes.conductance_step, .history = &.{} }, pool, width);
+    pull(system, &stage, planes, x, .rest, .{ .weights = &.{}, .jacobian_step = planes.conductance_step, .history = &.{} }, pool, width);
     const slots = system.conductance.pattern.slotCount() + system.unknown_count;
     probe.end(scope, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, slots) * lane_count);
 }
@@ -460,9 +460,9 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
         // Every kept model's charges are read again where it stands, and the rows' summed from them: no matrix is.
         exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
         assembly.moveCharges(circuit, layout, stage, step, pool, width);
-        return charges(system, stage.*, planes, x, charge, pool, width);
+        return charges(system, stage, planes, x, charge, pool, width);
     }
-    capacitance(system, stage.*, planes, pool, width);
+    capacitance(system, stage, planes, pool, width);
     solver.linear.apply(system.capacitance.pattern, planes.capacitance, step[0..entries], moved, planes.lane_count, pool, width);
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ x, step[0..entries] }, .outputs = .{x}, .params = .{} });
     exec.map(kernel.sum.Sum(2), pool, width, .{ .inputs = .{ charge, moved }, .outputs = .{charge}, .params = .{} });
@@ -471,7 +471,7 @@ pub fn moveTo(system: *const System, circuit: *const Circuit, layout: assembly.L
 
 /// Writes `C` at the point the iteration batches of `stage` were last
 /// linearised at into `planes.capacitance`. Allocates nothing.
-pub fn capacitance(system: *const System, stage: assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void {
+pub fn capacitance(system: *const System, stage: *const assembly.Stage, planes: *Planes, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     assert(stage.lane_count == lane_count);
     kernel.reduce.run(pool, width, system.capacitance_iteration, stage.cells, planes.capacitance, lane_count);
@@ -502,7 +502,7 @@ pub fn stampCompanion(system: *const System, planes: *const Planes, weights: []c
 /// Allocates nothing. Asserts the sizes of `x` and the companion.
 pub fn assembleTransient(
     system: *const System,
-    stage: assembly.Stage,
+    stage: *const assembly.Stage,
     planes: *Planes,
     x: []const f64,
     step: Companion,
@@ -527,7 +527,7 @@ pub fn assembleTransient(
 /// (w charge + history)` has `assembleTransient`'s bits. One `assemble`
 /// region, its items as there. Allocates nothing. Asserts the sizes of `x`,
 /// the weights and `jacobian_step`.
-pub fn assembleAhead(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
+pub fn assembleAhead(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, weights: []const f64, jacobian_step: []const f64, pool: *exec.Pool, width: exec.Width, site: assembly.Site) void {
     const lane_count = planes.lane_count;
     assert(weights.len == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
@@ -556,7 +556,7 @@ pub fn stampSources(system: *const System, planes: *Planes, base: []const f64, v
 /// Every row's charge at `x` into `out`, in one pull: `C_step x`, the step-size devices' charges at
 /// zero, and the iteration devices' that `stage` holds linearised at `x`.
 /// Allocates nothing. Asserts the sizes of `x` and `out`.
-pub fn charges(system: *const System, stage: assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
+pub fn charges(system: *const System, stage: *const assembly.Stage, planes: *const Planes, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     assert(stage.lane_count == lane_count);
     assert(x.len == @as(usize, system.unknown_count) * lane_count);
@@ -645,7 +645,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
 /// rest, the devices' charges into `planes.charge`: one run of the team over
 /// the remaining matrix, the held rows and the residual. Then the column of each source whose
 /// node is off its value in some lane: at its value it moves by an exact zero.
-fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
+fn pull(system: *const System, stage: *const assembly.Stage, planes: *Planes, x: []const f64, dynamics: kernel.pull.Dynamics, step: Companion, pool: *exec.Pool, width: exec.Width) void {
     const lane_count = planes.lane_count;
     const reduced: ?*const Reduced = if (planes.form == .whole) null else &system.reduced.?;
     // The blocks are read where they stand at this step's weights; the partials always could be, but not currents and charges left behind.

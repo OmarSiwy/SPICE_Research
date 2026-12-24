@@ -69,9 +69,8 @@ const Plane = enum { matrix, residual };
 /// What the lanes of a vector are: destinations at one lane, or lanes of one.
 const Across = enum { members, lanes };
 
-/// One destination's own lists: pairs of a slot and a column, then the
-/// terms; and the words of the table it took.
-const Alone = struct { products: []const u32, first: []const Term, second: []const Term, words: usize };
+/// One destination's own lists: its products' slots and columns, then the terms.
+const Alone = struct { slots: []const u32, columns: []const u32, first: []const Term, second: []const Term };
 
 /// Work under which a share is not worth another worker: some barriers'.
 const share_least = 8192;
@@ -119,12 +118,16 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
 /// `system` at width `W`.
 fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, context: *const Context) void {
     pool.run(context.active, context, struct {
-        fn share(shared: *const Context, index: u32, _: u32) void {
+        fn share(given: *const Context, index: u32, _: u32) void {
+            // A copy nothing else names: read through `given`, each slice would be loaded again after every value written.
+            var shared = given.*;
             const end = cutAt(shared.order.work, index + 1, shared.active);
             const refs = shared.order.refs[cutAt(shared.order.work, index, shared.active)..end];
-            for (refs) |ref| {
-                if (ref.rows) chunk(W, dynamics, .residual, shared, ref.chunk) else chunk(W, dynamics, .matrix, shared, ref.chunk);
-            }
+            // One lane, as nearly every run has, is compiled for itself: no loop over lanes, no product in an index.
+            inline for ([_]bool{ true, false }) |one_lane| if (one_lane == (given.lane_count == 1)) {
+                if (one_lane) shared.lane_count = 1;
+                for (refs) |ref| if (ref.rows) chunk(W, dynamics, .residual, &shared, ref.chunk) else chunk(W, dynamics, .matrix, &shared, ref.chunk);
+            };
         }
     }.share);
 }
@@ -146,10 +149,10 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 
 /// Chunk `index` of `plane`'s table: its stretches, then its runs, the
 /// destinations of each in groups or one at a time.
-fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
+inline fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
     // The lanes' types of eight inlined destinations.
     @setEvalBranchQuota(20_000);
-    const lists = if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table;
+    const lists = &@as(Table, (if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table).*);
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
     const part = lists.chunks[index];
@@ -160,10 +163,12 @@ fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, 
         var at: usize = run.first;
         var word: usize = run.word;
         const end = at + run.count;
-        if (run.rows >= Run.listed) {
-            while (at < end) : (at += 1) {
-                const own = if (run.rows == Run.listed) listedAt(lists, lists.words[word]) else mixedAt(lists, word);
-                word += own.words;
+        if (run.rows == Run.listed) {
+            while (at < end) : ({
+                at += 1;
+                word += 1;
+            }) {
+                const own = listedAt(plane, lists, lists.words[word]);
                 var lane: usize = 0;
                 while (lane < wide_end) : (lane += W) alone(W, dynamics, plane, shared, lists, own, at, lane);
                 while (lane < lanes) : (lane += 1) alone(1, dynamics, plane, shared, lists, own, at, lane);
@@ -240,21 +245,15 @@ inline fn eight(comptime W: usize, comptime across: Across, plane: []const f64, 
     return values;
 }
 
-/// The lists of a destination in a mixed run, whose words begin at `word`.
-fn mixedAt(lists: *const Table, word: usize) Alone {
-    const products, const first, const second = lists.words[word..][0..3].*;
-    const words = lists.words[word + 3 ..][0 .. 2 * @as(usize, products) + first + second];
-    const terms: []const Term = @ptrCast(words[2 * products ..]);
-    return .{ .products = words[0 .. 2 * products], .first = terms[0..first], .second = terms[first..], .words = 3 + words.len };
-}
-
-/// The lists of a destination in a listed run: segment `segment` of either pull map.
-fn listedAt(lists: *const Table, segment: usize) Alone {
+/// The lists of a destination in a listed run: segment `segment` of either pull map, and of a residual the products of that row.
+inline fn listedAt(comptime plane: Plane, lists: *const Table, segment: usize) Alone {
+    const by_row = if (plane == .residual) lists.products.? else grouping.Products{ .starts = &.{ 0, 0 }, .slots = &.{}, .columns = &.{} };
+    const row = if (plane == .residual) segment else 0;
     return .{
-        .products = &.{},
+        .slots = by_row.slots[by_row.starts[row]..by_row.starts[row + 1]],
+        .columns = by_row.columns[by_row.starts[row]..by_row.starts[row + 1]],
         .first = lists.first.terms[lists.first.segment_starts[segment]..lists.first.segment_starts[segment + 1]],
         .second = lists.second.terms[lists.second.segment_starts[segment]..lists.second.segment_starts[segment + 1]],
-        .words = 1,
     };
 }
 
@@ -264,8 +263,8 @@ inline fn alone(comptime W: usize, comptime dynamics: Dynamics, comptime plane: 
     const F = Lanes(f64, W);
     const lanes = shared.lane_count;
     var product = F.splat(0);
-    if (plane == .residual) for (0..own.products.len / 2) |k| {
-        product += F.load(shared.residual.?.values, laneIndex(own.products[2 * k], lane, lanes)) * F.load(shared.residual.?.x, laneIndex(own.products[2 * k + 1], lane, lanes));
+    if (plane == .residual) for (own.slots, own.columns) |slot, column| {
+        product += F.load(shared.residual.?.values, laneIndex(slot, lane, lanes)) * F.load(shared.residual.?.x, laneIndex(column, lane, lanes));
     };
     const first, const second = .{ own.first, own.second };
     const both = @min(first.len, second.len);

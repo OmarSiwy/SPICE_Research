@@ -2602,6 +2602,12 @@ lays the vectors of all batches one behind the other, a vector's price its model
 *Two misses*: 0.459 where the line asked for 0.45, and `mesh_600` 0.704 where it asked for 0.65, which its evaluation's share of the run (0.32 at one worker) does not allow. The 102 circuits keep their bytes at 1 to 16 workers. 77 lines and 38 of tests.
 *Not covered*: other hosts; on a Xeon 6975P-C a second worker cost 7 to 12% on 1,000 transistors without replay (KR6). *On a card* nothing changes: a launch takes a whole batch.
 
+**KR10. What an iteration does besides arithmetic is done once, or not at all.**
+On circuits of 1 to 14 transistors the frames cost more than the work: 1,195 ns an iteration of `load_switch` beside its models, where the operations need some 130. So: the shares of KR9's run are kept between iterations, keyed by what could change them (`stage.Asked`); the `Stage`, 816 bytes, goes by pointer on every call of the time loop;
+the pull reads its context through a copy of its own, since a slice behind a pointer is loaded again after every value stored, and is compiled for one lane by itself; one lane's ordinary factor solves a step where it lies, as SO9's thin one does (`sparse_lu.solveStep`); GA1's destinations summed one at a time have one form, read from the pull maps and the rows' products, where they had two.
+*Its line and every number*: [step-cost](../research/step-cost/README.md) (Ryzen 9 3950X, whole runs over f6e2545e). The twelve circuits take 0.872 of the time on one core, `colpitts` 0.818, `load_switch` 0.788; larger ones 0.94 to 0.99 on one core and on four. The same bytes on 212 decks; six lines fewer in `src/`.
+*Not kept*: groups of the pull filled up by repeating a member (1.001). *On a card* nothing changes: these are frames of the host's loop.
+
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
 **K11. Every stored L and U column ascends by pivot step, so the supernodal path is the column walk, bit for bit.**
