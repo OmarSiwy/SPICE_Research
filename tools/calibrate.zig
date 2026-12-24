@@ -1,12 +1,8 @@
-//! The calibration program: this machine and its first CUDA card in; the
-//! machine file on standard output, or into the file `out=` names. Run by
-//! `zig build calibrate -- [out=<path>] [driver=<text>] [commit=<sha>]
-//! [oracle=passed] [size=full|quick] [largest=<instances>]`, always
-//! ReleaseFast. `largest=` leaves out the host's model rows above that many
-//! instances, for a host whose memory a million do not fit. `oracle=passed`
-//! is given only by a caller whose run of the bitwise oracle suite
-//! (`tests/gpu_oracle.zig`) passed on this card in the same session; it
-//! sets the card's `oracle_passed`.
+//! The calibration program: this machine in; the machine file on standard
+//! output, or into the file `out=` names. Run by `zig build calibrate --
+//! [out=<path>] [commit=<sha>] [size=full|quick] [largest=<instances>]`,
+//! always ReleaseFast. `largest=` leaves out the host's model rows above that
+//! many instances, for a host whose memory a million do not fit.
 //! Cites: docs/REQUESTS.md requests 11 and 18; docs/ARCHITECTURE.md section 14.
 //!
 //! Contents:

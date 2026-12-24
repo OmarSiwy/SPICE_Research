@@ -59,8 +59,6 @@ const Arguments = struct {
     store: ?[]const u8 = null,
     size: []const u8 = "everyday",
     commit: []const u8 = "unknown",
-    driver: ?[]const u8 = null,
-    oracle_passed: bool = false,
     /// What the session is asked beyond the dump: its pins and options.
     rest: []const []const u8 = &.{},
 };
@@ -110,10 +108,6 @@ fn sort(arena: Allocator, words: []const [:0]const u8) !Arguments {
             arguments.size = size;
         } else if (valueOf(word, "commit=")) |commit| {
             arguments.commit = commit;
-        } else if (valueOf(word, "driver=")) |driver| {
-            arguments.driver = driver;
-        } else if (std.mem.eql(u8, word, "oracle=passed")) {
-            arguments.oracle_passed = true;
         } else if (arguments.dump == null and std.mem.findScalar(u8, word, '=') == null) {
             arguments.dump = word;
         } else try rest.append(arena, word);
@@ -147,7 +141,6 @@ fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, wr
     else
         return error.InvalidArgument;
     sizes.machine.tool = try arena.print("circuit-core calibrate, commit {s}", .{arguments.commit});
-    sizes.machine.record = .{ .driver = arguments.driver, .oracle_passed = arguments.oracle_passed };
     try writer.writeAll("Measuring this machine. Leave it idle.\n");
     try writer.flush();
     const started: std.Io.Timestamp = .now(io, .awake);
