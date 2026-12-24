@@ -41,6 +41,7 @@ const events = @import("events");
 const device = @import("device");
 const solver = @import("solver");
 const exec = @import("exec");
+const kernel = @import("kernel");
 const staged_file = @import("staged.zig");
 const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
@@ -238,10 +239,11 @@ pub const Stage = struct {
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
-    /// Scratch: the column pointers of one production batch's library
-    /// call, its inputs then its outputs. Holds the most any production
-    /// batch of the circuit needs (`columnsNeeded`).
+    /// Scratch: the column pointers of every production batch's library
+    /// call, its inputs then its outputs, one batch behind the other
+    /// (`columnsNeeded`), and what each runs of a shared run.
     columns: [][*]f64,
+    shares: []kernel.library.Run,
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
@@ -291,9 +293,11 @@ pub const Stage = struct {
         var state: events.state.Planes = try .init(gpa, layout.state_count, lane_count);
         errdefer state.deinit(gpa);
         var needed: usize = 0;
-        for (circuit.batches) |batch| needed = @max(needed, columnsNeeded(batch));
+        for (circuit.batches) |batch| needed += columnsNeeded(batch);
         const columns = try gpa.alloc([*]f64, needed);
         errdefer gpa.free(columns);
+        const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
+        errdefer gpa.free(shares);
         const junction_lanes = try gpa.alloc(bool, lane_count);
         errdefer gpa.free(junction_lanes);
         @memset(junction_lanes, false);
@@ -308,7 +312,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .shares = shares, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {
@@ -328,6 +332,7 @@ pub const Stage = struct {
         gpa.free(stage.expected_weights);
         gpa.free(stage.limited);
         gpa.free(stage.columns);
+        gpa.free(stage.shares);
         gpa.free(stage.junction_lanes);
         gpa.free(stage.moved_lanes);
         stage.state.deinit(gpa);

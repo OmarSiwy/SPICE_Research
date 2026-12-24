@@ -1,0 +1,201 @@
+# What a circuit can be, in categories, and the pairs of them that send the core down another path.
+# `cells.py` holds circuits.tsv against this file. Written before any circuit of the new sets was run.
+
+[structure]           # of the matrix, after the nodes ideal sources fix are gone
+chain = "each stage drives the next: thin factor, deep"
+tree = "a clock or a signal net with its wires"
+general = "random logic, an amplifier: no shape of its own"
+mesh = "a supply grid: the thick factor, nested dissection, the torn solver"
+dense = "every line couples to every other: a bus, a package, coupled coils"
+bordered = "a supply or a bit line that is no ideal source meets most devices: one long row"
+disconnected = "parts that share nothing but ideal sources"
+
+[device]
+bsim4 = "bulk MOS, the one family with a kernel: replays, evaluated in lanes"
+mos_old = "MOS1, MOS2, MOS3, BSIM3: the library, one at a time"
+mos_new = "PSP103: dear, the library"
+soi = "BSIM3SOI, L-UTSOI: a floating body, tiny conductances (K26)"
+finfet = "BSIM-CMG: does not build into the core today (build/models.zig, `unmapped`)"
+bipolar = "Gummel-Poon, VBIC, HICUM, MEXTRAM: exponentials, limiting, nodes of their own"
+diode = "junction, rectifier, varactor"
+jfet = "JFET, MESFET"
+power_mos = "VDMOS: body diode, Miller charge, ohms beside gigaohms"
+gan = "ASM-HEMT, MVSG: neither builds into the core today"
+inductor = "a current that is an unknown"
+coupled = "coils with a mutual inductance: transformer, package"
+controlled = "E, F, G, H: macromodels, loop probes"
+behavioural = "an expression of other voltages"
+current_source = "bias, load steps, the loads of a power grid"
+line = "a transmission line: a delay, state from past steps"
+switch = "a resistance that jumps: state, crossings"
+digital = "the core's own primitives: bits, events, the step machine"
+
+[unknowns]            # those that are no node
+none = "all are nodes: the held factor may be chosen"
+floating_source = "the current of a source between two nodes"
+inductor_current = "a coil's current"
+device_internal = "a node inside a device: base resistance, drain resistance, body"
+controlled_branch = "the current of a voltage-output controlled source"
+
+[drive]
+dc = "constant"
+pulse = "corners every edge: breakpoints"
+sine = "no corner at all"
+pwl = "corners given one by one, many of them"
+autonomous = "nothing drives it: an oscillator"
+
+[activity]            # how many devices move at a time
+quiet = "under 1%"
+front = "a few percent: a wave runs through"
+busy = "most of them"
+
+[scale]               # of time
+one = "all within three decades"
+stiff = "rates six decades and more apart that all matter"
+high_q = "rings for a hundred periods and more"
+envelope = "a slow outcome over a fast clock"
+
+[size]                # transistors; nodes where there are few devices
+"10" = "under 50"
+"100" = "50 to 500"
+"1k" = "500 to 5,000"
+"10k" = "5,000 to 50,000"
+"100k" = "50,000 to 500,000"
+"1M" = "more"
+
+[start]
+easy = "Newton from zero, or a rung of gmin"
+given = "starts from given values, no operating point"
+bistable = "more than one operating point"
+high_gain = "a loop of 80 dB and more"
+floating = "a body or a node held by leakage alone"
+
+[lanes]               # how many alike are asked at once
+one = "one circuit, one run"
+sweep = "a source or a temperature stepped"
+corners = "a few cards of one circuit"
+monte_carlo = "hundreds of draws"
+
+[analysis]
+op = ""
+dc = ""
+ac = ""
+noise = ""
+tran = ""
+periodic = ""
+
+# A pair changes a path when the core decides otherwise for both than for either alone.
+[[pair]]
+cells = ["device=bsim4", "size=1k", "analysis=tran", "unknowns=none"]
+path = "replay (500 transistors, registered.zig) and the held factor (topology.hold), both on: what our numbers against ngspice rest on"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "analysis=tran", "unknowns=inductor_current"]
+path = "one coil in a large CMOS block: replay stays, the held factor is refused for the whole circuit (HF2)"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "analysis=tran", "unknowns=floating_source"]
+path = "the same by an ammeter or a level shifter between two nodes"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "analysis=tran", "unknowns=device_internal"]
+path = "BSIM4 with its own drain, gate or body nodes: no kernel shape (kept_shape.zig), no replay, no held factor"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "device=digital"]
+path = "one flip-flop: the step machine is chosen (digital_share > 0), and beside it nothing replays (bypassOf)"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "device=switch"]
+path = "a model that keeps state bars replay for every transistor (ReplayBar.kept_state)"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "device=line"]
+path = "a delay keeps state; does not build into the core today"
+[[pair]]
+cells = ["device=mos_new", "size=1k", "analysis=tran"]
+path = "large and no kernel: every transistor every iteration, the held factor alone"
+[[pair]]
+cells = ["device=mos_old", "size=10k", "analysis=tran"]
+path = "cheap devices: the factor is the cost, not the evaluation"
+[[pair]]
+cells = ["device=bipolar", "size=1k", "analysis=tran"]
+path = "large, internal nodes, no kernel: neither of our two largest speedups"
+[[pair]]
+cells = ["device=soi", "size=1k", "analysis=tran"]
+path = "floating bodies by the hundred: pivots under pivtol replay one lane at a time (K26)"
+[[pair]]
+cells = ["device=bsim4", "size=10k", "activity=quiet", "analysis=tran"]
+path = "replay at its best"
+[[pair]]
+cells = ["device=bsim4", "size=10k", "activity=busy", "analysis=tran"]
+path = "replay at its worst: its looking is paid, nothing is skipped"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "drive=sine", "analysis=tran"]
+path = "no breakpoint ever, every transistor always moving a little: the budget of replay"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "drive=pwl", "analysis=tran"]
+path = "a breakpoint every few steps: lengths of step, and held factors kept by length"
+[[pair]]
+cells = ["device=bsim4", "size=1k", "drive=autonomous", "analysis=tran"]
+path = "the added error of replay turns into phase"
+[[pair]]
+cells = ["device=bsim4", "size=100k", "analysis=tran"]
+path = "past every deck we have: memory, set-up, the crew"
+[[pair]]
+cells = ["structure=mesh", "size=1M", "analysis=op"]
+path = "nested dissection against the torn solver, memory of the factor"
+[[pair]]
+cells = ["structure=mesh", "size=100k", "analysis=tran"]
+path = "a power grid in time: one matrix, thousands of right-hand sides"
+[[pair]]
+cells = ["structure=mesh", "unknowns=inductor_current", "analysis=tran"]
+path = "a grid behind its package: thick and no held factor"
+[[pair]]
+cells = ["structure=mesh", "size=1k", "analysis=ac"]
+path = "the complex factor of a thick matrix"
+[[pair]]
+cells = ["structure=dense", "size=100"]
+path = "the front is the matrix: tiles, supernodes (K24)"
+[[pair]]
+cells = ["structure=disconnected", "size=1k", "analysis=tran"]
+path = "parts that rest while others move"
+[[pair]]
+cells = ["scale=stiff", "device=power_mos", "analysis=tran"]
+path = "ohms beside gigaohms: the pivots, the step's floor"
+[[pair]]
+cells = ["scale=high_q", "drive=autonomous", "analysis=tran"]
+path = "the trapezoid's own error over thousands of periods"
+[[pair]]
+cells = ["scale=high_q", "drive=autonomous", "analysis=periodic"]
+path = "shooting on a state that hardly decays"
+[[pair]]
+cells = ["scale=envelope", "device=bsim4", "size=1k", "analysis=tran"]
+path = "a slow answer over many edges: many steps, few of them telling"
+[[pair]]
+cells = ["analysis=periodic", "size=1k"]
+path = "shooting's dense update stops at 2,000 unknowns (shooting.zig)"
+[[pair]]
+cells = ["analysis=periodic", "unknowns=device_internal"]
+path = "a mixer of bipolars"
+[[pair]]
+cells = ["analysis=noise", "size=1k"]
+path = "thousands of sources, one transposed solve a frequency"
+[[pair]]
+cells = ["analysis=op", "start=bistable", "size=1k"]
+path = "the ladder on many latches at once"
+[[pair]]
+cells = ["analysis=op", "start=high_gain"]
+path = "the ladder on a loop"
+[[pair]]
+cells = ["analysis=op", "start=floating"]
+path = "a pivot under pivtol, taken and named (K26)"
+[[pair]]
+cells = ["analysis=dc", "start=bistable"]
+path = "a sweep whose answer depends on the way it came: warm segments run from both ends"
+[[pair]]
+cells = ["lanes=monte_carlo", "analysis=op", "device=bsim4"]
+path = "lanes of one matrix, the shared factor (B4, a pin)"
+[[pair]]
+cells = ["lanes=monte_carlo", "analysis=tran", "size=100"]
+path = "a time grid a lane: how many lanes stay together"
+[[pair]]
+cells = ["lanes=corners", "analysis=tran", "size=1k"]
+path = "few lanes of a large circuit: replay and the held factor lane by lane"
+[[pair]]
+cells = ["lanes=sweep", "analysis=dc", "device=bipolar"]
+path = "warm starts through an exponential"

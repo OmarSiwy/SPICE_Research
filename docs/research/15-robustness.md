@@ -11,7 +11,7 @@ ngspice finishes 7 of the first and is right on all of the second ([rivals](../.
    `q += mean(C) dv`. We stage `C(v) v`, whose error does not shrink with the step but whose current grows as one over it.
 3. **It was known and not enforced.** Request 28 and DECISIONS M6 say since the models came in that such charges are mapped for the operating point only. Transients and AC ran them all the same.
    *A limit that is written down and not refused by name is a wrong answer waiting.*
-   Refused by name since 24 December 2026 (`run.Refusal.charge`).
+   Mended on 24 December 2026 (DECISIONS M6); what walks no path is refused by name.
 4. **Four models of some fifty are tested.** `zig build test` builds `bsim4va`, `diode`, `mos1` and `psp103`. The first run of our own model tests on all of them failed.
 5. **An answer needs both of Newton's conditions**: a small update and balanced currents. SPICE and its heirs test the first alone, which ends in "false convergence" (Kundert, 2.2.2). That was our -330 kV.
 
@@ -42,7 +42,11 @@ ngspice finishes 7 of the first and is right on all of the second ([rivals](../.
 **The charge added up inside the model** (branch `meyer-state`, `$prev`): `jge` finishes, `nand`, `add20`, `slowlatch` and `ab_integ` do not. The likely reason, not yet shown: the model's own sum and
 the integrator's history are two books of one charge. They differ by what the last update moved, and that difference over the step is a current that grows as the step shrinks.
 
-## The repair, proposed
+## The repair, proposed (settled on 24 December 2026: not needed)
+
+The two books were one. The trial's own sum ran a whole step late (`$prev` of a variable not yet assigned), by 7.6e-13 C after the first step of `add20`; with that mended they are equal to the bit at every one of 6,470 accepted points of five circuits. A second fault
+stopped four of them still: `cgd` jumped at threshold in levels 2 and 3, by an omission of ours (DECISIONS M6). Nothing in the engine's history had to change.
+
 
 One book: when a step is accepted and a device commits its state, the history of its charges is shifted by the difference between the charge it now reports at that point and the one on record. Divided
 differences and the step's error bound do not see a shift, so nothing else changes, and any model with memory gains, not only Meyer's. Cost: one evaluation a step of batches with state, none of others. Until

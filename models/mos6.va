@@ -7,6 +7,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 //
+// Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+//
 // Laid out section for section like mos1.va; only the parameter set and the
 // drain-current block differ. Channel (mos6load.c): power-law Vdsat/Idsat,
 // the (2-u)u parabolic linear blend, lambda = lamda0 - lamda1*vb. Voltage

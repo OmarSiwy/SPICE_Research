@@ -8,6 +8,8 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 //
+// Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+//
 // Order: bias-independent defaulting, temperature and geometry first, then the
 // V()-dependent chain. gm/gds/gmbs and the junction/Meyer conductances are not
 // written out: they are derivatives of the currents and charges below, taken
