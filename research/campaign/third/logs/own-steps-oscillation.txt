@@ -1,0 +1,43 @@
+# tank.py: by numbers alone
+growth of a lossless swing in one period: steps, the trapezoid, third order
+   20  transistors alone, a gyrator                         1.0000000  1.0080748
+   20  a coil, no transistor current                        1.0000000  1.0000000
+   20  a coil, a pair gives what the loss 0.1 takes         1.0000000  1.0024630
+   20  a coil, a tenth of its current through a transistor  1.0000000  1.0004239
+   40  transistors alone, a gyrator                         1.0000000  1.0010130
+   40  a coil, no transistor current                        1.0000000  1.0000000
+   40  a coil, a pair gives what the loss 0.1 takes         1.0000000  1.0006382
+   40  a coil, a tenth of its current through a transistor  1.0000000  1.0000551
+   80  transistors alone, a gyrator                         1.0000000  1.0001268
+   80  a coil, no transistor current                        1.0000000  1.0000000
+   80  a coil, a pair gives what the loss 0.1 takes         1.0000000  1.0001610
+   80  a coil, a tenth of its current through a transistor  1.0000000  1.0000070
+the same at 56 steps, transistors alone, a wire takes so much of the admittance and transistors give it back
+  0.0  1.0000000  1.0003695
+  0.1  1.0000000  1.0006985
+  0.2  1.0000000  1.0010276
+  0.4  1.0000000  1.0016862
+  0.8  1.0000000  1.0030045
+a coil's oscillator that limits: steps, quality, swing and period, the trapezoid and third order; the last line of each is 1280 steps
+     10    20   swing 2.316517 2.339813   period over 2 pi 1.008406 1.008500
+     10    40   swing 2.316601 2.322558   period over 2 pi 1.002215 1.002224
+     10    80   swing 2.316592 2.318091   period over 2 pi 1.000741 1.000743
+     10  1280   swing 2.316601 2.316607   period over 2 pi 1.000228 1.000228
+    100    20   swing 2.316348 2.339785   period over 2 pi 1.008169 1.008174
+    100    40   swing 2.316348 2.322323   period over 2 pi 1.002056 1.002057
+    100    80   swing 2.316346 2.317847   period over 2 pi 1.000517 1.000517
+    100  1280   swing 2.316346 2.316352   period over 2 pi 1.000004 1.000004
+   1000    20   swing 2.316344 2.339793   period over 2 pi 1.008171 1.008171
+   1000    40   swing 2.316343 2.322321   period over 2 pi 1.002053 1.002053
+   1000    80   swing 2.316344 2.317845   period over 2 pi 1.000514 1.000514
+# t_tank: rings.py and judge.py, third=3 against candidate A, one core
+t_tank .ngspice {'tran': {'steps': 1213, 'rejected': 0, 'iterations': 2426}}
+t_tank .fine {'cap_ps': 0.125, 'vntol': 1e-12, 'abstol': 1e-15, 'points': 24028, 'open_uV': [0.0059, 0.0001], 'ngspice_mV': {'at its points': [2.41041, 0.72438], 'along lines': [2.41043, 0.72402]}, 'share_open': 2.45e-06, 'sure': True}
+t_tank: 8 nodes, 19 to 20 cycles, period 562.6 ps
+  A                                        period off 1.04e-03, swing off 7.55e-04 (last cycle 7.27e-04), last crossing off 12.126 ps
+  third=3                                  period off 2.33e-05, swing off 1.94e-02 (last cycle 3.35e-02), last crossing off 0.313 ps
+t_tank: 8 nodes, 19 to 20 cycles, period 562.6 ps
+  A                                        period off 1.04e-03, swing off 7.55e-04 (last cycle 7.27e-04), last crossing off 12.126 ps
+  third=3 replay=none                      period off 2.33e-05, swing off 1.94e-02 (last cycle 3.35e-02), last crossing off 0.313 ps
+t_tank: MET  60 pairs; own worst 0.257+-0.000 (one run 0.256); own rms 0.255+-0.000 (one run 0.255); lines worst 0.256+-0.000 (one run 0.256); lines rms 0.244+-0.000 (one run 0.244) | A's rms 0.7246 mV | steps 1.000 iterates 0.539 evaluations 0.689
+summary: {'met': ['t_tank'], 'open': [], 'over': []}

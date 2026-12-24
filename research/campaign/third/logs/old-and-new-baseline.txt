@@ -1,0 +1,22 @@
+# one run each: candidate A before the corner rule and with it, and two settings of third over either; worst and rms error at the run's own points, mV
+ring_100           old A (213, 10.836501, 0.793928691008)  new A (213, 5.12313004085, 0.49218179471699997)
+   third stretch=1.5 per_ramp=3: steps 149 own worst 3.841 rms 0.4681 | over old A 0.354 0.590 | over new A 0.750 0.951
+   third stretch=1.6 per_ramp=3: steps 141 own worst 3.916 rms 0.5278 | over old A 0.361 0.665 | over new A 0.764 1.072
+mesh_600           old A (119, 5.2885885354, 0.588412214943)  new A (119, 4.96130543662, 0.5507900333579999)
+   third stretch=1.5 per_ramp=3: steps 88 own worst 3.595 rms 0.17 | over old A 0.680 0.289 | over new A 0.725 0.309
+   third stretch=1.6 per_ramp=3: steps 85 own worst 3.675 rms 0.2261 | over old A 0.695 0.384 | over new A 0.741 0.411
+tran_chain_100     old A (231, 6.62961425917, 0.580131618759)  new A (231, 6.1102208207399995, 0.544241927268)
+   third stretch=1.5 per_ramp=3: steps 168 own worst 5.131 rms 0.3966 | over old A 0.774 0.684 | over new A 0.840 0.729
+   third stretch=1.6 per_ramp=3: steps 163 own worst 5.726 rms 0.5194 | over old A 0.864 0.895 | over new A 0.937 0.954
+u_ring_600         old A (331, 10.840297016100001, 0.682019376558)  new A (331, 15.3507832738, 0.783531133996)
+   third stretch=1.5 per_ramp=3: steps 240 own worst 11.8 rms 0.2972 | over old A 1.089 0.436 | over new A 0.769 0.379
+   third stretch=1.6 per_ramp=3: steps 228 own worst 12.98 rms 0.3617 | over old A 1.198 0.530 | over new A 0.846 0.462
+u_feedback_chain   old A (325, 0.0882403725142, 0.00269028881487)  new A (325, 0.0856619253619, 0.0026304599149000003)
+   third stretch=1.5 per_ramp=3: steps 229 own worst 0.1442 rms 0.004107 | over old A 1.634 1.527 | over new A 1.683 1.561
+   third stretch=1.6 per_ramp=3: steps 217 own worst 0.169 rms 0.004583 | over old A 1.916 1.703 | over new A 1.973 1.742
+u_wired_mesh       old A (119, 5.28779216172, 0.670506216937)  new A (119, 4.96051187664, 0.627578079799)
+   third stretch=1.5 per_ramp=3: steps 88 own worst 3.596 rms 0.1937 | over old A 0.680 0.289 | over new A 0.725 0.309
+   third stretch=1.6 per_ramp=3: steps 85 own worst 3.676 rms 0.2574 | over old A 0.695 0.384 | over new A 0.741 0.410
+u_logic_wires      old A (219, 42.7675803256, 1.01473884719)  new A (223, 24.7796503536, 0.653461683242)
+   third stretch=1.5 per_ramp=3: steps 216 own worst 30.51 rms 0.3083 | over old A 0.713 0.304 | over new A 1.231 0.472
+   third stretch=1.6 per_ramp=3: steps 215 own worst 33.32 rms 0.325 | over old A 0.779 0.320 | over new A 1.345 0.497
