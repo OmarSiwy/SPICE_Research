@@ -49,6 +49,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 
 // Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
+// - mulu0, which was not here: the mobility times it, after stress and the well's edge (b4temp.c; ngspice 47 alone forgets those two);
+// - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
 // - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
@@ -1302,6 +1304,7 @@ module bsim4va(d, g, s, b);
     `MPRnb( lcigd  ,0.0              ,""            ,"")
     `MPRnb( pcigd  ,0.0              ,""            ,"")
     `IPRnb( delvto  ,0.0             ,"V"            ,"")   // changed here, 24 December 2026: of either sign, as b4par.c takes it; it was 0 to 1
+    `IPRnb( mulu0   ,1.0             ,""             ,"Low field mobility multiplier" )
     `MPRnb( ados  ,1.0              ,""            ,"")
     `MPRnb( bdos  ,1.0              ,""            ,"")
     `MPRnb( agisl  ,0.0              ,"mS"            ,"")
@@ -3161,10 +3164,6 @@ module bsim4va(d, g, s, b);
 
 
 
-            if (!$param_given(cf))
-                BSIM4cf = 2.0 * BSIM4epsrox * `EPS0 / `M_PI
-               * ln(1.0 + 0.4e-6 / BSIM4toxe);
-
             if (!$param_given(cjd))
                 BSIM4DunitAreaJctCap = BSIM4SunitAreaJctCap;
             if (!$param_given(cjswd))
@@ -3548,6 +3547,10 @@ module bsim4va(d, g, s, b);
                 toxel = BSIM4toxe;
                 epssubl = `EPSSI;
             end
+
+            if (!$param_given(cf))
+                BSIM4cf = 2.0 * epsroxl * `EPS0 / `M_PI
+               * ln(1.0 + 0.4e-6 / toxel);
 
             BSIM4coxe = epsroxl * `EPS0 / toxel;
             if (BSIM4mtrlmod == 0 || BSIM4mtrlcompatmod != 0)
@@ -5014,6 +5017,9 @@ module bsim4va(d, g, s, b);
             /* adding delvto  */
             here_BSIM4vth0 = here_BSIM4vth0 + BSIM4delvto;
             here_BSIM4vfb = BSIM4vfb + BSIM4type * BSIM4delvto;
+
+            /* low field mobility multiplier */
+            here_BSIM4u0temp = here_BSIM4u0temp * mulu0;
 
             /* Instance variables calculation  */
             T3 = BSIM4type * here_BSIM4vth0
