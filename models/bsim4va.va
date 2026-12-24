@@ -50,7 +50,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
-// - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution.
+// - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
+// - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed.
 // And in the ranges of its parameters: a range now holds what
 // Berkeley's C model (b4check.c, in ngspice 47) calls fatal and is open where C takes any number. The former ones were
 // tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every transistor card of SkyWater's 130 nm process.
@@ -1795,7 +1796,7 @@ module bsim4va(d, g, s, b);
     real dumPs, dumPd, dumAs, dumAd, PowWeffWr;
     real Nvtms, Nvtmd;
     real Rs, Rd;
-    real vgs_eff, vgd_eff;
+    real vgs_eff, vgd_eff, vgs_poly, vgd_poly;
     real vses, vdes;
     real vges, vgms, vgmd;
     real vgmb, qgmb, qgmid;
@@ -6862,6 +6863,8 @@ module bsim4va(d, g, s, b);
         `BSIM4polyDepletion(T0, BSIM4ngate,T1, BSIM4coxe, vgs, vgs_eff, dvgs_eff_dvg)
 
         `BSIM4polyDepletion(T0, BSIM4ngate,T1, BSIM4coxe, vgd, vgd_eff, dvgd_eff_dvg)
+        vgs_poly = vgs_eff; // for GIDL and GISL: the resistances by bias take both names for their own
+        vgd_poly = vgd_eff;
 
         if (BSIM4mode > 0)
             Vgs_eff = vgs_eff;
@@ -8185,6 +8188,8 @@ module bsim4va(d, g, s, b);
             T0 = BSIM4epsrsub * toxel / epsroxl;
 
         /* Calculate GIDL current */
+        vgs_eff = vgs_poly;
+        vgd_eff = vgd_poly;
         if (BSIM4gidlMod==0) begin
             if (BSIM4mtrlmod ==0)
                 T1 = (vds - vgs_eff - BSIM4egidl ) / T0;
