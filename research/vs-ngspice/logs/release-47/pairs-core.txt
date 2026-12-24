@@ -1,0 +1,29 @@
+# the core at main b9c08d6c and with the corner rule (2d4c876d), its defaults, one worker: moved.py, 60 pairs a deck at tolerances from 0.999 to 1.001; means over the pairs, watched nodes, the run's own points
+ring_100           rms V 8.866e-04 -> 3.995e-04 (0.451) worst V 1.075e-02 -> 5.033e-03 (0.468) | ngspice 47 rms 3.995e-04 worst 5.033e-03 | steps 213 -> 213 iterations 507 -> 508
+logic_1k           rms V 9.015e-04 -> 5.783e-04 (0.641) worst V 4.212e-02 -> 2.414e-02 (0.573) | ngspice 47 rms 5.817e-04 worst 2.414e-02 | steps 416 -> 422 iterations 1179 -> 1180
+sram_1k            rms V 3.138e-03 -> 2.024e-03 (0.645) worst V 5.709e-02 -> 3.760e-02 (0.659) | ngspice 47 rms 2.023e-03 worst 3.759e-02 | steps 141 -> 140 iterations 346 -> 343
+mesh_600           rms V 7.953e-04 -> 7.470e-04 (0.939) worst V 5.175e-03 -> 4.849e-03 (0.937) | ngspice 47 rms 7.482e-04 worst 4.808e-03 | steps 119 -> 119 iterations 269 -> 269
+digital_pll        rms V 2.875e-04 -> 2.301e-04 (0.801) worst V 3.040e-03 -> 3.038e-03 (0.999) | ngspice 47 rms 2.281e-04 worst 3.038e-03 | steps 164 -> 164 iterations 487 -> 485
+tran_post_2k       rms V 1.710e-13 -> 1.700e-13 (0.994) worst V 3.248e-13 -> 3.331e-13 (1.025) | ngspice 47 rms 4.688e-14 worst 1.665e-13 | steps 231 -> 231 iterations 476 -> 474
+w_ring_0v9         rms V 1.617e-04 -> 2.958e-04 (1.829) worst V 3.380e-03 -> 5.133e-03 (1.519) | ngspice 47 rms 2.950e-04 worst 5.133e-03 | steps 531 -> 531 iterations 1202 -> 1202
+v_ring_0v8         rms V 6.534e-05 -> 1.138e-04 (1.742) worst V 2.242e-03 -> 2.826e-03 (1.260) | ngspice 47 rms 1.135e-04 worst 2.826e-03 | steps 531 -> 531 iterations 1108 -> 1103
+w_logic_wires_1v0  rms V 7.063e-04 -> 6.475e-04 (0.917) worst V 6.748e-03 -> 9.216e-03 (1.366) | ngspice 47 rms 6.422e-04 worst 9.197e-03 | steps 419 -> 422 iterations 1200 -> 1211
+# paired.py before rule: the rule less before, in % of ngspice 47's own error
+digital_pll rms   60 pairs: -25.135% +- 0.000 (blocks), 0.000 (runs); sizes: median 25.1351, 90% 25.14; b the worse in 0; the same steps and rejections in 60
+digital_pll worst 60 pairs: -0.068% +- 0.000 (blocks), 0.000 (runs); sizes: median 0.0678, 90% 0.07; b the worse in 0; the same steps and rejections in 60
+logic_1k rms   60 pairs: -55.572% +- 0.001 (blocks), 0.001 (runs); sizes: median 55.5712, 90% 55.58; b the worse in 0; the same steps and rejections in 0
+logic_1k worst 60 pairs: -74.460% +- 0.000 (blocks), 0.000 (runs); sizes: median 74.4603, 90% 74.46; b the worse in 0; the same steps and rejections in 0
+mesh_600 rms   60 pairs: -6.464% +- 0.000 (blocks), 0.000 (runs); sizes: median 6.4641, 90% 6.46; b the worse in 0; the same steps and rejections in 60
+mesh_600 worst 60 pairs: -6.780% +- 0.000 (blocks), 0.000 (runs); sizes: median 6.7800, 90% 6.78; b the worse in 0; the same steps and rejections in 60
+ring_100 rms   60 pairs: -121.942% +- 0.000 (blocks), 0.000 (runs); sizes: median 121.9416, 90% 121.94; b the worse in 0; the same steps and rejections in 60
+ring_100 worst 60 pairs: -113.615% +- 0.000 (blocks), 0.000 (runs); sizes: median 113.6150, 90% 113.61; b the worse in 0; the same steps and rejections in 60
+sram_1k rms   60 pairs: -55.077% +- 0.003 (blocks), 0.002 (runs); sizes: median 55.0765, 90% 55.10; b the worse in 0; the same steps and rejections in 0
+sram_1k worst 60 pairs: -51.853% +- 0.000 (blocks), 0.000 (runs); sizes: median 51.8531, 90% 51.85; b the worse in 0; the same steps and rejections in 0
+tran_post_2k rms   60 pairs: -2.171% +- 0.012 (blocks), 0.007 (runs); sizes: median 2.1802, 90% 2.24; b the worse in 0; the same steps and rejections in 60
+tran_post_2k worst 60 pairs: +4.960% +- 0.195 (blocks), 0.111 (runs); sizes: median 4.2667, 90% 6.00; b the worse in 60; the same steps and rejections in 60
+v_ring_0v8 rms   60 pairs: +42.699% +- 0.000 (blocks), 0.000 (runs); sizes: median 42.6986, 90% 42.70; b the worse in 60; the same steps and rejections in 60
+v_ring_0v8 worst 60 pairs: +20.664% +- 0.000 (blocks), 0.000 (runs); sizes: median 20.6644, 90% 20.66; b the worse in 60; the same steps and rejections in 60
+w_logic_wires_1v0 rms   60 pairs: -9.158% +- 0.335 (blocks), 0.190 (runs); sizes: median 9.0090, 90% 11.37; b the worse in 0; the same steps and rejections in 0
+w_logic_wires_1v0 worst 60 pairs: +26.843% +- 0.093 (blocks), 0.053 (runs); sizes: median 26.9966, 90% 27.00; b the worse in 60; the same steps and rejections in 0
+w_ring_0v9 rms   60 pairs: +45.455% +- 0.000 (blocks), 0.000 (runs); sizes: median 45.4551, 90% 45.46; b the worse in 60; the same steps and rejections in 60
+w_ring_0v9 worst 60 pairs: +34.146% +- 0.000 (blocks), 0.000 (runs); sizes: median 34.1461, 90% 34.15; b the worse in 60; the same steps and rejections in 60

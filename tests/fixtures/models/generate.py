@@ -3,7 +3,7 @@
 here in, an ngspice deck per circuit and oracle and `../models.zon` (the
 circuits, their tolerances and ngspice's node voltages) out.
 
-Two oracles, each a run of ngspice 45.2:
+Two oracles, each a run of ngspice 47:
 - `osdi`: ngspice loads the same `.va` source through OSDI (`vera --emit-osdi`,
   VerA 0.23.0), so the device equations are the core's own and only the
   mapping, the stamps and the solver differ. ngspice solves to reltol 1e-10 and
@@ -21,7 +21,7 @@ core receives them after the geometry, ngspice on the `.model` line. Run from th
 
     python3 -I tests/fixtures/models/generate.py NGSPICE VERA ZIG
 
-NGSPICE is an ngspice 45.2 built with OSDI, VERA the pinned `vera`, ZIG the Zig
+NGSPICE is an ngspice 47 built with OSDI, VERA the pinned `vera`, ZIG the Zig
 binary VerA builds an OSDI library with.
 """
 

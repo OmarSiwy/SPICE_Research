@@ -18,11 +18,11 @@ driver() {
   (cd "$1" && python3 -m ziglang build vs-driver -Doptimize=ReleaseFast --prefix "$2") > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 }
 
-# ngspice <folder> <configure flags> <compiler flags>: 45.2 with the flags of setup.sh but for these. Empty compiler flags
+# ngspice <folder> <configure flags> <compiler flags>: 47 with the flags of setup.sh but for these. Empty compiler flags
 # are left unset: set but empty, ngspice is built without any optimisation (it was, once: logs/fastest-ff762ae).
 ngspice() {
   [ ! -x "$oracle/$1/bin/ngspice" ] || return 0
-  [ -d /tmp/ng/src ] || { git clone -q https://github.com/ngspice/ngspice /tmp/ng/src; git -C /tmp/ng/src checkout -q 724dc77; (cd /tmp/ng/src && ./autogen.sh > /dev/null 2>&1); }
+  [ -d /tmp/ng/src ] || { mkdir -p /tmp/ng; bash "$here/source.sh" /tmp/ng/src > /dev/null 2>&1; }
   mkdir -p "/tmp/ng/$1"
   (cd "/tmp/ng/$1" && env ${3:+CFLAGS="$3"} ../src/configure --prefix="$oracle/$1" --disable-debug --without-x --with-readline=no --enable-klu \
      --disable-xspice --disable-cider --disable-osdi "$2" && make -j4 && make install && grep -hE '^CFLAGS = ' Makefile > "$oracle/$1/flags" && grep -q -- ' -O[23]' "$oracle/$1/flags") > /tmp/ng.log 2>&1 || { tail -40 /tmp/ng.log; exit 1; }

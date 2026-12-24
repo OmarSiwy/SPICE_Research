@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates tests/fixtures/ngspice_ac.zon: ngspice 45.2's AC sweep of one
+"""Generates tests/fixtures/ngspice_ac.zon: ngspice 47's AC sweep of one
 BSIM4 amplifier, a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
