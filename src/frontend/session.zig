@@ -47,8 +47,9 @@ pub const Asked = struct {
 
 /// A query's card, a row of `Outline.controls`; the first time a transient
 /// prints; how far a small signal is turned, in degrees; what the axis of a
-/// sweep is called; and what the names of columns nobody asked for start with.
-pub const Ask = struct { control: u32, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "" };
+/// sweep is called; what the names of columns nobody asked for start with; and
+/// whether every point of its result is one the circuit was solved at.
+pub const Ask = struct { control: u32, solves: bool, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "" };
 
 const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
 
@@ -133,12 +134,12 @@ const Asker = struct {
                 try asker.query("pz", asker.pz.items.len - 1);
                 asker.asks.items[asker.asks.items.len - 1].without = without;
             },
-            .option, .temperature, .initial, .nodeset, .save, .measure, .step => {},
+            .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .measure, .step => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => true,
         };
         const left = cursor.peek();
         if (reads_all or left == 0) return;
@@ -241,7 +242,10 @@ const Asker = struct {
 
     fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void {
         try asker.queries.append(asker.arena, .{ .analysis = run.tagOf(analysis), .params = @intCast(row) });
-        try asker.asks.append(asker.arena, .{ .control = asker.control });
+        const solves = comptime for ([_][]const u8{ "op", "dc", "tran" }) |one| {
+            if (std.mem.eql(u8, one, analysis)) break true;
+        } else false;
+        try asker.asks.append(asker.arena, .{ .control = asker.control, .solves = solves });
     }
 
     /// `dec|oct|lin points from to`.
@@ -401,7 +405,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 pub fn asksAny(evaluator: *Evaluator) Error!void {
     for (evaluator.outline.controls.items) |control| switch (control.kind) {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz => return,
-        .option, .temperature, .initial, .nodeset, .save, .measure, .step => {},
+        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
     };
     return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
@@ -471,7 +475,12 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             }
             if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
         },
-        .initial, .nodeset, .save, .measure, .step => {},
+        // A value inside a device is asked for by the device's name.
+        .save, .print => while (cursor.peek() != 0) {
+            asked.settings.names = asked.settings.names or cursor.peek() == '@';
+            if (cursor.word().len == 0) cursor.at += 1;
+        },
+        .initial, .nodeset, .measure, .step => {},
     }
 }
 

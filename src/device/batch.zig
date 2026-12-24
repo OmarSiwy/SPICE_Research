@@ -29,6 +29,8 @@
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
+//! - `pub fn insideOf(batch: Batch) []const [*:0]const u8`: the values its model names of itself.
+//! - `pub fn inside(batch: Batch, instance: u32, x: []const f64, out: []f64) void`: those of one instance at a solved point.
 //! - `pub fn gated(batch: Batch) bool`: whether a terminal steers it without DC current of its own.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
@@ -296,6 +298,42 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
         for (batch.merges, rows) |root, *row| row.* = rows[root];
     }
     if (std.debug.runtime_safety and rows.len < 64) for (rows) |row| assert(row >> @intCast(rows.len) == 0);
+}
+
+/// The values the model of `batch` names of itself, in the order `inside`
+/// gives them, as its source spells them; none for a model without any and
+/// for a hand-written one.
+pub fn insideOf(batch: Batch) []const [*:0]const u8 {
+    const record = models.layoutOf(kindOf(batch));
+    return record.inside[0..record.inside_count];
+}
+
+/// Writes into `out` the values `insideOf` names of `instance` at `x`, one
+/// value per unknown of the circuit. For a caller with a solved point in
+/// hand: it costs a full evaluation of the model, which no run pays. A
+/// kernel's batch is asked through its model, whose merged unknowns are at
+/// their root's value.
+/// Asserts that the model names a value and that `out` holds one for each.
+pub fn inside(batch: Batch, instance: u32, x: []const f64, out: []f64) void {
+    const served = models.productionOf(kindOf(batch)).?;
+    const model = vera_map.baseOf(served);
+    var buffer: [64]u8 = undefined;
+    var point: [64]f64 = undefined;
+    var fields: [std.math.maxInt(u8)]f64 = undefined;
+    const roots = vera_map.merges(model, batch.card, buffer[0..vera_map.layout(model).unknown_count]);
+    for (roots, 0..) |root, unknown| {
+        if (root != unknown) {
+            point[unknown] = point[root];
+            continue;
+        }
+        // A kernel's unknowns are the model's that merge into nothing, in their order.
+        var own: u8 = 0;
+        for (roots[0..unknown], 0..) |other, earlier| own += @intFromBool(other == earlier);
+        const at = batch.unknownOf(if (served == model) root else own, instance);
+        point[unknown] = if (at == .none) 0 else x[at.index()];
+    }
+    for (fields[0..batch.field_count], 0..) |*value, field| value.* = batch.field(@intCast(field))[instance];
+    vera_map.inside(model, batch.card, point[0..roots.len], fields[0..batch.field_count], out);
 }
 
 /// The value plane device `D` stamps: the step-size plane when neither

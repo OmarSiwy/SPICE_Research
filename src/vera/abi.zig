@@ -25,7 +25,7 @@
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
-//! - `pub const Cards = struct`: the entries that make a model's cards and instances.
+//! - `pub const Cards = struct`: the entries that make a model's cards and instances, and tell what is inside one.
 //! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
 //! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
 //! - `pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime entry: []const u8) [:0]const u8`
@@ -36,7 +36,7 @@ const std = @import("std");
 /// The ABI's version. It is part of every symbol, so a core and a library
 /// built from different versions of this file do not link, and every
 /// layout records it, so a library that links is checked at start.
-pub const version: u32 = 6;
+pub const version: u32 = 8;
 
 /// What a card or instance entry answers.
 pub const Status = enum(u8) {
@@ -133,6 +133,10 @@ pub const Layout = extern struct {
     q_stamps: [*]const QStamp,
     generators: [*]const Generator,
     omitted: [*]const Omitted = &.{},
+    /// The values the model names of itself at a point, which `Cards.inside`
+    /// gives in this order: a current, a slope, a threshold.
+    inside_count: u32 = 0,
+    inside: [*]const [*:0]const u8 = &.{},
     field_defaults: [*]const f64,
     /// The instance fields' names, for a caller that labels them.
     field_names: [*]const [*:0]const u8,
@@ -164,7 +168,7 @@ pub const Chunk = extern struct {
     places: ?[*]const u16 = null,
 };
 
-/// The entries that make a model's cards and instances.
+/// The entries that make a model's cards and instances, and tell what is inside one.
 pub const Cards = struct {
     /// Writes VerA's defaults into a card of `word_count` words.
     initialize: *const fn (card: [*]f64) callconv(.c) void,
@@ -185,6 +189,13 @@ pub const Cards = struct {
     instance: *const fn (fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) Status,
     /// Per unknown of a prepared card, the unknown it merges into: itself for none.
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
+    /// The model's own values at a point, `Layout.inside`: a `Chunk` with the
+    /// inputs of `linearize`, over every unknown of the model, merged ones at
+    /// their root's value; one output column per name. A current, a
+    /// conductance, a charge or a capacitance is that of all `$mfactor`
+    /// devices side by side, every other value one device's. For a caller that
+    /// asks after a run: no kernel has it.
+    inside: *const fn (chunk: *const Chunk) callconv(.c) void,
 };
 
 /// The entries a kernel has beside its evaluations.

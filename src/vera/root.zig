@@ -16,7 +16,7 @@
 //! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
-//!     - `pub const initialize`, `set`, `finish`, `value`, `same`, `set_gmin`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
+//!     - `pub const initialize`, `set`, `finish`, `value`, `same`, `set_gmin`, `instance`, `collapse`, `inside`, `dc_pattern`: the card entries (`card.zig`).
 //!     - `pub const linearize`, `linearize_static`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
 
 const std = @import("std");
@@ -74,6 +74,7 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
         pub const limit = E.limit;
         pub const accept = E.accept;
         pub const noise = E.noise;
+        pub const inside = E.inside;
     };
 }
 

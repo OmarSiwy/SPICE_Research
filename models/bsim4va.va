@@ -1810,6 +1810,17 @@ module bsim4va(d, g, s, b);
     // In the n-type frame (BSIM4type folded in), as b4ld.c stores them.
     (* desc = "Threshold voltage", units = "V" *) real vth;
     (* desc = "Saturation voltage", units = "V" *) real vdsat;
+    // b4ld.c's cd, gm, gds and gmbs (@m[id], @m[gm], @m[gds], @m[gmbs]):
+    // the channel's current, positive in both types and both directions,
+    // and its slopes by vgs, vds and vbs, drain and source as they conduct.
+    // Then cgso and cgdo, the overlap capacitances at the bias. In capitals
+    // where gm is a node and cgso a parameter: a host reads any case.
+    (* desc = "Drain current", units = "A" *) real id;
+    (* desc = "Transconductance", units = "S" *) real GM;
+    (* desc = "Drain-source conductance", units = "S" *) real gds;
+    (* desc = "Bulk transconductance", units = "S" *) real gmbs;
+    (* desc = "Gate-source overlap capacitance", units = "F" *) real CGSO;
+    (* desc = "Gate-drain overlap capacitance", units = "F" *) real CGDO;
     // b4ld.c's cggb (@m[cgg], as ngspice reports it): dQg/dVg of the
     // intrinsic gate charge, before the overlap charges join it.
     (* desc = "Intrinsic gate capacitance", units = "F" *) real cgg;
@@ -8871,6 +8882,18 @@ module bsim4va(d, g, s, b);
             Igb = Igb * BSIM4nf;
         end
 
+        // The slopes of the very current handed out as id. Where vtl limits
+        // the velocity, b4ld.c's own hold a coefficient fixed and are not.
+        id = cdrain;
+        (* vera_nodiff *) GM = BSIM4type * ddx(cdrain, V(gi));
+        (* vera_nodiff *) gmbs = BSIM4type * ddx(cdrain, V(bi));
+        if (BSIM4mode >= 0) begin
+            (* vera_nodiff *) gds = BSIM4type * ddx(cdrain, V(di));
+        end
+        else begin
+            (* vera_nodiff *) gds = BSIM4type * ddx(cdrain, V(si));
+        end
+
         // ngspice 45 b4ld.c: the noise conductances are partials of the
         // normalized channel current after source velocity limiting and NF,
         // before reverse-mode negation. IdovVds deliberately remains Ids
@@ -9468,6 +9491,8 @@ module bsim4va(d, g, s, b);
             qgdo = qgdo * BSIM4nf;
             qgso = qgso * BSIM4nf;
         end
+        (* vera_nodiff *) CGDO = -BSIM4type * ddx(qgdo, V(di));
+        (* vera_nodiff *) CGSO = -BSIM4type * ddx(qgso, V(si));
 
         if (BSIM4mode > 0) begin
             if (BSIM4trnqsMod == 0) begin

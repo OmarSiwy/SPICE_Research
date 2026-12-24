@@ -6,7 +6,7 @@
 //! in staging order times `$mfactor`; `seed` gives VerA's cold-start point;
 //! `limit` runs VerA's `limit`; `accept`
 //! runs `updateState` then `stateCtl(.commit)`; `noise` gives the white
-//! generators' densities. Every element is evaluated alone, so a chunk's
+//! generators' densities; `inside` VerA's operating-point variables. Every element is evaluated alone, so a chunk's
 //! bytes do not depend on where the core cut the batch.
 //! Cites: VerA 0.23.0 `lib/contract.zig`, `docs/host/device.md` and
 //! `state.md` (the call order); LRM 6.3.6 (`$mfactor`, which VerA leaves
@@ -20,6 +20,7 @@
 //!     - `pub fn limit(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn accept(chunk: *const abi.Chunk) callconv(.c) void`
 //!     - `pub fn noise(chunk: *const abi.Chunk) callconv(.c) void`
+//!     - `pub fn inside(chunk: *const abi.Chunk) callconv(.c) void`
 //! - `pub fn instanceOf(comptime V: type, values: *const [Tables(V).value_count]f64) V.Instance`: VerA's instance at the core's values.
 //! - `pub fn multiplier(comptime V: type, instance: V.Instance) f64`: the instance's `$mfactor`.
 //! - `pub fn density(comptime V: type, instance: V.Instance, is_flicker: bool, term: vera.PsdTerm) struct { density: f64, exponent: f64 }`: one noise generator's.
@@ -144,6 +145,24 @@ pub fn Evaluation(comptime V: type) type {
                     const given = density(V, instance, V.noise_gens[index].kind == .flicker, terms[index]);
                     chunk.outputs[k][element] = given.density;
                     chunk.outputs[T.generator_list.len + k][element] = given.exponent;
+                }
+            }
+        }
+
+        /// Inputs: unknowns, instance fields, state. Outputs: VerA's
+        /// operating-point variables, those that add up over devices side by
+        /// side times `$mfactor` (`tables.addsUp`). In the family of
+        /// `linearize`: a model's own `gm` is a slope of its current.
+        pub fn inside(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime !@hasDecl(V, "opVars")) return;
+            const model = modelOf(chunk.card);
+            assert(chunk.first <= chunk.end);
+            for (chunk.first..chunk.end) |element| {
+                const values = valuesAt(chunk.inputs + n, element);
+                const instance = instanceOf(V, &values);
+                const given = V.opVars(Full, pointAt(chunk.inputs, element), model, &instance, sim);
+                inline for (V.op_vars, 0..) |name, k| {
+                    chunk.outputs[k][element] = if (comptime tables.addsUp(V, name)) multiplier(V, instance) * given[k] else given[k];
                 }
             }
         }

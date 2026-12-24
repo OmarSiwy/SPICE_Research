@@ -82,6 +82,33 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 
 By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name. `.print`, `.plot` and `.probe` are read and ignored: every plot goes to the file you name on the command line.
 
+## Inside a transistor
+
+`@name[value]` is a value the device's model works out for itself. Save it, and it is a column like any other:
+
+```text
+.save all @m1[id] @m1[gm] @m1[vth]
+.op
+.dc vg 0 1.2 0.01
+```
+
+- `all` keeps the nodes and currents beside them. Without it the plot holds only what you name.
+- In a block, the device's name follows the path, with or without its letter in front as ngspice writes it: `@xb.mn[gm]` or `@m.xb.mn[gm]`.
+- A BSIM4 transistor gives `id`, `gm`, `gds`, `gmbs`, `vth`, `vdsat` and `cgg`. `id` and the slopes are positive in both types; drain and source are taken as they conduct.
+- With `m=3` a current, a slope, a charge or a capacitance is that of all three together; a voltage is one device's.
+- `.op`, `.dc` and `.tran` have them. A `.meas` can read one that is saved: `.meas dc peak max @m1[gm]`.
+- Ask for a value a model does not have and the run tells you the ones it does.
+
+A sweep of the gate that gives `gm/id`, the number a transistor is sized by:
+
+```text
+.save @m1[id] @m1[gm]
+.dc vg 0.2 1.2 0.02
+.meas dc current find @m1[id] at=0.6
+.meas dc slope find @m1[gm] at=0.6
+.meas dc efficiency param='slope/current'
+```
+
 ## Stepping
 
 `.step` repeats everything for each value. The plots carry the value in their names.

@@ -105,6 +105,10 @@ pub const mergesOf = batch.mergesOf;
 pub const dcPatternOf = batch.dcPatternOf;
 /// Whether some terminal steers a batch's devices without DC current of its own.
 pub const gated = batch.gated;
+/// The values a batch's model names of itself: `id`, `gm`, `vth`.
+pub const insideOf = batch.insideOf;
+/// Those of one instance at a solved point.
+pub const inside = batch.inside;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.

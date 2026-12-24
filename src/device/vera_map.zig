@@ -45,6 +45,7 @@
 //! - `pub fn withoutKernel(index: u16, card: []f64) void`: hands a card back to its model.
 //! - `pub fn instance(index: u16, fields: []f64, parameters: []const Parameter) CardError!void`
 //! - `pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8`
+//! - `pub fn inside(index: u16, card: []const f64, point: []const f64, fields: []const f64, out: []f64) void`: the values a model names of itself.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -331,7 +332,32 @@ pub fn merges(index: u16, card: []const f64, buffer: []u8) []const u8 {
     return buffer;
 }
 
+/// Writes into `out` the values model `index` names of itself
+/// (`Layout.inside`) for one instance: at `point`, its model's every
+/// unknown, with the instance's `fields` and the state a circuit starts
+/// with. Cost: one evaluation of the model with every partial.
+/// Asserts the lengths, that `index` is a model and no kernel, and that
+/// they fit the call.
+pub fn inside(index: u16, card: []const f64, point: []const f64, fields: []const f64, out: []f64) void {
+    const record = layout(index);
+    assert(index < model_count);
+    assert(point.len == record.unknown_count and fields.len == record.field_count and out.len == record.inside_count);
+    const given = [_][]const f64{ point, fields, record.state_defaults[0..record.state_count] };
+    var inputs: [columns_max][*]const f64 = undefined;
+    var outputs: [columns_max][*]f64 = undefined;
+    var column: usize = 0;
+    for (given) |values| for (values) |*one| {
+        inputs[column] = one[0..1];
+        column += 1;
+    };
+    for (outputs[0..out.len], out) |*into, *one| into.* = one[0..1];
+    cards[index].inside(&.{ .inputs = &inputs, .outputs = &outputs, .card = card.ptr, .first = 0, .end = 1 });
+}
+
 // ---- private ----
+
+/// The most input columns, and the most values, of one call of `inside`.
+const columns_max = 1024;
 
 /// Kernel `index`. A build may have none, and an empty table is not indexed.
 fn kernelAt(index: u16) *const Kernel {

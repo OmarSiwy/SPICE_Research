@@ -14,6 +14,7 @@
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
 //!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
+//! - `pub fn addsUp(comptime V: type, comptime variable: []const u8) bool`: whether an operating-point variable is a sum over devices side by side.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
 //! - `pub fn bits(comptime mask: u64) []const usize`: the set bits of a mask, ascending.
@@ -105,6 +106,12 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         break :list list;
     };
     const state_defaults = comptime defaults(V, T.state_fields);
+    const inside = comptime list: {
+        const given = if (@hasDecl(V, "op_vars")) V.op_vars else [0][]const u8{};
+        var list: [given.len][*:0]const u8 = undefined;
+        for (&list, given) |*into, variable| into.* = std.fmt.comptimePrint("{s}", .{variable});
+        break :list list;
+    };
     return .{
         .name = name,
         .unknown_count = T.unknown_count,
@@ -129,7 +136,20 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_defaults = &field_defaults,
         .field_names = &field_names,
         .state_defaults = &state_defaults,
+        .inside_count = inside.len,
+        .inside = &inside,
     };
+}
+
+/// Whether operating-point variable `variable` of device `V` is a sum over
+/// devices side by side, by the units its declaration gives it: a current, a
+/// conductance, a charge, a capacitance or a power.
+pub fn addsUp(comptime V: type, comptime variable: []const u8) bool {
+    @setEvalBranchQuota(1_000_000);
+    for (V.decl_meta) |row| if (row.kind == .variable and std.mem.eql(u8, row.name, variable)) {
+        for ([_][]const u8{ "A", "S", "A/V", "C", "coul", "F", "W" }) |unit| if (std.mem.eql(u8, row.units orelse "", unit)) return true;
+    };
+    return false;
 }
 
 /// VerA's `jac_const`: the constant partials of the columns its body does not differentiate by.

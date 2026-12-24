@@ -163,7 +163,9 @@ pub const Deck = struct {
     /// from run to run.
     pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
         const gpa = memory.allocator();
-        var answers: Answers = .{ .arena = arena };
+        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
+        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
+        var answers: Answers = try .init(&evaluator, arena);
         for (try deck.passes(arena, notes)) |whole| {
             var part = whole.part;
             while (true) {
@@ -190,8 +192,6 @@ pub const Deck = struct {
             }
             memory.settle();
         }
-        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
-        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
         const results = try answers.finish(&evaluator);
         return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena), .refusal = answers.refusal };
     }
