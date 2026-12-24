@@ -27,7 +27,8 @@ const fixture: Fixture = @import("fixtures/ngspice_defaults.zon");
 
 /// The fixture: per bias every terminal's volts and its current, at rest and as a phasor.
 const Fixture = struct { hertz: f64, cards: []const Card };
-const Card = struct { name: []const u8, model: []const u8, polarity: f64, parameters: []const device.Parameter, points: []const Point };
+/// `on_bench`: the parameters are over the bench's own card.
+const Card = struct { name: []const u8, model: []const u8, on_bench: bool, polarity: f64, parameters: []const device.Parameter, points: []const Point };
 const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
 
 /// How far a current may be from ngspice's, of the largest of its bias. What
@@ -47,7 +48,7 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 
 /// One device a bias, each terminal on a source of its own that hangs, for the first two, on the small signal's.
 fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
-    const base: []const device.Parameter = if (kind != .bsim4va) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
+    const base: []const device.Parameter = if (!card.on_bench) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
     const prepared = try device.prepare(gpa, kind, base, card.parameters);
     defer gpa.free(prepared);
     const copies: u32 = @intCast(card.points.len);

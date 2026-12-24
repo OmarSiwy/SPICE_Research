@@ -47,7 +47,9 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // Waterloo. The model and its Verilog-A source are the work of the authors
 // credited above and remain under their terms.
 
-// Changed for this core on 24 December 2026, the ranges of its parameters alone and no equation: a range now holds what
+// Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
+// - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f).
+// And in the ranges of its parameters: a range now holds what
 // Berkeley's C model (b4check.c, in ngspice 47) calls fatal and is open where C takes any number. The former ones were
 // tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every transistor card of SkyWater's 130 nm process.
 // C tests some values after binning, a range the card's own number: pclm, dsub, drout and delta, which real cards give under
@@ -1502,6 +1504,7 @@ module bsim4va(d, g, s, b);
 
     integer BSIM4nf, BSIM4mode, BSIM4trnqsMod, BSIM4acnqsMod;
     integer BSIM4rbodyMod, BSIM4rgateMod, BSIM4geoMod, BSIM4rgeoMod;
+    integer BSIM4sourceNode, BSIM4drainNode;
     integer BSIM4capMod, BSIM4dioMod, BSIM4rdsMod, BSIM4paramChk, BSIM4fnoiMod;
     integer BSIM4tnoiMod, BSIM4igcMod, BSIM4igbMod, BSIM4binUnit, BSIM4min;
 
@@ -2082,6 +2085,8 @@ module bsim4va(d, g, s, b);
             BSIM4capMod = capmod;
             BSIM4dioMod = diomod;
             BSIM4rdsMod = rdsmod;
+            BSIM4sourceNode = rsh > 0.0 && ($param_given(nrs) ? nrs > 0.0 : rgeomod != 0);
+            BSIM4drainNode = rsh > 0.0 && ($param_given(nrd) ? nrd > 0.0 : rgeomod != 0);
             BSIM4fnoiMod = fnoimod;
             BSIM4tnoiMod = tnoimod;
             BSIM4igcMod = igcmod;
@@ -9585,8 +9590,22 @@ module bsim4va(d, g, s, b);
             I(br_i_d_di) <+ Iddi;
         end
         else begin
-            V(br_v_s_si) <+ 0.0;
-            V(br_v_d_di) <+ 0.0;
+            // rdsMod = 0: b4ld.c stamps the diffusion conductances alone
+            // between the terminal and its internal node (gspr, gdpr), and
+            // b4set.c makes that node only for RSH > 0 with NRS (NRD) > 0
+            // given, or with RGEOMOD != 0 and none given. Decided at set-up:
+            // VerA has no kernel where eval reads a bare parameter, and no
+            // collapse where the short hangs on a computed real.
+            // ponytail: an RGEOMOD geometry of zero resistance keeps the
+            // node with b4temp.c's 1e3 S (1 mOhm) where b4set.c makes none.
+            if (BSIM4sourceNode != 0)
+                I(br_i_s_si) <+ V(s,si) * BSIM4sourceConductance;
+            else
+                V(br_v_s_si) <+ 0.0;
+            if (BSIM4drainNode != 0)
+                I(br_i_d_di) <+ V(d,di) * BSIM4drainConductance;
+            else
+                V(br_v_d_di) <+ 0.0;
         end
 
         case (BSIM4rgateMod)
