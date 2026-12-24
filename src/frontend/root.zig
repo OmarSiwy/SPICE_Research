@@ -16,15 +16,21 @@
 //!
 //! Contents:
 //! - `pub const Notes`, `pub const Note`, `pub const Code`: what is said to the user.
+//! - `pub const Pass`: one run of a deck.
+//! - `pub const Answers`: the results of a deck's passes as its writer knows them.
 //! - `pub const Error`
 //! - `pub const Deck = struct`: a netlist read.
 //!     - `pub fn deinit(deck: *Deck) void`
 //!     - `pub fn title(deck: *const Deck) []const u8`
-//!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine) Error!Job`
+//!     - `pub fn passes(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const Pass`
+//!     - `pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure`
+//!     - `pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job`
+//!     - `pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated`
+//! - `pub const Simulated = struct`: a deck's answers.
+//!     - `pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void`
+//!     - `pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void`
 //! - `pub const Job = struct`: a circuit to run and what to ask of it.
 //!     - `pub fn deinit(job: *Job) void`
-//!     - `pub fn rename(job: *const Job, arena: Allocator, results: []core.Result) Allocator.Error!void`
-//!     - `pub fn write(job: *const Job, gpa: Allocator, io: std.Io, results: []const core.Result, destination: output.Selection) output.Session.Error!void`
 //! - `pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8) (Error || Files.Error)!Deck`
 //! - `pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8, text: []const u8) Error!Deck`
 
@@ -32,12 +38,15 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
-const plan = @import("plan");
 const output = @import("output");
+const plan = @import("plan");
+const probe = @import("probe");
 const run = @import("run");
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
+const measure = @import("measure.zig");
 const outlines = @import("outline.zig");
+const passes_module = @import("passes.zig");
 const place = @import("place.zig");
 const session = @import("session.zig");
 const walk = @import("walk.zig").walk;
@@ -47,6 +56,8 @@ const Template = @import("template.zig").Template;
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
+pub const Pass = passes_module.Pass;
+pub const Answers = @import("answers.zig").Answers;
 
 /// `Refused`, and the notes say why; or no memory.
 pub const Error = Notes.Error;
@@ -71,17 +82,40 @@ pub const Deck = struct {
         return deck.outline.title;
     }
 
-    /// The circuit of the deck and the session of its analysis cards. The
-    /// caller owns the job, which `gpa` holds, and must `deinit` it; `gpa` is
-    /// asked by every worker of `pool` at once. The job borrows `machine`.
-    pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine) Error!Job {
+    /// The runs the deck's cards ask for: one, or more where a `.step` or a
+    /// sweep of more than one source asks for the circuit anew. In `arena`.
+    pub fn passes(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const Pass {
+        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
+        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
+        try session.asksAny(&evaluator);
+        return passes_module.list(&evaluator);
+    }
+
+    /// The deck's `.meas` cards, for `output.printMeasures`. In `arena`.
+    pub fn measures(deck: *Deck, arena: Allocator, notes: *Notes) Error![]const core.Measure {
+        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
+        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
+        const cards = try measure.list(&evaluator, arena);
+        try notes.settled();
+        return cards;
+    }
+
+    /// The circuit of one pass of the deck and the session of its analysis
+    /// cards. The caller owns the job, which `gpa` holds, and must `deinit`
+    /// it; `gpa` is asked by every worker of `pool` at once. The job borrows
+    /// `machine`.
+    pub fn build(deck: *Deck, gpa: Allocator, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, pass: Pass) Error!Job {
         // What only the way there needs goes when it is over.
         var way: std.heap.ArenaAllocator = .init(gpa);
         defer way.deinit();
         var kept: std.heap.ArenaAllocator = .init(gpa);
         errdefer kept.deinit();
         var frame: expression.Frame = try .init(way.allocator(), deck.outline, 0, null, .unread);
-        const evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = way.allocator(), .frame = &frame };
+        for (pass.overrides) |override| if (override.target == .parameter) {
+            const row = deck.outline.scopes.items[0].parameters.getIndex(override.name).?;
+            frame.values[row] = override.value;
+            frame.states[row] = .known;
+        };
         var elaborator: elaborate.Elaborator = .{
             .arena = way.allocator(),
             .kept = kept.allocator(),
@@ -90,11 +124,18 @@ pub const Deck = struct {
             .pool = pool,
             .outline = deck.outline,
             .templates = deck.templates,
-            .evaluator = evaluator,
+            .evaluator = .{ .outline = deck.outline, .notes = notes, .arena = way.allocator(), .frame = &frame },
             .settings = .{},
             .cards = .{ .arena = way.allocator() },
         };
-        const asked = try session.options(&elaborator.evaluator);
+        var asked = try session.options(&elaborator.evaluator);
+        for (pass.overrides) |override| if (override.target == .temperature) {
+            asked.settings.temperature = override.value;
+        };
+        asked.settings.overrides = pass.overrides;
+        asked.settings.rests = asked.settings.rests and pass.part != .moving;
+        // A pass without a transient has its sources at rest.
+        if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
         elaborator.settings = asked.settings;
         elaborator.evaluator.temperature = asked.settings.temperature;
         try elaborator.run();
@@ -105,59 +146,97 @@ pub const Deck = struct {
         built.* = try place.build(gpa, &elaborator);
         errdefer built.circuit.deinit();
         elaborator.evaluator.arena = kept.allocator();
-        var asks = try session.session(&elaborator.evaluator, &asked, built, machine);
+        var asks, const cards = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        return .{ .arena = kept, .built = built, .session = asks };
+        const scale = if (pass.control == outlines.none) "" else (try passes_module.sweepOf(&elaborator.evaluator, deck.outline.controls.items[pass.control])).scale();
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .pass = pass, .scale = try kept.allocator().dupe(u8, scale) };
+    }
+
+    /// Runs every pass of the deck one after the other and returns its plots
+    /// as its writer knows them, in `arena`: the whole way from a deck to its
+    /// answers for a caller that has nothing to add between. One that asks
+    /// `advise` first builds the pass itself. `setup` is given every job
+    /// before it runs, to pin or change its session; `memory` keeps its blocks
+    /// from run to run.
+    pub fn simulate(deck: *Deck, memory: *run.Memory, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, machine: *const plan.machine.Machine, setup: anytype) (Error || run.Error)!Simulated {
+        const gpa = memory.allocator();
+        var answers: Answers = .{ .arena = arena };
+        for (try deck.passes(arena, notes)) |whole| {
+            var part = whole.part;
+            while (true) {
+                var pass = whole;
+                pass.part = part;
+                var job = try deck.build(gpa, pool, notes, machine, pass);
+                defer job.deinit();
+                if (part == .all and job.built.parted) {
+                    part = .resting;
+                    continue;
+                }
+                if (job.session.queries.len != 0) {
+                    setup.prepare(&job.session);
+                    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len));
+                    defer ledger.deinit(gpa);
+                    // The report's own tables go with the pass: `add` copies what stays.
+                    var passing: std.heap.ArenaAllocator = .init(gpa);
+                    defer passing.deinit();
+                    const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
+                    try answers.add(&job, &report);
+                }
+                if (part != .resting) break;
+                part = .moving;
+            }
+            memory.settle();
+        }
+        var frame: expression.Frame = try .init(arena, deck.outline, 0, null, .unread);
+        var evaluator: expression.Evaluator = .{ .outline = deck.outline, .notes = notes, .arena = arena, .frame = &frame };
+        const results = try answers.finish(&evaluator);
+        return .{ .title = try arena.dupe(u8, deck.title()), .results = results, .statuses = try answers.statuses(arena) };
     }
 };
 
-/// A circuit and the session that asks what its deck asks, for `advise.ask`
-/// and `run.run`.
+/// The answers of a deck: its plots, and per plot how its run ended.
+pub const Simulated = struct {
+    title: []const u8,
+    results: []core.Result,
+    statuses: []const @typeInfo(@FieldType(run.Report, "statuses")).pointer.child,
+
+    /// Prints what `cards` measure of each plot, as ngspice prints it.
+    pub fn printMeasures(simulated: *const Simulated, writer: *std.Io.Writer, cards: []const core.Measure) std.Io.Writer.Error!void {
+        for (simulated.results) |result| {
+            const analysis = measure.analysisOf(result) orelse continue;
+            for (cards) |card| if (card.analysis == analysis) break else {} else continue;
+            if (std.mem.findScalar(u8, result.plotname, '(')) |at| try writer.print("{s}\n", .{result.plotname[at..]});
+            try output.printMeasures(writer, writer, cards, analysis, result, null, null);
+        }
+    }
+
+    /// Writes every plot to `destination`, in order.
+    pub fn write(simulated: *const Simulated, gpa: Allocator, io: std.Io, destination: output.Selection) output.Session.Error!void {
+        var writer: output.Session = try .init(gpa, destination);
+        defer writer.deinit();
+        for (simulated.results) |result| try writer.publish(io, .{ .title = simulated.title, .result = result });
+        try writer.finish(io);
+    }
+};
+
+/// A circuit and the session that asks what a pass of its deck asks, for
+/// `advise.ask` and `run.run`.
 pub const Job = struct {
     arena: std.heap.ArenaAllocator,
     built: *place.Built,
     /// Its options, pins and destination are the caller's to change.
     session: run.Session,
+    /// Per query the card it is of.
+    asks: []const session.Ask,
+    pass: Pass,
+    /// The axis of the sweep this pass is a part of.
+    scale: []const u8,
 
     /// Frees the circuit and the session's tables. No report outlives it that borrows them.
     pub fn deinit(job: *Job) void {
         job.built.circuit.deinit();
         job.arena.deinit();
         job.* = undefined;
-    }
-
-    /// Gives the currents in `results` the names the deck gives their
-    /// sources and coils: `i(v0)`, the core's, becomes `i(vdd)`. The new
-    /// lists live in `arena`.
-    pub fn rename(job: *const Job, arena: Allocator, results: []core.Result) Allocator.Error!void {
-        const circuit = &job.built.circuit;
-        // The coils are the last batch, as `place` opened it.
-        const batches = circuit.batches.len;
-        for (results) |*result| {
-            const columns = try arena.dupe([]const u8, result.varnames);
-            for (columns) |*column| {
-                if (std.mem.cutPrefix(u8, column.*, "i(v")) |rest| {
-                    const row = std.fmt.parseInt(u32, std.mem.cutSuffix(u8, rest, ")") orelse continue, 10) catch continue;
-                    if (row < job.built.sources.len) column.* = try arena.print("i({s})", .{job.built.sources[row].name});
-                } else if (std.mem.cutPrefix(u8, column.*, "i(batch")) |rest| {
-                    var parts = std.mem.splitScalar(u8, rest, '.');
-                    const batch = std.fmt.parseInt(u32, parts.first(), 10) catch continue;
-                    const row = std.fmt.parseInt(u32, parts.next() orelse continue, 10) catch continue;
-                    if (batch + 1 == batches and row < job.built.coils.len) column.* = try arena.print("i({s})", .{job.built.coils[row].name});
-                }
-            }
-            result.varnames = columns;
-        }
-    }
-
-    /// Writes `results`, renamed, under the deck's title, as `run.run` writes
-    /// those of a session that names a destination, which knows no names but
-    /// the core's.
-    pub fn write(job: *const Job, gpa: Allocator, io: std.Io, results: []const core.Result, destination: output.Selection) output.Session.Error!void {
-        var writer: output.Session = try .init(gpa, destination);
-        defer writer.deinit();
-        for (results) |result| try writer.publish(io, .{ .title = job.session.title, .result = result });
-        try writer.finish(io);
     }
 };
 

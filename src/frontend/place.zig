@@ -8,7 +8,9 @@
 //! Cites: ngspice 47 `frontend/subckt.c` (the names inside a call: `x1.n3`).
 //!
 //! Contents:
-//! - `pub const Named = struct`: a source or a coil in its place.
+//! - `pub const Named = struct`: a source in its place.
+//! - `pub const Names = struct`: what the deck calls the elements the core numbers.
+//!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
 //! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
 
@@ -33,18 +35,55 @@ const Source = @import("source.zig").Source;
 const Variant = elaborate.Variant;
 const Error = Notes.Error;
 
-/// A source or a coil: its name with the path of its call, in small letters,
-/// and its card.
+/// A source: its name with the path of its call, in small letters, and its card.
 pub const Named = struct { name: []const u8, place: Place };
 
-/// The circuit, and per row of its source table and per coil what the deck
-/// calls it. The lists and names live as long as the job.
+/// What the deck calls the elements the core numbers, each with the path of
+/// its call. The passive elements' lists are empty unless an analysis names them.
+pub const Names = struct {
+    sources: []const Named,
+    resistors: []const []const u8 = &.{},
+    grounded: []const []const u8 = &.{},
+    coupling: []const []const u8 = &.{},
+    /// Per batch of the circuit its instances; empty for a batch nobody asks of.
+    devices: []const []const []const u8 = &.{},
+
+    /// An element, and which of its values or noises.
+    pub const Part = struct { name: []const u8, part: []const u8 };
+
+    /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
+    /// `diode.2.0.white` or `r1.thermal`; null for what is no element's.
+    pub fn of(all: *const Names, called: []const u8) ?Part {
+        var parts = std.mem.splitScalar(u8, called, '.');
+        const head = parts.first();
+        const letters = head.len - std.mem.trimEnd(u8, head, "0123456789").len;
+        const kind = head[0 .. head.len - letters];
+        const row = std.fmt.parseInt(u32, head[kind.len..], 10) catch null;
+        const rest = parts.rest();
+        if (row) |at| {
+            if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest } else null;
+            for ([_]struct { []const u8, []const []const u8 }{ .{ "r", all.resistors }, .{ "c", all.grounded }, .{ "cc", all.coupling } }) |table| {
+                if (std.mem.eql(u8, kind, table[0])) return if (at < table[1].len) .{ .name = table[1][at], .part = rest } else null;
+            }
+        }
+        // `batch<b>.<instance>.<unknown>`, or `<model>.<b>.<instance>.<field>`.
+        const batch = if (row != null and std.mem.eql(u8, kind, "batch")) row.? else std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
+        const instance = std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
+        if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
+        return .{ .name = all.devices[batch][instance], .part = parts.rest() };
+    }
+};
+
+/// The circuit, and what the deck calls its parts. The lists and names live
+/// as long as the job.
 pub const Built = struct {
     circuit: Circuit,
-    sources: []const Named,
+    names: Names,
     /// Per source its card's values.
     signals: []const Source,
-    coils: []const Named,
+    /// Whether a source stands elsewhere at rest than where its shape starts,
+    /// so that the analyses at rest need a circuit of their own.
+    parted: bool,
 };
 
 /// Builds the circuit of an elaborator that has run. The caller owns the
@@ -121,10 +160,36 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     const kept = elaborator.kept;
     try placer.sources.ensureTotalCapacity(kept, @intCast(sizes.sources));
     try placer.signals.ensureTotalCapacity(kept, @intCast(sizes.sources));
-    try placer.coils.ensureTotalCapacity(kept, @intCast(sizes.coils));
+    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 1);
+    defer gpa.free(placer.lists);
+    @memset(placer.lists, .empty);
     try placer.put(top, 0);
     try notes.settled();
-    return .{ .circuit = try builder.finish(), .sources = placer.sources.items, .signals = placer.signals.items, .coils = placer.coils.items };
+    var circuit = try builder.finish();
+    errdefer circuit.deinit();
+    // The one value of the options a prepared card holds. The cards are this
+    // circuit's own copies, and nothing has read them yet.
+    if (elaborator.settings.gmin != 1e-12) for (circuit.batches) |batch| {
+        if (device.productionOf(device.kindOf(batch)) == null) continue;
+        device.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
+            return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "a device refuses gmin={e}: {t}", .{ elaborator.settings.gmin, err });
+    };
+    // The batches as they were opened: every card an element uses, then the coils.
+    const devices = try kept.alloc([]const []const u8, circuit.batches.len);
+    var opened: usize = 0;
+    for (placer.lists, 0..) |list, card| {
+        const is = if (card < counts.len) counts[card] > 0 else sizes.coils > 0;
+        if (is) devices[opened] = list.items;
+        opened += @intFromBool(is);
+    }
+    assert(opened == devices.len);
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .names = .{
+        .sources = placer.sources.items,
+        .resistors = placer.resistors.items,
+        .grounded = placer.grounded.items,
+        .coupling = placer.coupling.items,
+        .devices = devices,
+    } };
 }
 
 // ---- private ----
@@ -232,7 +297,13 @@ const Placer = struct {
     spelled: std.ArrayList(u8) = .empty,
     sources: std.ArrayList(Named) = .empty,
     signals: std.ArrayList(Source) = .empty,
-    coils: std.ArrayList(Named) = .empty,
+    /// The names of the passive elements, where the settings ask for them.
+    resistors: std.ArrayList([]const u8) = .empty,
+    grounded: std.ArrayList([]const u8) = .empty,
+    coupling: std.ArrayList([]const u8) = .empty,
+    /// Per card the names of its elements, and last the coils'.
+    lists: []std.ArrayList([]const u8) = &.{},
+    parted: bool = false,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -257,19 +328,26 @@ const Placer = struct {
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
             if (!(least > 0) or !std.math.isFinite(least)) {
                 try placer.fault(.unsupported, place, "{e} ohms: the engine takes a positive resistance", .{ohms});
-            } else placer.builder.resistor(a, b, least);
+            } else {
+                placer.builder.resistor(a, b, least);
+                if (placer.elaborator.settings.names) try placer.resistors.append(placer.elaborator.kept, try placer.nameAt(place));
+            }
         }
         const capacitors = template.of('c');
         for (capacitors.node, variant.values[1], capacitors.place) |at, farads, place| {
             const a, const b = nodes.pair(at);
             if (a == b) continue;
-            if (!std.math.isFinite(farads)) try placer.fault(.value, place, "{e} farads", .{farads}) else placer.builder.capacitor(a, b, farads);
+            if (!std.math.isFinite(farads)) try placer.fault(.value, place, "{e} farads", .{farads});
+            placer.builder.capacitor(a, b, farads);
+            if (!placer.elaborator.settings.names) continue;
+            const names_of = if (a == core.circuit.ground or b == core.circuit.ground) &placer.grounded else &placer.coupling;
+            try names_of.append(placer.elaborator.kept, try placer.nameAt(place));
         }
         const coils = template.of('l');
         for (coils.node, variant.values[2], coils.place) |at, henries, place| {
             if (!(henries > 0) or !std.math.isFinite(henries)) try placer.fault(.value, place, "{e} henries: the engine takes a positive inductance", .{henries});
             placer.coil.?.instance(placer.builder, nodes.pair(at), .{ .l = henries, .rs = 0 });
-            placer.coils.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place });
+            try placer.lists[placer.lists.len - 1].append(placer.elaborator.kept, try placer.nameAt(place));
         }
         try placer.putSources(variant, nodes);
         for (elaborate.device_letters) |letter| try placer.putDevices(variant, letter, nodes);
@@ -319,9 +397,7 @@ const Placer = struct {
                 },
             };
             const rest = source.constant orelse start;
-            if (settings.clock != null and settings.rests and rest != start) {
-                try placer.fault(.unsupported, place, "at rest this source is {d} and at time zero {d}: ask for the operating point and the transient in two decks", .{ rest, start });
-            }
+            placer.parted = placer.parted or (settings.clock != null and settings.rests and rest != start);
             if (settings.clock != null and shape != .constant) placer.builder.voltageWaveform(plus, minus, shape) else placer.builder.voltageSource(plus, minus, rest);
             placer.sources.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place });
             placer.signals.appendAssumeCapacity(source);
@@ -330,8 +406,10 @@ const Placer = struct {
 
     fn putDevices(placer: *Placer, variant: *const Variant, letter: u8, nodes: Nodes) Error!void {
         const rows = variant.template.of(letter);
-        for (rows.node, rows.tail) |at, tail| {
+        const named = letter == 'e' or placer.elaborator.settings.names;
+        for (rows.node, rows.tail, rows.place) |at, tail, place| {
             const placed = variant.devices[letter - 'a'][tail];
+            if (named) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
             // A card's nodes past the terminals of its model are ground.
             const count = device.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
             var terminals: [4]NodeId = undefined;
@@ -339,7 +417,7 @@ const Placer = struct {
             // The number of devices is the one value an element has beside its card.
             const several = [1]device.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
             placer.cards[placed.card].instance(placer.builder, terminals[0..count], several[0..@intFromBool(placed.parallel != 1)]) catch |err|
-                try placer.fault(.card, rows.place[0], "the engine refuses m={d}: {t}", .{ placed.parallel, err });
+                try placer.fault(.card, place, "the engine refuses m={d}: {t}", .{ placed.parallel, err });
         }
     }
 

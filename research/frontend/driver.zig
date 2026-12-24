@@ -16,7 +16,6 @@ const description = @import("description");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const bottleneck = @import("bottleneck");
-const probe = @import("probe");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
 
@@ -48,8 +47,8 @@ pub fn main(init: std.process.Init) !void {
     var pool: exec.Pool = try .init(gpa, io, workers);
     defer pool.deinit(gpa);
     var buffer: [4096]u8 = undefined;
-    var output = std.Io.File.stdout().writerStreaming(io, &buffer);
-    const out = &output.interface;
+    var stdout = std.Io.File.stdout().writerStreaming(io, &buffer);
+    const out = &stdout.interface;
     defer out.flush() catch {};
 
     var best = [2]f64{ std.math.inf(f64), std.math.inf(f64) };
@@ -59,23 +58,21 @@ pub fn main(init: std.process.Init) !void {
         const start: std.Io.Timestamp = .now(io, .awake);
         var deck = frontend.read(gpa, io, &pool, &notes, arguments[1]) catch |err| return refused(out, &notes, err);
         const walked: std.Io.Timestamp = .now(io, .awake);
-        var job = job: {
-            defer deck.deinit();
-            break :job deck.build(gpa, &pool, &notes, &bottleneck.machine) catch |err| return refused(out, &notes, err);
-        };
+        defer deck.deinit();
+        var job = deck.build(gpa, &pool, &notes, &bottleneck.machine, .{}) catch |err| return refused(out, &notes, err);
         defer job.deinit();
         const built: std.Io.Timestamp = .now(io, .awake);
         for (&best, [2]std.Io.Timestamp{ start, walked }, [2]std.Io.Timestamp{ walked, built }) |*least, from, to| {
             least.* = @min(least.*, @as(f64, @floatFromInt(from.durationTo(to).nanoseconds)) * 1e-6);
         }
         if (repeat + 1 < repeats) continue;
-        try notes.write(out);
         const circuit = &job.built.circuit;
         var devices: usize = 0;
         for (circuit.batches) |batch| devices += batch.instance_count;
         try out.print("read {d:.3} ms, build {d:.3} ms, best of {d} on {d} workers: {d} nodes, {d} sources, {d} resistors, {d} capacitors, {d} devices of {d} cards\n", .{ best[0], best[1], repeats, workers, circuit.nodeCount(), circuit.voltage_sources.volts.len, circuit.resistors.siemens.len, circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len, devices, circuit.batches.len });
         if (dump) |path| try compare(init, out, circuit, path);
-        if (runs) try simulate(init, gpa, out, &pool, &job, raw);
+        if (runs) simulate(init, gpa, out, &pool, &deck, &notes, raw) catch |err| return refused(out, &notes, err);
+        try notes.write(out);
     }
 }
 
@@ -123,20 +120,23 @@ fn same(out: *std.Io.Writer, table: []const u8, one: anytype, two: @TypeOf(one))
     return error.Differ;
 }
 
-fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer, pool: *exec.Pool, job: *frontend.Job, raw: ?[]const u8) !void {
+/// Nothing to pin: the planner chooses.
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer, pool: *exec.Pool, deck: *frontend.Deck, notes: *frontend.Notes, raw: ?[]const u8) !void {
     const arena = init.arena.allocator();
-    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len));
-    defer ledger.deinit(gpa);
+    var memory: run.Memory = .init(gpa, init.io);
+    defer memory.deinit();
     const start: std.Io.Timestamp = .now(init.io, .awake);
-    const report = try run.run(gpa, arena, init.io, pool, &ledger, job.session);
+    const answers = try deck.simulate(&memory, arena, init.io, pool, notes, &bottleneck.machine, Unpinned{});
     const took = start.durationTo(.now(init.io, .awake));
-    try job.rename(arena, report.results);
-    if (raw) |path| try job.write(gpa, init.io, report.results, .{ .format = .binary, .path = path });
-    for (report.statuses, report.results, report.refusals) |status, result, refusal| {
-        try out.print("{t}: {s}, {d} points, {d} columns", .{ status, result.plotname, result.npoints, result.varnames.len });
-        if (refusal) |why| try out.print(", refused: {any}", .{why});
-        try out.writeByte('\n');
+    if (raw) |path| try answers.write(gpa, init.io, .{ .format = .binary, .path = path });
+    for (answers.statuses, answers.results) |status, result| {
+        try out.print("{t}: {s}, {d} points, {d} columns\n", .{ status, result.plotname, result.npoints, result.varnames.len });
         if (result.npoints == 1 and !result.is_complex and result.varnames.len < 200) for (result.varnames, result.data) |name, value| try out.print("  {s} = {e}\n", .{ name, value });
     }
+    try answers.printMeasures(out, try deck.measures(arena, notes));
     try out.print("run {d:.3} ms\n", .{@as(f64, @floatFromInt(took.nanoseconds)) * 1e-6});
 }

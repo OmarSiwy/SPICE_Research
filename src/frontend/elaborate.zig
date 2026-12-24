@@ -28,6 +28,7 @@ const expression = @import("expression.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const passes = @import("passes.zig");
 const passive = @import("passive.zig");
 const source = @import("source.zig");
 const templates = @import("template.zig");
@@ -51,9 +52,15 @@ pub const Settings = struct {
     by_finger: bool = false,
     temperature: f64 = 27,
     nominal: f64 = 27,
+    /// The least conductance of a junction, in siemens.
+    gmin: f64 = 1e-12,
     clock: ?source.Clock = null,
     /// Whether an analysis asks for the circuit at rest beside its transient.
     rests: bool = true,
+    /// Whether an analysis names every element: a sensitivity, a noise.
+    names: bool = false,
+    /// What this pass puts in another value's place.
+    overrides: []const passes.Override = &.{},
     /// Whether the transient starts from initial conditions (`uic`), which an element's `ic` is one of.
     starts: bool = false,
 };
@@ -176,6 +183,7 @@ pub const Elaborator = struct {
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
         for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel);
         made.sources = try elaborator.sourcesOf(template.of('v'));
+        if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try elaborator.callsOf(template, parallel);
         for (template.letters, 'a'..) |rows, letter| {
@@ -187,6 +195,28 @@ pub const Elaborator = struct {
         try elaborator.variants.append(elaborator.arena, made);
         try elaborator.order.append(elaborator.arena, row);
         return row;
+    }
+
+    /// Puts the value of `override` in the place of an element's of the deck's own body.
+    fn put(elaborator: *Elaborator, made: *Variant, override: passes.Override) Error!void {
+        for ("rclv", 0..) |letter, table| {
+            for (made.template.of(letter).place, 0..) |place, row| {
+                if (names.of(elaborator.outline.files.wordAt(place)) != override.name) continue;
+                if (letter == 'v') {
+                    const sources = try elaborator.arena.dupe(source.Source, made.sources);
+                    sources[row].constant = override.value;
+                    sources[row].shape = null;
+                    made.sources = sources;
+                } else {
+                    const values = try elaborator.arena.dupe(f64, made.values[table]);
+                    values[row] = override.value;
+                    made.values[table] = values;
+                }
+                return;
+            }
+        }
+        const place = elaborator.outline.scopes.items[0].place;
+        return elaborator.refuse(.unknown, place, "a sweep or a step moves '{s}', which the deck's own body does not have", .{names.spelled(&override.name)});
     }
 
     fn templateOf(elaborator: *Elaborator, scope: u32) Error!*const Template {
@@ -236,18 +266,17 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
-            const read = if (letter == 'e' or letter == 'g') elaborator.controlledAt(letter, place) else elaborator.deviceAt(letter, place, bound);
+            const read = if (letter == 'e' or letter == 'g') elaborator.controlledAt(letter, place, parallel) else elaborator.deviceAt(letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
             };
-            if (letter != 'e') into.parallel *= parallel;
         }
         return made;
     }
 
     /// `model [area] [off] [key=value ...]` after the nodes of the element at `place`.
-    fn deviceAt(elaborator: *Elaborator, letter: u8, place: Place, bound: *bool) Error!Placed {
+    fn deviceAt(elaborator: *Elaborator, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
         const evaluator = &elaborator.evaluator;
         var cursor = elaborator.outline.files.at(place);
         _ = cursor.name();
@@ -340,17 +369,17 @@ pub const Elaborator = struct {
         if (settings.temperature != 27 or settings.nominal != 27) return elaborator.refuse(.unsupported, place, "devices run at 27 degrees, not {d} (nominal {d})", .{ settings.temperature, settings.nominal });
         const terminals = device.layoutOf(kind).terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
-        if (placed.parallel != 1 and models.multiplierOf(kind) == null) {
-            try geometry.append(elaborator.arena, .{ .name = "m", .value = placed.parallel });
-            placed.parallel = 1;
-        }
+        const together = placed.parallel * parallel;
+        const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
+        if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
+        placed.parallel = if (counts) 1 else together;
         placed.card = try elaborator.cards.add(model, geometry.items, place);
         return placed;
     }
 
     /// `gain [m=value]` after the four nodes of a linear controlled source, whose
     /// other forms name no node where its third stands.
-    fn controlledAt(elaborator: *Elaborator, letter: u8, place: Place) Error!Placed {
+    fn controlledAt(elaborator: *Elaborator, letter: u8, place: Place, together: f64) Error!Placed {
         const evaluator = &elaborator.evaluator;
         var cursor = elaborator.outline.files.at(place);
         for (0..3) |_| _ = cursor.nodeName();
@@ -364,10 +393,10 @@ pub const Elaborator = struct {
         const gain = try evaluator.value(&cursor);
         const name = if (letter == 'e') "vcvs" else "vccs";
         const kind = models.kindOf(name) orelse return elaborator.refuse(.unsupported, place, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
-        var parallel: f64 = 1;
+        var parallel = together;
         while (cursor.item()) |item| {
             if (item.key != comptime names.of("m")) return elaborator.refuse(.unsupported, item.place, "a linear controlled source is its gain and 'm'", .{});
-            parallel = try evaluator.value(&cursor);
+            parallel *= try evaluator.value(&cursor);
         }
         // Side by side, voltages are one and currents add.
         return .{ .card = try elaborator.cards.add(try elaborator.cards.linear(kind, letter, gain * if (letter == 'g') parallel else 1, at), &.{}, place), .parallel = 1 };

@@ -18,6 +18,7 @@
 //!     - `pub fn linear(cards: *Cards, kind: device.Kind, letter: u8, gain: f64, place: Place) Allocator.Error!*const Model`
 //!     - `pub fn add(cards: *Cards, model: *const Model, geometry: []const device.Parameter, place: Place) Allocator.Error!u32`
 //!     - `pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void`
+//!     - `pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool`
 //!     - `pub fn release(cards: *Cards, gpa: Allocator) void`
 
 const std = @import("std");
@@ -145,6 +146,10 @@ pub const Cards = struct {
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (kind.polarity > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
+            if (!models.isShaped(name) and made.worth("m") != null) {
+                try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
+                made.parameters = dropped(made.parameters, "m");
+            }
             models.inMetres(name, made.parameters);
         }
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
@@ -202,6 +207,12 @@ pub const Cards = struct {
     /// Frees what `prepare` asked of `gpa`: the circuit holds copies.
     pub fn release(cards: *Cards, gpa: Allocator) void {
         for (cards.rows.items) |card| gpa.free(card.words);
+    }
+
+    /// Whether devices side by side are a parameter of this model's card: its
+    /// `gmin` is then one, as ngspice's is, however many devices there are.
+    pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool {
+        return !models.isShaped(@tagName(model.kind.?)) and try cards.has(gpa, model.kind.?, "m");
     }
 
     // ---- private ----
@@ -331,10 +342,15 @@ fn isLimit(name: []const u8) bool {
 /// `parameters` without its LEVEL, which chose model `name`; two models read it themselves.
 fn without(parameters: []device.Parameter, name: []const u8) []device.Parameter {
     if (std.mem.eql(u8, name, "diode") or std.mem.eql(u8, name, "mesa")) return parameters;
+    return dropped(parameters, "level");
+}
+
+/// `parameters`, in place, without those called `name`.
+fn dropped(parameters: []device.Parameter, name: []const u8) []device.Parameter {
     var kept: usize = 0;
     for (parameters) |parameter| {
         parameters[kept] = parameter;
-        kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, "level"));
+        kept += @intFromBool(!std.ascii.eqlIgnoreCase(parameter.name, name));
     }
     return parameters[0..kept];
 }

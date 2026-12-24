@@ -69,7 +69,7 @@ const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
     .{ ".opts", Meaning{ .ask = .option } },                .{ ".temp", Meaning{ .ask = .temperature } },
     .{ ".temperature", Meaning{ .ask = .temperature } },    .{ ".ic", Meaning{ .ask = .initial } },
     .{ ".dcvolt", Meaning{ .ask = .initial } },             .{ ".nodeset", Meaning{ .ask = .nodeset } },
-    .{ ".save", Meaning{ .ask = .save } },                  .{ ".meas", Meaning{ .ask = .measure } },
+    .{ ".step", Meaning{ .ask = .step } },                  .{ ".save", Meaning{ .ask = .save } },                  .{ ".meas", Meaning{ .ask = .measure } },
     .{ ".measure", Meaning{ .ask = .measure } },            .{ ".op", Meaning{ .ask = .op } },
     .{ ".dc", Meaning{ .ask = .dc } },                      .{ ".ac", Meaning{ .ask = .ac } },
     .{ ".tran", Meaning{ .ask = .tran } },                  .{ ".noise", Meaning{ .ask = .noise } },

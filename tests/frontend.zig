@@ -15,8 +15,8 @@ const core = @import("core");
 const description = @import("description");
 const exec = @import("exec");
 const frontend = @import("frontend");
+const output = @import("output");
 const plan = @import("plan");
-const probe = @import("probe");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
 
@@ -38,7 +38,7 @@ const Read = struct {
         errdefer if (tells) for (read.notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
         var deck = try frontend.readText(gpa, testing.io, &read.pool, &read.notes, "tests/fixtures/deck.sp", text);
         defer deck.deinit();
-        read.job = try deck.build(gpa, &read.pool, &read.notes, &machine);
+        read.job = try deck.build(gpa, &read.pool, &read.notes, &machine, .{});
     }
 
     fn deinit(read: *Read, gpa: Allocator) void {
@@ -137,19 +137,43 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
     try dump.appendSlice(arena, elements.items);
 }
 
-/// Runs the deck's session; the report lives in `arena`.
-fn answer(arena: Allocator, read: *Read) !run.Report {
-    var ledger: probe.Ledger = try .init(testing.allocator, read.pool.workerCount(), @intCast(read.job.session.queries.len));
-    defer ledger.deinit(testing.allocator);
-    const report = try run.run(testing.allocator, arena, testing.io, &read.pool, &ledger, read.job.session);
-    try read.job.rename(arena, report.results);
-    return report;
+/// Pins nothing.
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`.
+fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.
 fn last(result: core.Result, name: []const u8) !f64 {
     for (result.varnames, 0..) |column, at| if (std.mem.eql(u8, column, name)) return result.data[result.data.len - result.varnames.len + at];
     return error.NoColumn;
+}
+
+/// Everything a deck says, short of running it: its passes, the circuit of
+/// the first few of them, its measurements.
+fn buildAll(gpa: Allocator, deck: *frontend.Deck, pool: *exec.Pool, notes: *frontend.Notes) !void {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const passes = try deck.passes(arena.allocator(), notes);
+    for (passes[0..@min(passes.len, 4)]) |pass| {
+        var job = try deck.build(gpa, pool, notes, &machine, pass);
+        job.deinit();
+    }
+    _ = try deck.measures(arena.allocator(), notes);
 }
 
 /// A deck of one of everything this build runs, for the tests that damage it.
@@ -183,7 +207,13 @@ const everything =
     \\.op
     \\.dc vin 0 1.5 0.5
     \\.ac dec 2 1k 1meg
-    \\.tran 1n 5n
+    \\.tran 1n 5n 1n
+    \\.dc temp 27 27 1
+    \\.step param wide list 2 3
+    \\.save v(out) i(vin)
+    \\.meas tran t trig v(in) val=0.5 rise=1 targ v(out) val='vdd/2' cross=last
+    \\.meas ac g find vdb(out) at=1k
+    \\.meas tran p param='t*2'
     \\.end
 ;
 
@@ -300,12 +330,10 @@ test "a library gives its section, and files are found beside the one that names
 }
 
 test "answers carry the deck's names, and options reach the core" {
-    // Oracle: by hand: 2 V over 1 k and, from `out`, two arms of 2 k and 3 k in parallel with a coil's 5 k.
-    const gpa = testing.allocator;
-    var arena: std.heap.ArenaAllocator = .init(gpa);
+    // Oracle: by hand: 2 V over 1 k and an arm of 5 k, whose coil is a wire at rest.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    var read: Read = undefined;
-    try read.init(gpa,
+    const deck =
         \\names
         \\.options reltol=1e-6 itl1=77 method=gear klu
         \\VDD top 0 2
@@ -318,17 +346,110 @@ test "answers carry the deck's names, and options reach the core" {
         \\.ends
         \\.op
         \\.tf v(out) VDD
-    , 1);
-    defer read.deinit(gpa);
-    const report = try answer(arena.allocator(), &read);
-    try testing.expectApproxEqRel(@as(f64, 10.0 / 6.0), try last(report.results[0], "v(out)"), 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0), try last(report.results[0], "v(x1.end)"), 1e-9);
-    try testing.expectApproxEqRel(@as(f64, -2.0 / 6.0e3), try last(report.results[0], "i(vdd)"), 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0e3), try last(report.results[0], "i(x1.lx)"), 1e-9);
-    try testing.expectApproxEqRel(@as(f64, 5.0 / 6.0), report.results[1].data[0], 1e-9);
+        \\.sens v(out)
+    ;
+    const told = try answer(arena.allocator(), deck);
+    try testing.expectApproxEqRel(@as(f64, 10.0 / 6.0), try last(told.results[0], "v(out)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0), try last(told.results[0], "v(x1.end)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, -2.0 / 6.0e3), try last(told.results[0], "i(vdd)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 2.0 / 6.0e3), try last(told.results[0], "i(x1.lx)"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 5.0 / 6.0), try last(told.results[1], "transfer_function"), 1e-9);
+    try testing.expectApproxEqRel(@as(f64, 6e3), try last(told.results[1], "vdd#input_impedance"), 1e-9);
+    // d/dr1 of 2 * 5k / (r1 + 5k).
+    try testing.expectApproxEqRel(@as(f64, -2.0 * 5e3 / 36e6), try last(told.results[2], "r1"), 1e-6);
+    try testing.expectApproxEqRel(@as(f64, 2.0 * 1e3 / 36e6), try last(told.results[2], "x1.r3"), 1e-6);
+    try testing.expectEqualStrings("names", told.title);
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
     try testing.expectEqual(@as(f64, 1e-6), read.job.session.accuracy.reltol);
     try testing.expectEqual(@as(u16, 77), read.job.session.accuracy.itl1);
-    try testing.expectEqualStrings("names", read.job.session.title);
+}
+
+test "steps, sweeps of anything and sweeps inside sweeps are one plot each" {
+    // Oracle: the divider v1 r2 / (r1 + r2), by hand, r1 growing by a thousandth a degree.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(),
+        \\sweeps
+        \\.param r=1k
+        \\v1 a 0 1
+        \\v2 z 0 0
+        \\r1 a b 1k tc1=1m
+        \\r2 b z {r}
+        \\.step param r list 1k 3k
+        \\.dc temp 27 127 100
+        \\.dc v1 0 2 1 v2 0 4 4
+        \\.dc r1 1k 3k 2k
+        \\.save v(b)
+    );
+    const Plot = struct { []const u8, []const u8, []const f64 };
+    const wanted = [_]Plot{
+        .{ "DC transfer characteristic (r=1000)", "temp-sweep", &.{ 27, 0.5, 127, 1.0 / 2.1 } },
+        .{ "DC transfer characteristic (r=1000)", "v(v-sweep)", &.{ 0, 0, 1, 0.5, 2, 1, 0, 2, 1, 2.5, 2, 3 } },
+        .{ "DC transfer characteristic (r=1000)", "res-sweep", &.{ 1e3, 0.5, 3e3, 0.25 } },
+        .{ "DC transfer characteristic (r=3000)", "temp-sweep", &.{ 27, 0.75, 127, 3.0 / 4.1 } },
+        .{ "DC transfer characteristic (r=3000)", "v(v-sweep)", &.{ 0, 0, 1, 0.75, 2, 1.5, 0, 1, 1, 1.75, 2, 2.5 } },
+        .{ "DC transfer characteristic (r=3000)", "res-sweep", &.{ 1e3, 0.75, 3e3, 0.5 } },
+    };
+    try testing.expectEqual(wanted.len, told.results.len);
+    for (wanted, told.results) |plot, result| {
+        try testing.expectEqualStrings(plot[0], result.plotname);
+        try testing.expectEqualStrings(plot[1], result.varnames[0]);
+        try testing.expectEqual(@as(usize, 2), result.varnames.len);
+        for (plot[2], result.data) |value, found| try testing.expectApproxEqAbs(value, found, 1e-9);
+    }
+}
+
+test "a source that rests elsewhere than it starts has each analysis at its own value" {
+    // Oracle: ngspice's: `.op` stands at the DC value, a transient starts where the pulse does.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "apart\nv1 a 0 dc 3 pulse(1 2 1n 1n 1n 1u)\nr1 a 0 1k\n.tran 1n 10n 5n\n.op\n");
+    try testing.expectEqualStrings("Transient Analysis", told.results[0].plotname);
+    try testing.expectEqual(@as(f64, 2), try last(told.results[0], "v(a)"));
+    // Nothing is printed before the third number.
+    try testing.expect(told.results[0].data[0] >= 5e-9);
+    try testing.expectEqual(@as(f64, 3), try last(told.results[1], "v(a)"));
+}
+
+test "measurements are read as ngspice reads them" {
+    // Oracle: a ramp of 1 V in 1 s from 1 s on, by hand; what each prints is the output layer's, tested there.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck",
+        \\ramp
+        \\.param half=0.5
+        \\v1 a 0 pwl(0 0 1 0 2 1 3 1)
+        \\v2 b 0 0.25
+        \\r1 a 0 1
+        \\r2 b 0 1
+        \\.tran 0.01 3 0 0.01
+        \\.meas tran t50 when v(a)={half} rise=1
+        \\.meas tran both when v(a)=v(b) cross=last
+        \\.meas tran delay trig v(a) val=0.25 rise=1 targ v(a) val='half+0.25' rise=1
+        \\.meas tran at find v(a) at=1.75
+        \\.meas tran least min v(a,b)
+        \\.meas tran whole integ v(a) from=1 to=2
+        \\.meas tran twice param='2*(t50+delay)^2/half'
+        \\.meas tran more max par('v(a)*2-v(b)')
+    );
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    const cards = try deck.measures(arena.allocator(), &notes);
+    const values = try arena.allocator().alloc(f64, cards.len);
+    output.measureValues(cards, .tran, told.results[0], values);
+    for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75 }, values, cards) |wanted, value, card| {
+        errdefer std.debug.print("{s}\n", .{card.name});
+        try testing.expectApproxEqAbs(wanted, value, 1e-3);
+    }
 }
 
 test "what cannot run is refused by name and line" {
@@ -358,7 +479,6 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.temp 50\n.model n nmos level=1\nm1 a a 0 0 n\n.op\n", .unsupported, 5 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
-        var read: Read = undefined;
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
         defer pool.deinit(testing.allocator);
         var notes: frontend.Notes = .init(testing.allocator);
@@ -369,11 +489,7 @@ test "what cannot run is refused by name and line" {
         };
         if (deck) |*known| {
             defer known.deinit();
-            if (known.build(testing.allocator, &pool, &notes, &machine)) |job| {
-                read.job = job;
-                read.job.deinit();
-                return error.Accepted;
-            } else |err| try testing.expectEqual(error.Refused, err);
+            try testing.expectError(error.Refused, buildAll(testing.allocator, known, &pool, &notes));
         }
         errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
         try testing.expectEqual(case[1], notes.rows.items[0].code);
@@ -404,8 +520,7 @@ test "every allocation that fails is an error, and nothing is left behind" {
             defer notes.deinit();
             var deck = try frontend.readText(gpa, testing.io, pool, &notes, "deck", everything);
             defer deck.deinit();
-            var job = try deck.build(gpa, pool, &notes, &machine);
-            job.deinit();
+            try buildAll(gpa, &deck, pool, &notes);
         }
     };
     var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
@@ -426,7 +541,7 @@ test "a damaged deck is read or refused, never more" {
         var text: [everything.len + 64]u8 = undefined;
         @memcpy(text[0..everything.len], everything);
         var length = everything.len;
-        for (0..1 + round % 4) |_| {
+        for (0..1 + round % 3) |_| {
             const at = source.uintLessThan(usize, length);
             switch (source.uintLessThan(u8, 4)) {
                 0 => text[at] = alphabet[source.uintLessThan(usize, alphabet.len)],
@@ -451,12 +566,12 @@ test "a damaged deck is read or refused, never more" {
             else => return err,
         };
         defer deck.deinit();
-        var job = deck.build(gpa, &pool, &notes, &machine) catch |err| switch (err) {
+        buildAll(gpa, &deck, &pool, &notes) catch |err| switch (err) {
             error.Refused => continue,
             else => return err,
         };
-        job.deinit();
         accepted += 1;
     }
-    try testing.expect(accepted > 100);
+    // Most damage is a fault; some is a new name or a lost comment, and those run the whole way.
+    try testing.expect(accepted > 40);
 }

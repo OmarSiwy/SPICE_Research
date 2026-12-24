@@ -1,0 +1,245 @@
+//! How often a deck runs, and with what changed: its `.step` cards and the
+//! sweeps that move more than one voltage source in; one pass each out. A
+//! pass is the deck built again with a value put in another's place. That is
+//! dear for a sweep and simple for everything, and a large circuit asks for
+//! its factor again at every point anyway.
+//! Cites: ESpice `docs/using/reference.md` (`.step`: the first card moves
+//! slowest); ngspice 47 `spicelib/analysis/dctrcurv.c` (`.dc` of a source, of
+//! a resistor, of `temp`, and one sweep inside another).
+//!
+//! Contents:
+//! - `pub const Override = struct`: a value in another's place.
+//! - `pub const Target = enum`: what a value stands for.
+//! - `pub const Part = enum`: which cards of a pass are asked.
+//! - `pub const Pass = struct`: one run of the deck.
+//! - `pub const Axis = struct`: what moves, and how.
+//! - `pub const Sweep = struct`: a sweep card and what moves in it.
+//!     - `pub fn isPlain(sweep: Sweep) bool`, `pub fn scale(sweep: Sweep) []const u8`
+//! - `pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep`
+//! - `pub fn list(evaluator: *Evaluator) Error![]const Pass`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const names = @import("names.zig");
+const outlines = @import("outline.zig");
+const Control = outlines.Control;
+const Cursor = @import("cursor.zig").Cursor;
+const Evaluator = @import("expression.zig").Evaluator;
+const Key = names.Key;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Error = Notes.Error;
+
+/// A value in another's place: a parameter's, the temperature, or that of a
+/// source, a resistor, a capacitor or a coil of the deck's own body.
+pub const Override = struct { target: Target, name: Key, value: f64 };
+pub const Target = enum { parameter, temperature, element };
+
+/// Which cards of a pass are asked: all, or those at rest and the transients
+/// apart, where a source stands elsewhere at rest than at time zero.
+pub const Part = enum { all, resting, moving };
+
+/// One run of the deck.
+pub const Pass = struct {
+    overrides: []const Override = &.{},
+    /// Which combination of the `.step` cards' values it is.
+    step: u32 = 0,
+    part: Part = .all,
+    /// The one sweep card this pass is a point or a stretch of, by row of
+    /// `Outline.controls`; `none` for a pass of every other card.
+    control: u32 = outlines.none,
+    /// Whether that card's pass is one point, an operating point, at `at`.
+    point: bool = false,
+    at: f64 = 0,
+    /// What the `.step` cards put into the names of its plots: `rl=1000, temp=85`.
+    label: []const u8 = "",
+};
+
+/// Something that moves from `start` to `stop` by `step`, and what it is.
+pub const Axis = struct { target: Target, name: Key, spelled: []const u8, is_source: bool, start: f64, stop: f64, step: f64 };
+
+/// A `.dc` card: what moves at every point, and what moves after each of its sweeps.
+pub const Sweep = struct {
+    inner: Axis,
+    outer: ?Axis,
+
+    /// Whether the core runs it as it is: a voltage source alone.
+    pub fn isPlain(sweep: Sweep) bool {
+        return sweep.outer == null and sweep.inner.is_source;
+    }
+
+    /// What ngspice calls the axis of the plot.
+    pub fn scale(sweep: Sweep) []const u8 {
+        if (sweep.inner.is_source) return "v(v-sweep)";
+        return switch (sweep.inner.target) {
+            .temperature => "temp-sweep",
+            .parameter => sweep.inner.spelled,
+            .element => "res-sweep",
+        };
+    }
+};
+
+/// Reads the `.dc` card `control`: `name start stop step [name start stop step]`.
+pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
+    var cursor = evaluator.outline.files.at(control.rest);
+    const inner = try axisOf(evaluator, &cursor);
+    const outer = if (cursor.peek() != 0) try axisOf(evaluator, &cursor) else null;
+    if (cursor.peek() != 0) return refuse(evaluator, cursor.place(), "a sweep is 'name start stop step', once or twice", .{});
+    return .{ .inner = inner, .outer = outer };
+}
+
+/// The passes of the deck, every combination of its `.step` cards times what
+/// its sweeps take beside the one pass of all else. They live in the
+/// evaluator's arena.
+pub fn list(evaluator: *Evaluator) Error![]const Pass {
+    const arena = evaluator.arena;
+    const controls = evaluator.outline.controls.items;
+    var steps: std.ArrayList(Pass) = .empty;
+    try steps.append(arena, .{});
+    for (controls) |control| if (control.kind == .step) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        const before = steps.items;
+        const told = try valuesOf(evaluator, control, &cursor);
+        if (before.len * told.values.len > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+        steps = .empty;
+        for (before) |outer| for (told.values) |value| {
+            const put = [1]Override{.{ .target = told.target, .name = told.name, .value = value }};
+            try steps.append(arena, .{
+                .overrides = try std.mem.concat(arena, Override, &.{ outer.overrides, &put }),
+                .label = try arena.print("{s}{s}{s}={s}", .{ outer.label, if (outer.label.len > 0) ", " else "", told.spelled, try brief(arena, value) }),
+            });
+        };
+    };
+    var passes: std.ArrayList(Pass) = .empty;
+    for (steps.items, 0..) |stepped, index| {
+        var step = stepped;
+        step.step = @intCast(index);
+        try passes.append(arena, step);
+        for (controls, 0..) |control, row| if (control.kind == .dc) {
+            const sweep = try sweepOf(evaluator, control);
+            if (sweep.isPlain()) continue;
+            const outers = if (sweep.outer) |outer| try countOf(evaluator, control, outer) else 1;
+            const inners = if (sweep.inner.is_source) 1 else try countOf(evaluator, control, sweep.inner);
+            if (passes.items.len + @as(u64, outers) * inners > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+            for (0..outers) |j| for (0..inners) |k| {
+                var overrides: std.ArrayList(Override) = .empty;
+                try overrides.appendSlice(arena, step.overrides);
+                if (sweep.outer) |outer| try overrides.append(arena, .{ .target = outer.target, .name = outer.name, .value = valueAt(outer, j) });
+                const at = valueAt(sweep.inner, k);
+                if (!sweep.inner.is_source) try overrides.append(arena, .{ .target = sweep.inner.target, .name = sweep.inner.name, .value = at });
+                try passes.append(arena, .{ .overrides = overrides.items, .step = step.step, .control = @intCast(row), .point = !sweep.inner.is_source, .at = at, .label = step.label });
+            };
+        };
+    }
+    return passes.items;
+}
+
+// ---- private ----
+
+/// The most runs one deck asks for.
+const passes_max = 100_000;
+
+/// What a `.step` card moves, and through which values.
+const Told = struct { target: Target, name: Key, spelled: []const u8, values: []const f64 };
+
+/// What a name of a sweep or a step is.
+fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target {
+    if (word.len == 0) return refuse(evaluator, place, "the name of what moves is missing", .{});
+    const name = names.of(word);
+    if (name == comptime names.of("temp")) return .temperature;
+    if (evaluator.outline.scopes.items[0].parameters.contains(name)) return .parameter;
+    if (std.mem.findScalar(u8, "vrcl", std.ascii.toLower(word[0])) != null) return .element;
+    return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
+}
+
+fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
+    _ = cursor.peek();
+    const place = cursor.place();
+    const word = cursor.word();
+    const target = try targetOf(evaluator, word, place);
+    const start = try evaluator.value(cursor);
+    const stop = try evaluator.value(cursor);
+    var step = try evaluator.value(cursor);
+    // ngspice turns a step that leads away around.
+    if ((stop - start) * step < 0) step = -step;
+    // A sweep of one point needs no step.
+    if (start == stop and step == 0) step = 1;
+    if (step == 0 or !std.math.isFinite((stop - start) / step) or (stop - start) / step > 1e8) return evaluator.notes.refuse(&evaluator.outline.files, .value, place, "a sweep of {e} to {e} by {e}", .{ start, stop, step });
+    return .{ .target = target, .name = names.of(word), .spelled = word, .is_source = target == .element and std.ascii.toLower(word[0]) == 'v', .start = start, .stop = stop, .step = step };
+}
+
+fn countOf(evaluator: *Evaluator, control: Control, axis: Axis) Error!u32 {
+    const count = @floor((axis.stop - axis.start) / axis.step + 1e-6) + 1;
+    if (count > passes_max) return refuse(evaluator, control.card, "more than {d} runs of the deck", .{passes_max});
+    return @intFromFloat(count);
+}
+
+fn valueAt(axis: Axis, index: usize) f64 {
+    return axis.start + @as(f64, @floatFromInt(index)) * axis.step;
+}
+
+/// `.step [lin|dec|oct] [param] name start stop step|points`, `.step [param] name list value ...`.
+fn valuesOf(evaluator: *Evaluator, control: Control, cursor: *Cursor) Error!Told {
+    const arena = evaluator.arena;
+    var spread: enum { lin, dec, oct } = .lin;
+    _ = cursor.peek();
+    var place = cursor.place();
+    var word = cursor.word();
+    inline for (.{ "lin", "dec", "oct" }) |known| if (std.ascii.eqlIgnoreCase(word, known)) {
+        spread = @field(@TypeOf(spread), known);
+        _ = cursor.peek();
+        place = cursor.place();
+        word = cursor.word();
+        break;
+    };
+    if (std.ascii.eqlIgnoreCase(word, "param")) {
+        _ = cursor.peek();
+        place = cursor.place();
+        word = cursor.word();
+    }
+    const target = try targetOf(evaluator, word, place);
+    var values: std.ArrayList(f64) = .empty;
+    const before = cursor.*;
+    if (cursor.name() == comptime names.of("list")) {
+        while (cursor.peek() != 0) {
+            if (cursor.take(',')) continue;
+            try values.append(arena, try evaluator.value(cursor));
+        }
+    } else {
+        cursor.* = before;
+        const start = try evaluator.value(cursor);
+        const stop = try evaluator.value(cursor);
+        const step = try evaluator.value(cursor);
+        if (cursor.peek() != 0) return refuse(evaluator, cursor.place(), "a step is 'name start stop step' or 'name list value ...'", .{});
+        const count: f64 = switch (spread) {
+            .lin => (stop - start) / step,
+            .dec => @log10(stop / start) * step,
+            .oct => @log2(stop / start) * step,
+        };
+        if (!(count >= 0) or count > passes_max) return refuse(evaluator, control.card, "a step of {e} to {e} by {e}", .{ start, stop, step });
+        for (0..@as(usize, @intFromFloat(@floor(count + 1e-6))) + 1) |k| {
+            const along: f64 = @floatFromInt(k);
+            try values.append(arena, switch (spread) {
+                .lin => start + along * step,
+                .dec => start * std.math.pow(f64, 10, along / step),
+                .oct => start * std.math.pow(f64, 2, along / step),
+            });
+        }
+    }
+    if (values.items.len == 0) return refuse(evaluator, control.card, "a step through no value", .{});
+    const spelled = try arena.dupe(u8, word);
+    return .{ .target = target, .name = names.of(word), .spelled = std.ascii.lowerString(spelled, spelled), .values = values.items };
+}
+
+/// `value` in at most six digits: `1000`, `0.25`, `1e-14`.
+fn brief(arena: Allocator, value: f64) Allocator.Error![]const u8 {
+    const text = try arena.print("{e:.5}", .{value});
+    const split = std.mem.findScalar(u8, text, 'e') orelse return text;
+    const digits = std.mem.trimEnd(u8, std.mem.trimEnd(u8, text[0..split], "0"), ".");
+    if (@abs(value) != 0 and (@abs(value) < 1e-3 or @abs(value) >= 1e6)) return arena.print("{s}{s}", .{ digits, text[split..] });
+    return arena.print("{d}", .{std.fmt.parseFloat(f64, text) catch unreachable});
+}
+
+fn refuse(evaluator: *Evaluator, place: Place, comptime format: []const u8, arguments: anytype) Error {
+    return evaluator.notes.refuse(&evaluator.outline.files, .form, place, format, arguments);
+}

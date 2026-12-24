@@ -49,10 +49,13 @@ def value(wanted):
 
 def column(names, name):
     name = name.lower()
-    for spelling in (name, name.replace("#branch", ""), f"v({name})", f"i({name.removesuffix('#branch')})"):
+    # ngspice's raw file puts what is no node's voltage in `v()` too; ESpice calls two impedances resistances.
+    inside = name[2:-1] if name.startswith(("v(", "i(")) and name.endswith(")") else name
+    for spelling in (name, f"v({name})", f"i({name.removesuffix('#branch')})", inside):
         if spelling in names:
             return names.index(spelling)
-    return None
+    ends = {"input_resistance": "#input_impedance", "output_resistance": "output_impedance_at_"}.get(name)
+    return next((k for k, known in enumerate(names) if ends and ends in known), None)
 
 
 def at_axis(table, axis, col, x):

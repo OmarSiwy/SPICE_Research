@@ -346,9 +346,12 @@ const Operator = enum {
 };
 
 /// The operator at the cursor, which moves past the blanks before it and,
-/// for `**`, past its first star. In a bare expression one that a blank
-/// parts from what is before it and not from what follows opens a new value.
-fn operatorAt(cursor: *Cursor, closed: bool) Operator {
+/// for `**`, past its first star; it stays where it is where there is none.
+/// In a bare expression one that a blank parts from what is before it and
+/// not from what follows opens a new value.
+fn operatorAt(from: *Cursor, closed: bool) Operator {
+    var copy = from.*;
+    const cursor = &copy;
     const parted = cursor.text[cursor.at] <= ' ';
     const byte = cursor.peek();
     const next = if (byte == 0) 0 else cursor.text[cursor.at + 1];
@@ -371,8 +374,9 @@ fn operatorAt(cursor: *Cursor, closed: bool) Operator {
     };
     const starred = byte == '*' and operator == .power;
     const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
-    if (!closed and parted and operator != .none and after > ' ') return .none;
+    if (operator == .none or (!closed and parted and after > ' ')) return .none;
     cursor.at += @intFromBool(starred);
+    from.* = copy;
     return operator;
 }
 
@@ -568,6 +572,19 @@ test "expressions bind and round as ngspice's formula does" {
         try testing.expectEqual(case[1], try walked.worth("x"));
         try testing.expectEqual(@as(f64, 1), try walked.worth("y"));
     }
+}
+
+test "bare values part where a blank stands before a sign and none after it" {
+    // Oracle: ngspice's own reading of `.dc v1 2 -2 -0.5` and `pwl(0 -1 1n -2)`: a value a word.
+    var walked: Walked = undefined;
+    try walked.init("t\n.param x=2 -2 -0.5*2 +3 -(1+1) 7\n");
+    defer walked.deinit();
+    const arena = walked.arena.allocator();
+    var frame: Frame = try .init(arena, &walked.outline, 0, null, .unread);
+    var evaluator: Evaluator = .{ .outline = &walked.outline, .notes = &walked.notes, .arena = arena, .frame = &frame };
+    var cursor = walked.outline.files.at(.{ .at = 11, .file = 0 });
+    for ([_]f64{ 2, -2, -1, 3, -2, 7 }) |wanted| try testing.expectEqual(wanted, try evaluator.value(&cursor));
+    try testing.expectEqual(@as(u8, 0), cursor.peek());
 }
 
 test "what cannot be evaluated is refused with its place" {

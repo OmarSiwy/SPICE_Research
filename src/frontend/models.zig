@@ -14,7 +14,7 @@
 //! - `pub fn polarityOf(name: []const u8) ?[]const u8`
 //! - `pub fn isBinned(name: []const u8) bool`
 //! - `pub fn inMetres(name: []const u8, parameters: []device.Parameter) void`
-//! - `pub fn multiplierOf(kind: device.Kind) ?[]const u8`
+//! - `pub fn isShaped(name: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -71,15 +71,12 @@ pub fn inMetres(name: []const u8, parameters: []device.Parameter) void {
     };
 }
 
-/// The instance field of `kind` that counts devices side by side; null for a
-/// model that takes the number as a parameter of its card.
-pub fn multiplierOf(kind: device.Kind) ?[]const u8 {
-    const layout = device.layoutOf(kind);
-    for (layout.field_names[0..layout.field_count]) |field| {
-        const name = std.mem.span(field);
-        if (std.ascii.eqlIgnoreCase(name, "mfactor")) return name;
-    }
-    return null;
+/// Whether an `m` on a `.model` card shapes a curve, a junction's grading or
+/// a drain's knee; in every other model it counts devices side by side, which
+/// ngspice reads of an element alone.
+pub fn isShaped(name: []const u8) bool {
+    for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc" }) |model| if (std.mem.eql(u8, model, name)) return true;
+    return false;
 }
 
 // ---- private ----
