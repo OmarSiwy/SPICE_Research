@@ -1,0 +1,400 @@
+NVIDIA GeForce RTX 3070, 620.73.04, 2100 MHz, 8192 MiB
+model name	: AMD Ryzen 9 3950X 16-Core Processor
+4
+### pll
+@ digital_pll_use lanes=12 runs=6 check=1
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1770.4 (system 36.7, loop 1733.7: tables 957.4, inverses 47.3, waits 649.5)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 806.6 (system 33.0, loop 773.5: tables 8.9, inverses 46.6, waits 639.1)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 806.1 (system 31.8, loop 774.4: tables 10.2, inverses 45.6, waits 640.2)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 806.9 (system 31.5, loop 775.4: tables 9.2, inverses 47.3, waits 639.6)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 807.3 (system 33.1, loop 774.3: tables 9.1, inverses 45.9, waits 638.3)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 807.1 (system 31.2, loop 775.9: tables 9.4, inverses 45.9, waits 638.7)
+bytes of the first run: true
+the CPU's window: 1013 steps, 0 rejected, 332 rounds, 3963 evaluations
+every step: 1014 points for 1014; farthest 4.28e-7 V (point 843, n3798), 2.20e-10 A, 0.00e0 s
+@ digital_pll_use lanes=16 runs=6 check=1
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1026.3 (system 40.3, loop 986.0: tables 187.8, inverses 55.3, waits 650.9)
+hash of the points: 21e6f6f96acbc223
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 841.1 (system 40.5, loop 800.6: tables 14.1, inverses 60.3, waits 637.2)
+bytes of the first run: true
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 830.3 (system 36.3, loop 794.0: tables 11.8, inverses 54.6, waits 637.8)
+bytes of the first run: true
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 830.8 (system 38.8, loop 792.0: tables 12.3, inverses 51.3, waits 638.9)
+bytes of the first run: true
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 834.9 (system 39.2, loop 795.7: tables 11.7, inverses 51.5, waits 639.1)
+bytes of the first run: true
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 862.5 (system 40.6, loop 821.9: tables 14.3, inverses 57.7, waits 636.2)
+bytes of the first run: true
+the CPU's window: 1013 steps, 0 rejected, 267 rounds, 4240 evaluations
+every step: 1014 points for 1014; farthest 1.78e-6 V (point 843, n3798), 2.44e-10 A, 0.00e0 s
+### pll: exit 0, 25.3 s
+### clocking
+@ caravel_clocking_use lanes=12 runs=6 check=1
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1299.7 (system 48.4, loop 1251.2: tables 190.3, inverses 60.0, waits 846.8)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1109.5 (system 45.9, loop 1063.6: tables 11.3, inverses 61.0, waits 835.2)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1110.9 (system 42.0, loop 1068.9: tables 14.5, inverses 59.8, waits 836.4)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1111.4 (system 44.0, loop 1067.4: tables 11.6, inverses 60.5, waits 835.3)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1089.7 (system 38.1, loop 1051.6: tables 10.4, inverses 58.2, waits 838.0)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1090.6 (system 37.8, loop 1052.8: tables 10.4, inverses 57.7, waits 836.3)
+bytes of the first run: true
+the CPU's window: 1397 steps, 0 rejected, 371 rounds, 4433 evaluations
+every step: 1398 points for 1398; farthest 1.40e-7 V (point 283, n4663), 1.88e-9 A, 0.00e0 s
+@ caravel_clocking_use lanes=16 runs=6 check=1
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1255.1 (system 44.9, loop 1210.2: tables 184.9, inverses 69.0, waits 826.6)
+hash of the points: fcc304386749e575
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1061.5 (system 39.9, loop 1021.6: tables 11.8, inverses 68.3, waits 812.7)
+bytes of the first run: true
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1060.4 (system 40.4, loop 1020.0: tables 16.0, inverses 63.0, waits 815.3)
+bytes of the first run: true
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1071.8 (system 43.8, loop 1028.1: tables 12.7, inverses 64.2, waits 825.3)
+bytes of the first run: true
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1077.5 (system 38.0, loop 1039.6: tables 15.6, inverses 66.1, waits 834.5)
+bytes of the first run: true
+cuda lanes 16: 1397 steps, 0 rejected, 306 rounds, 2085 applications (and 0), 4868 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1099.9 (system 35.8, loop 1064.2: tables 11.5, inverses 68.8, waits 851.8)
+bytes of the first run: true
+the CPU's window: 1397 steps, 0 rejected, 294 rounds, 4667 evaluations
+every step: 1398 points for 1398; farthest 1.63e-6 V (point 591, n7), 1.70e-9 A, 0.00e0 s
+### clocking: exit 0, 31.1 s
+### cpu
+@ cpu digital_pll_use workers=4 run_ns 1276358182 1206656451 1328680037 1443727507 1299389026
+@ cpu caravel_clocking_use workers=4 run_ns 1672140269 1696359014 1642366273 1638940956 1552294915
+@ cpu logic_10k workers=4 run_ns 187712883 151092189 161140093 166609219 151589765
+@ cpu sram_10k workers=4 run_ns 211785997 194839667 197076223 196765554 190877443
+### cpu: exit 0, 16.7 s
+### logic
+@ logic_10k lanes=6 runs=6 check=1
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 15.7, transient 350.8 (system 39.6, loop 311.2: tables 144.9, inverses 23.6, waits 127.3)
+hash of the points: 88b5141239fe59f8
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 12.6, transient 196.4 (system 33.5, loop 163.0: tables 10.8, inverses 19.1, waits 119.2)
+bytes of the first run: true
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 11.8, transient 192.3 (system 32.6, loop 159.6: tables 10.7, inverses 18.9, waits 116.5)
+bytes of the first run: true
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 11.8, transient 194.4 (system 33.8, loop 160.6: tables 11.7, inverses 19.2, waits 115.4)
+bytes of the first run: true
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 13.5, transient 202.6 (system 37.8, loop 164.8: tables 11.8, inverses 22.7, waits 115.3)
+bytes of the first run: true
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 12.6, transient 200.9 (system 34.5, loop 166.5: tables 11.4, inverses 23.9, waits 116.6)
+bytes of the first run: true
+the CPU's window: 105 steps, 0 rejected, 70 rounds, 411 evaluations
+every step: 106 points for 106; farthest 7.28e-7 V (point 59, g0_1_x), 5.53e-9 A, 0.00e0 s
+@ logic_10k lanes=12 runs=6 check=1
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 16.4, transient 365.1 (system 38.5, loop 326.7: tables 163.7, inverses 20.2, waits 128.3)
+hash of the points: 723190f6a4f95917
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 12.5, transient 210.8 (system 34.2, loop 176.6: tables 11.5, inverses 21.5, waits 131.0)
+bytes of the first run: true
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 13.4, transient 208.3 (system 34.8, loop 173.5: tables 11.5, inverses 19.2, waits 130.1)
+bytes of the first run: true
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 11.7, transient 210.0 (system 33.7, loop 176.3: tables 11.1, inverses 19.1, waits 131.6)
+bytes of the first run: true
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 12.9, transient 213.9 (system 35.2, loop 178.6: tables 12.7, inverses 20.4, waits 130.2)
+bytes of the first run: true
+cuda lanes 12: 105 steps, 0 rejected, 37 rounds, 274 applications (and 0), 432 evaluations, 4 inverses, 0 given up, done true; ms: op 12.9, transient 216.6 (system 35.6, loop 181.0: tables 13.6, inverses 20.9, waits 131.1)
+bytes of the first run: true
+the CPU's window: 105 steps, 0 rejected, 44 rounds, 506 evaluations
+every step: 106 points for 106; farthest 2.45e-7 V (point 64, g0_31_x), 9.71e-10 A, 0.00e0 s
+@ logic_10k lanes=16 runs=6 check=1
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 17.2, transient 421.5 (system 41.0, loop 380.6: tables 190.2, inverses 20.3, waits 152.4)
+hash of the points: d4e00b0ab907d805
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 12.2, transient 234.9 (system 38.0, loop 196.9: tables 11.9, inverses 21.5, waits 148.4)
+bytes of the first run: true
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 12.2, transient 234.7 (system 36.1, loop 198.6: tables 11.1, inverses 20.0, waits 149.5)
+bytes of the first run: true
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 13.5, transient 251.2 (system 50.0, loop 201.2: tables 11.5, inverses 22.1, waits 151.4)
+bytes of the first run: true
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 12.8, transient 254.9 (system 35.5, loop 219.4: tables 19.9, inverses 22.1, waits 158.5)
+bytes of the first run: true
+cuda lanes 16: 105 steps, 0 rejected, 32 rounds, 290 applications (and 0), 489 evaluations, 4 inverses, 0 given up, done true; ms: op 12.0, transient 231.8 (system 34.8, loop 197.1: tables 13.8, inverses 20.6, waits 147.0)
+bytes of the first run: true
+the CPU's window: 105 steps, 0 rejected, 38 rounds, 552 evaluations
+every step: 106 points for 106; farthest 1.62e-6 V (point 21, g0_120), 5.63e-9 A, 0.00e0 s
+### logic: exit 0, 8.4 s
+### sram
+@ sram_10k lanes=8 runs=6 check=1
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 15.3, transient 398.2 (system 26.1, loop 372.1: tables 175.1, inverses 7.4, waits 172.1)
+hash of the points: ce742d187a733136
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 9.9, transient 225.8 (system 21.0, loop 204.7: tables 10.9, inverses 7.3, waits 172.4)
+bytes of the first run: true
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 9.8, transient 229.3 (system 22.1, loop 207.2: tables 12.7, inverses 7.1, waits 172.4)
+bytes of the first run: true
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 10.0, transient 231.8 (system 21.4, loop 210.4: tables 14.5, inverses 7.1, waits 173.0)
+bytes of the first run: true
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 9.4, transient 228.1 (system 20.6, loop 207.5: tables 12.3, inverses 7.2, waits 171.9)
+bytes of the first run: true
+cuda lanes 8: 140 steps, 2 rejected, 59 rounds, 375 applications (and 0), 456 evaluations, 4 inverses, 0 given up, done true; ms: op 9.7, transient 225.3 (system 20.9, loop 204.4: tables 10.7, inverses 6.6, waits 171.6)
+bytes of the first run: true
+the CPU's window: 140 steps, 2 rejected, 61 rounds, 458 evaluations
+every step: 141 points for 141; farthest 2.92e-7 V (point 95, wl0), 1.58e-8 A, 2.84e-19 s
+@ sram_10k lanes=12 runs=6 check=1
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 14.0, transient 398.2 (system 23.9, loop 374.2: tables 176.7, inverses 6.6, waits 173.9)
+hash of the points: 6c5a45b60f662091
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 10.2, transient 243.6 (system 24.1, loop 219.5: tables 12.5, inverses 8.4, waits 181.1)
+bytes of the first run: true
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 12.0, transient 232.5 (system 21.6, loop 211.0: tables 11.8, inverses 6.6, waits 177.1)
+bytes of the first run: true
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 10.2, transient 230.4 (system 22.2, loop 208.2: tables 9.7, inverses 6.5, waits 176.4)
+bytes of the first run: true
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 9.6, transient 227.3 (system 20.4, loop 206.9: tables 10.4, inverses 6.5, waits 174.9)
+bytes of the first run: true
+cuda lanes 12: 140 steps, 2 rejected, 43 rounds, 314 applications (and 0), 483 evaluations, 4 inverses, 0 given up, done true; ms: op 10.7, transient 232.4 (system 21.0, loop 211.4: tables 10.3, inverses 6.6, waits 179.3)
+bytes of the first run: true
+the CPU's window: 140 steps, 2 rejected, 45 rounds, 494 evaluations
+every step: 141 points for 141; farthest 4.95e-6 V (point 109, wl1), 2.22e-8 A, 9.36e-20 s
+@ sram_10k lanes=16 runs=6 check=1
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 13.5, transient 369.3 (system 24.5, loop 344.9: tables 126.8, inverses 7.1, waits 193.1)
+hash of the points: 614d8dcbb4fdab97
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 9.7, transient 253.0 (system 23.6, loop 229.4: tables 13.7, inverses 6.9, waits 192.4)
+bytes of the first run: true
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 9.9, transient 270.9 (system 22.5, loop 248.4: tables 13.9, inverses 15.7, waits 194.4)
+bytes of the first run: true
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 11.8, transient 253.1 (system 22.6, loop 230.5: tables 10.8, inverses 6.9, waits 196.8)
+bytes of the first run: true
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 9.7, transient 251.1 (system 23.0, loop 228.0: tables 12.3, inverses 6.5, waits 194.4)
+bytes of the first run: true
+cuda lanes 16: 140 steps, 2 rejected, 36 rounds, 334 applications (and 0), 517 evaluations, 4 inverses, 0 given up, done true; ms: op 9.8, transient 258.3 (system 21.5, loop 236.8: tables 10.6, inverses 6.8, waits 194.1)
+bytes of the first run: true
+the CPU's window: 140 steps, 2 rejected, 38 rounds, 545 evaluations
+every step: 141 points for 141; farthest 2.76e-8 V (point 110, wl1), 2.20e-9 A, 1.97e-19 s
+### sram: exit 0, 8.1 s
+### graph
+n      1: a launch queued 2.58 us (host 2.57), in a graph of 14 0.89 (0.17), of 140 0.84 (0.02); an application of 14 with copy and wait: queued 42.6 us, graph 24.7 us
+n  49092: a launch queued 2.53 us (host 2.52), in a graph of 14 1.34 (0.16), of 140 1.32 (0.02); an application of 14 with copy and wait: queued 41.8 us, graph 27.6 us
+n 167104: a launch queued 2.91 us (host 2.52), in a graph of 14 2.12 (0.16), of 140 2.09 (0.02); an application of 14 with copy and wait: queued 49.7 us, graph 41.3 us
+### graph: exit 0, 1.5 s
+### kernels
+@ digital_pll_use lanes=6 runs=1 kernels=1
+cuda lanes 6: 1013 steps, 0 rejected, 640 rounds, 2888 applications (and 0), 3835 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1380.5 (system 34.9, loop 1345.5: tables 166.2, inverses 49.2, waits 14.1)
+             window_rows     641 launches      36.4 ms     56.8 us each
+          window_entries     641 launches      32.7 ms     51.0 us each
+           window_system     640 launches      14.5 ms     22.6 us each
+             window_dots    3528 launches      45.4 ms     12.9 us each
+           window_update    3528 launches      37.9 ms     10.8 us each
+            window_right    5776 launches      63.7 ms     11.0 us each
+             window_held   12112 launches     222.9 ms     18.4 us each
+          window_correct    5776 launches      90.2 ms     15.6 us each
+            window_apply    2888 launches      57.7 ms     20.0 us each
+         window_solution     640 launches      12.2 ms     19.1 us each
+            window_close     641 launches      12.9 ms     20.1 us each
+            window_sites     641 launches      69.3 ms    108.1 us each
+            window_place     640 launches      12.0 ms     18.7 us each
+          window_publish     582 launches       5.4 ms      9.2 us each
+    bsim4va_bench_window     641 launches     314.1 ms    490.1 us each
+hash of the points: 891aab01f2d905e4
+@ digital_pll_use lanes=12 runs=1 kernels=1
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1172.2 (system 36.3, loop 1135.9: tables 166.5, inverses 52.5, waits 9.5)
+             window_rows     328 launches      22.0 ms     67.0 us each
+          window_entries     328 launches      21.3 ms     64.8 us each
+           window_system     327 launches       7.9 ms     24.3 us each
+             window_dots    2424 launches      36.0 ms     14.9 us each
+           window_update    2424 launches      32.4 ms     13.4 us each
+            window_right    4194 launches      57.5 ms     13.7 us each
+             window_held    9076 launches     177.9 ms     19.6 us each
+          window_correct    4194 launches      79.6 ms     19.0 us each
+            window_apply    2097 launches      54.1 ms     25.8 us each
+         window_solution     327 launches       6.9 ms     21.0 us each
+            window_close     328 launches       9.1 ms     27.8 us each
+            window_sites     328 launches      36.6 ms    111.7 us each
+            window_place     327 launches       7.9 ms     24.1 us each
+          window_publish     319 launches       3.4 ms     10.7 us each
+    bsim4va_bench_window     328 launches     285.5 ms    870.5 us each
+hash of the points: 109fe31740f8edb6
+@ digital_pll_use lanes=16 runs=1 kernels=1
+cuda lanes 16: 1013 steps, 0 rejected, 253 rounds, 1945 applications (and 0), 4006 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1172.1 (system 38.3, loop 1133.8: tables 173.1, inverses 47.7, waits 9.1)
+             window_rows     254 launches      18.1 ms     71.4 us each
+          window_entries     254 launches      16.7 ms     65.9 us each
+           window_system     253 launches       6.2 ms     24.5 us each
+             window_dots    2198 launches      41.4 ms     18.8 us each
+           window_update    2198 launches      34.6 ms     15.8 us each
+            window_right    3890 launches      58.1 ms     14.9 us each
+             window_held    8464 launches     169.4 ms     20.0 us each
+          window_correct    3890 launches      82.3 ms     21.2 us each
+            window_apply    1945 launches      55.6 ms     28.6 us each
+         window_solution     253 launches       6.0 ms     23.6 us each
+            window_close     254 launches       7.8 ms     30.5 us each
+            window_sites     254 launches      28.7 ms    112.8 us each
+            window_place     253 launches       7.7 ms     30.3 us each
+          window_publish     252 launches       2.2 ms      8.7 us each
+    bsim4va_bench_window     254 launches     293.7 ms   1156.4 us each
+hash of the points: 21e6f6f96acbc223
+@ logic_10k lanes=6 runs=1 kernels=1
+cuda lanes 6: 105 steps, 0 rejected, 61 rounds, 325 applications (and 0), 360 evaluations, 4 inverses, 0 given up, done true; ms: op 16.2, transient 408.5 (system 39.7, loop 368.7: tables 184.1, inverses 25.9, waits 1.8)
+             window_rows      62 launches       4.9 ms     79.5 us each
+          window_entries      62 launches       3.5 ms     57.0 us each
+           window_system      61 launches       1.4 ms     23.8 us each
+             window_dots     386 launches       5.4 ms     14.1 us each
+           window_update     386 launches       4.1 ms     10.6 us each
+            window_right     650 launches       7.1 ms     10.9 us each
+             window_held    1776 launches      21.5 ms     12.1 us each
+          window_correct     650 launches       9.0 ms     13.9 us each
+            window_apply     325 launches       5.8 ms     17.8 us each
+         window_solution      61 launches       1.5 ms     23.9 us each
+            window_close      62 launches       2.1 ms     33.3 us each
+            window_sites      62 launches      10.6 ms    170.5 us each
+            window_place      61 launches       1.2 ms     20.1 us each
+          window_publish      54 launches       0.5 ms      8.5 us each
+    bsim4va_bench_window      62 launches      65.6 ms   1058.8 us each
+hash of the points: 88b5141239fe59f8
+### kernels: exit 0, 4.9 s
+### tune
+@ digital_pll_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 995.7 (system 39.2, loop 956.5: tables 168.8, inverses 55.7, waits 655.5)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 835.0 (system 35.0, loop 800.0: tables 10.2, inverses 48.8, waits 658.7)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 835.2 (system 36.6, loop 798.6: tables 9.6, inverses 50.2, waits 659.5)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 829.8 (system 33.7, loop 796.1: tables 9.2, inverses 48.8, waits 658.5)
+bytes of the first run: true
+@ digital_pll_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1004.4 (system 38.5, loop 965.9: tables 169.4, inverses 55.6, waits 662.0)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 835.6 (system 34.1, loop 801.5: tables 10.4, inverses 47.9, waits 660.0)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 839.5 (system 34.6, loop 804.9: tables 9.5, inverses 53.7, waits 659.4)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 857.6 (system 34.1, loop 823.5: tables 9.9, inverses 49.9, waits 651.9)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1269.9 (system 41.4, loop 1228.6: tables 183.4, inverses 53.4, waits 870.3)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1100.6 (system 38.8, loop 1061.8: tables 10.2, inverses 57.2, waits 862.7)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1119.9 (system 39.1, loop 1080.8: tables 10.5, inverses 66.0, waits 863.5)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1104.6 (system 38.5, loop 1066.1: tables 10.3, inverses 57.3, waits 859.3)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1270.0 (system 42.1, loop 1227.9: tables 176.0, inverses 65.8, waits 852.8)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1103.7 (system 43.7, loop 1059.9: tables 14.0, inverses 58.3, waits 848.0)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1096.4 (system 36.3, loop 1060.1: tables 12.6, inverses 59.4, waits 850.0)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1097.0 (system 35.7, loop 1061.3: tables 12.7, inverses 60.6, waits 851.3)
+bytes of the first run: true
+@ digital_pll_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1022.4 (system 39.6, loop 982.8: tables 174.6, inverses 64.1, waits 660.9)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 840.8 (system 34.4, loop 806.3: tables 9.7, inverses 51.8, waits 661.7)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 855.1 (system 35.7, loop 819.4: tables 9.7, inverses 58.0, waits 661.0)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 849.0 (system 35.3, loop 813.8: tables 9.2, inverses 53.2, waits 661.4)
+bytes of the first run: true
+@ digital_pll_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1025.6 (system 39.7, loop 986.0: tables 178.9, inverses 58.9, waits 663.3)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 845.7 (system 34.5, loop 811.2: tables 9.9, inverses 54.0, waits 668.3)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 833.9 (system 33.5, loop 800.5: tables 9.3, inverses 45.6, waits 670.5)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 834.8 (system 34.0, loop 800.8: tables 8.8, inverses 47.6, waits 668.8)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1240.7 (system 40.9, loop 1199.7: tables 168.7, inverses 52.2, waits 865.7)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1118.4 (system 62.7, loop 1055.7: tables 9.7, inverses 51.0, waits 876.7)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1140.4 (system 44.9, loop 1095.5: tables 51.9, inverses 52.5, waits 878.2)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1101.3 (system 38.5, loop 1062.8: tables 10.2, inverses 54.0, waits 886.7)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1192.3 (system 41.8, loop 1150.5: tables 125.6, inverses 53.6, waits 862.8)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1075.5 (system 37.9, loop 1037.6: tables 10.1, inverses 52.3, waits 860.4)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1071.5 (system 34.8, loop 1036.7: tables 10.4, inverses 50.6, waits 864.7)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1079.6 (system 38.7, loop 1040.9: tables 8.7, inverses 49.8, waits 873.2)
+bytes of the first run: true
+@ digital_pll_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 951.2 (system 37.6, loop 913.6: tables 122.2, inverses 49.6, waits 673.3)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 882.4 (system 87.9, loop 794.5: tables 9.0, inverses 48.5, waits 668.5)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 817.3 (system 31.6, loop 785.7: tables 9.1, inverses 47.4, waits 661.9)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 0), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 824.9 (system 32.0, loop 792.9: tables 9.1, inverses 47.0, waits 671.2)
+bytes of the first run: true
+@ digital_pll_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 986.4 (system 42.4, loop 944.0: tables 120.7, inverses 78.7, waits 677.9)
+hash of the points: 109fe31740f8edb6
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 856.6 (system 33.8, loop 822.8: tables 10.0, inverses 65.5, waits 672.8)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 841.0 (system 37.8, loop 803.2: tables 8.9, inverses 46.2, waits 673.7)
+bytes of the first run: true
+cuda lanes 12: 1013 steps, 0 rejected, 327 rounds, 2097 applications (and 81), 3901 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 841.3 (system 34.7, loop 806.5: tables 9.4, inverses 45.1, waits 679.3)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=0
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1192.0 (system 40.4, loop 1151.6: tables 120.1, inverses 52.6, waits 864.2)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1078.7 (system 39.3, loop 1039.4: tables 9.7, inverses 49.7, waits 861.3)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1077.0 (system 36.3, loop 1040.7: tables 10.3, inverses 51.1, waits 864.8)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 0), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1082.9 (system 36.1, loop 1046.8: tables 9.6, inverses 50.1, waits 871.4)
+bytes of the first run: true
+@ caravel_clocking_use lanes=12 runs=4 ahead=1
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1243.8 (system 40.9, loop 1202.9: tables 169.7, inverses 51.5, waits 873.4)
+hash of the points: 7d6b8f82a41121c9
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1070.9 (system 38.2, loop 1032.7: tables 9.7, inverses 49.5, waits 862.4)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1065.9 (system 36.6, loop 1029.3: tables 9.4, inverses 49.5, waits 859.3)
+bytes of the first run: true
+cuda lanes 12: 1397 steps, 0 rejected, 406 rounds, 2317 applications (and 54), 4854 evaluations, 4 inverses, 0 given up, done true; ms: op 0.0, transient 1067.4 (system 36.2, loop 1031.1: tables 9.9, inverses 49.4, waits 861.2)
+bytes of the first run: true
+### tune: exit 0, 51.1 s
+== the line of README.md
+digital_pll_use W 12: 806.9 ms (806.1 to 807.3), first of the process 1770.4; every step, 4.3e-07 V, same bytes
+digital_pll_use W 16: 834.9 ms (830.3 to 862.5), first of the process 1026.3; every step, 1.8e-06 V, same bytes
+caravel_clocking_use W 12: 1109.5 ms (1089.7 to 1111.4), first of the process 1299.7; every step, 1.4e-07 V, same bytes
+caravel_clocking_use W 16: 1071.8 ms (1060.4 to 1099.9), first of the process 1255.1; every step, 1.6e-06 V, same bytes
+logic_10k W 6: 209.0 ms (204.1 to 216.1), first of the process 366.5; every step, 7.3e-07 V, same bytes
+logic_10k W 12: 223.3 ms (221.7 to 229.5), first of the process 381.5; every step, 2.4e-07 V, same bytes
+logic_10k W 16: 247.1 ms (243.8 to 267.7), first of the process 438.7; every step, 1.6e-06 V, same bytes
+sram_10k W 8: 237.5 ms (235.0 to 241.8), first of the process 413.5; every step, 2.9e-07 V, same bytes
+sram_10k W 12: 243.1 ms (236.9 to 253.8), first of the process 412.2; every step, 5.0e-06 V, same bytes
+sram_10k W 16: 264.9 ms (260.8 to 280.8), first of the process 382.8; every step, 2.8e-08 V, same bytes
+answers: HOLD
+digital_pll_use: the card 806.9 ms (W 12), the CPU 1314.0 (workers=4): 0.614, line 0.4: between
+                 the CPU on four cores 1314.0 ms: 0.614
+caravel_clocking_use: the card 1071.8 ms (W 16), the CPU 1640.7 (workers=4): 0.653, line 0.4: between
+                      the CPU on four cores 1640.7 ms: 0.653
+logic_10k: the card 209.0 ms (W 6), the CPU 156.4 (workers=4): 1.337, line 1.0: between
+           the CPU on four cores 156.4 ms: 1.337
+sram_10k: the card 237.5 ms (W 8), the CPU 195.8 (workers=4): 1.213, line 1.0: between
+          the CPU on four cores 195.8 ms: 1.213
+VERDICT: between: the owner decides
+== what only this run can say
+n      1: a launch queued 2.58 us (host 2.57), in a graph of 14 0.89 (0.17), of 140 0.84 (0.02); an application of 14 with copy and wait: queued 42.6 us, graph 24.7 us
+n  49092: a launch queued 2.53 us (host 2.52), in a graph of 14 1.34 (0.16), of 140 1.32 (0.02); an application of 14 with copy and wait: queued 41.8 us, graph 27.6 us
+n 167104: a launch queued 2.91 us (host 2.52), in a graph of 14 2.12 (0.16), of 140 2.09 (0.02); an application of 14 with copy and wait: queued 49.7 us, graph 41.3 us
+             window_rows    56.8    67.0    71.4 us at W 6, 12, 16; 328 launches at 12
+          window_entries    51.0    64.8    65.9 us at W 6, 12, 16; 328 launches at 12
+           window_system    22.6    24.3    24.5 us at W 6, 12, 16; 327 launches at 12
+             window_dots    12.9    14.9    18.8 us at W 6, 12, 16; 2424 launches at 12
+           window_update    10.8    13.4    15.8 us at W 6, 12, 16; 2424 launches at 12
+            window_right    11.0    13.7    14.9 us at W 6, 12, 16; 4194 launches at 12
+             window_held    18.4    19.6    20.0 us at W 6, 12, 16; 9076 launches at 12
+          window_correct    15.6    19.0    21.2 us at W 6, 12, 16; 4194 launches at 12
+            window_apply    20.0    25.8    28.6 us at W 6, 12, 16; 2097 launches at 12
+         window_solution    19.1    21.0    23.6 us at W 6, 12, 16; 327 launches at 12
+            window_close    20.1    27.8    30.5 us at W 6, 12, 16; 328 launches at 12
+            window_sites   108.1   111.7   112.8 us at W 6, 12, 16; 328 launches at 12
+            window_place    18.7    24.1    30.3 us at W 6, 12, 16; 327 launches at 12
+          window_publish     9.2    10.7     8.7 us at W 6, 12, 16; 319 launches at 12
+    bsim4va_bench_window   490.1   870.5  1156.4 us at W 6, 12, 16; 328 launches at 12
+does not grow with the width: 436 ms (each launch's own wait inside), grows: 405 ms
+the transistor: 16.85 ns each at W 12
+digital_pll_use: launching ahead takes 1.007 of looking each time
+caravel_clocking_use: launching ahead takes 0.977 of looking each time
