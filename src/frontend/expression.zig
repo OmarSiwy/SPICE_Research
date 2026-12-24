@@ -333,6 +333,10 @@ pub const Evaluator = struct {
 /// C's, as ngspice calls it: Zig's own is off by more in the last place.
 extern "c" fn pow(x: f64, y: f64) f64;
 
+/// What an expression is worth that follows a voltage or a current: a NaN no
+/// arithmetic makes, known by its bits.
+const following: f64 = @bitCast(@as(u64, 0x7ff8_766f_6c74_6167));
+
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.
 const depth_max = 500;
@@ -508,10 +512,6 @@ fn operatorAt(from: *Cursor, closed: bool) Operator {
     from.* = copy;
     return operator;
 }
-
-/// What an expression is worth that follows a voltage or a current: a NaN no
-/// arithmetic makes, known by its bits.
-const following: f64 = @bitCast(@as(u64, 0x7ff8_766f_6c74_6167));
 
 fn isFollowing(value: f64) bool {
     return @as(u64, @bitCast(value)) == @as(u64, @bitCast(following));
