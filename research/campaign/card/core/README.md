@@ -267,7 +267,7 @@ A miss of 1 or 4 keeps it out. A miss of 2 or 3 goes to the lead with its number
 | Answers | every step; each unknown within 1e-5 | every step of four circuits; at most 5.0e-6 V (`sram_10k`), 2.2e-8 A |
 | Bytes | run to run, and as the host's kernels | the same, twice each on four circuits; a chain of 24 transistors whole against the host's kernels |
 | Time | at most 1.05 of the program outside, 0.85 of `main` | 1.009 and 0.799 over 8 turns (24 runs each) |
-| Size | 850 lines under | @@NET@@ under; the price of part 2 is not in it |
+| Size | 850 lines under | 792 under; the price of part 2 is not in it |
 | Nobody else | the same bytes without a pin | 13 circuits, 1 and 4 workers; the corpus of 1,097 decks: 0 worse |
 
 **The H100** (`paid/results/H100.txt`, the program outside, 957ad5bb). The line asked for its own host's CPU at its best of 4, 8 and 16 workers: 0.114 and 0.124 on the layouts (0.40 asked), 0.436 and 0.485 on the logic and the memory (1.0 asked). **It went in by that line, and the line stands.** But that host was 1.8 to 3 times slower than this desk on the same circuits. **What we tell people is the card against this desk's four cores: 0.38 and 0.34 on the layouts, 0.93 and 0.79 on the other two.** The estimate before the run was 240 to 500 ms for `digital_pll_use`; it took 395.

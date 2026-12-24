@@ -25,7 +25,7 @@ Sources:
 | `src/core/handles.zig` | standards 5c64ed7, `skills/dod/zig/zero-cost.md` ("Layout") | the sentinel-enum idiom |
 | `src/exec/device.zig` | Gompute abd75e4, `src/root.zig` and `src/device.zig` | the six polarity switches, under this module's names |
 | `src/exec/run.zig` | round-3 `toolchain/spike/src/main.zig` (`mosLoop`, the vector loop with a scalar tail) | ported onto the pool with fixed chunks |
-| `src/kernel/exponential.zig` | round-3 `toolchain/spike/src/kernels.zig` (`diodeI`, `rawDiode`) | ported as the sample kernel |
+| `tests/fixtures/exponential.zig` | round-3 `toolchain/spike/src/kernels.zig` (`diodeI`, `rawDiode`) | ported as the sample kernel |
 | `build/registry.zig` | round-3 `toolchain/registry/build.zig` | ported: the glob, `dependOnDirectoryContents`, the generated module; made a function over a directory and a contract |
 | `src/registry/conform.zig` | round-3 `toolchain/registry/src/contract.zig` | ported: the message format; the shape checks are new |
 | `build.zig` (module DAG) | standards 5c64ed7, `skills/engineering/code-style/zig.md` ("Modules") | the leaves-first spec list |

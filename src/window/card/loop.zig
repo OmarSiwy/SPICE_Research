@@ -62,7 +62,7 @@ pub fn admits(circuit: *const core.circuit.Circuit, structure: *const held.Struc
 
 /// Runs the transient of `window`, started and of one lane, `lanes` steps at a time on `backend`, from `start`.
 /// Appends each accepted point to its waveform. Allocates what it needs before the first round, but for a held
-/// inverse where a length of step asks for one. `team` makes the tables and the inverses.
+/// inverse where a length of step asks for one. `team` makes the inverses.
 pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals {
     assert(lanes >= 1 and lanes <= lanes_max);
     const site = window.context.site;
@@ -155,7 +155,7 @@ fn Loop(comptime backend: exec.Backend, comptime Window: type) type {
             try loop.queue.init(loop.gpa, 0);
             errdefer loop.queue.deinit();
             const view = &loop.view;
-            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .accuracy = context.accuracy, .lanes = lanes, .pool = team });
+            loop.made = try .init(memory, loop.gpa, &loop.queue, view, .{ .circuit = context.circuit, .split = loop.split(), .structure = context.linear.member.held_factor.structure, .accuracy = context.accuracy, .lanes = lanes });
             loop.round = &(try loop.queue.staging(Round, 1))[0];
             loop.round.* = std.mem.zeroes(Round);
             loop.round.band = window.band;

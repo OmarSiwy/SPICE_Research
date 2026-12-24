@@ -3,7 +3,6 @@
 //! Cites: build brief 4.1 and 4.3; docs/ARCHITECTURE.md section 6.1.
 //!
 //! Contents:
-//! - `pub const exponential`: the sample kernel the execution layer is tested on.
 //! - `pub const evaluate`: the batched evaluation kernel of a device, `Evaluate(D, mode)`.
 //! - `pub const gather`: an unknown plane to one column per device unknown.
 //! - `pub const reduce`: the pull-style, fixed-order slot reduce.
@@ -16,8 +15,6 @@
 //! - `pub const sum`: element sums of two or three planes.
 
 
-/// The sample kernel: a junction-shaped exponential, two columns in, one out.
-pub const exponential = @import("exponential.zig");
 /// The evaluation kernel of a device: unknown and instance columns in, staged outputs out.
 pub const evaluate = @import("evaluate.zig");
 /// The gather: an unknown plane and an entry tape in, one value column out.

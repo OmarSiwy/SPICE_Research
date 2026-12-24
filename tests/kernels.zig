@@ -1,8 +1,8 @@
 //! Suite: the execution layer on a transcendental kernel body. Host columns
 //! in, the claims of `exec.map` checked out: every width equals width 1 bit
 //! for bit, every worker count gives the same bytes, a lane never leaks into
-//! its neighbour. The emitted GPU image against the host is
-//! `tests/gpu_oracle.zig`'s.
+//! its neighbour. A card's kernels against the host are
+//! `tests/card_oracle.zig`'s.
 //! Cites: build brief 4.10 (the oracle table); the `zig` skill's
 //! simd-first.md, "The differential test".
 //!
@@ -12,9 +12,8 @@ const std = @import("std");
 const testing = std.testing;
 const core = @import("core");
 const exec = @import("exec");
-const kernel = @import("kernel");
 
-const K = kernel.exponential;
+const K = @import("fixtures/exponential.zig");
 const params: K.Params = .{ .thermal_voltage = 0.025852, .slope = 1e-12, .limit = 0.8 };
 const wide_widths = [_]exec.Width{ .w2, .w4, .w8 };
 

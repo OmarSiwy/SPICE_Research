@@ -5282,7 +5282,7 @@ single run of a second gains nothing from this card, and nothing picks one unask
 On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
 *Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
 the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
-`src/` is @@NET@@ lines shorter than before G9 and this together.
+`src/` is 792 lines shorter than before G9 and this together.
 
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass
