@@ -464,3 +464,11 @@ ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread 
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
 card-ahead	cannot exist: a processor does not wait for a launch	closed on an RTX 3070, measured: 803 ms for 795; asked again in the paid run
 card-group	cannot exist: there are no groups of threads	taken at 128 threads, closed below, measured on an RTX 3070: 0.89 ms a round, 0.88 at 64 and 32
+card-step	taken: it is what our processors do	closed, measured on an RTX 3070: 285 ms for 153, and 7 times the waits
+card-patch	not needed: a processor repairs by more directions	closed, measured on an RTX 3070: 375 ms for 335, and a walk through the matrix each round that this time leaves out
+card-poly	not asked: a processor has no wait to save	closed for now, argued: at most 30% of the solve, and it needs a guard of its own
+card-replay	taken on the CPU: ce-budget	closed, argued: nothing to win where double precision runs at full rate; open for a gaming card, where evaluation is nearly half
+card-hosteval	the same split seen from the host: closed with the card's	closed, argued: the copy alone costs seven evaluations
+card-living	cannot exist: a processor has no launches	closed, measured on an RTX 3070: a meeting is dearer than a recorded launch
+card-cpp	cannot exist: the host's kernels are Zig	closed, measured on an RTX 3070: 1% and several GB of compiler in the build
+card-shuffle	cannot exist: a processor's chain is a loop	closed, measured on an RTX 3070: 1% faster, and wrong on AMD, whose waves are not 32 wide

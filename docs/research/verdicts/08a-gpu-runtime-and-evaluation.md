@@ -61,6 +61,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Added 2026-12-22 (check).** Budget the build. Compiling every device kernel of ESpice for a card took 41 minutes, some `ptxas` runs holding 10 to 11 GB each ([13, State of the checks](../sources/espice/13-implementation.md#state-of-the-checks)). A kernel per model and card shape multiplies that; build only the shapes a circuit uses, one at a time.
 
+**2026-12-23, on an RTX 3070.** The straight-line kernel of the bench's BSIM4 is an image of the build, from the source the model library is compiled from, limiter and carry included, bit for bit the library's (`tests/card_oracle.zig`). 17 ns an evaluation there, bound by double precision at 1/64.
+
 ### ES-G8 One thread per instance and lane: TAKEN (the evaluation measured; a lane batch not run)
 
 **2026-12-22, campaign, both paths.** Taken, and the gain it argued is measured for the evaluation: with a thread for each transistor and lane, 16,384 take 26.8 us and 65,536 take 45.9 on an H100 (32.8 and 73.6 on an A100), launch and wait included, where a thread for each lane needed 2,490 us for 24,480. The loop for a card launches this way; stamps are pulled by lists, so no colours are needed. On a CPU the same choice, transistors and not circuits in a vector, is r5s-D2. A lane batch through a whole loop is run B.
@@ -91,6 +93,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **Evidence.** [espice 05: G5 A resident Newton loop where the host is the](../sources/espice/05-levers-gpu.md#g5-a-resident-newton-loop-where-the-host-is-the-bound), [r4 gpu: T1. Card, driver, start, launch](../sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)
 
+**2026-12-23, run on an RTX 3070.** The loop runs, but the host keeps the decisions: one wait an application and two a round. [cg-couple](08b-gpu-factor-and-solve.md) has the times.
+
 ### ES-GR CUDA graphs for the launch chain: OPEN: re-judge (closed beside a slow factor)
 
 **2026-12-22, campaign, both paths.** Waits for run C of PRIORITY.md. The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
@@ -106,6 +110,8 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Next.** After CORE-45: time one pass with and without a graph. Kill line: under 5%.
 
 **Evidence.** [brief: 2.2 ESpice (https://github.com/Scouren/ESpice)](../sources/lead/circuit-core-build-prompt.md#22-espice-httpsgithubcomscourenespice), [r4 gpu: T1. Card, driver, start, launch](../sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)
+
+**2026-12-23, RTX 3070, measured: taken in the window's loop.** Inside a graph a launch costs 0.94 to 0.99 us, queued alone 2.2. One graph an application, one for a round's start and one for its end, recorded again when the inverses in use change (14 times on `digital_pll_use`). With only the inverses in use launched and the points written down meanwhile, 980 to 890 ms. What a graph's launch costs on an H100 is still open: `graph.cu` in the paid run.
 
 ### ES-RED Pull reduce in tape order on the card: TAKEN
 
@@ -360,3 +366,33 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 **Next.** Decide with CORE-45's first profile.
 
 **Evidence.** [espice 16: 3. Levers of this branch](../sources/espice/16-gpu-parity.md#3-levers-of-this-branch), [espice 13: Wave 3 censuses](../sources/espice/13-implementation.md#wave-3-censuses)
+
+### card-replay Replay of linear models on a card: DISCARDED
+- **What it is.** Transistors that moved little are carried along their last linear model instead of evaluated (ce-budget).
+- **What closed it (2026-12-23).** An H100 evaluates all of `digital_pll_use` in 13 ms of some 200 (priced from run 1's transistor); on an RTX 3070 it is 290 of 640 ms (measured).
+- **Reasoning.** Lists of who is evaluated, a budget and its reset would be a layer around the one kernel that a datacenter card finds cheapest.
+- **What would reopen it.** A card poor in double precision that has to pay for itself, as the RTX 3070.
+
+### card-hosteval Transistors on the CPU, the solve on the card: DISCARDED
+- **What it is.** The host evaluates with its own kernel and sends currents, charges and partials over the bus each round.
+- **What closed it (2026-12-23).** 7.9 MB a round over the bus: 0.3 ms at best, where an H100 evaluates in 0.04 (argued from measured bus and evaluation rates).
+- **Reasoning.** The copy grows with the window, the card's evaluation hardly does.
+- **What would reopen it.** A model with no image for a card.
+
+### card-living One kernel that lives through the loop: DISCARDED
+- **What it is.** All of a round in one launch whose groups meet at barriers of their own, in place of a launch a phase.
+- **What closed it (2026-12-23).** A meeting costs 1.2 to 1.4 us, a launch inside a graph 0.94 to 0.99, a queued one 2.2 (measured, RTX 3070).
+- **Reasoning.** The transistor's 255 registers would also leave such a kernel one group a processor for every phase, however light.
+- **What would reopen it.** A card on which a graph's launch costs over twice a meeting: `graph.cu` and `barrier.cu` in the paid run tell.
+
+### card-cpp Card kernels in CUDA C++: DISCARDED
+- **What it is.** Write the window's kernels in C++ for nvcc instead of Zig for Zig's own compiler.
+- **What closed it (2026-12-23).** A row product 27.7 us from nvcc, 28.0 from Zig, the same bits (measured, RTX 3070).
+- **Reasoning.** One source in Zig is also the host's oracle of the card, bit for bit.
+- **What would reopen it.** A kernel where Zig's PTX is over a tenth slower.
+
+### card-shuffle Chains through time by warp shuffles: DISCARDED for shared memory
+- **What it is.** A step hands its sum to the next inside a warp by shuffles instead of by the group's shared memory.
+- **What closed it (2026-12-23).** Shared memory and barriers are 1% dearer (measured, RTX 3070).
+- **Reasoning.** One source has to serve both makers, and the host's run of it has no warps.
+- **What would reopen it.** Chains no longer than a warp on a card where barriers are dear.

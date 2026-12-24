@@ -1,15 +1,15 @@
 # Cards
 
-State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
+State: 2026-12-22, `main` at 12c8d9b; what branch `card-core` changed on 2026-12-23 is marked so. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
 
 ## The answer
 
-1. **Nothing of a simulation runs on a card today.** The kernels are proven and priced on real cards, but the spine refuses any plan that names one ([core gpu](../../research/gpu/REPORT.md#4-first-card-placement)). It is a required item of the plan again, step 5 ([PLAN](sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)).
+1. **Whole transients run on a card, outside the core** (2026-12-23, branch `card-core`): the window of steps solved at once, on an RTX 3070, every step the CPU window's. `digital_pll_use` 784 ms against 988 on four cores of ours, `logic_10k` 192 against 160 ([report](../../research/campaign/card/core/README.md)). In `main`, **nothing of a simulation runs on a card today.** The kernels are proven and priced on real cards, but the spine refuses any plan that names one ([core gpu](../../research/gpu/REPORT.md#4-first-card-placement)). It is a required item of the plan again, step 5 ([PLAN](sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)).
 2. A card pays for one thing: **evaluating very many devices in one launch, with the data staying on the card**. Kernel time is flat up to about 4,096 elements, and copies cost more than 16 host cores spend evaluating.
-3. The batch comes from lanes (sweeps, Monte Carlo, corners) or from 10,000 transistors and more. One small circuit has no batch. A window of time steps gives it one, but the sweep in time is a floor: even an infinitely fast card gains only 1.5 to 1.8x over the same window on 16 cores ([WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one), modelled). **So for one circuit: under about 10,000 transistors, no card.**
+3. The batch comes from lanes (sweeps, Monte Carlo, corners) or from 10,000 transistors and more. One small circuit has no batch. A window of time steps gives it one, but the sweep in time is a floor: even an infinitely fast card gains only 1.5 to 1.8x over the same window on 16 cores ([WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one), modelled). **So for one circuit: under about 10,000 transistors, no card.** That holds for a window swept step by step. Solved at once ([cg-couple](verdicts/08b-gpu-factor-and-solve.md)) the sweep is gone, and a layout of 4,343 transistors gains (2026-12-23).
 4. Sparse factors and solves of a single circuit stay on the host. They are chains, and one card thread walks a chain 100 to 170x slower than a core.
 5. **Every published gain here is against 900 ns evaluations.** The host's kernel is now 76 ns ([PLAN](sources/lead/PLAN.md#step-1-the-three-that-move-everything)). Re-measure before quoting any break-even.
-6. Datacenter cards only. An FP64-poor card can no longer beat 16 cores at f64 evaluation (argued, [R4-RTX](verdicts/08c-gpu-placement.md#r4-rtx-a-consumer-card-in-the-machine-files-open)).
+6. Datacenter cards, for evaluation. An FP64-poor card can no longer beat 16 cores at f64 evaluation, though it can win a whole layout, where the solve is over half (measured 2026-12-23; the first argued, [R4-RTX](verdicts/08c-gpu-placement.md#r4-rtx-a-consumer-card-in-the-machine-files-open)).
 
 ## What exists, what is measured, what is missing
 
@@ -20,7 +20,7 @@ State: 2026-12-22, `main` at 12c8d9b. Reasoning per idea: [runtime and evaluatio
 | Calibration and three card files | built | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
 | Planner gates and prices | built; places all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
 | **A device stage that runs a batch on a card** | **missing**: `run.unbuilt` returns `not_built` (request 45) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
-| **BSIM4, PSP103 or any production model on a card** | **missing** (request 46) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
+| **BSIM4, PSP103 or any production model on a card** | in `main` **missing** (request 46); on `card-core` the bench's BSIM4, bit for bit the library's | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
 | A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres) |
 | Card rows for lane batches | missing, so no sweep can be placed | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
 | AMD | images are built; none has ever run | [r3 hardware](sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip) |

@@ -392,3 +392,21 @@ Nothing is gained on a card where a wait costs some 6 us and an application 100:
 
 ### card-group Smaller groups for the transistor's launch: DISCARDED below 128 threads
 From 256 to 128 threads a tenth is won; below that nothing changes, so the processor is full and its two double-precision units a clock are the limit. What helped was elsewhere: all cards of a kernel in one launch, 2.7 to 1.0 ms a round, where eleven launches had each filled under half of the processors.
+
+### card-step One step at a time on a card: DISCARDED
+- **What it is.** The CPU's own method moved over: each Newton iteration of each step solved alone behind the held inverse.
+- **What closed it (2026-12-23).** 3,268 rounds and 15,429 applications on `digital_pll_use` against 326 and 2,212 in a window of 12 (counted); `loop.cu` on `logic_10k` 285 ms against 153 (measured, RTX 3070).
+- **Reasoning.** A card pays by the wait and by the launch, and both come once a round and once an application. Twelve steps at once make seven times fewer of either for a tenth more evaluations.
+- **What would reopen it.** A card that needs no wait to read a verdict.
+
+### card-patch Exact patches on the rows the held matrix misses: DISCARDED for card-own
+- **What it is.** After the held solve, a few rows chosen each round are solved exactly in small clusters.
+- **What closed it (2026-12-23).** 2,605 applications for 2,338 with every row's own diagonal on `digital_pll_use`, 3,080 for 2,629 on `caravel_clocking_use` (counted); the layout's solve 375 ms for 335 (measured, RTX 3070).
+- **Reasoning.** Nine of ten clusters were a single row. For those the patch is the diagonal, with a choice, an inverse and a clustering a round on top.
+- **What would reopen it.** Rows that leave the held matrix together, in clusters a diagonal cannot stand for.
+
+### card-poly A kept polynomial in place of GMRES on a card: DISCARDED for now
+- **What it is.** The polynomial of an earlier round's directions is applied without dot products and without a wait.
+- **What closed it (2026-12-23).** Saves at most 30% of the solve: dots, updates and waits (argued from the parts of an application, RTX 3070); one product with it in f32 takes 0.72 of f64's time (measured there).
+- **Reasoning.** It is a second way to solve with its own test for when it no longer fits. The first way had to stand before it.
+- **What would reopen it.** The paid run, if waits and dots are over a third of an application on an H100; it uses the same kernels.

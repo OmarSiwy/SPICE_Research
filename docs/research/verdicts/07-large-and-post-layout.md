@@ -383,6 +383,8 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **What would improve or reopen it.** The time on 8 to 32 cores. The unseen circuits have not met it.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-inverse.cpp`.
 
+**2026-12-23, for the card's loop, measured.** Made from the core's own thinned factor, its triangle inverted by columns (`research/campaign/card/core/inverse.zig`; its line committed first). At most 10 ms on four cores was asked: 8.1, 7.9 and 2.9 ms on `digital_pll_use`, `caravel_clocking_use` and `logic_10k`, the longest single length 10.0. At most 5% more applications: +1.8, +0.6 and -0.6%. **What the factor leaves out counts, what the inverse leaves out hardly does:** with the core's own cut of 1e-3 the making takes a third, but `digital_pll_use` 60% more applications; the card's takes 1e-5. `tran_post_2k` took 76 ms, 75 of them in one node of 10,958 rows whose triangle was walked for every column; held-met (branch `held-invert`) makes it 6.8. In the loop two products take some 40 us of an application on an RTX 3070.
+
 ### mx-window A window of steps on thinned held inverses: DISCARDED (its line missed on digital_pll; open for others)
 
 - **What it is.** r5w-W's coupled system solved for all steps at once by GMRES, the coupling in time exact in the product and left out of the preconditioner (or walked there, step after step).
