@@ -120,7 +120,7 @@ The planner leaves replay out of a whole circuit as soon as one model in it reme
 
 [Log](logs/kept-state.txt), core at the branch without the step machine. It holds on `logic_1k_flipflop`, `ring_1k` and `tran_post_2k`. The four misses are mostly the test's:
 
-- `logic_1k`, `sampler_1k`, `digital_pll`, `sram_1k`: a divider never switched, for its clock does not rise twice across 0.5 V in the run. Nothing was tested there.
+- `logic_1k`, `sampler_1k`, `digital_pll`, `sram_1k`: a divider never switched, for its clock does not rise across 0.5 V often enough in the run. Nothing was tested there.
 - `sram_1k` besides: the two arms' times differ by up to 2.6e-18 s, without dividers as well. "The same steps" was read bit by bit; rejections and step counts are equal.
 
 Where dividers switched the arms are at most 0.30 uV apart, as without them (`ring_1k` 0.035 and 0.035, `logic_1k` 0.302 and 0.301). A second attempt needs decks whose clocks rise often enough, seen before the line is written, and steps compared by count.
