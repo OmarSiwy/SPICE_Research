@@ -127,6 +127,10 @@ const unmapped = [_][]const u8{
     "wline_3",       "wline_4",
 };
 
+/// What VerA makes of a model: its device, the device with the slopes only
+/// `abi.Inside` asks for, or the straight-line kernel of a card shape.
+const Product = union(enum) { device, inside, kernel: Build.LazyPath };
+
 /// Between the models' names and the kernels' in the root of `production`.
 const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
 
@@ -311,10 +315,6 @@ fn contractFiles(b: *Build, vera: *Build.Dependency) []const Build.LazyPath {
     }
     return files.items;
 }
-
-/// What VerA makes of a model: its device, the device with the slopes only
-/// `abi.Inside` asks for, or the straight-line kernel of a card shape.
-const Product = union(enum) { device, inside, kernel: Build.LazyPath };
 
 /// The Zig file VerA generates from `model`: one run of `vera`, keyed on its
 /// arguments, its source, the include it reads, the shape and VerA's contract.

@@ -319,31 +319,35 @@ fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
 }
 
 /// What the `.save` cards name, and whether every column is kept: where they
-/// name nothing, or `all`. Of a `.print` only what is inside a device is
-/// read, the one thing a plot has not got by itself.
+/// name nothing, or `all`. Of a `.print` and a `.meas` only what is inside a
+/// device is read, the one thing a plot has not got by itself.
 fn savedNames(evaluator: *Evaluator, arena: Allocator) Error!struct { []Saved, bool } {
     var list: std.ArrayList(Saved) = .empty;
     var all = false;
     var names_some = false;
-    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print) {
+    for (evaluator.outline.controls.items) |control| if (control.kind == .save or control.kind == .print or control.kind == .measure) {
         var cursor = evaluator.outline.files.at(control.rest);
         while (cursor.peek() != 0) {
-            if (cursor.take(',')) continue;
             const place = cursor.place();
+            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
+            if (cursor.insideName()) |word| {
+                names_some = names_some or control.kind == .save;
+                const column = try arena.dupe(u8, word);
+                _ = std.ascii.lowerString(column, column);
+                for (list.items) |known| {
+                    if (std.mem.eql(u8, known.column, column)) break;
+                } else try list.append(arena, .{ .column = column, .place = place });
+                continue;
+            }
+            if (control.kind != .save) {
+                cursor.at += 1;
+                continue;
+            }
+            names_some = true;
+            if (cursor.take(',')) continue;
             const word = cursor.word();
-            names_some = names_some or control.kind == .save;
             if (std.ascii.eqlIgnoreCase(word, "all")) {
                 all = true;
-                continue;
-            }
-            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
-            if (word.len > 1 and word[0] == '@') {
-                const column = try arena.dupe(u8, word);
-                try list.append(arena, .{ .column = std.ascii.lowerString(column, column), .place = place });
-                continue;
-            }
-            if (control.kind == .print) {
-                if (word.len == 0) cursor.at += 1;
                 continue;
             }
             if (word.len == 0) return evaluator.notes.refuse(&evaluator.outline.files, .form, place, "a name to save is missing", .{});

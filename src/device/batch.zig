@@ -53,6 +53,10 @@ const Batch = circuit.Batch;
 const NodeId = circuit.NodeId;
 const ValuePlane = circuit.ValuePlane;
 
+/// Points of a solved circuit, as a result holds them: each point `stride`
+/// values, the circuit's unknowns in their order from the `first` on.
+pub const Points = struct { data: []const f64, stride: usize, first: usize = 0 };
+
 /// A batch of a production model in a builder: the handle instances are added through.
 pub const ProductionCard = struct {
     id: circuit.BatchId,
@@ -307,10 +311,6 @@ pub fn dcPatternOf(batch: Batch, rows: []u64) void {
 pub fn insideOf(batch: Batch) []const [*:0]const u8 {
     return vera_map.insideOf(models.productionOf(kindOf(batch)) orelse return &.{});
 }
-
-/// Points of a solved circuit, as a result holds them: each point `stride`
-/// values, the circuit's unknowns in their order from the `first` on.
-pub const Points = struct { data: []const f64, stride: usize, first: usize = 0 };
 
 /// Writes into `out` the values `insideOf` names of `instance` at every one
 /// of `points`, value by value: value `k` at point `p` stands at

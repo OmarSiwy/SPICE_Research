@@ -17,6 +17,7 @@
 //!     - `pub fn string(cursor: *Cursor) []const u8`
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
+//!     - `pub fn insideName(cursor: *Cursor) ?[]const u8`
 //!     - `pub fn plainNumber(cursor: Cursor) ?f64`
 //!     - `pub fn place(cursor: Cursor) Place`
 
@@ -149,6 +150,17 @@ pub const Cursor = struct {
                 }
             },
         };
+    }
+
+    /// The next word where it is `@device[value]`, a value inside a device,
+    /// the cursor moved past it; null, the cursor on what is there, for all else.
+    pub fn insideName(cursor: *Cursor) ?[]const u8 {
+        if (cursor.peek() != '@') return null;
+        const start = cursor.at;
+        const end = std.mem.findAnyPos(u8, cursor.text[0..cursor.end], start, "] \t\r\n") orelse return null;
+        if (cursor.text[end] != ']') return null;
+        cursor.at = @intCast(end + 1);
+        return cursor.text[start..cursor.at];
     }
 
     /// The number at the cursor where the value is that and no more; null for one to compute.

@@ -477,11 +477,10 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             if (!isSettled(name)) try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "option '{s}' is not read", .{evaluator.outline.files.wordAt(item.place)});
         },
         // A value inside a device is asked for by the device's name.
-        .save, .print => while (cursor.peek() != 0) {
-            asked.settings.names = asked.settings.names or cursor.peek() == '@';
-            if (cursor.word().len == 0) cursor.at += 1;
+        .save, .print, .measure => while (cursor.peek() != 0) : (cursor.at += 1) {
+            asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
         },
-        .initial, .nodeset, .measure, .step => {},
+        .initial, .nodeset, .step => {},
     }
 }
 

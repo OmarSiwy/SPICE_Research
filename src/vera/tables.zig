@@ -30,6 +30,10 @@ const unknowns_max = 64;
 /// the two it reads after a step: none of them is remembered state.
 const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name" };
 
+/// A value a model names of itself: its position in VerA's `op_vars`, and
+/// whether devices side by side add it up.
+pub const Inside = struct { variable: usize, adds_up: bool };
+
 /// The translated tables of `V`: what both the evaluation and the layout read.
 pub fn Tables(comptime V: type) type {
     @setEvalBranchQuota(100_000);
@@ -133,10 +137,6 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .state_defaults = &state_defaults,
     };
 }
-
-/// A value a model names of itself: its position in VerA's `op_vars`, and
-/// whether devices side by side add it up.
-pub const Inside = struct { variable: usize, adds_up: bool };
 
 /// The operating-point variables of device `V` whose declaration says in
 /// what unit they are; one without is the model's own business. By its unit

@@ -750,6 +750,33 @@ test "a value inside a transistor is ngspice's, and is there where it is asked f
     try testing.expectApproxEqRel(wanted[1][1], try last(told.results[0], "@x1.m1[gm]"), 2e-6);
 }
 
+test "a measurement names a value inside a transistor, saved or not" {
+    // Oracle: ngspice 47's numbers of the test above, and their quotient.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", inner ++
+        \\.dc vg 0.8 0.9 0.1
+        \\.save v(d)
+        \\.meas dc current find @M.x1.m1[ID] at=0.9
+        \\.meas dc efficiency find par('@m.x1.m1[gm]/@m.x1.m1[id]') at=0.9
+        \\.meas dc whole param='current*efficiency'
+    );
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    const cards = try deck.measures(arena.allocator(), &notes);
+    var values: [3]f64 = undefined;
+    output.measureValues(cards, .dc, told.results[0], &values);
+    for ([_]f64{ 1.605353138998e-3, 5.798192100121e-3 / 1.605353138998e-3, 5.798192100121e-3 }, values) |wanted, value| try testing.expectApproxEqRel(wanted, value, 2e-6);
+    try testing.expectEqual(@as(usize, 0), notes.rows.items.len);
+}
+
 test "the slopes inside a transistor are those of its current" {
     // Oracle: the difference of `id` itself over two steps of 10 uV; the velocity limit `vtl` is where ngspice's `gm` is not it.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -795,7 +822,7 @@ test "a value nobody can give is named, with those the model has" {
         "'@m2[ft]' is not given: its model names vth vdsat id gm gds gmbs cgso cgdo cgg",
         "'@m9[id]'" ++ none,
         "'@vd[dc]'" ++ none,
-        "'@m2[gm'" ++ none,
+        "nothing called 'v(@m2[gm)' to save",
     }, notes.rows.items) |wanted, note| try testing.expectEqualStrings(wanted, note.text);
     try testing.expectEqual(@as(usize, 4), notes.rows.items.len);
 }

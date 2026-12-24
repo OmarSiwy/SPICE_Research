@@ -48,8 +48,8 @@ pub fn exportInside(comptime V: type, comptime Own: type, comptime name: [:0]con
         break :list list;
     };
     exportEntries(abi.Inside, struct {
-        pub const names: abi.Names = .{ .count = spelled.len, .list = &spelled };
-        pub fn values(chunk: *const abi.Chunk) callconv(.c) void {
+        const names: abi.Names = .{ .count = spelled.len, .list = &spelled };
+        fn values(chunk: *const abi.Chunk) callconv(.c) void {
             if (comptime listed.len == 0) return;
             const given: *const V.Model = @ptrCast(@alignCast(chunk.card));
             if (comptime V == Own) return evaluate.Evaluation(V).inside(given, chunk);
