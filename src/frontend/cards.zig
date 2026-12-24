@@ -75,6 +75,8 @@ pub const Found = struct { row: u32, frame: *Frame };
 /// Every card of one circuit.
 pub const Cards = struct {
     arena: Allocator,
+    /// Whether the deck asks for a noise: `models.noisy` is read only then.
+    noise: bool = false,
     rows: std.ArrayList(Card) = .empty,
     ranked: std.AutoHashMapUnmanaged(u128, u32) = .empty,
     evaluated: std.AutoHashMapUnmanaged(Found, *const Model) = .empty,
@@ -122,6 +124,8 @@ pub const Cards = struct {
         var list: std.ArrayList(device.Parameter) = .empty;
         try list.append(cards.arena, .{ .name = "type", .value = kind.polarity });
         var level: f64 = 1;
+        // ngspice's own where a card names none.
+        var version: f64 = 4.8;
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 const flag = cursor.word();
@@ -133,8 +137,10 @@ pub const Cards = struct {
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
                 return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
-            // Which release of ngspice's own code to run: there is one here.
+            // Which release of ngspice's own code to run: there is one here, but `inUnits` asks. `4.8.2` is 4.8.
             if (item.key == comptime names.of("version")) {
+                var at = cursor.at;
+                version = @import("number.zig").read(cursor.text, &at) orelse version;
                 cursor.skipValue();
                 continue;
             }
@@ -160,7 +166,10 @@ pub const Cards = struct {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'{s}' of this .model is left out, as ngspice does", .{row[1]});
                 made.parameters = dropped(made.parameters, row[1]);
             };
-            models.inUnits(name, made.parameters);
+            if (!cards.noise) for (models.noisy) |row| {
+                if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
+            };
+            models.inUnits(name, version, made.parameters);
         }
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);

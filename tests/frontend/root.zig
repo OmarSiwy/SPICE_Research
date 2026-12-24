@@ -243,6 +243,21 @@ test "a deck and a dump of one circuit give one circuit" {
     }
 }
 
+test "an analysis the engine refuses hands its reason to the deck's user" {
+    // Oracle: DECISIONS M6. Meyer's gate charge, which a level 1 has once `tox` is given, is right at an operating point alone.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "", " tox=1e-8" }, .{ false, true }) |oxide, refused| {
+        const answers = try answer(arena.allocator(), "refusal\nvd d 0 1\nvg g 0 1\nm1 d g 0 0 n w=1u l=1u\n.model n nmos level=1 vto=0.5" ++ oxide ++ "\n.op\n.tran 1n 10n\n");
+        try testing.expectEqual(refused, answers.refusal != null);
+        if (refused) try testing.expectEqualStrings("mos1", @tagName(answers.refusal.?.charge));
+        for (answers.results, answers.statuses) |result, status| {
+            const right = !refused or std.mem.eql(u8, result.plotname, "Operating Point");
+            try testing.expectEqual(right, status == .complete);
+        }
+    }
+}
+
 test "a circuit of subcircuits, parameters and branches is the circuit written flat" {
     // Oracle: the flat deck, expanded by hand in the order the reader places things:
     // a body's own elements, then its calls.
@@ -487,6 +502,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nr1 a 0 10 %3\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
@@ -570,6 +586,26 @@ test "a device runs at the circuit's temperature, at one of its own, or so much 
             errdefer std.debug.print("{s} {s}: {d}\n", .{ case[0], name, last(told.results[0], name) catch 0 });
             try testing.expectApproxEqRel(expected, try last(told.results[0], name), relative);
         }
+    }
+}
+
+test "what a card says of noise counts where the deck asks for one" {
+    // Oracle: ngspice 47 `b4set.c`: TNOIMOD 1 makes two nodes inside a transistor where the deck has a `.noise`, else
+    // none, whichever analyses stand beside it; LINTNOI and IDOVVDS are read in `b4noi.c` alone.
+    const deck = "t\nv1 d 0 1 ac 1\nm1 d d 0 0 n l=1u w=1u\n.model n nmos level=14 {s}\n.op\n.ac dec 1 1 10\n{s}";
+    const noise = ".noise v(d) v1 dec 1 1 10\n";
+    for ([_]struct { []const u8, []const u8, u32 }{
+        .{ "tnoimod=0", noise, 0 },
+        .{ "tnoimod=1", noise, 2 },
+        .{ "tnoimod=1 lintnoi=1n idovvds=1n", "", 0 },
+    }) |case| {
+        errdefer std.debug.print("{s} {s}\n", .{ case[0], case[1] });
+        var buffer: [256]u8 = undefined;
+        var read: Read = undefined;
+        try read.init(testing.allocator, try std.fmt.bufPrint(&buffer, deck, .{ case[0], case[1] }), 1);
+        defer read.deinit(testing.allocator);
+        // The node `d` and the current of `v1` are the circuit's own.
+        try testing.expectEqual(2 + case[2], read.job.built.circuit.unknown_count);
     }
 }
 

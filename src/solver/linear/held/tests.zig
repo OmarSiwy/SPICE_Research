@@ -774,3 +774,35 @@ test "a length is solved exactly once its directions cost more, a system no iter
     try testing.expect(numeric.singular[0]);
     try testing.expect(std.math.isNan(rhs[0]));
 }
+
+test "nodes that hold on to the rest by less than f32 sees are solved exactly" {
+    // Oracle: by hand. Two nodes joined by 15 S, each with `held_by` to ground and the same current in: both rise
+    // by the current over `held_by`, half a volt. With 1e-6 S, 7e-8 of the diagonal, the iteration's numbers round that hold
+    // away: the solve said solved at 0.554 V. With 1e-3 S it is seen and stays with the held factor.
+    const gpa = testing.allocator;
+    var built = try core.pattern.build(gpa, 2, &.{ .from(0), .from(1), .from(0), .from(1) }, &.{ .from(0), .from(0), .from(1), .from(1) });
+    defer built.deinit(gpa);
+    var factors: sparse_lu.Symbolic = try .init(gpa, built.pattern, .minimum_degree);
+    defer factors.deinit(gpa);
+    var structure = (try Structure.init(gpa, built.pattern, factors.column_of_step)).?;
+    defer structure.deinit();
+    const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors } };
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    for ([_]f64{ 1e-6, 1e-3 }, [_]u64{ 1, 0 }) |held_by, exactly| {
+        const plane = [4]f64{ 15 + held_by, -15, -15, 15 + held_by };
+        const Same = struct {
+            fn fill(context: *const anyopaque, _: Allocator, _: *exec.Pool, _: usize, _: f64, out: []f64) Allocator.Error!void {
+                @memcpy(out, @as(*const [4]f64, @ptrCast(@alignCast(context))));
+            }
+        };
+        var numeric: held.Numeric = try .init(gpa, symbolic, 1);
+        defer numeric.deinit(gpa);
+        var rhs: [2]f64 = @splat(0.5 * held_by);
+        const values: system.Values = .{ .jacobian = &plane, .jacobian_step = &plane, .weights = &.{1}, .iterate = &.{ 1, 1 }, .passive = .{ .context = &plane, .fill = Same.fill } };
+        _ = try held.factor(symbolic, &numeric, values, .{}, gpa, &pool, .w1);
+        try held.solve(symbolic, &numeric, &rhs, gpa, &pool, .w1);
+        for (rhs) |rise| try testing.expectApproxEqRel(0.5, rise, 1e-4);
+        try testing.expectEqual(exactly, numeric.totals().chosen_exact);
+    }
+}

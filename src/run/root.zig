@@ -339,6 +339,11 @@ const Spine = struct {
                     const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
                     if (fault) |found| return .{ .parameter = found };
                 };
+                // So is an answer off a charge the core gets wrong. A sensitivity reads charges in its alternating rows alone.
+                const charged = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
+                    if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
+                } else false else comptime A.requires.contains(.fq_split);
+                if (charged) if (Refusal.ofCharges(spine.gpa, spine.session.circuit) catch return .out_of_memory) |why| return why;
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.

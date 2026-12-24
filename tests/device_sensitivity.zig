@@ -96,11 +96,12 @@ const stage_sweep: small_signal.Sweep = .{ .scale = .decade, .points = 1, .start
 /// The same of the shared example, whose resonance is at 14 kHz.
 const shared_sweep: small_signal.Sweep = .{ .scale = .decade, .points = 1, .start = 10, .stop = 1e5 };
 
-/// The devices' own card and the geometry each stage gives with it.
+/// The devices' own card and the geometry each stage gives with it. MOS1's has overlaps and no
+/// oxide: with one, whatever reads its charge is refused (`run.Refusal.charge`).
 const stages = [_]Stage{
     .{ .name = "bsim4", .kind = .bsim4va, .card = cards.bsim4_nch.parameters ++ &[_]device.Parameter{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } }, .supply = 1.2, .input = 0.6, .load = 10e3, .parameters = &.{ "vth0", "u0", "w", "l", "voff", "k1", "vsat" } },
     .{ .name = "psp103", .kind = .psp103, .card = cards.psp103_n.parameters ++ &[_]device.Parameter{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 0.1e-6 } }, .supply = 1.2, .input = 0.6, .load = 5e3, .parameters = &.{ "w", "l", "vfbo", "toxo", "uo" } },
-    .{ .name = "mos1", .kind = .mos1, .card = &.{ .{ .name = "vto", .value = 0.5 }, .{ .name = "kp", .value = 1e-4 }, .{ .name = "lambda", .value = 0.05 }, .{ .name = "gamma", .value = 0.4 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "cgso", .value = 1e-9 }, .{ .name = "cgdo", .value = 1e-9 }, .{ .name = "tox", .value = 1e-8 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 1e-6 } }, .supply = 3, .input = 1.2, .load = 10e3, .parameters = &.{ "vto", "kp", "lambda", "w", "l", "cgdo" } },
+    .{ .name = "mos1", .kind = .mos1, .card = &.{ .{ .name = "vto", .value = 0.5 }, .{ .name = "kp", .value = 1e-4 }, .{ .name = "lambda", .value = 0.05 }, .{ .name = "gamma", .value = 0.4 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "cgso", .value = 1e-9 }, .{ .name = "cgdo", .value = 1e-9 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 1e-6 } }, .supply = 3, .input = 1.2, .load = 10e3, .parameters = &.{ "vto", "kp", "lambda", "w", "l", "cgdo" } },
     .{ .name = "diode", .kind = .diode, .card = &.{ .{ .name = "is", .value = 1e-14 }, .{ .name = "n", .value = 1.05 }, .{ .name = "rs", .value = 10 }, .{ .name = "cjo", .value = 1e-12 }, .{ .name = "vj", .value = 0.8 }, .{ .name = "tt", .value = 1e-9 } }, .supply = 1, .input = 0.1, .load = 1e3, .parameters = &.{ "is", "n", "rs", "cjo", "tt" } },
 };
 

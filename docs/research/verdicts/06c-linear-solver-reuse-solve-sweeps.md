@@ -390,7 +390,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Counted** (`research/flows/count.py`: a made-up block of 3,000 gates, f32, the core's stop, the held matrix factored whole; harder than our decks). At 1 ps 10 to 12 directions with 1, 10 or 100 coils of 0.1 or 1 nH, for 11 to 12 with an ideal supply. At 10 ps 36 to 42 for 38 to 40, but two solves of twelve stalled, both with ten coils behind a factor of half the step. With the row kept and its current near zero, nine of twelve stalled at 10 ps; at 1 mA it does as well as taken out. At 100 ps every solve stalls, the ideal supply's too.
 - **What it assumes.** `1/z` within some 1e5 of its nodes' own conductances, else f32 loses the difference of the two nodes: then f64 and the exact factor, as now.
 - **Not covered.** Mutual inductance, whose row names another current, and controlled sources: refused as today.
-- **Measured** (Ryzen 9 3950X, whole runs; the share of what the refusal costs that comes back, one core and four). A 0 V source in the supply 98 and 97%, in one gate's wire 97 and 92%, a bond wire of 1 nH 50 and 35% for a line of 80%. The bond wire's transient alone, from a given start, 99 and 92%: the rest is its operating point ([coil-start](#coil-start-a-coil-taken-for-a-wire-where-the-operating-point-looks-for-supplies-open)). Steps, iterations and errors are the exact factor's.
+- **Measured** (Ryzen 9 3950X, whole runs; the share of what the refusal costs that comes back, one core and four). A 0 V source in the supply 98 and 97%, in one gate's wire 97 and 92%, a bond wire of 1 nH 50 and 35% for a line of 80%. The bond wire's transient alone, from a given start, 99 and 92%: the rest is its operating point ([coil-start](#coil-start-a-coil-taken-for-a-wire-where-the-operating-point-looks-for-supplies-taken)). Steps, iterations and errors are the exact factor's.
 - **Tried and taken out: a stop that knows of the currents.** In a nearly linear circuit an ammeter's current near zero asked for one iteration of 126 more. Solving every system both ways showed why: after a move of 16,000 tests the volts were good to 0.0007 of theirs and the current off by 9 of its own. A least reach by each current's test mended the quiet solves, not that one, and cost up to 0.7 directions a solve on real decks whose iterations never differed.
 - **Cost.** 345 lines of code where 180 were estimated: the order in which sources hang on each other, and the way back, took the rest. 2 to 3% of a run, serial, so 1,000 transistors with such an unknown on four cores run 4 to 7% slower than with the exact factor. Reading the assembled plane in place, with only the touched entries set apart, would save most of that for a second path in the fill.
 
@@ -419,12 +419,27 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 **2026-12-23, read, not run** ([research/espice](../../../research/espice/README.md)): the twelve matrices of that day are real. ESpice has both: the doubled real system on the lanes of its real factor, and `lane/clu.zig`, complex, its pivots chosen on a real matrix of the moduli. *Ours* is complex alone (`ComplexNumeric`), pivots from the operating point. *Why complex is better:* a pair is 4 multiplies and one index where the doubled form has 8 and four, and the doubled pattern costs twice the ordering. What the race of 22 December found better in ESpice's AC is its planes, not the form: `sv-ac-planes`, still planned.
 
-### coil-start A coil taken for a wire where the operating point looks for supplies: OPEN
+### held-blind A held matrix with something in it that f32 does not see: TAKEN
+
+- **What it is.** The solves behind a held factor run in f32. Nodes joined by 15 S and held by 1e-6 have a hold of one last place of the diagonal, and the answer comes out wrong and called solved. The held factor's pivots over their diagonals, made in f64, show it.
+- **Measured** ([log](../../../research/held/logs/held-blind.txt), DECISIONS HF15). `ab_opamp` behind the pinned held factor 0.124 mV off, then 0; 120 other decks keep every byte, and all 127 at the defaults. The least pivot of 123 decks is 1.6e-7 there and 1.1e-5 on the next.
+- **Lesson.** The 3 mV `steps` found were MOS 2's charge for the most part and the solve for 0.12. A BSIM4 opamp with the same pair behind its output has the same fault, a thousand times smaller.
+
+### held-shape The held factor's shape tried at a step that circuits take: OPEN
+
+- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good, at whatever step it runs. A bias node behind a coupling capacitor is such a pair.
+- **What it would take.** The shape needs no pivots, only which entries stay: a pivot that is not positive could stand at its diagonal's last place there. The steps' own factors are judged on their own (HF15).
+- **Not measured.** What a large circuit with one such node loses: up to what the held factor wins it, 5 times on `logic_10k`.
+
+### coil-start A coil taken for a wire where the operating point looks for supplies: TAKEN
 
 - **What it is.** The start that needs 2 iterations on a chip (ST1) looks for its rails from the sources through resistors. A coil is a device of the model library, so the search ends at it, the rail is an unknown like any other, and every stage hangs on it.
 - **Measured.** `logic_10k` behind 1 nH and 0.1 ohm: 97 iterations, one plain and 96 up the gmin ladder; with 1 mohm where the coil was, 2. Each of the 97 makes an exact factor of the transient's pattern, under minimum degree, since HF11 leaves the dissection out where a held factor serves the transient. Together that is some 1.2 of the 1.6 s a run takes on one core (estimated from the regions).
 - **What it takes.** An edge for a two-terminal device whose third unknown is a current (`flows`, HF12) and whose row has no conductance of its own at DC; `release` then has to count that edge, since it judges a node by the conductances on its row.
 - **What could go wrong.** A coil that is no supply's, in a converter or an oscillator: `release` must free it, as it frees a node under a load resistor.
+- **Taken, 2026-12-24** ([log](../../../research/starts/logs/coil-start.txt), DECISIONS ST4). Nodes that coils join count as one: a source's node stands for them where there is one, `release` judges their rows together with the resistors among them left out, and the coils' currents weigh nothing. `logic_10k` behind its coil 97 iterations to 2, the run 0.39 at one core and 0.35 at four; `logic_1k` 0.94. The error against the fine reference is the same, 21 decks without a coil keep their bytes and their time.
+- **Coils that are no supply's.** 14 circuits, converters, tanks, chokes, a coil under a load, bond wires: never more iterations than from zero, always the same point. Three small ones, which main's start solved whole, take one or two iterations more than there. A coil with a large resistance of its own is the case that loses: a loaded rail behind 1 or 10 kohm in the coil costs ten iterations, `itl4`, at one input of two, and wins twenty at the other.
+- **Lesson.** Two nodes on one coil must be judged as one. Judged apart, each would hold the other up, and a converter's output would stay at the ground its load ties it to.
 
 ### held-stall A stalled held solve gets a factor of its own matrix at once: TAKEN
 

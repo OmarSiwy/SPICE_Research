@@ -1759,6 +1759,16 @@ PSP103 and the diode `sim_reads` is all false; MOS1 reads `iteration` and
 static values are exact. A time-domain analysis needs V1 answered before
 MOS1's transient charges can be mapped. Alternative: a host-written
 `SimState` column, which changes the contract.
+*Enforced since 24 December 2026.* MOS2, MOS3, MOS6 and MOS9 have the same
+charge; of the models generated these five alone declare that they read the
+iteration (`sim_reads`). An analysis that reads charges (its `requires`
+holds `fq_split`; a sensitivity, its alternating rows) is refused with the
+model's name (`run.Refusal.charge`) where such a card has an oxide: before,
+it stopped with "timestep too small" or was called complete and wrong. A
+MOS1 or MOS6 card without one runs as before. Of the coverage set's decks
+with these models 29 transients, an AC and a noise analysis are refused,
+operating points and sweeps are not. It goes when the charge is kept as
+ngspice keeps it (request 60).
 
 **M7. A production model runs one point per library call, at any lane width (updated by ML2: one call per chunk, one point per element).**
 The kernel at width W calls the library W times, a lane each, so width W
@@ -4089,8 +4099,11 @@ component past `block_max` holds over half the unknowns, P4's registered line.
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
 
 **ST4. Where no ideal source holds a rail, the start is a guess with a bounded cost.**
-(An inductor costs `logic_10k` 97 iterations for 2 and, since HF13, most of its run: `coil-start` in the research index.)
-A rail on a source follower, a regulating loop, an inductor or a current
+*A coil is no such case any more* (24 December 2026, `coil-start` in the research index): it is a wire at rest, so the nodes that coils join are one to the search
+for supplies and to the test that frees a node, and a coil's row gives the farther one's voltage as a source's does. `logic_10k` behind 1 nH and 0.1 ohm finds its operating point in 2 iterations for 97, and its run takes 0.39 of the
+time at one core and 0.35 at four. A coil is known by its shape, two terminals and a current whose row holds a flux; its series resistance is not looked at. The loaded grid below behind a coil of 1 or 10 kohm of its own
+starts at the wrong voltage: at 0.55 V in Newton gives the start up, 35 and 36 iterations for 25 and 26 from zero, at 0 V in it takes 5 and 4 for them; the point is the same.
+A rail on a source follower, a regulating loop or a current
 sink is a net no source reaches, or one a load alone ties to the other
 rail. The first leaves the stages in one component, which refuses the start
 (ST2); the second is held at the wrong rail, and Newton gives it up after
@@ -4098,9 +4111,9 @@ rail. The first leaves the stages in one component, which refuses the start
 had been no start. `tests/wave_order.zig` checks all four, at two inputs,
 against the rail solved by hand and the ladder's own point. On a 6 by 6 BSIM4 grid with 10 kohm
 loads the Newton iterations from zero and with the start, at 0 V and
-0.55 V in, are 14, 8 and 15, 25 on the follower; 18, 28 and 17, 27 on the
-regulating loop; 16, 16 and 12, 12 on the inductor; 12, 22 and 12, 22 on
-the sink. So on a loaded regulated rail, an ordinary block behind an LDO,
+0.55 V in, are 8, 8 and 17, 27 on the follower; 8, 18 and 17, 27 on the
+regulating loop; 7, 2 and 15, 2 on the inductor; 7, 17 and 8, 18 on
+the sink (24 December 2026). So on a loaded regulated rail, an ordinary block behind an LDO,
 the start is a loss of 10 iterations. Kept: no wrong point, and the cost has
 a bound. To be revisited with a real regulator deck; an early sign, such as
 a third update that does not contract, was not looked for.
@@ -4937,6 +4950,13 @@ exact factor's as before, 1.01 of the time.
 *The f64 try* was walked on none of 21 decks with the member pinned. After the mend it was tried twice on the four stretched decks: once in vain, once for 1.1 ms where an exact solve takes 0.1. `gcr.Space` keeps its type parameter, now
 always f32, until the branch `align`, which works on that file, is in.
 
+**HF15. A pivot under 1e-6 of its diagonal is none, and the exact factor serves that length of step.**
+The solve runs in f32, whose last place is 6e-8 of a row's diagonal. A group of nodes joined far more tightly than it is held, two ends of 1 uF behind 100 Mohm, has its hold rounded away: the residual of moving
+them together is nothing, and the solve says solved with an answer that is off by some 6e-8 over the hold's share. `ab_opamp` was 0.12 mV off on such a pair, `complete`. The held factor's pivots, made in f64, are that
+share, so the test costs one comparison an unknown and factor, and where it fails the way out is the one for a pivot that is not positive. At the line a solve is some 6% off its own update, which Newton's next pass
+sees; the deck nearest above it of 123 stands at 1.1e-5 and is within 3e-8 mV of the exact factor. Not judged where the planner tries the shape at 1 ps: there every large capacitor fails.
+*Alternatives:* a second try in f64 (HF14 took it out, and the matrix in f64 costs every solve its bandwidth); the true residual after each solve, a product more for all to catch one in 123.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
@@ -5387,5 +5407,16 @@ names, taken by `Card.set`. So they stand before the card is checked and before 
 library's interface keeps its version. Diode and `mos1` agree with ngspice 47 to 1e-5 at 85 degrees, BSIM4 to 1e-3; the
 bench's BSIM4 cards from -40 to 85.
 **NL9. Nothing is answered without a word.** A parameter that ngspice's model reads and the engine's lacks is refused
-where it is not zero (`models.missing`, found by `research/frontend/missing.py`); one ngspice does not know either is
-named and left out, as there. A transistor model without charges (`bsim3`) is refused where charges move.
+where it is not zero (`models.missing`; `research/frontend/missing.py` ends with 1 where that list and the models differ,
+and holds the reason of each name that may be left out); one ngspice does not know either is named and left out, as there.
+What acts in a noise alone (`models.noisy`: BSIM4's `tnoimod`, `lintnoi`, `idovvds`) is read where the deck asks for a
+noise, as ngspice makes the two nodes of `tnoimod` 1 only then; made for every card they cost 1.23 to 1.41 of a run's time
+(measured, branch `sky130`). A transistor model without charges (`bsim3`) is refused where charges move.
+*Mended on 24 December 2026:* the list was copied by hand from the script's print, and BSIM4's row was left behind, `lintnoi` in
+it: 637 of SkyWater's 918 cards set it, with a warning and no refusal. The script now reads the list itself, and asks two SOI models and
+ngspice's older releases, which it had not; that found BSIM3's `acm` and `lmlt`, the SOI models' `shmod`, and `vbi`, a JFET's second name for `pb`.
+**NL10. A card's values are in ngspice's units, and those depend on its `version`.** ngspice changes some values as it reads a card
+(`spicelib/devices/*/*mpar.c`, every one looked at): BSIM4's `ndep` above 1e20 and `nsd` and `ngate` above 1e23 are per cubic metre, but before
+4.8 the limit of the last two is 1.000001e24; a diode's `xom` and `xoi` are in angstrom. `models.inUnits` does the same. The limit is met to the bit: `1e+23` is a digit
+above it as ngspice reads numbers and `1.0e+23`, SkyWater's spelling, is not. The oxides were read as metres until 24 December 2026, a capacitance 1e10 times too small.
+The equations are 4.8's for every `version`.
