@@ -102,8 +102,11 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
 /// converged, its values then settled for the steps after it.
 fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: sweep.Moved) bool {
     const site = context.site;
-    const converged = moved.within and !lane.limited[0] and lane.iterates >= 2;
-    if (!converged and !lane.singular and lane.led < context.accuracy.itl4) return false;
+    const passed = moved.within and !lane.limited[0] and lane.iterates >= 2;
+    const converged = passed and (window.room.len == 0 or turn.attempt.accepted > 0 or balanced(window, context, lane, turn));
+    // One that passed and does not balance goes on: a shorter step would start from the same voltages.
+    const limit = if (passed) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4;
+    if (!converged and !lane.singular and lane.led < limit) return false;
     const measured = probe.begin(site.io);
     var outcome: clock.Outcome = .{ .converged = converged, .bound = 0, .promoted = 0 };
     if (converged) {
@@ -124,6 +127,17 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
     window.end = turn.after;
     window.rounds = turn.round;
     return converged;
+}
+
+/// Whether the first step from given voltages balances its currents at the
+/// lane's iterate (DECISIONS C12): the devices are limited from those
+/// voltages there, and no solve made them.
+fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
+    const n: usize = context.system.unknown_count;
+    const residual = window.room[0..n];
+    sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);
+    for (residual) |*sum| sum.* = -sum.*;
+    return solver.nonlinear.balance.missing(window.room[n..], context, .{ .lanes = 1, .x = turn.point.x, .planes = &lane.planes, .cells = lane.stage.cells, .residual = residual }, 0) == null;
 }
 
 /// The values a converged step publishes: the point evaluated, as ngspice,

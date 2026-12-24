@@ -429,9 +429,7 @@ pub fn Flow(comptime T: type) type {
             const lanes = flow.lane_count;
             for (flow.state.verdicts, flow.state.iterations, 0..) |verdict, taken, lane| {
                 if (verdict != .converged or taken != iteration) continue;
-                if (solver.nonlinear.balance.missing(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, lane) == null) continue;
-                flow.state.refuse(lane);
-                for (0..context.system.unknown_count) |unknown| flow.x[laneIndex(unknown, lane, lanes)] += flow.rhs[laneIndex(unknown, lane, lanes)];
+                solver.nonlinear.balance.refuse(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, &flow.state, flow.rhs, lane);
             }
         }
 
