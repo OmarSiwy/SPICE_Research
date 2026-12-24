@@ -2278,6 +2278,20 @@ their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.
 
+**VK11. PSP103's kernel: a product needs a factor only where the other can be nonzero. (The line below was committed before any code and any run, 23 December 2026.)**
+Request 48, for the reason in VK7. The change is in VerA (`src/codegen/device/kernel/guards.zig`); here come back the four shapes that 0c32a9e took out.
+The 5,000 points: drain, gate, source and bulk each from 0, 0.35, 0.7 and 1.2 V at 2,500 of them, and uniform within 1.2 V either side of ground at the other 2,500, on each shape, seeds in the test.
+*The line.*
+- None of the 5,000 points gives a current, a charge or a partial that is not finite, on any of the four shapes, at widths 1 and 4.
+- Every value and partial is within 1e-12 of VerA's own evaluation of the card, relative to the largest entry of its plane at that point (currents, charges, conductances, capacitances). Where one is not,
+  ngspice 47 with the same `psp103.va` through OSDI decides, by its operating point and its small-signal currents, and the kernel must be the nearer of the two.
+- BSIM4's seven kernels: the same operation counts, the same bits at 5,000 points of their own.
+- c6288 (`research/rivals/c6288.py`) on one core, the product right and the last crossing within 0.1 ps of today's: at most 0.45 of the time of `main` 6c8c5d54, by pairs, and at least 3 times ngspice 47's speed.
+- The model library builds in at most 15 s more, by the clock, on as many cores.
+- VerA's whole `zig build test` ends with exit code 0, or with the one step that failed before us and no other.
+If the 172 of the 178 points nobody has walked back have another cause, the work stops there and the lead decides.
+A miss of any of these is a stop, not a wider line.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
