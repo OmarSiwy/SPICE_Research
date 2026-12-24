@@ -9,7 +9,7 @@ Ryzen 9 3950X through `timed.sh`, undisturbed unless said; "prototype" is `resea
 - **ESpice's language, not its reader.** That one is about 18,000 code lines and needs 190 to 230 ms for a deck of 11,559 transistors.
 - **It sits on top.** Nothing in the core imports it, which the build enforces, and it uses only what any front end may. It ends before the first
   iteration and hands over a `Circuit` and a `Session`: the circuit is the one a plain dump gives, bit for bit, so no solve is slower.
-- **4,578 code lines. The plan said 3,000, and to stop at 4,000.** What it had not counted: 250 of measurements, 200 of steps and sweeps, some 150 that make
+- **4,391 code lines without tests. The plan said 3,000, and to stop at 4,000.** What it had not counted: 250 of measurements, 200 of steps and sweeps, some 150 that make
   current sources, F and H out of what the core has, and the refusals. There is one path for everything; what could go is a feature.
 - **`logic_10k` (10,444 transistors) is read and built in 4.1 ms** on one core, 3.5 on four. Its run to 0.36 ns takes 337 ms from the deck and 331 from the dump (medians
   of 5; the deck's holds the 2.5 ms of building, and where the other 3.5 go was not looked into). Reading is 1.2% of that run; the plan's line was 1%.
