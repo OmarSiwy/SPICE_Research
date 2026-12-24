@@ -489,11 +489,13 @@ module mos3(d, g, s, b);
             chgs = cgdh;
             chgd = cgsh;
         end
-        // Meyer's capacitances are no derivative of a charge: the charge of each is added up from the last accepted
-        // point, by the mean of the capacitance there and here, as ngspice does. $prev is what that point committed.
-        capgs = 2.0 * chgs + cgsov;
-        capgd = 2.0 * chgd + cgdov;
-        capgb = 2.0 * cgbh + cgbov;
+        // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
+        // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
+        // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
+        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        capgs = 2.0 * chgs;
+        capgd = 2.0 * chgd;
+        capgb = 2.0 * cgbh;
         vgsf = V(g, si);
         vgdf = V(g, di);
         vgbf = V(g, b);
@@ -508,9 +510,9 @@ module mos3(d, g, s, b);
         // qbd/qbs join no LTE check: mos3trun.c truncates qgs, qgd, qgb only.
         (* vera_lte = 0 *) I(b, di) <+ type * ddt(qbd);
         (* vera_lte = 0 *) I(b, si) <+ type * ddt(qbs);
-        I(g, si) <+ ddt(qmgs);
-        I(g, di) <+ ddt(qmgd);
-        I(g, b) <+ ddt(qmgb);
+        I(g, si) <+ ddt(qmgs + cgsov * vgsf);
+        I(g, di) <+ ddt(qmgd + cgdov * vgdf);
+        I(g, b) <+ ddt(qmgb + cgbov * vgbf);
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;
         if (gsource > 0.0) I(s, si) <+ gsource * V(s, si);

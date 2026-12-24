@@ -27,8 +27,9 @@ pub const Refusal = union(enum) {
     published: Published,
     /// A row asks for the derivative by a device parameter that has none, and why.
     parameter: Fault,
-    /// The analysis reads the devices' charges, and this model of the circuit
-    /// has a gate charge that needs a history the core does not keep (`device.chargeWithoutHistory`).
+    /// The analysis walks no path from one accepted point to the next (a periodic one, an
+    /// alternating sensitivity), and this model of the circuit has a gate charge that only a
+    /// path gives (`device.chargeOfPath`).
     charge: device.Kind,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
@@ -37,10 +38,10 @@ pub const Refusal = union(enum) {
     out_of_memory,
 
     /// `.charge` of the first model of `circuit` whose gate charge an analysis
-    /// that reads charges would get wrong, or null. `gpa` holds a card meanwhile.
+    /// without a path would get wrong, or null. `gpa` holds a card meanwhile.
     pub fn ofCharges(gpa: Allocator, circuit: *const Circuit) Allocator.Error!?Refusal {
         for (circuit.batches) |batch| {
-            if (try device.chargeWithoutHistory(gpa, batch)) return .{ .charge = device.kindOf(batch) };
+            if (try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
         }
         return null;
     }
