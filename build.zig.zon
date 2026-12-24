@@ -12,10 +12,11 @@
             .hash = "gompute-1.4.0-YJVc1u9XCABbNS2dh8sfuPWORX_ZA35Qhvv0OfKSBIil",
         },
         // VerA 0.23.0 with the core's requests on top (docs/DECISIONS.md VK6,
-        // VK9, VK10, NO3): branch `claude/straight-line-kernels`, 25 commits over
+        // VK9, VK10, NO3): branch `claude/straight-line-kernels`, 26 commits over
         // 0bc0092, the commit ESpice main pins.
         .vera = .{
-            .path = "../../../rivals/vera/VerA",
+            .url = "git+https://github.com/Scouren/VerA#f1bd00a0c86669415433c940dade36c12add6574",
+            .hash = "vera-0.23.0-fzAu7GruSwEDbrriiD6H_624Urjq3rVawW9kOyrfFDm5",
         },
     },
     .paths = .{
