@@ -103,6 +103,8 @@ pub const modelOf = batch.modelOf;
 pub const mergesOf = batch.mergesOf;
 /// The DC pattern of a circuit batch's card.
 pub const dcPatternOf = batch.dcPatternOf;
+/// Whether some terminal steers a batch's devices without DC current of its own.
+pub const gated = batch.gated;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.
