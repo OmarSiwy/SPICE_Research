@@ -2491,6 +2491,12 @@ held out, looked at once, at the end. By region on one core, f54401ce: evaluatio
 - Objects and the programs that write them take at most 15 s more, by the build's own times.
 - A shape that gains nothing on the decks it serves does not go in.
 
+**VK15. A kernel's last element alone runs at width 1. (The line below was committed before its code, 24 December 2026.)**
+A chunk's rest goes to the least width that holds it, but never under 2: one element is copied into a pair, and the pair is read back as vectors from single stores.
+So a circuit with one device of a card pays that at every evaluation. Pinned to `w1` for a look, `colpitts.tran` (one bipolar) takes 0.85 of its time and to `w2` 1.00. The body at width 1 is
+compiled already. *The line,* by pairs on one core against VK14's kernels: `colpitts.tran` at most 0.90, no row of a circuit with a kernel above 1.00, `logic_1k` and `ecl_chain_1k`, whose tails are
+one chunk's of hundreds, included; every deck keeps its bytes; the library compiles in the same time to 3 s. The held-out `buck_converter`, 1.04 under VK14, is looked at once, at the end.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
