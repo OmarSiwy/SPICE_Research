@@ -497,7 +497,7 @@ fn Batch(comptime T: type) type {
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
             }
-            if (context.system.replayed != null) self.stage.expect(self.weights[0]);
+            if (context.system.replayed != null) self.stage.expect(self.weights[0], self.history[0]);
             self.stampSources(context, self.clock.column(.at));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
@@ -661,7 +661,7 @@ fn Batch(comptime T: type) type {
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], starts, self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
-            self.stage.expect(&.{});
+            self.stage.expect(&.{}, &.{});
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);

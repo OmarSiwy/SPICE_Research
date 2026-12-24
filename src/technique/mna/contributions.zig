@@ -182,9 +182,9 @@ pub const Entries = struct {
             }
             // The block of an instance closed over its inner nodes joins every terminal to every other.
             var closed: [closed_max][closed_max]u16 = undefined;
-            if (layout.inner.len > 0 and layout.inner_of[batch_index] != assembly.Layout.unblocked) {
-                const terminals = &layout.inner[layout.inner_of[batch_index]].terminals;
-                for (terminals, closed[0..terminals.len]) |row, *line| for (terminals, line[0..terminals.len]) |across, *place| {
+            if (layout.closedOf(batch_index)) |own| {
+                const terminals = own.terminals();
+                for (terminals, &closed) |row, *line| for (terminals, line) |across, *place| {
                     const pair = [2]u8{ row, across };
                     place.* = for (pairs.items, 0..) |known, at| {
                         if (std.meta.eql(known, pair)) break @intCast(at);

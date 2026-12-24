@@ -17,6 +17,9 @@
 //! block's row times the voltages: 12 numbers read for a transistor that sleeps where the staged current and
 //! charge and their sum took 30.
 //!
+//! A kernel with nodes of its own has them where its session solves for those inside it (`inner.zig`): then the
+//! block, the rows and the lines are what its terminals see, and beside them lies what gives its inner nodes' volts.
+//!
 //! The blocks lie behind the staged cells (`Stage.padded`), a column an entry, so
 //! that a pull map names them as it names a cell.
 //! Cites: the testbed's `ideas/a-timed.cpp` (`assemble`); docs/DECISIONS.md GA4.
@@ -24,12 +27,14 @@
 //! Contents:
 //! - `pub const directions`, `pub const rows`: a transistor's shape.
 //! - `pub const Blocked = struct`: the blocks of one batch.
-//!     - `pub fn init(shape: Shape, batch: u32, first_cell: u32, first_entry: u32, instance_count: u32) Blocked`
+//!     - `pub fn init(shape: Shape, offsets: Offsets, first_entry: u32, first_node: u32) Blocked`
 //!     - `pub fn entries(blocked: *const Blocked, stage: *const Stage, which: u8, from: usize) ?[*]f64`
+//!     - `pub fn terminals(blocked: Blocked) [rows]u8`
 //!     - `pub fn hasRow(blocked: Blocked, row: usize) bool`
 //!     - `pub fn rowCell(blocked: Blocked, row: usize, instance: u32) u32`
 //!     - `pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32`
 //! - `pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [directions][directions]F.V, weight: F.V) [rows][rows]F.V`
+//! - `pub inline fn bordered(comptime F: type, inner: [directions][directions]F.V) [rows][rows]F.V`
 //! - `pub inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V`
 //! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void`
 //! - `pub fn formLines(stage: *const Stage, blocked: *const Blocked, zero: *const [2][directions][]const f64, from: usize, end: usize, weights: []const f64) void`
@@ -42,7 +47,9 @@ const core = @import("core");
 const exec = @import("exec");
 const staging = @import("device").staging;
 const Stage = @import("stage.zig").Stage;
+const Offsets = @import("stage.zig").Offsets;
 const Shape = @import("kept_shape.zig").Shape;
+const sides_max = @import("kept_shape.zig").sides_max;
 
 /// The voltages a transistor's outputs depend on: its terminals against the reference.
 pub const directions = 3;
@@ -55,6 +62,9 @@ pub const Blocked = struct {
     /// The batch, and its first staged cell.
     batch: u32,
     first_cell: u32,
+    first_unknown: u32,
+    /// The circuit's unknown of the first instance's first inner node: a column of instances a node.
+    first_node: u32,
     /// The first of its entries, numbered on from the staged cells and their zero.
     first_entry: u32,
     instance_count: u32,
@@ -62,13 +72,28 @@ pub const Blocked = struct {
     column: [rows][rows]u8,
     /// The column of each row's `f + w q`, `Shape.absent` for a row without either.
     row_column: [rows]u8,
-    /// The column of each terminal's line at zero volts, `f + w q` there, absent where its row is.
-    line_column: [directions]u8,
+    /// The column of each terminal's line at zero volts, `f + w q` there, absent where its row is; and of
+    /// what the reference's row has beside minus their sum, the past of the inner nodes, absent without any.
+    line_column: [rows]u8,
+    /// The first of the columns that give the inner nodes: per node its volts against the reference
+    /// where every terminal's are zero, negated, then per node minus its slope along each terminal.
+    node_column: u8,
     column_count: u8,
 
-    /// The blocks of batch `batch` of `shape`, whose entries begin at cell number `first_entry`.
-    pub fn init(shape: Shape, batch: u32, first_cell: u32, first_entry: u32, instance_count: u32) Blocked {
-        var blocked: Blocked = .{ .shape = shape, .batch = batch, .first_cell = first_cell, .first_entry = first_entry, .instance_count = instance_count, .column = @splat(@splat(Shape.absent)), .row_column = @splat(Shape.absent), .line_column = @splat(Shape.absent), .column_count = 0 };
+    /// The blocks of the batch at `offsets`, of `shape`, whose entries begin at cell number `first_entry` and whose inner nodes at unknown `first_node`.
+    pub fn init(shape: Shape, offsets: Offsets, first_entry: u32, first_node: u32) Blocked {
+        var blocked: Blocked = .{ .shape = shape, .batch = offsets.batch, .first_cell = offsets.first_cell, .first_unknown = offsets.first_unknown, .first_node = first_node, .first_entry = first_entry, .instance_count = offsets.instance_count, .column = @splat(@splat(Shape.absent)), .row_column = @splat(Shape.absent), .line_column = @splat(Shape.absent), .node_column = 0, .column_count = 0 };
+        if (shape.node_count > 0) {
+            // Solved for its inner nodes, every terminal answers every other.
+            for (&blocked.column, 0..) |*columns, r| for (columns, 0..) |*column, k| {
+                column.* = @intCast(rows * r + k);
+            };
+            for (&blocked.row_column, 0..) |*column, r| column.* = @intCast(rows * rows + r);
+            for (&blocked.line_column, 0..) |*column, r| column.* = @intCast(rows * rows + rows + r);
+            blocked.node_column = rows * rows + rows + rows;
+            blocked.column_count = blocked.node_column + rows * shape.node_count;
+            return blocked;
+        }
         for (&blocked.column, 0..) |*columns, r| for (columns, 0..) |*column, k| {
             if (shape.sourceOf(r, k, true) == null) continue;
             column.* = blocked.column_count;
@@ -82,7 +107,7 @@ pub const Blocked = struct {
             column.* = blocked.column_count;
             blocked.column_count += 1;
         };
-        for (&blocked.line_column, blocked.row_column[0..directions]) |*column, row| if (row != Shape.absent) {
+        for (blocked.line_column[0..directions], blocked.row_column[0..directions]) |*column, row| if (row != Shape.absent) {
             column.* = blocked.column_count;
             blocked.column_count += 1;
         };
@@ -93,6 +118,11 @@ pub const Blocked = struct {
     pub fn entries(blocked: *const Blocked, stage: *const Stage, which: u8, from: usize) ?[*]f64 {
         if (which == Shape.absent) return null;
         return stage.pulled[(@as(usize, blocked.first_entry) + @as(usize, which) * blocked.instance_count) * stage.lane_count + from ..].ptr;
+    }
+
+    /// The device's unknown of each row and column: the terminals' but the reference's, ascending, then the reference's.
+    pub fn terminals(blocked: Blocked) [rows]u8 {
+        return blocked.shape.unknown[0..directions].* ++ [1]u8{blocked.shape.reference};
     }
 
     /// Whether row `row` has a current or a charge.
@@ -121,9 +151,18 @@ const part_len = 256;
 /// The block of partials `g`, and `c` times `weight`. The
 /// reference's column is minus the sum of the others, and its row too.
 pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [directions][directions]F.V, weight: F.V) [rows][rows]F.V {
+    var inner: [directions][directions]F.V = undefined;
+    inline for (0..directions) |r| {
+        inline for (0..directions) |k| inner[r][k] = g[r][k] + weight * c[r][k];
+    }
+    return bordered(F, inner);
+}
+
+/// A block from its terminals' entries but the reference's, whose row and column are minus the sums of the others.
+pub inline fn bordered(comptime F: type, inner: [directions][directions]F.V) [rows][rows]F.V {
     var block: [rows][rows]F.V = undefined;
     inline for (0..directions) |r| {
-        inline for (0..directions) |k| block[r][k] = g[r][k] + weight * c[r][k];
+        inline for (0..directions) |k| block[r][k] = inner[r][k];
         block[r][directions] = -((block[r][0] + block[r][1]) + block[r][2]);
     }
     inline for (0..rows) |k| block[directions][k] = -((block[0][k] + block[1][k]) + block[2][k]);
@@ -131,10 +170,10 @@ pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [direction
 }
 
 /// Forms the blocks of elements `from .. end`, at most 256, of `blocked`
-/// from their staged partials, at each lane's weight.
+/// from their staged partials, at each lane's weight. Of a shape without inner nodes.
 pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void {
     assert(end - from <= part_len);
-    assert(weights.len == stage.lane_count);
+    assert(weights.len == stage.lane_count and blocked.shape.node_count == 0);
     switch (width.built()) {
         inline else => |w| formAt(comptime w.lanes(), stage, blocked, from, end, weights),
     }
@@ -144,7 +183,7 @@ pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end:
 /// `zero[0]` and each lane's weight times `zero[1]`, its current and its
 /// charge at zero volts, as columns of the batch's elements.
 pub fn formLines(stage: *const Stage, blocked: *const Blocked, zero: *const [2][directions][]const f64, from: usize, end: usize, weights: []const f64) void {
-    for (blocked.line_column, zero[0], zero[1]) |which, currents, charges| {
+    for (blocked.line_column[0..directions], zero[0], zero[1]) |which, currents, charges| {
         const into = blocked.entries(stage, which, from) orelse continue;
         for (into[0 .. end - from], currents[from..end], charges[from..end], from..) |*line, current, charge, element| {
             line.* = current + weights[if (weights.len == 1) 0 else element % weights.len] * charge;
@@ -155,7 +194,7 @@ pub fn formLines(stage: *const Stage, blocked: *const Blocked, zero: *const [2][
 /// Forms the row entries of elements `from .. end` of `blocked` at the
 /// terminals' potentials `at`, in the order of the shape's unknowns and
 /// from element `from` on: each terminal's line at zero volts and its row of the block along
-/// the voltages against the reference, and in the reference's row minus the sum of the others.
+/// the voltages against the reference, and in the reference's row minus the sum of the others, with the inner nodes' past where it has any.
 /// Reads neither partials nor staged currents and charges: half the numbers.
 pub fn formRowsAlong(stage: *const Stage, blocked: *const Blocked, at: *const [rows][*]const f64, from: usize, end: usize, width: exec.Width) void {
     assert(end - from <= part_len);
@@ -189,7 +228,7 @@ pub inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) 
 fn formAt(comptime W: usize, stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64) void {
     const nothing: [part_len]f64 = @splat(0);
     var partials: [2][directions][directions][*]const f64 = undefined;
-    for (&partials, [2]*const [directions][directions]u8{ &blocked.shape.conductance, &blocked.shape.capacitance }) |*columns, plane| for (columns, plane) |*row, outputs| for (row, outputs) |*column, output| {
+    for (&partials, [2]*const [sides_max][sides_max]u8{ &blocked.shape.conductance, &blocked.shape.capacitance }) |*columns, plane| for (columns, plane[0..directions]) |*row, outputs| for (row, outputs[0..directions]) |*column, output| {
         column.* = if (output == Shape.absent) &nothing else staging.column(f64, stage.cells, blocked.first_cell, blocked.instance_count, output, stage.lane_count)[from..].ptr;
     };
     var into: [rows][rows]?[*]f64 = undefined;
@@ -222,16 +261,17 @@ fn alongAt(comptime W: usize, stage: *const Stage, blocked: *const Blocked, at: 
         column.* = blocked.entries(stage, which, from) orelse &nothing;
     };
     var lines: [directions][*]const f64 = undefined;
-    for (&lines, blocked.line_column) |*line, which| line.* = blocked.entries(stage, which, from) orelse &nothing;
+    for (&lines, blocked.line_column[0..directions]) |*line, which| line.* = blocked.entries(stage, which, from) orelse &nothing;
     var into: [rows]?[*]f64 = undefined;
     for (&into, blocked.row_column) |*column, which| column.* = blocked.entries(stage, which, from);
+    const past: ?[*]const f64 = blocked.entries(stage, blocked.line_column[directions], from);
     const count = end - from;
     var element: usize = 0;
-    while (element + W <= count) : (element += W) oneAlong(W, &block, &lines, &into, at, element);
-    while (element < count) : (element += 1) oneAlong(1, &block, &lines, &into, at, element);
+    while (element + W <= count) : (element += W) oneAlong(W, &block, &lines, past, &into, at, element);
+    while (element < count) : (element += 1) oneAlong(1, &block, &lines, past, &into, at, element);
 }
 
-inline fn oneAlong(comptime W: usize, block: *const [directions][directions][*]const f64, lines: *const [directions][*]const f64, into: *const [rows]?[*]f64, at: *const [rows][*]const f64, element: usize) void {
+inline fn oneAlong(comptime W: usize, block: *const [directions][directions][*]const f64, lines: *const [directions][*]const f64, past: ?[*]const f64, into: *const [rows]?[*]f64, at: *const [rows][*]const f64, element: usize) void {
     const F = core.lanes.Lanes(f64, W);
     const reference = F.load(at[directions][0 .. element + W], element);
     var volts: [directions]F.V = undefined;
@@ -242,5 +282,7 @@ inline fn oneAlong(comptime W: usize, block: *const [directions][directions][*]c
         line[r] = F.load(lines[r][0 .. element + W], element);
         inline for (0..directions) |k| slopes[r][k] = F.load(block[r][k][0 .. element + W], element);
     }
-    inline for (into, along(F, line, slopes, volts)) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
+    var entries = along(F, line, slopes, volts);
+    if (past) |column| entries[directions] += F.load(column[0 .. element + W], element);
+    inline for (into, entries) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
 }

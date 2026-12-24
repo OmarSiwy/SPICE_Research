@@ -74,7 +74,7 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             for (conductance, 0..) |*value, slot| value.* = self.planes.conductance_step[laneIndex(slot, lane, lanes)];
             @memset(capacitance, 0);
             for (system.capacitance_slots, 0..) |slot, inner| capacitance[slot] = self.planes.capacitance_step[laneIndex(inner, lane, lanes)];
-            if (closed) assembly.closeInner(self.stage.inner, means, means, 1, &.{weight}, &.{}, pool, .w4);
+            if (closed) assembly.closeInner(&.{ .blocked = self.stage.blocked, .cells = means, .out = means, .unknowns = &.{}, .lane_count = 1, .weights = &.{weight}, .history = &.{}, .width = .w4 }, pool);
             pool.run(@intCast(@divCeil(filling.jacobian().slots.len, segments_a_chunk)), &filling, Filling.pull);
             const entry_of: ?[]const u32 = if (system.reduced) |*reduced| reduced.split.entry_of else null;
             try branches(gpa, pattern, system.voltage, conductance, capacitance, weight, entry_of, out);

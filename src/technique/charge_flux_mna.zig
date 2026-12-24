@@ -164,7 +164,7 @@ pub const System = struct {
     /// and its currents and charges (`assembly.Blocked`). The charges of
     /// the transistors are then not summed by rows: such a stage reads them at the point it publishes (`moveTo`).
     replayed: ?Tables = null,
-    /// The matrix's terms where the devices are closed over their inner nodes (`assembly.Inner`):
+    /// The matrix's terms where the devices are closed over their inner nodes (`Layout.closeInner`):
     /// then no assembly reads the whole matrix, and the rows of inner nodes are nobody's. Null where none is.
     closed: ?pulled.Jacobian,
     /// What every row's charge is pulled by (`charges`): its product with `C_step`, then the iteration devices' charges.
@@ -341,7 +341,7 @@ pub fn staticUnknowns(gpa: Allocator, circuit: *const Circuit, layout: assembly.
 /// is unchanged. Asserts that it was not built yet.
 pub fn reduce(system: *System, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error!bool {
     assert(system.reduced == null);
-    assert(layout.inner.len == 0);
+    assert(!layout.closed);
     system.reduced = try reducedOf(system.arena.allocator(), gpa, circuit, layout, system.conductance.pattern, system.jacobian, system.whole.rows, system.zero_cell, .grouped);
     // Its matrix is of the whole pattern.
     if (system.reduced != null) system.replayed = null;
@@ -610,7 +610,7 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const nothing: PullMap = .{ .segment_starts = no_terms, .terms = &.{} };
     const charge_pulls: Pulls = if (wanted.charges) .{ .step = try contributed.rowPull(memory, gpa, circuit, layout, .q, .step_size), .iteration = try contributed.rowPull(memory, gpa, circuit, layout, .q, .iteration) } else .{ .step = nothing, .iteration = nothing };
     // Closed over their inner nodes, the devices give the matrix and the rows entries of their own in place of their partials.
-    const closed: ?pulled.Jacobian = if (layout.inner.len == 0) null else try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, false);
+    const closed: ?pulled.Jacobian = if (!layout.closed) null else try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, false);
     const rows = if (closed == null) try pulled.rowsTable(memory, gpa, stepped, currents.iteration, charge_pulls.iteration, layout.cell_count, wanted.laying) else closed_rows: {
         const terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, false);
         break :closed_rows try pulled.rowsTable(memory, gpa, stepped, terms[0], terms[1], layout.cell_count, wanted.laying);
@@ -618,7 +618,8 @@ fn finished(begun: *Begun, gpa: Allocator, circuit: *const Circuit, layout: asse
     const reduced: ?Reduced = if (begun.split) |*split| .{ .split = split.*, .tables = try .init(memory, try reducedTable(memory, gpa, split, closed orelse jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying), rows) } else null;
     const whole: Tables = try .init(memory, if (reduced == null) try pulled.wholeTable(memory, gpa, jacobian, both.pattern.slotCount(), layout.cell_count, wanted.laying) else .empty, rows);
     const partials = if (reduced) |*part| &part.tables else &whole;
-    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and partials.scattered())) made: {
+    // Those closed have entries for a sleeping device or none: there replay always reads them.
+    const replayed: ?Tables = if (wanted.charges and layout.blocked.len > 0 and (wanted.blocks == .always or wanted.blocks == .where_less and (layout.closed or partials.scattered()))) made: {
         const terms = try pulled.blockedOf(memory, gpa, circuit, layout, both.pattern.slotCount(), device_slots, &begun.entries, true);
         const row_terms = try pulled.blockedRowsOf(memory, gpa, circuit, layout, true);
         const block_rows = try pulled.rowsTable(memory, gpa, stepped, row_terms[0], row_terms[1], layout.cell_count, wanted.laying);
@@ -663,7 +664,8 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
     assert(replayed or !stage.cells_behind);
     if (system.closed != null) {
         assert(reduced != null and dynamics != .ahead);
-        assembly.closeInner(stage.inner, stage.cells, stage.padded(), lane_count, step.weights, step.history, pool, width);
+        // Those that replay were closed where they were evaluated, at this step's weights and past.
+        if (!replayed) assembly.closeInner(&.{ .blocked = stage.blocked, .cells = stage.cells, .out = stage.padded(), .unknowns = stage.unknowns, .lane_count = lane_count, .weights = step.weights, .history = step.history, .width = width }, pool);
     }
     const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
     assert(tables.matrix.to.len + tables.matrix.bare.len > 0);

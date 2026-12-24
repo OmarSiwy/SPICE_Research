@@ -321,7 +321,7 @@ pub fn Batch(comptime T: type) type {
             }
 
             const factored = probe.begin(site.io);
-            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .devices = batch.stage.padded() };
+            const values: direct.Values = .{ .jacobian = batch.planes.jacobian, .jacobian_step = batch.planes.conductance_step, .iterate = unknowns, .devices = batch.stage.padded() };
             const pairs = try direct.factor(context.linear, &batch.numeric, values, context.accuracy, gpa, context.pool, context.width);
             batch.state.fail(batch.numeric.singular());
             probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);

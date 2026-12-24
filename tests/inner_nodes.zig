@@ -1,5 +1,5 @@
 //! Suite: a transistor's inner nodes taken out of the Newton matrix inside
-//! it (`assembly.Inner`), on inverters of SkyWater's own cards, whose body
+//! it (`Layout.closeInner`), on inverters of SkyWater's own cards, whose body
 //! network leaves three nodes in each: one Newton step, then whole
 //! operating points and transients, against the expanded matrix.
 //! Cites: docs/DECISIONS.md DN1.
@@ -92,8 +92,7 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
         defer layout.deinit(gpa);
         if (closing) {
             try layout.closeInner(&circuit);
-            try testing.expectEqual(2, layout.inner.len);
-            try testing.expectEqual(3, layout.inner[0].node_count);
+            for (0..2) |batch| try testing.expectEqual(3, layout.closedOf(batch).?.shape.node_count);
         }
         var system = try technique.systemOf(gpa, &circuit, layout, .{ .reduced = true });
         defer system.deinit();
@@ -129,7 +128,7 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
                 if (moving) {
                     technique.assembleTransient(&system, stage, &planes, x[0 .. n * lanes], .{ .weights = &weights, .jacobian_step = jacobian_step, .history = drawn[n * lanes ..] }, &pool, .w4, site);
                 } else technique.assemble(&system, stage, &planes, x[0 .. n * lanes], &pool, .w4, site);
-                _ = try direct.factor(member, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = if (moving) jacobian_step else planes.conductance_step, .devices = stage.padded() }, .{}, gpa, &pool, .w4);
+                _ = try direct.factor(member, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = if (moving) jacobian_step else planes.conductance_step, .iterate = x[0 .. n * lanes], .devices = stage.padded() }, .{}, gpa, &pool, .w4);
                 try direct.step(member, &numeric, planes.residual, step.*[0 .. n * lanes], gpa, &pool, .w4);
             }
         }

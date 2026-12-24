@@ -66,14 +66,15 @@ pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout,
     const sources = try heldBy(gpa, circuit);
     defer gpa.free(sources);
     if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
-    const own = try gpa.alloc(Own, layout.inner.len);
-    defer gpa.free(own);
-    for (own, layout.inner) |*batch, *inner| {
-        batch.* = .{ .first_node = inner.first_node, .node_count = inner.node_count, .instance_count = inner.instance_count, .terminals = undefined, .first_cell = inner.stepCell() };
-        const first = layout.offsets[inner.batch].first_unknown;
-        for (&batch.terminals, inner.terminals) |*reads, terminal| reads.* = layout.entries[first + @as(usize, terminal) * inner.instance_count ..][0..inner.instance_count];
-    }
-    return try .init(gpa, whole, sources, own);
+    var own: std.ArrayList(Own) = .empty;
+    defer own.deinit(gpa);
+    if (layout.closed) for (layout.blocked) |*blocked| {
+        if (blocked.shape.node_count == 0) continue;
+        var batch: Own = .{ .first_node = blocked.first_node, .node_count = blocked.shape.node_count, .instance_count = blocked.instance_count, .terminals = undefined, .first_cell = blocked.first_entry + blocked.node_column * blocked.instance_count };
+        for (&batch.terminals, blocked.terminals()) |*reads, terminal| reads.* = layout.entries[blocked.first_unknown + @as(usize, terminal) * blocked.instance_count ..][0..blocked.instance_count];
+        try own.append(gpa, batch);
+    };
+    return try .init(gpa, whole, sources, own.items);
 }
 
 /// The table of the plane of `split`, a reduction of a pattern of `slot_count`

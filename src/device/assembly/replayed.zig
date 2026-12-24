@@ -12,9 +12,10 @@
 //!     - `pub fn deinit(kept: *Kept, gpa: Allocator) void`
 //!     - `pub fn replays(kept: Kept, index: usize) bool`
 //!     - `pub fn collect(kept: *Kept, lanes: u32) u32`
-//!     - `pub fn column(kept: Kept, of: Column) []f64`
+//!     - `pub fn column(kept: Kept, index: usize, elements: usize, of: Quantity, side: usize) []f64`
 //! - `pub const block_len`, `pub const pack`: how many elements are tested, and evaluated, at a time.
-//! - `pub const Column = enum(u8)`, `pub const Block = struct`, `pub const Shown`: what the planes hold.
+//! - `pub const Quantity = enum(u8)`, `pub const Block = struct`, `pub fn Shown(comptime sides: usize) type`: what the planes hold.
+//! - `pub fn eights(sides: usize) usize`: the vectors of a direction of `Shown`.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -27,23 +28,21 @@ const Layout = @import("stage.zig").Layout;
 const budget = solver.nonlinear.budget;
 const Circuit = core.circuit.Circuit;
 const directions = budget.directions;
-const rows = budget.rows;
 
-/// What replay keeps for one lane batch. A replaying batch has its elements
-/// at `first[batch]..` of every plane here.
+/// What replay keeps for one lane batch.
 pub const Kept = struct {
     /// The run's tolerances; set before the first `linearize`.
     rule: ?budget.Rule = null,
-    /// Per batch: where its elements start, or `none` for one evaluated whole.
+    /// Per batch: where its elements start in `awake`, or `none` for one evaluated whole; and where its columns start in `hot` and `shown`.
     first: []u32,
+    first_hot: []usize,
+    first_shown: []usize,
     shapes: []Shape,
-    /// Elements of all replaying batches together: the length of a column.
-    count: u32,
-    /// Per element, a column a quantity (`Column`): what the test and the carry read.
+    /// Batch by batch, a column a quantity and side (`Quantity`): what the test and the carry read.
     hot: []f64,
-    /// Per element what it has shown of its curvature, read and written only
+    /// Batch by batch and per element (`Shown`) what it has shown of its curvature, read and written only
     /// with its evaluation.
-    shown: []Shown,
+    shown: []align(64) f32,
     /// The blocks of all replaying batches, in batch order, and the elements each found awake in the last `linearize`, a number a lane.
     blocks: []Block,
     found: []u32,
@@ -68,24 +67,34 @@ pub const Kept = struct {
         errdefer gpa.free(kept.first);
         kept.shapes = try gpa.alloc(Shape, circuit.batches.len);
         errdefer gpa.free(kept.shapes);
+        kept.first_hot = try gpa.alloc(usize, circuit.batches.len);
+        errdefer gpa.free(kept.first_hot);
+        kept.first_shown = try gpa.alloc(usize, circuit.batches.len);
+        errdefer gpa.free(kept.first_shown);
         var count: u32 = 0;
+        var hot_count: usize = 0;
+        var shown_count: usize = 0;
         var block_count: usize = 0;
         kept.columns_max = 0;
-        for (circuit.batches, kept.first, kept.shapes) |batch, *first, *shape| {
+        for (circuit.batches, kept.first, kept.first_hot, kept.first_shown, kept.shapes) |batch, *first, *first_hot, *first_shown, *shape| {
             first.* = none;
             shape.* = Shape.of(batch) orelse continue;
+            if (!Shape.judged(batch)) continue;
             first.* = count;
+            first_hot.* = hot_count;
+            first_shown.* = shown_count;
             const elements = batch.instance_count * lane_count;
             count += elements;
+            hot_count += quantities * shape.sides() * elements;
+            shown_count += std.mem.alignForward(usize, shape.sides() * 8 * eights(shape.sides()) * elements, 16);
             block_count += @divCeil(elements, block_len);
             const record = device.layoutOf(device.kindOf(batch));
             kept.columns_max = @max(kept.columns_max, 2 * @as(usize, record.unknown_count) + record.field_count + record.linearize_count);
         }
         assert(layout.offsets.len == circuit.batches.len);
-        kept.count = count;
-        kept.hot = try gpa.alloc(f64, @as(usize, count) * @typeInfo(Column).@"enum".field_names.len);
+        kept.hot = try gpa.alloc(f64, hot_count);
         errdefer gpa.free(kept.hot);
-        kept.shown = try gpa.alloc(Shown, count);
+        kept.shown = try gpa.alignedAlloc(f32, .@"64", shown_count);
         errdefer gpa.free(kept.shown);
         kept.found = try gpa.alloc(u32, block_count * lane_count);
         errdefer gpa.free(kept.found);
@@ -114,15 +123,17 @@ pub const Kept = struct {
         kept.pointers = try gpa.alloc([*]f64, kept.columns_max * worker_count);
         // Far from everywhere, so that the first test wakes every element, and its first evaluation teaches nothing.
         @memset(kept.hot, 0);
-        for ([_]Column{ .at_0, .at_1, .at_2 }) |at| @memset(kept.column(at), 1e30);
-        for ([_]Column{ .travelled_0, .travelled_1, .travelled_2 }) |travelled| @memset(kept.column(travelled), budget.unknown_travel);
-        @memset(kept.shown, @splat(@splat(0)));
+        for (circuit.batches, kept.first, kept.shapes, 0..) |batch, first, shape, index| if (first != none) for (0..shape.sides()) |side| {
+            @memset(kept.column(index, batch.instance_count * lane_count, .at, side), 1e30);
+            @memset(kept.column(index, batch.instance_count * lane_count, .travelled, side), budget.unknown_travel);
+        };
+        @memset(kept.shown, 0);
         return kept;
     }
 
     /// Frees the planes with the `gpa` they were allocated from.
     pub fn deinit(kept: *Kept, gpa: Allocator) void {
-        inline for (.{ "first", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
+        inline for (.{ "first", "first_hot", "first_shown", "shapes", "hot", "shown", "awake", "found", "evaluations", "blocks", "packs", "scratch", "pointers" }) |name| gpa.free(@field(kept, name));
         kept.* = undefined;
     }
 
@@ -152,9 +163,11 @@ pub const Kept = struct {
         return packs;
     }
 
-    /// The plane of quantity `of`, an entry an element of every replaying batch.
-    pub fn column(kept: Kept, of: Column) []f64 {
-        return kept.hot[@as(usize, @backingInt(of)) * kept.count ..][0..kept.count];
+    /// Quantity `of` along or into side `side` of batch `index`, which replays and has `elements` elements: one each.
+    pub fn column(kept: Kept, index: usize, elements: usize, of: Quantity, side: usize) []f64 {
+        const sides = kept.shapes[index].sides();
+        assert(side < sides);
+        return kept.hot[kept.first_hot[index] + (@backingInt(of) * sides + side) * elements ..][0..elements];
     }
 };
 
@@ -163,47 +176,33 @@ pub const block_len = 256;
 /// Elements evaluated together: whole vectors of the widest width, their columns in the first cache.
 pub const pack = 64;
 
-/// The columns of `Kept.hot`: the terminals' voltages against the reference
+/// The columns of `Kept.hot`, one a side each: the potentials against the reference
 /// where the element was evaluated, the weight and the travel of each
 /// direction, and the currents and charges of its lines at zero volts.
-pub const Column = enum(u8) {
-    at_0,
-    at_1,
-    at_2,
-    weight_0,
-    weight_1,
-    weight_2,
-    travelled_0,
-    travelled_1,
-    travelled_2,
-    current_0,
-    current_1,
-    current_2,
-    charge_0,
-    charge_1,
-    charge_2,
-
-    /// Column `k` of the quantity `name`.
-    pub fn of(comptime name: []const u8, k: usize) Column {
-        const first: usize = @backingInt(@field(Column, name ++ "_0"));
-        assert(k < directions);
-        return @fromBackingInt(@intCast(first + k));
-    }
-};
+pub const Quantity = enum(u8) { at, weight, travelled, current, charge };
 
 /// Elements `from .. end` of one batch, or of its awake ones: what a worker takes at a time.
 pub const Block = struct { batch: u32, from: u32, end: u32 };
 
-/// What an element has shown of its curvature, in half the bits: a vector a
-/// direction, its rows' currents, then their charges. Eight elements' vectors
-/// turn into eight quantities' lanes and back (`turned`), where one number
-/// at a time cost as much as the evaluation.
-pub const Shown = [directions]@Vector(2 * rows, f32);
-
 /// Where the elements start of a batch that is evaluated whole.
 const none = std.math.maxInt(u32);
+/// The quantities of `Kept.hot`.
+const quantities = @typeInfo(Quantity).@"enum".field_names.len;
+
+/// What an element of `sides` sides has shown of its curvature, in half the bits: a
+/// direction after the other its rows' currents, then their charges, the reference's last of each, in vectors of eight. Eight elements' vectors
+/// turn into eight quantities' lanes and back (`turned`), where one number
+/// at a time cost as much as the evaluation.
+pub fn Shown(comptime sides: usize) type {
+    return [sides][eights(sides)]@Vector(8, f32);
+}
+
+/// The vectors of one direction of `Shown`.
+pub fn eights(sides: usize) usize {
+    return @divCeil(2 * (sides + 1), 8);
+}
 
 comptime {
-    assert(@sizeOf(Shown) == 96);
+    assert(@sizeOf(Shown(directions)) == 96);
     assert(pack % 8 == 0 and block_len % pack == 0);
 }
