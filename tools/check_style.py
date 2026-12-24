@@ -6,8 +6,8 @@ Checks: `//!` header first, header Contents names every `pub` item, file-level o
 separator, tests), each separator present where its region starts, no top-level helper or
 type above the tests separator that only tests use, no assertion that scans a slice
 and no loop of nothing but assertions in a release build (the argument is evaluated
-there: guard either with `std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), and no source folder
-holding a single file. Prints `path:line: rule: message` per violation and exits 1
+there: guard either with `std.debug.runtime_safety`), code lines before tests <= MAX_CODE_LINES, no `item_x` file beside `item` (nest it as `item/x`), no source folder
+holding a single file, and no test in a file no test binary reaches (from the working folder's `build/modules.zon`). Prints `path:line: rule: message` per violation and exits 1
 if any. `--self-test` runs the built-in cases.
 
 Usage: check_style.py <dir-or-file>... | --self-test
@@ -45,6 +45,7 @@ COPIED = (
 
 def is_copied(path):
     return os.path.normpath(path).replace(os.sep, "/").startswith(COPIED)
+TEST_BLOCK = re.compile(r"^\s*test\b.*\{")
 CARGO_DIRS = {"src", "tests", "benches", "examples"}
 
 IMPORT, PUB_TYPE, PRIV_TYPE, PUB_FN, SEP, PRIV_FN, TEST_SEP, TEST = range(8)
@@ -296,8 +297,39 @@ def check_prefixes(root):
     return out
 
 
+def check_reached(root):
+    """Files with tests that no root of build/modules.zon surely runs. Zig takes a file's tests where it analyzes an import of the
+    file, and an import that only untested code uses is never analyzed. Text cannot tell, so this asks for a whole import, used by
+    name, from a file that is reached. It misses a name that only untested code uses: `build test -Dtest-filter=test.` prints what ran."""
+    with open(os.path.join(root, "build", "modules.zon"), encoding="utf-8") as f:
+        graph = "\n".join(l for l in f.read().split("\n") if not l.lstrip().startswith("//"))
+    todo = [os.path.join(root, d, p) for p in re.findall(r'\.path = "([^"]+\.zig)"', graph) for d in ("", "tests")]
+    for d in re.findall(r'\.glob = "([^"]+)"', graph):
+        todo += [os.path.join(d_, f) for d_, _, files in os.walk(os.path.join(root, d)) for f in files]
+    reached = set()
+    while todo:
+        path = os.path.normpath(todo.pop())
+        if path in reached or not path.endswith(".zig") or not os.path.exists(path):
+            continue
+        reached.add(path)
+        with open(path, encoding="utf-8") as f:
+            code = "\n".join(l for l in f.read().split("\n") if not l.lstrip().startswith("//"))
+        for name, file in re.findall(r'(\w+) = @import\("([^"]+\.zig)"\);', code):
+            if name == "_" or len(re.findall(rf"(?<![.\"/])\b{name}\b", code)) > 1:
+                todo.append(os.path.join(os.path.dirname(path), file))
+    out = []
+    for top in ("src", "tests"):
+        for d, _, files in os.walk(os.path.join(root, top)):
+            for path in (os.path.normpath(os.path.join(d, f)) for f in files if f.endswith(".zig")):
+                with open(path, encoding="utf-8") as f:
+                    test = next((n for n, l in enumerate(f, 1) if TEST_BLOCK.match(l)), None)
+                if test and path not in reached:
+                    out.append((path, test, "unreached", "no test binary reaches this file's tests: name it, `_ = @import(...);`, in its root's `test` block"))
+    return out
+
+
 def run(paths):
-    found = []
+    found = check_reached(".") if "src" in paths and os.path.exists("build/modules.zon") else []
     for p in paths:
         if os.path.isfile(p):
             if not is_copied(p):
@@ -456,6 +488,11 @@ fn assertSame(a: []const u8) void {
         assert bad == {"tests", "test-only"}, bad
         assert check_file(write("tests/suite.zig", bad_tests_zig)) == []
         assert [(n, r) for n, r, _ in check_file(write("scanning.zig", scanning_zig))] == [(14, "assert"), (15, "assert"), (17, "assert")]
+        write("graph/build/modules.zon", '.{ .path = "src/root.zig" }, // .{ .path = "src/off.zig" }')
+        write("graph/src/root.zig", 'pub const idle = @import("idle.zig");\nconst used = @import("used.zig");\nconst part = @import("part.zig").part;\ntest {\n    _ = used;\n    _ = part;\n}\n')
+        for name in ("idle", "used", "part"):
+            write(f"graph/src/{name}.zig", "test {}\n")
+        assert [os.path.basename(p) for p, _, _, _ in sorted(check_reached(os.path.join(t, "graph")))] == ["idle.zig", "part.zig"]
         big = "//! Big.\n" + "".join(f"pub const c{i} = {i};\n" for i in range(MAX_CODE_LINES + 1))
         assert "size" in {r for _, r, _ in check_file(write("big.zig", big))}
 
