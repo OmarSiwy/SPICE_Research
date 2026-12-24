@@ -824,3 +824,8 @@ test "gpu oracle: newton_update" {
     }
     try testing.expect(some_converged);
 }
+
+test {
+    // The kernels of a window of time steps, over one view: a file of their own.
+    _ = @import("gpu_oracle/window.zig");
+}
