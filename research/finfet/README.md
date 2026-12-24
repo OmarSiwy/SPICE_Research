@@ -1,0 +1,102 @@
+# FinFETs: what BSIM-CMG would take, and BSIM-BULK, BSIM-IMG and ASM-HEMT beside it
+
+24 December 2026. A request with its size, for the owner to decide (docs/REQUESTS.md, 69). Branch `finfet-trial` holds the ten lines that
+part 1 took; nothing else is built. Every process under 20 nm speaks BSIM-CMG, so today none of them runs here.
+
+## In short
+
+| Part | Where | Lines | State |
+|---|---|---|---|
+| 1. The model runs | `src/vera/` | 10, and 4 for a refusal by name | tried, right against ngspice 47 |
+| 2. A deck may name it | `src/frontend/` | some 10 | not begun |
+| 3. A kernel for it | VerA's generator, one line a shape here | 100 to 150 in VerA, as many of tests: my estimate from a scratch copy that passes over what it lacks | not begun |
+| 4. Its inner nodes closed, replay, the held factor | here already with sky130 (DN1, DN2); a fifth terminal has to go | some 20 | not begun |
+
+With parts 1 and 2 FinFET decks run and are right, at 0.28 to 0.75 of ngspice's speed. Part 3 is what makes them fast. Nothing here needs a line in `src/device/contract.zig`.
+
+## 1. What stops the mapping, and two ways past it
+
+Not the charge sites (28 of the 64 a core device may have) and not the unknowns (30). One thing: the model calls `$error` where a length or width of the card
+comes out at zero or below, 46 calls in all. VerA latches that as a word in the instance, returns zeros from then on, and clears the word in `setupInstance`;
+the core refuses a device that has either. The calls read the card alone, so there are two ways, and they go together:
+- **At every evaluation:** where the word is set the result is NaN, so no solve takes the zeros. 10 lines with two compiler limits raised. On the branch. Not tested, for no card here raises one.
+- **Once, when the card is prepared:** one evaluation at zero, and `out_of_range` where the word is set, as sky130 does with BSIM4's `Fatal_Flag` in `card.zig` `finish`. 4 lines. The user reads which model refused, not which of the 46 sentences; those would take a field in the ABI, and every model compiled again.
+
+## 2. Is it right
+
+Oracle: ngspice 47 with `openvaf-r`'s build of the same `.va` through OSDI. That compiler shares no code with VerA; it is run beside us, and nothing of it comes in.
+Cards: the example ngspice ships, and ASAP7's `nmos_rvt` and `pmos_rvt` (7 nm, predictive; written for BSIM-CMG 107, run here on 112.1; `capmod` and `coremod` are no longer known to it).
+
+| | n and p at 26 biases, greatest difference of a terminal's current | chain of 40 transistors: points | its rms error at stages 1, 10 and 20, ours and ngspice's own |
+|---|---|---|---|
+| example card, 1.0 V | 5e-19 A, up to 0.46 mA | 432 and 432 | 0.0072 0.0481 0.1192; 0.0072 0.0481 0.1192 |
+| ASAP7, 0.7 V, L 20 nm, 3 fins | 3e-19 A, up to 0.18 mA | 432 and 432 | 0.0057 0.0237 0.0580; 0.0057 0.0237 0.0579 |
+
+Not compared: AC, noise, self-heating (`shmod`), the gate resistance, NQS. A default card cannot stand for a real one: my first table was made with cards that had lost their `TYPE`, and nothing switched.
+
+## 3. How fast, and why not
+
+A chain of 500 inverters, one core, alone on it:
+
+| | ours | ngspice 47 |
+|---|---|---|
+| example card | 8.6 s | 6.5 s |
+| ASAP7 | 17.8 s | 5.0 s |
+| BSIM-BULK's example card | 3.5 s | 4.2 s |
+
+ASAP7's 17.8 s by region: 3.9 the evaluations, 3.3 us each; 14.1 the factor. The factor is not its own fault: every transistor brings 14.5 unknowns, most of them currents of branches at 0 V, and
+the pivots leave the place the planner gave them (12.6 million operations a factor; 0.5 million and 1.4 s with `ordering=nested_dissection`). A kernel has no such unknowns.
+
+## 4. A kernel's price
+
+From VerA's generator, a scratch copy that lists what it lacks and goes on, so that its code is wrong and its count is near:
+
+| Card | operations of a transient evaluation |
+|---|---|
+| BSIM-CMG, example, n | 1,996 |
+| BSIM-CMG, ASAP7, p | 1,971 |
+| BSIM-BULK, example, n | 2,905 |
+| BSIM-IMG, defaults, n | 5,679 |
+| for comparison: BSIM4, our bench card | 2,427, and 171 ns at width 4 |
+| PSP103 | 5,210 |
+
+So BSIM-CMG costs what BSIM4 costs: 150 to 200 ns for today's 3,300 (estimated from the counts). No loop and no array stands in the way. What the generator has to learn, all of it, for BSIM-CMG:
+- a node the card ties to ground (`t` without self-heating, `q` and `n` without NQS) and a branch of 0 V between two nodes (`d` to `di2`, `s` to `si1`, `di1` to `di2`): seven unknowns gone, two nodes made one;
+- a switch branch it does not see decided by the card, seven times, three of them with a charge;
+- `tanh`, which is one exponential and a division;
+- the jobs of `$error`, which read the card alone and leave no code.
+
+BSIM-BULK asks for `asinh` and `cosh` besides (a logarithm and a root, an exponential); BSIM-IMG for `sin`, `cos`, `tan`, `atan`, `sinh` and `cosh`, of which the first four have no lane form yet.
+A shape line here serves one combination of flags: ASAP7's eight cards share theirs (`igcmod 1 igbmod 0 gidlmod 1 geomod 1 rdsmod 0`), n and p apart.
+
+## 5. What the held factor and replay ask
+
+Both take a transistor of four terminals with at most five nodes inside and no current among its unknowns (`kept_shape.zig`); sky130 brings the closing of the inner nodes. BSIM-CMG has at most
+`di`, `si` with `rdsmod`, `ge`, `gi` with `rgatemod`, and `di1`, `si1` between; two of the last fall together. So with the kernel of part 4 it fits, its gate resistance included: a linear conductance inside, which closing takes as it takes BSIM4's body network.
+What does not fit is the fifth terminal, the temperature. Without self-heating it carries nothing and has to leave the kernel's record: some 20 lines in `vera_map.zig` and `batch.zig`. With `shmod 1` such a card keeps VerA's evaluation and the exact factor.
+
+*What it would come to* (estimated, not measured): the ASAP7 chain some 0.2 to 0.4 s for ngspice's 5.0. `logic_1k` in BSIM4, as many transistors at as many operations each, takes 0.18 s for 1,180 iterations; this chain has 836.
+
+## 6. The reader
+
+`LEVEL 72` is in its table and `TYPE` is set from `nmos` and `pmos`. A card that names four nodes has to leave the fifth to a node of its own, or to nothing once part 4 is done. `nfin`, `tfin` and `l` pass as they stand.
+
+## 7. Licences
+
+BSIM-CMG 112.1.0, BSIM-BULK 107.2.1, BSIM-IMG 103.1.0: ECL-2.0, University of California (`models/LICENSES.md`, licence and notice files beside them). ASAP7's cards: BSD 3-clause, Arizona State University; they may be kept here with their notice.
+They were fetched from `The-OpenROAD-Project/asap7_pdk_r1p7`, `models/hspice/7nm_TT_160803.pm`, sha256 `684708ee...`, and are not in this repository yet.
+
+## BSIM-BULK
+
+BSIM4's successor for planar transistors, with a charge that is symmetric in drain and source. It stops at the same word and runs with the same ten lines: currents within 2e-18 A of ngspice's, the chain of 40 at 0.0037, 0.0246, 0.0645
+where ngspice has 0.0037, 0.0245, 0.0645, and 3.5 s for 4.2 on 1,000 transistors without a kernel. A kernel of 2,905 operations asks for what BSIM-CMG's does and for `asinh` and `cosh`. Few public kits use it. After BSIM-CMG it is a small step.
+
+## ASM-HEMT
+
+Gallium nitride, for power and radio. It has no `$error` and stops at the core's 64 charge sites: 122 of them. They lie on 52 branches, since a field plate's charge is written in pieces, so summed by branch they fit, and the
+contract stays as it is; some 20 lines in `src/vera/tables.zig` and `evaluate.zig`, an estimate. It has 51 unknowns and was not tried further. A converter has two such transistors, so a kernel would gain little; what matters there is that it runs at all.
+
+## What I do not know
+
+Whether the generator meets something after the list above once it makes right code; the scratch copy ends without a refusal, but it was not run. How many shapes a real kit's cards need. Whether AC and noise hold.
+Decks and scripts: `spice-work/rivals/try/finfet/` (`fin.py`, `chain.py`), `rivals/try/psp/list.sh`.

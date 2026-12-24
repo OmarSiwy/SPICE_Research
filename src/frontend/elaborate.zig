@@ -53,7 +53,8 @@ pub const absolute_zero = -273.15;
 /// Celsius, and what a source's defaults rest on.
 pub const Settings = struct {
     scale: f64 = 1,
-    by_finger: bool = false,
+    /// Whether the width of a finger chooses a transistor's bin, or, where nobody says, the whole width.
+    by_finger: ?bool = null,
     temperature: f64 = 27,
     nominal: f64 = 27,
     /// The least conductance of a junction, in siemens.
@@ -138,19 +139,11 @@ pub const Elaborator = struct {
 
     // ---- private ----
 
-    /// The variant of the body `scope` for a call with `given`, evaluated in the caller's frame.
-    fn call(elaborator: *Elaborator, scope: u32, given: []const expression.Argument, parallel: f64, place: Place) Error!u32 {
+    /// The variant of the body of `frame`, whose known parameters are what its caller gives.
+    fn call(elaborator: *Elaborator, frame: *Frame, parallel: f64, place: Place) Error!u32 {
         const evaluator = &elaborator.evaluator;
         const caller = evaluator.frame;
-        const frame = try elaborator.arena.create(Frame);
-        frame.* = try .init(elaborator.arena, elaborator.outline, scope, caller, .unread);
-        const parameters = &elaborator.outline.scopes.items[scope].parameters;
-        for (given) |argument| {
-            // `callAt` left out those the body does not define.
-            const row = parameters.getIndex(argument.name).?;
-            frame.values[row] = argument.value;
-            frame.states[row] = .known;
-        }
+        const scope = frame.scope;
         var hash = [2]std.hash.Wyhash{ .init(@bitCast(parallel)), .init(~@as(u64, @bitCast(parallel))) };
         for (frame.states, frame.values) |state, value| if (state == .known) {
             for (&hash) |*half| half.update(std.mem.asBytes(&value));
@@ -254,6 +247,7 @@ pub const Elaborator = struct {
             if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
+                .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
                 .named = elaborator.settings.names,
             }) catch |err| switch (err) {
@@ -381,7 +375,14 @@ pub const Elaborator = struct {
             };
             try geometry.append(elaborator.arena, .{ .name = written, .value = sized });
         }
-        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger) fingers else 1 } else null;
+        const wanted: ?[2]f64 = if (size[0] != null and size[1] != null) .{ size[0].?, size[1].? / if (by_finger orelse false) fingers else 1 } else null;
+        // Kits set ngspice's other rule in a start-up file this reader never sees.
+        if (by_finger == null and fingers != 1 and wanted != null) {
+            const cards = &elaborator.cards;
+            if (!std.meta.eql(try cards.choose(evaluator, name, wanted), try cards.choose(evaluator, name, .{ wanted.?[0], wanted.?[1] / fingers }))) {
+                try evaluator.notes.warn(&elaborator.outline.files, .ignored, named, "the whole width chooses this transistor's bin and the width of one of its {d} fingers another: '.option wnflag=1' takes the finger's, as ngspice does under 'ngbehavior=hsa', and wnflag=0 keeps this one", .{fingers});
+            }
+        }
         const found = try elaborator.cards.find(evaluator, name, named, wanted);
         // A card of a body around this one changes with that body's values, which no name says.
         bound.* = bound.* or (found.frame != evaluator.watched and found.frame.scope != 0);
@@ -495,7 +496,11 @@ pub const Elaborator = struct {
         const scope = elaborator.outline.subcircuit(from, cursor.nodeName()) orelse return elaborator.refuse(.unknown, named, "no .subckt is called this", .{});
         const body = &elaborator.outline.scopes.items[scope];
         if (body.ports.len != nodes) return elaborator.refuse(.form, place, "this call names {d} nodes and its subcircuit {d}", .{ nodes, body.ports.len });
-        var given: std.ArrayList(expression.Argument) = .empty;
+        const frame = try elaborator.arena.create(Frame);
+        frame.* = try .init(elaborator.arena, elaborator.outline, scope, evaluator.frame, .absent);
+        // What stands on this card for each of the body's parameters.
+        const given = try elaborator.arena.alloc(?Place, frame.states.len);
+        @memset(given, null);
         var together = parallel;
         while (cursor.item()) |item| {
             if (item.key == 0) {
@@ -513,9 +518,30 @@ pub const Elaborator = struct {
                 cursor.skipValue();
                 continue;
             }
-            try given.append(elaborator.arena, .{ .name = item.key, .value = try evaluator.value(&cursor) });
+            given[body.parameters.getIndex(item.key).?] = cursor.place();
+            cursor.skipValue();
         }
-        return elaborator.call(scope, given.items, together, place);
+        // ngspice's order (`nupa_subcktcall`): the plain numbers, the body's own defaults among them; then what is computed, in
+        // the order of the body's parameters. Each names those before it, whatever the caller calls so, and else the caller's.
+        for (given, body.parameters.values(), frame.values, frame.states) |here, default, *value, *state| {
+            value.* = files.at(here orelse default).plainNumber() orelse continue;
+            state.* = .known;
+        }
+        {
+            const caller = evaluator.frame;
+            defer evaluator.frame = caller;
+            evaluator.frame = frame;
+            for (given, frame.values, frame.states) |here, *value, *state| if (state.* == .absent) {
+                var value_at = files.at(here orelse continue);
+                value.* = try evaluator.value(&value_at);
+                state.* = .known;
+            };
+        }
+        // The rest is the body's to work out, when it is asked for.
+        for (given, frame.states) |here, *state| {
+            if (here == null) state.* = .unread;
+        }
+        return elaborator.call(frame, together, place);
     }
 
     fn refuse(elaborator: *Elaborator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
