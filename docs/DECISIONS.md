@@ -1589,8 +1589,8 @@ a time, and a test with eigenvalues hidden by a similarity caught it.
 Device sources are the contract's `noise_generators` and `noise` at the
 operating point; the five models declare thermal (RT, LRS's `rs`,
 SQL's channel) and shot (EM1's two junctions). Linear resistors add
-`4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
-the models' cards default to 300 K). A row holds the output and
+`4kT/R` at 27 degrees, 300.15 K (`temperature_kelvin`: the circuit has no temperature;
+it was 300 K until 24 December 2026, 0.025% under every noise deck of ngspice's). A row holds the output and
 input-referred densities, their running trapezoid integrals from the first
 frequency (the last row's are the totals) and each source's contribution.
 Which production model has which: docs/ARCHITECTURE.md 18.1.

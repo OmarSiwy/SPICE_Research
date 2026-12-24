@@ -61,8 +61,7 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// Newton solved as the fixture's was.
 const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000 };
 
-/// The line of NO2. The core's linear resistors are at 300 K and ngspice's at
-/// 300.15, which moves a density they make alone by 2.5e-4.
+/// The line of NO2.
 const line = 1e-3;
 
 /// The decks 4 to 7, 9 and 10 of `fixtures/ngspice_noise.py`, node `b` the output of each and
