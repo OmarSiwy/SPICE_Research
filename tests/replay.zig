@@ -271,7 +271,7 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
                 if (round == 3) weights[lanes - 1] *= 1.5;
                 if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
                 @memset(stage.kept.?.evaluations, 0);
-                for ([_]*assembly.Stage{ stage, anew }) |each| each.expect(weights[0..lanes]);
+                for ([_]*assembly.Stage{ stage, anew }) |each| each.expect(weights[0..lanes], &.{});
                 @memset(anew.block_weights, std.math.nan(f64));
                 for (&stages) |*each| assembly.linearize(.iteration, &circuit, bench.layout, each, x, &pool, width, site);
                 if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
@@ -290,7 +290,7 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
             }
             if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.memory)) else first = try gpa.dupe(f64, planes.memory);
             // At rest the blocks, which hold charges, are not read: told so, the stage stages its currents again.
-            stage.expect(&.{});
+            stage.expect(&.{}, &.{});
             assembly.linearize(.iteration, &circuit, bench.layout, stage, x, &pool, width, site);
             technique.assemble(&bench.system, stage.*, &planes, x[0 .. n * lanes], &pool, width, site);
             @memcpy(again, planes.jacobian);
