@@ -67,7 +67,8 @@ pub const Targets = struct {
         var next: u32 = 0;
         for (voltage, 0..) |is_voltage, row| {
             if (!is_voltage) continue;
-            node_slots[next] = entryOf(pattern, entry_of, @intCast(row)) orelse continue;
+            const entry = entryOf(pattern, entry_of, @intCast(row)) orelse continue;
+            node_slots[next] = entry;
             node_rows[next] = @intCast(row);
             next += 1;
         }

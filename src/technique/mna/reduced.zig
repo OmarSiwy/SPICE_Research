@@ -61,7 +61,7 @@ pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: as
 }
 
 /// The pattern `whole` of `circuit`'s Newton matrix without what the sources
-/// that qualify fix and the inner nodes that `layout` has closed, or null as `of`. Caller owns the result and must `deinit` it.
+/// that qualify fix and the inner nodes that `layout` has closed, or null as `of` and where that leaves nothing. Caller owns the result and must `deinit` it.
 pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, whole: Pattern) Allocator.Error!?Reduction {
     const sources = try heldBy(gpa, circuit);
     defer gpa.free(sources);
@@ -74,6 +74,10 @@ pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout,
         for (&batch.terminals, blocked.terminals()) |*reads, terminal| reads.* = layout.entries[blocked.first_unknown + @as(usize, terminal) * blocked.instance_count ..][0..blocked.instance_count];
         try own.append(gpa, batch);
     };
+    var solved: usize = 2 * sources.len;
+    for (own.items) |batch| solved += batch.node_count * batch.instance_count;
+    // A device alone between sources: closed too, it would leave nothing to solve.
+    if (solved >= whole.unknownCount()) return null;
     return try .init(gpa, whole, sources, own.items);
 }
 
