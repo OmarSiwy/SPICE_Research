@@ -168,12 +168,13 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// The bodies a kernel file declares, by name.
         const Body = enum { transient, static, values, accept, limit };
 
-        /// Runs `body` over the chunk, `chunk.width` elements at a time.
+        /// Runs `body` over the chunk, `chunk.width` elements at a time, one alone at width 1.
         fn run(comptime body: Body, comptime input_count: usize, comptime output_count: usize, chunk: *const abi.Chunk) void {
             assert(chunk.first <= chunk.end);
             assert(chunk.places == null); // a kernel's unknowns are merged already
             const table: *const [K.constant_count]f64 = chunk.card[T.word_count + 1 ..][0..K.constant_count];
-            switch (chunk.width) {
+            // One element alone: beside a copy of itself it waits for stores that a wider load cannot take from the store buffer.
+            switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {
                 inline 1, 2, 4, 8 => |width| {
                     const vectors_end = chunk.first + (chunk.end - chunk.first) / width * width;
                     var at = chunk.first;
