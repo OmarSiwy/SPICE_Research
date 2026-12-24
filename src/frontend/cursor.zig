@@ -18,6 +18,7 @@
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
 //!     - `pub fn insideName(cursor: *Cursor) ?[]const u8`
+//!     - `pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void`
 //!     - `pub fn plainNumber(cursor: Cursor) ?f64`
 //!     - `pub fn place(cursor: Cursor) Place`
 
@@ -186,7 +187,8 @@ pub const Cursor = struct {
         return std.mem.findScalar(u8, "<>!", found[found.len - 1]) == null;
     }
 
-    fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void {
+    /// Moves past what `open` begins and the `close` that ends it, or to the end of the card.
+    pub fn skipEnclosed(cursor: *Cursor, open: u8, close: u8) void {
         var depth: u32 = 0;
         while (cursor.peek() != 0) {
             const byte = cursor.text[cursor.at];

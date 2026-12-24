@@ -28,6 +28,7 @@
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
+//! - `pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
@@ -327,6 +328,12 @@ pub fn holdsWhateverOrder(pattern: Pattern, incumbent: sparse_lu.Counts, lanes: 
         inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
     };
     return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(pattern, incumbent, lanes, entries));
+}
+
+/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
+pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
+    const price = plan.holding.price(problem);
+    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
 }
 
 /// The entries of a held factor of this circuit: the devices linearised at

@@ -186,6 +186,7 @@ pub const Deck = struct {
                     defer passing.deinit();
                     const report = try run.run(gpa, passing.allocator(), io, pool, &ledger, job.session);
                     try answers.add(&job, &report);
+                    if (report.adrift.len != 0) try sayAdrift(deck, notes, &job, report.adrift);
                 }
                 if (part != .resting) break;
                 part = .moving;
@@ -280,6 +281,15 @@ fn finish(deck: *Deck, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) E
     try walk(deck.outline, deck.arena.allocator(), io, pool, notes, main);
     deck.templates = try deck.arena.allocator().alloc(?*const Template, deck.outline.scopes.items.len);
     @memset(deck.templates, null);
+}
+
+/// Names the first of `nodes`, which no DC current reaches, and says what their level is worth.
+fn sayAdrift(deck: *const Deck, notes: *Notes, job: *const Job, nodes: []const core.UnknownId) Allocator.Error!void {
+    const arena = notes.arena.allocator();
+    var named: std.ArrayList(u8) = .empty;
+    for (nodes[0..@min(nodes.len, 8)]) |node| try named.print(arena, " {s}", .{job.built.circuit.nodeName(.from(node.index()))});
+    if (nodes.len > 8) try named.print(arena, " and {d} more", .{nodes.len - 8});
+    try notes.warn(&deck.outline.files, .unsettled, deck.outline.controls.items[job.asks[0].control].card, "no DC current reaches{s}: such a node stands where its capacitors divide the voltage when all start without charge, and an operating point fails where it has none", .{named.items});
 }
 
 // ---- tests ----

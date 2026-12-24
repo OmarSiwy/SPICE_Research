@@ -188,17 +188,22 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
 
 /// Everything the deck `text` asks for, run on one worker; in `arena`.
 fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
+    var notes: frontend.Notes = .init(testing.allocator);
+    defer notes.deinit();
+    return answerWith(arena, &notes, text);
+}
+
+/// `answer`, and into `notes` what was said on the way.
+fn answerWith(arena: Allocator, notes: *frontend.Notes, text: []const u8) !frontend.Simulated {
     const gpa = testing.allocator;
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var notes: frontend.Notes = .init(gpa);
-    defer notes.deinit();
     errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
-    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    var deck = try frontend.readText(gpa, testing.io, &pool, notes, "deck", text);
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
     defer memory.deinit();
-    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+    return deck.simulate(&memory, arena, testing.io, &pool, notes, &machine, Unpinned{});
 }
 
 /// Column `name` of the last point of `result`.
@@ -425,6 +430,44 @@ test "the values of a call name each other as ngspice has it" {
     }
 }
 
+test "a voltage in products with a zero is no voltage" {
+    // Oracle: the same deck with the zero written out, or the number it leaves: the same circuit, bit for bit.
+    const deck = "t\n.param r0=2 k1=0 k2=0 one=1\n.func f(x) {{k1*x}}\nv1 a 0 1\n{s}\nr9 b 0 1\n.op\n";
+    for ([_][2][]const u8{
+        // GlobalFoundries' own form: every resistor of its 180 nm kit.
+        .{ "r1 a b r='r0*(100+k1*abs(v(a,b))/r0+k2*abs(v(a,b))*abs(v(a,b))/r0/r0)'", "r1 a b r='r0*(100+0+0)'" },
+        .{ "r1 a b '7+0*tanh(v(a)-one)'", "r1 a b 7" },
+        .{ "r1 a b {7-(v(a)>one)*k1}", "r1 a b 7" },
+        .{ "r1 a b {7+k1/v(a)+f(v(a,b)*v(b))}", "r1 a b 7" },
+        .{ "r1 a b r='k1 > 1 ? v(a) : 7'", "r1 a b 7" },
+        .{ "r1 a b {7+{k1*{i(v1)}}}", "r1 a b 7" },
+        .{ "c1 a b c='1p*(1+k1*v(a,b))'\nr1 a b 7", "c1 a b 1p\nr1 a b 7" },
+        // What is below zero in a parameter is ngspice's arithmetic of parameters, voltage or not.
+        .{ ".param p='(0-2)**2'\nr1 a b {p+k1*v(a)}", "r1 a b 4" },
+    }) |pair| {
+        errdefer std.debug.print("{s}\n", .{pair[0]});
+        var buffers: [2][512]u8 = undefined;
+        try expectEqualDecks(try std.fmt.bufPrint(&buffers[0], deck, .{pair[0]}), try std.fmt.bufPrint(&buffers[1], deck, .{pair[1]}));
+    }
+}
+
+test "a resistor told to be quiet makes no noise and carries the same current" {
+    // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
+    // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\nv1 in 0 1 ac 1\nr1 in out 1k\nr2 out 0 2k {s}\nr3 out 0 2k {s}\n.noise v(out) v1 dec 1 1 10\n.op\n";
+    var seen: [3]f64 = undefined;
+    for (&seen, [_][2][]const u8{ .{ "", "noisy=1" }, .{ "noisy=0", "noisy=0" }, .{ "noise=0", "" } }) |*density, words| {
+        var buffer: [256]u8 = undefined;
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        density.* = try last(told.results[0], "onoise_spectrum");
+        try testing.expectApproxEqRel(0.5, try last(told.results[told.results.len - 1], "v(out)"), 1e-9);
+    }
+    try testing.expectApproxEqRel(@sqrt(0.5), seen[1] / seen[0], 1e-9);
+    try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
@@ -555,6 +598,53 @@ test "measurements are read as ngspice reads them" {
     }
 }
 
+test "a node no DC current reaches stands where its charge puts it, and the deck's user is told its name" {
+    // Oracle: between capacitors, and between two current sources of one size that a capacitor
+    // starts at 0 V, by hand (ngspice 47 agrees to 3e-6 V). The gate of the inverter, whose own
+    // charge counts: ngspice 47's transient from zero with both supplies ramped to 1.2 V in 1 ns,
+    // at 200 ns and reltol 1e-6 by either method: v(g) 0.59070106, v(out) 0.0575035. (Its own
+    // operating point has 0.59045: it starts from where its source stepping gave up.)
+    const gate =
+        \\gate
+        \\.model n nmos(level=54 toxe=1.8e-9 toxp=1.5e-9 toxm=1.8e-9 vth0=0.3 k1=0.5 k2=-0.1 vsat=1.5e5 u0=300 ua=1e-9 ub=1e-18 uc=-4.6e-11 rdsw=200 nfactor=1.5 voff=-0.1 cdsc=0 cdscd=0)
+        \\.model p pmos(level=54 toxe=1.8e-9 toxp=1.5e-9 toxm=1.8e-9 vth0=-0.35 k1=0.5 k2=-0.1 vsat=1.2e5 u0=100 rdsw=400)
+        \\v0 vdd 0 1.2
+        \\v1 in 0 1.2
+        \\c1 in g 2f
+        \\c2 g 0 1f
+        \\m0 out g vdd vdd p w=8e-07 l=1e-07 ad=2e-13 as=2e-13 pd=2.1e-06 ps=2.1e-06
+        \\m1 out g 0 0 n w=4e-07 l=1e-07 ad=1e-13 as=1e-13 pd=1.3e-06 ps=1.3e-06
+        \\cl out 0 1f
+        \\
+    ;
+    const sources = "sources\ni1 0 a 1m\ni2 a b 1m\nr1 b 0 1k\n";
+    const divider = "divider\nv1 in 0 1\nr1 in 0 1k\nc1 in x 1p\nc2 x 0 1p\n";
+    const Case = struct { deck: []const u8, node: []const u8, volts: []const struct { []const u8, f64 }, line: u32 };
+    for ([_]Case{
+        .{ .deck = gate ++ ".op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 11 },
+        // What Newton leaves of each step at such a tolerance is 4e-6 V here, unless the next makes it up.
+        .{ .deck = gate ++ ".options reltol=0.03\n.op\n", .node = " g:", .volts = &.{ .{ "v(g)", 0.59070106 }, .{ "v(out)", 0.0575035 } }, .line = 12 },
+        .{ .deck = divider ++ ".op\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
+        .{ .deck = divider ++ ".tran 1p 2n\n", .node = " x:", .volts = &.{.{ "v(x)", 0.5 }}, .line = 6 },
+        .{ .deck = divider ++ ".dc v1 0 2 0.5\n", .node = " x:", .volts = &.{.{ "v(x)", 1 }}, .line = 6 },
+        .{ .deck = sources ++ "c1 a 0 1p\n.op\n", .node = " a:", .volts = &.{ .{ "v(a)", 0 }, .{ "v(b)", 1 } }, .line = 6 },
+        .{ .deck = sources ++ ".op\n", .node = " a:", .volts = &.{}, .line = 5 },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case.deck});
+        var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+        defer arena.deinit();
+        var notes: frontend.Notes = .init(testing.allocator);
+        defer notes.deinit();
+        const answers = try answerWith(arena.allocator(), &notes, case.deck);
+        try testing.expectEqual(case.volts.len != 0, answers.statuses[0] == .complete);
+        for (case.volts) |want| try testing.expectApproxEqAbs(want[1], try last(answers.results[0], want[0]), 1e-6);
+        try testing.expectEqual(1, notes.rows.items.len);
+        try testing.expectEqual(case.line, notes.rows.items[0].line);
+        try testing.expectEqual(frontend.Code.unsettled, notes.rows.items[0].code);
+        try testing.expect(std.mem.find(u8, notes.rows.items[0].text, case.node) != null);
+    }
+}
+
 test "what cannot run is refused by name and line" {
     // Oracle: by hand, the line and the kind of fault put into each deck.
     tells = false;
@@ -587,6 +677,13 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a)-v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,v(a))'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='20+(0-2)**3+0*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
