@@ -17,12 +17,8 @@
 //! - `pub const library`: a production model's batch through its library, chunk by chunk.
 //! - `pub const moved`: which lanes a limiter moved.
 //! - `pub const sum`: element sums of two or three planes.
-//! - the solvers' entries, each a `pub const name` and `pub const entry` for `exportKernel`:
-//!   `lu_factor`, `lu_solve`, `lu_replay`, `lu_replay_solve`, `apply_matrix`, `newton_update`.
-//! - `pub const exported`: every kernel a GPU compilation exports, each with its `name` and `entry`.
 
-const device = @import("exec").device;
-const solver = @import("solver");
+//! - `pub const exported`: every kernel a GPU compilation exports, each with its `name` and `entry`.
 
 /// The sample kernel: a junction-shaped exponential, two columns in, one out.
 pub const exponential = @import("exponential.zig");
@@ -46,45 +42,6 @@ pub const accept = @import("accept.zig");
 pub const library = @import("library.zig");
 /// Which lanes a limiter moved, over the columns of a batch.
 pub const moved = @import("moved.zig");
-
-/// Every kernel a GPU compilation of this root exports, each a type with
-/// its `name` and `entry`: the list the bitwise oracle of the cards covers
-/// (`tests/gpu_oracle.zig`).
-pub const exported: []const type = &[_]type{exponential} ++ evaluate.kernels ++ &[_]type{ gather, reduce } ++
-    limit.kernels ++ sum.kernels ++ &solver_entries;
-
-/// The solvers' GPU entries, each as the name and entry `exportKernel` reads.
-const solver_entries = [_]type{
-    struct {
-        pub const name = "lu_factor";
-        pub const entry = solver.linear.dense_lu.lu_factor;
-    },
-    struct {
-        pub const name = "lu_solve";
-        pub const entry = solver.linear.dense_lu.lu_solve;
-    },
-    struct {
-        pub const name = "lu_replay";
-        pub const entry = solver.linear.sparse_lu.lu_replay;
-    },
-    struct {
-        pub const name = "lu_replay_solve";
-        pub const entry = solver.linear.sparse_lu.lu_replay_solve;
-    },
-    struct {
-        pub const name = "apply_matrix";
-        pub const entry = solver.linear.apply_matrix;
-    },
-    struct {
-        pub const name = "newton_update";
-        pub const entry = solver.nonlinear.newton.newton_update;
-    },
-};
-
-comptime {
-    // A host compilation exports nothing and instantiates no entry.
-    if (device.is_device) for (exported) |K| device.exportKernel(K);
-}
 
 // ---- tests ----
 

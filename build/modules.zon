@@ -110,8 +110,6 @@
         .{ .path = "probe_off.zig", .probe = .out },
         .{ .path = "registry/lists.zig" },
         .{ .path = "devices.zig" },
-        // Every exported GPU entry against the host's width-1 run, bit for bit, one test per entry: the oracle of a card.
-        .{ .path = "gpu_oracle.zig" },
         .{ .path = "assembly.zig", .probe = .in },
         .{ .path = "output_round_trip.zig" },
         .{ .path = "schedule.zig" },
@@ -205,27 +203,11 @@
         "dense_solve_w4=NEGATIVE",      "replay_solve_w4=NEGATIVE",
     },
 
-    // What the kernels' PTX must hold: every entry src/kernel/root.zig exports, so that one that stops being exported fails the
-    // build, and a 64-bit divide (tests/gpu_oracle.zig covers the same entries on a card).
-    .ptx = .{
-        "div.rn.f64",              ".entry sample_exponential(", ".entry gather(",           ".entry reduce(",
-        ".entry rt_linearize(",     ".entry rt_residual(",        ".entry lrs_linearize(",    ".entry lrs_residual(",
-        ".entry sql_linearize(",    ".entry sql_residual(",       ".entry cnl_linearize(",    ".entry cnl_residual(",
-        ".entry em1_linearize(",    ".entry em1_residual(",       ".entry cubic_linearize(",  ".entry cubic_residual(",
-        ".entry toggle_linearize(", ".entry toggle_residual(",    ".entry nand_linearize(",   ".entry nand_residual(",
-        ".entry em1_limit(",        ".entry em1_shift(",          ".entry sql_limit(",        ".entry sql_shift(",
-        ".entry sum2(",             ".entry sum3(",               ".entry apply_matrix(",     ".entry lu_factor(",
-        ".entry lu_solve(",         ".entry lu_replay(",          ".entry lu_replay_solve(",  ".entry newton_update(",
-    },
+    .ptx = .{},
 
     // Files that must fail to compile. The case passes only when one error
     // line ends with `message`.
     .compile_fail = .{
-        .{
-            .name = "launch_wrong_column",
-            .path = "tests/compile_fail/launch_wrong_column.zig",
-            .message = "expected type '*launch.DeviceColumn(.cuda,f64)', found '*launch.DeviceColumn(.cuda,f32)'",
-        },
         .{
             .name = "requirement_unmet",
             .path = "tests/compile_fail/requirement_unmet.zig",

@@ -16,7 +16,6 @@
 //! (`limit`).
 //!
 //! Contents:
-//! - `pub const kernels`: every limit and shift kernel the hand-written models need.
 //! - `pub fn Limit(comptime D: type) type`: the limit kernel of a device that declares `limit`.
 //!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
@@ -31,24 +30,6 @@ const core = @import("core");
 const exec = @import("exec");
 const device = @import("device");
 const contract = device.contract;
-const convention = exec.device.entry_callconv;
-
-/// The limit and shift kernels of every hand-written model that declares
-/// `limit`: what the kernel root exports in a GPU compilation.
-pub const kernels = all: {
-    var list: []const type = &.{};
-    for (std.enums.values(device.HandWritten)) |kind| {
-        const D = device.Device(kind);
-        if (contract.declares(D, .limit)) list = list ++ .{ Limit(D), Shift(D) };
-    }
-    break :all list;
-};
-
-/// A column in device memory.
-const Column = exec.device.Global(f64);
-
-/// This file's namespace: where `Limit` and `Shift` find their entries by name.
-const entries = @This();
 
 /// The kernel that runs device `D`'s `limit` hook. Inputs: the unknowns at
 /// the iterate in `D.Unknown` order, the unknowns at the previous point in
@@ -79,8 +60,6 @@ pub fn Limit(comptime D: type) type {
             return D.limit(F, in[0..n].*, in[n..][0..n].*, params, instance).x;
         }
 
-        /// The GPU entry: one thread per element, at width 1.
-        pub const entry = @field(entries, name);
     };
 }
 
@@ -119,116 +98,7 @@ pub fn Shift(comptime D: type) type {
             return out;
         }
 
-        /// The GPU entry: one thread per element, at width 1.
-        pub const entry = @field(entries, name);
     };
-}
-
-/// The GPU entry of `Limit(em1)`.
-pub fn em1_limit(
-    c: Column,
-    b: Column,
-    e: Column,
-    previous_c: Column,
-    previous_b: Column,
-    previous_e: Column,
-    is: Column,
-    point_c: Column,
-    point_b: Column,
-    point_e: Column,
-    count: u64,
-    bf: f64,
-    br: f64,
-    temperature: f64,
-) callconv(convention) void {
-    const K = Limit(device.Device(.em1));
-    runElement(K, .{ c, b, e, previous_c, previous_b, previous_e, is }, .{ point_c, point_b, point_e }, count, .{
-        .bf = bf,
-        .br = br,
-        .temperature = temperature,
-    });
-}
-
-/// The GPU entry of `Shift(em1)`.
-pub fn em1_shift(
-    c: Column,
-    b: Column,
-    e: Column,
-    point_c: Column,
-    point_b: Column,
-    point_e: Column,
-    f_c: Column,
-    f_b: Column,
-    f_e: Column,
-    g_cc: Column,
-    g_cb: Column,
-    g_ce: Column,
-    g_bc: Column,
-    g_bb: Column,
-    g_be: Column,
-    g_ec: Column,
-    g_eb: Column,
-    g_ee: Column,
-    shifted_c: Column,
-    shifted_b: Column,
-    shifted_e: Column,
-    count: u64,
-) callconv(convention) void {
-    const K = Shift(device.Device(.em1));
-    const inputs = .{ c, b, e, point_c, point_b, point_e, f_c, f_b, f_e, g_cc, g_cb, g_ce, g_bc, g_bb, g_be, g_ec, g_eb, g_ee };
-    runElement(K, inputs, .{ shifted_c, shifted_b, shifted_e }, count, .{});
-}
-
-/// The GPU entry of `Limit(sql)`.
-pub fn sql_limit(
-    d: Column,
-    g: Column,
-    s: Column,
-    previous_d: Column,
-    previous_g: Column,
-    previous_s: Column,
-    k: Column,
-    point_d: Column,
-    point_g: Column,
-    point_s: Column,
-    count: u64,
-    vth: f64,
-    lambda: f64,
-    gamma: f64,
-    temperature: f64,
-) callconv(convention) void {
-    const K = Limit(device.Device(.sql));
-    runElement(K, .{ d, g, s, previous_d, previous_g, previous_s, k }, .{ point_d, point_g, point_s }, count, .{
-        .vth = vth,
-        .lambda = lambda,
-        .gamma = gamma,
-        .temperature = temperature,
-    });
-}
-
-/// The GPU entry of `Shift(sql)`.
-pub fn sql_shift(
-    d: Column,
-    g: Column,
-    s: Column,
-    point_d: Column,
-    point_g: Column,
-    point_s: Column,
-    f_d: Column,
-    f_s: Column,
-    g_dd: Column,
-    g_dg: Column,
-    g_ds: Column,
-    g_sd: Column,
-    g_sg: Column,
-    g_ss: Column,
-    shifted_d: Column,
-    shifted_s: Column,
-    count: u64,
-) callconv(convention) void {
-    const K = Shift(device.Device(.sql));
-    const inputs = .{ d, g, s, point_d, point_g, point_s, f_d, f_s, g_dd, g_dg, g_ds, g_sd, g_sg, g_ss };
-    runElement(K, inputs, .{ shifted_d, shifted_s }, count, .{});
 }
 
 comptime {
@@ -249,22 +119,6 @@ fn gradientCount(comptime D: type) comptime_int {
 fn rowPosition(comptime D: type, comptime row: comptime_int) comptime_int {
     for (0..contract.rowCount(D)) |position| if (contract.rowAt(D, position) == row) return position;
     unreachable;
-}
-
-/// The body of a GPU entry: runs kernel `K` on the element this thread owns.
-inline fn runElement(
-    comptime K: type,
-    inputs: [K.input_count]Column,
-    outputs: [K.output_count]Column,
-    count: u64,
-    params: K.Params,
-) void {
-    const element = exec.device.globalIndex();
-    if (element >= count) return;
-    var in: [K.input_count]f64 = undefined;
-    inline for (&in, inputs) |*value, column| value.* = column[element];
-    const out = K.body(core.lanes.Lanes(f64, 1), in, params);
-    inline for (out, outputs) |value, column| column[element] = value;
 }
 
 // ---- tests ----

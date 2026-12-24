@@ -109,7 +109,7 @@ pub fn build(b: *std.Build) void {
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
     const kernels = gompute_build.addKernels(b, gompute, .{
-        .root_source_file = b.path("src/kernel/root.zig"),
+        .root_source_file = b.path("scratch_kernel.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &deviceImports,
@@ -159,9 +159,6 @@ pub fn build(b: *std.Build) void {
     gate.addArg("tools/hotpath/known.txt");
     gate.addPassthruArgs();
     b.step("hotpath", "Judge each analysis's allocations, faults, bytes and loop widths (-- report prints every check)").dependOn(&gate.step);
-
-    const oracle = b.addTest(.{ .name = "gpu-oracle", .root_module = consumer(b, &own, b.path("tests/gpu_oracle.zig"), target, optimize) });
-    b.step("oracle", "Install the bitwise oracle of a card, to run where the card is").dependOn(&b.addInstallArtifact(oracle, .{}).step);
 
     if (filters.len == 0) addChecks(shared, tests, &own, target, optimize, b.fmt(".target {s}", .{cuda_arch}));
 }

@@ -11,13 +11,11 @@
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
-//! - the GPU launch (`launch.zig`): `DeviceColumn`, `EntryLaunch`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
 const flag = @import("flag.zig");
 const run = @import("run.zig");
-const launch = @import("launch.zig");
 
 /// The names a hand-written GPU entry needs.
 pub const device = @import("device.zig");
@@ -45,9 +43,6 @@ pub const width_suggested = run.width_suggested;
 pub const HostArgs = run.HostArgs;
 pub const map = run.map;
 pub const mapRange = run.mapRange;
-
-pub const DeviceColumn = launch.DeviceColumn;
-pub const EntryLaunch = launch.EntryLaunch;
 
 // ---- tests ----
 

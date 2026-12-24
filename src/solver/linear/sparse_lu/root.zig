@@ -116,10 +116,6 @@ pub const wide_front = symbolic_step.wide_front;
 pub const Error = symbolic_step.Error;
 /// The two pivot thresholds of the accuracy set.
 pub const Pivoting = pivot.Pivoting;
-/// The GPU entry of the replay.
-pub const lu_replay = replay.lu_replay;
-/// The GPU entry of the solve.
-pub const lu_replay_solve = replay.lu_replay_solve;
 /// The replay of one group of lanes on the frozen structure.
 pub const refactorLanes = replay.refactorLanes;
 /// The solve of one group of lanes on a replay's planes, which the codegen probe pins.

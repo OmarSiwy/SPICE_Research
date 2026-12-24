@@ -48,7 +48,6 @@ pub const full: Sizes = .{ .machine = calibrate.full, .reference = reference.ful
 pub const everyday: Sizes = everyday: {
     var sizes = full;
     sizes.machine.host.instances = full.machine.host.instances[0..4];
-    sizes.machine.card.instances = full.machine.card.instances[0..4];
     sizes.machine.host.repeats = 5;
     break :everyday sizes;
 };

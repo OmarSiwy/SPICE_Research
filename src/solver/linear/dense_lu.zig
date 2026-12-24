@@ -219,42 +219,6 @@ pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.
     }.group);
 }
 
-/// The GPU entry of `factor`: one thread per lane, at width 1. `count` is
-/// the lane count; `estimates` holds the condition of every lane, then the
-/// growth of every lane; `singular` one flag per lane, 1 or 0.
-pub fn lu_factor(
-    values: exec.device.Global(f64),
-    entry_of_slot: exec.device.Global(u32),
-    factors: exec.device.Global(f64),
-    pivots: exec.device.Global(u32),
-    estimates: exec.device.Global(f64),
-    singular: exec.device.Global(u32),
-    count: u64,
-    slot_count: u64,
-    n: u64,
-    pivot_tolerance: f64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    const F = Lanes(f64, 1);
-    const slots = entry_of_slot[0..slot_count];
-    const flag = factorLanes(F, values, slots, factors, pivots, estimates, estimates + @as(usize, @intCast(count)), n, count, lane, pivot_tolerance);
-    singular[lane] = flag;
-}
-
-/// The GPU entry of `solve`: one thread per lane, at width 1.
-pub fn lu_solve(
-    factors: exec.device.Global(f64),
-    pivots: exec.device.Global(u32),
-    rhs: exec.device.Global(f64),
-    count: u64,
-    n: u64,
-) callconv(exec.device.entry_callconv) void {
-    const lane = exec.device.globalIndex();
-    if (lane >= count) return;
-    solveLanes(Lanes(f64, 1), factors, pivots, rhs, n, count, lane);
-}
-
 /// Factors lanes `first .. first + F.width`: scatters the slot values into
 /// the dense matrix, eliminates with partial pivoting, writes the pivots and
 /// both estimates, and returns the singular lanes as bits. Straight-line

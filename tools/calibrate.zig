@@ -35,16 +35,10 @@ pub fn main(init: std.process.Init) !void {
     for ((try init.minimal.args.toSlice(arena))[1..]) |argument| {
         if (valueOf(argument, "out=")) |path| {
             out = path;
-        } else if (valueOf(argument, "driver=")) |driver| {
-            options.record.driver = driver;
         } else if (valueOf(argument, "commit=")) |sha| {
             commit = sha;
-        } else if (std.mem.eql(u8, argument, "oracle=passed")) {
-            options.record.oracle_passed = true;
         } else if (std.mem.eql(u8, argument, "size=quick")) {
-            const record = options.record;
             options = calibrate.quick;
-            options.record = record;
         } else if (valueOf(argument, "largest=")) |text| {
             const largest = try std.fmt.parseInt(u32, text, 10);
             const sizes = options.host.instances;

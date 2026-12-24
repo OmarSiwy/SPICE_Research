@@ -33,8 +33,6 @@
 pub const apply = @import("apply.zig").apply;
 /// The Newton matrix without the unknowns ideal sources fix.
 pub const reduction = @import("reduction.zig");
-/// The GPU entry of `apply`.
-pub const apply_matrix = @import("apply.zig").apply_matrix;
 /// The lane-group body `apply` and its GPU entry share, which the codegen probe pins.
 pub const multiply = @import("apply.zig").multiply;
 /// Sparse LU with frozen-pattern replay, lane-batched.
