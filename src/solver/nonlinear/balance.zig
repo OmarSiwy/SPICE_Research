@@ -22,12 +22,14 @@
 //! - `pub const Missing = struct`: a row that does not balance.
 //! - `pub fn roomOf(context: anytype) usize`: the scratch `missing` works in.
 //! - `pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing`
+//! - `pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const laneIndex = core.lanes.laneIndex;
+const newton = @import("newton.zig");
 
 /// A row whose currents (a branch's: voltages) do not sum to zero, and what
 /// they sum to, in amperes (volts).
@@ -124,6 +126,19 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
         found = .{ .unknown = @intCast(row), .amount = residual };
     }
     return found;
+}
+
+/// Takes back the acceptance of `lane`, whose solve in `state` just converged,
+/// where its point does not balance (`missing`, by its `room`, `context` and
+/// `point`): the lane takes its Newton step `step` and goes on, or fails if
+/// that was its last iteration.
+pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void {
+    if (missing(room, context, point, lane) == null) return;
+    state.refuse(lane);
+    for (0..context.system.unknown_count) |unknown| {
+        const at = laneIndex(unknown, lane, @as(u32, point.lanes));
+        point.x[at] += step[at];
+    }
 }
 
 // ---- private ----

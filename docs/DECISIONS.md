@@ -1305,7 +1305,11 @@ iterations; at 1.05 and 1.20 V it gets by with 51 and 32.
 balanced, and predicts after that; it has no check. A transient from
 voltages the caller gives (`Start.initial`) tells the limiter those: from
 2,000 random ones of the trigger 474 runs completed, five of them with false
-points and one with nothing else. ngspice takes given voltages the same way. Open.
+points and one with nothing else. ngspice takes given voltages the same way.
+*Its first step is held to the balance* since 24 December, one step at a time and in a window of steps, where 28 of 2,161
+completed runs held false points. Within `itl4` only 4 of 25 runs came to balance, so a solve that passes ngspice's test goes
+on up to `itl1`: a shorter step would start from the same voltages. Nine open decks start so. Five of them move their
+bytes, four by one iteration more in the first step; the steps taken and rejected are the same on all nine.
 
 ## The transient loop and B5 (plan phase 2)
 
@@ -3264,6 +3268,21 @@ library sizes its chunks by the same proxy), not a machine file's price:
 `tests/placement/purity.zig` holds that the combination never depends on
 the machine file. Alternative: the machine file's evaluation rows, which
 would move the choice into placement.
+*And whose dear devices have gates* (24 December 2026). The pass gains because
+a gate draws no DC current, so that a MOS circuit parts into small components.
+A base draws one: a bipolar circuit is one component, which the pass solves
+and Newton then solves again. A bipolar stages 96 to 140 outputs and was
+admitted, for `schmitt_sweep` at 2.2 times the plain start's time and
+`bandgap`'s sweep at 3.4. From here gated devices must stage at least half of
+all outputs (`ModelCount.gated`, `device.gated`: some terminal steers another
+row and has none of its own at DC; models with kernels are known to). *The line* (the lead's): bipolar and MOS 1
+to 3 rows of `research/coverage/table.tsv` no slower than from the plain
+start, every BSIM4 deck its bytes and its time. *Held.* They start plainly
+now: `schmitt_sweep` 0.45 to 0.57 of the time, `bandgap` 0.26 to 0.30. Of 121
+open decks ten change their start, every one with bipolars; operating points of BSIM4 take 1.00 to
+1.01, and a circuit of one bipolar 3 us more for the question.
+*Missed on the way:* asking every card cost a BSIM4 operating point of 66 us
+another 43, and counting the rest as nothing sent `lc_vco` to the plain start.
 
 **RM7. `operating_point` became a folder (`root.zig`, `waves.zig`) and `assembly` gained `linearizeInstances`.**
 P4's pass reads the technique's planes and pulls as charge/flux MNA writes
@@ -4215,8 +4234,11 @@ in order and so on one worker: 1.16 to 1.26 on `schmitt_sweep`, 1.56 and 2.76
 on `schmitfast`. (3) Held by construction, but for a seam whose solve from the
 last point fails: the segment's own start then stands, unchecked.
 *What is left.* `bandgap` is off ngspice at six points, 0.80 to 0.90 V, with
-and without this: a node of it hangs on 1 pA there. Longer segments would
-halve the price on short sweeps, and move their bytes.
+and without this: a node of it hangs on 1 pA there.
+*Pieces of 8 points* (24 December): a short sweep from the wave order is cut into pieces of 8 points and no longer 4, which
+halves its seams: `dc_sweep_64` takes 0.89 to 0.91 of the time at one worker and at four. Its bytes move, within the seam's own test.
+*A seam whose own solve fails* fails the sweep, by the row that solve names: the way there has no point, whatever a start of
+its own finds behind it. That solve falls back to the segment's own start, so today both fail together, and no test shows them apart.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model

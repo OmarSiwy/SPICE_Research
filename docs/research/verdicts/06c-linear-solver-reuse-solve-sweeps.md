@@ -445,11 +445,18 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Measured** ([log](../../../research/held/logs/held-blind.txt), DECISIONS HF15). `ab_opamp` behind the pinned held factor 0.124 mV off, then 0; 120 other decks keep every byte, and all 127 at the defaults. The least pivot of 123 decks is 1.6e-7 there and 1.1e-5 on the next.
 - **Lesson.** The 3 mV `steps` found were MOS 2's charge for the most part and the solve for 0.12. A BSIM4 opamp with the same pair behind its output has the same fault, a thousand times smaller.
 
+### taken-short The currents' matrix copied by one array in place of three lists: DISCARDED
+
+- **What it is.** `taken.zig` copies the matrix of the nodes that stay by the slot each entry is, what else feeds some, and the entries no slot feeds. One array that says where each slot goes says the same; the gone nodes' rows by the library's sort in place of a counting sort.
+- **Measured, 2026-12-24** ([log](../../../research/held/logs/taken-short.txt)). Same bytes, 22 lines fewer for the 25 its line asked, and slower: `logic_10k` with an ammeter 1.02 at one core and 1.07 at four, the others 1.00 to 1.01.
+- **Lesson.** The three lists are there so that every entry is written once. The file is as short as its speed allows.
+
 ### held-shape The held factor's shape tried at a step that circuits take: OPEN
 
-- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good, at whatever step it runs. A bias node behind a coupling capacitor is such a pair.
-- **What it would take.** The shape needs no pivots, only which entries stay: a pivot that is not positive could stand at its diagonal's last place there. The steps' own factors are judged on their own (HF15).
-- **Not measured.** What a large circuit with one such node loses: up to what the held factor wins it, 5 times on `logic_10k`.
+- **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good.
+- **Who it hits, 2026-12-24** ([log](../../../research/held/logs/held-shape.txt)): nobody we have. Of 138 decks asked, layouts and coverage set, none is refused at 1 ps; of the corpus' 45 one is, at every step alike. Three small circuits stand near the rounding, no large one. **What it costs:** `logic_10k` with one such pair 1,727 ms for 319.
+- **The cheap form is closed.** Asked at the run's own step the trial would pass and the steps' factors would not: at 10 ps the pair's hold is 1.2e-7 of its diagonal, which f32 does not see ([held-blind](#held-blind-a-held-matrix-with-something-in-it-that-f32-does-not-see-taken)). The exact factor is right for such a matrix as it stands.
+- **What is left.** The nodes taken out before the solve, as HF13 takes out currents: a node with two branches is a link of a chain, and taken out exactly it leaves one branch and no fill. To be built when a real circuit of some thousand transistors is hit.
 
 ### coil-start A coil taken for a wire where the operating point looks for supplies: TAKEN
 
