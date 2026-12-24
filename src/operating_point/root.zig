@@ -513,7 +513,9 @@ pub fn Batch(comptime T: type) type {
 
         /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
         fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
-            return solver.nonlinear.balance.missing(gpa, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual }, lane);
+            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            defer gpa.free(room);
+            return solver.nonlinear.balance.missing(room, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual }, lane);
         }
 
         /// An operating point is published after Newton's last step.
