@@ -111,9 +111,7 @@ Sensitivity Analysis: 1 point
   r1                       -9.960120e-5
   r2                       1.992024e-7
   c1                       -0.000000e0
-  l1:l                     -0.000000e0
-  l1:rs                    -9.960120e-5
-  lrs.0.temperature        -0.000000e0
+  l1                       -0.000000e0
 
 Pole-Zero Analysis: 1 point
   pole(1)                  -1.005000e7 -3.001662e7j

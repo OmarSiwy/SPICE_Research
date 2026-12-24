@@ -12,9 +12,9 @@
 //! - `pub fn isShort(name: Key) bool`
 //! - `pub fn spelled(name: *const Key) []const u8`
 //! - `pub const Ranks = struct`: names ranked by first appearance.
-//!     - `pub fn init(arena: Allocator, most: usize) Allocator.Error!Ranks`
-//!     - `pub fn fix(ranks: *Ranks, name: Key, id: u32) void`
-//!     - `pub fn rankAll(ranks: *Ranks, names: []const Key, ids: []u32, first: []u32) void`
+//!     - `pub fn init(arena: Allocator) Allocator.Error!Ranks`
+//!     - `pub fn fix(ranks: *Ranks, name: Key, id: u32) Allocator.Error!void`
+//!     - `pub fn rankAll(ranks: *Ranks, names: []const Key, ids: []u32, first: []u32) Allocator.Error!void`
 //!     - `pub fn find(ranks: *const Ranks, name: Key) ?u32`
 
 const std = @import("std");
@@ -26,38 +26,44 @@ const Allocator = std.mem.Allocator;
 /// is no name.
 pub const Key = u128;
 
-/// Names ranked by first appearance in an open table.
+/// Names ranked by first appearance in an open table, which grows with the
+/// different names and not with how often they are named: a circuit names
+/// each of its nodes many times, and a table for the few stays in the cache.
 pub const Ranks = struct {
+    arena: Allocator,
     slots: []Key,
     ids: []u32,
+    /// The slots taken.
+    taken: u32 = 0,
     /// The names ranked, those fixed beforehand not counted.
     count: u32 = 0,
 
-    /// A table that holds `most` names at no more than half its slots.
-    pub fn init(arena: Allocator, most: usize) Allocator.Error!Ranks {
-        const room = std.math.ceilPowerOfTwo(usize, 2 * most + 16) catch return error.OutOfMemory;
-        const ranks: Ranks = .{ .slots = try arena.alloc(Key, room), .ids = try arena.alloc(u32, room) };
-        @memset(ranks.slots, 0);
+    /// An empty table in `arena`.
+    pub fn init(arena: Allocator) Allocator.Error!Ranks {
+        var ranks: Ranks = .{ .arena = arena, .slots = &.{}, .ids = &.{} };
+        try ranks.grow(1 << 10);
         return ranks;
     }
 
     /// Gives `name` the number `id` whenever it appears; it takes no rank.
     /// The first of two gifts to one name holds.
-    pub fn fix(ranks: *Ranks, name: Key, id: u32) void {
+    pub fn fix(ranks: *Ranks, name: Key, id: u32) Allocator.Error!void {
         const slot = ranks.slotOf(name);
-        if (ranks.slots[slot] == 0) {
-            ranks.slots[slot] = name;
-            ranks.ids[slot] = id;
-        }
+        if (ranks.slots[slot] != 0) return;
+        ranks.slots[slot] = name;
+        ranks.ids[slot] = id;
+        ranks.taken += 1;
+        if (2 * @as(usize, ranks.taken) > ranks.slots.len) try ranks.grow(4 * ranks.slots.len);
     }
 
     /// Per name of `names` its number into `ids`, a new one the next rank;
     /// into `first[rank]` where in `names` that rank first stood.
     /// Asserts `first` one longer than `names`, and no empty name.
-    pub fn rankAll(ranks: *Ranks, names: []const Key, ids: []u32, first: []u32) void {
+    pub fn rankAll(ranks: *Ranks, names: []const Key, ids: []u32, first: []u32) Allocator.Error!void {
         assert(ids.len == names.len);
         assert(first.len > names.len);
         assert(ranks.count == 0);
+        const fixed = ranks.taken;
         var next: u32 = 0;
         for (names, ids, 0..) |name, *id, index| {
             assert(name != 0);
@@ -70,14 +76,30 @@ pub const Ranks = struct {
             id.* = number;
             first[next] = @intCast(index);
             next += @intFromBool(new);
+            if (2 * @as(usize, fixed + next) > ranks.slots.len) try ranks.grow(4 * ranks.slots.len);
         }
         ranks.count = next;
+        ranks.taken = fixed + next;
     }
 
     /// The number of `name`, or null for one that never appeared.
     pub fn find(ranks: *const Ranks, name: Key) ?u32 {
         const slot = ranks.slotOf(name);
         return if (ranks.slots[slot] == name) ranks.ids[slot] else null;
+    }
+
+    /// Moves every name into a table of `room` slots, a power of two.
+    fn grow(ranks: *Ranks, room: usize) Allocator.Error!void {
+        assert(std.math.isPowerOfTwo(room));
+        const before = ranks.*;
+        ranks.slots = try ranks.arena.alloc(Key, room);
+        ranks.ids = try ranks.arena.alloc(u32, room);
+        @memset(ranks.slots, 0);
+        for (before.slots, before.ids) |name, id| if (name != 0) {
+            const slot = ranks.slotOf(name);
+            ranks.slots[slot] = name;
+            ranks.ids[slot] = id;
+        };
     }
 
     /// Where `name` stands, or the empty slot it would take.
@@ -194,15 +216,15 @@ test "ranks are first appearances, and a fixed name takes none" {
     const names = try gpa.alloc(Key, 5000);
     for (names) |*name| {
         var buffer: [32]u8 = undefined;
-        name.* = of(try std.fmt.bufPrint(&buffer, "a_rather_long_net_{d}", .{source.uintLessThan(u32, 900)}));
+        name.* = of(try std.fmt.bufPrint(&buffer, "a_rather_long_net_{d}", .{source.uintLessThan(u32, 3000)}));
     }
     names[17] = of("0");
     names[4000] = of("0");
-    var ranks: Ranks = try .init(gpa, names.len);
-    ranks.fix(of("0"), 1 << 31);
+    var ranks: Ranks = try .init(gpa);
+    try ranks.fix(of("0"), 1 << 31);
     const ids = try gpa.alloc(u32, names.len);
     const first = try gpa.alloc(u32, names.len + 1);
-    ranks.rankAll(names, ids, first);
+    try ranks.rankAll(names, ids, first);
     var known: std.AutoHashMapUnmanaged(Key, u32) = .empty;
     for (names, ids, 0..) |name, id, index| {
         if (name == of("0")) {

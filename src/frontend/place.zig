@@ -490,9 +490,11 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
     const own = try arena.alloc(u32, if (calls.place.len == 0) 0 else named);
     @memset(own, 0);
     var marks: Marks = .{ .own = own, .ports = ports, .globals = touched };
+    // A deck of one body and no global node has nothing to look for.
+    const is_plain = own.len == 0 and ports.len == 0 and touched.len == 0;
     for (template.letters, 'a'..) |rows, letter| {
         const count = templates.references(@intCast(letter));
-        if (count == 0) continue;
+        if (count == 0 or is_plain) continue;
         for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
     }
     var extent: Extent = .{};
@@ -527,6 +529,7 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
 
 /// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
 fn portsOf(variant: *const Variant) usize {
+    if (variant.template.scope == 0) return 0;
     var count: usize = 0;
     for (variant.template.nodes) |node| {
         if (node & (templates.global_bit | templates.port_bit) == templates.port_bit) count = @max(count, (node & ~templates.port_bit) + 1);

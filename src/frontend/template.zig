@@ -325,10 +325,10 @@ fn plainValue(text: [*]const u8, words: Words, letter: u8, after: u32, stop: u32
 fn rank(arena: Allocator, scratch: Allocator, fixed: []const Fixed, keys: []const Key, ids: []u32) Allocator.Error![]u32 {
     var held: std.heap.ArenaAllocator = .init(scratch);
     defer held.deinit();
-    var ranks: names.Ranks = try .init(held.allocator(), keys.len + fixed.len);
-    for (fixed) |pair| ranks.fix(pair[0], pair[1]);
+    var ranks: names.Ranks = try .init(held.allocator());
+    for (fixed) |pair| try ranks.fix(pair[0], pair[1]);
     const first = try held.allocator().alloc(u32, keys.len + 1);
-    ranks.rankAll(keys, ids, first);
+    try ranks.rankAll(keys, ids, first);
     return arena.dupe(u32, first[0..ranks.count]);
 }
 

@@ -74,6 +74,7 @@ q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
 | arithmetic on earlier results | `param='(tphl+tplh)/2'` |
 
 - An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
+- A level, a time or a window may be an expression, and may name earlier measurements: `when vdb(out)='gain-3.01'`.
 - The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`.
 - A measurement that finds nothing says `failed` and does not stop the others.
 
@@ -147,7 +148,7 @@ cl   d   0 1p
 .noise v(d) vin dec 10 10 1g
 
 .meas ac gain find vdb(d) at=1k
-.meas ac bw   when vdb(d)=8.28 fall=1
+.meas ac bw   when vdb(d)='gain-3.01' fall=1
 .end
 ```
 
@@ -175,10 +176,10 @@ Integrated Noise: 1 point
   Measurements for AC Analysis
 
 gain                =  1.279751e+01
-bw                  =   2.23899e+07
+bw                  =   1.65512e+07
 ```
 
-Read it from the top. The operating point says the output rests at 1.35 V: room to swing. `.tf` gives the gain, -4.36, and the output resistance, 9.6 kilohm. `.ac` gives the same gain in decibels, 12.8, and where it has fallen by 3 dB... if you hand it that level. The bandwidth measured here is where the gain crosses 8.28 dB; for the -3 dB point write 9.79.
+Read it from the top. The operating point says the output rests at 1.35 V: room to swing. `.tf` gives the gain, -4.36, and the output resistance, 9.6 kilohm. `.ac` gives the same gain in decibels, 12.8, and `bw` is where it has fallen by 3 dB: a measurement may compute its level from an earlier one.
 
 ## Supply rejection
 

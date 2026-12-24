@@ -79,6 +79,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.meas ... name avg\|rms\|min\|max\|min_at\|max_at\|pp\|integ q [from= to=]` | |
 | `.meas ... name deriv q at=x` | |
 | `.meas ... name param='expression'` | of earlier results and parameters |
+| any `x`, `[from= to= td=]` | a number, an expression, or one of earlier results |
 
 `q` is `v(a)`, `v(a,b)`, `i(source)`, `par('expression')`, and for `ac` `vm vdb vp vr vi`.
 
