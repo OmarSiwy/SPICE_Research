@@ -15,3 +15,5 @@ sky_1k   ngspice 47 (4.8.2) rms 1.97523 mV worst 39.9419, its 4.5 model 1.97521 
 sky_10k  ngspice 47 (4.8.2) rms 0.60994 mV worst  7.9359, its 4.5 model 0.60995 and  7.9360, the core 0.61279 and  7.9363, without replay the same to six digits
 Iterations: sky_1k 1399 and 1399, 423 points each, at most 4.2 uV apart; the core with replay 1398. sky_10k 351 and 347, 107 points and 106: at 322.8 ps
 the longest step ends on a source's corner to the last digit; ngspice halves it, the core does not. Until there at most 35 nV apart.
+Decks without such cards, this branch against main 228e2d71: 25 of 25 keep their bytes. Time: logic_10k 0.995 at one worker and 0.993 at four (25 pairs), digital_pll_use 1.004 at four (25 pairs);
+logic_1k 1.000, sram_1k 1.001, ring_1k 1.006, tran_chain_1k 0.985, mesh_100 1.004 at one worker (7 pairs).
