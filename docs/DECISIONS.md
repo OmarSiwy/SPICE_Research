@@ -1909,8 +1909,16 @@ the rule and is open:* MOS1's body slope with the body forward (at 0.3 V the AC 
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
+*The diode, wrong a second time* (the same day): one knee, `ikf`, limited the sum of bottom, sidewall, recombination and tunnelling, where `dioload.c` limits the bottom's by `ikf` and `ikr` and the
+sidewall's by its own `ikp`, which the file did not have: seven diodes of GlobalFoundries' kit up to 95% off, complete and silent. So `dioload.c`, `diotemp.c` and `diosetup.c` were read whole beside it, and random cards by
+the thousand, over 53 parameters of the model and 7 of the instance, held against ngspice at rest and at 1 MHz at 15 biases (`research/models/diode_cards.py`). Four more faults: no recombination in reverse,
+where it can be all of the leakage; a sidewall without `ns` broke down with the bottom, which in ngspice it does not; a level-3 plate without its oxide had 1 um where ngspice's default, 1e4 taken as metres, leaves none;
+and a resistance under a nano-ohm was raised to one, which SkyWater's diodes have (`res_generic_nd` 9.8e-1 off, a third of the current at 1.8 V). *Now* 8 of 4,000 fresh cards are off by more than 2e-4: one at the threshold of the
+breakdown's fixed point, which magnifies the last digits, the others where ngspice's own current is the last bit of the voltage across its resistance. Both kits' diodes are ngspice's to 1e-7.
+*Where ngspice's two versions part:* its head for recombination (47 holds it at -3 vte) and for `m` at level 3 with `w` and `l` (47 squares it); release 47 for the breakdown current with an area, which the head scales.
+*Not here, refused by name:* `rsw`, `ttt1`, `ttt2`, `vp`. A card without the new terms keeps its bytes, the order of its operations included: the five kernels are made of the same lines.
 *Excess phase* (PTF) was in no deck; its card stands with the substrate off ground, without VAF: ngspice's AC does not delay what the base-collector voltage does to the current, its transient does, as the model.
-*Held* by `tests/model_defaults.zig`: 18 cards at 6 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+*Held* by `tests/model_defaults.zig`: 22 cards at 3 to 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
 ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
