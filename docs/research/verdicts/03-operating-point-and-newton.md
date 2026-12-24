@@ -344,6 +344,16 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Improve or reopen.** The step scale already exists in `newton.zig`. Compare no bound, clamp and scale on PSP103 operating points. Dead if scaling saves under 20% of iterations against the clamp, or one circuit stops converging.
 - **Evidence.** [ESpice 13, open decision](../sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs). Added 2026-12-22 by the check: no row, verdict or topic held it.
 
+### C12-balance Balance of currents at an accepted operating point: TAKEN
+
+- **What it is.** Where a lane's climb would end, every row's residual is held against its own currents. A lane that fails iterates on and names the row.
+- **Why it is needed.** Newton's test reads the last step, relative to the voltages. One junction with volts across it carries 1e20 A; beside its conductance the resistors fall under the matrix's last digit, all nodes run off together, and the step is small because it is noise. ngspice has the same test and is kept out of there by its cold junctions; our starts are our own.
+- **Measured.** From 20,000 random starts of a trigger of two EM1 transistors 932 ended `complete` at up to 1e16 V, with the check none, and the longest climb is as long as before. 1.006 to 1.028 of an operating point's instructions, 1.02 to 1.05 of a sweep's.
+- **Two looks.** The residual of the last iteration is there for nothing and settles nearly every circuit. Rings, a multiplexer and a few points of the bipolar sweeps fail it by up to 950 times and balance at the point itself, one Newton step on; without that second look a ring takes an iteration more and moves its bytes.
+- **What it cost.** Its line asked that every right answer keep its bytes. 21 of our decks and 65 of 66 coverage decks do; `logic_10k_mos1` takes one iteration more over 3.3 pA.
+- **Beside it.** ESpice's gate allows 10 times the diagonal times its voltage tolerance: at 330 kV and 1e19 S that is no gate. ngspice 47's test of each device's own current ([NG-Currents](13-against-ngspice.md#ng-currents-newton-goes-on-until-every-devices-own-current-has-settled-open)) would see this point too, by argument, but costs in every iteration and does not see a wrong matrix.
+- **On a card.** One reduction over the rows, once an operating point.
+- **Open.** A transient from voltages the caller gives. **Where:** `src/operating_point/balance.zig`.
 ### rv-linear First solve of a step without an evaluation: OPEN
 
 - **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.

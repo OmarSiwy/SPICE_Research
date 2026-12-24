@@ -31,6 +31,8 @@
 //! - `pub const Estimator = enum`: one factor per lane, or B4's shared nominal factor.
 //! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
 //! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
+//! - `pub const Record`: how a lane's point was reached.
+//! - `pub const balance`: whether a lane's currents balance (`balance.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -59,6 +61,8 @@ const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
+/// Whether the currents of a lane balance (`balance.zig`).
+pub const balance = @import("balance.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -100,6 +104,9 @@ pub const Point = struct {
 /// still behind it (`wave_order`); `plan.Initialiser` names the same
 /// choice, and `none` is its tag for a batch that solves no operating point.
 pub const Initialiser = enum { none, continuation, wave_order };
+
+/// How a lane's point was reached, or what kept it from one (`solver.nonlinear.continuation`).
+pub const Record = continuation.Record;
 
 /// What P4's pass did on a batch (`waves.zig`).
 pub const Census = waves.Census;
@@ -335,6 +342,7 @@ pub fn Batch(comptime T: type) type {
             const iterating: u64 = std.mem.countScalar(newton.Verdict, batch.state.verdicts, .active);
             assembly.limitedLanes(context.circuit, context.layout, batch.stage, batch.state.limited);
             newton.accept(&batch.state, unknowns, batch.step, context.system.voltage, optionsOf(context), context.pool, context.width);
+            try batch.refuseUnbalanced(gpa, context);
             if (batch.ladder.advance(&batch.state, unknowns)) batch.reseed(context);
             probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
         }
@@ -482,6 +490,30 @@ pub fn Batch(comptime T: type) type {
 
         // ---- private ----
 
+        /// Takes back the acceptance of every lane whose climb would end at a
+        /// point where some row does not balance (DECISIONS C12). Newton's last
+        /// residual says so at no cost where it was already small; else the
+        /// devices are evaluated once more, at the point itself. That leaves
+        /// their previous points as they were, so no lane feels another's look.
+        fn refuseUnbalanced(batch: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
+            const lanes = batch.lane_count;
+            var looked = false;
+            for (batch.state.verdicts, 0..) |verdict, lane| {
+                if (verdict != .converged or !batch.ladder.ends(lane)) continue;
+                if (try balance.missing(gpa, context, batch, lane) == null) continue;
+                if (!looked) {
+                    looked = true;
+                    const before = try gpa.dupe(f64, batch.stage.limited);
+                    defer gpa.free(before);
+                    assembly.linearize(.iteration, context.circuit, context.layout, &batch.stage, batch.x, context.pool, context.width, context.site);
+                    T.assemble(context.system, batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.pool, context.width, context.site);
+                    @memcpy(batch.stage.limited, before);
+                }
+                batch.ladder.records[lane].unbalanced = try balance.missing(gpa, context, batch, lane) orelse continue;
+                batch.state.refuse(lane);
+            }
+        }
+
         /// An operating point is published after Newton's last step.
         fn optionsOf(context: Context(T)) newton.Options {
             var options: newton.Options = .of(context.accuracy);
@@ -596,4 +628,5 @@ pub fn Batch(comptime T: type) type {
 test {
     _ = waves;
     _ = late;
+    _ = balance;
 }

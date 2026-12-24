@@ -61,7 +61,7 @@ By default a circuit gets this point only where replay is on, from 500 transisto
 
 **Pairs mattered on four circuits**, whose steps move with the tolerances: `gm6`, `soi_ring`, `charge_pump`, `load_switch`. On the others a run repeats.
 
-**Four circuits say nothing, found afterwards** while judging verdict 5: eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
+**Four circuits say nothing, found afterwards** while judging verdict 5, and since then by the judge itself (`arms.py care`): eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
 
 ### For the paper: default over 47
 
@@ -77,7 +77,7 @@ The first judge passed over every circuit that ngspice ran only once, and with t
 
 The plan takes the step machine for every transient with a digital share above zero, however small. Its ground (T11): 1.4 to 3.3 times fewer steps than the trapezoid at matched accuracy for 0.6 to 1.3 times the iterations, on two trains of slow pulses. Judged here: is it the better default on circuits of many kinds?
 
-## Line, committed before its runs
+## Line of verdict 5, committed before its runs
 
 **Decks.** Every circuit of `circuits.tsv` that runs, with one divider more (`toggle`), on two nodes of its own and with a clock that never moves. It draws no current and moves no waveform, so the references stay right; the plan sees a digital block and takes TR-BDF2 by itself. Arm S is that default. Arm T is the same deck with `integrator=trapezoid_gear2`.
 
@@ -91,6 +91,8 @@ The plan takes the step machine for every transient with a digital share above z
 
 ## Result: it falls (23 December 2026)
 
+The step machine is gone since (DECISIONS SC15), and with it the program of these runs, `digital.py`; both are at 89c3445a.
+
 4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 88 circuits, 82 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
 
 | S over T, geometric means | All | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout |
@@ -103,3 +105,49 @@ The plan takes the step machine for every transient with a digital share above z
 - **Fewer steps, the ground of T11, do not appear:** 1.46 times as many are tried, a rejected one counted. T11's decks are slow pulses that settle, where a restart behind every edge is the cost; `pulse_train`, the nearest here, has 0.98 of the steps and 1.19 of the work.
 - **A divider that switches**, `logic_1k_flipflop`: 640 steps, 465 rejections and 5,231 iterations by default, 422, 0 and 1,180 with the trapezoid pinned. It has no reference, so nothing is said of its error.
 - **Not measured:** time. Replay does not run with the step machine, so each iteration costs more there than here counted. Other digital blocks than a divider.
+
+# Replay beside a model that keeps state (RB5's bar `kept_state`)
+
+The planner leaves replay out of a whole circuit as soon as one model in it remembers something from step to step, a divider for one. Only BSIM4 replays, it keeps no state, and the divider is evaluated in full at every iteration beside it (RB3), so nothing should be lost; but it was never judged.
+
+## Line of replay beside a kept state, committed before its runs
+
+**Decks:** `logic_1k_flipflop`, and `logic_1k`, `ring_1k`, `sram_1k`, `sampler_1k`, `tran_post_2k` and `digital_pll` with two dividers that switch: the first clocked by a node of the circuit that swings, the second by the first, each output on the circuit's next watched node through 2 fF, so that the state acts back.
+**Arms** B and C as above, all tolerances at 20 settings from 0.999 to 1.001.
+**The bar goes** if on every deck and setting both arms take the same steps, rejections and events, every divider switches at least once, and the largest difference between the arms' waveforms is at most twice that of the same deck without dividers, or under 1 uV. One miss and it stays.
+
+## Result: it misses its line, and the bar stays (23 December 2026)
+
+[Log](logs/kept-state.txt), core at the branch without the step machine. It holds on `logic_1k_flipflop`, `ring_1k` and `tran_post_2k`. The four misses are mostly the test's:
+
+- `logic_1k`, `sampler_1k`, `digital_pll`, `sram_1k`: a divider never switched, for its clock does not rise across 0.5 V often enough in the run. Nothing was tested there.
+- `sram_1k` besides: the two arms' times differ by up to 2.6e-18 s, without dividers as well. "The same steps" was read bit by bit; rejections and step counts are equal.
+
+Where dividers switched the arms are at most 0.30 uV apart, as without them (`ring_1k` 0.035 and 0.035, `logic_1k` 0.302 and 0.301). A second attempt needs decks whose clocks rise often enough, seen before the line is written, and steps compared by count.
+What hangs on it: `logic_1k_flipflop` takes 0.63 of its time with replay pinned at one worker and 0.37 at four.
+
+# Set aside: Meyer's gate charge (23 December 2026)
+
+The lead is proving that models whose gate charge is Meyer's (MOS 1, 2, 3, 6 and 9 with `tox`, MESA) stage capacitance times voltage as a charge in our core, and that this error does not shrink with the step. Until that is mended the five circuits with such a model, `gm6`, `ldo_load_step`, `hussamp`, `ab_opamp` and `ab_integ`, are the kind `meyer`, which the judge leaves out of everything. The verdicts above were reached with them; without them none changes ([log](logs/without-meyer.txt)). `ab_opamp`'s two arms still differ from each other, which no model explains.
+
+# Verdict 6: more care, and which knob (SC5)
+
+SC5 says two things a user reads as advice: the core makes ngspice's error "to 0.1 mV on the twelve busy cases", and who wants a more careful grid takes `trtol`. The first stood on one run a case against 45.2; the second on ngspice's runs, not the core's, of logic, SRAM, samplers and one family of rings.
+
+## Line, committed before its runs
+
+**Knobs**, each turned alone on the default core, no pin, as a user would: `trtol` 3.5 and 1 (7 is the default); `reltol` 1e-4 (1e-3); the longest step, the fourth number of `.tran`, at a half and a quarter of ngspice's own.
+**Runs:** every circuit of the table but the kind `meyer`, each setting five times with all tolerances 0.1% apart, averaged. Error and work (Newton iterations, rejected steps included) over those of the default; families, kinds, floor and the judge's own test of a reference as above.
+**SC5's first sentence stands** if the default's worst error is within 0.1 mV of ngspice 47's on every circuit of the runs of verdicts 1 to 4 (kind `meyer` left out), else it is replaced by what they say by kind.
+**`trtol` stands as the advice** if at 1 it leaves at most 0.8 of the rms error on the mean of every kind, and costs no more iterations than a shorter longest step does for the same error, on the mean over all families (read off the line through the default, the half and the quarter, in logarithms). Else the table by kind is the advice.
+
+What I expect: it does little where nearly every step stands at the longest length, rings, chains and layouts.
+
+## Result: `trtol` falls as the advice (23 December 2026)
+
+2,910 runs on 97 circuits, 80 of them judged ([log](logs/knobs.txt)); the table by kind is in DECISIONS SC5.
+
+- **The first sentence falls.** The default's worst error is more than 0.1 mV from ngspice 47's on ten circuits. On five it is smaller: `charge_pump` by 4.6 mV, `u_mixed_chain` 1.4, `lc_vco` 0.4 of 995, `v_logic_5k` and `w_mixed_chain` 0.2. On `load_switch` it is 1.5 V larger of 7.6, where the steps move with every digit. The other four, `pll_1k`, `ring_pss_1k`, `soi_ring` and `caravel_clocking_use`, start from given values and were run before SC14 mended that; since then they are at 1.00, 1.00, 1.00 and 1.04 of its worst error.
+- **`trtol` falls** by the first half of its line: at 1 it leaves more than 0.8 of the rms error in four kinds, logic 0.97, amplifier 0.93, resonator 0.97 and layout 1.02. It holds the second half, 0.89 of the iterations of a shorter step at the same error.
+- **What I expected** was right for chains, meshes, rings, resonators and layouts, and wrong in leaving out amplifiers and most of the logic.
+- **`pll_1k` stands on an edge** ([log](logs/pll-steps.txt)): at a longest step of 0.18 to 0.35 of ngspice's it takes another path and is 425 mV off, at an eighth it is back at the reference. Its error at one step says which path was taken, not how careful the run was.

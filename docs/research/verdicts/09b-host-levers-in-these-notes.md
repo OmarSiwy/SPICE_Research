@@ -382,7 +382,7 @@ These ideas belong to other topics; the owner of each file is named. They are he
 
 ### B5 One step machine with dense output: pointer to r2-B5
 
-**Settled 2026-12-22.** One idea, one verdict: [r2-B5](04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; built; best number 1.53 to 1.91x fewer steps (measured in core).
+**Settled 2026-12-22.** One idea, one verdict: [r2-B5](04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-discarded). Below is this lane's reading, kept for its numbers. Its ledger row said: status pinned only; toy; built; best number 1.53 to 1.91x fewer steps (measured in core).
 
 **What it is.** One step machine: integrator by cost, events found on the step's interpolant, an audit of the residual between points. Owner: `solve`.
 
