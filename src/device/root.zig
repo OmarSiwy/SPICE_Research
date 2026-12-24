@@ -20,7 +20,7 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `chargeOfPath`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`, `plane`, `classFields`
+//!   `productionCard`, `kindOf`, `chargeOfPath`, `hasHysteresis`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
@@ -94,8 +94,11 @@ pub const ProductionCard = batch.ProductionCard;
 pub const productionCard = batch.productionCard;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
-/// Whether a circuit has digital primitives.
+/// Whether a batch's gate charge is a sum along a path.
 pub const chargeOfPath = batch.chargeOfPath;
+/// Whether a batch is of switches that remember.
+pub const hasHysteresis = batch.hasHysteresis;
+/// Whether a circuit has digital primitives or switches.
 pub const holdsDigitalState = batch.holdsDigitalState;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;

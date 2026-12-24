@@ -4,7 +4,7 @@
 //!
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
-//!     - `pub fn ofCharges(gpa: Allocator, circuit: *const Circuit) Allocator.Error!?Refusal`
+//!     - `pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal`
 
 const Allocator = @import("std").mem.Allocator;
 const Circuit = @import("core").circuit.Circuit;
@@ -31,17 +31,22 @@ pub const Refusal = union(enum) {
     /// alternating sensitivity), and this model of the circuit has a gate charge that only a
     /// path gives (`device.chargeOfPath`).
     charge: device.Kind,
+    /// A sweep's points do not know one another, and this switch of the circuit has hysteresis:
+    /// where it stands inside its band is what the points before left.
+    hysteresis: device.Kind,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,
     /// Memory ran out inside the batch.
     out_of_memory,
 
-    /// `.charge` of the first model of `circuit` whose gate charge an analysis
-    /// without a path would get wrong, or null. `gpa` holds a card meanwhile.
-    pub fn ofCharges(gpa: Allocator, circuit: *const Circuit) Allocator.Error!?Refusal {
+    /// The first model of `circuit` that an analysis without a path would
+    /// get wrong: `.charge` where it `strays` from one, `.hysteresis` where
+    /// it `sweeps`; null for none. `gpa` holds a card meanwhile.
+    pub fn ofPath(gpa: Allocator, circuit: *const Circuit, strays: bool, sweeps: bool) Allocator.Error!?Refusal {
         for (circuit.batches) |batch| {
-            if (try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
+            if (sweeps and device.hasHysteresis(batch)) return .{ .hysteresis = device.kindOf(batch) };
+            if (strays and try device.chargeOfPath(gpa, batch)) return .{ .charge = device.kindOf(batch) };
         }
         return null;
     }
