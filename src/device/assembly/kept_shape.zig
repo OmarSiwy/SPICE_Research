@@ -11,6 +11,7 @@
 //!     - `pub fn of(batch: Batch) ?Shape`
 //!     - `pub fn judged(shape: Shape, batch: Batch) bool`
 //!     - `pub fn sides(shape: Shape) usize`
+//!     - `pub fn ownConductance(shape: Shape, node: usize) u8`
 //!     - `pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source`
 //!     - `pub fn rowOf(record: *const device.abi.Layout, site: u8) ?u8`
 //! - `pub const Source = struct`: a staged partial and which of its places an entry of the transistor's block is.
@@ -89,6 +90,12 @@ pub const Shape = struct {
     /// Its directions: the terminals' and its inner nodes'.
     pub fn sides(shape: Shape) usize {
         return directions + @as(usize, shape.node_count);
+    }
+
+    /// The staged output that is the conductance of inner node `node` to itself.
+    pub fn ownConductance(shape: Shape, node: usize) u8 {
+        assert(node < shape.node_count);
+        return shape.conductance[directions + node][directions + node];
     }
 
     /// A partial that enters entry (`row`, `column`) of the block of a shape without inner nodes, of a

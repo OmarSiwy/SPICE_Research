@@ -1276,9 +1276,33 @@ every byte, and 65 of the 66 open coverage decks that had a right answer (six
 decks more fail with and without the check, alike). `logic_10k_mos1` takes 91 iterations for 90:
 3.3 pA are missing between two transistors that carry 4.8 pA, and the point
 moves by 19 uV where Newton allows 423.
+*The limit, chosen by the margin* (the same evening, after that miss). At
+points Newton was right to accept a row misses up to 3.3 of those tolerances
+(20,000 random starts), 2.8 on 139 runs of our decks and the open coverage
+decks (`logic_10k_mos1`). At false points it misses 956 or more, of the 1,000
+that all of the current is. The check refuses past `1 / sqrt(reltol)`, 32 at
+the default: halfway between SPICE's tolerance and nothing balanced, in orders
+of magnitude. With it clause (2) holds: 164 decks, ours and the open coverage
+ones, operating points, sweeps, AC and noise, keep every byte and count, 153
+of them with an answer. An operating point takes 1.00 to 1.03 of the time, from
+0.03 ms (`colpitts`) to 28 ms (`sense_amp_column`), at one worker and at four.
+The cards of SkyWater's process are not among them: none loads (request 57).
+*Shooting and harmonic balance* have it too (`solver/nonlinear/balance.zig`),
+with what the charges move counted among a row's currents; a point that does
+not balance is not accepted yet and Newton goes on. Shooting puts a period's
+start where its own Newton wants it and limits from there. From random starts
+of the trigger it called steps of millions of volts converged, and harmonic
+balance 68 of 1,543 periodic states up to 1e16 V; now neither does.
+*The start stays.* Three other things an unsettled component could hand over
+were tried (`research/starts/unsettled.txt`): its volts with the last point its
+devices were really limited at, which changes nothing on small circuits and
+takes rings of 1,000 and 10,000 stages from 9 iterations to 48; the component
+from zero, and the whole lane cold, 21 or 22 iterations for 5 to 8 on most
+inputs of the trigger. Where that deck takes 150 to 380 iterations, 1.05 to
+1.28 V, ngspice 47 steps gmin too at five of seven inputs, 169 to 269
+iterations; at 1.05 and 1.20 V it gets by with 51 and 32.
 *Elsewhere.* A time step tells the limiter the last accepted point, which
-balanced, and predicts after that; shooting steps the same way, and harmonic
-balance starts from such a run. Neither has the check. A transient from
+balanced, and predicts after that; it has no check. A transient from
 voltages the caller gives (`Start.initial`) tells the limiter those: from
 2,000 random ones of the trigger 474 runs completed, five of them with false
 points and one with nothing else. ngspice takes given voltages the same way. Open.
@@ -4082,6 +4106,33 @@ iterations, so those segments keep 32. The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
 
+**ST12. A sweep is joined only where both sides of a seam are one solution.** (In; the line was written before the code.)
+A sweep means that every point starts from the one before it (ngspice's
+`dctrcurv.c`), so where a circuit has two solutions the way there picks one.
+ST9's segments each start afresh and are joined unchecked: `schmitt_sweep`
+publishes its unstable middle solution from 1.33 to 2.15 V going up and from
+2.11 to 1.29 V going down, 62 and 76 of 401 points. From here a segment also
+solves the next one's first point from its own last; where the two are not one
+solution by the acceptance test at twice its tolerance, the next segment is
+solved again, in order, from there. The line: (1) all 401 points of
+`schmitt_sweep`, up and down, equal ngspice 47's own sweep within that test,
+seen red first; (2) a sweep without hysteresis keeps its bytes at every worker
+count, and its time grows by no more than the seams' solves; (3) no sweep
+publishes a solution that its own order does not reach.
+*What came out* (`src/analysis/dc.zig`; the counts above are an older build's: on `main` 83 points each way).
+(1) Held: 0 of 401 points off ngspice 47's sweep, up and down. `schmitfast`, a
+MOS trigger, was off at 1,222 of 2,001 points by up to 5 V and nobody had
+seen it; now at none. (2) Held: `dc_sweep_64` and `dc_sweep_1024` keep every
+byte, and `schmitt_sweep`'s are the same on 1, 4 and 16 workers. The seams'
+solves are 1.23 of the time on 64 points, cut into 16 segments, and 1.05 to 1.07 on
+1,024; a sweep with hysteresis is solved again behind every seam that parts,
+in order and so on one worker: 1.16 to 1.26 on `schmitt_sweep`, 1.56 and 2.76
+on `schmitfast`. (3) Held by construction, but for a seam whose solve from the
+last point fails: the segment's own start then stands, unchecked.
+*What is left.* `bandgap` is off ngspice at six points, 0.80 to 0.90 V, with
+and without this: a node of it hangs on 1 pA there. Longer segments would
+halve the price on short sweeps, and move their bytes.
+
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
 is 86% of them and waits for 1A and 1C. (2) A loaded rail behind a
@@ -4790,6 +4841,8 @@ solve more than the same circuit without those nodes; iterations within 1%; the 
 iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on 1,000 transistors, which are ngspice's own counts on both decks;
 the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
 On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
+*What it closed besides.* The wave-order start clamps voltage steps alone, so until 5bc58516 a bipolar's inner base ran free there, and operating
+points of bipolar circuits could come back at hundreds of kilovolts (C12). Rows on bipolars from builds before `main` b9c08d6c do not count.
 *What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
 *On kinds of circuit* (23 December, `research/kinds/README.md`): 1.000 of the exact factor's rms and worst error on six circuits with such nodes, a logic, an SRAM, an amplifier, a ring, a resonator and a chain with wires.
 

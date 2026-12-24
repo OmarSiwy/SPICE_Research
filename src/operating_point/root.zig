@@ -32,7 +32,6 @@
 //! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
 //! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
 //! - `pub const Record`: how a lane's point was reached.
-//! - `pub const balance`: whether a lane's currents balance (`balance.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -61,8 +60,6 @@ const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
-/// Whether the currents of a lane balance (`balance.zig`).
-pub const balance = @import("balance.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -505,7 +502,7 @@ pub fn Batch(comptime T: type) type {
             var looked = false;
             for (batch.state.verdicts, 0..) |verdict, lane| {
                 if (verdict != .converged or !batch.ladder.ends(lane)) continue;
-                if (try balance.missing(gpa, context, batch, lane) == null) continue;
+                if (try batch.missing(gpa, context, lane) == null) continue;
                 if (!looked) {
                     looked = true;
                     const before = try gpa.dupe(f64, batch.stage.limited);
@@ -514,9 +511,14 @@ pub fn Batch(comptime T: type) type {
                     T.assemble(context.system, batch.stage, &batch.planes, batch.x[0 .. @as(usize, context.system.unknown_count) * lanes], context.pool, context.width, context.site);
                     @memcpy(batch.stage.limited, before);
                 }
-                batch.ladder.records[lane].unbalanced = try balance.missing(gpa, context, batch, lane) orelse continue;
+                batch.ladder.records[lane].unbalanced = try batch.missing(gpa, context, lane) orelse continue;
                 batch.state.refuse(lane);
             }
+        }
+
+        /// The row of `lane` that does not balance where the last assembly stood (`solver.nonlinear.balance`).
+        fn missing(batch: *const Self, gpa: Allocator, context: Context(T), lane: usize) Allocator.Error!?solver.nonlinear.balance.Missing {
+            return solver.nonlinear.balance.missing(gpa, context, .{ .lanes = batch.lane_count, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.padded(), .residual = batch.planes.residual }, lane);
         }
 
         /// An operating point is published after Newton's last step.
@@ -651,5 +653,4 @@ pub fn Batch(comptime T: type) type {
 test {
     _ = waves;
     _ = late;
-    _ = balance;
 }

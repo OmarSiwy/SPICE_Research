@@ -33,7 +33,7 @@ const bottleneck = @import("bottleneck");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const shared_example = @import("shared_example.zig");
-const balance = @import("operating_point").balance;
+const Topology = @import("fixtures/topology.zig").Topology;
 const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const newton = solver.nonlinear.newton;
@@ -53,11 +53,6 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// A chain's nodes: `vdd`, `in`, then each stage's output.
 const first_output = 2;
 
-/// The nodes of `trigger`, its supply and its input the first two.
-const trigger_nodes = 7;
-/// The starts of one batch.
-const lanes_from = 4;
-
 const LadderFixture = struct {
     ngspice_deviation_volts: f64,
     chains: []const struct { stages: u32, input_volts: f64, outputs: []const f64 },
@@ -74,89 +69,7 @@ const PointsFixture = struct {
     },
 };
 
-/// What the spine's symbolic step builds for one circuit, built here to
-/// drive `op.Batch` directly.
-const Topology = struct {
-    layout: assembly.Layout,
-    system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
-
-    fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
-        var layout: assembly.Layout = try .init(gpa, circuit);
-        errdefer layout.deinit(gpa);
-        var system = try technique.unknowns(gpa, circuit, layout);
-        errdefer system.deinit();
-        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-        return .{ .layout = layout, .system = system, .symbolic = symbolic };
-    }
-
-    fn deinit(topology: *Topology, gpa: Allocator) void {
-        topology.symbolic.deinit(gpa);
-        topology.system.deinit();
-        topology.layout.deinit(gpa);
-    }
-
-    /// A batch's context at the default accuracy, at width 1.
-    fn context(topology: *Topology, circuit: *const Circuit, pool: *exec.Pool, ledger: *probe.Ledger) op.Context(technique) {
-        return .{
-            .circuit = circuit,
-            .layout = topology.layout,
-            .system = &topology.system,
-            .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &topology.symbolic } } },
-            .accuracy = .{},
-            .pool = pool,
-            .width = .w1,
-            .site = .{ .io = testing.io, .ledger = ledger, .worker = 0, .query = .from(0) },
-        };
-    }
-};
-
 // ---- private ----
-
-/// A Schmitt trigger of two bipolars on 5 V at an input of 0.98 V, where it has one operating point.
-fn trigger(gpa: Allocator) !Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 7, .name_bytes = 32, .resistors = 6, .voltage_sources = 2, .batches = 1 });
-    errdefer b.deinit();
-    const vdd = b.node("vdd");
-    const s = b.node("s");
-    const c1 = b.node("c1");
-    const c2 = b.node("c2");
-    const b2 = b.node("b2");
-    const e = b.node("e");
-    const b1 = b.node("b1");
-    b.voltageSource(vdd, ground, 5);
-    b.voltageSource(s, ground, 0.98);
-    for ([_]struct { NodeId, NodeId, f64 }{ .{ vdd, c1, 2200 }, .{ vdd, c2, 1000 }, .{ c1, b2, 1000 }, .{ b2, ground, 10_000 }, .{ e, ground, 330 }, .{ s, b1, 1000 } }) |r| b.resistor(r[0], r[1], r[2]);
-    const pair = try device.card(&b, .em1, .{ .bf = 80, .br = 1 }, 2);
-    pair.instance(&b, .{ c1, b1, e }, .{ .is = 1e-15 });
-    pair.instance(&b, .{ c2, b2, e }, .{ .is = 1e-15 });
-    return b.finish();
-}
-
-/// `lanes_from` starts of `trigger`, node by node: its sources at their values, any other node anywhere from 0 to 5 V.
-fn startAnywhere(gpa: Allocator, random: std.Random) ![]f64 {
-    const starts = try gpa.alloc(f64, lanes_from * trigger_nodes);
-    for (starts, 0..) |*volts, k| volts.* = switch (k % trigger_nodes) {
-        0 => 5,
-        1 => 0.98,
-        else => 5 * random.float(f64),
-    };
-    return starts;
-}
-
-/// Newton from `starts`, `trigger_nodes` voltages a lane, each taken for the point its devices were last at.
-fn solveFrom(gpa: Allocator, context: op.Context(technique), starts: []const f64) !op.Batch(technique) {
-    const lanes: u32 = @intCast(starts.len / trigger_nodes);
-    var batch: op.Batch(technique) = try .init(gpa, context, lanes);
-    errdefer batch.deinit(gpa);
-    const points: [lanes_from]op.Params = @splat(.{});
-    try batch.prepare(gpa, context, points[0..lanes]);
-    batch.stampStepSize(context);
-    for (starts, 0..) |volts, k| batch.x[core.lanes.laneIndex(k % trigger_nodes, k / trigger_nodes, lanes)] = volts;
-    assembly.seedLimits(context.circuit, context.layout, &batch.stage, batch.x, context.pool);
-    while (batch.state.running()) try batch.iterate(gpa, context);
-    return batch;
-}
 
 /// Runs one operating point per row of `points` on `circuit` and returns the report.
 fn solve(gpa: Allocator, arena: Allocator, pool: *exec.Pool, circuit: *const Circuit, accuracy: core.Accuracy, points: []const op.Params, width: ?exec.Width) !run.Report {
@@ -232,7 +145,6 @@ fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     for (nodesets, outputs, 0..) |*nodeset, volts, stage| nodeset.* = .{ .node = .from(first_output + stage), .volts = volts };
     return nodesets;
 }
-
 
 test "the 200-stage chain converges from a cold start: plain Newton runs out, gmin stepping carries it to the closed form" {
     // Oracle: each stage's output solved on its own from the last (`fixtures/ladder.py`,
@@ -541,102 +453,6 @@ test "holding nodesets writes two entries per nodeset, whatever the circuit's si
         try testing.expectEqual(@as(u64, 2) * count, changed);
         try testing.expectEqual(changed, entries);
     };
-}
-
-test "from anywhere, Newton ends where the currents balance: each start gives the circuit's one operating point" {
-    // Oracle: the trigger has one operating point at this input (ngspice 47 sweeps up and
-    // down through the same values there), the one Newton reaches from zero. A start with
-    // volts across a junction loses the nodes' common level in the matrix's last digits,
-    // and ngspice's row test then passes a step of 100 V at 100 kV: without the check
-    // about one start in twenty ends so. Some lane must have been refused on its way.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var circuit = try trigger(gpa);
-    defer circuit.deinit();
-    var topology: Topology = try .init(gpa, &circuit);
-    defer topology.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const context = topology.context(&circuit, &pool, &ledger);
-    var cold: op.Batch(technique) = try .init(gpa, context, 1);
-    defer cold.deinit(gpa);
-    try cold.prepare(gpa, context, &.{.{}});
-    cold.stampStepSize(context);
-    try cold.solve(gpa, context);
-    var prng: std.Random.DefaultPrng = .init(0xba1a);
-    var refused: u32 = 0;
-    for (0..100) |_| {
-        const starts = try startAnywhere(gpa, prng.random());
-        defer gpa.free(starts);
-        var together = try solveFrom(gpa, context, starts);
-        defer together.deinit(gpa);
-        for (0..lanes_from) |lane| {
-            try testing.expectEqual(newton.Verdict.converged, together.state.verdicts[lane]);
-            refused += @intFromBool(together.ladder.records[lane].unbalanced != null);
-            for (cold.x[0..trigger_nodes], 0..) |volts, node| {
-                try testing.expectApproxEqAbs(volts, together.x[core.lanes.laneIndex(node, lane, lanes_from)], 2 * (context.accuracy.reltol * @abs(volts) + context.accuracy.vntol));
-            }
-        }
-    }
-    try testing.expect(refused > 0);
-}
-
-test "a lane looked at once more leaves the lanes beside it as they are alone, bit for bit" {
-    // Oracle: each start of the test above solved as a batch of one lane.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var circuit = try trigger(gpa);
-    defer circuit.deinit();
-    var topology: Topology = try .init(gpa, &circuit);
-    defer topology.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const context = topology.context(&circuit, &pool, &ledger);
-    var prng: std.Random.DefaultPrng = .init(0xba1a);
-    for (0..100) |_| {
-        const starts = try startAnywhere(gpa, prng.random());
-        defer gpa.free(starts);
-        var together = try solveFrom(gpa, context, starts);
-        defer together.deinit(gpa);
-        for (0..lanes_from) |lane| {
-            var alone = try solveFrom(gpa, context, starts[lane * trigger_nodes ..][0..trigger_nodes]);
-            defer alone.deinit(gpa);
-            try testing.expectEqual(alone.ladder.records[0].total(), together.ladder.records[lane].total());
-            for (alone.x[0..circuit.unknown_count], 0..) |value, unknown| {
-                try testing.expectEqual(@as(u64, @bitCast(value)), @as(u64, @bitCast(together.x[core.lanes.laneIndex(unknown, lane, lanes_from)])));
-            }
-        }
-    }
-}
-
-test "a point that does not balance names its row and the current that is missing there" {
-    // Oracle: Ohm's law. With its base 0.1 V under the input the first transistor is off, and
-    // all that meets at the base is the 1 kOhm to the input: 0.1 mA flows in and nothing out.
-    const gpa = testing.allocator;
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var circuit = try trigger(gpa);
-    defer circuit.deinit();
-    var topology: Topology = try .init(gpa, &circuit);
-    defer topology.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
-    defer ledger.deinit(gpa);
-    const context = topology.context(&circuit, &pool, &ledger);
-    var batch: op.Batch(technique) = try .init(gpa, context, 1);
-    defer batch.deinit(gpa);
-    try batch.prepare(gpa, context, &.{.{}});
-    batch.stampStepSize(context);
-    try batch.solve(gpa, context);
-    try testing.expectEqual(@as(?continuation.Missing, null), try balance.missing(gpa, context, &batch, 0));
-    const base = 6;
-    batch.x[base] = 0.88;
-    assembly.linearize(.iteration, &circuit, topology.layout, &batch.stage, batch.x, &pool, .w1, context.site);
-    technique.assemble(&topology.system, batch.stage, &batch.planes, batch.x[0..circuit.unknown_count], &pool, .w1, context.site);
-    const missing = (try balance.missing(gpa, context, &batch, 0)).?;
-    try testing.expectEqual(@as(u32, base), missing.unknown);
-    try testing.expectApproxEqAbs(-1e-4, missing.amount, 1e-10);
 }
 
 test "the converge region counts every lane's iterations on every rung, the same on one worker and several" {

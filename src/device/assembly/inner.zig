@@ -22,7 +22,6 @@
 //!
 //! Contents:
 //! - `pub const rows_at`, `pub const lines_at`, `pub const nodes_at`: where a record's parts begin.
-//! - `pub fn sideOf(node: usize) usize`: which side an inner node is.
 //! - `pub fn recordLen(nodes: usize) usize`, `pub fn nodesLen(nodes: usize) usize`: its length, and that of a vector of its inner nodes.
 //! - `pub const Four`: four devices side by side.
 //! - `pub const Outputs`: the staged outputs of four devices by their number, and a zero for the absent ones.
@@ -172,11 +171,6 @@ pub const Records = struct {
 
 /// Elements a worker takes at a time.
 const part_len = 256;
-
-/// Which side of its device inner node `node` is (`Shape`).
-pub fn sideOf(node: usize) usize {
-    return directions + node;
-}
 
 /// The length of a vector of inner nodes in a record.
 pub fn nodesLen(nodes: usize) usize {
