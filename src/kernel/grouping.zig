@@ -29,7 +29,6 @@
 //! - `pub const Row = enum(u8)`: how a group's eight values of one plane are named.
 //!     - `pub inline fn words(row: Row) usize`
 //! - `pub const Run = struct`: neighbours in a chunk of one shape.
-//!     - `pub const mixed`: marks destinations of any shape, summed one at a time.
 //!     - `pub const listed`: marks destinations summed from the pull maps themselves.
 //!     - `pub inline fn rowCount(run: Run) usize`
 //! - `pub const Stretch = struct`: entries no list belongs to, copied from slots side by side too.
@@ -43,8 +42,7 @@
 //! - `pub const Lists = struct`: what a plane is built from.
 //!     - `pub const none`: no segment.
 //! - `pub const Products = struct`: a matrix by rows.
-//!     - `pub fn init(gpa: Allocator, subset: Subset) Allocator.Error!Products`
-//!     - `pub fn deinit(products: *Products, gpa: Allocator) void`
+//!     - `pub fn init(memory: Allocator, subset: Subset) Allocator.Error!Products`
 //! - `pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cuts: []const u32) Allocator.Error!Table`
 //! - `pub fn inOrder(memory: Allocator, matrix: Table, rows: Table) Allocator.Error!Order`
 
@@ -81,11 +79,9 @@ pub const Row = enum(u8) {
 /// lengths `counts`: products, then the first and the second list's terms.
 /// A product is a row of slots and one of columns, a term a row of cells.
 /// A run of groups has a `Row` for each, from `rows` on, and `size` words a
-/// group. A run whose `rows` is `mixed` holds destinations of any shape, one
-/// after another, each its own three lengths and then its words, a term a
-/// `staging.Term`; `counts` and `size` say nothing there. Nor in a run whose
-/// `rows` is `listed`: its words are the segments of the pull maps the table
-/// was built from, one a destination, and the lists are walked there.
+/// group. A run whose `rows` is `listed` holds destinations of any shape: its
+/// words are the segments of the pull maps the table was built from, one a
+/// destination, and the lists are walked there; `counts` and `size` say nothing.
 pub const Run = struct {
     counts: [3]u32,
     first: u32,
@@ -94,10 +90,8 @@ pub const Run = struct {
     size: u32,
     rows: u32,
 
-    /// Marks destinations of any shape, summed one at a time.
-    pub const mixed = std.math.maxInt(u32);
     /// Marks destinations summed one at a time from the pull maps themselves.
-    pub const listed = mixed - 1;
+    pub const listed = std.math.maxInt(u32);
 
     /// Rows of a group.
     pub inline fn rowCount(run: Run) usize {
@@ -124,9 +118,10 @@ pub const Table = struct {
     chunks: []const Chunk,
     /// The first chunk past each cut the table was built with.
     chunk_ends: []const u32,
-    /// The pull maps it was built from, which outlive it: what `Run.listed` reads.
+    /// The pull maps and the products it was built from, which outlive it: what `Run.listed` reads.
     first: PullMap,
     second: PullMap,
+    products: ?Products = null,
 
     /// The table of no entry, for an order of a residual alone.
     pub const empty: Table = .{ .to = &.{}, .from = &.{}, .words = &.{}, .rows = &.{}, .runs = &.{}, .bare = &.{}, .chunks = &.{}, .chunk_ends = &.{0}, .first = none, .second = none };
@@ -192,16 +187,13 @@ pub const Products = struct {
     slots: []const u32,
     columns: []const u32,
 
-    /// The slots of `subset`, named as in the outer pattern. Caller owns
-    /// the result and must `deinit` it with `gpa`.
-    pub fn init(gpa: Allocator, subset: Subset) Allocator.Error!Products {
+    /// The slots of `subset`, named as in the outer pattern, in `memory`, whose owner frees them.
+    pub fn init(memory: Allocator, subset: Subset) Allocator.Error!Products {
         const pattern = subset.pattern;
         const n = pattern.unknownCount();
-        const starts = try gpa.alloc(u32, @as(usize, n) + 2);
-        errdefer gpa.free(starts);
-        const words = try gpa.alloc(u32, 2 * @as(usize, pattern.slotCount()));
-        const slots = words[0..pattern.slotCount()];
-        const columns = words[pattern.slotCount()..];
+        const starts = try memory.alloc(u32, @as(usize, n) + 2);
+        const slots = try memory.alloc(u32, pattern.slotCount());
+        const columns = try memory.alloc(u32, pattern.slotCount());
         // `starts[row + 1]` runs over the row while it is filled.
         @memset(starts, 0);
         for (pattern.row_of) |row| starts[row.index() + 2] += 1;
@@ -216,13 +208,6 @@ pub const Products = struct {
         }
         assert(starts[n] == slots.len);
         return .{ .starts = starts, .slots = slots, .columns = columns };
-    }
-
-    /// Frees it with the `gpa` of `init`.
-    pub fn deinit(products: *Products, gpa: Allocator) void {
-        gpa.free(products.slots.ptr[0 .. 2 * products.slots.len]);
-        gpa.free(products.starts);
-        products.* = undefined;
     }
 };
 
@@ -265,7 +250,7 @@ const Maker = struct {
     }
 
     /// Adds the destinations `entries`, in the order of `keys`, as runs of
-    /// groups, those that make no group in a mixed run; returns their work.
+    /// groups, those that make no group in a listed run; returns their work.
     fn addDestinations(maker: *Maker, keys: []u64, entries: []const u32) Allocator.Error!u64 {
         std.sort.pdq(u64, keys, {}, std.sort.asc(u64));
         const first_run = maker.runs.items.len;
@@ -276,7 +261,7 @@ const Maker = struct {
             const taken = @min(group, keys.len - next);
             for (members[0..taken], keys[next..][0..taken]) |*entry, key| entry.* = entries[key % places_max];
             const grouped = taken == group and try maker.addGroup(members, first_run, &work);
-            if (!grouped) work += try maker.addAlone(members[0], first_run);
+            if (!grouped) work += try maker.addListed(members[0], first_run);
             next += if (grouped) group else 1;
         }
         return work;
@@ -345,47 +330,20 @@ const Maker = struct {
         maker.words.appendAssumeCapacity(signs);
     }
 
-    /// Adds `entry` to the chunk's last run, if that is one of its kind, or to
-    /// a new one; returns its work. Its lists are copied beside the groups',
-    /// but not where they are long: those are read where they are.
-    fn addAlone(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
-        const lists = maker.lists;
-        const slot = lists.from[entry];
-        const terms = lists.termsOf(slot);
-        const products = lists.productCount(slot);
-        const longest = @max(terms[0].len, terms[1].len);
-        if (lists.products == null and longest >= long_from) return maker.addListed(entry, first_run);
-        const size = 3 + 2 * @as(usize, products) + terms[0].len + terms[1].len;
-        try maker.enter(entry, Run.mixed, first_run);
-        const words = try maker.words.addManyAsSlice(maker.memory, size);
-        words[0..3].* = .{ products, @intCast(terms[0].len), @intCast(terms[1].len) };
-        if (products > 0) for (0..products, lists.products.?.starts[slot]..) |k, at| {
-            words[3 + 2 * k ..][0..2].* = .{ lists.products.?.slots[at], lists.products.?.columns[at] };
-        };
-        const first = 3 + 2 * @as(usize, products);
-        @memcpy(words[first..][0..terms[0].len], @as([]const u32, @ptrCast(terms[0])));
-        @memcpy(words[first + terms[0].len ..], @as([]const u32, @ptrCast(terms[1])));
-        return if (longest >= long_from) 4 * longest else 8 + 2 * (size - 3);
-    }
-
-    /// Adds `entry` by the segment of its lists; returns its work. Asserts that it has some and no products.
+    /// Adds `entry` by the segment of its lists to the chunk's last run, if that is a listed one, or to a new one;
+    /// returns its work. Asserts that it has lists.
     fn addListed(maker: *Maker, entry: u32, first_run: usize) Allocator.Error!u64 {
         const slot = maker.lists.from[entry];
         const terms = maker.lists.termsOf(slot);
-        assert(maker.lists.products == null);
-        assert(maker.lists.segment_of[slot] != Lists.none);
-        try maker.enter(entry, Run.listed, first_run);
-        try maker.words.append(maker.memory, maker.lists.segment_of[slot]);
-        return 8 + 4 * @max(terms[0].len, terms[1].len);
-    }
-
-    /// Names `entry` in the chunk's last run, if that is one of `kind`, or in a new one.
-    fn enter(maker: *Maker, entry: u32, kind: u32, first_run: usize) Allocator.Error!void {
-        const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == kind;
-        if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = kind });
+        const segment = maker.lists.segment_of[slot];
+        assert(segment != Lists.none);
+        const goes_on = maker.runs.items.len > first_run and maker.runs.items[maker.runs.items.len - 1].rows == Run.listed;
+        if (!goes_on) try maker.runs.append(maker.gpa, .{ .counts = @splat(0), .first = @intCast(maker.to.items.len), .count = 0, .word = @intCast(maker.words.items.len), .size = 0, .rows = Run.listed });
         maker.runs.items[maker.runs.items.len - 1].count += 1;
         try maker.to.append(maker.memory, entry);
-        try maker.from.append(maker.memory, maker.lists.from[entry]);
+        try maker.from.append(maker.memory, slot);
+        try maker.words.append(maker.memory, segment);
+        return 8 + 4 * (maker.lists.productCount(slot) + @max(terms[0].len, terms[1].len));
     }
 };
 
@@ -431,7 +389,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
                 const products = lists.productCount(slot);
                 expected += 4 + 2 * @as(u64, products) + terms[0].len + terms[1].len;
                 if (stretch > 0 or laying == .listed) {
-                    work += if (lists.products == null) try maker.addListed(entry, first_run) else try maker.addAlone(entry, first_run);
+                    work += try maker.addListed(entry, first_run);
                     continue;
                 }
                 scratch[places] = entry;
@@ -458,6 +416,7 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
         .chunk_ends = chunk_ends,
         .first = lists.first,
         .second = lists.second,
+        .products = lists.products,
     };
 }
 

@@ -8,8 +8,10 @@
 //! Contents:
 //! - `pub const Surroundings = struct`: what a value rests on beside its card.
 //! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64`
+//! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place, noise: bool) Error![]Parameter`: what of a `.model` is read.
 
 const std = @import("std");
+const Parameter = @import("device").Parameter;
 const cards_module = @import("cards.zig");
 const names = @import("names.zig");
 const Cards = cards_module.Cards;
@@ -21,9 +23,18 @@ const Place = @import("cursor.zig").Place;
 const Error = Notes.Error;
 
 /// The circuit's temperature and the one its values are given at, in degrees
-/// Celsius, whether a transient starts from initial conditions, and whether a
-/// noise is asked for.
-pub const Surroundings = struct { temperature: f64, nominal: f64, starts: bool, named: bool };
+/// Celsius, what `.option scale` makes of an element's length and width,
+/// whether a transient starts from initial conditions, and whether a noise is
+/// asked for.
+pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool, named: bool };
+
+/// What a `.model` of a letter may say: what is read here, and what ngspice
+/// reads and this does not. A resistor's `kf` counts in a noise.
+const models = [_]struct { u8, []const []const u8, []const []const u8 }{
+    .{ 'r', &.{ "type", "level", "r", "res", "rsh", "narrow", "dw", "short", "dlr", "tc1", "tc1r", "tc2", "tc2r", "tnom", "defw", "w", "l", "bv_max", "af", "lf", "wf", "ef", "temp", "dtemp" }, &.{ "tce", "kf" } },
+    .{ 'c', &.{ "type", "level", "cap", "cj", "cox", "cjsw", "capsw", "defw", "w", "defl", "l", "narrow", "short", "tc1", "tc2", "tnom", "bv_max", "temp", "dtemp" }, &.{ "del", "di", "thick" } },
+    .{ 'l', &.{ "type", "level", "ind", "inductance", "tc1", "tc2", "tnom", "temp", "dtemp" }, &.{ "csect", "dia", "length", "nt", "mu" } },
+};
 
 const Key = enum { r, resistance, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
 
@@ -95,9 +106,9 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .l => if (letter == 'l') {
                 value = worth;
             } else {
-                given.length = worth;
+                given.length = worth * around.scale;
             },
-            .w => given.width = worth,
+            .w => given.width = worth * around.scale,
             .tc => {
                 given.first = worth;
                 // `tc=1m 2u` gives both.
@@ -128,7 +139,34 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     return if (letter == 'c') whole * given.parallel else whole / given.parallel;
 }
 
+/// The parameters of a `.model` of `letter` this file reads, in the order
+/// given; one ngspice reads and this does not is refused where it is not
+/// zero, and one neither knows is left out with a word. `noise`: whether the
+/// deck asks for one.
+pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place, noise: bool) Error![]Parameter {
+    const row = for (models) |row| {
+        if (row[0] == letter) break row;
+    } else unreachable;
+    var kept: usize = 0;
+    for (parameters) |parameter| {
+        if (isIn(row[1], parameter.name)) {
+            parameters[kept] = parameter;
+            kept += 1;
+        } else if (!isIn(row[2], parameter.name)) {
+            try evaluator.notes.warn(&evaluator.outline.files, .ignored, place, "a model of type {c} has no parameter '{s}': left out", .{ letter, parameter.name });
+        } else if (parameter.value != 0 and (noise or !std.ascii.eqlIgnoreCase(parameter.name, "kf"))) {
+            return refuse(evaluator, .unsupported, place, "'{s}' of a model of type {c} is not built", .{ parameter.name, letter });
+        }
+    }
+    return parameters[0..kept];
+}
+
 // ---- private ----
+
+fn isIn(list: []const []const u8, name: []const u8) bool {
+    for (list) |one| if (std.ascii.eqlIgnoreCase(one, name)) return true;
+    return false;
+}
 
 /// What `model` gives the parameter of any of these names; null for none, or no model.
 fn worthOf(model: ?*const Model, spellings: []const []const u8) ?f64 {

@@ -301,6 +301,45 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Lesson.** ngspice 47 reads `ngate=1e+23` as a hair above 1e23, takes it for a number per cubic metre and makes it 1e17; `1.0e+23`, the kit's spelling, it reads as written. A deck written by a program moved five inverters by 0.8 mV at the same points and iterations, which counts alone had passed. Compare volts.
 
 ### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
+### kernel-bipolar Kernels for the Gummel-Poon bipolar: TAKEN
+
+- **What it is.** Eight more shapes of `build/shapes.zig`. The generator had refused the model with "its reference terminal is tied to ground", whichever terminal it was measured from.
+- **What stood in the way.** The excess-phase filter's two nodes were measured from ground; a kernel knows differences from one reference and no ground. Measured from the substrate they are the same filter: each of its nodes balances alone, so it sends nothing into the substrate. Tying the unused nodes to the emitter, the collector or a node inside did not help, only what the filter itself is measured from. Then one condition asked a voltage before the card.
+- **Shapes split where a card fixes a whole exponent or an arm:** `mjs` 0 or given, `ikf`, the leakages, `tf`, each resistance. The generator names the first difference it meets, so two cards of one shape must agree in all of these.
+- **Measured.** 365 to 49 ns an evaluation on 1,002 transistors of one card, 73 on 148 of two, 103 on 14, 156 to 278 where one or two transistors fill one lane of four. So a small circuit of ten cards keeps about a third of the gain a large one has.
+- **Missed.** The same steps, on one oscillator, and iterations within 1%, on one sweep and one operating point, all three by rounding (moving a card's value by 1e-14 moves them as far without a kernel); the library's compile time, by 3 s of 30; the 1.5 times ngspice I expected (1.0).
+- **Lesson.** A fact about every kernel ("kernels are made of gated models alone") was written as a shortcut in the wave order's admission; the first other kernel made it false, and bipolar sweeps five times slower. Look for what the code concludes from a thing being there.
+- **Not clean.** `vreg` and `gilbert_mixer` are held-out circuits, and the line and two shapes were made with them in view.
+- **Lesson.** A kernel's other cost is what the core stores for it: see `reference-entries`, without which two of five times were missed.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK12](../../DECISIONS.md).
+
+### reference-entries The reference's row and column only where the model has them: TAKEN
+
+- **What it is.** A kernel stages nothing for its reference (VK3) and the core restored every entry of its row and column as minus the sum of the others'. For BSIM4 without inner nodes all of those exist. For a bipolar measured from its emitter, which stands behind a resistance, only the inner emitter's row and the emitter's own do; the rest were zeros, stored, added and eliminated.
+- **How.** The model's own patterns say which exist, two masks a plane in the layout record; one test where an output is placed.
+- **Measured.** 0.78 to 0.87 of the time on bipolar decks beyond what the kernel gave, 0.97 on BSIM4 with resistive ends.
+- **On a card.** Fewer entries in the same launches; not timed.
+- **Evidence.** [DECISIONS VK13](../../DECISIONS.md).
+
+### kernel-diode Kernels for the junction diode: TAKEN
+
+- **What it is.** Five shapes; the generator took the model as it stands.
+- **Measured.** `charge_pump` (11 of one card) 0.77, `linear_supply` (5 of two) 0.80, one or two diodes among other devices 0.92 to 0.98; within 7.9e-14 of VerA's own at 5,260 points a shape.
+- **What went wrong on the way.** One diode gained nothing, so two shapes were left out and a held-out deck came out 4% slower. The cause was no property of the diode: see `kernel-one`, after which both went in.
+- **Lesson.** Points within a supply's range do not reach a 10 V breakdown: a card of the suite has to bring the arm to the points.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK14](../../DECISIONS.md).
+
+### kernel-one A chunk of one element at width 1: TAKEN
+
+- **What it is.** A kernel runs whole vectors and fills the last with copies. For one device that is a pair, written as single values and read back as a vector, which waits until the stores have left the store buffer (that this is the cause is inferred from `w2` gaining nothing and `w1` 15%, not counted).
+- **Measured.** 0.86 to 0.90 where a card has one device; the same bytes on 157 decks. So a small circuit of many cards gains most.
+- **Tried first and not taken:** the same choice for a lone element behind whole vectors. It slowed two transistors by 4%, whose path is another; not understood.
+- **On a card.** Does not apply.
+- **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
+
+### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
 - **What it takes.** Written out under [held-internal](06c-linear-solver-reuse-solve-sweeps.md#held-internal-a-devices-internal-nodes-in-the-held-matrix-taken): five directions as a second value of the shape in `budget.zig`, `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig`, 50 kept partials for 18, a block of 36 entries for 16, and the settings judged again on unseen circuits. The proof stands.

@@ -31,6 +31,9 @@ AREAS = "w=2e-5 l=2e-6 ad=4e-11 as=6e-11 pd=2.4e-5 ps=2.6e-5"
 CARDS = {
     "bipolar_area": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 vaf=60 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 isc=1e-15 tf=5e-11 tr=1e-9", "area=8", BIPOLAR, "head"),
     "bipolar_areas": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 cjc=3e-14 cjs=5e-14 mjs=0.4", "area=8 areab=3 areac=5", BIPOLAR, "head"),
+    # Excess phase: 30 degrees at 80 MHz, so the collector's current turns by 0.0066 at 1 MHz; the substrate off ground. Without VAF and out of
+    # saturation: what the base-collector voltage does to the current ngspice's AC does not delay (`bjtacld.c`), its transient does (`bjtload.c`), as the model.
+    "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "mos1": ("mos1", "m", ("nmos", "pmos"), f"level=1 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos2": ("mos2", "m", ("nmos", "pmos"), f"level=2 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos3": ("mos3", "m", ("nmos", "pmos"), f"level=3 {OLD.replace('rsh=40 ', '')} mj=1.067 mjsw=1.2 fc=0 ld=-1e-7", AREAS, MOS, ""),
