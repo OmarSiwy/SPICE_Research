@@ -52,6 +52,8 @@ const production = @import("production");
 
 /// One value by name: a parameter as the model's source spells it, in any
 /// case as SPICE reads it. An integer parameter takes an integral value.
+/// `$temperature` (the device's, kelvin; 300.15 when not given), `$tnom`
+/// (degrees Celsius; 27) and `$gmin` (siemens; 1e-12) are the simulator's.
 pub const Parameter = struct { name: []const u8, value: f64 };
 
 /// Why a card or an instance value is refused.

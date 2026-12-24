@@ -1,7 +1,8 @@
 # circuit-core
 
 The solver core of a SPICE-class circuit simulator in Zig 0.17.1. Input is an
-in-memory circuit built through an API; there is no netlist reader here.
+in-memory circuit built through an API. A reader of ngspice's netlists comes on
+top of it: [write your first one](docs/frontend/README.md).
 
 - `docs/ARCHITECTURE.md`: the data, the module map, the spine of one query and
   the contracts each layer meets. Read it before the code.

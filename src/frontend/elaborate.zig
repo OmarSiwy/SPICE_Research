@@ -320,6 +320,8 @@ pub const Elaborator = struct {
         var geometry: std.ArrayList(device.Parameter) = .empty;
         var size: [2]?f64 = @splat(null);
         var fingers: f64 = 1;
+        var own: ?f64 = null;
+        var warmer: f64 = 0;
         var by_finger = elaborator.settings.by_finger;
         var placed: Placed = .{ .card = 0, .parallel = 1 };
         while (cursor.item()) |item| {
@@ -358,8 +360,9 @@ pub const Elaborator = struct {
                     continue;
                 },
                 .temp, .dtemp => {
-                    if (value == if (key == .temp) elaborator.settings.temperature else 0) continue;
-                    return elaborator.refuse(.unsupported, item.place, "a device at a temperature of its own is not built", .{});
+                    // Its own temperature leaves no room for a difference.
+                    if (key == .temp) own = value else warmer = value;
+                    continue;
                 },
                 else => {},
             }
@@ -378,7 +381,15 @@ pub const Elaborator = struct {
         if (model.letter != letter) return elaborator.refuse(.value, named, "this model is another element's", .{});
         const kind = model.kind.?;
         const settings = &elaborator.settings;
-        if (settings.temperature != 27 or settings.nominal != 27) return elaborator.refuse(.unsupported, place, "devices run at 27 degrees, not {d} (nominal {d})", .{ settings.temperature, settings.nominal });
+        // The engine's defaults are left unsaid, so that most cards have a value less to compare.
+        const surroundings = [_]struct { []const u8, f64, f64 }{
+            .{ "$temperature", (own orelse settings.temperature + warmer) + 273.15, 27 + 273.15 },
+            .{ "$tnom", settings.nominal, 27 },
+            .{ "$gmin", settings.gmin, 1e-12 },
+        };
+        for (surroundings) |value| {
+            if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
+        }
         const terminals = device.layoutOf(kind).terminal_count;
         if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;

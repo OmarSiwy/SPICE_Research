@@ -481,7 +481,6 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a a 1\n.op\n", .value, 2 },
         .{ "t\n.subckt s p\nx1 p s\n.ends\nx1 a s\nv1 a 0 1\n.op\n", .structure, 3 },
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },
-        .{ "t\nv1 a 0 1\n.temp 50\n.model n nmos level=1\nm1 a a 0 0 n\n.op\n", .unsupported, 5 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
@@ -499,6 +498,43 @@ test "what cannot run is refused by name and line" {
         errdefer for (notes.rows.items) |note| std.debug.print("{d}: {t}: {s}\n", .{ note.line, note.code, note.text });
         try testing.expectEqual(case[1], notes.rows.items[0].code);
         try testing.expectEqual(case[2], notes.rows.items[0].line);
+    }
+}
+
+test "a device runs at the circuit's temperature, at one of its own, or so much warmer" {
+    // Oracle: ngspice 47 on the same deck, `print` with nine digits. BSIM4 is
+    // held to 1e-3, for its version is another; the others to 1e-5.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck =
+        \\v1 vdd 0 1.0
+        \\r1 vdd d 10k
+        \\d1 d 0 dio
+        \\r2 vdd e 10k
+        \\d2 e 0 dio temp=27
+        \\r3 vdd f 10k
+        \\d3 f 0 dio dtemp=-30
+        \\r4 vdd g 20k
+        \\m1 g vdd 0 0 old l=1u w=2u
+        \\r5 vdd h 5k
+        \\m2 h vdd 0 0 new l=100n w=1u
+        \\.model dio d is=1e-14 n=1.05 xti=3 eg=1.11 rs=2
+        \\.model old nmos level=1 vto=0.4 kp=100u lambda=0.02 phi=0.7 gamma=0.4
+        \\.model new nmos level=14 version=4.8.3 vth0=0.4 u0=0.04 toxe=2e-9 ute=-1.5 kt1=-0.11
+        \\.option reltol=1e-6
+        \\.op
+        \\
+    ;
+    inline for (.{
+        .{ ".temp 85", [5]f64{ 0.4933925837, 0.6005009055, 0.5490078818, 0.405596614, 0.2257733294 } },
+        .{ ".option temp=85 tnom=40", [5]f64{ 0.5485559071, 0.6465368319, 0.5994516523, 0.3988521362, 0.2157870998 } },
+    }) |case| {
+        const told = try answer(arena.allocator(), "t\n" ++ case[0] ++ "\n" ++ deck);
+        for ([_][]const u8{ "v(d)", "v(e)", "v(f)", "v(g)", "v(h)" }, case[1]) |name, expected| {
+            const relative: f64 = if (name[2] == 'h') 1e-3 else 1e-5;
+            errdefer std.debug.print("{s} {s}: {d}\n", .{ case[0], name, last(told.results[0], name) catch 0 });
+            try testing.expectApproxEqRel(expected, try last(told.results[0], name), relative);
+        }
     }
 }
 

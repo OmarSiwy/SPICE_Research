@@ -447,13 +447,6 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     try notes.settled();
     var circuit = try builder.finish();
     errdefer circuit.deinit();
-    // The one value of the options a prepared card holds. The cards are this
-    // circuit's own copies, and nothing has read them yet.
-    if (elaborator.settings.gmin != 1e-12) for (circuit.batches) |batch| {
-        if (engine.productionOf(engine.kindOf(batch)) == null) continue;
-        engine.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
-            return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "a device refuses gmin={e}: {t}", .{ elaborator.settings.gmin, err });
-    };
     // The batches as they were opened: every card an element uses, then the coils.
     const devices = try kept.alloc([]const []const u8, circuit.batches.len);
     var opened: usize = 0;
