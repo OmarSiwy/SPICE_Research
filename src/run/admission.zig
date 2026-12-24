@@ -18,7 +18,7 @@
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
-//! - `pub fn mayClose(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
+//! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
@@ -39,7 +39,6 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const solver = @import("solver");
-const device = @import("device");
 const assembly = @import("assembly");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
@@ -122,15 +121,14 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
 
 /// Whether every assembly of the session may read the devices closed over
 /// their inner nodes (DECISIONS DN1): operating points and
-/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps, whose matrix stands before a
-/// step's past is known, nor a transient that reads the residual of every node
-/// between its points: one that checks crossings, or the step machine's audit.
-pub fn mayClose(circuit: *const Circuit, overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
-    if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov or overrides.integrator == .step_machine) return false;
-    if (device.holdsDigitalState(circuit)) return false;
+/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps,
+/// whose matrix stands before a step's past is known, nor a transient that checks a crossing, by the
+/// residual of every node.
+pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
+    if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov) return false;
     for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
         .op => {},
-        .tran => if (parameters.tran[query.params].crossings.len != 0 or parameters.tran[query.params].grid == .tr_bdf2) return false,
+        .tran => if (parameters.tran[query.params].crossings.len != 0) return false,
         else => return false,
     };
     return true;

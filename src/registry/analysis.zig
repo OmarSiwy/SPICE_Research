@@ -100,7 +100,7 @@ pub const Waveform = struct {
     }
 };
 
-/// What a row's time loop did: its steps, solves, events and audit.
+/// What a row's time loop did: its steps, solves and events.
 pub const Steps = struct {
     accepted: u32 = 0,
     rejected: u32 = 0,
@@ -122,9 +122,6 @@ pub const Steps = struct {
     evaluations: u64 = 0,
     /// Events located on the dense output and settled.
     events: u32 = 0,
-    /// The largest defect of the run's dense output (B5's audit), in
-    /// amperes on a node row; NaN where no audit ran.
-    audit: f64 = std.math.nan(f64),
     /// How a shooting row's orbit followed the last step of its start; null elsewhere.
     moved: ?solver.steady.shooting.Moved = null,
 };

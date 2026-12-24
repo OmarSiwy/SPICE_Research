@@ -1,0 +1,10 @@
+# five circuits that start from given values, arm A at eight tolerances: as they are, and with a source on an idle node whose one corner lies at the first print step, where ngspice sets one with uic
+Traceback (most recent call last):
+  File "/tmp/claude-1000/-home-omare-Documents-Projects-Ongoing-SPICE-Research/ce8988e6-5bef-4531-a711-b378bf082d87/scratchpad/steps/uic.py", line 1, in <module>
+    import sys,subprocess,re; sys.argv=["run.py"]; sys.path.insert(0,"/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/cc-kinds/research/kinds"); import run,numpy as np
+                                                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/cc-kinds/research/kinds/run.py", line 32, in <module>
+    COVERAGE, DRIVER, NGSPICE = os.environ["COVERAGE"], os.environ["DRIVER"], os.environ["NGSPICE"]
+                                ~~~~~~~~~~^^^^^^^^^^^^
+  File "<frozen os>", line 709, in __getitem__
+KeyError: 'COVERAGE'

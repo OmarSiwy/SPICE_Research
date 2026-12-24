@@ -125,7 +125,6 @@ fn generate(random: std.Random, models: *[3]plan.ModelCount) Features {
         .samples = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 1_024),
         .lanes = if (random.boolean()) 1 else random.intRangeAtMost(u32, 2, 16_384),
         .linear_parasitic_share = random.float(f64),
-        .digital_share = if (random.boolean()) 0 else random.float(f64),
         .duplicate_state_fraction = if (random.boolean()) 0 else random.float(f64),
         .factor_pairs = @as(u64, unknowns) * pairs_per_unknown,
         .critical_path_depth = random.uintAtMost(u32, 7_000),

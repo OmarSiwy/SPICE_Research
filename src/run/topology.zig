@@ -146,6 +146,8 @@ pub const Topology = struct {
         const mesh_of = try gpa.alloc(bool, circuit.unknown_count);
         defer gpa.free(mesh_of);
         for (mesh_of, blocks.block_of) |*flag, block| flag.* = block != core.classes.Blocks.outside;
+        // The mesh is the whole circuit: nothing is left to tear it from, and the direct factor takes it.
+        if (std.mem.allEqual(bool, mesh_of, true)) return;
         const lumped = try torn_krylov.lumpedSlots(gpa, circuit, pattern);
         defer gpa.free(lumped);
         topology.torn = try .init(gpa, pattern, topology.system.voltage, mesh_of, lumped, full, torn_krylov.iterationsMax(full.counts));
@@ -179,7 +181,7 @@ pub const Topology = struct {
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
         const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
-        if (fixed == .taken_out and admission.mayClose(session.circuit, session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit);
+        if (fixed == .taken_out and admission.mayClose(session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit);
         var begun = try technique.begin(gpa, session.circuit, layout, wanted);
         if (begun.split == null and layout.closed) {
             // No source's node leaves, so the matrix stays whole, and the devices open.

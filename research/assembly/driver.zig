@@ -219,7 +219,7 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
     };
     const step = [1]f64{1e-12};
     const weights = [1]f64{2e12};
-    const read: [4][]const f64 = .{ &.{-2e12}, &.{0}, &.{-1}, &.{0} };
+    const read: [3][]const f64 = .{ &.{-2e12}, &.{0}, &.{-1} };
     var bound: [1]f64 = undefined;
     const Pass = enum { seed_limits, row_charges, read, history, rate, bounds };
     var figures: [6][rounds_max]f64 = undefined;

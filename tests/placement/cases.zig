@@ -61,7 +61,7 @@ const thick_dissected: Features = blk: {
 };
 
 /// Every registered item the planner chooses among.
-const all_proven: plan.ItemSet = .initMany(&.{ .nested_dissection, .step_machine, .multilevel_monte_carlo, .torn_krylov, .bit_equal_bypass, .wave_order_start });
+const all_proven: plan.ItemSet = .initMany(&.{ .nested_dissection, .multilevel_monte_carlo, .torn_krylov, .bit_equal_bypass, .wave_order_start });
 
 /// One circuit whose evaluation a card does almost for nothing, on a host
 /// where 10,000 instances cost 2,000 us a pass and a pair 0.5 ns.
@@ -181,9 +181,6 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         .{ .bar = .ngspice_point, .reason = .ngspice_point_asked },
         .{ .bar = .grid_or_method, .reason = .replay_not_judged },
         .{ .bar = .crossings, .reason = .replay_not_judged },
-        .{ .bar = .kept_state, .reason = .replay_not_judged },
-        .{ .bar = .noise_read, .reason = .replay_not_judged },
-        .{ .pins = .{ .integrator = .step_machine }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 4 }, .reason = .replay_not_judged },
         .{ .pins = .{ .window = 1 }, .bypass = .budget, .reason = .registered },
         .{ .pins = .{ .bypass = .none }, .reason = .pinned },
@@ -196,12 +193,11 @@ test "replay on a budget is chosen for enough BSIM4 transistors, and steps back 
         try testing.expectEqual(row.bypass, placed.what.bypass);
         try testing.expectEqual(row.reason, placed.reasonOf(.bypass));
         // Under the reference setting nothing of it is left, whatever is asked.
-        if (row.pins.integrator == null and row.pins.window == null) try testing.expectEqual(plan.Bypass.none, (try plan.place(&machines.laptop, &features, .reference, row.pins)).what.bypass);
+        if (row.pins.window == null) try testing.expectEqual(plan.Bypass.none, (try plan.place(&machines.laptop, &features, .reference, row.pins)).what.bypass);
     }
     var features = small;
     features.models = &.{.{ .kernel = "bsim4va", .instances = 500, .replays = true }};
     try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .window = 4 });
-    try expectRefused(.bypass, error.PinNotApplicable, &machines.laptop, &features, judged, .{ .bypass = .budget, .integrator = .step_machine });
 }
 
 test "the unknowns of the factor are what the symbolic step built, and a pin it could not meet is refused" {
@@ -608,7 +604,6 @@ test "the reference setting keeps the incumbent with exact levers; the default t
     // Oracle: decisions 6.1 and 6.3 of the brief, enumerated by hand for a deck whose
     // features admit every registered item the planner chooses among.
     var features = thick_dissected;
-    features.digital_share = 0.3;
     features.duplicate_state_fraction = 0.5;
     features.samples = 64;
 
@@ -617,14 +612,13 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .technique = .charge_flux_mna,
         .nonlinear = .newton_limiting,
         .linear = .torn_krylov,
-        .integrator = .step_machine,
+        .integrator = .trapezoid_gear2,
         .steady = .none,
         .initialiser = .none,
         .bypass = .bit_equal,
         .estimator = .multilevel,
         .sweep = .none,
     }, standard.what);
-    try testing.expectEqual(plan.Class.mode, standard.classOf(.integrator));
     try testing.expectEqual(plan.Class.estimator, standard.classOf(.estimator));
 
     const reference = try plan.place(&machines.laptop, &features, .{ .ceiling = .exact, .proven = all_proven }, .{});
@@ -640,7 +634,7 @@ test "the reference setting keeps the incumbent with exact levers; the default t
         .sweep = .none,
     }, reference.what);
     try testing.expectEqual(plan.Ordering.nested_dissection, reference.where.ordering);
-    for ([_]plan.Field{ .linear, .integrator, .estimator }) |field| try testing.expectEqual(plan.Reason.contract_forbids, reference.reasonOf(field));
+    for ([_]plan.Field{ .linear, .estimator }) |field| try testing.expectEqual(plan.Reason.contract_forbids, reference.reasonOf(field));
     for (reference.classes) |class| try testing.expectEqual(plan.Class.exact, class);
 
     var cold = features;

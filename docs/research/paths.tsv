@@ -61,6 +61,7 @@ D-SO6	closed, measured: its verdict	cannot exist there: it chooses which lanes o
 D-SO6m	changes no cost	changes no cost
 D-SS5	closed, measured: its verdict	not judged
 D-ST7b	closed, argued: its verdict; large transients: every factor of a held run is 0.5 to 2.4% of it (measured, four circuits), and it is a thinned one without tiles or pivots, which this does not touch. Small circuits, a factor an iteration: not bounded here	cannot exist there: the operating point before a transient is the host's
+D-T10	closed, measured: 1.58 times the trapezoid's iterations at equal error on 48 families, cheaper on 3 of 82 circuits	closed with it: more solves that wait for one another for the same error
 dec-C2	closed, measured: 0 of 31 operating points differ	closed, counted: the same rounds
 dev-JVP	changes no cost	changes no cost
 ES-2C	cannot exist: two cards. Its relative over two sockets is R4-K3	closed, measured: its verdict
@@ -157,11 +158,14 @@ mem-stream	closed, timed: the outputs are read again in the same iteration; its 
 N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thick whoever factors it. Cutting the capacitors between blocks, and the mesh out as well, is what a card takes (cg-couple by=block)
 N3	closed, measured: its verdict	won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
+C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
+NG-FirstPrint	taken, measured: pll_1k's error 31.6 times ngspice's to 1.000	taken with it: the host chooses the step
 NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
 NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	counted: 1.43x fewer iterations on logic_1k, 0.72x on wires (c-corner); worse on 7 of 8 cases with an estimate (c-through)	counted in a window: 173 rounds for 218 at W = 8, at 1.3x ngspice's error
+NG-Trtol	closed as the one advice, measured: it does nothing where the longest step holds	closed with it: the same steps
 own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
 pf-cross	closed, measured: its verdict	cannot exist there: a card has no lines that move between cores' private caches, and no prefetch for them
 pf-read	closed, measured: its verdict	cannot exist there: a card has no software prefetch; its answer to a slow read is another thread
@@ -181,9 +185,11 @@ r1-pars	closed, measured: its verdict	closed, counted: 350 solves in a row again
 r1-tables	closed, counted: 192 scattered loads against some 214 vector operations a transistor	closed, priced: 192 scattered reads of a 32-byte sector are 1 GB at 163,840 instances, 340 us at 2.95 TB/s against 91
 R2-ABJ	closed: what it adapts is storage, and all blocks can be f32 (D-K18)	closed, counted: every block in f32 changes no count on four circuits, so there is nothing to choose block by block
 r2-adj2	closed, measured: 1.0 to 1.4x less variance where 3x was asked	closed: a run is a lane, so runs saved are lanes saved on either machine
+r2-B5	closed, measured: as D-T10	closed with it: as D-T10
 r2-B6	measured: an averaged Jacobian needs 319 to 540 passes once a transistor cuts off (r1-A8); linear windows are solved without a chain by r3-X6	priced: 64 complex lanes of logic_1k's factor are 0.09 ms on an H100 against 4.5 ms for one lane's chain, so its line (4 lanes' worth) holds, but the passes multiply it by 319; the one-shot contour needs 1
 R2-CBG	closed, priced: 1.4 us an earlier direction against 16.4 us a product on digital_pll (measured by the matrix batch on an EPYC 9654): at 4.4 sweeps an iteration the basis is a few percent of its time, and half of that	taken as f32, no compression needed: the basis in f32 changes no count (counted); alone 21.5 to 21.1 ms on an H100, with everything of the solve in f32 20.0 (priced). One pass of Gram-Schmidt in place of two is worth more, 19.3
 R2-CPLX	closed, priced: 15 to 36 INT8 products for one of f64, and a processor's vector has 8 times the INT8 multiply-adds: 1.9 to 4.5 times slower at best	closed, argued: its verdict
+r2-defect	closed, measured: it audited the step machine's steps alone and nothing read it	closed with it: two evaluations a step more
 R2-DSCHUR	closed, counted: 2.2e10 multiply-adds against 1.2e7 for the sparse factor, 1,800 times the work	closed, priced: 0.38 ms a factor on an H100 at the rate of a dense product, 28 of them a round 11 ms, against 0.51 for the round's whole solve; it fits only as a matrix held for the run, which is another idea (cF08)
 R2-FP8	cannot exist: no processor we target multiplies FP8 or FP4	closed, argued: its verdict
 R2-SHARE	cannot exist: a claim about a card's f64 pipe. That one factor serves many right sides is taken on a CPU, 7 to 15 times faster than copies (lin-shared-factor, measured)	closed, measured: its verdict
@@ -438,7 +444,8 @@ R4-LANESET	taken for ensembles of operating points: gathering 8,192 lanes takes 
 lin-compressed	closed by bound: the held factor is in f32 already (D-K18), an entry of 8 bytes with its index; 16 bits would make it 6, at most 1.33x and only where a factor leaves L2, which none of the testbed's does; loss under f32 is refused for the basis (cp-apply)	closed by bound: 16 bits in the blocks' inverses save 0.4 to 0.7% of the loop (priced, H100 and A100)
 D-P10	cannot exist: the calibration times a kernel on this very processor in a second	closed as written, measured: a count of operations fitted on one card misses the other by 1.95x, line 1.5. A count of bytes, spilled registers included, hits both without a fit: 0.42 against 0.441 ns on an H100, 0.78 against 0.754 on an A100
 r5-jump	closed, measured: with two teams of 4 on 4 processors a barrier takes 11 to 13 us with the clock's jump, 7 to 10 by yielding after 2 us, 3.2 to 4.0 by sleeping after 2 us, 190 to 960 by spinning on	cannot exist: a card's threads are not taken away
-r5-eval-PSP	taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; 178 of 5,000 points give a derivative that is not a number, cause found, request 48	taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+r5-eval-PSP	taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; the points that were no number are gone and c6288 takes 0.31 of its time, in a VerA not yet published (VK11)	taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+rv-mosfet	closed, argued: no start of ours fails, so there is nothing for another rung to do	closed, argued: the same circuits, whose operating points are found on the host
 zen-loads	taken, measured on Zen 2	does not apply: a card's load is indexed already
 short-index	taken, measured on Zen 2	taken in the design, argued: a third fewer bytes an entry in f32, where bandwidth binds; not timed
 rb-dealt	taken, measured	closed, argued: on a card every transistor of a window is evaluated, which costs less than choosing
@@ -467,3 +474,6 @@ coil-start	planned: an edge more in a search that runs once	the start is the hos
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
+rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
+rob-all-models	taken	taken: the oracle runs the card's kernels against the host's

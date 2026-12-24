@@ -166,6 +166,8 @@
 - **What would improve or reopen it.** On quiet circuits every step takes exactly two iterations because of this rule. Under replay the second is nearly free, which is the better cure.
 - **Evidence.** Ngspice's device tests are dead code in 44.2. Best number: same iterations as ngspice on quiet cases (core). [DECISIONS L4](../../DECISIONS.md#the-slice). Code: `src/solver/nonlinear/newton.zig`.
 
+**2026-12-23.** Reopened for the operating point. The rule says when Newton has stopped moving, not that it has arrived: at 330 kV it lets 330 V pass, and a 5 V circuit was `complete` there. The point that ends a climb now has to balance its currents as well: [C12-balance](03-operating-point-and-newton.md#c12-balance-balance-of-currents-at-an-accepted-operating-point-taken). In a transient the rule stands alone.
+
 ### D-L5 Two value planes: TAKEN
 
 - **What it is.** Linear elements stamped once a step size, devices every iteration.
