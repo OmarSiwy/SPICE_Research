@@ -8,6 +8,7 @@
 //!
 //! One element a line, whitespace between, SI units, beside the description's:
 //!   vsine <plus> <minus> <offset> <amplitude> <hertz> <delay> <damping> <degrees>
+//!   vexp <plus> <minus> <from> <to> <rise delay> <rise> <fall delay> <fall>
 //!   vpwl <plus> <minus> <seconds> <volts> [<seconds> <volts>]...
 //!   x <card> <mfactor> <node>...            (an instance of a `card` of any model, its terminals in the model's order)
 //!   toggle <clock> <out>                    (the core's own divider by two, `device.card(.toggle)`)
@@ -37,7 +38,7 @@ pub const Deck = struct {
 const session_heads = [_][]const u8{ "node", "nodeset", "start", "op", "tran", "dc", "ac", "watch" };
 
 /// Every line's head.
-const Head = enum { node, nodeset, start, op, tran, dc, ac, watch, card, vdc, vpulse, vsine, vpwl, r, c, l, m, x, toggle };
+const Head = enum { node, nodeset, start, op, tran, dc, ac, watch, card, vdc, vpulse, vsine, vexp, vpwl, r, c, l, m, x, toggle };
 
 /// Reads one line's fields.
 const Reader = struct {
@@ -83,7 +84,7 @@ pub fn build(gpa: Allocator, deck: Deck) !Circuit {
     var lines = std.mem.tokenizeScalar(u8, deck.text, '\n');
     while (lines.next()) |line| switch (std.meta.stringToEnum(Head, headOf(line)) orelse return error.BadLine) {
         .vdc => capacity.voltage_sources += 1,
-        .vpulse, .vsine => {
+        .vpulse, .vsine, .vexp => {
             capacity.voltage_sources += 1;
             capacity.waveform_values += 7;
         },
@@ -129,6 +130,10 @@ pub fn build(gpa: Allocator, deck: Deck) !Circuit {
             .vsine => {
                 const ends = .{ try at.node(), try at.node() };
                 builder.voltageWaveform(ends[0], ends[1], .{ .sine = .{ .offset = try at.number(), .amplitude = try at.number(), .frequency = try at.number(), .delay = try at.number(), .damping = try at.number(), .phase = try at.number() } });
+            },
+            .vexp => {
+                const ends = .{ try at.node(), try at.node() };
+                builder.voltageWaveform(ends[0], ends[1], .{ .exponential = .{ .from = try at.number(), .to = try at.number(), .rise_delay = try at.number(), .rise = try at.number(), .fall_delay = try at.number(), .fall = try at.number() } });
             },
             .vpwl => {
                 const ends = .{ try at.node(), try at.node() };

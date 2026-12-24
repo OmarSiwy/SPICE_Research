@@ -49,7 +49,8 @@ turn                =  1.000000e-06 targ=  2.000000e-06 trig=  1.000000e-06
 area                =   3.00000e-06 from=  0.00000e+00 to=  5.00000e-06
 ```
 
-`exp`, `sffm`, `am`, `trnoise` and repeating `pwl` are refused.
+`exp(v1 v2 td1 tau1 td2 tau2)` goes from `v1` towards `v2` with the time constant `tau1` from `td1` on, and back with `tau2` from `td2` on. As in ngspice a time left out, or given as zero, is the step of `.tran`, and `td2` a step after `td1`.
+`sffm`, `am`, `trnoise` and repeating `pwl` are refused.
 
 ## A clock and data
 

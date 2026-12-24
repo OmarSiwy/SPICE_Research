@@ -953,7 +953,7 @@ refused	tran/bench_tline_ltra2_2_line.sp	the engine has no 'O' element
 refused	tran/bench_tline_terminated.sp	the engine has no 'T' element
 refused	tran/bench_tline_txl1_1_line.sp	the engine has no 'Y' element
 refused	tran/bench_tline_txl2_3_line.sp	the engine has no 'Y' element
-refused	tran/bench_tran_exp_source.sp	the engine has no 'exp' source
+pass	tran/bench_tran_exp_source.sp	
 pass	tran/bench_tran_fourbitadder.sp	
 wrong	tran/bench_tran_rc_pulse.sp	Transient Analysis: v(out)[23] = 0.024971265, not 0.022772045857090212
 refused	tran/bench_tran_sffm_source.sp	the engine has no 'sffm' source
@@ -1024,12 +1024,12 @@ pass	tran/sine.sp
 pass	tran/sine_offset_phase.sp	
 refused	tran/source_am_ngspice.sp	the engine has no 'am' source
 refused	tran/source_am_offset.sp	the engine has no 'am' source
-refused	tran/source_exp_defaults_ngspice.sp	the engine has no 'exp' source
+pass	tran/source_exp_defaults_ngspice.sp	
 refused	tran/source_pulse_count_ngspice.sp	a pulse of a number of periods is not built
 wrong	tran/source_pulse_zero_edges_ngspice.sp	Transient Analysis: v(a)[1] = 0, not 1
 pass	tran/source_sin_default_freq_ngspice.sp	
 refused	tran/source_t0_am.sp	the engine has no 'am' source
-refused	tran/source_t0_exp.sp	the engine has no 'exp' source
+pass	tran/source_t0_exp.sp	
 pass	tran/source_t0_pulse.sp	
 pass	tran/source_t0_pwl.sp	
 refused	tran/source_t0_sffm.sp	the engine has no 'sffm' source
