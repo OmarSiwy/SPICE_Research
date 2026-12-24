@@ -29,6 +29,7 @@
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
+//! - `pub fn gated(batch: Batch) bool`: whether a terminal steers it without DC current of its own.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
 
@@ -86,6 +87,20 @@ pub fn Card(comptime kind: HandWritten) type {
             builder.instance(self.id, &terminals, &flat);
         }
     };
+}
+
+/// Whether a terminal of `batch`'s devices is read by another unknown's row
+/// at DC and has none of its own: a gate, where the card gives it no leakage.
+pub fn gated(batch: Batch) bool {
+    var memory: [64]u64 = undefined;
+    const rows = memory[0..models.layoutOf(kindOf(batch)).unknown_count];
+    dcPatternOf(batch, rows);
+    var read: u64 = 0;
+    for (rows) |row| read |= row;
+    for (rows[0..batch.terminal_count], 0..) |row, terminal| {
+        if (row == 0 and read >> @intCast(terminal) & 1 == 1) return true;
+    }
+    return false;
 }
 
 /// Opens a batch of hand-written model `kind` with card `model` for at
