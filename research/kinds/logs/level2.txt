@@ -1,0 +1,45 @@
+# one level 2 transistor in the core and in ngspice 47 and 45.2, and two circuits with nrd=nrs=1 written into the core's deck
+path "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/cc-kinds/research/kinds" does not contain a 'flake.nix', searching up
+== ab_integ
+  n vd 5 vg 5 vb 0: core -7.252959e-03  47 -6.031821e-03  45.2 -6.031821e-03  ratio 1.20245
+  n vd 5 vg 1.2 vb 0: core -1.927287e-04  47 -1.839053e-04  45.2 -1.839053e-04  ratio 1.04798
+  n vd 5 vg 0.7 vb 0: core -1.059970e-05  47 -1.054132e-05  45.2 -1.054132e-05  ratio 1.00554
+  n vd 0.1 vg 5 vb 0: core -4.396021e-04  47 -2.878357e-04  45.2 -2.878357e-04  ratio 1.52727
+  n vd 2 vg 2 vb -1: core -6.310473e-04  47 -5.861332e-04  45.2 -5.861332e-04  ratio 1.07663
+  n vd 5 vg 0 vb 0: core -1.335119e-07  47 -1.335020e-07  45.2 -1.335020e-07  ratio 1.00007
+  p vd 5 vg 5 vb 0: core 3.395372e-03  47 2.707438e-03  45.2 2.707438e-03  ratio 1.25409
+  p vd 5 vg 1.2 vb 0: core 7.476433e-05  47 7.122435e-05  45.2 7.122435e-05  ratio 1.04970
+  p vd 5 vg 0.7 vb 0: core 2.058193e-06  47 2.040874e-06  45.2 2.040874e-06  ratio 1.00849
+  p vd 0.1 vg 5 vb 0: core 1.992942e-04  47 1.247643e-04  45.2 1.247643e-04  ratio 1.59737
+  p vd 2 vg 2 vb -1: core 2.524664e-04  47 2.334275e-04  45.2 2.334275e-04  ratio 1.08156
+  p vd 5 vg 0 vb 0: core 5.052059e-12  47 5.052063e-12  45.2 5.052063e-12  ratio 1.00000
+== gm6
+  n vd 5 vg 5 vb 0: core -2.389737e-04  47 -2.389737e-04  45.2 -2.389737e-04  ratio 1.00000
+  n vd 5 vg 1.2 vb 0: core -1.664535e-06  47 -1.664534e-06  45.2 -1.664534e-06  ratio 1.00000
+  n vd 5 vg 0.7 vb 0: core -5.000006e-12  47 -5.000000e-12  45.2 -5.000000e-12  ratio 1.00000
+  n vd 0.1 vg 5 vb 0: core -1.826959e-05  47 -1.826959e-05  45.2 -1.826959e-05  ratio 1.00000
+  n vd 2 vg 2 vb -1: core -1.617387e-06  47 -1.617387e-06  45.2 -1.617387e-06  ratio 1.00000
+  n vd 5 vg 0 vb 0: core -5.000006e-12  47 -5.000000e-12  45.2 -5.000000e-12  ratio 1.00000
+  p vd 5 vg 5 vb 0: core 1.172202e-03  47 1.172202e-03  45.2 1.172202e-03  ratio 1.00000
+  p vd 5 vg 1.2 vb 0: core 2.726238e-09  47 2.726238e-09  45.2 2.726238e-09  ratio 1.00000
+  p vd 5 vg 0.7 vb 0: core 5.000050e-12  47 5.000000e-12  45.2 5.000000e-12  ratio 1.00001
+  p vd 0.1 vg 5 vb 0: core 6.123657e-05  47 6.123657e-05  45.2 6.123657e-05  ratio 1.00000
+  p vd 2 vg 2 vb -1: core 4.637094e-05  47 4.637094e-05  45.2 4.637094e-05  ratio 1.00000
+  p vd 5 vg 0 vb 0: core 5.000050e-12  47 5.000000e-12  45.2 5.000000e-12  ratio 1.00001
+== hussamp
+  n vd 5 vg 5 vb 0: core -2.034879e-03  47 -2.034879e-03  45.2 -2.034879e-03  ratio 1.00000
+  n vd 5 vg 1.2 vb 0: core -2.553313e-05  47 -2.553313e-05  45.2 -2.553313e-05  ratio 1.00000
+  n vd 5 vg 0.7 vb 0: core -5.010000e-12  47 -5.010000e-12  45.2 -5.010000e-12  ratio 1.00000
+  n vd 0.1 vg 5 vb 0: core -9.361440e-05  47 -9.361440e-05  45.2 -9.361440e-05  ratio 1.00000
+  n vd 2 vg 2 vb -1: core -1.401621e-04  47 -1.401621e-04  45.2 -1.401621e-04  ratio 1.00000
+  n vd 5 vg 0 vb 0: core -5.010000e-12  47 -5.010000e-12  45.2 -5.010000e-12  ratio 1.00000
+  p vd 5 vg 5 vb 0: core 1.945309e-05  47 1.945309e-05  45.2 1.945309e-05  ratio 1.00000
+  p vd 5 vg 1.2 vb 0: core 1.973716e-07  47 1.973716e-07  45.2 1.973716e-07  ratio 1.00000
+  p vd 5 vg 0.7 vb 0: core 5.010000e-12  47 5.010000e-12  45.2 5.010000e-12  ratio 1.00000
+  p vd 0.1 vg 5 vb 0: core 1.003980e-06  47 1.003980e-06  45.2 1.003980e-06  ratio 1.00000
+  p vd 2 vg 2 vb -1: core 9.654005e-07  47 9.654005e-07  45.2 9.654005e-07  ratio 1.00000
+  p vd 5 vg 0 vb 0: core 5.010000e-12  47 5.010000e-12  45.2 5.010000e-12  ratio 1.00000
+path "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/cc-kinds/research/kinds" does not contain a 'flake.nix', searching up
+ab_integ as it is worst 113.2 rms 65.34 mV
+ab_integ nrd=nrs=1 worst 0.0005186 rms 0.0003781 mV
+ab_opamp as it is worst 0.1013 rms 0.04186 mV

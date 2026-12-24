@@ -108,7 +108,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); code on branch `vera`: `build/shapes.zig`, the `_flags` shapes.
 - **Best number.** 107 ns (prototype). **Where:** PLAN 1A; branch `vera`.
 
-**2026-12-22, campaign (machine).** Take. Serves all 798 bins of SkyWater's 130 nm library (count). Built, and enough for that library: see r5-eval-K6. [report](../../../research/campaign/machine/REPORT.md)
+**2026-12-22, campaign (machine).** Take. Serves all 798 bins of SkyWater's 130 nm library (count). Built, and enough for that library: see r5-eval-K6. *Corrected 2026-12-23:* the count was of the cards' flag sets, one, and not of the built kernels, none of which has that set ([kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-open)). [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-every Fold every card value: DISCARDED
 
@@ -279,3 +279,19 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What follows.** Laying out its data better gives nothing. Fewer evaluations, more cores or a card do.
 - **What would improve or reopen it.** Divides taken out of the longest chain, or two packs of transistors interleaved in one body; neither was tried, and 16 vector registers speak against the second on AVX2.
 - **Evidence.** `research/audit/hw.py`.
+
+### kernel-real-cards Kernels for the cards of a real process: OPEN
+
+- **What it is.** Every shape built here is of the bench's cards or of PTM 45 nm HP. A user brings a foundry's.
+- **Asked of the core, card by card** (`research/kernels/which.py`, SkyWater's 130 nm process, typical corner, 921 transistor cards of 25 types). First: none of them loads. `models/bsim4va.va` declares ranges that a foundry's cards do not keep, `binunit` 0 to 1 for a start, and VerA refuses a card outside one ([request 57](../../REQUESTS.md)). ngspice 47 runs them. Then, with the ranges taken out of a throwaway copy of the model: none gets a kernel.
+- **What keeps them out**, as the fewest parameters that must go before a built kernel takes the card, one card of each of the 25 types: `ngate` (a depleted gate) on 24; `a2` and `beta0` (impact ionisation) on 23; `rbodymod=1` (three nodes inside), `tnoimod=1` and `mjs` (a junction's grading other than one half) on 21, all but the old memory cells; `agidl` on 10, most p types and the n types of 5 V; `fprout` on 7, most of them of 3.3 V and up; `vtl` and `pdits` on 4 each; `rgatemod=3` on the 4 radio types; `mobmod=1` on the 4 old memory cells. Left out: `toxe`, `cjs`, `cjsws` and `cjswgs`, which the script reads as zero where a type has no typical-corner file.
+- **The coverage circuits.** Every BSIM4 card in the 65 decks that could be written has a kernel, 22 circuits the bench's and `logic_1k_resistive` its own: they all carry our bench card. PSP103 (VK7), the bipolars, MOS1, JFET, VDMOS, SOI, diodes and controlled sources have none.
+- **Lesson.** "Serves all bins" was a count of the cards' flags and stood in the index for a day as a count of what the core does. Ask the core.
+- **What it would take.** The ranges first. Then flags-only shapes, estimated at three: a 1.8 V n, a 5 V n and a p. With their inner nodes such cards need HF12 for the held factor, which they have.
+
+### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
+
+- **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
+- **What it takes.** Written out under [held-internal](06c-linear-solver-reuse-solve-sweeps.md#held-internal-a-devices-internal-nodes-in-the-held-matrix-taken): five directions as a second value of the shape in `budget.zig`, `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig`, 50 kept partials for 18, a block of 36 entries for 16, and the settings judged again on unseen circuits. The proof stands.
+- **Price.** At best 17% of a run of `logic_10k` with such cards, once they have a kernel (estimated).
+- **Not now**, the lead's word of 2026-12-23. Most cards of a real process keep three nodes inside (`rbodymod=1`), the radio types up to seven, so it is worth asking again with [kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-open).

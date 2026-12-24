@@ -98,8 +98,10 @@ paired runs on one core and on several, same bytes, or the added error.
    versions of a kernel; it does not price an H100.
 
 Lessons that cost us: counts mislead, rank by the clock; time only on a
-quiet machine, in pairs, pinned to cores of one L3; where the time grid moves,
-one run says nothing about accuracy (`research/campaign/matrix/paired.py`).
+quiet machine, in pairs, pinned to cores of one L3. An accuracy claim needs
+many kinds of circuit, always (`research/kinds/circuits.tsv` names them: rings
+and a resonator among them), and pairs of runs where the time grid moves
+(`research/campaign/matrix/paired.py`).
 
 ## The method
 

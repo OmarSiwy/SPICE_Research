@@ -3,7 +3,8 @@
 //! positive off its diagonal and no negative row sum out, which has a thinned
 //! `L D L'` whatever is left out of it. Between two unknowns only the smaller
 //! of the two directions of a conductance counts; what a row and its column
-//! leave over is the branch to ground.
+//! leave over is the branch to ground. The row and column of a current, which
+//! is no node, are left as they are for `taken.zig`, which takes them out.
 //! Cites: docs/DECISIONS.md HF2; Meijerink and van der Vorst (1977).
 //!
 //! Contents:
@@ -22,6 +23,7 @@ const floor_siemens = 1e-12;
 /// `capacitance`, both on `pattern`, one value an entry of the matrix that
 /// is factored into `out` (`entry_of` a slot, or the slot itself). Only node
 /// voltages have branches; one whose other end is not in the matrix goes to its diagonal.
+/// A current's entries are both planes' sum.
 pub fn branches(gpa: Allocator, pattern: Pattern, voltage: []const bool, conductance: []const f64, capacitance: []const f64, weight: f64, entry_of: ?[]const u32, out: []f64) Allocator.Error!void {
     const n: usize = pattern.unknownCount();
     const sums = try gpa.alloc(f64, 5 * n);
@@ -36,10 +38,13 @@ pub fn branches(gpa: Allocator, pattern: Pattern, voltage: []const bool, conduct
     defer gpa.free(cursors);
     @memset(out, 0);
     for (0..n) |column| {
-        if (!voltage[column]) continue;
         for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
             const row = pattern.row_of[slot].index();
-            if (!voltage[row]) continue;
+            if (!voltage[row] or !voltage[column]) {
+                const entry = if (entry_of) |entries| entries[slot] else slot;
+                if (entry < out.len) out[entry] = conductance[slot] + weight * capacitance[slot];
+                continue;
+            }
             for ([_][]const f64{ conductance, capacitance }, row_sums, column_sums) |values, by_row, by_column| {
                 by_row[row] += values[slot];
                 by_column[column] += values[slot];

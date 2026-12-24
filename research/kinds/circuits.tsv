@@ -1,0 +1,103 @@
+kind	family	circuit	reference
+logic	logic	logic_100	fine
+logic	logic	logic_1k	fine
+logic	logic	logic_10k	fine
+logic	logic	u_logic_2k	fine
+logic	logic	w_logic_2k	fine
+logic	logic	v_logic_5k	fine
+logic	logic	v_logic_1v2	fine
+logic	logic, slow edges	logic_100_t50	fine
+logic	logic, slow edges	logic_1k_t50	fine
+logic	logic, lower supply	u_logic_1v0	fine
+logic	logic, lower supply	v_logic_0v8	fine
+logic	logic, asleep and awake	logic_10k_asleep	coverage
+logic	logic, asleep and awake	logic_10k_awake	coverage
+logic	logic, random bits	logic_1k_pwl	coverage
+logic	inverter chain	tran_chain_100	fine
+logic	inverter chain	tran_chain_1k	fine
+logic	inverter chain	tran_chain_10k	fine
+logic	mixed chain	u_mixed_chain	fine
+logic	mixed chain	v_mixed_chain	fine
+logic	mixed chain	w_mixed_chain	fine
+logic	mirror adder, slopes by loads	cell_corners	coverage
+logic	adder, 256 draws	adder_monte_carlo	coverage
+logic	pulse train	pulse_train	fine
+logic	sleepers on one supply	crowd	fine
+logic	sleepers, a creeping supply	sleeper	fine
+logic	edges of 0.2 ps	snap	fine
+logic	level 1 chain	gm6	coverage
+wires	logic, RC wires	logic_100_rc	fine
+wires	logic, RC wires	logic_1k_rc	fine
+wires	logic, longer RC wires	u_logic_wires	fine
+wires	logic, longer RC wires	v_logic_wires	fine
+wires	logic, longer RC wires	w_logic_wires_1v0	fine
+wires	supply mesh	mesh_100	fine
+wires	supply mesh	mesh_600	fine
+wires	supply mesh	u_wired_mesh	fine
+wires	supply mesh	v_wired_mesh	fine
+wires	supply mesh	w_wired_mesh	fine
+wires	chain after layout	tran_post_200	fine
+wires	chain after layout	tran_post_2k	fine
+wires	logic, a branch in its supply	logic_1k_coil	coverage
+wires	logic, a branch in its supply	logic_10k_coil	coverage
+wires	logic, a branch in its supply	logic_1k_ammeter	coverage
+wires	coupled bus	bus_32	coverage
+memory	SRAM	sram_100	fine
+memory	SRAM	sram_1k	fine
+memory	SRAM	sram_10k	fine
+memory	SRAM	u_sram_500	fine
+memory	SRAM, other supplies	v_sram_0v8	fine
+memory	SRAM, other supplies	w_sram_1v1	fine
+memory	latches let go	latch	fine
+memory	column with sense amplifiers	sense_amp_column	coverage
+memory	comparator	strongarm_offset	coverage
+amplifier	amplifier in a loop	opamp_loop	fine
+amplifier	amplifier, open	opamp_open	fine
+amplifier	analog chain	chain_analog	fine
+amplifier	feedback chain	u_feedback_chain	fine
+amplifier	feedback chain	v_feedback_chain	fine
+amplifier	feedback chain	w_feedback_chain	fine
+amplifier	two stages	opamp_two_stage	coverage
+amplifier	regulator, level 1	ldo_load_step	coverage
+amplifier	filter bank	filter_bank_1k	coverage
+amplifier	macromodel	opamp_macromodel	coverage
+amplifier	level 1 amplifiers	hussamp	coverage
+amplifier	level 1 amplifiers	ab_opamp	coverage
+amplifier	level 1 amplifiers	ab_integ	coverage
+sampler	sampler	sampler_100	fine
+sampler	sampler	sampler_1k	fine
+sampler	sampler, slow edges	sampler_100_t50	fine
+sampler	sampler, slow edges	sampler_1k_t50	fine
+sampler	pass transistors	crossing	fine
+ring	rings of 21 to 31	ring_100	fine
+ring	rings of 21 to 31	ring_1k	fine
+ring	rings of 21 to 31	ring_10k	fine
+ring	rings of other lengths	u_ring_600	fine
+ring	rings of other lengths	v_ring_long	fine
+ring	rings, lower supply	u_ring_0v7	fine
+ring	rings, lower supply	v_ring_0v6	fine
+ring	rings, lower supply	v_ring_0v8	fine
+ring	rings, lower supply	w_ring_0v9	fine
+ring	rings with wires	v_ring_wires	fine
+ring	rings with wires	w_ring_wires	fine
+ring	rings, a hundred periods	w_ring_many	fine
+ring	ring of 501	ring_pss_1k	coverage
+ring	SOI ring	soi_ring	coverage
+ring	PLL in transistors	pll_1k	coverage
+resonator	transistors, nearly lossless	t_tank	fine
+resonator	transistors, damped	w_tank	fine
+resonator	LC oscillator	lc_vco	coverage
+resonator	crystal	crystal_oscillator	coverage
+power	charge pump	charge_pump	coverage
+power	load switch	load_switch	coverage
+layout	digital_pll	digital_pll	fine
+layout	digital_pll	digital_pll_use	fine
+layout	caravel_clocking	caravel_clocking	fine
+layout	caravel_clocking	caravel_clocking_use	fine
+nodes	logic	logic_1k_resistive	coverage
+nodes	SRAM	n_sram_100	fine
+nodes	amplifier	n_opamp_loop	fine
+nodes	sampler	n_sampler_100	fine
+nodes	ring	n_ring_100	fine
+nodes	resonator	n_t_tank	fine
+nodes	chain with wires	n_tran_post_200	fine
