@@ -5326,3 +5326,31 @@ K26 against the moved `main` reads 0.998, 1.000, 0.992. `logic_1k` and `sram_1k`
 1.013 there in `ab.py` (`main` against itself 1.000) with the instructions and user cycles of `main`,
 and read 1.005 and 0.996 over 16 sizes of the environment, which move the stack. What
 in `ab.py`'s own setting makes the difference is not known.
+
+## The netlist reader (23 December 2026)
+
+`src/frontend/`, on top of everything: the core does not know it, and it uses only what any front end may. Plan and measurements: [FRONTEND.md](FRONTEND.md).
+
+**NL1. The language is ngspice's as ESpice reads it; the arithmetic is ngspice's own.** A number is gathered in a
+double and multiplied by C's `pow`, as `INPevaluate` does, so that a deck gives ngspice's bits: two powers of ten
+are not the nearest double, and are taken as they are. What cannot run is refused by name, file and line.
+**NL2. Every circuit is the circuit a dump of it gives, bit for bit.** Held by 60 random circuits in the suite and by
+the 36 of `research/vs-ngspice/compare.py` (`research/frontend/same.py`). So the reader cannot slow a solve.
+**NL3. A body is read once and evaluated once per different call.** A variant remembers the names it asked of its
+callers and what they were worth, because ngspice looks a name up in the caller's body too.
+**NL4. What the core lacks is made of what it has** where that is exact: current sources, F and H, several
+small-signal sources, sweeps of temperature, parameters and resistors, one sweep inside another (nl-compose).
+A sweep of anything but one source builds the circuit anew at every point: simple, and dear for a large one.
+**NL5. Where ngspice's rule surprises, ours says so.** `m=` on a call multiplies the elements' own, as HSPICE does,
+where ngspice replaces it. An `.ic` without `uic` is refused, not left out.
+**NL6. The linear controlled sources are in the default build**: E, F, G, H and I need them, and the four take 3.3
+seconds of one core to compile, once.
+**NL7. A ledger holds `run.rows_per_query` rows a query.** A run records what a query stands on beside it; a
+ledger of one row a query was written past its end in a release build.
+**NL8. What the simulator tells a device is a value of its card by name**: `$temperature`, `$tnom` and `$gmin`, Verilog-A's
+names, taken by `Card.set`. So they stand before the card is checked and before a kernel is asked to serve it, and the
+library's interface keeps its version. Diode and `mos1` agree with ngspice 47 to 1e-5 at 85 degrees, BSIM4 to 1e-3; the
+bench's BSIM4 cards from -40 to 85.
+**NL9. Nothing is answered without a word.** A parameter that ngspice's model reads and the engine's lacks is refused
+where it is not zero (`models.missing`, found by `research/frontend/missing.py`); one ngspice does not know either is
+named and left out, as there. A transistor model without charges (`bsim3`) is refused where charges move.

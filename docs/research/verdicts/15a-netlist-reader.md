@@ -1,0 +1,77 @@
+# Verdicts: the netlist reader
+
+How a netlist's text becomes a circuit (`src/frontend/`). Plan and sizes: [FRONTEND](../../FRONTEND.md). Ledger: [ideas.tsv](../ideas.tsv).
+
+Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`, which reads text into tables and builds no circuit.
+
+### nl-masks Words of a netlist by bit masks: TAKEN
+
+- **What it is.** 64 bytes at a time become masks of blanks, punctuation and newlines; a comment and the `+` that continues a card vanish in carries, so nothing is joined or copied.
+- **Reasoning.** Real decks: 2 to 3 GB/s, against a tokenizer that copies continued lines first; the marks that need a quote's parity are rare and looked at alone.
+- **What would improve or reopen it.** AVX-512 would take 64 bytes in one register; kill if a reader has to know quotes at every byte.
+- **Best number.** `ibmpg6` (175 MB): 58 ms on one core, 2.3 times the plain reader with cards and names (measured). **Where:** `src/frontend/index.zig`.
+- **On a card.** Closed, argued: a read is a few milliseconds of dependent byte work beside a driver's start of tens.
+
+### nl-keys A name of up to fifteen bytes is its own key: TAKEN
+
+- **What it is.** Names fold to small letters in one 16-byte vector and are compared, hashed and kept as that vector; longer ones are a 120-bit hash.
+- **Reasoning.** Nearly every node of a deck has a short name; no pointer is followed and no string kept.
+- **What would improve or reopen it.** A netlist of names longer than fifteen bytes throughout: 24-byte keys.
+- **Best number.** names of `ibmpg6` to numbers: 302 ms for 4.8 million references (measured). **Where:** `src/frontend/names.zig`.
+- **On a card.** Closed, argued: a hash table built by first appearance is a chain.
+
+### nl-prefetch Prefetch in the name table: DISCARDED
+
+- **What it is.** Hash twelve names ahead and prefetch their slots.
+- **Reasoning.** 7% faster to 10% slower on three decks: the table of a small deck is in the cache, and a large one is better cut into shards that are.
+- **What would improve or reopen it.** A table that cannot be cut and does not fit the last cache.
+- **Best number.** 0.93 to 1.10 of the time (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **On a card.** Closed, argued: a card has no such table.
+
+### nl-shards Names in shards, one worker a shard: OPEN
+
+- **What it is.** References are dealt by hash into shards that fit the second cache; each shard numbers its own names by first appearance and a prefix sum makes them ranks of the whole.
+- **Reasoning.** Same numbers as one table, checked in every run of the prototype; pays from about 10 MB of text.
+- **What would improve or reopen it.** Build it when a user's deck passes 10 MB; kill if reading is under a tenth of that deck's run anyway.
+- **Best number.** `ibmpg6`: 302 to 107 ms on four cores, 264 on one; no gain at 2 MB (measured, prototype). **Where:** `research/frontend/prototype.zig`.
+- **On a card.** Closed, argued: as nl-keys.
+
+### nl-grow A name table that grows with the names: TAKEN
+
+- **What it is.** Start at 1,024 slots and double twice when half full, instead of a slot a reference.
+- **Reasoning.** A circuit names each node many times: `logic_10k` has 41,776 references to 5,231 names, and a table for the references left the cache and touched 640 new pages.
+- **What would improve or reopen it.** none.
+- **Best number.** `logic_10k` read and built in 4.1 ms, 5.5 before (measured, best of 40). **Where:** `src/frontend/names.zig`.
+- **On a card.** Closed, argued: as nl-keys.
+
+### nl-direct Expressions read and computed in one pass: TAKEN
+
+- **What it is.** No tree and no bytecode: the text is read again for each different set of parameters.
+- **Reasoning.** A body is evaluated once per different call, not per call, so few expressions are evaluated twice; a tree costs more to build than a handful of words to read again.
+- **What would improve or reopen it.** A deck that calls one body with thousands of different sizes.
+- **Best number.** two sky130 transistors, 7.1 MB of kit read and bins chosen: 24 ms for the whole process, until the core refuses the cards (measured, 2 of 3 runs). **Where:** `src/frontend/expression.zig`.
+- **On a card.** Closed, argued: it ends before the first iteration.
+
+### nl-compose Sources the core lacks, made of those it has: TAKEN
+
+- **What it is.** A current source is a voltage source from ground to a node of its own that drives a `vccs` of 1 S; F and H feel a current in a wire of theirs behind the source; several small signals are one sweep each, turned and added.
+- **Reasoning.** Every answer is exact, the core stays as it is, and each costs a node, a branch and a device.
+- **What would improve or reopen it.** A power grid of 100,000 current sources: a table of them in `Circuit`, right-hand side only.
+- **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/frontend/place.zig`.
+- **On a card.** The same rows on a card; a table is the better answer there too.
+
+## The decisions, and where each comes from
+
+Their text is in [DECISIONS](../../DECISIONS.md).
+
+| Decision | What it settles | Its idea here |
+|---|---|---|
+| NL1 | ngspice's language and its arithmetic to the bit; what cannot run is refused by name, file and line | nl-masks reads the words |
+| NL2 | a deck's circuit is its dump's, bit for bit, so the reader slows no solve | none: a rule of the tests |
+| NL3 | a body is read once and evaluated once per different call | nl-direct |
+| NL4 | what the core lacks is made of what it has, where that is exact | nl-compose |
+| NL5 | where ngspice's rule surprises, ours says so | none: a rule of the language |
+| NL6 | the four linear controlled sources are in the default build, 3.3 s of one core, once | nl-compose needs them |
+| NL7 | a ledger holds `run.rows_per_query` rows a query | none: a write past the end, found by a release build |
+| NL8 | temperature, `$tnom` and `$gmin` are values of a card, by name | none: it kept the library's interface as it was |
+| NL9 | nothing is answered without a word: a parameter the model lacks is refused | none: a rule of the language |

@@ -1,0 +1,301 @@
+//! The `.meas` cards of a deck: their text in; the cards the core's output
+//! layer evaluates and prints out. A result named by an earlier card may be
+//! computed with in a later one's `param`.
+//! Cites: ngspice 47 `frontend/com_measure2.c` (`measure_parse_trigtarg`,
+//! `_find`, `_when`, `_stdParams`; a window left out is the whole run, and a
+//! level left out is never crossed); `core.measure_card`, what each field is.
+//!
+//! Contents:
+//! - `pub const Analysis`: what a measurement is over.
+//! - `pub fn analysisOf(result: core.Result) ?Analysis`
+//! - `pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const core.Measure`
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const names = @import("names.zig");
+const Control = @import("outline.zig").Control;
+const Cursor = @import("cursor.zig").Cursor;
+const Evaluator = @import("expression.zig").Evaluator;
+const Notes = @import("notes.zig").Notes;
+const Place = @import("cursor.zig").Place;
+const Clause = core.MeasureClause;
+const Measure = core.Measure;
+const Op = core.MeasureOp;
+const Error = Notes.Error;
+
+/// What a measurement is over, as the output layer numbers analyses.
+pub const Analysis = @FieldType(Measure, "analysis");
+
+const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc } });
+
+const functions: std.StaticStringMap(core.MeasureFunc) = .initComptime(.{
+    .{ "trig", .trig_targ }, .{ "delay", .trig_targ }, .{ "find", .find },        .{ "when", .when },
+    .{ "avg", .avg },        .{ "min", .min },         .{ "max", .max },          .{ "min_at", .min_at },
+    .{ "max_at", .max_at },  .{ "pp", .pp },           .{ "rms", .rms },          .{ "integ", .integ },
+    .{ "integral", .integ }, .{ "deriv", .deriv },     .{ "derivative", .deriv }, .{ "param", .param },
+});
+
+/// How tightly the operations of a `param` bind.
+const Binding = enum(u8) { power, product, sum };
+
+const Reader = struct {
+    evaluator: *Evaluator,
+    arena: Allocator,
+    measures: std.ArrayList(Measure) = .empty,
+
+    /// `tran|ac|dc name function ...`.
+    fn card(reader: *Reader, control: Control, cursor: *Cursor) Error!Measure {
+        const over = cursor.name();
+        const analysis = analyses.get(names.spelled(&over)) orelse return reader.refuse(control.card, "a measurement is over 'tran', 'ac' or 'dc'", .{});
+        const name = try reader.arena.dupe(u8, cursor.word());
+        _ = std.ascii.lowerString(name, name);
+        const before = cursor.*;
+        const item = cursor.item() orelse return reader.refuse(control.card, "a measurement without what it measures", .{});
+        const word = if (item.key != 0) item.key else cursor.name();
+        const function = functions.get(names.spelled(&word)) orelse return reader.refuse(item.place, "no measurement is called '{s}'", .{reader.evaluator.outline.files.wordAt(item.place)});
+        if (name.len == 0) return reader.refuse(before.place(), "a measurement without a name", .{});
+        // A window left out is the whole run, which for a sweep may be below zero.
+        const open: Clause = if (analysis == .dc) .{ .from = -1e99, .to = 1e99 } else .{};
+        var made: Measure = .{ .analysis = analysis, .name = name, .func = function, .first = open, .second = open };
+        switch (function) {
+            .param => {
+                if (item.key == 0) return reader.refuse(item.place, "it is 'param=expression'", .{});
+                made.expr = try reader.expression(cursor, false);
+            },
+            .trig_targ => {
+                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                if (cursor.name() != comptime names.of("targ")) return reader.refuse(control.card, "a 'trig' without its 'targ'", .{});
+                try reader.clause(cursor, analysis == .ac, &made.second, .value);
+                for ([_]Clause{ made.first, made.second }) |one| {
+                    if (one.rise == core.measure_unset and one.fall == core.measure_unset and one.cross == core.measure_unset and !isPlaced(one)) return reader.refuse(control.card, "which edge: 'rise=', 'fall=', 'cross=' or 'at='", .{});
+                }
+                if (made.second.from == open.from) made.second.from = made.first.from;
+            },
+            .find, .deriv => {
+                try reader.clause(cursor, analysis == .ac, &made.first, .value);
+                if (cursor.peek() != 0) {
+                    if (cursor.name() != comptime names.of("when")) return reader.refuse(control.card, "what follows is 'at=' or 'when'", .{});
+                    try reader.clause(cursor, analysis == .ac, &made.second, .level);
+                } else if (!isPlaced(made.first)) return reader.refuse(control.card, "where: 'at=' or 'when'", .{});
+            },
+            .when => try reader.clause(cursor, analysis == .ac, &made.first, .level),
+            else => try reader.clause(cursor, analysis == .ac, &made.first, .value),
+        }
+        if (cursor.peek() != 0) return reader.refuse(cursor.place(), "'{s}' is not read here", .{cursor.word()});
+        return made;
+    }
+
+    /// `[quantity[=level|=quantity]] [key=value ...]`, up to a word that is
+    /// neither. `level`: the quantity is held against something.
+    fn clause(reader: *Reader, cursor: *Cursor, is_ac: bool, into: *Clause, what: enum { value, level }) Error!void {
+        const evaluator = reader.evaluator;
+        if (try reader.quantity(cursor, is_ac)) |read| {
+            into.vec, into.ops, into.vectype = read;
+            if (what == .level) {
+                if (!cursor.take('=')) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
+                if (try reader.quantity(cursor, is_ac)) |other| into.vec2, into.ops2, _ = other else try reader.set(cursor, into, .val);
+            }
+        } else if (what == .level) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
+        while (true) {
+            const before = cursor.*;
+            const item = cursor.item() orelse return;
+            if (item.key == 0) {
+                cursor.* = before;
+                return;
+            }
+            const Key = enum { val, td, from, to, at, rise, fall, cross, goal, weight, minval };
+            const key = std.meta.stringToEnum(Key, names.spelled(&item.key)) orelse return reader.refuse(item.place, "'{s}' is not read here", .{names.spelled(&item.key)});
+            const start = cursor.*;
+            const last = cursor.name() == comptime names.of("last");
+            if (!last) cursor.* = start;
+            if (std.meta.stringToEnum(core.MeasureRef.Field, @tagName(key))) |field| {
+                try reader.set(cursor, into, field);
+                continue;
+            }
+            const value: f64 = if (last) core.measure_last else try evaluator.value(cursor);
+            switch (key) {
+                .val, .td, .from, .to, .at => unreachable, // set above
+                .rise, .fall, .cross => {
+                    if (!last and !(value >= 1 and value < 1e9)) return reader.refuse(item.place, "edges are counted from one", .{});
+                    const count: i32 = @intFromFloat(@round(value));
+                    into.rise = if (key == .rise) count else core.measure_unset;
+                    into.fall = if (key == .fall) count else core.measure_unset;
+                    into.cross = if (key == .cross) count else core.measure_unset;
+                },
+                // An optimizer's, which there is none of here.
+                .goal, .weight, .minval => {},
+            }
+        }
+    }
+
+    /// Sets `field` of a clause to the value at the cursor: a number now, or, of
+    /// an expression that names earlier measurements, when they are known.
+    fn set(reader: *Reader, cursor: *Cursor, into: *Clause, field: core.MeasureRef.Field) Error!void {
+        if (!reader.namesMeasure(cursor.*)) {
+            const value = try reader.evaluator.value(cursor);
+            switch (field) {
+                inline else => |known| @field(into, @tagName(known)) = value,
+            }
+            return;
+        }
+        const told = [1]core.MeasureRef{.{ .field = field, .expr = try reader.expression(cursor, false) }};
+        into.refs = try std.mem.concat(reader.arena, core.MeasureRef, &.{ into.refs, &told });
+    }
+
+    /// Whether the value at `cursor` names an earlier measurement.
+    fn namesMeasure(reader: *const Reader, cursor: Cursor) bool {
+        var end = cursor;
+        end.skipValue();
+        var words = std.mem.tokenizeAny(u8, cursor.text[cursor.at..end.at], " \t\r\n'\"{}()+-*/^,=");
+        while (words.next()) |word| for (reader.measures.items) |measure| {
+            if (std.ascii.eqlIgnoreCase(measure.name, word)) return true;
+        };
+        return false;
+    }
+
+    const Quantity = struct { []const u8, []const Op, u8 };
+
+    /// `v(a)`, `v(a,b)`, `i(source)`, `vdb(a)` of a small signal, or `par('expression')`; null when none is next.
+    fn quantity(reader: *Reader, cursor: *Cursor, is_ac: bool) Error!?Quantity {
+        const before = cursor.*;
+        const word = cursor.word();
+        if (word.len == 0 or cursor.peek() != '(') {
+            cursor.* = before;
+            return null;
+        }
+        if (std.ascii.eqlIgnoreCase(word, "par")) {
+            _ = cursor.take('(');
+            const ops = try reader.expression(cursor, true);
+            if (!cursor.take(')')) return reader.refuse(cursor.place(), "a 'par(' without its ')'", .{});
+            return .{ "par", ops, 0 };
+        }
+        const part: u8 = if (is_ac and word.len >= 2 and word.len <= 3) std.ascii.toLower(word[1]) else 0;
+        if (part == 0 and word.len != 1) return reader.refuse(before.place(), "'{s}(' is no quantity: 'v(', 'i(', or of a small signal 'vm(', 'vdb(', 'vp(', 'vr(', 'vi('", .{word});
+        const ops = try reader.probe(cursor, std.ascii.toLower(word[0]));
+        // One vector is read as it is; a difference is computed point by point.
+        return if (ops.len == 1) .{ ops[0].vector, &.{}, part } else .{ "par", ops, part };
+    }
+
+    /// The operations that read `letter(name)` or `letter(name,name)`, the cursor at the parenthesis.
+    fn probe(reader: *Reader, cursor: *Cursor, letter: u8) Error![]const Op {
+        const place = cursor.place();
+        if (letter != 'v' and letter != 'i') return reader.refuse(place, "a quantity is a voltage 'v(' or a current 'i('", .{});
+        _ = cursor.take('(');
+        const one = cursor.word();
+        const other = if (cursor.take(',')) cursor.word() else "";
+        if (one.len == 0 or !cursor.take(')')) return reader.refuse(place, "a quantity is 'v(node)', 'v(node,node)' or 'i(source)'", .{});
+        const first: Op = .{ .vector = try reader.column(letter, one) };
+        if (other.len == 0 or std.mem.eql(u8, other, "0")) return reader.arena.dupe(Op, &.{first});
+        return reader.arena.dupe(Op, &.{ first, .{ .vector = try reader.column(letter, other) }, .sub });
+    }
+
+    fn column(reader: *Reader, letter: u8, name: []const u8) Allocator.Error![]const u8 {
+        const made = try reader.arena.print("{c}({s})", .{ letter, name });
+        return std.ascii.lowerString(made, made);
+    }
+
+    /// An expression as operations in postfix order, in quotes, braces or bare.
+    /// `probes`: it computes with quantities, else with earlier measurements.
+    fn expression(reader: *Reader, cursor: *Cursor, probes: bool) Error![]const Op {
+        var ops: std.ArrayList(Op) = .empty;
+        const close: u8 = switch (cursor.peek()) {
+            '\'' => '\'',
+            '"' => '"',
+            '{' => '}',
+            else => 0,
+        };
+        cursor.at += @intFromBool(close != 0);
+        try reader.operations(cursor, probes, .sum, 0, &ops);
+        if (close != 0 and !cursor.take(close)) return reader.refuse(cursor.place(), "the expression goes on where it cannot: it has + - * / ^, numbers and names", .{});
+        return ops.items;
+    }
+
+    fn operations(reader: *Reader, cursor: *Cursor, probes: bool, loosest: Binding, depth: u32, ops: *std.ArrayList(Op)) Error!void {
+        if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
+        try reader.operand(cursor, probes, depth, ops);
+        while (true) {
+            const binding: Binding, const op: Op = switch (cursor.peek()) {
+                '+' => .{ .sum, .add },
+                '-' => .{ .sum, .sub },
+                '*' => if (cursor.text[cursor.at + 1] == '*') .{ .power, .pow } else .{ .product, .mul },
+                '/' => .{ .product, .div },
+                '^' => .{ .power, .pow },
+                else => return,
+            };
+            if (@backingInt(binding) > @backingInt(loosest)) return;
+            cursor.at += if (op == .pow and cursor.text[cursor.at] == '*') 2 else 1;
+            if (binding == .power) try reader.operand(cursor, probes, depth + 1, ops) else try reader.operations(cursor, probes, @fromBackingInt(@backingInt(binding) - 1), depth + 1, ops);
+            try ops.append(reader.arena, op);
+        }
+    }
+
+    fn operand(reader: *Reader, cursor: *Cursor, probes: bool, depth: u32, ops: *std.ArrayList(Op)) Error!void {
+        if (depth > 100) return reader.refuse(cursor.place(), "an expression nested too deep", .{});
+        switch (cursor.peek()) {
+            '-' => {
+                cursor.at += 1;
+                try reader.operand(cursor, probes, depth + 1, ops);
+                return ops.append(reader.arena, .neg);
+            },
+            '(' => {
+                cursor.at += 1;
+                try reader.operations(cursor, probes, .sum, depth + 1, ops);
+                if (!cursor.take(')')) return reader.refuse(cursor.place(), "a '(' without its ')'", .{});
+                return;
+            },
+            else => {},
+        }
+        const place = cursor.place();
+        const start = cursor.at;
+        while (std.ascii.isAlphanumeric(cursor.text[cursor.at]) or cursor.text[cursor.at] == '_' or cursor.text[cursor.at] == '.') cursor.at += 1;
+        const word = cursor.text[start..cursor.at];
+        if (word.len > 0 and std.ascii.isAlphabetic(word[0])) {
+            if (probes and cursor.text[cursor.at] == '(') return ops.appendSlice(reader.arena, try reader.probe(cursor, std.ascii.toLower(word[0])));
+            for (reader.measures.items, 0..) |measure, row| if (std.ascii.eqlIgnoreCase(measure.name, word)) {
+                return ops.append(reader.arena, .{ .measure = @intCast(row) });
+            };
+        }
+        cursor.at = start;
+        // A number or a parameter of the deck: one operand, whose operators are read here.
+        const value = if (word.len > 0 and std.ascii.isAlphabetic(word[0])) value: {
+            cursor.at += @intCast(word.len);
+            break :value try reader.evaluator.parameter(names.of(word), place);
+        } else @import("number.zig").read(cursor.text, &cursor.at) orelse return reader.refuse(place, "a value is missing", .{});
+        return ops.append(reader.arena, .{ .num = value });
+    }
+
+    fn refuse(reader: *Reader, place: Place, comptime format: []const u8, arguments: anytype) Error {
+        return reader.evaluator.notes.refuse(&reader.evaluator.outline.files, .form, place, format, arguments);
+    }
+};
+
+/// The analysis whose measurements `result` answers, by the name of its plot; null for none.
+pub fn analysisOf(result: core.Result) ?Analysis {
+    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc } }) |known| {
+        if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
+    }
+    return null;
+}
+
+/// Every `.meas` card, in the deck's order, in `arena`.
+pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
+    var reader: Reader = .{ .evaluator = evaluator, .arena = arena };
+    for (evaluator.outline.controls.items) |control| if (control.kind == .measure) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        const read = reader.card(control, &cursor) catch |err| switch (err) {
+            error.Refused => continue, // it is in the notes, and the next card may have more to say
+            error.OutOfMemory => return err,
+        };
+        try reader.measures.append(arena, read);
+    };
+    return reader.measures.items;
+}
+
+// ---- private ----
+
+/// Whether a clause says where: by a number, or by an earlier measurement.
+fn isPlaced(clause: Clause) bool {
+    for (clause.refs) |ref| if (ref.field == .at) return true;
+    return clause.at != core.measure_no_at;
+}
