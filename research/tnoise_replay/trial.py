@@ -31,7 +31,7 @@ import compare  # noqa: E402
 DRIVER = os.environ.get("DRIVER", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/coverage/bin/vs-driver")
 OUT = os.environ.get("OUT", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage/tnoise")
 # Outputs of gates that switch, an amplifying node and a node behind a pass gate; instants on edges and between them.
-NODES = {"logic_1k": ("g2_7", "g6_12", "g11_24"), "sram_1k": ("bl0", "br0", "q0_0"), "sampler_1k": None, "ring_1k": None}
+NODES = {"logic_1k": ("g2_7", "g6_12", "g11_24"), "sram_1k": ("bl0", "blb0", "q0_0"), "sampler_1k": None, "ring_1k": None}
 INSTANTS = (0.6e-9, 0.73e-9, 1.0e-9, 1.31e-9)
 WAYS = {"evaluated": (0, ["bypass=none"]), "replay": (0, ["bypass=budget"]), "refined": (1e-12, ["bypass=none", "accuracy.reltol=1e-6"]), "finer": (5e-13, ["bypass=none", "accuracy.reltol=1e-7"])}
 ANSWERS = os.path.join(OUT, "answers.tsv")
