@@ -74,4 +74,5 @@ Their text is in [DECISIONS](../../DECISIONS.md).
 | NL6 | the four linear controlled sources are in the default build, 3.3 s of one core, once | nl-compose needs them |
 | NL7 | a ledger holds `run.rows_per_query` rows a query | none: a write past the end, found by a release build |
 | NL8 | temperature, `$tnom` and `$gmin` are values of a card, by name | none: it kept the library's interface as it was |
-| NL9 | nothing is answered without a word: a parameter the model lacks is refused | none: a rule of the language |
+| NL9 | nothing is answered without a word: a parameter the model lacks is refused, one of noise alone is read for a noise | none: a rule of the language |
+| NL10 | a card's values are in ngspice's units, which depend on its `version` | none: a rule of the language |

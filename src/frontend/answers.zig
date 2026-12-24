@@ -82,7 +82,12 @@ pub const Answers = struct {
             if (row.label.len != 0) into.plotname = try arena.print("{s} ({s})", .{ into.plotname, row.label });
         }
         for (saved, found) |one, was| {
-            if (!was and results.len != 0) try evaluator.notes.warn(&evaluator.outline.files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
+            if (was or results.len == 0) continue;
+            const files = &evaluator.outline.files;
+            // ngspice's `@m1[id]`: a current, a slope or a voltage inside a device.
+            if (std.mem.startsWith(u8, one.column, "v(@")) {
+                try evaluator.notes.warn(files, .unsupported, one.place, "'{s}' is not given: the engine hands out no quantity inside a device", .{one.column[2 .. one.column.len - 1]});
+            } else try evaluator.notes.warn(files, .unknown, one.place, "nothing called '{s}' to save", .{one.column});
         }
         return results;
     }

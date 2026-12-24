@@ -66,6 +66,8 @@ pub const Settings = struct {
     rests: bool = true,
     /// Whether an analysis moves charges: a transient, a small signal, a noise, poles.
     moves: bool = false,
+    /// Whether an analysis is a noise.
+    noise: bool = false,
     /// Whether an analysis names every element: a sensitivity, a noise.
     names: bool = false,
     /// What this pass puts in another value's place.

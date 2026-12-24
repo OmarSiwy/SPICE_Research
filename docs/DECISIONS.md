@@ -5358,5 +5358,16 @@ names, taken by `Card.set`. So they stand before the card is checked and before 
 library's interface keeps its version. Diode and `mos1` agree with ngspice 47 to 1e-5 at 85 degrees, BSIM4 to 1e-3; the
 bench's BSIM4 cards from -40 to 85.
 **NL9. Nothing is answered without a word.** A parameter that ngspice's model reads and the engine's lacks is refused
-where it is not zero (`models.missing`, found by `research/frontend/missing.py`); one ngspice does not know either is
-named and left out, as there. A transistor model without charges (`bsim3`) is refused where charges move.
+where it is not zero (`models.missing`; `research/frontend/missing.py` ends with 1 where that list and the models differ,
+and holds the reason of each name that may be left out); one ngspice does not know either is named and left out, as there.
+What acts in a noise alone (`models.noisy`: BSIM4's `tnoimod`, `lintnoi`, `idovvds`) is read where the deck asks for a
+noise, as ngspice makes the two nodes of `tnoimod` 1 only then; made for every card they cost 1.23 to 1.41 of a run's time
+(measured, branch `sky130`). A transistor model without charges (`bsim3`) is refused where charges move.
+*Mended on 24 December 2026:* the list was copied by hand from the script's print, and BSIM4's row was left behind, `lintnoi` in
+it: 637 of SkyWater's 918 cards set it, with a warning and no refusal. The script now reads the list itself, and asks two SOI models and
+ngspice's older releases, which it had not; that found BSIM3's `acm` and `lmlt`, the SOI models' `shmod`, and `vbi`, a JFET's second name for `pb`.
+**NL10. A card's values are in ngspice's units, and those depend on its `version`.** ngspice changes some values as it reads a card
+(`spicelib/devices/*/*mpar.c`, every one looked at): BSIM4's `ndep` above 1e20 and `nsd` and `ngate` above 1e23 are per cubic metre, but before
+4.8 the limit of the last two is 1.000001e24; a diode's `xom` and `xoi` are in angstrom. `models.inUnits` does the same. The limit is met to the bit: `1e+23` is a digit
+above it as ngspice reads numbers and `1.0e+23`, SkyWater's spelling, is not. The oxides were read as metres until 24 December 2026, a capacitance 1e10 times too small.
+The equations are 4.8's for every `version`.

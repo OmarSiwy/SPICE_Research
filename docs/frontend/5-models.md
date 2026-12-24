@@ -40,7 +40,9 @@ vf                  =  6.887978e-01
 
 `level` is 1 where you leave it out. `psp103va` and the other names a deck written for OSDI uses are types too. A level this list does not have, or a model your build was made without, is refused by name.
 
-A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`).
+A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`). What a BSIM4 card says for noise alone (`tnoimod`, `lintnoi`, `idovvds`) is read only in a deck with a `.noise`.
+
+Values are in ngspice's units. A BSIM4 card's `version` settles only one thing: from which size on `nsd` and `ngate` are per cubic metre (1e23 at 4.8, 1.000001e24 before). The equations are those of 4.8.2 for every version.
 
 ## Which to use
 
