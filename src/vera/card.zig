@@ -12,7 +12,7 @@
 //! - `pub fn Card(comptime V: type) type`: the card entries of device `V`.
 //!     - `pub fn initialize(card: [*]f64) callconv(.c) void`
 //!     - `pub fn set(card: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
-//!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`
+//!     - `pub fn finish(card: [*]f64) callconv(.c) abi.Status`, `pub fn finishOutside(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn value(card: [*]const f64, name: [*]const u8, name_len: usize, into: *f64) callconv(.c) abi.Status`
 //!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
 //!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
@@ -64,11 +64,20 @@ pub fn Card(comptime V: type) type {
         /// Runs VerA's card-time hooks in order; the first check that
         /// refuses the card answers.
         pub fn finish(card: [*]f64) callconv(.c) abi.Status {
+            return prepare(card, true);
+        }
+
+        /// `finish` that takes a card outside the ranges the model declares.
+        pub fn finishOutside(card: [*]f64) callconv(.c) abi.Status {
+            return prepare(card, false);
+        }
+
+        fn prepare(card: [*]f64, comptime ranged: bool) abi.Status {
             const model = modelOf(card);
             if (@hasDecl(V, "derive")) V.derive(Bare, model);
             if (@hasDecl(V, "checkShape") and V.checkShape(model) != null) return .shape;
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
-            if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
+            if (ranged and @hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
             return .ok;
         }
@@ -110,7 +119,7 @@ pub fn Card(comptime V: type) type {
                 const status = set(card, parameter.name.ptr, parameter.name.len, parameter.value);
                 if (status != .ok) return status;
             };
-            return finish(card);
+            return finishOutside(card);
         }
 
         /// Sets instance field `name` (any case) of the layout's fields.

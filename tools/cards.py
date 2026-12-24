@@ -14,8 +14,9 @@ Rules for `NMOS`/`PMOS` with `LEVEL=54` (BSIM4) onto `bsim4va`:
   of `bsim4va.va`.
 - `u0` above 1 is in cm^2/Vs and is divided by 1e4: ngspice `b4temp.c` (the
   `BSIM4u0 > 1.0` rule) and `bsim4va.va` apply it to the binned value, and
-  `bsim4va.va` refuses such a card value (its range is 0 to 1). Equal to theirs
-  only for a card without `lu0`, `wu0` or `pu0`; a card with them is refused here.
+  `bsim4va.va` declares a range of 0 to 1 for the card's. Equal to theirs only for
+  a card without `lu0`, `wu0` or `pu0`; a card with them and a `u0` above 1 is refused here.
+- `lintnoi`, a length of the flicker noise alone, is no parameter of `bsim4va.va` and is dropped.
 Rules for `.model <name> psp103 ...` (a deck written for ngspice with OSDI):
 - the parameters pass through unchanged.
 
@@ -71,8 +72,8 @@ def number(text):
 
 def bsim4(kind, params):
     """`LEVEL=54` parameters as `bsim4va` parameters, by the rules above."""
-    names = {name for name, _ in params}
-    if names & {"lu0", "wu0", "pu0"}:
+    given = dict(params)
+    if set(given) & {"lu0", "wu0", "pu0"} and number(given.get("u0", "0")) > 1.0:
         raise SystemExit("cards.py: a binned u0 (lu0, wu0, pu0) is not converted")
     out = [("type", 1.0 if kind.lower() == "nmos" else -1.0)]
     for name, value in params:
@@ -80,7 +81,7 @@ def bsim4(kind, params):
             if number(value) not in (14, 54):
                 raise SystemExit(f"cards.py: LEVEL={value} is not BSIM4")
             continue
-        if name == "version":
+        if name in ("version", "lintnoi"):
             continue
         converted = number(value)
         if name == "u0" and converted > 1.0:

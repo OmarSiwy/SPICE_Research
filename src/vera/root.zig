@@ -12,9 +12,9 @@
 //! Cites: VerA 0.23.0 `lib/contract.zig`; docs/DECISIONS.md M3, M7 and ML1 to ML4.
 //!
 //! Contents:
-//! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of device `V`.
+//! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8, comptime ranged: bool) void`: exports every entry of device `V`.
 //! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
-//! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
+//! - `pub fn Model(comptime V: type, comptime name: [:0]const u8, comptime ranged: bool) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
 //!     - `pub const initialize`, `set`, `finish`, `value`, `same`, `set_gmin`, `instance`, `collapse`, `dc_pattern`: the card entries (`card.zig`).
 //!     - `pub const linearize`, `linearize_static`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries (`evaluate.zig`).
@@ -27,11 +27,11 @@ const evaluate = @import("evaluate.zig");
 const kernel = @import("kernel.zig");
 
 /// Exports every entry of device `V` as model `name`, each under
-/// `abi.symbol(prefix, name, entry)`. Call it once per model, from a
-/// `comptime` block of the model's own root file. A compile error names
+/// `abi.symbol(prefix, name, entry)`; `ranged` where a card outside the
+/// ranges it declares is refused. Call it once per model, from a `comptime` block of the model's own root file. A compile error names
 /// what VerA declares that the mapping refuses.
-pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
-    const M = Model(V, name);
+pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8, comptime ranged: bool) void {
+    const M = Model(V, name, ranged);
     exportEntries(abi.Cards, M, name, prefix);
     exportEntries(abi.Evaluations, M, name, prefix);
 }
@@ -47,7 +47,7 @@ pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, co
 
 /// The entries of device `V` as model `name`: the layout record and the
 /// card, collapse and chunk entries, named as the fields of `abi.Cards` and `abi.Evaluations`.
-pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
+pub fn Model(comptime V: type, comptime name: [:0]const u8, comptime ranged: bool) type {
     comptime {
         std.debug.assert(@alignOf(V.Model) <= @alignOf(f64));
         if (@hasDecl(V, "setupInstance")) @compileError(name ++ ": `setupInstance` is not mapped");
@@ -59,7 +59,7 @@ pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
         pub const layout: abi.Layout = tables.layout(V, name);
         pub const initialize = C.initialize;
         pub const set = C.set;
-        pub const finish = C.finish;
+        pub const finish = if (ranged) C.finish else C.finishOutside;
         pub const value = C.value;
         pub const same = C.same;
         pub const set_gmin = C.setGmin;

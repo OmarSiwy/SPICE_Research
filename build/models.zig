@@ -121,6 +121,13 @@ const unmapped = [_][]const u8{
     "wline_3",       "wline_4",
 };
 
+/// The models whose declared ranges are not the model's own, so that a card
+/// outside them is taken. `bsim4va.va` gives `binunit` 0 to 1 where BSIM4 has 1
+/// and 2, and bounds terms at zero that a foundry's bins take below it: no
+/// transistor card of SkyWater's 130 nm process lies within them all, and
+/// ngspice's own BSIM4 takes every one (docs/DECISIONS.md M13).
+const unranged = [_][]const u8{"bsim4va"};
+
 /// Between the models' names and the kernels' in the root of `production`.
 const kernel_names = " };\npub const Kernel = struct { name: [:0]const u8, model: [:0]const u8 };\npub const kernels = [_]Kernel{";
 
@@ -183,7 +190,7 @@ pub fn add(b: *Build, target: Build.ResolvedTarget, choice: []const u8) Producti
     names.appendSlice(b.allocator, "pub const names = [_][:0]const u8{") catch @panic("OOM");
     for (models, generated, devices) |model, file, *device| {
         device.* = objects.module(file, &.{.{ .name = "contract", .module = contract }});
-        objects.add(model.name, b.fmt("@import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"\");", .{model.name}), &.{
+        objects.add(model.name, b.fmt("@import(\"vera\").exportModel(@import(\"generated\"), \"{s}\", \"\", {});", .{ model.name, !contains(&unranged, model.name) }), &.{
             .{ .name = "vera", .module = entries },
             .{ .name = "generated", .module = device.* },
         });
@@ -247,6 +254,11 @@ fn discover(b: *Build) []const Model {
         }
     }.lessThan);
     return found.items;
+}
+
+fn contains(names: []const []const u8, wanted: []const u8) bool {
+    for (names) |name| if (std.mem.eql(u8, name, wanted)) return true;
+    return false;
 }
 
 fn isRelease(file: []const u8) bool {

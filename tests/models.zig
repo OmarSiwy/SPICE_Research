@@ -427,13 +427,14 @@ test "BSIM4's cold start is ngspice's MODEINITJCT in each card's polarity" {
 }
 
 test "a card is refused through the library for a name, a fraction or a range the model does not take" {
-    // Oracle: bsim4va.va's own declarations: no parameter `vth9`; `capmod` an
-    // integer; `u0` from 0 to 1 (in m^2/Vs; 300 is a card in cm^2/Vs); and
-    // its instance has `mfactor` but no `vth9`.
+    // Oracle: the models' own declarations. bsim4va.va: no parameter `vth9`; `capmod` an
+    // integer; its instance has `mfactor` but no `vth9`. diode.va: `n` above zero. The ranges of
+    // bsim4va.va alone are not asked (DECISIONS M13): a foundry's `binunit = 2` lies outside them.
     const gpa = testing.allocator;
     try testing.expectError(error.UnknownParameter, device.prepare(gpa, .bsim4va, &.{.{ .name = "vth9", .value = 0.3 }}, &.{}));
     try testing.expectError(error.NotAnInteger, device.prepare(gpa, .bsim4va, &.{.{ .name = "capmod", .value = 1.5 }}, &.{}));
-    try testing.expectError(error.OutOfRange, device.prepare(gpa, .bsim4va, &.{.{ .name = "u0", .value = 300 }}, &.{}));
+    try testing.expectError(error.OutOfRange, device.prepare(gpa, .diode, &.{.{ .name = "n", .value = 0 }}, &.{}));
+    gpa.free(try device.prepare(gpa, .bsim4va, &.{ .{ .name = "binunit", .value = 2 }, .{ .name = "ua", .value = -1e-9 } }, &.{}));
     const card = try device.prepare(gpa, .bsim4va, &.{.{ .name = "U0", .value = 0.03 }}, &.{});
     defer gpa.free(card);
     var builder: Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
