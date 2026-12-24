@@ -667,7 +667,7 @@ pass	op/resistor_model_geometry.sp
 refused	op/resistor_negative_ngspice.sp	-2e3 ohms: the engine takes a positive resistance
 pass	op/save_forms.sp	
 pass	op/series_sources.sp	
-refused	op/sky130_opvars.sp	Operating Point: no column @m.xn.msky130_fd_pr__nfet_01v8[id]
+pass	op/sky130_opvars.sp	
 refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
 pass	op/switch_s_none.sp	
 pass	op/switch_s_off.sp	
