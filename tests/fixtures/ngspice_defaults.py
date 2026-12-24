@@ -8,7 +8,7 @@ A model that is right with every parameter given can be wrong with few: ngspice 
 own (a bipolar's base area is its emitter's, a drain without squares has one). So each card here leaves out what a user leaves
 out, or uses a value beyond the textbook's range that ngspice takes. The device stands at `BIASES` points at once, a copy
 each, every terminal on a source of its own: the current of each at rest, and at 1 MHz with 1 V at the second terminal (gate,
-base) and then at the first (drain, collector, anode), solved a million times tighter than SPICE. Amperes, into the source.
+base) and then at the first (drain, collector, anode), solved a million times tighter than SPICE, or ten thousand where it cannot be. Amperes, into the source.
 
 Release 47 judges them all but the bipolars whose area is not 1: it multiplies their base-collector current by the area twice
 (`bjttemp.c`), which the head repairs (c071439; built from 5314f238 of 23 December 2026).
@@ -22,23 +22,35 @@ import tempfile
 
 HERTZ = 1e6
 MOS = list(itertools.product((0.1, 1.0, 4.0), (0.3, 1.2, 2.0, 5.0), (0.0, -1.5)))
+SHORT = list(itertools.product((0.1, 0.9, 1.8), (-1.0, 0.0, 0.6, 1.2), (0.0, -0.5)))  # of channels of 0.15 um and under, the gate below the source too
 BIPOLAR = list(itertools.product((0.1, 0.6, 3.0), (0.3, 0.6, 0.75, 0.85)))
 JUNCTIONS = "cj=3e-4 cjsw=2e-10 pb=0.8"
 OLD = "vto=0.7 uo=600 tox=2e-8 nsub=1e16 rsh=40 cgso=2e-10 cgdo=2e-10 " + JUNCTIONS
 AREAS = "w=2e-5 l=2e-6 ad=4e-11 as=6e-11 pd=2.4e-5 ps=2.6e-5"
-# Name: model of the core, ngspice's device letter and model type (n, p), what both cards say, the device's line, its biases, who judges.
+# Name: model of the core, ngspice's device letter and model type (n, p), what both cards say (of BSIM4 over the bench's card, or a file of models/cards), the device's line, its biases, who judges.
 CARDS = {
     "bipolar_area": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 vaf=60 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 isc=1e-15 tf=5e-11 tr=1e-9", "area=8", BIPOLAR, "head"),
     "bipolar_areas": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 cjc=3e-14 cjs=5e-14 mjs=0.4", "area=8 areab=3 areac=5", BIPOLAR, "head"),
+    # Excess phase: 30 degrees at 80 MHz, so the collector's current turns by 0.0066 at 1 MHz; the substrate off ground. Without VAF and out of
+    # saturation: what the base-collector voltage does to the current ngspice's AC does not delay (`bjtacld.c`), its transient does (`bjtload.c`), as the model.
+    "bipolar_phase": ("gummel_poon", "q", ("npn", "pnp"), "is=1e-16 bf=80 rb=200 rc=50 re=5 cje=4e-14 cjc=3e-14 cjs=5e-14 mjs=0.4 tf=2e-9 tr=1e-9 ptf=30", "", [(c, b, -2.0) for c in (1.5, 3.0) for b in (0.6, 0.75, 0.85)], ""),
     "mos1": ("mos1", "m", ("nmos", "pmos"), f"level=1 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos2": ("mos2", "m", ("nmos", "pmos"), f"level=2 lambda=0.02 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "mos3": ("mos3", "m", ("nmos", "pmos"), f"level=3 {OLD.replace('rsh=40 ', '')} mj=1.067 mjsw=1.2 fc=0 ld=-1e-7", AREAS, MOS, ""),
     "mos6": ("mos6", "m", ("nmos", "pmos"), f"level=6 kc=4e-5 {OLD} mj=1.067 mjsw=1.2 ld=-1e-7", AREAS, MOS, ""),
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
-    "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), None, "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
+    "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
+    "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
+    # A wide finger has a fraction of a square, and a layout's reader may give a fraction of a finger.
+    "bsim4_squares": ("bsim4va", "m", ("nmos", "pmos"), "rsh=473", "w=3e-6 l=1.5e-7 nrd=0.0467 nrs=0.5", SHORT, ""),
+    "bsim4_fingers": ("bsim4va", "m", ("nmos", "pmos"), "geomod=1 rgeomod=1 rsh=20 cjs=1e-3 cjsws=1e-10 dmcg=1e-7 dmci=1e-7", "w=3e-6 l=1.5e-7 nf=2.5", SHORT, ""),
+    "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
+    "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }
 TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
-NOT_OURS = {"level"}
+# The first at which ngspice finds the operating point: a gate behind a resistance that is all but open stops it at the tighter.
+TOLERANCES = ("reltol=1e-9 vntol=1e-12 abstol=1e-18", "reltol=1e-7 vntol=1e-10 abstol=1e-15")
+NOT_OURS = {"level", "version"}
 
 
 def bsim4(polarity):
@@ -47,7 +59,13 @@ def bsim4(polarity):
         return re.search(r'\.line = "([^"]*)"', handle.read()).group(1)
 
 
-def run(ngspice, letter, model, line, biases, polarity, responds):
+def whole(name, type_):
+    """The card of `type_` in a file of `models/cards/`: its line for ngspice."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "cards", name)) as handle:
+        return re.search(rf"(?m)^\.model \S+ {type_} (.*(?:\n\+.*)*)", handle.read()).group(1).replace("\n+", " ")
+
+
+def run(ngspice, letter, model, line, biases, polarity, responds, tolerances=TOLERANCES):
     count = TERMINALS[letter]
     deck = ["* generated by tests/fixtures/ngspice_defaults.py", model, "vfirst first 0 dc 0 ac 0", "vsecond second 0 dc 0 ac 1"]
     named = []
@@ -63,12 +81,14 @@ def run(ngspice, letter, model, line, biases, polarity, responds):
         outs = [os.path.join(work, name) for name in ("rest", "by_second", "by_first")]
         step = f"ac lin 1 {HERTZ!r} {HERTZ!r}"
         with open(path, "w") as handle:
-            handle.write("\n".join([*deck, ".options reltol=1e-9 vntol=1e-12 abstol=1e-18 itl1=1000", ".control", "set wr_singlescale", "option numdgt=17",
+            handle.write("\n".join([*deck, f".options {tolerances[0]} itl1=1000", ".control", "set wr_singlescale", "option numdgt=17",
                                     "op", f"wrdata {outs[0]} {' '.join(named)}", *([step, f"wrdata {outs[1]} {' '.join(named)}",
                                     "alter vsecond ac = 0", "alter vfirst ac = 1", step, f"wrdata {outs[2]} {' '.join(named)}"] if responds else []), "quit", ".endc", ".end", ""]))
         done = subprocess.run([ngspice, "-b", path], capture_output=True, text=True)
         outs = outs if responds else outs[:1]
-        assert all(os.path.exists(out) for out in outs), done.stdout + done.stderr
+        if not all(os.path.exists(out) for out in outs):
+            assert len(tolerances) > 1, done.stdout + done.stderr
+            return run(ngspice, letter, model, line, biases, polarity, responds, tolerances[1:])
         rows = [[float(value) for value in open(out).read().split()][1:] for out in outs]
     rest, by_second, by_first = rows if responds else (*rows, [], [])
     assert len(rest) == len(named) and len(by_first) == 2 * len(named) * responds, (len(rest), len(by_first), len(named))
@@ -86,13 +106,14 @@ def main():
            ".{", f"    .hertz = {HERTZ!r},", "    .cards = .{"]
     for name, (kind, letter, types, card, line, biases, judge) in CARDS.items():
         for polarity, type_ in zip((1, -1), types):
-            text = card
-            if text is not None and polarity < 0:
+            text = whole(card, type_) if card.endswith(".sp") else card
+            if polarity < 0:
                 text = text.replace("vto=", "vto=-")
-            model = f".model dut {type_} {text}" if text is not None else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I)
-            said = [pair.split("=") for pair in f"{text or ''} {line}".split()]
-            parameters = [("type", float(polarity))] * (kind != "bsim4va") + [(key, float(value)) for key, value in said if key not in NOT_OURS]
-            out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .polarity = {polarity},",
+            on_bench = kind == "bsim4va" and text == card
+            model = f".model dut {type_} {text}" if not on_bench else re.sub(r"^\.model\s+\S+", ".model dut", bsim4(polarity), flags=re.I).rstrip(")") + f" {text})"
+            said = [pair.split("=") for pair in f"{text} {line}".split()]
+            parameters = [("type", float(polarity))] * (not on_bench) + [(key, float(value)) for key, value in said if key not in NOT_OURS]
+            out += ["        .{", f'            .name = "{name}_{type_}",', f'            .model = "{kind}",', f"            .on_bench = {str(on_bench).lower()},", f"            .polarity = {polarity},",
                     "            .parameters = .{", *[f'                .{{ .name = "{key}", .value = {value!r} }},' for key, value in parameters], "            },", "            .points = .{"]
             for bias, rest, by_second, by_first in run(sys.argv[2 if judge == "head" else 1], letter, model, line, biases, polarity, kind != "mos6"):  # ngspice's level 6 has no AC
                 volts = [polarity * bias[0], polarity * bias[1], 0.0, polarity * bias[2] if len(bias) > 2 else 0.0][: len(rest)]

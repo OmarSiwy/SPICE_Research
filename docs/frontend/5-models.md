@@ -57,7 +57,7 @@ A level 1 transistor with the numbers you need for most hand analysis:
 
 ## Bins
 
-`.model nch.1 ...`, `.model nch.2 ...` are bins of one model `nch`. Each says for which sizes it was fitted (`lmin lmax wmin wmax`), and a transistor that names `nch` gets the first bin that holds its length and width. With `.option wnflag=1` the width of one finger, `w/nf`, chooses.
+`.model nch.1 ...`, `.model nch.2 ...` are bins of one model `nch`. Each says for which sizes it was fitted (`lmin lmax wmin wmax`), and a transistor that names `nch` gets the first bin that holds its length and width. With `.option wnflag=1` the width of one finger, `w/nf`, chooses. SkyWater's kit wants that: its start-up file sets it for ngspice, and no deck shows it. Where the two rules choose differently and the deck does not say, the reader warns.
 
 ## Process kits
 

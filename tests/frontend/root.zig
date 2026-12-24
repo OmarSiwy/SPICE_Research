@@ -331,7 +331,9 @@ test "a card means the same however it is laid out" {
         \\C1 out 0 C=2p $ comment
         \\V1 IN GND
         \\+ DC
-        \\+ 'b+1' // more
+        \\+ {"b+1"} // more
+        \\Vsense OUT probe
+        \\Iidle probe 0
         \\M1 out in 0 0 N W = 1u L= 1u
         \\.control
         \\run
@@ -344,9 +346,90 @@ test "a card means the same however it is laid out" {
         \\r1 in out 1k
         \\c1 out 0 2p
         \\v1 in 0 7
+        \\vsense out probe 0
+        \\iidle probe 0 0
         \\m1 out in 0 0 n w=1u l=1u
         \\.op
     );
+}
+
+test "a transistor's bin is chosen by its whole width, by a finger's where the deck says so, and a doubt is told" {
+    // Oracle: ngspice 47's `INPgetModBin`: the width over `nf` under `wnflag` 1, the width alone else. Its answers differ here.
+    const bins = "t\n.model n.1 nmos level=54 wmin=0.1u wmax=1u lmin=0.01u lmax=1u vth0=0.3\n.model n.2 nmos level=54 wmin=1u wmax=9u lmin=0.01u lmax=1u vth0=0.6\nv1 a 0 1\n";
+    for ([_]struct { []const u8, []const u8, bool }{
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n", "n.2", true },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n.option wnflag=1\n", "n.1", false },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4 wnflag=1\n", "n.1", false },
+        .{ "m1 a a 0 0 n w=2u l=0.1u nf=4\n.option wnflag=0\n", "n.2", false },
+        .{ "m1 a a 0 0 n w=8u l=0.1u nf=4\n", "n.2", false },
+    }) |case| {
+        errdefer std.debug.print("{s}\n", .{case[0]});
+        var buffer: [2][512]u8 = undefined;
+        var one: Read = undefined;
+        try one.init(testing.allocator, try std.fmt.bufPrint(&buffer[0], "{s}{s}.op\n", .{ bins, case[0] }), 1);
+        defer one.deinit(testing.allocator);
+        try testing.expectEqual(@intFromBool(case[2]), one.notes.rows.items.len);
+        // The same transistor on the bin it is due, by the bin's own name.
+        const after = std.mem.findScalar(u8, case[0], '\n').?;
+        const plain_card = try std.fmt.bufPrint(&buffer[1], "{s}m1 a a 0 0 {s}{s}\n.op\n", .{ bins, case[1], case[0]["m1 a a 0 0 n".len..after] });
+        var two: Read = undefined;
+        try two.init(testing.allocator, plain_card, 1);
+        defer two.deinit(testing.allocator);
+        try expectSame(&one.job.built.circuit, &two.job.built.circuit);
+    }
+}
+
+test "a resistor and a capacitor given by their size have ngspice's value, and their models no word unheard" {
+    // Oracle: ngspice 47's `print @r1[resistance] @r2[resistance] @c1[capacitance] @c2[capacitance]` on this deck: the
+    // scale is for the element's own size, not for what its model narrows it by or gives where it has none.
+    const deck =
+        \\sizes
+        \\.option scale=1e-6
+        \\.model mr r rsh=100 narrow=0.05u short=0.1u tc1=1m tref=30
+        \\.model mc c cj=1m cjsw=1n narrow=0.05u short=0.1u
+        \\.model md c cj=1m defw=2u
+        \\v1 a 0 1
+        \\r1 a b mr l=10 w=1
+        \\r2 b 0 mr l=10
+        \\c1 b 0 mc l=10 w=5
+        \\c2 b 0 md l=1000
+        \\.op
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    const circuit = &read.job.built.circuit;
+    for ([_]f64{ 1.088888888889e3, 9.898989898990e1 }, circuit.resistors.siemens) |ohms, siemens| try testing.expectApproxEqRel(ohms, 1 / siemens, 1e-11);
+    for ([_]f64{ 7.8705e-14, 2e-12 }, circuit.grounded_capacitors.farads) |wanted, farads| try testing.expectApproxEqRel(wanted, farads, 1e-11);
+    try testing.expectEqual(@as(usize, 1), read.notes.rows.items.len);
+    try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
+}
+
+test "the values of a call name each other as ngspice has it" {
+    // Oracle: ngspice 47's `print -1/i(v1)` of each deck, the sizes worked back by hand from 1000 w + 100 l + a.
+    const Case = struct { []const u8, []const u8, f64 };
+    for ([_]Case{
+        // Its own name before the caller's, in whatever order the card and the body have them; a default counts.
+        .{ "a=7 w=5 l=3", "x1 1 s a='w/l' w=8 l=2", 8204 },
+        .{ "a=7 w=5 l=3", "x1 1 s w=8 a='w/l'", 8302.0 + 2.0 / 3.0 },
+        .{ "a=7 w=5 l=3\n.param w=50", "x1 1 s a='w*2' l=1", 50200 },
+        // What is computed comes in the body's order, and one after it is the caller's: here 50.
+        .{ "w=5 l=3 a=7", "x1 1 s w=8 l='w*2' a='l+1'", 9617 },
+        .{ "w=5 a=7 l=3", "x1 1 s w=8 l='w*2' a='l+1'", 9651 },
+        // So is a default that is computed, wherever it stands.
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8 a='l+1'", 9651 },
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8", 9607 },
+        // Its own name means the caller's while it is worked out.
+        .{ "w=5 l=3 a=7", "x1 1 s l='l*2'", 15007 },
+        .{ "w=5 l=3 a=7", "x1 1 s w='l' l='w'", 50000 + 5000 + 7 },
+    }) |case| {
+        errdefer std.debug.print("{s} | {s}\n", .{ case[0], case[1] });
+        var buffer: [256]u8 = undefined;
+        var read: Read = undefined;
+        try read.init(testing.allocator, try std.fmt.bufPrint(&buffer, "t\n.param l=50\nv1 1 0 1\n.subckt s p {s}\nr1 p 0 {{1000*w+100*l+a}}\n.ends\n{s}\n.op\n", .{ case[0], case[1] }), 1);
+        defer read.deinit(testing.allocator);
+        try testing.expectApproxEqRel(case[2], 1 / read.job.built.circuit.resistors.siemens[0], 1e-12);
+    }
 }
 
 test "a library gives its section, and files are found beside the one that names them" {
@@ -510,6 +593,9 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);
@@ -598,11 +684,11 @@ test "a device runs at the circuit's temperature, at one of its own, or so much 
 
 test "what a card says of noise counts where the deck asks for one" {
     // Oracle: ngspice 47 `b4set.c`: TNOIMOD 1 makes two nodes inside a transistor where the deck has a `.noise`, else
-    // none, whichever analyses stand beside it; LINTNOI and IDOVVDS are read in `b4noi.c` alone.
+    // none, whichever analyses stand beside it; IDOVVDS is read in `b4noi.c` alone. The engine's model has LINTNOI.
     const deck = "t\nv1 d 0 1 ac 1\nm1 d d 0 0 n l=1u w=1u\n.model n nmos level=14 {s}\n.op\n.ac dec 1 1 10\n{s}";
     const noise = ".noise v(d) v1 dec 1 1 10\n";
     for ([_]struct { []const u8, []const u8, u32 }{
-        .{ "tnoimod=0", noise, 0 },
+        .{ "tnoimod=0 lintnoi=1n", noise, 0 },
         .{ "tnoimod=1", noise, 2 },
         .{ "tnoimod=1 lintnoi=1n idovvds=1n", "", 0 },
     }) |case| {

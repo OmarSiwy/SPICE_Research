@@ -9,9 +9,13 @@
 //!
 //! Contents:
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
+//! - `pub const Asked = struct`, `pub const Shared = struct`: the run shared out over batches, kept between iterations.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void`
+//!     - `pub fn opened(layout: Layout) Layout`
+//!     - `pub fn closedOf(layout: Layout, index: usize) ?*const Blocked`
 //!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
@@ -20,8 +24,9 @@
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit, layout: Layout, lane_count: u32, bypass: Bypass) Allocator.Error!Stage`
 //!     - `pub fn deinit(stage: *Stage, gpa: Allocator) void`
 //!     - `pub fn padded(stage: Stage) []f64`
-//!     - `pub fn expect(stage: *Stage, weights: []const f64) void`
+//!     - `pub fn expect(stage: *Stage, weights: []const f64, history: []const f64) void`
 //!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
+//!     - `pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize }`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
@@ -53,6 +58,14 @@ const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
 
+/// What a shared run is made for. Nothing else moves what is in its shares, but for who puts another card into a batch
+/// of the same circuit: they take `Shared.asked` back (`operating_point/late.zig`).
+pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
+
+/// The run `linearize` shares out over batches: how many, their elements,
+/// the entries `first .. end` that gather them, and whether batches of the plane go by themselves.
+pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u64 = 0, first: usize = 0, end: usize = 0, others: bool = false };
+
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
 /// columns and its staging cells; and which batch it is.
@@ -73,10 +86,13 @@ pub const Layout = struct {
     /// What each batch stages, in batch order; the lists it made live in `arena`.
     staged: []const Staged,
     /// The batches whose instances' blocks an assembly reads in place of their partials (`blocks.zig`),
-    /// their entries numbered on from cell `cell_count + 1`; in `arena`.
+    /// their entries numbered on from cell `cell_count + 1`: those that replay, then, asked for (`closeInner`), those
+    /// whose inner nodes leave the matrix inside each instance (`inner.zig`), whose blocks every assembly reads; in `arena`.
     blocked: []const Blocked,
     /// Per batch its place in `blocked`, or `unblocked`; in `arena`.
-    blocked_of: []const u32,
+    blocked_of: []u32,
+    /// Whether some batch is closed over its inner nodes.
+    closed: bool = false,
     /// The entries of all blocks together.
     block_cell_count: u32,
     /// The SIMD width each batch is evaluated at, in batch order, where a
@@ -128,11 +144,11 @@ pub const Layout = struct {
         var blocked: std.ArrayList(Blocked) = .empty;
         // The cell past the last holds zero.
         var block_cells = cells + 1;
-        for (circuit.batches, offsets, blocked_of, 0..) |batch, row, *place, index| {
-            if (batch.plane != .iteration) continue;
+        for (circuit.batches, offsets, staged, blocked_of) |batch, row, stages, *place| {
             const shape = Shape.of(batch) orelse continue;
+            if (shape.node_count > 0 or !shape.judged(batch)) continue;
             place.* = @intCast(blocked.items.len);
-            const own: Blocked = .init(shape, @intCast(index), row.first_cell, @intCast(block_cells), batch.instance_count);
+            const own: Blocked = .init(shape, row, stages.outputs.len, @intCast(block_cells), 0);
             try blocked.append(arena.allocator(), own);
             block_cells += @as(u64, own.column_count) * batch.instance_count;
             assert(block_cells <= staging.cell_max);
@@ -173,9 +189,46 @@ pub const Layout = struct {
         };
     }
 
+    /// Has every batch whose kernel has inner nodes closed over them, for a
+    /// session whose assemblies all read the matrix without them: its stages
+    /// then hold their entries. The layout's own batches are `circuit`'s.
+    pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void {
+        const memory = layout.arena.allocator();
+        var blocked: std.ArrayList(Blocked) = .empty;
+        try blocked.appendSlice(memory, layout.blocked);
+        for (circuit.batches, layout.offsets, layout.staged, layout.blocked_of) |batch, row, stages, *place| {
+            const shape = Shape.of(batch) orelse continue;
+            if (shape.node_count == 0 or batch.instance_count == 0) continue;
+            place.* = @intCast(blocked.items.len);
+            const own: Blocked = .init(shape, row, stages.outputs.len, layout.cell_count + 1 + layout.block_cell_count, batch.internal(0, 0).index());
+            try blocked.append(memory, own);
+            layout.block_cell_count += own.column_count * batch.instance_count;
+            assert(layout.cell_count + 1 + layout.block_cell_count <= staging.cell_max);
+            layout.closed = true;
+        }
+        layout.blocked = blocked.items;
+    }
+
+    /// The same layout with no batch closed: for a system of the whole matrix
+    /// beside a closed one. Borrows it. Its cells lie where the other's do.
+    pub fn opened(layout: Layout) Layout {
+        var open = layout;
+        while (open.blocked.len > 0 and open.blocked[open.blocked.len - 1].shape.node_count > 0) open.blocked.len -= 1;
+        open.closed = false;
+        return open;
+    }
+
+    /// The blocks of batch `index` where it is closed over its inner nodes, else null.
+    pub fn closedOf(layout: Layout, index: usize) ?*const Blocked {
+        if (!layout.closed or layout.blocked_of[index] == unblocked) return null;
+        const blocked = &layout.blocked[layout.blocked_of[index]];
+        return if (blocked.shape.node_count > 0) blocked else null;
+    }
+
     /// Leaves the transistors' blocks out, for a session whose assemblies
-    /// read none: its stages then hold no plane for them.
+    /// read none: its stages then hold no plane for them. Asserts that none is closed over inner nodes, whose block every assembly reads.
     pub fn dropBlocks(layout: *Layout) void {
+        assert(!layout.closed);
         layout.blocked = &.{};
         layout.block_cell_count = 0;
     }
@@ -227,23 +280,27 @@ pub const Stage = struct {
     block_weights: []f64,
     /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not, and no block is formed.
     expected_weights: []f64,
+    /// The past of every row's charge in that assembly, as `expect` was told, and whether the lines of the batches closed over
+    /// their inner nodes were formed with it.
+    expected_history: []const f64 = &.{},
+    history_stands: bool = false,
     /// Whether the staged currents and charges of the batches that replay are of an earlier iterate, the row entries in their place at this one.
     cells_behind: bool = false,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
-    /// `unknowns`; the columns of a batch that does not limit are never
-    /// touched (ponytail: one offset serves both planes; size it per
-    /// limiting batch if a large model set makes it matter).
+    /// `unknowns`; the columns of a batch that does not limit are not read.
     limited: []f64,
     /// The committed state every evaluation of a stateful batch reads, and
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
-    /// Scratch: the column pointers of every production batch's library
-    /// call, its inputs then its outputs, one batch behind the other
-    /// (`columnsNeeded`), and what each runs of a shared run.
+    /// The column pointers of the production batches' library calls, inputs
+    /// then outputs (`columnsNeeded`): in the first half scratch for a call
+    /// of one batch, in the second, one batch behind the other, those of `shares`.
     columns: [][*]f64,
+    /// What each batch runs of the last shared run, and whose run that was.
     shares: []kernel.library.Run,
+    shared: Shared = .{},
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
@@ -279,7 +336,7 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget) layout.block_cell_count else 0) * lane_count);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget or layout.closed) layout.block_cell_count else 0) * lane_count);
         errdefer gpa.free(every_cell);
         const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
         @memset(every_cell[cells.len..][0..lane_count], 0);
@@ -294,7 +351,7 @@ pub const Stage = struct {
         errdefer state.deinit(gpa);
         var needed: usize = 0;
         for (circuit.batches) |batch| needed += columnsNeeded(batch);
-        const columns = try gpa.alloc([*]f64, needed);
+        const columns = try gpa.alloc([*]f64, 2 * needed);
         errdefer gpa.free(columns);
         const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
         errdefer gpa.free(shares);
@@ -351,9 +408,12 @@ pub const Stage = struct {
     /// that they read the transistors' blocks: an evaluation that has their partials at
     /// hand then forms them there and leaves the staged currents and charges
     /// behind. With no weights, that the next assembly is another, which reads those.
+    /// `history` is the past of every row's charge there, a view that is read, once written, by the evaluations until the next call.
     /// Asserts one weight a lane, or none.
-    pub fn expect(stage: *Stage, weights: []const f64) void {
+    pub fn expect(stage: *Stage, weights: []const f64, history: []const f64) void {
         assert(weights.len == 0 or weights.len == stage.lane_count);
+        stage.expected_history = history;
+        stage.history_stands = false;
         if (weights.len == 0) @memset(stage.expected_weights, std.math.nan(f64)) else @memcpy(stage.expected_weights, weights);
     }
 
@@ -365,6 +425,15 @@ pub const Stage = struct {
         assert(stage.bypass == null and stage.kept == null);
         stage.kept = try .init(gpa, circuit, layout, stage.lane_count, worker_count);
         stage.kept.?.rule = rule;
+    }
+
+    /// Output `output` of batch `index` as `linearize` left it: the staged one, or of a batch closed over its inner
+    /// nodes that replays the one its elements keep. Of element `element` it is number `first + element * step` of `plane`.
+    pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize } {
+        if (stage.kept) |*kept| if (kept.replays(index) and kept.record_len[index] > 0) {
+            return .{ .plane = kept.records, .first = kept.first_record[index] + output, .step = kept.record_len[index] };
+        };
+        return .{ .plane = stage.cells, .first = @as(usize, layout.cell(.from(index), @intCast(output), 0)) * stage.lane_count, .step = 1 };
     }
 
     /// Instance field `index` of the batch at `offsets`: one value per

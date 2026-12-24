@@ -100,7 +100,8 @@ pub const Start = union(enum) {
     /// solved first; it must be the circuit with the same source override.
     operating_point: u32,
     /// At these unknowns, one per unknown of the circuit, at rest: ngspice's
-    /// `uic` with every unknown given. The caller owns them for the run.
+    /// `uic` with every unknown given. A transistor whose inner nodes are all given as zero
+    /// has them where they rest with its terminals as given, where the run solves for them inside it. The caller owns them for the run.
     initial: []const f64,
 };
 
@@ -460,16 +461,19 @@ fn Batch(comptime T: type) type {
                 const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
                 for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
             }
+            // A start given by its nodes does not say where a transistor's own are.
+            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break true) else false;
+            if (given) assembly.settleInner(context.circuit, context.layout, &self.stage, self.x, self.dx, context.pool, context.width, site);
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            T.charges(context.system, self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
-            self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
+            self.bounding.start(context.circuit, &self.stage, self.x, context.pool, context.width);
             if (self.stage.kept) |*kept| @memset(kept.evaluations, 0);
         }
 
@@ -496,14 +500,15 @@ fn Batch(comptime T: type) type {
                 @memcpy(self.stamped, self.weights[0]);
                 items += self.jacobian_step.len;
             }
-            if (context.system.replayed != null) self.stage.expect(self.weights[0]);
+            if (context.system.replayed != null) self.stage.expect(self.weights[0], self.history[0]);
             self.stampSources(context, self.clock.column(.target));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
             const assembled = probe.begin(site.io);
             const read = self.onPast();
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
-            integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
+            // The unknowns' rates are the dense output's alone, which is read where a crossing is watched.
+            if (self.watch.sides.len > 0) integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
@@ -545,12 +550,12 @@ fn Batch(comptime T: type) type {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-                T.assembleTransient(context.system, self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
+                T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (renewed and (iteration == 0 or context.circuit.batches.len != 0)) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width) else 0;
+                const pairs = if (renewed and (iteration == 0 or context.circuit.batches.len != 0)) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive(), .devices = self.stage.padded() }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
@@ -560,7 +565,7 @@ fn Batch(comptime T: type) type {
 
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
-                assembly.limitedLanes(context.circuit, context.layout, self.stage, self.state.limited);
+                assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
                 // The last iteration allowed: a lane that is left with rounding alone stands where it was linearised.
                 if (iteration + 1 == context.accuracy.itl4) for (self.state.verdicts, self.state.limited, 0..) |*verdict, limited, lane| {
                     if (verdict.* != .active or limited or !T.isRounding(context.system, &self.planes, unknowns, step, context.accuracy.vntol, lane, self.interpolated[0..context.system.unknown_count])) continue;
@@ -585,7 +590,7 @@ fn Batch(comptime T: type) type {
             for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
                 if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.cells, .residual = self.planes.residual }, &self.state, self.dx, lane);
+                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
             }
         }
 
@@ -598,7 +603,7 @@ fn Batch(comptime T: type) type {
             const site = context.site;
             const measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
@@ -612,8 +617,9 @@ fn Batch(comptime T: type) type {
         /// The rates of the new point's charges and unknowns and, for the
         /// bound of a step, the devices' own charges and theirs.
         fn rate(self: *Self, context: Context(T)) void {
-            for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
-            self.bounding.measure(context.circuit, self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
+            self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
+            if (self.watch.sides.len > 0) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
+            self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
         }
 
         /// Moves the new point of every running lane that converged, and
@@ -657,7 +663,7 @@ fn Batch(comptime T: type) type {
                 outcome.event = events.locate.decide(theta, passed);
                 if (outcome.event != .cut) continue;
                 self.cutAt(lane);
-                self.bounding.cut(context.circuit, self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
+                self.bounding.cut(context.circuit, &self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
             }
         }
 
@@ -683,14 +689,14 @@ fn Batch(comptime T: type) type {
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
             for (self.defects[1][0..count], self.clock.column(.time), self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
-            self.stage.expect(&.{});
+            self.stage.expect(&.{}, &.{});
             probe.end(interpolated, site.io, site.ledger, site.worker, site.query, .events, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
             const charged = probe.begin(site.io);
-            T.capacitance(context.system, self.stage, &self.planes, context.pool, context.width);
+            T.capacitance(context.system, &self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
-            T.charges(context.system, self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
         }
 

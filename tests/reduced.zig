@@ -147,7 +147,10 @@ fn expectSame(arena: Allocator, circuit: *const Circuit, asked: Asked) !run.Repo
 
 /// Fails unless two step records count the same. An event is a root of what
 /// was solved and moves by a rounding with it, and so do the steps after it:
-/// how many of them are the same number as the one before is not compared then.
+/// how many of them are the same number as the one before (`restamps`) is not
+/// compared then. What still holds the two runs together is every other count,
+/// steps taken and sent back, iterations, factors and events among them, and
+/// `expectNear`: the same number of points, and every value at each of them.
 fn expectSteps(want: registry.analysis.Steps, got: registry.analysis.Steps) !void {
     var counted = got;
     if (want.events > 0) counted.restamps = want.restamps;

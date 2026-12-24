@@ -201,7 +201,7 @@ test "only the transistors whose terminals left the budget are evaluated, limite
         }
     };
     var limited: [2][1]bool = undefined;
-    for (both, &limited) |each, *flags| assembly.limitedLanes(&circuit, bench.layout, each.*, flags);
+    for (both, &limited) |each, *flags| assembly.limitedLanes(&circuit, bench.layout, each, flags);
     try testing.expectEqual(limited[0], limited[1]);
     try testing.expect(limited[0][0]);
     // The same iterate again and again: the limiter's points walk to it, and once all
@@ -211,7 +211,7 @@ test "only the transistors whose terminals left the budget are evaluated, limite
         linearize(&bench, &circuit, &stage, x, .w4);
         if (stage.kept.?.evaluations[0] == 0) break;
     } else return error.NeverSettled;
-    assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
+    assembly.limitedLanes(&circuit, bench.layout, &stage, &limited[1]);
     try testing.expect(!limited[1][0]);
 }
 
@@ -271,26 +271,26 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
                 if (round == 3) weights[lanes - 1] *= 1.5;
                 if (round > 0) x[random.uintLessThan(usize, n * lanes)] += 0.3;
                 @memset(stage.kept.?.evaluations, 0);
-                for ([_]*assembly.Stage{ stage, anew }) |each| each.expect(weights[0..lanes]);
+                for ([_]*assembly.Stage{ stage, anew }) |each| each.expect(weights[0..lanes], &.{});
                 @memset(anew.block_weights, std.math.nan(f64));
                 for (&stages) |*each| assembly.linearize(.iteration, &circuit, bench.layout, each, x, &pool, width, site);
                 if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
-                technique.assembleTransient(&replaying, plain.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, plain, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 @memcpy(residual, planes.residual);
                 @memset(planes.jacobian, std.math.nan(f64));
-                technique.assembleTransient(&replaying, stage.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 try expectPartialsSummed(&bench, plain.*, planes, weights[0..lanes]);
                 try expectSameRows(&bench.system, plain.*, weights[0..lanes], residual, planes.residual);
                 @memcpy(again, planes.jacobian);
                 @memcpy(residual, planes.residual);
-                technique.assembleTransient(&replaying, anew.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, anew, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
                 try testing.expectEqualSlices(u64, @ptrCast(residual), @ptrCast(planes.residual));
             }
             if (first) |values| try testing.expectEqualSlices(u64, @ptrCast(values), @ptrCast(planes.memory)) else first = try gpa.dupe(f64, planes.memory);
             // At rest the blocks, which hold charges, are not read: told so, the stage stages its currents again.
-            stage.expect(&.{});
+            stage.expect(&.{}, &.{});
             assembly.linearize(.iteration, &circuit, bench.layout, stage, x, &pool, width, site);
             technique.assemble(&bench.system, stage.*, &planes, x[0 .. n * lanes], &pool, width, site);
             @memcpy(again, planes.jacobian);

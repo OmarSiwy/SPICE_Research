@@ -418,11 +418,11 @@ module gummel_poon(c, b, e, s);
         if (td == 0.0) begin
             icc = cbe / qb - cbc / qb;
         end else begin
-            I(xf1) <+ V(xf2) - cbe / qb;
-            (* vera_lte = 0 *) I(xf1) <+ ddt(td * V(xf1));
-            I(xf2) <+ V(xf2) - V(xf1);
-            (* vera_lte = 0 *) I(xf2) <+ ddt(td * V(xf2) / 3.0);
-            icc = V(xf2) - cbc / qb;
+            I(xf1, s) <+ V(xf2, s) - cbe / qb;
+            (* vera_lte = 0 *) I(xf1, s) <+ ddt(td * V(xf1, s));
+            I(xf2, s) <+ V(xf2, xf1);
+            (* vera_lte = 0 *) I(xf2, s) <+ ddt(td * V(xf2, s) / 3.0);
+            icc = V(xf2, s) - cbc / qb;
         end
 
         // ---- transport current, split per branch so node KCL matches
@@ -432,7 +432,7 @@ module gummel_poon(c, b, e, s);
 
         // ---- bias-dependent forward transit time --------------------------
         argtf = 0.0;
-        if (tf_t > 0.0 && vbe > 0.0 && xtf > 0.0) begin
+        if (xtf > 0.0 && tf_t > 0.0 && vbe > 0.0) begin
             argtf = xtf;
             if (vtf > 0.0) argtf = argtf * exp(vbc / (1.44 * vtf));
             if (itf_t > 0.0) begin
@@ -475,10 +475,9 @@ module gummel_poon(c, b, e, s);
         I(bi, ei) <+ flicker_noise(m * kf * pow(abs(ibn / m), af), 1.0, "flicker");
 
         // ---- bias-dependent base resistance ---------------------------------
-        // rbb is stamped frozen, gx = 1/rbb with no d(rbb) term, as ngspice
-        // does in DC and AC (ngspice-45 bjtload.c:619-626, bjtacld.c:64-85).
-        // The DC fixed point is the same; the Jacobian, and so the AC small
-        // signal, follow ngspice, under which PDK cards (gf180 vnpn) were fitted.
+        // ngspice stamps gx = 1/rbb without rbb's own slope (bjtload.c:619-626,
+        // bjtacld.c:64-85), so its AC gain is not the slope of its DC curve. A
+        // partial here is the slope of its current (docs/DECISIONS.md M13).
         if (rbtot > 0.0) begin
             if (xjrb > 0.0) begin
                 // Current-crowding form; ngspice floors ib/(irb*A) at 1e-9 so
@@ -486,9 +485,9 @@ module gummel_poon(c, b, e, s);
                 tmp  = max(ibn / xjrb, 1e-9);
                 zc   = (sqrt(1.0 + 14.59025 * tmp) - 1.0) / (2.4317 * sqrt(tmp));
                 tanz = tan(zc);
-                (* vera_nodiff *) rbb  = rbpr + 3.0 * rbpi * (tanz - zc) / (zc * tanz * tanz);
+                rbb  = rbpr + 3.0 * rbpi * (tanz - zc) / (zc * tanz * tanz);
             end else begin
-                (* vera_nodiff *) rbb = rbpr + rbpi / qb;
+                rbb = rbpr + rbpi / qb;
             end
             I(b, bi) <+ V(b, bi) / rbb;
             // Thermal noise on the modulated gx (bjtnoise.c).

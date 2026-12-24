@@ -246,7 +246,7 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 
 ### event-first-step The first step after an event judged as a run's first: DISCARDED
 
-- **What it is.** The step after a device's current jumps is taken as proposed, and the order rises once enough points lie behind the event. Asked for by request 67.
+- **What it is.** The step after a device's current jumps is taken as proposed, and the order rises once enough points lie behind the event. Asked for by request 70.
 - **Reasoning.** The truncation test takes the jump for curvature over the step before it: 155 A into 200 pF, 2.5 ps behind it, asks for 1e-17 s.
 - **Why closed.** The runs did not stop for that: ngspice takes such steps and goes on. With [newton-rounding](03-operating-point-and-newton.md#newton-rounding-a-solve-left-with-nothing-but-rounding-has-converged-taken) alone all finish. By itself this finished 20 of 24, and an oscillator's period went from 0.02 to 0.13 ns off.
 - **What would improve or reopen it.** It saves 6% of the points at `reltol=1e-6`; a circuit where the steps after events are most of the run.

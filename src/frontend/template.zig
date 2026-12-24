@@ -156,8 +156,8 @@ const Reader = struct {
             // Three nodes and a model, then nothing or a `key=`.
             if (letter == 'm' and first + 4 < stop and (first + 5 >= stop or assigned(text, words.ends[first + 5]))) given = 3;
             if ((letter == 'e' or letter == 'g') and first + 3 < stop and isForm(names.key(text, words.starts[first + 3], words.ends[first + 3]))) given = 2;
-            // Something follows the nodes of every card: a value, a model, a name.
-            const whole = first + given + 1 < stop;
+            // Something follows the nodes of every card but a source's: a value, a model, a name.
+            const whole = first + given + 1 + @intFromBool(letter != 'v' and letter != 'i') <= stop;
             if (!whole) {
                 next.fault = if (next.fault == 0) @intCast(card + 1) else next.fault;
                 given = 0;
@@ -309,8 +309,10 @@ fn assigned(text: [*]const u8, end: u32) bool {
 }
 
 /// The value of a card that is no more than its nodes and a number, `dc`
-/// before a source's or not; NaN for every other, which is read again.
+/// before a source's or not; NaN for every other, which is read again. A
+/// source of no value stands at zero, as in ngspice.
 fn plainValue(text: [*]const u8, words: Words, letter: u8, after: u32, stop: u32) f64 {
+    if (after == stop) return 0;
     var word = after;
     if ((letter == 'v' or letter == 'i') and stop == after + 2 and names.key(text, words.starts[word], words.ends[word]) == comptime names.of("dc")) word += 1;
     if (word + 1 != stop) return std.math.nan(f64);

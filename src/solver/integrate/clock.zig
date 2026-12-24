@@ -312,6 +312,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     next.lands = clipped.lands;
     next.saved = state.proposed;
     assert(next.target <= lane.end + lane.grid.merge);
+    assert(next.step > 0);
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
     const w = coefficients.weights(method, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
