@@ -343,3 +343,19 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Lesson.** r3-clamp and ES-DVOPT are per-node clamps, which bend the direction. Their results say nothing about this one.
 - **Improve or reopen.** The step scale already exists in `newton.zig`. Compare no bound, clamp and scale on PSP103 operating points. Dead if scaling saves under 20% of iterations against the clamp, or one circuit stops converging.
 - **Evidence.** [ESpice 13, open decision](../sources/espice/13-implementation.md#open-decision-a-bounded-newton-update-on-the-stepping-rungs). Added 2026-12-22 by the check: no row, verdict or topic held it.
+
+### rv-linear First solve of a step without an evaluation: OPEN
+
+- **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.
+- **Reasoning.** VACASK starts from the last point without a predictor, so this saves it one evaluation a step for nothing: 49.9 to 37.7 s on c6288 at the same iterations (its benchmark page, its machine). We start from the straight line, whose error is of the same order in the step as this solve's. So for us it is another guess, at the price of one more solve a step, and pays only where fewer transistors wake at the better point: 29% of the wakings are in later iterations after a move under one of Newton's tests ([matrix](../../../research/campaign/matrix/REPORT.md)).
+- **What it assumes.** That evaluation costs more than a held solve and its assembly: true on `sram_10k`, not on layouts.
+- **What would improve or reopen it.** Count wakings a step with both guesses in the testbed on `sram_10k` and `logic_1k`. Dead over 0.85 of today's.
+- **Evidence.** VACASK bcba8f49, `lib/coretran.cpp`, `lib/nrsolver.cpp`, `benchmark/README.md`. [rivals](../../../research/rivals/README.md).
+
+### rv-mosfet Homotopy in a transistor's gain and curve: DISCARDED
+
+- **What it is.** Roychowdhury and Melville's two artificial parameters inside every transistor, one for its gain and one for how its current saturates; Xyce runs it by `.options nonlin continuation=2`.
+- **Reasoning.** It needs parameters inside each model, which no Verilog-A model has, and 33 circuits and operating points of the testbed finish without one gmin or source rung.
+- **On a card.** The same circuits; their operating points are found on the host.
+- **What would improve or reopen it.** A start on which every rung of ours fails and Xyce's does not.
+- **Evidence.** Xyce 69b98784, Users' Guide, "MOSFET Continuation". Not run against ours on a hard start: we have none.

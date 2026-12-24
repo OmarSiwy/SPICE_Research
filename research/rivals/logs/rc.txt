@@ -1,0 +1,10 @@
+core 1.05689
+  Elapsed time: 1.31854   NR solver iterations:            2010014   Accepted timepoints:             1005006
+Accepted timepoints = 1006014 Total analysis time (seconds) = 1.90431 Transient analysis time = 1.90419
+core 1.04402
+  Elapsed time: 1.29327   NR solver iterations:            2010014   Accepted timepoints:             1005006
+Accepted timepoints = 1006014 Total analysis time (seconds) = 1.85998 Transient analysis time = 1.85987
+core 0.999162
+  Elapsed time: 1.27581   NR solver iterations:            2010014   Accepted timepoints:             1005006
+Accepted timepoints = 1006014 Total analysis time (seconds) = 1.87511 Transient analysis time = 1.87501
+ALONE on 4-7 (others: 17% of a core)

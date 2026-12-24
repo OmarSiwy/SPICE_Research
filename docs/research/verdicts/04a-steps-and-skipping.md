@@ -384,3 +384,11 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Why it is out.** Its line asked for 1.2x fewer iterations at equal error on the large cases at the best `trtol`. `logic_1k` takes a third more at each of 7, 1 and 0.3; `sram_10k` reaches 1.19x. (3.5, also named in the line, was not run: it lies between 7 and 1, and `logic_1k` gives 0.73x at both.) At its defaults it errs up to 27 times ngspice on chains and rings.
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### rv-gap A step at most a fraction of the gap between two corners: OPEN
+
+- **What it is.** Between two corners no step is longer than a quarter of the gap (VACASK, `tran_fbr`), so a ramp always has four steps or more.
+- **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each). Against ngspice 47, which has the equal steps: 0.34 to 0.64 on the SRAMs, 0.91 to 6.4 on seventeen others.
+- **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too.
+- **What would improve or reopen it.** Beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
+- **Evidence.** [rivals](../../../research/rivals/README.md).
