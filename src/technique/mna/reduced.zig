@@ -70,7 +70,7 @@ pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout,
     defer own.deinit(gpa);
     if (layout.closed) for (layout.blocked) |*blocked| {
         if (blocked.shape.node_count == 0) continue;
-        var batch: Own = .{ .first_node = blocked.first_node, .node_count = blocked.shape.node_count, .instance_count = blocked.instance_count, .terminals = undefined, .first_cell = blocked.first_entry + blocked.node_column * blocked.instance_count };
+        var batch: Own = .{ .first_node = blocked.first_node, .node_count = blocked.shape.node_count, .instance_count = blocked.instance_count, .terminals = undefined, .first_cell = blocked.first_entry + assembly.inner.nodes_at, .cell_step = blocked.column_count };
         for (&batch.terminals, blocked.terminals()) |*reads, terminal| reads.* = layout.entries[blocked.first_unknown + @as(usize, terminal) * blocked.instance_count ..][0..blocked.instance_count];
         try own.append(gpa, batch);
     };

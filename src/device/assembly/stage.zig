@@ -25,6 +25,7 @@
 //!     - `pub fn padded(stage: Stage) []f64`
 //!     - `pub fn expect(stage: *Stage, weights: []const f64, history: []const f64) void`
 //!     - `pub fn replay(stage: *Stage, gpa: Allocator, circuit: *const Circuit, layout: Layout, rule: solver.nonlinear.budget.Rule, worker_count: u32) Allocator.Error!void`
+//!     - `pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize }`
 //!     - `pub fn field(stage: Stage, offsets: Offsets, index: u8) []f64`
 //!     - `pub fn setField(stage: *Stage, batch: BatchId, offsets: Offsets, index: u8, element: usize, value: f64) void`
 //!     - `pub fn stateColumn(stage: Stage, plane: []f64, offsets: Offsets, index: u32) []f64`
@@ -133,11 +134,11 @@ pub const Layout = struct {
         var blocked: std.ArrayList(Blocked) = .empty;
         // The cell past the last holds zero.
         var block_cells = cells + 1;
-        for (circuit.batches, offsets, blocked_of) |batch, row, *place| {
+        for (circuit.batches, offsets, staged, blocked_of) |batch, row, stages, *place| {
             const shape = Shape.of(batch) orelse continue;
-            if (shape.node_count > 0 or !Shape.judged(batch)) continue;
+            if (shape.node_count > 0 or !shape.judged(batch)) continue;
             place.* = @intCast(blocked.items.len);
-            const own: Blocked = .init(shape, row, @intCast(block_cells), 0);
+            const own: Blocked = .init(shape, row, stages.outputs.len, @intCast(block_cells), 0);
             try blocked.append(arena.allocator(), own);
             block_cells += @as(u64, own.column_count) * batch.instance_count;
             assert(block_cells <= staging.cell_max);
@@ -185,11 +186,11 @@ pub const Layout = struct {
         const memory = layout.arena.allocator();
         var blocked: std.ArrayList(Blocked) = .empty;
         try blocked.appendSlice(memory, layout.blocked);
-        for (circuit.batches, layout.offsets, layout.blocked_of) |batch, row, *place| {
+        for (circuit.batches, layout.offsets, layout.staged, layout.blocked_of) |batch, row, stages, *place| {
             const shape = Shape.of(batch) orelse continue;
             if (shape.node_count == 0 or batch.instance_count == 0) continue;
             place.* = @intCast(blocked.items.len);
-            const own: Blocked = .init(shape, row, layout.cell_count + 1 + layout.block_cell_count, batch.internal(0, 0).index());
+            const own: Blocked = .init(shape, row, stages.outputs.len, layout.cell_count + 1 + layout.block_cell_count, batch.internal(0, 0).index());
             try blocked.append(memory, own);
             layout.block_cell_count += own.column_count * batch.instance_count;
             assert(layout.cell_count + 1 + layout.block_cell_count <= staging.cell_max);
@@ -410,6 +411,15 @@ pub const Stage = struct {
         assert(stage.bypass == null and stage.kept == null);
         stage.kept = try .init(gpa, circuit, layout, stage.lane_count, worker_count);
         stage.kept.?.rule = rule;
+    }
+
+    /// Output `output` of batch `index` as `linearize` left it: the staged one, or of a batch closed over its inner
+    /// nodes that replays the one its elements keep. Of element `element` it is number `first + element * step` of `plane`.
+    pub fn outputOf(stage: *const Stage, layout: Layout, index: usize, output: usize) struct { plane: []const f64, first: usize, step: usize } {
+        if (stage.kept) |*kept| if (kept.replays(index) and kept.record_len[index] > 0) {
+            return .{ .plane = kept.records, .first = kept.first_record[index] + output, .step = kept.record_len[index] };
+        };
+        return .{ .plane = stage.cells, .first = @as(usize, layout.cell(.from(index), @intCast(output), 0)) * stage.lane_count, .step = 1 };
     }
 
     /// Instance field `index` of the batch at `offsets`: one value per

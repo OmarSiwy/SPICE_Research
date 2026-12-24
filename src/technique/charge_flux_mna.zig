@@ -665,7 +665,7 @@ fn pull(system: *const System, stage: assembly.Stage, planes: *Planes, x: []cons
     if (system.closed != null) {
         assert(reduced != null and dynamics != .ahead);
         // Those that replay were closed where they were evaluated, at this step's weights and past.
-        if (!replayed) assembly.closeInner(&.{ .blocked = stage.blocked, .cells = stage.cells, .out = stage.padded(), .unknowns = stage.unknowns, .lane_count = lane_count, .weights = step.weights, .history = step.history, .width = width }, pool);
+        if (!replayed) assembly.inner.close(&.{ .blocked = stage.blocked, .cells = stage.cells, .out = stage.padded(), .unknowns = stage.unknowns, .lane_count = lane_count, .weights = step.weights, .history = step.history }, pool);
     }
     const tables: *const Tables = if (replayed) &system.replayed.? else if (reduced) |part| &part.tables else &system.whole;
     assert(tables.matrix.to.len + tables.matrix.bare.len > 0);

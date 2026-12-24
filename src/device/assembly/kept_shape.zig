@@ -9,7 +9,7 @@
 //! - `pub const Shape = struct`: one batch's.
 //!     - `pub const absent`: the place of an output the card makes zero.
 //!     - `pub fn of(batch: Batch) ?Shape`
-//!     - `pub fn judged(batch: Batch) bool`
+//!     - `pub fn judged(shape: Shape, batch: Batch) bool`
 //!     - `pub fn sides(shape: Shape) usize`
 //!     - `pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source`
 //!     - `pub fn rowOf(record: *const device.abi.Layout, site: u8) ?u8`
@@ -30,12 +30,11 @@ pub const nodes_max = 5;
 pub const sides_max = directions + nodes_max;
 
 /// Where a kernel's outputs sit among its staged ones. Its sides are its terminals but the
-/// reference, ascending, then its inner nodes: per side its unknown, its current, its charge and
+/// reference, ascending, then its inner nodes: per side its current, its charge and
 /// their partials, `absent` for one the card makes zero.
 pub const Shape = struct {
-    unknown: [sides_max]u8,
-    /// The device's unknown the others' potentials are taken against.
-    reference: u8,
+    /// The device's unknown of each terminal, the reference's last of those, then of each inner node.
+    unknown: [rows + nodes_max]u8,
     node_count: u8,
     current: [sides_max]u8,
     charge: [sides_max]u8,
@@ -54,9 +53,11 @@ pub const Shape = struct {
         const n = record.unknown_count;
         if (record.state_count != 0 or record.flows != 0 or record.terminal_count != rows or n < rows or n > rows + nodes_max or record.reference >= rows or record.floating != (@as(u64, 1) << @intCast(n)) - 1) return null;
         for (batch.merges, 0..) |root, unknown| if (root != unknown) return null;
-        var shape: Shape = .{ .unknown = @splat(absent), .reference = record.reference, .node_count = @intCast(n - rows), .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
+        var shape: Shape = .{ .unknown = @splat(absent), .node_count = @intCast(n - rows), .current = @splat(absent), .charge = @splat(absent), .conductance = @splat(@splat(absent)), .capacitance = @splat(@splat(absent)) };
+        shape.unknown[directions] = record.reference;
+        for (rows..n) |unknown| shape.unknown[unknown] = @intCast(unknown);
         var next: usize = 0;
-        for (0..n) |unknown| if (unknown != record.reference) {
+        for (0..rows) |unknown| if (unknown != record.reference) {
             shape.unknown[next] = @intCast(unknown);
             next += 1;
         };
@@ -75,9 +76,13 @@ pub const Shape = struct {
         return shape;
     }
 
-    /// Whether replay takes `batch`, which has a shape: its model is the one the rule was judged for.
-    pub fn judged(batch: Batch) bool {
+    /// Whether replay takes `batch`, whose shape this is: its model is the one the rule was judged for, and
+    /// with inner nodes every row that has a partial stages its current or charge, in whose place its line is kept.
+    pub fn judged(shape: Shape, batch: Batch) bool {
         const record = device.layoutOf(device.kindOf(batch));
+        if (shape.node_count > 0) for ([2]*const [sides_max][sides_max]u8{ &shape.conductance, &shape.capacitance }, [2]*const [sides_max]u8{ &shape.current, &shape.charge }) |plane, outputs| {
+            for (plane, outputs) |partials, output| if (output == absent and !std.mem.allEqual(u8, &partials, absent)) return false;
+        };
         return record.limits and std.mem.startsWith(u8, std.mem.span(record.name), "bsim4va");
     }
 
@@ -121,7 +126,9 @@ pub const Shape = struct {
     // ---- private ----
 
     fn directionOf(shape: Shape, unknown: u8) ?usize {
-        return std.mem.findScalar(u8, shape.unknown[0..shape.sides()], unknown);
+        const at = std.mem.findScalar(u8, shape.unknown[0 .. rows + shape.node_count], unknown) orelse return null;
+        if (at == directions) return null;
+        return at - @intFromBool(at > directions);
     }
 };
 

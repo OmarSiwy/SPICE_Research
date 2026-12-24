@@ -36,7 +36,7 @@
 //! - `pub const Place`, `pub const places_max`, `pub const placesOf`: where a staged output enters the planes (`staged.zig`).
 //! - `pub const StepCharges`: the devices' charges that bound a transient's step (`step_charges.zig`).
 //! - `pub const Blocked`, `pub const Source`: a transistor's own block of the Newton matrix (`blocks.zig`).
-//! - `pub const Closing`, `pub const closeInner`: its inner nodes, taken out of the matrix inside it (`inner.zig`).
+//! - `pub const inner`: its inner nodes, taken out of the matrix inside it.
 //! - `pub const carryCharges`, `pub const moveCharges`: staged charges moved along their linear models (`moved_charges.zig`).
 //! - `pub fn evaluate(mode: Mode, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void`
@@ -66,7 +66,8 @@ const bypass = @import("bypass.zig");
 const replay = @import("replay.zig");
 const step_charges = @import("step_charges.zig");
 const blocks = @import("blocks.zig");
-const inner = @import("inner.zig");
+/// The inner nodes of transistors, taken out of the matrix inside each.
+pub const inner = @import("inner.zig");
 const kept_shape = @import("kept_shape.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
@@ -82,10 +83,6 @@ pub const carryCharges = moved_charges.carryCharges;
 pub const moveCharges = moved_charges.moveCharges;
 /// The transistors' own blocks of the Newton matrix: which batches have them.
 pub const Blocked = blocks.Blocked;
-/// The planes of one closing of the devices over their inner nodes.
-pub const Closing = inner.Closing;
-/// Closes them.
-pub const closeInner = inner.close;
 /// A staged partial and which of its places an entry of such a block is.
 pub const Source = kept_shape.Source;
 /// `linearize` or `residual`: which planes an evaluation fills.

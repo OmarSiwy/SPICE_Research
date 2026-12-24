@@ -33,7 +33,7 @@
 //!     - `pub fn columnOf(reduction: *const Reduction, source: usize) [2]u32`
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool) void`
 //!     - `pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool`
 //!     - `pub fn leaveStep(reduction: *const Reduction, jacobian: []const f64, residual: []const f64, x: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
@@ -57,9 +57,10 @@ pub const Held = struct {
 };
 
 /// The inner nodes of one batch of devices, for which each device has solved
-/// already: the whole pattern has no entry of theirs. Their volts after the step follow from the terminals' by the devices' plane from
-/// cell `first_cell` on, a column of instances each: per node its volts against the last terminal where all
-/// terminals are there, then per node its slope along each other terminal, all negated.
+/// already: the whole pattern has no entry of theirs. Their volts after the step follow from the
+/// terminals' by the devices' plane, whose cells `first_cell ..`, `cell_step` on for each instance, hold in vectors as long
+/// as the least of 4 and 8 that holds the nodes their volts against the last terminal where all terminals are
+/// there, then their slopes along each other terminal, all negated.
 pub const Own = struct {
     /// The whole system's unknown of the first instance's first node: a column of instances a node.
     first_node: u32,
@@ -68,6 +69,7 @@ pub const Own = struct {
     /// Per terminal, the unknown of each instance, the unknown count for ground. Borrowed.
     terminals: [4][]const u32,
     first_cell: u32,
+    cell_step: u32,
 };
 
 /// The reduction of one pattern. Immutable; every slice lives in `arena`, but for what `own` borrows.
@@ -284,10 +286,10 @@ pub const Reduction = struct {
     /// The steps from `iterate` of the devices' own nodes into `x`, which holds the whole
     /// step but for them, from `devices`, the plane the assembly read the
     /// devices' entries from. Allocates nothing.
-    pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn giveOwn(reduction: *const Reduction, devices: []const f64, iterate: []const f64, x: []f64, pool: *exec.Pool) void {
         if (reduction.own.len == 0) return;
         assert(iterate.len == x.len);
-        const giving: Giving = .{ .reduction = reduction, .devices = devices, .iterate = iterate, .x = x, .lanes = @divExact(x.len, reduction.whole_count), .width = width };
+        const giving: Giving = .{ .reduction = reduction, .devices = devices, .iterate = iterate, .x = x, .lanes = @divExact(x.len, reduction.whole_count) };
         var parts: usize = 0;
         for (reduction.own) |own| parts += @divCeil(own.instance_count * giving.lanes, Giving.part_len);
         pool.run(@intCast(parts), &giving, Giving.part);
@@ -338,7 +340,6 @@ const Giving = struct {
     iterate: []const f64,
     x: []f64,
     lanes: usize,
-    width: exec.Width,
 
     const part_len = 256;
 
@@ -350,41 +351,48 @@ const Giving = struct {
             left -= parts;
         } else unreachable;
         const end = @min((left + 1) * part_len, own.instance_count * giving.lanes);
-        switch (giving.width.built()) {
-            inline else => |width| giving.range(comptime width.lanes(), own, left * part_len, end),
+        switch (own.node_count) {
+            0 => {},
+            1...4 => giving.range(4, own, left * part_len, end),
+            5...8 => giving.range(8, own, left * part_len, end),
+            else => unreachable,
         }
     }
 
-    fn range(giving: *const Giving, comptime W: usize, own: *const Own, from: usize, end: usize) void {
-        var element = from;
-        while (element + W <= end) : (element += W) giving.give(core.lanes.Lanes(f64, W), own, element);
-        while (element < end) : (element += 1) giving.give(core.lanes.Lanes(f64, 1), own, element);
-    }
-
-    inline fn give(giving: *const Giving, comptime F: type, own: *const Own, element: usize) void {
-        const count = own.instance_count * giving.lanes;
-        const cells = giving.devices[own.first_cell * giving.lanes + element ..];
-        const base = giving.after(F, own.terminals[3], element);
-        var along: [3]F.V = undefined;
-        inline for (&along, own.terminals[0..3]) |*volts, terminal| volts.* = giving.after(F, terminal, element) - base;
-        const nodes: usize = own.node_count;
-        for (0..nodes) |node| {
-            var volts = base - F.load(cells, node * count);
-            inline for (along, 0..) |by, terminal| volts -= F.load(cells, (nodes + 3 * node + terminal) * count) * by;
-            const at = own.first_node * giving.lanes + node * count + element;
-            F.store(giving.x, at, volts - F.load(giving.iterate, at));
+    /// Elements `from .. end`, one after the other: `room` numbers hold a vector of a device's own nodes.
+    fn range(giving: *const Giving, comptime room: usize, own: *const Own, from: usize, end: usize) void {
+        const V = @Vector(room, f64);
+        const lanes = giving.lanes;
+        for (from..end) |element| {
+            const instance = if (lanes == 1) element else element / lanes;
+            const lane = if (lanes == 1) 0 else element % lanes;
+            const first = own.first_cell + instance * own.cell_step;
+            const base = giving.after(own.terminals[3][instance], lane);
+            var volts = @as(V, @splat(base)) - giving.vector(room, first, lane);
+            inline for (own.terminals[0..3], 1..) |terminal, k| {
+                volts -= giving.vector(room, first + room * k, lane) * @as(V, @splat(giving.after(terminal[instance], lane) - base));
+            }
+            const after_step: [room]f64 = volts;
+            for (after_step[0..own.node_count], 0..) |value, node| {
+                const at = laneIndex(own.first_node + node * own.instance_count + instance, lane, lanes);
+                giving.x[at] = value - giving.iterate[at];
+            }
         }
     }
 
-    /// The volts of a terminal of elements `element ..` after the step.
-    inline fn after(giving: *const Giving, comptime F: type, terminal: []const u32, element: usize) F.V {
-        var values: [F.width]f64 = undefined;
-        inline for (&values, element..) |*value, at| {
-            const unknown = terminal[at / giving.lanes];
-            const place = laneIndex(unknown, at % giving.lanes, giving.lanes);
-            value.* = if (unknown == giving.reduction.whole_count) 0 else giving.iterate[place] + giving.x[place];
-        }
-        return F.load(&values, 0);
+    /// The devices' numbers from cell `cell` on.
+    inline fn vector(giving: *const Giving, comptime room: usize, cell: usize, lane: usize) @Vector(room, f64) {
+        if (giving.lanes == 1) return giving.devices[cell..][0..room].*;
+        var values: [room]f64 = undefined;
+        for (&values, cell..) |*value, at| value.* = giving.devices[laneIndex(at, lane, giving.lanes)];
+        return values;
+    }
+
+    /// The volts of `unknown` after the step; ground's stay zero.
+    inline fn after(giving: *const Giving, unknown: u32, lane: usize) f64 {
+        if (unknown == giving.reduction.whole_count) return 0;
+        const at = laneIndex(unknown, lane, giving.lanes);
+        return giving.iterate[at] + giving.x[at];
     }
 };
 

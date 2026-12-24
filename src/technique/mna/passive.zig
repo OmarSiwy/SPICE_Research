@@ -74,7 +74,7 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
             for (conductance, 0..) |*value, slot| value.* = self.planes.conductance_step[laneIndex(slot, lane, lanes)];
             @memset(capacitance, 0);
             for (system.capacitance_slots, 0..) |slot, inner| capacitance[slot] = self.planes.capacitance_step[laneIndex(inner, lane, lanes)];
-            if (closed) assembly.closeInner(&.{ .blocked = self.stage.blocked, .cells = means, .out = means, .unknowns = &.{}, .lane_count = 1, .weights = &.{weight}, .history = &.{}, .width = .w4 }, pool);
+            if (closed) assembly.inner.close(&.{ .blocked = self.stage.blocked, .cells = means, .out = means, .unknowns = &.{}, .lane_count = 1, .weights = &.{weight}, .history = &.{} }, pool);
             pool.run(@intCast(@divCeil(filling.jacobian().slots.len, segments_a_chunk)), &filling, Filling.pull);
             const entry_of: ?[]const u32 = if (system.reduced) |*reduced| reduced.split.entry_of else null;
             try branches(gpa, pattern, system.voltage, conductance, capacitance, weight, entry_of, out);
@@ -103,13 +103,17 @@ pub fn Linearised(comptime System: type, comptime Planes: type) type {
                 const lanes = self.planes.lane_count;
                 const instances = self.circuit.batches[batch.index].instance_count;
                 const first = self.layout.cell(.from(batch.index), output, 0);
-                // A capacitance is each device's own, read there but by what closes it.
-                if (plane == .c and self.system.closed != null) for (filling.means[first..][0..instances], first..) |*own, cell| {
-                    own.* = self.stage.cells[laneIndex(cell, filling.lane, lanes)];
-                };
-                if (plane != .g) return;
+                if (plane != .g and plane != .c) return;
+                const from = self.stage.outputOf(self.layout, batch.index, output);
+                // A capacitance is each device's own, read where it is staged but by what closes it.
+                if (plane == .c) {
+                    if (self.layout.closedOf(batch.index) != null) for (filling.means[first..][0..instances], 0..) |*own, instance| {
+                        own.* = from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
+                    };
+                    return;
+                }
                 var sum: f64 = 0;
-                for (first..first + instances) |cell| sum += self.stage.cells[laneIndex(cell, filling.lane, lanes)];
+                for (0..instances) |instance| sum += from.plane[from.first + laneIndex(instance, filling.lane, lanes) * from.step];
                 @memset(filling.means[first..][0..instances], sum / @as(f64, @floatFromInt(instances)));
             }
 
