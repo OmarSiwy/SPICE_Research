@@ -2,7 +2,7 @@
 """Whole programs on the same circuits, tolerances and transients, in turns on one core or several: our core, ngspice 45.2 (KLU) and each rival
 named, with seconds, points, and the worst and rms error against the case's fine table.
 Usage: timed.sh spice-env python3 research/espice/whole.py <vs-driver> [workers=1] [runs=3] [espice=<program>] [vacask=<program>] [xyce=<program>]
-       [ngspice2=<another ngspice>] [vacask+=<option>...] [xyce+=<package:option>...] [ngspice2+=<option>...] [free] <case>...
+       [ngspice2=<another ngspice>] [mpirun=<program>] [vacask+=<option>...] [xyce+=<package:option>...] [ngspice2+=<option>...] [free] <case>...
 Seconds: ESpice the whole process; the others without reading the deck: our build and run, ngspice's total analysis, VACASK's elaboration and
 analysis, Xyce's solvers alone (its set-up is mixed with its parser; `process` is the whole process). Every program gets ngspice's own bound
 on a step (the print step, or a fiftieth of the run), unless `free`: then VACASK and Xyce choose theirs. research/rivals/README.md."""
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "vs-ngspice"))
 import fastest  # noqa: E402
 import numpy as np  # noqa: E402
 
-options, words, more = {"workers": "1", "runs": "3", "espice": "", "vacask": "", "xyce": "", "ngspice2": ""}, [], {}
+options, words, more = {"workers": "1", "runs": "3", "espice": "", "vacask": "", "xyce": "", "ngspice2": "", "mpirun": "mpirun"}, [], {}
 for word in sys.argv[1:]:
     key, equals, value = word.partition("=")
     if equals and key in options:
@@ -84,7 +84,7 @@ def parts(circuit):
             cards.append((w[1], w[2].lower(), [p.split("=") for p in w[4:-1] if not p.lower().startswith("level=")]))
         elif w[0] in (".ic", ".nodeset"):
             (begun if w[0] == ".ic" else hints).append((new[w[3].lower()], w[5].lstrip("=")))
-        elif w[0][0] in "vrcm":
+        elif w[0][0] in "vrclm":
             count = 4 if w[0][0] == "m" else 2
             elements.append((w[0], [new[n.lower()] for n in w[1:1 + count]], w[1 + count:]))
         else:
@@ -95,7 +95,7 @@ def parts(circuit):
 
 def of_vacask(circuit, work):
     cards, elements, begun, hints, step, end, longest, watch = parts(circuit)
-    lines = [circuit.name] + [f'load "spice/{m}.osdi"' for m in ("bsim4v8", "resistor", "capacitor")] + ["model v vsource", "model r sp_resistor", "model c sp_capacitor"]
+    lines = [circuit.name] + [f'load "spice/{m}.osdi"' for m in ("bsim4v8", "resistor", "capacitor", "inductor")] + ["model v vsource", "model r sp_resistor", "model c sp_capacitor", "model l sp_inductor"]
     lines += [f"model {n} sp_bsim4v8 type={1 if kind == 'nmos' else -1} " + " ".join(f"{k.lower()}={v}" for k, v in ps) for n, kind, ps in cards]
     for name, nodes, rest in elements:
         at = f"{name} ({' '.join(nodes)}) "
@@ -122,7 +122,7 @@ def of_xyce(circuit, work):
     lines += [f".tran {step!r} {end!r}" + ("" if "free" in more else f" 0 {longest!r}") + (" uic" if begun else ""), ".options linsol klu_repivot=0"]
     lines += [".options " + value.replace(":", " ", 1) for value in more.get("xyce", [])] + [".print tran format=raw file=x.raw " + " ".join(f"v({n})" for n in watch), ".end", ""]
     open(os.path.join(work, "deck.cir"), "w").write("\n".join(lines))
-    process, log = held((["mpirun", "--bind-to", "none", "-np", str(workers)] if workers > 1 else []) + [options["xyce"], "deck.cir"], work)
+    process, log = held(([options["mpirun"], "--oversubscribe", "--bind-to", "none", "-np", str(workers)] if workers > 1 else []) + [options["xyce"], "deck.cir"], work)
     counts = [int(re.findall(w + r":\s*(\d+)", log)[-1]) for w in ("Steps Taken", "Steps Attempted", "Jacobians Evaluated", "Residual Evaluations")]
     return number(log, "Total Simulation Solvers Run Time:"), raw(os.path.join(work, "x.raw"), watch), f"process {process:.3f} s; steps, failed, Jacobians, residuals {counts}"
 

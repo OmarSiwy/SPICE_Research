@@ -1,0 +1,49 @@
+crossing          VACASK      0.015 s,    3.1 times the core; 430 points; worst 15.63 mV, rms 0.698 mV
+crossing          Xyce        0.027 s,    5.7 times the core; 569 points; worst 1.39 mV, rms 0.060 mV
+crossing          ngspice2    0.008 s,    1.8 times the core; 512 points; worst 6.69 mV, rms 0.143 mV
+crossing          core        0.005 s,    1.0 times the core; 512 points; worst 7.68 mV, rms 0.142 mV
+crossing          ngspice     0.008 s,    1.8 times the core; 512 points; worst 7.68 mV, rms 0.142 mV
+    VACASK process 0.029 s; steps, rejected, iterations [429, 0, 1172]
+    Xyce process 0.093 s; steps, failed, Jacobians, residuals [569, 2, 843, 1415]
+    ngspice2 steps, rejected, iterations [512, 0, 1043]
+pulse_train       VACASK      0.010 s,    2.4 times the core; 687 points; worst 20.17 mV, rms 6.185 mV
+pulse_train       Xyce        0.064 s,   15.1 times the core; 1750 points; worst 1.81 mV, rms 0.226 mV
+pulse_train       ngspice2    0.004 s,    1.0 times the core; 476 points; worst 20.94 mV, rms 3.924 mV
+pulse_train       core        0.004 s,    1.0 times the core; 464 points; worst 22.36 mV, rms 4.198 mV
+pulse_train       ngspice     0.005 s,    1.1 times the core; 464 points; worst 22.36 mV, rms 4.198 mV
+    VACASK process 0.023 s; steps, rejected, iterations [686, 1, 1816]
+    Xyce process 0.123 s; steps, failed, Jacobians, residuals [1750, 119, 3262, 5132]
+    ngspice2 steps, rejected, iterations [476, 39, 1508]
+['/home/omare/Documents/Projects/Ongoing/spice-work/rivals/nix-xyce/bin/Xyce', 'deck.cir']: 450e-23  pass  8.533e-01  P:normal   2  9.806e-08      2    N5
+ 5.002e-10  1.000e-23  fail  1.329e+00  P:normal   2  5.516e-07      8    N7
+Time step too small near step number: 321  Exiting transient loop.
+
+
+
+
+
+Timing summary of 1 processor
+                 Stats                   Count       CPU Time              Wall Time
+---------------------------------------- ----- --------------------- ---------------------
+Xyce                                         1        0.024 (100.0%)        0.029 (100.0%)
+  Analysis                                   1        0.021 (85.45%)        0.023 (77.48%)
+    Transient                                1        0.021 (85.43%)        0.023 (77.46%)
+      Nonlinear Solve                      352        0.018 (73.27%)        0.020 (66.55%)
+        Residual                           986        0.012 (48.11%)        0.013 (44.03%)
+        Jacobian                           633        0.002 ( 6.50%)        0.002 ( 5.92%)
+        Linear Solve                       633        0.001 ( 4.54%)        0.001 ( 4.04%)
+      Successful DCOP Steps                  1        0.000 ( 0.48%)        0.000 ( 0.39%)
+      Successful Step                      321        0.001 ( 4.75%)        0.001 ( 4.41%)
+      Failed Steps                          30        0.000 ( 0.47%)        0.000 ( 0.40%)
+  Netlist Import                             1        0.003 (12.40%)        0.004 (13.70%)
+    Parse Context                            1        0.000 ( 0.51%)        0.000 ( 0.55%)
+    Distribute Devices                       1        0.003 (10.53%)        0.003 ( 8.80%)
+    Verify Devices                           1        0.000 ( 0.01%)        0.000 ( 0.01%)
+    Instantiate                              1        0.000 ( 1.09%)        0.000 ( 1.18%)
+  Late Initialization                        1        0.000 ( 1.81%)        0.000 ( 1.68%)
+    Global Indices                           1        0.000 ( 0.12%)        0.000 ( 0.13%)
+  Setup Matrix Structure                     1        0.000 ( 0.40%)        0.000 ( 0.44%)
+
+
+
+ALONE on 0-3 (others: 32% of a core)
