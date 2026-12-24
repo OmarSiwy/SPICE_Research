@@ -269,15 +269,18 @@ fn scaleOf(small: []const usize, lane: usize, row: usize) f64 {
     return if (row == 11) 1e-14 else if (row == 30) 1e-18 else 1;
 }
 
-test "a floating node, an island of a thousand resistors behind capacitors and two sources in a loop still have no operating point" {
-    // Oracle: no such circuit has one: a constant may be added to every voltage of the first two, and the third contradicts itself.
+test "a floating node, an island of a thousand resistors and two sources in a loop have no operating point, but where capacitors hold the first two" {
+    // Oracle: a constant may be added to every voltage of the first two, and the third contradicts
+    // itself. Capacitors of one size at both ends, uncharged to begin with, hold one charge:
+    // their voltages add up to the source's whatever the resistors, and are equal where those
+    // carry more than SPICE's 1 pA (C13).
     const gpa = testing.allocator;
-    for (0..3) |kind| for ([_]f64{ 1e-3, 1, 1e3, 1e9, 1e13 }) |ohms| {
+    for (0..3) |kind| for ([_]bool{ false, true }) |held| for ([_]f64{ 1e-3, 1, 1e3, 1e9, 1e13 }) |ohms| {
+        errdefer std.debug.print("kind {d}, held {}, at {e} ohm\n", .{ kind, held, ohms });
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         const size: u32 = if (kind == 1) 1000 else 1;
-        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 1 + size, .name_bytes = 8 * (1 + size), .voltage_sources = 2, .resistors = size, .capacitors = 2 });
-        errdefer b.deinit();
+        var b: core.circuit.Builder = try .init(arena.allocator(), .{ .nodes = 1 + size, .name_bytes = 8 * (1 + size), .voltage_sources = 2, .resistors = size, .capacitors = 2 });
         const in = b.node("in");
         b.voltageSource(in, ground, 1);
         if (kind == 2) b.voltageSource(in, ground, 2);
@@ -285,11 +288,11 @@ test "a floating node, an island of a thousand resistors behind capacitors and t
         for (0..size) |k| {
             var label: [8]u8 = undefined;
             const node = b.node(try std.fmt.bufPrint(&label, "n{d}", .{k}));
-            if (k == 0) b.capacitor(in, node, 1e-12) else b.resistor(last, node, ohms);
+            if (k > 0) b.resistor(last, node, ohms) else if (held) b.capacitor(in, node, 1e-12);
             if (kind == 2) b.resistor(node, ground, ohms);
             last = node;
         }
-        b.capacitor(last, ground, 1e-12);
+        if (held) b.capacitor(last, ground, 1e-12);
         var circuit = try b.finish();
         defer circuit.deinit();
         var pool: exec.Pool = try .init(gpa, testing.io, 1);
@@ -297,7 +300,11 @@ test "a floating node, an island of a thousand resistors behind capacitors and t
         var ledger: probe.Ledger = try .init(gpa, 1, 1);
         defer ledger.deinit(gpa);
         const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &.{.{}} }, .machine = &.{ .host = .{ .name = "test host" } } });
-        errdefer std.debug.print("kind {d} at {e} ohm\n", .{ kind, ohms });
-        try testing.expect(report.statuses[0] != .complete);
+        try testing.expectEqual(kind < 2 and held, report.statuses[0] == .complete);
+        try testing.expectEqual(if (kind < 2) size else 0, report.adrift.len);
+        if (kind == 2 or !held) continue;
+        const ends = [2]f64{ report.results[0].data[1], report.results[0].data[size] };
+        try testing.expectApproxEqAbs(1, ends[0] + ends[1], 1e-7);
+        if (ohms <= 1e3) for (ends) |volts| try testing.expectApproxEqAbs(0.5, volts, 1e-7);
     };
 }
