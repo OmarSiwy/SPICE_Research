@@ -151,11 +151,8 @@ pub fn evaluate(
 /// it once before the first iteration. Allocates nothing.
 /// Asserts the size of `x`.
 pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
-    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
-    for (circuit.batches, layout.offsets) |batch, offsets| {
-        const record = device.layoutOf(device.kindOf(batch));
-        if (record.limits) run.gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
-    }
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count and layout.offsets.len == circuit.batches.len);
+    kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
     stage.moved_known = false;
     @memset(stage.junction_lanes, false);
 }

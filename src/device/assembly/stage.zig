@@ -239,9 +239,7 @@ pub const Stage = struct {
     cells_behind: bool = false,
     /// The unknowns each limiting batch was last evaluated at by
     /// `linearize`: the previous point its next `limit` reads. Laid out as
-    /// `unknowns`; the columns of a batch that does not limit are never
-    /// touched (ponytail: one offset serves both planes; size it per
-    /// limiting batch if a large model set makes it matter).
+    /// `unknowns`; the columns of a batch that does not limit are not read.
     limited: []f64,
     /// The committed state every evaluation of a stateful batch reads, and
     /// the pending state `accept` writes: one entry per state field and
