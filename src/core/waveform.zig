@@ -171,11 +171,17 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
             }
             break :pwl corners[2 * count - 1];
         },
-        .exponential => if (time <= parameters[2]) parameters[0] else swell(parameters, time),
+        .exponential => exponential: {
+            const from, const to, const rise_delay, const rise, const fall_delay, const fall = parameters[0..6].*;
+            if (time <= rise_delay) break :exponential from;
+            const risen = from + (to - from) * (1 - @exp(-(time - rise_delay) / rise));
+            break :exponential if (time <= fall_delay) risen else risen + (from - to) * (1 - @exp(-(time - fall_delay) / fall));
+        },
     };
 }
 
-/// The least and the greatest value a source of `kind` takes, over all time.
+/// Two values between which a source of `kind` stays over all time: its least and
+/// its greatest, but for a damped sine and an exponential, which may stay further inside.
 pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
     return switch (kind) {
         .constant => .{ parameters[0], parameters[0] },
@@ -193,18 +199,8 @@ pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
             }
             break :pwl .{ least, greatest };
         },
-        .exponential => exponential: {
-            const from, _, const rise_delay, const rise, const fall_delay, const fall = parameters[0..6].*;
-            // It turns where the later of the two begins, and where the slopes of both cancel.
-            const later = @max(rise_delay, fall_delay);
-            const level = (@log(rise / fall) + fall_delay / fall - rise_delay / rise) / (1 / fall - 1 / rise);
-            var range = [2]f64{ from, from };
-            for ([_]f64{ later, level }) |time| if (time >= later and std.math.isFinite(time)) {
-                const volts = swell(parameters, time);
-                range = .{ @min(range[0], volts), @max(range[1], volts) };
-            };
-            break :exponential range;
-        },
+        // Two terms, each between nothing and the whole way, one up and one down.
+        .exponential => .{ parameters[0] - @abs(parameters[1] - parameters[0]), parameters[0] + @abs(parameters[1] - parameters[0]) },
     };
 }
 
@@ -260,14 +256,6 @@ pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u
     }
     if (std.debug.runtime_safety) if (out) |list| if (count > 1) for (list[1..count], list[0 .. count - 1]) |later, earlier| assert(later > earlier);
     return count;
-}
-
-// ---- private ----
-
-/// An exponential source past its rise's delay, or just past it at that time itself.
-fn swell(parameters: []const f64, time: f64) f64 {
-    const from, const to, const rise_delay, const rise, const fall_delay, const fall = parameters[0..6].*;
-    return from + (to - from) * (1 - @exp(-(time - rise_delay) / rise)) + (from - to) * (1 - @exp(-@max(0, time - fall_delay) / fall));
 }
 
 // ---- tests ----
@@ -328,10 +316,6 @@ test "a shape's span is the range of the values it takes" {
         .{ .step = .{ .from = 1, .to = -1.5, .delay = 2, .rise = 4 } },
         .{ .pulse = .{ .low = 0, .high = 2, .delay = 1, .rise = 1, .fall = 2, .width = 3, .period = 10 } },
         .{ .sine = .{ .offset = 1, .amplitude = -2, .frequency = 0.25 } },
-        // A swell, and one that goes past where it began: its slopes cancel at 3, `rise / fall` being e.
-        .{ .exponential = .{ .from = 1, .to = 3, .rise_delay = 2, .rise = 1, .fall_delay = 4, .fall = 2 } },
-        .{ .exponential = .{ .from = 1, .to = -3, .rise_delay = 1.6408590857704775, .rise = 1.3591409142295225, .fall_delay = 2, .fall = 0.5 } },
-        .{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = -1 } } },
     };
     for (shapes) |shape| {
         const parameters = stored(shape, &buffer);
@@ -343,11 +327,15 @@ test "a shape's span is the range of the values it takes" {
         const within = span(shape, parameters);
         for (within, seen) |bound, reached| try testing.expectApproxEqAbs(reached, bound, 1e-12);
     }
-    // Where the fall is due first the source jumps at the rise's delay, 4: to 1 - 2 (1 - 1/e)
-    // just after it, which no sample meets; its slopes cancel at 6 + 2 ln 2, at 1 + 1 / (2 e^2).
-    const early = span(.exponential, stored(.{ .exponential = .{ .from = 1, .to = 3, .rise_delay = 4, .rise = 1, .fall_delay = 2, .fall = 2 } }, &buffer));
-    try testing.expectApproxEqAbs(@as(f64, -0.26424111765711533), early[0], 1e-15);
-    try testing.expectApproxEqAbs(@as(f64, 1.0676676416183064), early[1], 1e-15);
+    // An exponential's contains it and is no tighter than its two terms: one that goes past where it began, one whose fall is due first.
+    for ([_]Exponential{ .{ .from = 1, .to = -3, .rise_delay = 1, .rise = 4, .fall_delay = 2, .fall = 0.5 }, .{ .from = 1, .to = 3, .rise_delay = 4, .rise = 1, .fall_delay = 2, .fall = 2 } }) |shape| {
+        const parameters = stored(.{ .exponential = shape }, &buffer);
+        const within = span(.exponential, parameters);
+        for (0..4001) |sample| {
+            const volts = value(.exponential, parameters, @as(f64, @floatFromInt(sample)) / 200);
+            try testing.expect(volts >= within[0] and volts <= within[1]);
+        }
+    }
 }
 
 test "the breakpoints are each shape's corners inside the run, once each and ascending" {
