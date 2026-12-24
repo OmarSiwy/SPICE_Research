@@ -121,7 +121,9 @@
         // What a front end asks before it runs: the plan foretold, the pick, the record that teaches the next answer.
         .{ .path = "advise.zig", .probe = .both },
         // Netlists: the circuits they build against ones built by hand, their answers, what is refused, workers, memory.
-        .{ .path = "frontend.zig" },
+        .{ .path = "frontend.zig", .probe = .both },
+        // Every deck of the guide to the netlist language (docs/frontend/), run, and the numbers printed beside it.
+        .{ .path = "frontend_guide.zig" },
         .{ .path = "placement/root.zig" },
         .{ .path = "spine.zig", .probe = .both },
         // The memory a session keeps between runs: the same bytes, no call to the system, two at once, sizes, a run that fails.

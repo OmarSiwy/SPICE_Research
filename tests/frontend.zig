@@ -441,6 +441,8 @@ test "measurements are read as ngspice reads them" {
         \\.meas tran whole integ v(a) from=1 to=2
         \\.meas tran twice param='2*(t50+delay)^2/half'
         \\.meas tran more max par('v(a)*2-v(b)')
+        \\.meas tran near find v(a) at='t50+0.1'
+        \\.meas tran again when v(a)='delay/2' rise=1
     );
     defer deck.deinit();
     var memory: run.Memory = .init(gpa, testing.io);
@@ -449,7 +451,7 @@ test "measurements are read as ngspice reads them" {
     const cards = try deck.measures(arena.allocator(), &notes);
     const values = try arena.allocator().alloc(f64, cards.len);
     output.measureValues(cards, .tran, told.results[0], values);
-    for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75 }, values, cards) |wanted, value, card| {
+    for ([_]f64{ 1.5, 1.25, 0.5, 0.75, -0.25, 0.5, 16, 1.75, 0.6, 1.25 }, values, cards) |wanted, value, card| {
         errdefer std.debug.print("{s}\n", .{card.name});
         try testing.expectApproxEqAbs(wanted, value, 1e-3);
     }

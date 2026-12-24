@@ -18,6 +18,7 @@
 //! - `pub const Notes`, `pub const Note`, `pub const Code`: what is said to the user.
 //! - `pub const Pass`: one run of a deck.
 //! - `pub const Answers`: the results of a deck's passes as its writer knows them.
+//! - `pub const hidden`: opens the names of nodes the deck does not have.
 //! - `pub const Error`
 //! - `pub const Deck = struct`: a netlist read.
 //!     - `pub fn deinit(deck: *Deck) void`
@@ -56,6 +57,7 @@ pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
 pub const Answers = @import("answers.zig").Answers;
+pub const hidden = place.hidden;
 
 pub const Pass = passes_module.Pass;
 
@@ -173,7 +175,7 @@ pub const Deck = struct {
                 }
                 if (job.session.queries.len != 0) {
                     setup.prepare(&job.session);
-                    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len));
+                    var ledger: probe.Ledger = try .init(gpa, pool.workerCount(), @intCast(job.session.queries.len * run.rows_per_query));
                     defer ledger.deinit(gpa);
                     // The report's own tables go with the pass: `add` copies what stays.
                     var passing: std.heap.ArenaAllocator = .init(gpa);

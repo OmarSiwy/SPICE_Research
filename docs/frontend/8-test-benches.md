@@ -1,0 +1,305 @@
+# 8. Test benches
+
+A test bench is a deck in four parts. Keep them in this order and anyone can read it:
+
+1. **Numbers**: parameters for everything you may want to change.
+2. **The circuit under test**: a subcircuit, or a file you include. It holds no sources.
+3. **What drives it and what it drives**: supplies, inputs, loads.
+4. **What to ask**: analyses, then measurements.
+
+```spice
+Inverter: delay, switching point, supply charge
+.param vdd=1.2 load=10f
+
+* the transistors
+.model nch nmos level=54
+.model pch pmos level=54 vth0=-0.4
+
+* the circuit under test
+.subckt inv in out vdd wn=0.4u
+mn out in 0   0   nch w={wn}   l=0.1u
+mp out in vdd vdd pch w={2*wn} l=0.1u
+.ends
+
+xdut in out vdd inv
+
+* what drives it and what it drives
+vsup vdd 0 {vdd}
+vin  in  0 dc 0 pulse(0 {vdd} 0.1n 20p 20p 0.5n 1n)
+cl   out 0 {load}
+
+* what to ask
+.dc vin 0 {vdd} 10m
+.tran 5p 2n
+.save v(in) v(out) i(vsup)
+
+.meas dc   vm   when v(out)=v(in)
+.meas tran tphl trig v(in) val={vdd/2} rise=1 targ v(out) val={vdd/2} fall=1
+.meas tran tplh trig v(in) val={vdd/2} fall=1 targ v(out) val={vdd/2} rise=1
+.meas tran tpd  param='(tphl+tplh)/2'
+.meas tran q    integ i(vsup) from=0 to=1n
+.end
+```
+
+```text
+DC transfer characteristic: 121 points
+
+Transient Analysis: 432 points
+
+  Measurements for DC Analysis
+
+vm                  =   4.86472e-01
+
+  Measurements for Transient Analysis
+
+tphl                =  3.895285e-11 targ=  1.489528e-10 trig=  1.100000e-10
+tplh                =  5.018632e-11 targ=  6.801863e-10 trig=  6.300000e-10
+tpd                 =  4.45696e-11
+q                   =   -1.65943e-14 from=  0.00000e+00 to=  1.00000e-09
+```
+
+## Measuring
+
+`.meas analysis name what ...`, where the analysis is `tran`, `ac` or `dc`.
+
+| What | Form |
+|---|---|
+| time between two events | `trig v(in) val=0.6 rise=1 targ v(out) val=0.6 fall=1` |
+| when something happens | `when v(out)=0.6 rise=2`, `when v(a)=v(b)` |
+| a value at a place | `find v(out) at=2n` |
+| a value when something happens | `find v(out) when v(clk)=0.6 rise=3` |
+| over a stretch | `avg`, `rms`, `min`, `max`, `pp`, `integ` with `v(out) [from=1n] [to=2n]` |
+| where the extreme is | `min_at`, `max_at` |
+| a slope | `deriv v(out) at=1n` |
+| arithmetic on earlier results | `param='(tphl+tplh)/2'` |
+
+- An event is `rise=`, `fall=` or `cross=` with a count, or `last`. `td=1n` ignores everything before 1 ns.
+- The quantity is `v(node)`, `v(a,b)` for a difference, `i(source)`, or an expression: `par('v(a)*i(vsup)')`. In `ac` also `vm vdb vp vr vi`.
+- A measurement that finds nothing says `failed` and does not stop the others.
+
+## Saving
+
+By default a plot holds every node and every source's current. `.save v(out) i(vsup)` keeps only what you name. `.print`, `.plot` and `.probe` are read and ignored: every plot goes to the file you name on the command line.
+
+## Stepping
+
+`.step` repeats everything for each value. The plots carry the value in their names.
+
+```text
+.step param load list 5f 10f 20f
+.step param vdd 1.0 1.4 0.1
+.step dec param rf 1k 1meg 3
+.step temp list -40 27 85
+.step vsup 1.0 1.4 0.2
+```
+
+Several `.step` cards give every combination; the first changes slowest.
+
+```spice
+A divider with a load that steps and a resistor that warms
+.param rload=1k
+v1 in 0 1
+r1 in out 1k tc1=1m
+r2 out 0 {rload}
+.step param rload list 1k 2k 4k
+.dc temp 27 127 50
+.meas dc hot find v(out) at=127
+.end
+```
+
+```text
+DC transfer characteristic (rload=1000): 3 points
+
+DC transfer characteristic (rload=2000): 3 points
+
+DC transfer characteristic (rload=4000): 3 points
+(rload=1000)
+
+  Measurements for DC Analysis
+
+hot                 =  4.761905e-01
+(rload=2000)
+
+  Measurements for DC Analysis
+
+hot                 =  6.451613e-01
+(rload=4000)
+
+  Measurements for DC Analysis
+
+hot                 =  7.843137e-01
+```
+
+## An amplifier: gain, bandwidth, noise
+
+```spice
+Common-source amplifier: gain, bandwidth, noise
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1
+vsup vdd 0 1.8
+vin  g   0 dc 0.7 ac 1
+rd   vdd d 10k
+m1   d g 0 0 nch w=10u l=1u
+cl   d   0 1p
+
+.op
+.tf v(d) vin
+.ac dec 20 1k 10g
+.noise v(d) vin dec 10 10 1g
+
+.meas ac gain find vdb(d) at=1k
+.meas ac bw   when vdb(d)=8.28 fall=1
+.end
+```
+
+```text
+Operating Point: 1 point
+  v(vdd)                   1.800000e0
+  v(g)                     7.000000e-1
+  v(d)                     1.346154e0
+  i(vsup)                  -4.538462e-5
+  i(vin)                   0.000000e0
+
+Transfer Function: 1 point
+  transfer_function        -4.363905e0
+  output_impedance_at_v(d) 9.615385e3
+  vin#input_impedance      inf
+
+AC Analysis: 141 points
+
+Noise Spectral Density Curves: 81 points
+
+Integrated Noise: 1 point
+  onoise_total             1.265200e-4
+  inoise_total             1.799793e-4
+
+  Measurements for AC Analysis
+
+gain                =  1.279751e+01
+bw                  =   2.23899e+07
+```
+
+Read it from the top. The operating point says the output rests at 1.35 V: room to swing. `.tf` gives the gain, -4.36, and the output resistance, 9.6 kilohm. `.ac` gives the same gain in decibels, 12.8, and where it has fallen by 3 dB... if you hand it that level. The bandwidth measured here is where the gain crosses 8.28 dB; for the -3 dB point write 9.79.
+
+## Supply rejection
+
+Drive the supply and leave the input at rest. The answer is the gain from the supply.
+
+```spice
+How much of the supply's ripple reaches the output
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.1
+vsup vdd 0 dc 1.8 ac 1
+vin  g   0 0.7
+rd   vdd d 10k
+m1   d g 0 0 nch w=10u l=1u
+cl   d   0 1p
+.ac dec 10 1k 1g
+.meas ac ripple_low  find vdb(d) at=1k
+.meas ac ripple_high find vdb(d) at=100meg
+.end
+```
+
+```text
+AC Analysis: 61 points
+
+  Measurements for AC Analysis
+
+ripple_low          =  -3.406669e-01
+ripple_high         =  -1.608098e+01
+```
+
+## A ring oscillator
+
+It has an operating point, all nodes at half the supply, and would sit there for ever. `.ic` and `uic` push it off.
+
+```spice
+Ring oscillator of three inverters
+.param vdd=1.2
+.model nch nmos level=54
+.model pch pmos level=54 vth0=-0.4
+.subckt inv in out vdd
+mn out in 0   0   nch w=0.4u l=0.1u
+mp out in vdd vdd pch w=0.8u l=0.1u
+cw out 0 2f
+.ends
+vsup vdd 0 {vdd}
+x1 a b vdd inv
+x2 b c vdd inv
+x3 c a vdd inv
+.ic v(a)=0 v(b)={vdd} v(c)=0
+.tran 2p 2n uic
+.meas tran period trig v(a) val={vdd/2} rise=5 targ v(a) val={vdd/2} rise=6
+.meas tran freq   param='1/period'
+.meas tran power  avg par('-1.2*i(vsup)') from=0.5n to=2n
+.end
+```
+
+```text
+Transient Analysis: 1012 points
+
+  Measurements for Transient Analysis
+
+period              =  2.493012e-10 targ=  1.273660e-09 trig=  1.024359e-09
+freq                =  4.01121e+09
+power               =  1.638516e-04 from=  5.000000e-10 to=  2.000000e-09
+```
+
+Measure the period late, here from the fifth edge to the sixth: the first ones still carry the start.
+
+## A current mirror
+
+```spice
+Current mirror: output current against output voltage
+.model nch nmos level=1 vto=0.5 kp=200u lambda=0.05
+iref 0 g 100u
+m1 g g 0 0 nch w=10u l=1u
+m2 d g 0 0 nch w=20u l=1u
+vd d 0 1
+.dc vd 0 2 0.1
+.meas dc iout find i(vd) at=1
+.meas dc low  find i(vd) at=0.2
+.end
+```
+
+```text
+DC transfer characteristic: 21 points
+
+  Measurements for DC Analysis
+
+iout                =  -2.018259e-04
+low                 =  -1.696899e-04
+```
+
+`iref 0 g` pushes 100 uA into `g`. The output takes 200 uA and a little more, because of `lambda`; at 0.2 V it is no longer saturated and gives less. The sign is that of a source that feeds the mirror.
+
+## Ringing
+
+```spice
+Series RLC: overshoot and period
+v1 in 0 pulse(0 1 0 1n 1n 1 2)
+r1 in a 20
+l1 a out 1u
+c1 out 0 1n
+.tran 1n 2u
+.meas tran overshoot max v(out)
+.meas tran ringing trig v(out) val=1 rise=1 targ v(out) val=1 rise=2
+.end
+```
+
+```text
+Transient Analysis: 2017 points
+
+  Measurements for Transient Analysis
+
+overshoot           =  1.350962e+00 at=  1.051009e-07
+ringing             =  2.094481e-07 targ=  2.730394e-07 trig=  6.359133e-08
+```
+
+## Habits that save an evening
+
+- Check the operating point first. An amplifier with its output at the rail has a gain of nothing.
+- Give edges a real length. `pulse(0 1.2 0 0 0 ...)` gets edges of one print step, which is seldom what you mean.
+- Put parameters on everything you may change, and let `vdd/2` follow `vdd`.
+- When in doubt about accuracy, run again with `.option reltol=1e-5`. If the answer moves, the first was not good enough.
+- Run `circuit-spice check` after an edit: it reads the deck and says what it does not understand without simulating.
+
+Next: [when a deck is refused](9-refusals.md).

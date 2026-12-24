@@ -16,7 +16,7 @@ const core = @import("core");
 const description = @import("description");
 const exec = @import("exec");
 const frontend = @import("frontend");
-const bottleneck = @import("bottleneck");
+const advise = @import("advise");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
 
@@ -65,7 +65,7 @@ pub fn main(init: std.process.Init) !void {
         var deck = frontend.read(gpa, io, &pool, &notes, arguments[1]) catch |err| return refused(out, &notes, err);
         const walked: std.Io.Timestamp = .now(io, .awake);
         defer deck.deinit();
-        var job = deck.build(gpa, &pool, &notes, &bottleneck.machine, .{}) catch |err| return refused(out, &notes, err);
+        var job = deck.build(gpa, &pool, &notes, &advise.borrowed.machine, .{}) catch |err| return refused(out, &notes, err);
         defer job.deinit();
         const built: std.Io.Timestamp = .now(io, .awake);
         for (&best, [2]std.Io.Timestamp{ start, walked }, [2]std.Io.Timestamp{ walked, built }) |*least, from, to| {
@@ -131,7 +131,7 @@ fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer,
     var memory: run.Memory = .init(gpa, init.io);
     defer memory.deinit();
     const start: std.Io.Timestamp = .now(init.io, .awake);
-    const answers = try deck.simulate(&memory, arena, init.io, pool, notes, &bottleneck.machine, Unpinned{});
+    const answers = try deck.simulate(&memory, arena, init.io, pool, notes, &advise.borrowed.machine, Unpinned{});
     const took = start.durationTo(.now(init.io, .awake));
     if (raw) |path| try answers.write(gpa, init.io, .{ .format = .binary, .path = path });
     for (answers.statuses, answers.results) |status, result| {

@@ -94,7 +94,7 @@ const Reader = struct {
             into.vec, into.ops, into.vectype = read;
             if (what == .level) {
                 if (!cursor.take('=')) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
-                if (try reader.quantity(cursor, is_ac)) |other| into.vec2, into.ops2, _ = other else into.val = try evaluator.value(cursor);
+                if (try reader.quantity(cursor, is_ac)) |other| into.vec2, into.ops2, _ = other else try reader.set(cursor, into, .val);
             }
         } else if (what == .level) return reader.refuse(cursor.place(), "it is 'quantity=level'", .{});
         while (true) {
@@ -109,13 +109,13 @@ const Reader = struct {
             const start = cursor.*;
             const last = cursor.name() == comptime names.of("last");
             if (!last) cursor.* = start;
+            if (std.meta.stringToEnum(core.MeasureRef.Field, @tagName(key))) |field| {
+                try reader.set(cursor, into, field);
+                continue;
+            }
             const value: f64 = if (last) core.measure_last else try evaluator.value(cursor);
             switch (key) {
-                .val => into.val = value,
-                .td => into.td = value,
-                .from => into.from = value,
-                .to => into.to = value,
-                .at => into.at = value,
+                .val, .td, .from, .to, .at => unreachable, // set above
                 .rise, .fall, .cross => {
                     if (!last and !(value >= 1 and value < 1e9)) return reader.refuse(item.place, "edges are counted from one", .{});
                     const count: i32 = @intFromFloat(@round(value));
@@ -127,6 +127,31 @@ const Reader = struct {
                 .goal, .weight, .minval => {},
             }
         }
+    }
+
+    /// Sets `field` of a clause to the value at the cursor: a number now, or, of
+    /// an expression that names earlier measurements, when they are known.
+    fn set(reader: *Reader, cursor: *Cursor, into: *Clause, field: core.MeasureRef.Field) Error!void {
+        if (!reader.namesMeasure(cursor.*)) {
+            const value = try reader.evaluator.value(cursor);
+            switch (field) {
+                inline else => |known| @field(into, @tagName(known)) = value,
+            }
+            return;
+        }
+        const told = [1]core.MeasureRef{.{ .field = field, .expr = try reader.expression(cursor, false) }};
+        into.refs = try std.mem.concat(reader.arena, core.MeasureRef, &.{ into.refs, &told });
+    }
+
+    /// Whether the value at `cursor` names an earlier measurement.
+    fn namesMeasure(reader: *const Reader, cursor: Cursor) bool {
+        var end = cursor;
+        end.skipValue();
+        var words = std.mem.tokenizeAny(u8, cursor.text[cursor.at..end.at], " \t\r\n'\"{}()+-*/^,=");
+        while (words.next()) |word| for (reader.measures.items) |measure| {
+            if (std.ascii.eqlIgnoreCase(measure.name, word)) return true;
+        };
+        return false;
     }
 
     const Quantity = struct { []const u8, []const Op, u8 };

@@ -109,6 +109,10 @@ fn parse(words: []const [:0]const u8) ?Arguments {
     return if (arguments.deck.len == 0) null else arguments;
 }
 
+fn plural(count: usize) []const u8 {
+    return if (count == 1) "" else "s";
+}
+
 /// Reads and runs the deck; the process's status.
 fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
     var single: exec.Pool = try .init(gpa, io, 1);
@@ -125,7 +129,11 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         const circuit = &job.built.circuit;
         var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
         for (circuit.batches) |batch| elements += batch.instance_count;
-        try writer.print("{s}\n{d} nodes, {d} elements, {d} run{s}\n", .{ deck.title(), circuit.nodeCount(), elements, passes.len, if (passes.len == 1) "" else "s" });
+        // The reader's own nodes and sources, behind a current source or where a current is followed, are not the deck's.
+        var nodes: usize = 0;
+        for (0..circuit.nodeCount()) |node| nodes += @intFromBool(circuit.nodeName(.from(node))[0] != frontend.hidden);
+        for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
+        try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
         if (arguments.threads == null and job.session.queries.len != 0) {
             const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
@@ -147,9 +155,13 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         if (ended != .complete) status = 1;
         try writer.print("\n{s}: ", .{result.plotname});
         if (ended != .complete) try writer.print("NOT COMPLETE ({t}), ", .{ended});
-        try writer.print("{d} point{s}\n", .{ result.npoints, if (result.npoints == 1) "" else "s" });
-        if (result.npoints != 1 or result.is_complex or result.varnames.len > printed_max) continue;
-        for (result.varnames, result.data) |name, value| try writer.print("  {s:<24} {e:.6}\n", .{ name, value });
+        try writer.print("{d} point{s}\n", .{ result.npoints, plural(result.npoints) });
+        if (result.npoints != 1 or result.varnames.len > printed_max) continue;
+        for (result.varnames, 0..) |name, at| {
+            if (result.is_complex) {
+                try writer.print("  {s:<24} {e:.6} {e:.6}j\n", .{ name, result.data[2 * at], result.data[2 * at + 1] });
+            } else try writer.print("  {s:<24} {e:.6}\n", .{ name, result.data[at] });
+        }
     }
     try answers.printMeasures(writer, measures);
     return status;

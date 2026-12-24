@@ -168,6 +168,8 @@ fn shown(arena: Allocator, names: *const Names, result: Result) Allocator.Error!
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
+        // A coil is its inductance: what else the core's has, its deck did not write.
+        if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";
         if (inside.len == 0 or isCurrent(names.of(inside))) try columns.append(arena, at);
     }
@@ -219,7 +221,7 @@ fn rename(arena: Allocator, names: *const Names, columns: []const []const u8) Al
             try arena.print("{s}#input_impedance", .{if (names.of(source)) |found| found.name else source})
         else if (names.of(column)) |found|
             // A sensitivity: the element, or one of its values.
-            if (found.part.len == 0) try arena.dupe(u8, found.name) else try arena.print("{s}:{s}", .{ found.name, found.part })
+            if (found.part.len == 0 or std.mem.startsWith(u8, column, "lrs.")) try arena.dupe(u8, found.name) else try arena.print("{s}:{s}", .{ found.name, found.part })
         else
             try arena.dupe(u8, column);
     }

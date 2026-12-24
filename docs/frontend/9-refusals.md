@@ -1,0 +1,51 @@
+# 9. When a deck is refused
+
+The reader never leaves something out in silence. What it cannot run it refuses, with the file, the line and the reason, and what it sets aside it names in a warning:
+
+```text
+amp.sp:14: refused: no .model is called this
+amp.sp:22: warning: option 'seed' is not read
+```
+
+It goes on after a fault, so one run tells you of all of them. `circuit-spice` then ends with 2.
+
+| It says | Usually |
+|---|---|
+| no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
+| no .subckt is called this | the same; or the call lists a parameter without its `=` |
+| this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
+| no parameter is called 'x' | defined in another subcircuit, or misspelled |
+| this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
+| 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
+| an .if of this file has no .endif in it | they must stand in one file |
+| more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
+
+If the first element is missing, it stood on the first line, which is the title.
+
+`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
+
+## Not built
+
+| Not built | Instead |
+|---|---|
+| `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
+| `K`, coupled coils | none |
+| `S`, `W`, switches | a transistor with a large `w` |
+| `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
+| `exp`, `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
+| a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
+| `.ic` without `uic` | `uic`, or `.nodeset` |
+| `ic=` on an element, under `uic` | `.ic` with its nodes |
+| transistors and diodes away from 27 degrees, `dtemp=`, noise away from 27 degrees | none yet |
+| a negative resistance | `G` with its own nodes as control |
+| `.four`, `.fft`, `.disto`, `.pss`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| `.control` blocks | the cards of the deck; the block is set aside with a warning |
+| Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
+
+## Where this differs from ngspice
+
+- `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
+- `.step` is ESpice's; ngspice has no such card.
+- Statistical functions give their nominal value.
+- `.end` does not end the deck: cards after it are read, as in ngspice.
+- Results named `i(...)` exist for V, L, E and H. ngspice's `@m1[id]` does not.
