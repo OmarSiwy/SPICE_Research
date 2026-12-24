@@ -1,6 +1,8 @@
-# The card path in the core: design (stage 1, 23 December 2026)
+# The card path in the core: design, line and verdict (23 December 2026)
 
-Nothing here is built. Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimates are called so.** Programs: `graph.cu`, `row.cu` with `row.zig`, `own-diagonal.diff` (on `../first/layout.cu`), option `own=1` of `cg-couple`.
+**The verdict, section 5: all three clauses hold on the RTX 3070.** Built: the kernels in `src/window/card/`, groups and queues in `src/exec/`, the transistor in `src/vera/window.zig`. The tables (`tables.zig`) and the loop of rounds (`loop.zig`) are a program here, `zig build card-window`, not yet a part of the core. Sections 1 to 4 are the design as it was written before any of it.
+
+Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimates are called so.** Programs: `graph.cu`, `row.cu` with `row.zig`, `own-diagonal.diff` (on `../first/layout.cu`), option `own=1` of `cg-couple`.
 
 **In short.** One structure survives: a window of 12 to 16 steps, solved by GMRES behind one held inverse and each row's own diagonal, in Zig kernels, each solve step recorded as a graph. This morning's patches are out: a plain diagonal needs fewer applications. About 1,000 lines in `src/`. On this card a layout should take three quarters of four cores' time, logic 1.4 times theirs.
 
@@ -99,3 +101,37 @@ One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_
 | `tests/`: oracle entries, one suite that runs the bodies on the host and compares steps with the window | 140 |
 
 Order: the inverse; `exec`; the kernels on the host against the CPU window; the oracle; the loop on the card; the line. If it passes 1,200 lines in `src/`, I stop and ask.
+
+## 5. The verdict
+
+`line.sh`, committed before its run (b722cba9), under `timed.sh`, ALONE on four cores, five turns of three runs each, the first of every process left out; medians. A run is the operating point and the transient, set-up inside.
+
+| Clause | Asked | Found |
+|---|---|---|
+| 1. Steps and distance | every step of the CPU's window of the same width, under 1e-5 V | `digital_pll_use` 1,013 of 1,013, 2.9e-6 V; `logic_10k` 101 of 101, 1.2e-6 V: **holds** |
+| 1. Bytes | a second run's; every entry's bits as on the host | both; and a whole run publishes the same bytes on the host as on the card: **holds** |
+| 2. `digital_pll_use`, W 12 | 0.85 of the pinned driver | 791.5 ms (781.5 to 807.7) for 1,011.2 (966.6 to 1,039.5): 0.783, **holds** |
+| 3. `logic_10k`, W 6 | 220 ms | 205.1 ms (202.3 to 240.5): **holds**; four cores take 169.9 |
+| Beside it, no verdict | newest `main` b9c08d6c | 999.4 and 144.2 ms: the card path takes 0.792 and 1.422 of them |
+
+**What it does not say.**
+- The first run of a process opens the card: 1,077 and 374 ms in all. One short run gains nothing over four cores.
+- `logic_10k` holds at a width of 6. The design said 16, which takes 261 ms here: a wide window evaluates more often, and double precision is this card's weak side. The width was chosen on this card, on the two circuits of the line. A card with full double precision will want another.
+- The program builds the system the session's operating point has built before it. In the core that is done once; nothing was taken off for it.
+- Clause 1's distance was set for two circuits. Of thirteen others, each with every step of the CPU's window, one is over it: `sampler_1k`, 1.9e-5 V on a held node.
+
+**From 4.6 s to 0.79 s**, on `digital_pll_use`:
+
+| Change | s |
+|---|---|
+| The first whole loop | 4.6 |
+| `view.products[i]`, `i` of the run, put the whole view on every thread's stack, in the card's DRAM: 170 MB a launch. A held product 406 to 26 us | |
+| Every card of a kernel in one launch, not 11 launches that filled a third of the processors: 2.7 to 1.0 ms a round | 1.00 |
+| Only the inverses in use launched; a round's start and end recorded; points written down while the card works | 0.89 |
+| Partials in f32, `G + w C` kept as a third matrix, a bound tested in f32 before it is divided; four inverses, not seven | 0.80 |
+| A transistor's 16 entries found once, its lists filled on four workers | 0.79 |
+
+- **The inverses stand on a lattice**, a factor of 4 apart from the longest step's weight, in place of the design's "a new one when none is within a half". Four a run for seven or eight; applications 2,077 to 2,121 on the layout and 300 to 353 on logic at W 16. 3 and 6 were tried too.
+- **Where the time goes now**: the card is busy for some 640 ms of the 790, by a third to a half with the transistors (0.89 ms a round, 17 ns each; groups of 32 to 256 threads differ by a tenth). The host alone: system 30, inverses 45, tables 9.
+- **Launching ahead of the look** (`ahead.diff`): all but the last application of the round before go without a wait between them. 1,700 waits saved, 85 applications wasted: 803 ms for 795, nothing here. It belongs in the paid run, where a wait is a tenth of an application.
+- **`tran_post_2k` still needs its repair**: 319 of its 454 ms are the core's thinned factor (section 3).
