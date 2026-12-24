@@ -47,13 +47,12 @@ fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit,
         } });
     }
     var rows: std.ArrayList(forecast.Row) = .empty;
-    var evaluations: std.ArrayList(forecast.Evaluation) = .empty;
     for (std.enums.values(forecast.Kind)) |kind| for ([_]u32{ 1, 2 }) |threads| {
         const each: f64 = if (threads == 1) 1 else 0.6;
-        const ratio = try arena.dupe(forecast.RatioRow, &.{.{ .size = 1, .ratio = each }});
-        try evaluations.append(arena, .{ .kind = kind, .threads = threads, .rows = ratio });
+        // A run's evaluation takes `each` of the bare pass.
+        const passes = try arena.dupe(plan.machine.TimeRow, &.{ .{ .size = 1, .microseconds = 1e-3 * each, .evidence = .measured }, .{ .size = 1_000_000_000, .microseconds = 1e6 * each, .evidence = .measured } });
         const time = try arena.dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 1000 * each, .evidence = .measured }});
-        for (forecast.run_regions) |region| if (region != .evaluate) try rows.append(arena, .{ .kind = kind, .region = region, .threads = threads, .rows = time });
+        for (forecast.run_regions) |region| try rows.append(arena, .{ .kind = kind, .region = region, .threads = threads, .rows = if (region == .evaluate) passes else time });
     };
     return .{
         .hardware = hardware,
@@ -63,7 +62,7 @@ fn calibrationOf(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit,
             .factor = .{ .nanoseconds_per_pair = .{ .value = 0.5, .evidence = .measured } },
             .models = models.items,
         }, .cards = cards },
-        .stages = .{ .rows = rows.items, .evaluations = evaluations.items },
+        .stages = .{ .rows = rows.items },
     };
 }
 
@@ -266,7 +265,11 @@ test "the answer in words fits a phone and says what is missing, and the JSON pa
     }
     // Without a price for the devices there is no estimate, and the first words say so.
     var hollow = calibration;
-    hollow.stages.evaluations = &.{};
+    const priced = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
+    for (priced) |*row| if (row.region == .evaluate) {
+        row.region = .plan;
+    };
+    hollow.stages.rows = priced;
     const partial = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &hollow, .hardware = hardware });
     text.clearRetainingCapacity();
     try advise.print(&partial, .{ .calibration = &hollow, .hardware = hardware }, &text.writer);
@@ -443,13 +446,11 @@ test "a tie is not called the quicker" {
     var calibration = try calibrationOf(arena.allocator(), &circuit, &.{});
     const rows = try arena.allocator().dupe(forecast.Row, calibration.stages.rows);
     for (rows) |*row| if (row.threads == 2) {
-        row.rows = try arena.allocator().dupe(plan.machine.TimeRow, &.{.{ .size = 1_000_000, .microseconds = 990, .evidence = .measured }});
+        const times = try arena.allocator().dupe(plan.machine.TimeRow, row.rows);
+        for (times) |*time| time.microseconds *= 0.99 / 0.6;
+        row.rows = times;
     };
-    const evaluations = try arena.allocator().dupe(forecast.Evaluation, calibration.stages.evaluations);
-    for (evaluations) |*evaluation| if (evaluation.threads == 2) {
-        evaluation.rows = &.{.{ .size = 1, .ratio = 0.99 }};
-    };
-    calibration.stages = .{ .rows = rows, .evaluations = evaluations };
+    calibration.stages = .{ .rows = rows };
     const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
     const answer = try advise.ask(gpa, arena.allocator(), testing.io, transient(&circuit, &calibration.machine), known);
     try testing.expectEqual(@as(u32, 1), answer.pick().?.threads);

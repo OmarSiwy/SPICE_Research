@@ -57,7 +57,7 @@ pub const full: Options = .{
         .between_elements = 1 << 18,
         .stream_elements = 1 << 24,
         .repeats = 7,
-        .short_repeats = 500,
+        .short_repeats = 100,
     },
     .card = .{
         .repeats = 7,

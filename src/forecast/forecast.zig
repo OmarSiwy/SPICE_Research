@@ -189,6 +189,11 @@ fn atShare(asked: Asked, all: Price, asleep: f64) Price {
     return .{ .nanoseconds = asleep + asked.habits.awake.middle * waking, .basis = all.basis, .waking = waking };
 }
 
+/// The size of an evaluation that takes `bare` nanoseconds as a pass on one thread.
+fn passSize(bare: f64) u64 {
+    return @intFromFloat(@max(1, bare));
+}
+
 /// Whether the plan lets transistors sleep between evaluations.
 fn replays(asked: Asked) bool {
     return asked.extent == .tran and asked.plan.what.bypass == .budget;
@@ -313,21 +318,21 @@ fn evaluationOf(asked: Asked) ?Price {
     if (asked.plan.where.evaluate == .cpu) {
         const host = &asked.machine.host;
         const basis = basisOf(plan.cost.evaluateBasis(host, features));
-        const size = stages_file.sizeOf(.evaluate, features);
-        const ratio = asked.stages.evaluationRatio(asked.extent, asked.threads, .whole, size) orelse return null;
-        if (!replays(asked)) return .{ .nanoseconds = 1e3 * plan.cost.hostEvaluate(host, features, 1) * ratio, .basis = basis };
-        // Batches that cannot replay are evaluated whole beside those that do.
-        const learning = asked.stages.evaluationRatio(asked.extent, asked.threads, .all, size) orelse ratio;
-        var all: Price = .{ .nanoseconds = 0, .basis = basis };
-        var asleep: f64 = 0;
+        const bare = 1e3 * plan.cost.hostEvaluate(host, features, 1);
+        const whole = asked.stages.price(asked.extent, .evaluate, asked.threads, .whole, passSize(bare)) orelse return null;
+        if (!replays(asked)) return .{ .nanoseconds = whole.nanoseconds, .basis = basis.weaker(whole.basis) };
+        // Batches that cannot replay are evaluated whole beside those that do, by their share of the work.
         var sleepers: u64 = 0;
-        for (features.models, 0..) |model, index| {
+        var sleeping: f64 = 0;
+        for (features.models, 0..) |model, index| if (model.replays) {
             var alone = features.*;
             alone.models = features.models[index..][0..1];
-            const each = 1e3 * plan.cost.hostEvaluate(host, &alone, 1) * if (model.replays) learning else ratio;
-            all.nanoseconds += each;
-            if (model.replays) sleepers += model.instances else asleep += each;
-        }
+            sleepers += model.instances;
+            sleeping += 1e3 * plan.cost.hostEvaluate(host, &alone, 1);
+        };
+        const learning = asked.stages.price(asked.extent, .evaluate, asked.threads, .all, passSize(bare)) orelse whole;
+        var asleep = whole.nanoseconds * (1 - sleeping / bare);
+        const all: Price = .{ .nanoseconds = asleep + learning.nanoseconds * sleeping / bare, .basis = basis.weaker(whole.basis) };
         if (sleepers > 0) if (asked.stages.price(asked.extent, .evaluate, asked.threads, .none, sleepers)) |price| {
             asleep += price.nanoseconds;
         };
@@ -369,12 +374,12 @@ const features_fixture: Features = .{
 /// bare pass, the assembly 5 us, the factor 3, the solve 2 and the step control 4.
 const stages_fixture: stages_file.Stages = .{
     .rows = &.{
+        .{ .kind = .tran, .region = .evaluate, .threads = 1, .rows = &.{timeRow(10_000, 20)} },
         .{ .kind = .tran, .region = .assemble, .threads = 1, .rows = &.{timeRow(1000, 5)} },
         .{ .kind = .tran, .region = .factor, .threads = 1, .rows = &.{timeRow(300, 3)} },
         .{ .kind = .tran, .region = .solve, .threads = 1, .rows = &.{timeRow(300, 2)} },
         .{ .kind = .tran, .region = .step_control, .threads = 1, .rows = &.{timeRow(50, 4)} },
     },
-    .evaluations = &.{.{ .kind = .tran, .threads = 1, .rows = &.{.{ .size = 100, .ratio = 2 }} }},
 };
 
 fn timeRow(size: u64, microseconds: f64) TimeRow {
@@ -449,8 +454,8 @@ test "a wire's node costs what one was timed at, not what a device's node does" 
 }
 
 test "a replayed run is priced by the share of its transistors that is awake" {
-    // Oracle: hand arithmetic. 80 of the 100 devices replay. The 20 that do not are 2 us bare, 4
-    // in a run; the 80 are 8 bare, 24 awake at a ratio of 3, 1 asleep: 5 us to 28, and 9.6 at 0.2
+    // Oracle: hand arithmetic. 80 of the 100 devices replay. A run takes 20 us for the 10 of
+    // a bare pass, and 30 under replay: 4 for the 20 that do not, for the 80 24 awake and 1 asleep: 5 us to 28, and 9.6 at 0.2
     // awake. The assembly is 5 us awake or 1, so 1.8. 200 x 9.6 + 300 x 1.8 + 1,600 for the others
     // is 4,060 us; from none awake, 200 x 5 + 300 x 1 + 1,600 = 2,900 us over 1.3, to all awake,
     // 200 x 28 + 300 x 5 + 1,600 = 8,700 us by 1.3. Waking all is 200 x 23 + 300 x 4 = 5,800 us.
@@ -462,8 +467,8 @@ test "a replayed run is priced by the share of its transistors that is awake" {
     stages.rows = stages_fixture.rows ++ &[_]stages_file.Row{
         .{ .kind = .tran, .region = .assemble, .threads = 1, .awake = .none, .rows = &.{timeRow(1000, 1)} },
         .{ .kind = .tran, .region = .evaluate, .threads = 1, .awake = .none, .rows = &.{timeRow(80, 1)} },
+        .{ .kind = .tran, .region = .evaluate, .threads = 1, .awake = .all, .rows = &.{timeRow(10_000, 30)} },
     };
-    stages.evaluations = stages_fixture.evaluations ++ &[_]stages_file.Evaluation{.{ .kind = .tran, .threads = 1, .awake = .all, .rows = &.{.{ .size = 100, .ratio = 3 }} }};
     var placed = try plan.place(&machine, &features_fixture, .{}, .{});
     placed.what.bypass = .budget;
     var asked = askedOf(&placed);

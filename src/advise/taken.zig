@@ -22,7 +22,7 @@ const Circuit = core.circuit.Circuit;
 
 /// The rounds of one query, as `forecast.Rounds` counts them, and the share
 /// of the transistors that replay takes which each iteration evaluated; null
-/// without replay, or without a probe to count them.
+/// without replay.
 pub const Taken = struct { steps: u64, iterations: u64, awake: ?f64 = null };
 
 /// One stage of a run beside its forecast: the seconds its price gives the
@@ -36,7 +36,7 @@ pub fn roundsOf(extent: forecast.Extent, circuit: *const Circuit, replaying: ?*c
     if (extent == .tran) return .{
         .steps = @max(1, @as(u64, steps.accepted) + steps.rejected),
         .iterations = steps.iterations,
-        .awake = if (replaying) |features| awakeOf(features, ledger, row, steps.iterations) else null,
+        .awake = if (replaying) |features| awakeOf(features, steps) else null,
     };
     const least = forecast.least(extent);
     if (extent == .ac) return .{ .steps = least, .iterations = 0 };
@@ -72,14 +72,14 @@ pub fn setUp(ledger: *const probe.Ledger, rows: u32) ?f64 {
 
 // ---- private ----
 
-/// The share of the transistors replay takes that each of `iterations`
-/// evaluated, by the ledger's count; batches it does not take are evaluated
-/// whole beside them. Null without a probe, and where nothing can sleep.
-fn awakeOf(features: *const plan.Features, ledger: *const probe.Ledger, row: core.QueryId, iterations: u64) ?f64 {
+/// The share of the transistors replay takes that each iteration evaluated;
+/// batches it does not take are evaluated whole beside them. Null where
+/// nothing can sleep.
+fn awakeOf(features: *const plan.Features, steps: registry.analysis.Steps) ?f64 {
     var sleepers: u64 = 0;
     var whole: u64 = 0;
     for (features.models) |model| (if (model.replays) &sleepers else &whole).* += model.instances;
-    if (!probe.enabled or sleepers == 0 or iterations == 0) return null;
-    const evaluated: f64 = @floatFromInt(ledger.totals(row, .evaluate).items -| whole * iterations);
-    return @min(1, evaluated / @as(f64, @floatFromInt(sleepers * iterations)));
+    if (sleepers == 0 or steps.iterations == 0) return null;
+    const evaluated: f64 = @floatFromInt(steps.evaluations -| whole * steps.iterations);
+    return @min(1, evaluated / @as(f64, @floatFromInt(sleepers * steps.iterations)));
 }

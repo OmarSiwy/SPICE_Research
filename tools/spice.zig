@@ -1,13 +1,14 @@
 //! `circuit-spice`: a netlist in; its answers out. The command line of the
 //! netlist reader: it reads a deck, asks the library how to run it here, runs
-//! every pass of it, prints operating points and measurements, and writes the
-//! plots to a file. docs/frontend/ teaches the language.
+//! every pass of it, says before a long one how long it will take, prints
+//! operating points and measurements, and writes the plots to a file. docs/frontend/ teaches the language.
 //!
 //! Contents:
 //! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: gives each session the planner's choices.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
+const circuit_core = @import("circuit_core.zig");
 const advise = @import("advise");
 const exec = @import("exec");
 const frontend = @import("frontend");
@@ -38,6 +39,8 @@ const help =
 
 /// The most threads one may ask for.
 const threads_max = 1024;
+/// The seconds from which a deck's runs are told before they start.
+const told_from = 2;
 /// The most columns printed of a plot of one point.
 const printed_max = 400;
 
@@ -77,7 +80,7 @@ pub fn main(init: std.process.Init) !void {
     // The allocator several workers ask at once; the deck's own tables are its arenas'.
     const gpa = std.heap.smp_allocator;
     var notes: frontend.Notes = .init(gpa);
-    const status = answer(gpa, arena, io, arguments, &notes, writer) catch |err| status: {
+    const status = answer(gpa, init, arguments, &notes, writer) catch |err| status: {
         if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });
         break :status 2;
     };
@@ -114,7 +117,9 @@ fn plural(count: usize) []const u8 {
 }
 
 /// Reads and runs the deck; the process's status.
-fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+fn answer(gpa: std.mem.Allocator, init: std.process.Init, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+    const arena = init.arena.allocator();
+    const io = init.io;
     var single: exec.Pool = try .init(gpa, io, 1);
     defer single.deinit(gpa);
     var deck = try frontend.read(gpa, io, &single, notes, arguments.deck);
@@ -135,12 +140,29 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
         try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
         if (arguments.checks) return 0;
-        if (arguments.threads == null and job.session.queries.len != 0) {
-            const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
-            const advice = try advise.ask(gpa, arena, io, job.session, known);
+        if (job.session.queries.len != 0) {
+            var asked = job.session;
+            asked.overrides.threads = arguments.threads;
+            var known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
+            var advice = try advise.ask(gpa, arena, io, asked, known);
+            const runs: f64 = @floatFromInt(passes.len);
+            // This machine's own prices are read only where the wait may be long, and a deck runs without them.
+            var own: ?advise.calibration.Calibration = null;
+            if (advice.pick()) |pick| if (pick.seconds.high * runs > told_from) {
+                own = circuit_core.calibrationIn(init, null) catch null;
+            };
+            if (own) |*calibration| {
+                known.calibration = calibration;
+                advice = try advise.ask(gpa, arena, io, asked, known);
+            }
             if (advice.pick()) |pick| {
                 threads = pick.threads;
-                chosen.pins = pick.pins;
+                if (arguments.threads == null) chosen.pins = pick.pins;
+                if (pick.seconds.middle * runs > told_from) {
+                    const told: [3]advise.Duration = .{ .{ .seconds = pick.seconds.middle * runs }, .{ .seconds = pick.seconds.low * runs }, .{ .seconds = pick.seconds.high * runs } };
+                    try writer.print("about {f} on {d} thread{s}, {f} to {f}{s}\n", .{ told[0], threads, plural(threads), told[1], told[2], if (known.measuredHere()) "" else "; circuit-core calibrate measures this machine" });
+                    try writer.flush();
+                }
             }
         }
     }

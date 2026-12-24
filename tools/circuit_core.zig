@@ -8,6 +8,7 @@
 //!
 //! Contents:
 //! - `pub fn main(init: std.process.Init) !void`
+//! - `pub fn calibrationIn(init: std.process.Init, store: ?[]const u8) !?advise.calibration.Calibration`: this machine's, as `calibrate` saved it.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -85,7 +86,10 @@ pub fn main(init: std.process.Init) !void {
         return writer.flush();
     }
     const arguments = try sort(arena, words[2..]);
-    const store = try storeOf(init, arguments);
+    const store = arguments.store orelse try storeOf(init) orelse {
+        std.debug.print("no home folder to keep the calibration in; name one with store=<folder>\n", .{});
+        return error.InvalidArgument;
+    };
     if (std.mem.eql(u8, command, "calibrate")) {
         try calibrate(init, arguments, store, writer);
     } else if (std.mem.eql(u8, command, "estimate")) {
@@ -97,6 +101,20 @@ pub fn main(init: std.process.Init) !void {
         return error.InvalidArgument;
     }
     try writer.flush();
+}
+
+/// The calibration that `calibrate` saved in the folder `store`, or in the
+/// user's own for null; null where there is none, or none that this version
+/// reads, which it says on standard error. It lives as long as the process.
+pub fn calibrationIn(init: std.process.Init, store: ?[]const u8) !?advise.calibration.Calibration {
+    const text = try readStored(init, store orelse try storeOf(init) orelse return null, calibration_name) orelse return null;
+    return advise.calibration.parse(init.gpa, init.arena.allocator(), text) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        error.ParseZon, error.InvalidMachine => {
+            std.debug.print("the saved calibration cannot be read; run circuit-core calibrate\n", .{});
+            return null;
+        },
+    };
 }
 
 // ---- private ----
@@ -129,15 +147,11 @@ fn sort(arena: Allocator, words: []const [:0]const u8) !Arguments {
 }
 
 /// The folder of this user's calibration and log.
-fn storeOf(init: std.process.Init, arguments: Arguments) ![]const u8 {
+fn storeOf(init: std.process.Init) !?[]const u8 {
     const arena = init.arena.allocator();
-    if (arguments.store) |path| return path;
-    if (init.environ_map.get("XDG_DATA_HOME")) |base| if (base.len > 0) return std.fs.path.join(arena, &.{ base, "circuit-core" });
-    const home = init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE") orelse {
-        std.debug.print("no home folder to keep the calibration in; name one with store=<folder>\n", .{});
-        return error.InvalidArgument;
-    };
-    return std.fs.path.join(arena, &.{ home, ".local", "share", "circuit-core" });
+    if (init.environ_map.get("XDG_DATA_HOME")) |base| if (base.len > 0) return try std.fs.path.join(arena, &.{ base, "circuit-core" });
+    const home = init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE") orelse return null;
+    return try std.fs.path.join(arena, &.{ home, ".local", "share", "circuit-core" });
 }
 
 /// Measures this machine and saves what it measured.
@@ -183,14 +197,7 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     var circuit = try description.build(gpa, parsed);
     defer circuit.deinit();
 
-    const saved = try readStored(init, store, calibration_name);
-    const calibration = if (saved) |text| advise.calibration.parse(gpa, arena, text) catch |err| switch (err) {
-        error.OutOfMemory => return err,
-        error.ParseZon, error.InvalidMachine => unreadable: {
-            std.debug.print("the saved calibration cannot be read; calibrate again\n", .{});
-            break :unreadable advise.borrowed;
-        },
-    } else advise.borrowed;
+    const calibration = try calibrationIn(init, store) orelse advise.borrowed;
     const log = try forecast.history.parse(gpa, arena, try readStored(init, store, log_name) orelse "");
     const known: advise.Known = .{ .calibration = &calibration, .hardware = try advise.hardwareNow(gpa, arena, io), .log = log.records };
 

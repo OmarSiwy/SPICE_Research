@@ -3,7 +3,7 @@
 //! chain of CMOS inverters at several sizes runs each analysis a forecast
 //! covers, on one thread and on every core; the ledger's time in each stage
 //! over the rounds the run took is that stage's row, and the evaluation's
-//! over the machine file's bare pass is what a run makes of one. The same
+//! by the work of the machine file's bare pass. The same
 //! chain with wires between its stages then says what a wire's node adds.
 //! Where the planner lets transistors sleep, a transient runs as planned too,
 //! on the chain, one edge in it and nearly all asleep, and on as many stages in
@@ -41,12 +41,12 @@ pub const Sizes = struct {
     stages: []const u32,
     /// The chain that is run again with `wire_segments` in every wire.
     wired_stages: u32,
-    /// Timed runs of each, after one that is not.
+    /// Timed runs of the longest, after one that is not; a short one has more (`repeatsOf`).
     repeats: u32,
 };
 
 /// Up to 10,000 transistors.
-pub const full: Sizes = .{ .stages = &.{ 5, 50, 500, 5000 }, .wired_stages = 500, .repeats = 3 };
+pub const full: Sizes = .{ .stages = &.{ 1, 50, 500, 5000 }, .wired_stages = 500, .repeats = 3 };
 /// For tests and a quick look.
 pub const quick: Sizes = .{ .stages = &.{ 2, 10 }, .wired_stages = 10, .repeats = 1 };
 
@@ -79,9 +79,9 @@ const reference_rows: run.Parameters = .{
     .ac = &.{.{ .source = .from(1), .sweep = .{ .points = 50, .start = 1e6, .stop = 1e11 } }},
 };
 
-/// One size, one analysis and one thread count: the median nanoseconds of a
-/// round of each stage; for the evaluation, its ratio to the bare pass.
-const Measured = struct { size: [regions.len]u64, wires: [regions.len]u64, value: [regions.len]f64, bare: f64, awake: f64 = 1, sample: plan.machine.Sample };
+/// One size, one analysis and one thread count: the least nanoseconds of a
+/// round of each stage over the runs, for what else a machine does only adds; the evaluation's size is its bare pass in nanoseconds.
+const Measured = struct { size: [regions.len]u64, wires: [regions.len]u64, value: [regions.len]f64, devices: u64, awake: f64 = 1, sample: plan.machine.Sample };
 
 /// Measures the stage rows on this machine against `machine`, its own
 /// machine file. Every slice of the result lives in `arena`; `gpa` holds
@@ -105,24 +105,17 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const Mac
         var busy = try chain(gpa, stages, 0, busy_row);
         defer busy.deinit();
         for (kinds, 0..) |kind, kind_index| for (thread_counts, 0..) |threads, thread_index| {
-            table[(kind_index * thread_counts.len + thread_index) * sizes.stages.len + size_index] = (try timed(gpa, io, &circuit, kind, threads, false, machine, sizes.repeats)).?;
+            table[(kind_index * thread_counts.len + thread_index) * sizes.stages.len + size_index] = (try timed(gpa, io, &circuit, kind, threads, false, machine, repeatsOf(sizes, stages))).?;
         };
         for (thread_counts, 0..) |threads, thread_index| {
-            for ([_]*const Circuit{ &circuit, &busy }, &planned[thread_index * sizes.stages.len + size_index]) |each, *row| row.* = try timed(gpa, io, each, .tran, threads, true, machine, sizes.repeats);
+            for ([_]*const Circuit{ &circuit, &busy }, &planned[thread_index * sizes.stages.len + size_index]) |each, *row| row.* = try timed(gpa, io, each, .tran, threads, true, machine, repeatsOf(sizes, stages));
         }
     }
 
     var rows: std.ArrayList(forecast.Row) = .empty;
-    var evaluations: std.ArrayList(forecast.Evaluation) = .empty;
     for (kinds, 0..) |kind, kind_index| for (thread_counts, 0..) |threads, thread_index| {
         const measured = table[(kind_index * thread_counts.len + thread_index) * sizes.stages.len ..][0..sizes.stages.len];
         for (regions, 0..) |region, at| {
-            if (region == .evaluate) {
-                const ratios = try arena.alloc(forecast.RatioRow, measured.len);
-                for (measured, ratios) |one, *ratio| ratio.* = .{ .size = one.size[at], .ratio = one.value[at], .sample = one.sample };
-                try evaluations.append(arena, .{ .kind = kind, .threads = threads, .rows = ratios });
-                continue;
-            }
             const times = try arena.alloc(plan.machine.TimeRow, measured.len);
             for (measured, times) |one, *time| time.* = .{ .size = one.size[at], .microseconds = one.value[at] * 1e-3, .evidence = .measured, .sample = one.sample };
             try rows.append(arena, .{ .kind = kind, .region = region, .threads = threads, .rows = times });
@@ -131,7 +124,6 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const Mac
     for (thread_counts, 0..) |threads, thread_index| for (regions, 0..) |region, at| {
         var none: std.ArrayList(plan.machine.TimeRow) = .empty;
         var all: std.ArrayList(plan.machine.TimeRow) = .empty;
-        var ratios: std.ArrayList(forecast.RatioRow) = .empty;
         for (planned[thread_index * sizes.stages.len ..][0..sizes.stages.len]) |pair| {
             const asleep = pair[0] orelse continue;
             const busy = pair[1] orelse continue;
@@ -139,23 +131,20 @@ pub fn measure(gpa: Allocator, arena: Allocator, io: std.Io, machine: *const Mac
             // Waking never makes a round shorter: where it reads so, the difference is the clock's.
             const waking = @max(0, busy.value[at] - asleep.value[at]) / (busy.awake - asleep.awake);
             const least = @max(0, asleep.value[at] - asleep.awake * waking);
-            const unit: f64 = if (region == .evaluate) asleep.bare else 1;
-            try none.append(arena, .{ .size = asleep.size[at], .microseconds = least * unit * 1e-3, .evidence = .measured, .sample = asleep.sample });
+            try none.append(arena, .{ .size = if (region == .evaluate) asleep.devices else asleep.size[at], .microseconds = least * 1e-3, .evidence = .measured, .sample = asleep.sample });
             try all.append(arena, .{ .size = asleep.size[at], .microseconds = (least + waking) * 1e-3, .evidence = .measured, .sample = busy.sample });
-            try ratios.append(arena, .{ .size = asleep.size[at], .ratio = @max(least + waking, std.math.floatMin(f64)), .sample = busy.sample });
         }
         if (none.items.len == 0) continue;
         try rows.append(arena, .{ .kind = .tran, .region = region, .threads = threads, .awake = .none, .rows = none.items });
-        if (region == .evaluate) {
-            try evaluations.append(arena, .{ .kind = .tran, .threads = threads, .awake = .all, .rows = ratios.items });
-        } else try rows.append(arena, .{ .kind = .tran, .region = region, .threads = threads, .awake = .all, .rows = all.items });
+        try rows.append(arena, .{ .kind = .tran, .region = region, .threads = threads, .awake = .all, .rows = all.items });
     };
-    var result: forecast.Stages = .{ .rows = rows.items, .evaluations = evaluations.items };
+    var result: forecast.Stages = .{ .rows = rows.items };
     var wires: std.ArrayList(forecast.Wire) = .empty;
-    var circuit = try chain(gpa, sizes.wired_stages, wire_segments, 0);
+    const stages = sizes.wired_stages;
+    var circuit = try chain(gpa, stages, wire_segments, 0);
     defer circuit.deinit();
     for (kinds) |kind| for (thread_counts) |threads| {
-        const measured = (try timed(gpa, io, &circuit, kind, threads, false, machine, sizes.repeats)).?;
+        const measured = (try timed(gpa, io, &circuit, kind, threads, false, machine, repeatsOf(sizes, stages))).?;
         for (regions, measured.value, measured.size, measured.wires) |region, taken, size, count| {
             if (count == 0) continue;
             const without = result.price(kind, region, threads, .whole, size).?.nanoseconds;
@@ -236,17 +225,21 @@ fn timed(gpa: Allocator, io: std.Io, circuit: *const Circuit, kind: Kind, thread
                 .iteration => took.iterations,
                 .pass => took.steps + took.iterations,
             });
-            runs[repeat - 1] = spent * of_wall / often / @as(f64, if (region == .evaluate) bare else 1);
+            runs[repeat - 1] = spent * of_wall / often;
         }
     }
-    var measured: Measured = .{ .size = undefined, .wires = undefined, .value = undefined, .bare = bare, .awake = share, .sample = spreadOf(walls[0..repeats]) };
-    for (regions, &samples, &measured.value, &measured.size, &measured.wires) |region, *runs, *median, *size, *wires| {
-        std.mem.sort(f64, runs[0..repeats], {}, std.sort.asc(f64));
-        median.* = runs[repeats / 2];
-        size.* = forecast.sizeOf(region, features);
+    var measured: Measured = .{ .size = undefined, .wires = undefined, .value = undefined, .devices = forecast.sizeOf(.evaluate, features), .awake = share, .sample = spreadOf(walls[0..repeats]) };
+    for (regions, &samples, &measured.value, &measured.size, &measured.wires) |region, *runs, *least, *size, *wires| {
+        least.* = std.mem.min(f64, runs[0..repeats]);
+        size.* = if (region == .evaluate) @intFromFloat(@max(1, bare)) else forecast.sizeOf(region, features);
         wires.* = forecast.wiresOf(region, features);
     }
     return measured;
+}
+
+/// The timed runs of a chain of `stages`: a short run is as easily disturbed whole.
+fn repeatsOf(sizes: Sizes, stages: u32) u32 {
+    return @min(repeats_max, sizes.repeats * @max(1, 500 / stages));
 }
 
 /// The sample of runs that took `walls`, which it sorts.
