@@ -7,7 +7,8 @@
 // capacitances.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
-// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 are taken, as mos1temp.c takes them;
+// the body effect's partial is the slope of the current with the body forward too (docs/DECISIONS.md M13).
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -98,7 +99,7 @@ module mos1(d, g, s, b);
     real gmn, sid, alpha, coxn, fln;
     // bias-dependent
     real vgs, vds, vbs, vbd, vgd, mode, vdsx, vgsx, vbx, vcrits, vcritd;
-    real vonp, sarg, sarg0, vbx0, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
+    real vonp, sarg, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
     real vdsp, vddif, vddif1, vddif2, cgsp, cgsh, cgdh, cgbh, chgs, chgd;
     real capgs, capgd, capgb;
     real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
@@ -329,16 +330,10 @@ module mos1(d, g, s, b);
         vdsx = mode * vds;                      // |vds|
 
         // ============ drain current (Shichman-Hodges) =====================
-        // ngspice's gmbs is gm*gamma/(2*sarg) on both branches of the root
-        // (mos1load.c:487-491), not the slope of its Taylor continuation
-        // above vbx = 0. The frozen copies make AD differentiate
-        // sarg - (vbx - vbx0)/(2*sarg) there: same value, ngspice's slope.
+        // Above vbx = 0 ngspice stamps gm*gamma/(2*sarg) (mos1load.c:487-491),
+        // which is not the slope of the straight line sarg follows there. The
+        // slope is kept here, and its AC is off by that much.
         sarg = sbody(vbx, phit);
-        if (vbx > 0.0 && sarg > 0.0) begin
-            (* vera_nodiff *) sarg0 = sarg;
-            (* vera_nodiff *) vbx0 = vbx;
-            sarg = sarg0 - (vbx - vbx0) / (2.0 * sarg0);
-        end
         von = vbit * type + gammax * sarg;
         vgst = vgsx - von;
         if (vgst > 0.0) vdsat = vgst; else vdsat = 0.0;

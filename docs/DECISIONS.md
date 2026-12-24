@@ -1861,14 +1861,15 @@ asks `$param_given` where the kernels are cut, so that no BSIM4 kernel builds: M
 leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
 bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
 (`vera_nodiff`), "under which process kits were fitted"; here it is free again, held by a test against the curve, and three decks of the corpus
-stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: MOS1 to 3, 6 and 9, both HFETs and MESA hide `dC/dV` of
-their capacitances and the predictor's voltages, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *One does break
-the rule and is open:* MOS1's body slope with the body forward (at 0.3 V the AC has 1.69e-4 S, the curve 1.33e-4). BSIM4 with VTL did too (M14).
+stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: both HFETs and MESA hide `dC/dV` of
+their capacitances, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *Two broke
+the rule and are mended:* MOS1's body slope with the body forward (at 0.3 V the AC had 1.69e-4 S, the curve 1.33e-4), which two frozen copies had held at `mos1load.c`'s; and BSIM4 with VTL (M14).
+The survey of partials had missed MOS1's, for it ran default cards, whose `gamma` is 0, beside a bulk junction at a volt that hides every slope of the channel. It runs the five old levels now with a body effect, short-channel terms and hardly a junction (`tests/models.zig`): MOS1 was the only one wrong.
 *Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
 totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
 1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
 *Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
-ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
+ngspice (of MOS3 at 1 MHz the charges alone: `mos3load.c` leaves the slope of vdsat out), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
 runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
 so bipolars with an area are judged by its head (5314f238).
 *A charge without a function.* Meyer's capacitances (MOS1, 2, 3, 6 and 9) are no slope of any charge, so the model has none to define: its charge is the sum along the path that ngspice adds up (M6), and its partials are the slopes of that sum from the last accepted point: `(C(v) + C)/2 + C'(v) (v - v0)/2`,

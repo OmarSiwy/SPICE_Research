@@ -343,6 +343,36 @@ test "BSIM4's derivatives are its values' slopes under the settings its default 
     }
 }
 
+test "the old MOS levels' derivatives are their values' slopes with a body effect and short-channel terms" {
+    // Oracle: as above. A default card has `gamma` 0, and a bulk junction at a volt conducts so much that no slope of
+    // the channel shows beside it: these cards have the first and hardly any of the second. A body biased forward,
+    // where the root of the body effect goes on as a straight line, is among the biases (DECISIONS M13).
+    const gpa = testing.allocator;
+    const P = device.Parameter;
+    const every = [_]P{ .{ .name = "w", .value = 1e-5 }, .{ .name = "l", .value = 2e-6 }, .{ .name = "vto", .value = 0.4 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "tox", .value = 2e-8 }, .{ .name = "is", .value = 1e-30 } };
+    const short = [_]P{ .{ .name = "nsub", .value = 1e16 }, .{ .name = "nfs", .value = 1e11 }, .{ .name = "delta", .value = 1 }, .{ .name = "xj", .value = 3e-7 }, .{ .name = "vmax", .value = 1e5 } };
+    const third = short ++ [_]P{ .{ .name = "theta", .value = 0.1 }, .{ .name = "eta", .value = 0.5 }, .{ .name = "kappa", .value = 0.3 } };
+    var wrong: u32 = 0;
+    for ([_]struct { []const u8, []const P }{
+        .{ "mos1", &.{.{ .name = "lambda", .value = 0.05 }} },
+        .{ "mos2", &(short ++ [_]P{ .{ .name = "ucrit", .value = 1e4 }, .{ .name = "uexp", .value = 0.1 }, .{ .name = "neff", .value = 2 } }) },
+        .{ "mos3", &third },
+        .{ "mos6", &.{ .{ .name = "gamma1", .value = 0.05 }, .{ .name = "sigma", .value = 0.05 }, .{ .name = "lambda0", .value = 0.05 }, .{ .name = "lambda1", .value = 0.01 } } },
+        .{ "mos9", &third },
+    }) |case| {
+        const kind = std.meta.stringToEnum(device.Kind, case[0]) orelse continue;
+        const said = try std.mem.concat(gpa, P, &.{ &every, case[1] });
+        defer gpa.free(said);
+        const card = try device.prepare(gpa, kind, said, &.{});
+        defer gpa.free(card);
+        expectSlopes(kind, card, null) catch |err| {
+            if (err == error.OutOfMemory) return err;
+            wrong += 1;
+        };
+    }
+    try testing.expectEqual(0, wrong);
+}
+
 test "the residual-only mode equals the values of the full evaluation, bitwise" {
     // Oracle: the full evaluation, whose values VerA computes in a family
     // that carries every lane; the residual-only one carries the `ddx` lanes only.
