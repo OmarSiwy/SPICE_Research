@@ -41,7 +41,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         assert(K.unknowns.len <= 64);
         for (K.unknowns[0..T.terminal_count], 0..) |unknown, terminal| if (unknown != terminal) @compileError("kernel " ++ name ++ " merges a terminal");
         assert(T.instance_fields.len == 1); // `mfactor`, which the kernel applies
-        assert(K.limits == @hasDecl(V, "limit"));
+        assert(!K.limits or @hasDecl(V, "limit"));
     }
     // The kernel's unknown each unknown of the device is.
     const place = comptime places: {
@@ -133,10 +133,19 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         }
 
         /// Inputs: the iterate, the previous point, the multiplier.
-        /// Outputs: the point to evaluate at.
+        /// Outputs: the point to evaluate at. A model whose limiter reads what its last solve
+        /// left (MOS1's threshold) has none in its kernel and limits itself, one element at a time.
         pub fn limit(chunk: *const abi.Chunk) callconv(.c) void {
-            if (comptime !K.limits) unreachable;
-            run(.limit, 2 * n, n, chunk);
+            if (comptime !@hasDecl(V, "limit")) unreachable;
+            if (comptime K.limits) return run(.limit, 2 * n, n, chunk);
+            for (chunk.first..chunk.end) |element| {
+                var points: [2][T.unknown_count]f64 = undefined;
+                for (&points, 0..) |*point, which| for (point, place) |*value, unknown| {
+                    value.* = chunk.inputs[which * n + unknown][element];
+                };
+                const result = V.limit(Bare, modelOf(chunk.card), &V.Instance{}, points[0], points[1], sim);
+                for (chunk.outputs[0..n], K.unknowns) |column, unknown| column[element] = result.x[unknown];
+            }
         }
 
         /// Inputs: unknowns, multiplier, latches. Outputs: the latches an

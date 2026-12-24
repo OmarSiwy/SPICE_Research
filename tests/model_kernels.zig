@@ -413,7 +413,7 @@ test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or no
         };
         defer circuit.deinit();
         const name = std.mem.span(device.layoutOf(kind).name);
-        const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
+        const steered = !std.mem.startsWith(u8, name, "gummel_poon") and !std.mem.startsWith(u8, name, "diode");
         errdefer std.debug.print("{t}\n", .{kind});
         try testing.expectEqual(steered, device.gated(circuit.batches[0]));
     }
