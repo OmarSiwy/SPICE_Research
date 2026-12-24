@@ -129,3 +129,25 @@ What hangs on it: `logic_1k_flipflop` takes 0.63 of its time with replay pinned 
 # Set aside: Meyer's gate charge (23 December 2026)
 
 The lead is proving that models whose gate charge is Meyer's (MOS 1, 2, 3, 6 and 9 with `tox`, MESA) stage capacitance times voltage as a charge in our core, and that this error does not shrink with the step. Until that is mended the five circuits with such a model, `gm6`, `ldo_load_step`, `hussamp`, `ab_opamp` and `ab_integ`, are the kind `meyer`, which the judge leaves out of everything. The verdicts above were reached with them; without them none changes ([log](logs/without-meyer.txt)). `ab_opamp`'s two arms still differ from each other, which no model explains.
+
+# Verdict 6: more care, and which knob (SC5)
+
+SC5 says two things a user reads as advice: the core makes ngspice's error "to 0.1 mV on the twelve busy cases", and who wants a more careful grid takes `trtol`. The first stood on one run a case against 45.2; the second on ngspice's runs, not the core's, of logic, SRAM, samplers and one family of rings.
+
+## Line, committed before its runs
+
+**Knobs**, each turned alone on the default core, no pin, as a user would: `trtol` 3.5 and 1 (7 is the default); `reltol` 1e-4 (1e-3); the longest step, the fourth number of `.tran`, at a half and a quarter of ngspice's own.
+**Runs:** every circuit of the table but the kind `meyer`, each setting five times with all tolerances 0.1% apart, averaged. Error and work (Newton iterations, rejected steps included) over those of the default; families, kinds, floor and the judge's own test of a reference as above.
+**SC5's first sentence stands** if the default's worst error is within 0.1 mV of ngspice 47's on every circuit of the runs of verdicts 1 to 4 (kind `meyer` left out), else it is replaced by what they say by kind.
+**`trtol` stands as the advice** if at 1 it leaves at most 0.8 of the rms error on the mean of every kind, and costs no more iterations than a shorter longest step does for the same error, on the mean over all families (read off the line through the default, the half and the quarter, in logarithms). Else the table by kind is the advice.
+
+What I expect: it does little where nearly every step stands at the longest length, rings, chains and layouts.
+
+## Result: `trtol` falls as the advice (23 December 2026)
+
+2,910 runs on 97 circuits, 80 of them judged ([log](logs/knobs.txt)); the table by kind is in DECISIONS SC5.
+
+- **The first sentence falls.** The default's worst error is more than 0.1 mV from ngspice 47's on ten circuits. On five it is smaller: `charge_pump` by 4.6 mV, `u_mixed_chain` 1.4, `lc_vco` 0.4 of 995, `v_logic_5k` and `w_mixed_chain` 0.2. On `load_switch` it is 1.5 V larger of 7.6, where the steps move with every digit. The other four, `pll_1k`, `ring_pss_1k`, `soi_ring` and `caravel_clocking_use`, start from given values and were run before SC14 mended that; since then they are at 1.00, 1.00, 1.00 and 1.04 of its worst error.
+- **`trtol` falls** by the first half of its line: at 1 it leaves more than 0.8 of the rms error in four kinds, logic 0.97, amplifier 0.93, resonator 0.97 and layout 1.02. It holds the second half, 0.89 of the iterations of a shorter step at the same error.
+- **What I expected** was right for chains, meshes, rings, resonators and layouts, and wrong in leaving out amplifiers and most of the logic.
+- **`pll_1k` stands on an edge** ([log](logs/pll-steps.txt)): at a longest step of 0.18 to 0.35 of ngspice's it takes another path and is 425 mV off, at an eighth it is back at the reference. Its error at one step says which path was taken, not how careful the run was.

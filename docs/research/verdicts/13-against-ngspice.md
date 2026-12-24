@@ -104,9 +104,20 @@
 - **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and some points more. The core had none until 23 December.
 - **What it costs.** `pll_1k`, a PLL in transistors: 463 mV rms where ngspice 47 has 14.66. With a source on an idle node that has its one corner there: 14.65. `ring_pss_1k` 69.0 mV, 65.9 with it, ngspice 66.2. `lc_vco` and `crystal_oscillator` do not care.
 - **Built** (DECISIONS SC14), on ngspice's own grid alone: `pll_1k` 1.000 of 47's error, the four layouts at its points, rejections and iterations to the last one, 93 circuits from an operating point at the same bits.
+- **What it does not show.** `pll_1k` stands on an edge: at longest steps of 0.18 to 0.35 of ngspice's it falls to the other path with the corner as well. The corner makes the core take ngspice's path, not a better one.
 - **Lesson.** The difference was known and written down as three points more. *Do:* give a named difference its price on a circuit that remembers its start.
 - **On a card.** The host chooses the step.
 - **Best number.** 463 to 14.66 mV rms (measured in core). **Where:** `tran.Params.corner` in `src/analysis/tran.zig`; [given-values.txt](../../../research/kinds/logs/given-values.txt), [first-print-corner.txt](../../../research/kinds/logs/first-print-corner.txt).
+
+### NG-Trtol `trtol` as the knob for less error: DISCARDED
+
+- **What it is.** SC5 told a user who wants a more careful grid to lower `trtol`. The ground was a table of ngspice's runs on logic, SRAM, samplers and one family of rings.
+- **What it gives, on 80 circuits of nine kinds.** `trtol=1` leaves 0.76 of the rms error for 1.16 of the iterations on the mean, but 0.93 to 1.02 on logic, amplifiers, resonators and layouts. SRAM keeps 0.15 to 0.39, power circuits 0.29.
+- **What works everywhere.** The longest step at a half: 0.40 for 1.56, between 0.29 and 0.61 in every kind.
+- **Reasoning.** `trtol` moves the truncation bound. Where nearly every step stands at the longest length there is nothing to move.
+- **Where it is right.** Where truncation holds the step it is the cheaper of the two, 0.89 of the iterations at the same error on the mean, 0.6 to 0.9 on SRAM.
+- **On a card.** The same steps.
+- **Best number.** 0.15 of the rms error on `sram_10k` (measured in core). **Where:** [knobs.txt](../../../research/kinds/logs/knobs.txt).
 
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 

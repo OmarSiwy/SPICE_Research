@@ -165,6 +165,7 @@ NG-FirstPrint	taken, measured: pll_1k's error 31.6 times ngspice's to 1.000	take
 NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
 NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	counted: 1.43x fewer iterations on logic_1k, 0.72x on wires (c-corner); worse on 7 of 8 cases with an estimate (c-through)	counted in a window: 173 rounds for 218 at W = 8, at 1.3x ngspice's error
+NG-Trtol	closed as the one advice, measured: it does nothing where the longest step holds	closed with it: the same steps
 own-indep	measured: work on several steps at once is the independence that is left; priced 2.3x on 16 cores for logic_1k at W = 8	counted: 93 dependent rounds in place of 1,180 at W = 64 for 4.7x the evaluations; ring_1k 24, sampler_1k 30, sram_1k 26
 pf-cross	closed, measured: its verdict	cannot exist there: a card has no lines that move between cores' private caches, and no prefetch for them
 pf-read	closed, measured: its verdict	cannot exist there: a card has no software prefetch; its answer to a slow read is another thread
