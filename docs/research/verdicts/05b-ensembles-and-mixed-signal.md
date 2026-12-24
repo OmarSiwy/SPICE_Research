@@ -243,3 +243,19 @@ Topic file: [05-other-analyses.md](../05-other-analyses.md). An ensemble's sampl
 - **Assumed; does it still hold?** Holds; synthetic generator.
 - **Improve or reopen.** Used by the planner's digital share.
 - **Evidence.** measured, toy. [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 timescales 4.3 Prototype](../sources/r3/timescales/REPORT.md#43-prototype-s4_mixedpy-measured-here). Code: `src/run/features.zig` (`digital_share`).
+
+### event-first-step The first step after an event judged as a run's first: DISCARDED
+
+- **What it is.** The step after a device's current jumps is taken as proposed, and the order rises once enough points lie behind the event. Asked for by request 67.
+- **Reasoning.** The truncation test takes the jump for curvature over the step before it: 155 A into 200 pF, 2.5 ps behind it, asks for 1e-17 s.
+- **Why closed.** The runs did not stop for that: ngspice takes such steps and goes on. With [newton-rounding](03-operating-point-and-newton.md#newton-rounding-a-solve-left-with-nothing-but-rounding-has-converged-taken) alone all finish. By itself this finished 20 of 24, and an oscillator's period went from 0.02 to 0.13 ns off.
+- **What would improve or reopen it.** It saves 6% of the points at `reltol=1e-6`; a circuit where the steps after events are most of the run.
+- **On a card.** Does not apply: which step is taken is the host's.
+- **Evidence.** DECISIONS SC18.
+
+### event-landing A landing past its level sent back once more: DISCARDED
+
+- **What it is.** A step sent to a level is solved anew and may end past it; it is taken again to the crossing found in it, three times at most.
+- **Why closed.** Its line allowed no circuit 2% more error in the times of its events. One gains (0.55 of the error), three lose (1.2 to 1.9 times). The 1.3 ns that asked for it rested on one run of ngspice's, whose single runs scatter from 9.3 ns short to 2.9 long.
+- **On a card.** Does not apply: which step is taken is the host's.
+- **Evidence.** DECISIONS SC18, [times.txt](../../../research/events/logs/times.txt).

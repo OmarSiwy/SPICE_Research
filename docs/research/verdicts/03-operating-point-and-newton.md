@@ -372,3 +372,13 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **On a card.** The same circuits; their operating points are found on the host.
 - **What would improve or reopen it.** A start on which every rung of ours fails and Xyce's does not.
 - **Evidence.** Xyce 69b98784, Users' Guide, "MOSFET Continuation". Not run against ours on a hard start: we have none.
+
+### newton-rounding A solve left with nothing but rounding has converged: TAKEN
+
+- **What it is.** At the last iteration allowed, a lane that no device limits has converged if every row's residual is under 1e-12 of the terms it was summed from, or under `vntol` on a branch. A node has no floor: where next to nothing holds it, `abstol` is volts.
+- **Reasoning.** The residual is formed at the rounded iterate. In a step of 1e-16 s one last digit of 5 V on 22 uF is 2e-4 A, so two iterates never agree; the retry at an eighth of the step is eight times worse, and the run ends in "timestep too small". ngspice's capacitor puts one number into the right-hand side whatever the iterate, so its second iterate repeats the first.
+- **Result.** Of 88 runs of eleven circuits with switches none stops (4 before, one of ngspice 47's); the runs that only now finish have 0.004 to 0.64 of ngspice's error. A charge pump that crawled through 4.6 million points takes 18,000. A run that is never asked keeps its bytes.
+- **What it assumed wrongly at first.** Eight roundings of a row's terms: a diode's own charge is a small difference of large ones, 500 last digits were seen.
+- **What would improve or reopen it.** The window's Newton (`src/window`) has no such rule; no circuit that stops there is known.
+- **On a card.** The test is a row sum asked once in a failing solve: it goes with the host's Newton control.
+- **Evidence.** DECISIONS SC18, [stops.txt](../../../research/events/logs/stops.txt), [against.txt](../../../research/events/logs/against.txt).
