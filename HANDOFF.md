@@ -14,7 +14,7 @@ Written 23 December 2026, brought up to date the same evening on the owner's own
 The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants "the ultimate SPICE engine": a circuit-solver **core** in Zig 0.17.1, with the cleanest and most performant code, built from all the research.
 
 - **Goal: 50 times ngspice, mostly on larger circuits** (10,000 transistors up, extracted layouts). 3 times is the floor on every case. It holds (least: 3.16) **on the 67 circuits timed so far, all CMOS**: 63 of 101 categories of circuit had none (`research/coverage/`, branch `coverage`), and there it is unproven.
-- **Core only.** No netlist reader. The command line (`circuit-core estimate | run | calibrate`) is a thin example.
+- **The core stands by itself**; a netlist reader comes on top of it, in `src/frontend/` (the owner, 23 December: "I want the netlist reader yes"). It consumes the core as a library, nothing below imports it, and others can put their own front end in its place. Plan: `docs/FRONTEND.md` on branch `frontend`, built in a session of its own. The command line (`circuit-core estimate | run | calibrate`) is a thin example.
 - It chooses CPU or GPU, every method and the worker count by itself, forecasts the run time, and every choice can be pinned.
 - Last: a comprehensive yet brief IEEE paper on all ideas tested and why this design is an optimum.
 
@@ -34,6 +34,8 @@ The owner (GitHub OmarSiwy; also ESpice, VerA under Scouren, and Gompute) wants 
 | Ideas | None is closed until judged on both CPU and GPU. GPU: work is cheap, dependence is expensive |
 | Accuracy | Careful with ideas that lose it. ngspice is a competitor, not the truth: the reference is a run at maximum accuracy |
 | GPU path in the core | Approved 23 Dec: about 1,000 lines in `src/` "if they add performance". So it merges only if it holds its line on the RTX 3070 (`digital_pll_use` in at most 0.85 of four cores' time, `research/campaign/card/core/README.md`); 1,200 lines is a stop |
+| RSpice | Left out (23 Dec, the owner's word: "up to you"). Its licence 2.0 forbids use of the program, its source or its documentation for a competing simulator, so nobody reads, builds or runs it. What we hold came from ESpice's notes on an older version: four ideas tested and dropped, `RS-Volt` not pursued |
+| sky130's own cards | They are slow in the core (body nodes, `rbodymod=1` on all 801 cards), so the core is mended, and a deck with them stays as a test case whichever side was at fault (23 Dec) |
 | AMD GPUs | The path stays open, marked never run (it compiles for gfx90a and gfx942) |
 | TI's patented joint solve | Agreed: not in our code |
 
@@ -68,11 +70,10 @@ that follow the caller's L3 (KR8). Over eight circuits with 16 cores allowed: 0.
 |---|---|---|
 | on its own branch, `espice` | **Wrong answers called complete.** A bipolar operating point at -330 kV on 5 V (`schmitt_sweep`, `vdc s` at 0.98) | First of all. The cause traced against ngspice's `bjtload.c`; then a balance of currents at every accepted operating point (reopens L4) |
 | `coverage`, `analyses` | 53 circuits for the 63 empty categories, against ngspice, nine held out | First table being made. It ranks what comes next |
-| `held-internal`, then `held-flows`, `solver` | A coil, a source between nodes or a transistor's own nodes refuse the held factor for the whole circuit; the refusal costs 6.6x on one core and 12x on four of `logic_10k` | Lines in docs/research (`held-internal`, `held-flows`). Win back 80% |
-| `corner-halves` as the start, `steps` | ngspice since 46 takes two equal steps before a corner: rms error 0.45 to 0.93 of 45.2's on 14 decks, one run each | Judged by pairs; then the core takes it and the oracle moves to ngspice 47 |
-| `third`, `steps` | Third-order current. Worth time only on steps of our own, which would be a value of `grid`, off by default (SC12) | After the corner rule, which may be the same error; read both on the tuning circuits first |
-| `card-core`, `card` | The card path. The whole loop runs on the RTX 3070 with the CPU's steps; `digital_pll_use` 0.98 s where 0.861 is asked, and the newest CPU takes 0.97 | Five cuts, outside `src/` (frozen at 1,060 lines). Then the owner decides on size with both times. The paid run comes last |
-| `rivals`, `rivals` | VACASK, Xyce, ngspice 47: what they have that we have not, and where they win | Two tables, then lines. RSpice is out: its licence 2.0 forbids it (owner asked) |
+| `solver` | A device's own nodes, coils and sources between nodes no longer refuse the held factor (HF12, HF13, merged). Left: the operating point behind a coil (`coil-start`), then **BSIM4 with body nodes, sky130's own cards: 5 to 7 times slower than ours** | `logic_1k` and `logic_10k` with those cards at most 1.5 times the time of the plain ones |
+| `kinds`, `steps` | Accuracy verdicts that rest on too few kinds of circuit: the published point, replay's budget, the held solve's stop, internal nodes held | One set of runs, arms one by one, limits fixed beforehand. Before it: the corner rule and ngspice 47 are in (SC13), third order is closed on both grids |
+| `card-core`, `card` | The card path holds its line on the RTX 3070: `digital_pll_use` 784 ms, 0.794 of the pinned CPU and 0.788 of the newest; `logic_10k` 192 ms, slower than four cores. Half in `src/` (1,087 lines), half a program (`zig build card-window`), some 2,350 in all | One paid run on an H100 of that program, the owner present, before the size is decided; the smallest size that holds |
+| `rivals`, `rivals` | VACASK, Xyce, ngspice 47: no one faster on any of 20 circuits; under 3x ngspice are four tiny ones, a linear RC and VACASK's multiplier of 10,112 PSP103 | PSP103's kernel (request 48, in VerA), then one solve a step for circuits without devices (ES-C3) |
 | `espice` | The same for ESpice without its solver, and its card path | After the wrong answers |
 
 **Later**
