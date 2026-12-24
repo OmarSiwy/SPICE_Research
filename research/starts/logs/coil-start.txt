@@ -5,3 +5,43 @@ Taken if, at the defaults and one worker,
 1. `logic_10k` behind 1 nH and 0.1 ohm finds its operating point in at most 4 iterations, two more than with 1 mohm in the coil's place (2); today 97. The kill line of the index is 10.
 2. no rail behind a coil that is no supply's (a converter's output, an amplifier's load, a tank) takes more iterations from this start than the ladder takes from zero, plus `itl4` where the start is given up, and none ends at another point.
 3. every deck without a coil keeps its bytes, and its start its time.
+
+Result, the same day, 34e84d55 against main 4df83457. Taken; all three parts of the line hold.
+1. Operating point alone, iterations: logic_10k_coil 97 (96 up the gmin ladder) to 2, logic_1k_coil 88 (87) to 2. 196 to 20 ms and 16 to 2 ms (one busy run each).
+2. Coils that are no supply's: iterations from zero, from main's start, from this one. Every point is the one from zero within 1e-15 V.
+circuit                                           zero   main  main, waves   here  here, waves  
+converter, high side on, 10 ohm                      4      2            2      3            3  
+converter, low side on                               4      2            2      2            2  
+converter, both off                                  3      2            2      2            2  
+converter driven half way                            5      2            2      2            2  
+boost, switch on                                     7      2            2      2            2  
+amplifier, peaking coil under 1k                     6      2            2      2            2  
+coil in the source                                   4      2            2      2            2  
+tank, a cross-coupled pair                           8      8            2      8            2  
+tank behind 50 ohm                                   5      2            2      4            4  
+choke biases a gate                                  4      2            2      3            3  
+coils between stages                                11      2            2      2            2  
+a ladder of 40 coils and loads                       3      2            2      2            2  
+a rail behind a choke of 1 kohm                     45      2            2      2            2  
+two bond wires and a mesh behind 5 ohm              12      2            2      2            2  
+Coils with a resistance of their own, which the search does not look at (tests/wave_order.zig with `rs` typed in, from zero and from this start):
+rs, ohm     grid of 278 ohm behind the coil, input 0.55 V, 0 V     converter on, off, half on     pair on two coils
+0           15, 2    7, 2                                           4, 3    4, 2    3, 2           4, 3
+100         10, 10   8, 2                                           6, 5    4, 2    4, 3           4, 3
+1,000       25, 35   25, 5                                          6, 5    4, 2    5, 4           5, 4
+10,000      26, 36   26, 4                                          6, 5    5, 2    5, 4           7, 6
+35 and 36 are the start given up after `itl4`, as the line allows. The points are the same.
+3. Decks without a coil: 21 of 21 keep every byte (one worker). Clock, seven pairs in turns, B this and A main:
+logic_1k_coil          A    253.23 ms  B    237.35 ms  B/A 0.939 (0.930 to 1.001)  BYTES DIFFER
+logic_10k_coil         A   1605.36 ms  B    626.30 ms  B/A 0.393 (0.368 to 0.421)  BYTES DIFFER
+logic_1k               A    159.30 ms  B    159.24 ms  B/A 0.997 (0.961 to 1.054)  same bytes
+logic_10k              A    310.73 ms  B    311.63 ms  B/A 1.002 (0.982 to 1.027)  same bytes
+geometric mean         B/A 0.779, 1 worker(s) on 4-7
+ALONE on 4-7 (others: 7% of a core)
+logic_1k_coil          A    139.74 ms  B    128.03 ms  B/A 0.936 (0.819 to 0.957)  BYTES DIFFER
+logic_10k_coil         A    920.96 ms  B    324.66 ms  B/A 0.351 (0.350 to 0.355)  BYTES DIFFER
+logic_1k               A     88.99 ms  B     90.13 ms  B/A 0.996 (0.972 to 1.022)  same bytes
+logic_10k              A    134.66 ms  B    134.00 ms  B/A 0.995 (0.979 to 1.044)  same bytes
+geometric mean         B/A 0.755, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 1% of a core)
+Error of the coil decks against their fine references, before and after: logic_1k_coil 0.94397 mV rms, 11.2773 worst; logic_10k_coil 0.03189 and 0.3518. The same to every digit shown.

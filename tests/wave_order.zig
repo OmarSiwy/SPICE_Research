@@ -311,7 +311,8 @@ test "where no ideal source holds a rail, the start falls back to the ladder's p
     // (2.5 - x) / 10k = 1.43e-4 (V - 0.5)^2: 1.202 V. Inductor: a short, 1.2 V. Sink:
     // 3.5 mA through the loads, 1.2 - 0.972 V under the supply on the other mesh. The
     // meshes drop under 5 mV and the stages leak under 1 uA each. Ten iterations are
-    // `itl4`, what a start that does not converge costs (DECISIONS ST2).
+    // `itl4`, what a start that does not converge costs (DECISIONS ST2). A coil is a wire at
+    // rest, so behind one the start is what it is behind the source itself (DECISIONS ST4).
     const gpa = testing.allocator;
     const Case = struct { feed: circuits.Feed, node: usize, volts: f64 };
     for ([_]Case{
@@ -332,7 +333,58 @@ test "where no ideal source holds a rail, the start falls back to the ladder's p
         try testing.expectApproxEqAbs(case.volts, waved.results[0].data[case.node], 10e-3);
         try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
         try testing.expect(waved.iterations[0] <= zero.iterations[0] + 10);
+        if (case.feed == .inductor) try testing.expect(waved.iterations[0] <= 4);
     };
+}
+
+test "a coil that is no supply's costs the start no iteration over Newton from zero, and no other point" {
+    // Oracle: Newton from zero, whose start knows nothing of coils. A converter with 1.2 V of supply, a 10 ohm load behind
+    // its coil and its upper switch on, off, or half on with the lower; and a cross-coupled pair on two coils behind 50 ohm.
+    const gpa = testing.allocator;
+    for (0..4) |which| {
+        var circuit = built: {
+            const n = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &.{ .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+            defer gpa.free(n);
+            const p = try device.prepare(gpa, .bsim4va, cards.bsim4_pch.parameters, &.{ .{ .name = "w", .value = 200e-6 }, .{ .name = "l", .value = 0.1e-6 } });
+            defer gpa.free(p);
+            var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 5, .name_bytes = 5, .voltage_sources = 2, .resistors = 2, .batches = 3 });
+            errdefer b.deinit();
+            const supply = b.node("d");
+            const gate = b.node("g");
+            const left = b.node("l");
+            const right = b.node("r");
+            b.voltageSource(supply, core.circuit.ground, 1.2);
+            b.voltageSource(gate, core.circuit.ground, ([_]f64{ 0, 1.2, 0.6, 0 })[which]);
+            const pair: u32 = if (which < 3) 1 else 2;
+            const pulls = try device.productionCard(&b, .bsim4va, n, pair);
+            const coils = try device.card(&b, .lrs, .{}, pair);
+            if (which < 3) {
+                const switches = try device.productionCard(&b, .bsim4va, p, 1);
+                try switches.instance(&b, &.{ left, gate, supply, supply }, &.{});
+                try pulls.instance(&b, &.{ left, gate, core.circuit.ground, core.circuit.ground }, &.{});
+                coils.instance(&b, .{ left, right }, .{ .l = 1e-6 });
+                b.resistor(right, core.circuit.ground, 10);
+            } else {
+                const middle = b.node("m");
+                b.resistor(supply, middle, 50);
+                coils.instance(&b, .{ middle, left }, .{ .l = 1e-9 });
+                coils.instance(&b, .{ middle, right }, .{ .l = 1e-9 });
+                try pulls.instance(&b, &.{ left, right, core.circuit.ground, core.circuit.ground }, &.{});
+                try pulls.instance(&b, &.{ right, left, core.circuit.ground, core.circuit.ground }, &.{});
+            }
+            break :built try b.finish();
+        };
+        defer circuit.deinit();
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const zero = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .continuation });
+        const waved = try operatingPoint(gpa, arena.allocator(), &circuit, .{ .initialiser = .wave_order });
+        errdefer std.debug.print("circuit {d}: {d} iterations from zero, {d} after the pass\n", .{ which, zero.iterations[0], waved.iterations[0] });
+        try testing.expectEqual(.complete, zero.statuses[0]);
+        try testing.expectEqual(.complete, waved.statuses[0]);
+        try expectWithinAcceptance(&circuit, zero.results[0].data, waved.results[0].data);
+        try testing.expect(waved.iterations[0] <= zero.iterations[0]);
+    }
 }
 
 test "the memo solves each distinct stage of a chain once and copies the rest" {
