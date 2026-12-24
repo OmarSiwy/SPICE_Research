@@ -338,6 +338,26 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Does not apply.
 - **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
 
+### kernel-old-mos Kernels for MOS1, MOS2 and MOS3: TAKEN
+
+- **What it is.** Eight shapes. The generator took MOS2 and MOS3 as they stand once their charges were kept by the model (M6), and MOS1 but for its limiter, whose threshold is the last solve's; the model limits for it.
+- **Measured.** 0.40 to 0.50 of the time where a card has a dozen transistors or more, 0.62 to 0.86 on small circuits, within 1e-12 of VerA's own from kept state on.
+- **What went wrong on the way.** The first times were better and worthless: the rule that bounds a step counted charge sites, a kernel has other ones, and only the body's charge was tested. Rejected steps fell on every deck, always down; that gave it away. The assertion against it stood in the code, and a released build has none.
+- **Lesson.** A direction is no rounding. Counts that move the same way on every deck have a cause.
+- **Lesson.** Run what a branch brings once in a Debug build, over decks and not only tests.
+- **Open.** Which bound is right for these models, each gate charge (ngspice) or each node's (BSIM4's rule): errors 0.96 of the first's in the mean, on seven decks.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK16](../../DECISIONS.md).
+
+### kernel-many-cards One vector over transistors of several cards: OPEN
+
+- **What it is.** A batch is one card, and with the old levels every width and length is one. A kernel reads its card from a table; with the table by lane, transistors of one shape and different sizes share a vector.
+- **Why.** `ab_integ`: 31 transistors, 19 cards, 232 ns each; `nand`, 25 on fewer, 124. Small analogue circuits all look like the first.
+- **Price.** At best 0.40 of the time on `ab_integ` for today's 0.69 (estimated).
+- **What it takes.** Batches of a shape instead of a card in the library's call, or one run over many batches with gathered tables. `r5-eval-K2` measured the second on BSIM4 as free.
+- **On a card.** A launch a card is dear; one over many cards would help there first.
+
+### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
 ### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.

@@ -2618,6 +2618,28 @@ MOS1's limiter needs the threshold at the last iterate, which a kernel's cannot 
 - A deck without one of the three keeps its bytes.
 - At most 40 s more of compiling, objects and the programs that write them.
 - The held-out decks (`ring`, `voter`, `pump`, `mosrect`, `cram`, `e1480`, `sram`, `ram2k`, `add32`, `toronto`) give no shape a card and no limit a number. They are looked at once, at the end. (The regions of `ring` and `voter` were seen before this line, and what their cards give by name.)
+*Built,* eight shapes: MOS1 with an oxide; MOS2 with squares at its ends, without a subthreshold slope, without perimeters, with resistances of its own; MOS3 with ends, without, and plain.
+*Three premises of other code fell,* each now with a test on every kernel, each seen red:
+- *The step's bound.* ngspice tests a level-1 to 3 transistor's three gate charges apart; a kernel has their sum at each terminal, and the rule counted sites, so it tested the body's charge alone and steps
+  were too free. The kernels go by BSIM4's rule, the charge of every node but one. Against ngspice's careful runs, seven open decks whose steps the rule touches: errors 0.96 of the site rule's in the
+  geometric mean (0.64 on `mux8` to 1.41 on `g1310`), steps within 5%. The gate's sum alone: 1.19. A card without a kernel keeps ngspice's rule. *Which of the two is right for these models is open.*
+- *MOS1's limiter,* which the model does for its kernel: it moves the node behind the drain, and what was read back was the drain. `logic_10k_mos1` lost 297 of 741 solves of the held factor by it.
+- *A gate:* see RM6.
+
+| against 50ffdbd1, one core | | asked |
+|---|---|---|
+| `mux8`, `nand`, `add20` | 0.40, 0.44, 0.49 | 0.50 |
+| `ab_integ` | **0.69** | 0.50 |
+| `jge`, `logic_10k_mos1` | 0.53, 0.53 (twice, both batches disturbed) | 0.60 |
+| `ldo_load_step.tran` | **0.62** | 0.60 |
+| `schmitfast.dc` | 0.70 | 0.70 |
+| the others, worst | 0.90 (`hussamp`, whose shapes did not stay) | 1.00 |
+
+- *Missed:* `ab_integ`, 31 transistors on 19 cards, for every size is a card: most stand alone in their vector, 232 ns each where `nand` has 124. A kernel over transistors of several cards would take them.
+- *Missed: steps within 1%,* by the other rule for the bound: `add20` 434 for 421, `slowlatch` 570 for 552, `gm17` 88 for 84. `schmitfast`'s iterations, 8,082 for 7,499, are scatter (7,400 to 8,336 with and without).
+- 5,260 points a shape, terminals within 5 V, evaluated from what each side had kept at a first point: within 1e-12, but where a plane cancels to nothing (1.2e-19 A, 1.3e-28 C at most).
+- 37 s of compiling. `gm6`, `g1310` and `hussamp`, 5 to 16 transistors, would have gained 0.67 to 0.90 and have no shape for want of it.
+- Held out, once: `cram` 0.38, `ring` 0.44, `mosrect` 0.55, `pump` 0.89 (disturbed as well); errors `pump` 0.094 to 0.026 of the swing, `sram` 0.0030 to 0.0013, `mosrect` 7.4e-5 to 8.5e-5, the others as they were.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
