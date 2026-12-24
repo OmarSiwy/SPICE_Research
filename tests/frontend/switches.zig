@@ -199,3 +199,24 @@ test "a converter runs on at tight tolerances, through steps where one last digi
     try testing.expectApproxEqRel(8.3738, points.value(last, try points.column("v(out)")), 1e-3);
     try testing.expectApproxEqRel(2.3274, points.value(last, try points.column("i(l1)")), 1e-3);
 }
+
+test "a switch that holds a coil's current between two levels turns at every one of them" {
+    // Oracle: the levels, by hand. A W turns at 300 and 400 mA; between them 47 uH lets the current move by at most
+    // 12 V / 47 uH, 13 mA in a step of 50 ns, so it never leaves 285 to 415 mA once it is there, and by the slopes of
+    // some 9 and 3.4 V over the coil it turns about every 1 us. Where the switch turned unseen by its watch it ran to 1.68 A.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const answers = try answer(arena.allocator(), "current driver\nvin in 0 12\nw1 in sw vs wm\nd1 0 sw df\nl1 sw a 47u\nvs a b 0\nrl b out 1\nd2 out 0 dl\n" ++
+        ".model wm csw(it=350m ih=50m ron=1e8 roff=100m)\n.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)\n.model dl d(is=1e-18 n=2 rs=500m)\n.tran 50n 60u uic\n");
+    const points: Points = .{ .result = answers.results[0] };
+    const coil = try points.column("i(l1)");
+    const node = try points.column("v(sw)");
+    var turns: u32 = 0;
+    for (1..points.result.npoints) |point| {
+        if (points.value(point, 0) < 5e-6) continue;
+        const current = points.value(point, coil);
+        try testing.expect(current > 0.285 and current < 0.415);
+        if ((points.value(point, node) > 6) != (points.value(point - 1, node) > 6)) turns += 1;
+    }
+    try testing.expect(turns >= 45 and turns <= 65);
+}
