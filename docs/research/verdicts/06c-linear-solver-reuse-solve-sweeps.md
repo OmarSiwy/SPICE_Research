@@ -425,3 +425,11 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Measured.** `logic_10k` behind 1 nH and 0.1 ohm: 97 iterations, one plain and 96 up the gmin ladder; with 1 mohm where the coil was, 2. Each of the 97 makes an exact factor of the transient's pattern, under minimum degree, since HF11 leaves the dissection out where a held factor serves the transient. Together that is some 1.2 of the 1.6 s a run takes on one core (estimated from the regions).
 - **What it takes.** An edge for a two-terminal device whose third unknown is a current (`flows`, HF12) and whose row has no conductance of its own at DC; `release` then has to count that edge, since it judges a node by the conductances on its row.
 - **What could go wrong.** A coil that is no supply's, in a converter or an oscillator: `release` must free it, as it frees a node under a load resistor.
+
+### held-stall A stalled held solve gets a factor of its own matrix at once: TAKEN
+
+- **What it is.** A held solve ends in one of three ways: solved, out of its 25 directions, or stalled, when a direction is no shorter than half the one six before it. Out of directions, it got a factor of its own matrix and was done in 2 more. Stalled, it ran again in f64 behind the same factor and then went to the exact one. Now both get a factor of their own, and one that stalls behind that goes to the exact factor.
+- **Reasoning.** Every solve of four stretched decks was logged. In the 107 solves of 109 that f64 did not save it stopped after as many directions as f32 had, in the mean to a tenth, so rounding was not what stopped them. Most stalled behind a factor of an earlier solve at the same length of step, whose devices had moved on.
+- **Measured.** 0.85 of a run at one worker and at four on `logic_10k` with its times 30-fold. Of 739 solves 41 went to the exact factor before, none after; with ten coils 23 of 1,250 before and 1 of 1,247 after.
+- **What it assumed wrongly at first.** That only the held factor goes stale: with the renewal behind that alone 42 solves still went to the exact factor.
+- **What is left.** One solve that stalls behind a factor of its very matrix, 21 ms where an exact one takes 6: most of it is the first exact factor of the run, whose planes are made there.
