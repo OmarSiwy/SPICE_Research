@@ -349,3 +349,27 @@ test "a kernel at a voltage that is no number gives currents that are none, and 
         };
     }
 }
+
+test "a MOS transistor has a gate, a bipolar and a diode have none, kernel or not" {
+    // Oracle: the devices. A gate draws no DC current, which is why the wave order pays for a MOS
+    // circuit (DECISIONS RM6); a base and an anode draw one.
+    const gpa = testing.allocator;
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 1, .name_bytes = 1, .batches = 1 });
+        var circuit = built: {
+            errdefer builder.deinit();
+            const batch = try device.productionCard(&builder, device.modelOfKernel(kind), card, 1);
+            const nodes: [8]core.circuit.NodeId = @splat(builder.node(""));
+            try batch.instance(&builder, nodes[0..device.layoutOf(kind).terminal_count], &.{});
+            break :built try builder.finish();
+        };
+        defer circuit.deinit();
+        const name = std.mem.span(device.layoutOf(kind).name);
+        const steered = std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103");
+        errdefer std.debug.print("{t}\n", .{kind});
+        try testing.expectEqual(steered, device.gated(circuit.batches[0]));
+    }
+}

@@ -3315,6 +3315,8 @@ start, every BSIM4 deck its bytes and its time. *Held.* They start plainly
 now: `schmitt_sweep` 0.45 to 0.57 of the time, `bandgap` 0.26 to 0.30. Of 121
 open decks ten change their start, every one with bipolars; operating points of BSIM4 take 1.00 to
 1.01, and a circuit of one bipolar 3 us more for the question.
+*VK12 broke it on the way in:* every model with a kernel counted as gated, which was true while only MOS models had them; with the bipolar's, `vreg`'s sweep took 1,776
+iterations for 220. A test asks a card of every kernel now.
 *Missed on the way:* asking every card cost a BSIM4 operating point of 66 us
 another 43, and counting the rest as nothing sent `lc_vco` to the plain start.
 
