@@ -25,6 +25,7 @@ WORDS, sys.argv[2:] = sys.argv[1:], []  # run.py reads the names from its own ar
 import run  # noqa: E402
 
 OUT, LIMIT = os.path.join(run.ROOT, "espice"), 200
+run.LIMIT = LIMIT  # both programs stop at the same time
 HELD = {c["name"] for c in run.CIRCUITS if "holdout" in c["held out"]}
 
 
@@ -66,7 +67,7 @@ def espice(program, d, folder, workers, backend):
     open(deck, "w").write(deck_text(d))
     began = time.perf_counter()
     try:
-        done = subprocess.run(["taskset", "-c", run.cpus(workers), program, "--backend", backend, "--timing-in-depth", "--format=binary", "--tokenizer", "ngspice", "-b", "-r", out, deck], capture_output=True, text=True, timeout=LIMIT, cwd=folder,
+        done = subprocess.run(["taskset", "-c", ",".join(map(str, sorted(run.cores(workers)))), program, "--backend", backend, "--timing-in-depth", "--format=binary", "--tokenizer", "ngspice", "-b", "-r", out, deck], capture_output=True, text=True, timeout=LIMIT, cwd=folder,
                               env=os.environ | {"ESPICE_THREADS": str(workers), "ESPICE_SOLVER_THREADS": str(workers)})
     except subprocess.TimeoutExpired:
         return {"status": f"over {LIMIT} s"}
@@ -134,7 +135,7 @@ def main():
                     best = {"status": f"no way in: {error}"}
                 rows = best.pop("rows", [])
                 truth = [row[:len(d.watch) * (2 if d.analysis[0] == "ac" else 1) + 1] for row in run.truth_of(name, word)]
-                best |= {"points": len(rows), "reaches the end": reaches_end(d, rows), "error": run.apart(d, rows, truth, d.watch), "transistors": d.transistors(), "nodes": len(d.nodes)}
+                best |= {"points": len(rows), "reaches the end": reaches_end(d, rows), "error": run.apart(d.analysis[0], rows, truth), "transistors": d.transistors(), "nodes": len(d.nodes)}
                 json.dump(best, open(path, "w"), indent=1)
                 print(f"{name}.{word}: {best['status'][:150]}, run {best.get('run')}, whole {best.get('whole')}, error {best['error']}, {len(rows)} points", flush=True)
         print("all done", flush=True)
