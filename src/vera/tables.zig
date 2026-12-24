@@ -14,7 +14,8 @@
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
 //!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
-//! - `pub fn addsUp(comptime V: type, comptime variable: []const u8) bool`: whether an operating-point variable is a sum over devices side by side.
+//! - `pub fn insideOf(comptime V: type) []const Inside`: the values a model names of itself.
+//! - `pub const Inside = struct`: one of them.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
 //! - `pub fn bits(comptime mask: u64) []const usize`: the set bits of a mask, ascending.
@@ -107,9 +108,8 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
     };
     const state_defaults = comptime defaults(V, T.state_fields);
     const inside = comptime list: {
-        const given = if (@hasDecl(V, "op_vars")) V.op_vars else [0][]const u8{};
-        var list: [given.len][*:0]const u8 = undefined;
-        for (&list, given) |*into, variable| into.* = std.fmt.comptimePrint("{s}", .{variable});
+        var list: [insideOf(V).len][*:0]const u8 = undefined;
+        for (&list, insideOf(V)) |*into, one| into.* = std.fmt.comptimePrint("{s}", .{V.op_vars[one.variable]});
         break :list list;
     };
     return .{
@@ -141,15 +141,27 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
     };
 }
 
-/// Whether operating-point variable `variable` of device `V` is a sum over
-/// devices side by side, by the units its declaration gives it: a current, a
-/// conductance, a charge, a capacitance or a power.
-pub fn addsUp(comptime V: type, comptime variable: []const u8) bool {
+/// A value a model names of itself: its position in VerA's `op_vars`, and
+/// whether devices side by side add it up.
+pub const Inside = struct { variable: usize, adds_up: bool };
+
+/// The operating-point variables of device `V` whose declaration says in
+/// what unit they are; one without is the model's own business. By its unit
+/// a current, a conductance, a charge, a capacitance or a power adds up over
+/// devices side by side.
+pub fn insideOf(comptime V: type) []const Inside {
     @setEvalBranchQuota(1_000_000);
-    for (V.decl_meta) |row| if (row.kind == .variable and std.mem.eql(u8, row.name, variable)) {
-        for ([_][]const u8{ "A", "S", "A/V", "C", "coul", "F", "W" }) |unit| if (std.mem.eql(u8, row.units orelse "", unit)) return true;
-    };
-    return false;
+    var list: []const Inside = &.{};
+    for (if (@hasDecl(V, "op_vars")) V.op_vars else [0][]const u8{}, 0..) |name, variable| {
+        const units = for (V.decl_meta) |row| {
+            if (row.kind == .variable and std.mem.eql(u8, row.name, name)) break row.units orelse continue;
+        } else continue;
+        const adds_up = for ([_][]const u8{ "A", "S", "A/V", "C", "coul", "F", "W" }) |unit| {
+            if (std.mem.eql(u8, units, unit)) break true;
+        } else false;
+        list = list ++ [1]Inside{.{ .variable = variable, .adds_up = adds_up }};
+    }
+    return list;
 }
 
 /// VerA's `jac_const`: the constant partials of the columns its body does not differentiate by.

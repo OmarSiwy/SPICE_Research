@@ -150,19 +150,19 @@ pub fn Evaluation(comptime V: type) type {
         }
 
         /// Inputs: unknowns, instance fields, state. Outputs: VerA's
-        /// operating-point variables, those that add up over devices side by
-        /// side times `$mfactor` (`tables.addsUp`). In the family of
+        /// operating-point variables that have a unit, those that add up over
+        /// devices side by side times `$mfactor` (`tables.insideOf`). In the family of
         /// `linearize`: a model's own `gm` is a slope of its current.
         pub fn inside(chunk: *const abi.Chunk) callconv(.c) void {
-            if (comptime !@hasDecl(V, "opVars")) return;
+            if (comptime tables.insideOf(V).len == 0) return;
             const model = modelOf(chunk.card);
             assert(chunk.first <= chunk.end);
             for (chunk.first..chunk.end) |element| {
                 const values = valuesAt(chunk.inputs + n, element);
                 const instance = instanceOf(V, &values);
                 const given = V.opVars(Full, pointAt(chunk.inputs, element), model, &instance, sim);
-                inline for (V.op_vars, 0..) |name, k| {
-                    chunk.outputs[k][element] = if (comptime tables.addsUp(V, name)) multiplier(V, instance) * given[k] else given[k];
+                inline for (comptime tables.insideOf(V), 0..) |one, k| {
+                    chunk.outputs[k][element] = if (one.adds_up) multiplier(V, instance) * given[one.variable] else given[one.variable];
                 }
             }
         }
