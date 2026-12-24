@@ -12,7 +12,7 @@
 //! - `pub const borrowed: Calibration`: another machine's, for one never calibrated.
 //! - the question (`ask.zig`): `Known`, `Standing`, `Told`, `Option`, `Answer`, `ask`, `record`
 //! - a run beside its forecast (`taken.zig`): `Taken`, `StageTaken`, `roundsOf`, `stagesOf`
-//! - the answer in words (`print.zig`): `Duration`, `print`, `printJson`
+//! - the answer in words (`print.zig`): `Duration`, `print`, `printJson`, `printRefusal`
 
 const calibrate = @import("calibrate");
 const asking = @import("ask.zig");
@@ -45,6 +45,7 @@ pub const stagesOf = taken.stagesOf;
 pub const Duration = printing.Duration;
 pub const print = printing.print;
 pub const printJson = printing.printJson;
+pub const printRefusal = printing.printRefusal;
 
 // ---- tests ----
 
