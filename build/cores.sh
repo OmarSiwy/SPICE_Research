@@ -5,8 +5,12 @@ free_cores() {
   [ -e "$d/used/1" ] || list=$list,4-7,20-23
   echo "$list"
 }
-# Moves every running busy.sh job, with all its processes, onto them.
+# Moves every running busy.sh job, with all its processes, onto them. Three passes: what a process not yet moved starts
+# during one keeps the old cores, and so does all it starts later (make under make), until the next pass.
 repin() {
   local list; list=$(free_cores)
-  for s in $(ls "$d/busy"); do for p in $(pgrep -s "$s"); do taskset -apc "$list" "$p" > /dev/null 2>&1; done; done
+  for _ in 1 2 3; do
+    for s in $(ls "$d/busy"); do for p in $(pgrep -s "$s"); do taskset -apc "$list" "$p" > /dev/null 2>&1; done; done
+    sleep 0.1
+  done
 }
