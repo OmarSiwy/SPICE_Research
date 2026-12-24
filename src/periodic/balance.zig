@@ -262,11 +262,11 @@ pub fn Balance(comptime T: type) type {
             waveform.valuesAt(sources.shapes, sources.parameter_starts, sources.parameters, balance.times, balance.held, balance.held_volts, balance.volts);
             T.stampSources(system, &balance.planes, balance.base, balance.volts);
             assembly.linearize(.iteration, context.circuit, context.layout, &balance.stage, balance.x, context.pool, context.width, context.site);
-            assembly.limitedLanes(context.circuit, context.layout, balance.stage, balance.limited);
+            assembly.limitedLanes(context.circuit, context.layout, &balance.stage, balance.limited);
             T.assemble(system, balance.stage, &balance.planes, balance.x[0..plane], context.pool, context.width, context.site);
             const assembled = probe.begin(context.site.io);
-            T.capacitance(system, balance.stage, &balance.planes, context.pool, context.width);
-            T.charges(system, balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
+            T.capacitance(system, &balance.stage, &balance.planes, context.pool, context.width);
+            T.charges(system, &balance.stage, &balance.planes, balance.x[0..plane], balance.product, context.pool, context.width);
             @memset(balance.derived, 0);
             plane_math.derive(balance.d, samples_count, balance.product, balance.derived, 1);
             for (balance.rhs[0..plane], balance.planes.residual, balance.derived) |*r, static, dynamic| r.* = -(static + dynamic);

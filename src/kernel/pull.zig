@@ -119,7 +119,9 @@ pub fn system(pool: *exec.Pool, width: exec.Width, dynamics: Dynamics, order: Or
 /// `system` at width `W`.
 fn systemAt(comptime W: usize, comptime dynamics: Dynamics, pool: *exec.Pool, context: *const Context) void {
     pool.run(context.active, context, struct {
-        fn share(shared: *const Context, index: u32, _: u32) void {
+        fn share(given: *const Context, index: u32, _: u32) void {
+            // A copy nothing else names: read through `given`, each slice would be loaded again after every value written.
+            const shared = &@as(Context, given.*);
             const end = cutAt(shared.order.work, index + 1, shared.active);
             const refs = shared.order.refs[cutAt(shared.order.work, index, shared.active)..end];
             for (refs) |ref| {
@@ -149,7 +151,7 @@ fn cutAt(work: []const u64, index: u32, active: u32) usize {
 fn chunk(comptime W: usize, comptime dynamics: Dynamics, comptime plane: Plane, shared: *const Context, index: usize) void {
     // The lanes' types of eight inlined destinations.
     @setEvalBranchQuota(20_000);
-    const lists = if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table;
+    const lists = &@as(Table, (if (plane == .matrix) shared.matrix.?.table else shared.residual.?.table).*);
     const lanes = shared.lane_count;
     const wide_end = lanes / W * W;
     const part = lists.chunks[index];

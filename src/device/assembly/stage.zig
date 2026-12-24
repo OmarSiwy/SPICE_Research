@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Offsets = struct`: where one batch sits in the layout.
+//! - `pub const Asked = struct`, `pub const Shared = struct`: the run shared out over batches, kept between iterations.
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
@@ -52,6 +53,13 @@ const staging = device.staging;
 const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
+
+/// What a shared run is made for; nothing else moves what is in its shares.
+pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
+
+/// The run `linearize` shares out over batches: how many, their elements,
+/// the entries `first .. end` that gather them, and whether batches of the plane go by themselves.
+pub const Shared = struct { asked: ?Asked = null, count: usize = 0, elements: u64 = 0, first: usize = 0, end: usize = 0, others: bool = false };
 
 /// Where one batch sits in the layout, in columns of `instance_count`
 /// entries: its unknown columns, its field columns, its committed state
@@ -239,11 +247,13 @@ pub const Stage = struct {
     /// the pending state `accept` writes: one entry per state field and
     /// instance, laid out as `fields`. Starts at each model's defaults.
     state: events.state.Planes,
-    /// Scratch: the column pointers of every production batch's library
-    /// call, its inputs then its outputs, one batch behind the other
-    /// (`columnsNeeded`), and what each runs of a shared run.
+    /// The column pointers of the production batches' library calls, inputs
+    /// then outputs (`columnsNeeded`): in the first half scratch for a call
+    /// of one batch, in the second, one batch behind the other, those of `shares`.
     columns: [][*]f64,
+    /// What each batch runs of the last shared run, and whose run that was.
     shares: []kernel.library.Run,
+    shared: Shared = .{},
     /// Bit-equal bypass's planes, when the lane batch runs with it;
     /// `linearize` evaluates every instance without them.
     bypass: ?Remembered = null,
@@ -294,7 +304,7 @@ pub const Stage = struct {
         errdefer state.deinit(gpa);
         var needed: usize = 0;
         for (circuit.batches) |batch| needed += columnsNeeded(batch);
-        const columns = try gpa.alloc([*]f64, needed);
+        const columns = try gpa.alloc([*]f64, 2 * needed);
         errdefer gpa.free(columns);
         const shares = try gpa.alloc(kernel.library.Run, circuit.batches.len);
         errdefer gpa.free(shares);

@@ -44,7 +44,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
-//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -228,23 +228,16 @@ pub fn linearize(
         const scope = probe.begin(site.io);
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
     }
-    const sharing = probe.begin(site.io);
-    var shares: usize = 0;
-    var columns: usize = 0;
-    var shared: u64 = 0;
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        if (batch.plane != plane or !goesShared(stage, batch, index, starting)) continue;
-        run.gather(device.layoutOf(device.kindOf(batch)).unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
-        stage.shares[shares] = run.shareOf(stage.columns[columns..], batch, offsets, stage, .{ .first = 0, .end = @as(usize, batch.instance_count) * lane_count }, .moved, layout.widthOf(index, width));
-        shares += 1;
-        columns += planes.columnsNeeded(batch);
-        shared += @as(u64, batch.instance_count) * lane_count;
+    const asked: planes.Asked = .{ .circuit = circuit, .plane = plane, .starting = starting, .static = stage.static, .replays = stage.kept != null, .width = width };
+    if (!std.meta.eql(stage.shared.asked, asked)) share(circuit, layout, stage, asked);
+    const shared = &stage.shared;
+    if (shared.count > 0) {
+        const scope = probe.begin(site.io);
+        kernel.gather.run(pool, x, lane_count, layout.entries[shared.first..shared.end], stage.unknowns[shared.first * lane_count .. shared.end * lane_count]);
+        kernel.library.run(pool, stage.shares[0..shared.count]);
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, shared.elements);
     }
-    if (shares > 0) {
-        kernel.library.run(pool, stage.shares[0..shares]);
-        probe.end(sharing, site.io, site.ledger, site.worker, site.query, .evaluate, shared);
-    }
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+    if (shared.others) for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
         if (batch.plane != plane or goesShared(stage, batch, index, starting)) continue;
         if (stage.kept) |kept| if (kept.replays(index)) continue;
         const scope = probe.begin(site.io);
@@ -267,7 +260,7 @@ pub fn linearize(
             break :every @as(u64, all.end) * (1 + @intFromBool(cold and !alone));
         };
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
-    }
+    };
     if (starting) @memset(stage.junction_lanes, false);
 }
 
@@ -325,7 +318,7 @@ pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x:
 /// `linearize` has seen it as it evaluated; the walk over every instance is
 /// for a stage that bypasses or was evaluated in part. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
-pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
     if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
@@ -408,6 +401,28 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 
 // ---- private ----
 
+/// Makes the shares of the run `asked` for: every pointer in one holds for as long as the stage does.
+fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.Asked) void {
+    stage.shared = .{ .asked = asked, .first = layout.entries.len };
+    const made = &stage.shared;
+    var columns = stage.columns[stage.columns.len / 2 ..];
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        if (batch.plane != asked.plane) continue;
+        if (!goesShared(stage, batch, index, asked.starting)) {
+            made.others = made.others or !asked.replays or !stage.kept.?.replays(index);
+            continue;
+        }
+        const elements = @as(usize, batch.instance_count) * stage.lane_count;
+        stage.shares[made.count] = run.shareOf(columns, batch, offsets, stage, .{ .first = 0, .end = elements }, .moved, layout.widthOf(index, asked.width));
+        columns = columns[planes.columnsNeeded(batch)..];
+        // One gather for them all: what lies between is gathered from the same iterate, or not read again.
+        made.first = @min(made.first, offsets.first_unknown);
+        made.end = offsets.first_unknown + @as(usize, device.layoutOf(device.kindOf(batch)).unknown_count) * batch.instance_count;
+        made.count += 1;
+        made.elements += elements;
+    }
+}
+
 /// Whether `linearize` evaluates batch `index` in the run it shares out over
 /// batches: one that goes through its library, whole and at its own iterate.
 fn goesShared(stage: *const Stage, batch: Batch, index: usize, starting: bool) bool {
@@ -428,7 +443,7 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
 }
 
 /// `limitedLanes` by looking at every instance of every limiting batch.
-fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     @memset(limited, false);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const record = device.layoutOf(device.kindOf(batch));

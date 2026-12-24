@@ -331,9 +331,9 @@ fn Window(comptime T: type) type {
             @memcpy(point.x[0..n], values);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
-            T.charges(context.system, lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
+            T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
-            window.charges.start(context.circuit, lane.stage, point.x, context.pool, context.width);
+            window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
             window.watch.settle(0, point.x[0..n]);
             @memcpy(point.updated, point.x);

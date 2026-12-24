@@ -293,7 +293,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
             batch.state.fail(batch.numeric.singular());
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, gpa, &pool, .w1);
-            assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited);
+            assembly.limitedLanes(circuit, layout, &batch.stage, batch.state.limited);
             newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, options, &pool, .w1);
         }
         try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);

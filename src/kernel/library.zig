@@ -74,10 +74,11 @@ const Cut = struct {
         const until = cut.total * (index + 1) / cut.pieces;
         var before: u64 = 0;
         for (cut.batches) |*batch| {
-            const vectors = batch.vectors();
-            const end = @min(batch.count, @min(vectors, @divCeil(until -| before, batch.outputs)) * widest);
-            var at = @min(vectors, @divCeil(from -| before, batch.outputs)) * widest;
-            before += vectors * batch.outputs;
+            const past = before + batch.vectors() * batch.outputs;
+            // A batch that lies whole in the piece, as every one does on one worker, is cut without a division.
+            const end = if (until >= past) batch.count else @min(batch.count, @divCeil(until -| before, batch.outputs) * widest);
+            var at = if (from <= before) 0 else @divCeil(from - before, batch.outputs) * widest;
+            before = past;
             const per_chunk = elementsPerChunk(batch.outputs);
             while (at < end) : (at += per_chunk) chunk(batch, at, @min(end, at + per_chunk));
         }
