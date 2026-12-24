@@ -364,8 +364,8 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    // 61 points: two segments, 31 and 30.
-    const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.05 }};
+    // 151 points: three segments, 51, 50 and 50.
+    const sweeps = [_]dc.Params{.{ .swept = .{ .source = gate_source }, .start = 0, .stop = 3, .step = 0.02 }};
     const queries = [_]core.Query{.{ .analysis = run.tagOf("dc"), .params = 0 }};
     var reports: [3]run.Report = undefined;
     for (&reports, [_]u32{ 1, 1, 2 }, [_]?plan.Sweep{ .cold, null, null }) |*report, workers, pin| {
@@ -379,8 +379,8 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
     try testing.expectEqual(plan.Sweep.warm, warm.plans[0].?.what.sweep);
     try testing.expectEqual(plan.Class.tolerance, warm.plans[0].?.classOf(.sweep));
     const stride = cold.results[0].varnames.len;
-    try testing.expectEqual(@as(usize, 61), cold.results[0].npoints);
-    for (0..61) |point| {
+    try testing.expectEqual(@as(usize, 151), cold.results[0].npoints);
+    for (0..151) |point| {
         const cold_row = cold.results[0].data[point * stride ..][0..stride];
         const warm_row = warm.results[0].data[point * stride ..][0..stride];
         try testing.expectEqual(cold_row[0], warm_row[0]);
@@ -388,7 +388,7 @@ test "a warm DC sweep lies within the solve tolerance of the cold one, in fewer 
             try testing.expectApproxEqAbs(want, got, 2 * (tight.reltol * @abs(want) + tight.vntol));
         }
     }
-    // How much fewer rests on the cold start. From zero alone the 61 cold points took 554
+    // How much fewer rests on the cold start. From zero alone 61 cold points took 554
     // iterations and the warm sweep 247; from the junctions' start (MODEINITJCT) they take
     // 452 and 241 (docs/DECISIONS.md VK8), so "at most half" no longer holds and is not asked.
     try testing.expect(warm.iterations[0] < cold.iterations[0]);

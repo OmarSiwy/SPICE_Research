@@ -31,7 +31,7 @@ Starts, ladders, sweeps, acceptance, and every idea for fewer iterations. Verdic
 - Accept when every unknown moved less than `reltol max(|new|, |old|) + vntol` (`abstol` for currents), sources' currents included, on the second iterate or later.
 - One finiteness test on the gathered voltages: the new kernel turns a NaN gate into a finite current ([r5 check 1. Corrections](sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan)).
 
-**Sweeps** (branch `start`; `main` has segments of 32 points): at most 64 segments of 4 points or more where the wave order starts them, 32 points otherwise; no slope between points; a failed warm point goes to the start after `itl4`.
+**Sweeps** (branch `start`; since ST13 segments of 64 points where P4 does not start them, their first points walked to in order): at most 64 segments of 4 points or more where the wave order starts them, 32 points otherwise; no slope between points; a failed warm point goes to the start after `itl4`.
 
 ## What we measured
 

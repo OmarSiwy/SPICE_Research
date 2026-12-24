@@ -367,14 +367,15 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
 - **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
 
-### es-sweep-heads The first points of a sweep's pieces in order: OPEN
+### es-sweep-heads The first points of a sweep's pieces in order: TAKEN
 
-- **What it is.** The pieces of a sweep start from zero today, each on its own, and the seam check has those behind a switched trigger solved again. Solve the first point of every piece in order instead, each from the one before, and start the pieces from those.
-- **Reasoning.** `schmitfast` takes 7,499 iterations against ngspice's 4,127 at the same two a solve: 1,320 solves too many. `bandgap` 769 against 582, `schmitt_sweep` 1,427 against 1,061. The heads follow the way of the sweep at a coarse step, so most pieces begin on the right branch, and a warm head is cheaper than a cold one.
-- **What it assumes.** That a coarse step passes the same switching points; the seam check stays, so a wrong branch costs time and never an answer.
-- **What would kill it.** The heads are serial: over 5% lost at 16 workers on `dc_sweep_1024`.
-- **Not the reason:** ESpice's straight-line guess ([r5s-D12](#r5s-d12-linear-predictor-along-a-sweep-discarded)).
-- **Evidence.** [race](../../../research/espice/README.md).
+- **What it is.** The first point of every piece is solved in order, each from the one before, and the pieces start from those. Before, each started from zero, and those behind a switched trigger were solved again.
+- **Measured.** `schmitfast` 7,499 to 4,213 iterations, 4,092 in one piece; 0.51 of the time on one core, 0.23 on sixteen. `bandgap`, which has one solution, 0.86 on one core and 1.55 on sixteen: the walk is serial.
+- **What missed.** Walking every sweep: those of BSIM4, whose own start costs one warm point, lost some 1.5 times on sixteen cores, and pieces of 32 points left `bandgap` at 1.155 of one piece. So P4's keep their start and the others' pieces hold 64.
+- **What it does not save.** A jump past a threshold is made twice, by the walk and by the piece, 100 to 200 iterations each.
+- **What would improve it.** Walk P4's sweeps too, but only once a seam has parted.
+- **Not the reason ESpice was faster:** its straight-line guess ([r5s-D12](#r5s-d12-linear-predictor-along-a-sweep-discarded)).
+- **Evidence.** [DECISIONS ST13](../../DECISIONS.md), `tests/balance.zig`, [race](../../../research/espice/README.md).
 
 ### rv-linear First solve of a step without an evaluation: OPEN
 

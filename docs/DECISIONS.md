@@ -4435,7 +4435,7 @@ took 60 iterations there under its own cap of 100; the core stops at `itl2`,
 **ST9. Segments are short only where P4 starts them.**
 A segment's first point costs P4 about a warm point, so a sweep is cut into
 at most 64 segments of 4 points or more; from zero it costs tens of
-iterations, so those segments keep 32. The cut depends on the sweep and the
+iterations, so those segments keep 32 (64 since ST13). The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
 
@@ -4488,6 +4488,15 @@ two of P4 1.5 (in windows that others disturbed). 31 lines.
 walked point costs four of the sweep's. (1) every open sweep within 1.10 of one piece on one worker; (2) and (3) as before, and P4's
 sweeps keep today's bytes; (4) on one worker none over 1.05 of today's time; on 4 and 16 the price for `bandgap` is
 measured and written down, no condition; (5) 25 lines over today's.
+*Result: the second line holds.* (1) `schmitfast` 4,213 iterations, 1.030 of one piece; `bandgap` 622, 1.035; `schmitt_sweep` 937 and 1,176,
+1.026 and 1.032; `vreg`, 16 points, one piece; P4's two as before, 1.059 and 1.074. (2) and (3) Held, no point off. (4) On one core `schmitfast` 0.51 of the time,
+`schmitt_sweep` 0.70 and 0.71, `bandgap` 0.86, the rest 0.99 to 1.01; on four 0.27, 0.62, 0.64, 0.97 and 0.97 to 1.00. On sixteen `schmitfast` 0.23
+and `schmitt_sweep` 0.67 and 0.59, but `bandgap` 1.55, 0.45 to 0.71 ms: it has no second solution and four pieces instead of eight. (5) 25 lines.
+*Where 1.10 does not hold:* on `tests/balance.zig`'s trigger the way down takes 1.21 of one piece. No piece is solved twice; past the threshold
+Newton falls back on the ladder, some 100 to 200 iterations against 2.4 a point, and the walk makes that jump as well as the piece. So the bound is one
+piece, a tenth, and a jump for each threshold, which the test holds.
+*Open:* P4's sweeps still start afresh. Pinned on that trigger it solves 11 of 51 pieces twice, 2.4 times one piece; a trigger of BSIM4 transistors would pay
+the same. Walking only after a first seam has parted would spare it and cost the others nothing.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
