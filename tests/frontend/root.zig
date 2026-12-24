@@ -481,6 +481,8 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a a 1\n.op\n", .value, 2 },
         .{ "t\n.subckt s p\nx1 p s\n.ends\nx1 a s\nv1 a 0 1\n.op\n", .structure, 3 },
         .{ "t\nv1 a 0 1\n.option reltol=-1\n.op\n", .value, 3 },
+        .{ "t\nv1 a 0 1\nd1 a 0 d temp=-300\n.model d d\n.op\n", .value, 3 },
+        .{ "t\nv1 a 0 1\n.temp -300\n.op\n", .value, 1 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
         var pool: exec.Pool = try .init(testing.allocator, testing.io, 1);

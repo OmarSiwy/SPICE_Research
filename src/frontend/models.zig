@@ -25,6 +25,7 @@ pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = nul
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
+    .{ "vdmosn", Type{ .letter = 'm', .name = "vdmos" } },         .{ "vdmosp", Type{ .letter = 'm', .polarity = -1, .name = "vdmos" } },
     .{ "vdmos", Type{ .letter = 'm', .name = "vdmos" } },          .{ "npn", Type{ .letter = 'q' } },
     .{ "pnp", Type{ .letter = 'q', .polarity = -1 } },             .{ "d", Type{ .letter = 'd' } },
     .{ "njf", Type{ .letter = 'j' } },                             .{ "pjf", Type{ .letter = 'j', .polarity = -1 } },
@@ -93,8 +94,9 @@ pub fn polarityOf(name: []const u8) ?[]const u8 {
         .{ "jtype", &.{ "jfet", "jfet2" } },
         .{ "ztype", &.{"mes"} },
         .{ "type_nfet", &.{"hfet2"} },
+        .{ "ty", &.{"vdmos"} },
     }) |row| for (row[1]) |model| if (std.mem.eql(u8, model, name)) return row[0];
-    for ([_][]const u8{ "mesa", "vdmos", "diode", "juncap200" }) |model| if (std.mem.eql(u8, model, name)) return null;
+    for ([_][]const u8{ "mesa", "diode", "juncap200" }) |model| if (std.mem.eql(u8, model, name)) return null;
     return "type";
 }
 
@@ -144,7 +146,7 @@ test "types and levels name ngspice's models" {
     try testing.expectEqualStrings("bsim4va", nameOf('m', 54).?);
     try testing.expectEqual(@as(?[]const u8, null), nameOf('m', 57));
     try testing.expectEqualStrings("jtype", polarityOf("jfet").?);
-    try testing.expectEqual(@as(?[]const u8, null), polarityOf("vdmos"));
+    try testing.expectEqual(@as(?[]const u8, null), polarityOf("mesa"));
     try testing.expectEqual(@as(?Type, null), typeOf("switch"));
 }
 

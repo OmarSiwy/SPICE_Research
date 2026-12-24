@@ -125,6 +125,11 @@ pub const Cards = struct {
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 const flag = cursor.word();
+                // ngspice's word for the sign of a power transistor's carriers.
+                if (std.ascii.startsWithIgnoreCase(word, "vdmos")) if (std.ascii.eqlIgnoreCase(flag, "pchan") or std.ascii.eqlIgnoreCase(flag, "nchan")) {
+                    list.items[0].value = if (std.ascii.toLower(flag[0]) == 'p') -1 else 1;
+                    continue;
+                };
                 if (flag.len == 0 or !std.ascii.isAlphabetic(flag[0])) return refuse(evaluator, .form, item.place, "a value without a name", .{});
                 return refuse(evaluator, .unsupported, item.place, "'{s}' in a .model is not read", .{flag});
             }
@@ -144,7 +149,7 @@ pub const Cards = struct {
         if (std.mem.findScalar(u8, "rcl", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
-            if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (kind.polarity > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
+            if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (list.items[0].value > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
             made.parameters = without(made.parameters, name);
             if (!models.isShaped(name) and made.worth("m") != null) {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});

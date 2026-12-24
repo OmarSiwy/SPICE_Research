@@ -10,6 +10,7 @@
 //! HSPICE, it multiplies it.
 //!
 //! Contents:
+//! - `pub const absolute_zero`: in degrees Celsius.
 //! - `pub const Settings = struct`: what options say of values.
 //! - `pub const Placed = struct`: a card and its devices side by side.
 //! - `pub const Variant = struct`: a body called with one set of values.
@@ -43,6 +44,9 @@ const Outline = outlines.Outline;
 const Place = cursors.Place;
 const Template = templates.Template;
 const Error = Notes.Error;
+
+/// The temperature nothing is below, in degrees Celsius: what kelvins count from.
+pub const absolute_zero = -273.15;
 
 /// What options say of values: the scale of a transistor's sizes, whether a
 /// bin is chosen by the width of one finger, the two temperatures in degrees
@@ -382,8 +386,10 @@ pub const Elaborator = struct {
         const kind = model.kind.?;
         const settings = &elaborator.settings;
         // The engine's defaults are left unsaid, so that most cards have a value less to compare.
+        const degrees = own orelse settings.temperature + warmer;
+        if (!(degrees > absolute_zero)) return elaborator.refuse(.value, place, "a temperature of {d} degrees Celsius", .{degrees});
         const surroundings = [_]struct { []const u8, f64, f64 }{
-            .{ "$temperature", (own orelse settings.temperature + warmer) + 273.15, 27 + 273.15 },
+            .{ "$temperature", degrees - absolute_zero, 27 - absolute_zero },
             .{ "$tnom", settings.nominal, 27 },
             .{ "$gmin", settings.gmin, 1e-12 },
         };

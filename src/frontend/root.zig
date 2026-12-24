@@ -134,6 +134,7 @@ pub const Deck = struct {
         for (pass.overrides) |override| if (override.target == .temperature) {
             asked.settings.temperature = override.value;
         };
+        if (!(asked.settings.temperature > elaborate.absolute_zero)) return notes.refuse(&deck.outline.files, .value, deck.outline.scopes.items[0].place, "a temperature of {d} degrees Celsius", .{asked.settings.temperature});
         asked.settings.overrides = pass.overrides;
         asked.settings.rests = asked.settings.rests and pass.part != .moving;
         // A pass without a transient has its sources at rest.
