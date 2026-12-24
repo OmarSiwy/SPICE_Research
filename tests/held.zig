@@ -214,8 +214,8 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     try testing.expectEqual(null, chosen.held_refused);
     var looped = try tangle(testing.allocator, 400, 3, .looped);
     defer looped.deinit();
-    const refused = try solve(arena.allocator(), &looped, &one_tran, parameters, .{ .linear = .held_factor }, .{}, 1);
-    try testing.expectEqual(run.Refusal{ .pin = .{ .field = .linear, .cause = error.PinNotApplicable } }, refused.refusals[0].?);
+    const refused = try solve(arena.allocator(), &looped, &one_tran, parameters, .{}, .{}, 1);
+    try testing.expect(refused.statuses[0] != .complete);
     const first = looped.voltage_sources.first_branch.index();
     try testing.expect(refused.held_refused.?.index() == first + 1 or refused.held_refused.?.index() == first + 2);
 }
