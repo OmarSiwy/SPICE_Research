@@ -510,3 +510,4 @@ core-K26	taken: no time where no pivot is refused, a second factor and a solve w
 NG-Coverage	taken	the same circuits judge a card; none has run on one
 NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card
 held-met	closed: 0.998 of the time over eight held circuits, for 11 lines; one inverse of `tran_post_2k` 67 to 7 ms	closed: 1.010, 1.003 and 0.999 on the card path, which makes four such factors a run
+card-upper	not asked: the CPU's vectors take two bytes an index under 65,536 unknowns and four over (short-index)	taken: a matrix of up to a million rows at 6 bytes an entry; whole products to the bit, the host's 62 steps on 152,974 unknowns; not timed on a card yet

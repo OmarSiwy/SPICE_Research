@@ -5309,7 +5309,7 @@ solve's launches are recorded once and replayed as a graph. The host decides by 
 (`judge.zig`): the verdict, the grid ahead, the guesses, and the balance of a first step from given voltages (C12). It takes
 the start and the matrix without the devices from a window of one lane on the host, so the card has no assembly of its own.
 *What it takes:* one transient on ngspice's grid by the trapezoid, no crossing watched, behind a held factor without
-currents, its sources against ground, under 65,536 unknowns, every transistor on a kernel that has an image:
+currents, its sources against ground, at most a million unknowns left in the matrix, every transistor on a kernel that has an image:
 today the bench's BSIM4 alone (`on_card` in `build/shapes.zig`). Any other pin is refused by its cause, as is one
 where no card opens. A card that stops midway leaves nothing behind: the host begins again, and `Steps.on_card` says so.
 *Answers* (RTX 3070, against the host's window of the same width, every unknown): the same steps on four circuits, at most
@@ -5330,7 +5330,9 @@ single run of a second gains nothing from this card, and nothing picks one unask
 On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
 *Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
 the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
-`src/` is 863 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
+*Width.* An entry of a held inverse is six bytes, two of them the lower half of its column's number; the upper half stands once
+a piece, and a row is cut where it changes (`card-upper`). `layout_100k`, 152,974 unknowns: 1.7 GB and some 90 MB an inverse.
+`src/` is 851 lines shorter than before G9 and this together, against `main` at 1bd95cf9.
 
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass

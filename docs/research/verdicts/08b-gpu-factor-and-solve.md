@@ -31,6 +31,16 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 
 **2026-12-23, run on an RTX 3070.** The whole loop runs, with every step of the CPU's window and the same bytes on the host and on the card: `digital_pll_use` in 792 ms, 0.783 of our four cores, `logic_10k` in 205 ms, 1.21 of them, at a width of 6. The preconditioner is one thinned held inverse and each row's own diagonal (card-own), no longer small blocks. [Report](../../../research/campaign/card/core/README.md). Its price on an H100 is still a price.
 
+### card-upper The upper half of an index once a piece: TAKEN
+
+**2026-12-24, both paths.** On the CPU: not asked. On a card: taken.
+
+- **What it is.** The held inverse's entries are read in pieces of a row. Its columns ascend, so the upper 16 bits of their numbers are nearly always one value a piece: the piece carries them, an entry carries the lower 16.
+- **Reasoning.** The index bound the size of a circuit, not the memory: `layout_100k` needs some 3.9 GB. Four bytes an index would cost a third more reading at every size. This costs a cut more in rows that lie over a multiple of 65,536.
+- **Measured.** The same bytes on four circuits under 65,536 unknowns; both products of 70,000 rows to the bit; 62 steps of the host's window on 152,974 unknowns, at most 2.7e-6 V apart. No time on a card yet.
+- **What would improve or reopen it.** A time over 1.01 on the circuits under 65,536.
+- **Evidence.** [card report, section 9](../../../research/campaign/card/core/README.md).
+
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
 **2026-12-22, campaign, both paths.** On the CPU: cannot exist: it is how a card's threads share one factor; a processor's form is ES-subtree and r5-S5. On a card: closed, priced: for one circuit a launch a level is 490 launches a factor on logic_10k, 1.6 ms on an H100, against 0.51 ms for a round's whole solve in the card's loop, which factors no large matrix. For lanes the measured stand-in lost to one core at one lane and tied at 64. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).

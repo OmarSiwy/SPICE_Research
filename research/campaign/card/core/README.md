@@ -275,7 +275,7 @@ If 1 fails, four bytes an index are measured in its place; if both do, the limit
 | Answers | every step; each unknown within 1e-5 | every step of four circuits; at most 5.0e-6 V (`sram_10k`), 2.2e-8 A |
 | Bytes | run to run, and as the host's kernels | the same, twice each on four circuits; a chain of 24 transistors whole against the host's kernels |
 | Time | at most 1.05 of the program outside, 0.85 of `main` | 1.019 and 0.804 over 6 turns (18 runs each) |
-| Size | 850 lines under | 863 under, against the merge base; the price of part 2 is not in it |
+| Size | 850 lines under | 851 under, against the merge base, the index of part 3 in it; the price of part 2 is not in it |
 | Nobody else | the same bytes without a pin | 13 circuits, 1 and 4 workers; the corpus of 1,097 decks: 0 worse |
 
 **The H100** (`paid/results/H100.txt`, the program outside, 957ad5bb). The line asked for its own host's CPU at its best of 4, 8 and 16 workers: 0.114 and 0.124 on the layouts (0.40 asked), 0.436 and 0.485 on the logic and the memory (1.0 asked). **It went in by that line, and the line stands.** But that host was 1.8 to 3 times slower than this desk on the same circuits. **What we tell people is the card against this desk's four cores: 0.40 and 0.34 on the layouts, 0.83 to 0.93 and 0.74 to 0.79 on the other two.** The estimate before the run was 240 to 500 ms for `digital_pll_use`; it took 395.
@@ -285,3 +285,14 @@ If 1 fails, four bytes an index are measured in its place; if both do, the limit
 - Launching ahead gave 0.996 and 0.998: out.
 
 **This desk's truth for a price** (whole processes, start-up in, medians of 7): `digital_pll_use` 1,048 ms on the CPU and 1,207 with the card, `caravel_clocking_use` 1,379 and 1,474, `digital_pll` 233 and 565, `logic_10k` 165 and 537. The card must save some 400 ms before it wins one run. Its warm time follows the unknowns `n` left in the matrix within some 10% on eight circuits: `0.023 n + rounds (0.71 + 0.35 n / 1000)` ms; `sram_10k` takes 28% more.
+
+**Part 3, the index: clauses 2 and 3 hold, clause 1 by its bytes only.** The 16 bits were how an index is stored, never what the method needs.
+
+| Clause | Read |
+|---|---|
+| 1, bytes | `digital_pll_use`, `caravel_clocking_use`, `logic_10k`, `sram_10k`, the card's kernels on the host, before and after: the same waveforms, digit for digit |
+| 1, time | not run: the card is lent |
+| 2 | both products of 70,000 rows equal the definition to the bit (`tests/card_oracle.zig`), red with the upper half left out and red with the cut left out. A whole run that wide takes minutes in a Debug build, so it is not in the suite: the first 20 ps of `layout_100k`, the card's kernels on the host in ReleaseFast, take the 62 steps of the host's window, 2.7e-6 V apart at the farthest of 24 nodes, in 18 rounds for its 19 |
+| 3 | 12 lines |
+
+`layout_100k` by count: 1.73 GB of columns for 12 steps; 82 to 88 MB an inverse, both ways, three of them made and room for sixteen held; some 3.9 GB in all, so it fits 8. By this desk's price the card would take 0.023 ms an unknown and 54 ms a round. That stretches a line drawn under 11,000 unknowns 14 times: a guess until it is run.
