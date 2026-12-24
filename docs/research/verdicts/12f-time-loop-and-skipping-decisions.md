@@ -139,6 +139,8 @@
 
 ### ES-C3 One solve a step for linear circuits: TAKEN
 
+**2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 90 of 90 runs; `rc` over a million steps 1.31 times faster on one core (2.7 times ngspice 47, from 2.0), other circuits of resistors and capacitors 1.21 to 1.26. Open: a circuit with inductors, which count as a device.
+
 **2026-12-23, a circuit that asks for it.** VACASK's `rc`, a million steps of one resistor and one capacitor: 0.94 s ours, 1.26 VACASK, 1.82 ngspice 45.2 (one core), at two solves a step, so 1.9 times ngspice where 3 is the floor; against 47 1.04, 1.29 and 1.88 s, 1.8 times. Still not built. [rivals](../../../research/rivals/README.md).
 
 **2026-12-22, campaign.** Prototyped (`ES-C3`) on two RC lines and two supply nets without a transistor (201 to 2,026 unknowns): the first solve is moved into the point, its charges are formed as the second iteration forms them, and the step is accepted. 462 solves become 231 on each, **the bits are equal**, and decks with devices are untouched. Class `exact`. Modelled: 1.63x of the loop on a line, 1.93 to 1.97x on a net; where the factor is already kept (K15) the solve is most of what is left. On a card it halves the dependent solves of a linear net, the only thing that waits there. [report](../../../research/campaign/iterations/REPORT.md).

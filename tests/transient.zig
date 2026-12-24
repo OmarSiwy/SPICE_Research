@@ -149,12 +149,14 @@ test "an RC driven by a ramp follows its closed form within its tolerance, tight
     }
 }
 
-test "a transient with no device refactors exactly when its step weight changes, one with a device every iteration" {
+test "a transient with no device refactors exactly when its step weight changes and solves again only then, one with a device every iteration" {
     // Oracle: the loop's own record of the step weight changing, the attempts that
     // restamped the companion (`Steps.restamps`), a comparison of other code; and its
     // Newton iterations. The RC's matrix is `G + w C`: its factor stands within an attempt
     // and across attempts of one step size (the step held at `step_max` once the ramp
     // has passed), so it refactors once per restamp and far less often than it iterates.
+    // Linear algebra gives the count of its solves: one lands on an attempt's solution, and
+    // a second tells of the factor, so each new factor has one (DECISIONS SC16).
     // The tank's LRS coil is a device: its matrix moves with the iterate, so it
     // refactors every iteration. Both results stay within the closed form's tolerance
     // of the RC test above (not repeated here).
@@ -175,6 +177,7 @@ test "a transient with no device refactors exactly when its step weight changes,
     try testing.expectEqual(held.restamps, held.factors);
     try testing.expect(held.restamps >= 1);
     try testing.expect(2 * held.factors < held.iterations);
+    try testing.expectEqual(held.accepted + held.rejected + held.factors, held.iterations);
 
     var tank = try tankCircuit(gpa, 1e-6, 0.1, 1e-9);
     defer tank.deinit();
