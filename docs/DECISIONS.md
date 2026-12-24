@@ -5493,4 +5493,4 @@ A step sent to a level is solved anew and ends some 1e-7 V beside it, so a level
 | code lines more in `src/` without tests | 58 | | met |
 Time of `logic_1k_switch`, one core: 0.359 s, ngspice 47 with KLU 1.54 s, 4.3 times.
 *What is missing, said and not built (request 67).* A step that is sent to a level and ends past it is not sent back once more: that is the 1.3 ns. And the step after a turn is judged by differences that reach over the jump of the current: at `reltol=1e-6` that asks for femtoseconds, where the rounding of a large capacitor is above the tolerance. Of 24 runs (the three circuits, `reltol` 1e-3 to 1e-6, with the default `trtol` and with 1) four stop so, both converters at 1e-6 and the self-switching one at 1e-5 with `trtol=1`; ngspice finishes all.
-A switch without a band that moves its own control stops here; ngspice 47 does not finish it in nine minutes.
+A switch without a band that moves its own control stops here; ngspice 47 comes to 106 of its 400 us in nine minutes, with 17 million points.
