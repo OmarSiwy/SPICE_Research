@@ -98,11 +98,11 @@ fn expectReducedBits(gpa: Allocator, random: std.Random, circuit: *const Circuit
         for ([_]bool{ false, true }) |stepping| for ([_]technique.Form{ .reduced, .reduced_with_columns }) |form| {
             const companion: technique.Companion = .{ .weights = &weights, .jacobian_step = jacobian_step, .history = history };
             planes.form = .whole;
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            if (stepping) technique.assembleTransient(&system, &stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
             @memcpy(whole, planes.jacobian);
             planes.form = form;
             @memset(planes.jacobian, std.math.nan(f64));
-            if (stepping) technique.assembleTransient(&system, stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
+            if (stepping) technique.assembleTransient(&system, &stage, &planes, x, companion, &pool, .w2, site) else technique.assemble(&system, stage, &planes, x, &pool, .w2, site);
             for (split.from, 0..) |slot, entry| {
                 const read = for (0..split.sources.len) |k| {
                     const span = split.columnOf(k);
@@ -210,7 +210,7 @@ test "the Newton matrix and residual pulled at the slots devices touch are bitwi
             technique.assemble(&system, stage, &planes, x, &pool, width, site);
             try expectSameBits(want_dc, planes.jacobian);
             try expectSameBits(want_residual, planes.residual);
-            technique.assembleTransient(&system, stage, &planes, x, .{ .weights = weights, .jacobian_step = jacobian_step, .history = history }, &pool, width, site);
+            technique.assembleTransient(&system, &stage, &planes, x, .{ .weights = weights, .jacobian_step = jacobian_step, .history = history }, &pool, width, site);
             try expectSameBits(want_tran, planes.jacobian);
             try expectSameBits(want_tran_residual, planes.residual);
             try expectSameBits(want_charge, planes.charge);

@@ -326,13 +326,13 @@ pub fn Lane(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, point.x, context.pool, context.width, site);
             // The steps after a guess read its charges: at its iterate, not where a limited device was evaluated.
             if (lane.limited[0] and !turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
-            T.assembleAhead(context.system, lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
+            T.assembleAhead(context.system, &lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
 
             const charged = probe.begin(site.io);
-            T.capacitance(context.system, lane.stage, &lane.planes, context.pool, context.width);
-            T.charges(context.system, lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
-            charges.read(context.circuit, lane.stage, point.x, point.device_charge, context.pool, context.width);
-            assembly.limitedLanes(context.circuit, context.layout, lane.stage, &lane.limited);
+            T.capacitance(context.system, &lane.stage, &lane.planes, context.pool, context.width);
+            T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
+            charges.read(context.circuit, &lane.stage, point.x, point.device_charge, context.pool, context.width);
+            assembly.limitedLanes(context.circuit, context.layout, &lane.stage, &lane.limited);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, lane.planes.capacitance.len + n);
 
             const factored = probe.begin(site.io);

@@ -122,7 +122,7 @@ test "a Newton step with the inner nodes taken out inside each transistor is the
                 step.* = try arena.allocator().alloc(f64, (n + 1) * lanes);
                 @memset(step.*, 0);
                 if (moving) {
-                    technique.assembleTransient(&system, stage, &planes, x[0 .. n * lanes], .{ .weights = &weights, .jacobian_step = jacobian_step, .history = drawn[n * lanes ..] }, &pool, .w4, site);
+                    technique.assembleTransient(&system, &stage, &planes, x[0 .. n * lanes], .{ .weights = &weights, .jacobian_step = jacobian_step, .history = drawn[n * lanes ..] }, &pool, .w4, site);
                 } else technique.assemble(&system, stage, &planes, x[0 .. n * lanes], &pool, .w4, site);
                 _ = try direct.factor(member, &numeric, .{ .jacobian = planes.jacobian, .jacobian_step = if (moving) jacobian_step else planes.conductance_step, .iterate = x[0 .. n * lanes], .devices = stage.padded() }, .{}, gpa, &pool, .w4);
                 try direct.step(member, &numeric, planes.residual, step.*[0 .. n * lanes], gpa, &pool, .w4);

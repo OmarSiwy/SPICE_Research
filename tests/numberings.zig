@@ -102,7 +102,7 @@ fn newtonSystem(arena: Allocator, circuit: *const Circuit, random: std.Random, w
     technique.stampCompanion(&system, &planes, &.{weight}, jacobian_step, &pool, .w1);
     const history = try arena.alloc(f64, n);
     @memset(history, 0);
-    technique.assembleTransient(&system, stage, &planes, x[0..n], .{ .weights = &.{weight}, .jacobian_step = jacobian_step, .history = history }, &pool, .w1, site);
+    technique.assembleTransient(&system, &stage, &planes, x[0..n], .{ .weights = &.{weight}, .jacobian_step = jacobian_step, .history = history }, &pool, .w1, site);
     const rhs = try arena.alloc(f64, n);
     for (rhs, planes.residual[0..n]) |*value, residual| value.* = -residual;
     return .{ .pattern = system.conductance.pattern, .values = planes.jacobian, .rhs = rhs };

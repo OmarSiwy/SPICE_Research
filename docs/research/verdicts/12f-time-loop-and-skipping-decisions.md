@@ -137,6 +137,15 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same bytes at every width. Best number: commit 18.2 to 1.7 us (PLAN step 2, prototype). [DECISIONS SC3](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/integrate/elements.zig`.
 
+### NG-StepRows ngspice's own charges for the step of bipolars, JFETs, MESFETs, VBIC and the power MOS: DISCARDED
+
+- **What it is.** A row each in `ruleOf`: every charge ngspice's `*trunc.c` tests, apart, in place of the sum at each node.
+- **Reasoning.** A sum hides the charge that moves behind the larger one that does not; MOS levels 2, 3, 6 and 9 took steps up to 1.29 times too long until they had their rows.
+- **Why not.** Here the sum is the stricter test. With the rows the accepted times follow ngspice 47's longer, and the error goes to ngspice's with them: 1.10 of today's over nine circuits, 1.13 to 1.45 over eight phases of three, for 1.6% fewer steps.
+- **What would reopen it.** A circuit with one of these devices whose step after an edge is longer than ngspice 47's and whose error is above its own.
+- **On a card.** The same steps, so the same verdict.
+- **Evidence.** [DECISIONS SC17](../../DECISIONS.md). Code: none.
+
 ### ES-C3 One solve a step for linear circuits: TAKEN
 
 **2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 90 of 90 runs; `rc` over a million steps 1.31 times faster on one core (2.7 times ngspice 47, from 2.0), other circuits of resistors and capacitors 1.21 to 1.26. Open: a circuit with inductors, which count as a device.

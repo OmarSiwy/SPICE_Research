@@ -1,0 +1,127 @@
+# every group of the line, whole runs, medians of paired ratios, final code 32393971 over f6e2545e, Ryzen 9 3950X, one L3; 'again' is the old program entered twice; batches another process disturbed are void and were run again
+== twelve of 1 to 14 transistors, 1 worker
+mcnc_rca      3.81 ms  again 1.000 (0.834-1.008)  now 0.938 (0.781-0.946)
+colpitts     13.81 ms  again 1.005 (0.915-1.030)  now 0.818 (0.748-0.856)
+linear_supply     10.16 ms  again 0.998 (0.977-1.024)  now 0.820 (0.803-0.835)
+load_switch      8.61 ms  again 1.000 (0.965-1.490)  now 0.788 (0.758-0.815)
+opamp_open      3.78 ms  again 0.996 (0.973-1.010)  now 0.880 (0.863-0.890)
+latch         3.06 ms  again 0.996 (0.700-1.336)  now 0.890 (0.635-0.895)
+lc_vco       17.99 ms  again 0.998 (0.944-1.044)  now 0.864 (0.815-0.899)
+pulse_train      3.53 ms  again 0.996 (0.982-1.024)  now 0.876 (0.855-0.902)
+crossing      3.93 ms  again 0.999 (0.978-1.040)  now 0.905 (0.879-0.957)
+snap          1.75 ms  again 1.005 (0.938-1.137)  now 0.926 (0.872-1.002)
+w_tank        7.94 ms  again 1.002 (0.892-1.017)  now 0.881 (0.785-0.921)
+strongarm_offset      4.86 ms  again 0.997 (0.928-1.021)  now 0.894 (0.835-1.051)
+geometric mean                      again 0.999  now 0.872 
+ALONE on 4-7 (others: 25% of a core)
+== about 100, 1 worker(s)
+ring_100                   10.37 ms  now 0.975 (0.912-0.981)
+logic_100                  24.96 ms  now 0.976 (0.867-1.165)
+sram_100                    7.45 ms  now 0.960 (0.929-0.967)
+sampler_100                14.54 ms  now 0.967 (0.940-0.974)
+mesh_100                   16.55 ms  now 0.980 (0.927-0.985)
+geometric mean                      now 0.972 
+ALONE on 4-7 (others: 15% of a core)
+== 1,000 without replay, 1 worker(s)
+logic_1k                  270.39 ms  now 0.987 (0.956-0.998)
+ring_1k                    94.09 ms  now 0.988 (0.863-1.148)
+sram_1k                    71.42 ms  now 0.965 (0.784-1.159)
+sampler_1k                129.34 ms  now 0.982 (0.935-1.119)
+mesh_600                   93.21 ms  now 0.986 (0.890-1.031)
+geometric mean                      now 0.982 
+ALONE on 4-7 (others: 33% of a core)
+== guard of 1,000, 1 worker(s)
+logic_1k                  172.44 ms  now 0.984 (0.921-1.045)
+ring_1k                    59.00 ms  now 0.984 (0.920-1.081)
+tran_chain_1k              25.69 ms  now 0.942 (0.919-0.972)
+sram_1k                    55.59 ms  now 0.984 (0.904-1.004)
+sampler_1k                113.53 ms  now 0.988 (0.966-1.002)
+mesh_600                   84.72 ms  now 0.989 (0.951-0.994)
+tran_post_2k              168.88 ms  now 0.961 (0.886-1.047)
+geometric mean                      now 0.976 
+ALONE on 4-7 (others: 24% of a core)
+== guard, large, 1 worker(s)
+logic_10k                 418.23 ms  now 0.973 (0.788-1.092)
+tran_chain_10k            260.05 ms  now 0.946 (0.794-0.969)
+ring_10k                  344.20 ms  now 1.005 (0.864-1.056)
+sram_10k                  593.14 ms  now 0.964 (0.914-1.355)
+digital_pll               536.04 ms  now 0.995 (0.893-1.035)
+caravel_clocking          489.63 ms  now 0.991 (0.976-1.004)
+geometric mean                      now 0.979 
+ALONE on 4-7 (others: 27% of a core)
+== guard, use, 1 worker(s)
+digital_pll_use          2841.99 ms  now 0.994 (0.724-1.291)
+caravel_clocking_use     3276.67 ms  now 0.995 (0.981-1.055)
+geometric mean                      now 0.994 
+ALONE on 4-7 (others: 32% of a core)
+== about 100, 4 worker(s): try 1 void: DISTURBED on 4-7 (others: 119% of a core): void
+== about 100, 4 worker(s): try 2 void: DISTURBED on 4-7 (others: 172% of a core): void
+== about 100, 4 worker(s): try 3 void: DISTURBED on 4-7 (others: 114% of a core): void
+== about 100, 4 worker(s): try 4 void: DISTURBED on 4-7 (others: 115% of a core): void
+== about 100, 4 worker(s): try 5 void: DISTURBED on 4-7 (others: 111% of a core): void
+== 1,000 without replay, 4 worker(s): try 1 void: DISTURBED on 4-7 (others: 94% of a core): void
+== 1,000 without replay, 4 worker(s): try 2 void: DISTURBED on 4-7 (others: 138% of a core): void
+== 1,000 without replay, 4 worker(s): try 3 void: DISTURBED on 4-7 (others: 116% of a core): void
+== 1,000 without replay, 4 worker(s)
+logic_1k                  110.87 ms  now 0.973 (0.957-1.059)
+ring_1k                    34.01 ms  now 0.971 (0.967-1.100)
+sram_1k                    26.81 ms  now 0.964 (0.912-1.022)
+sampler_1k                 47.99 ms  now 0.968 (0.910-0.993)
+mesh_600                   47.89 ms  now 0.987 (0.965-1.002)
+geometric mean                      now 0.973 
+ALONE on 4-7 (others: 14% of a core)
+== guard of 1,000, 4 worker(s)
+logic_1k                   92.27 ms  now 0.978 (0.951-0.998)
+ring_1k                    29.99 ms  now 0.977 (0.946-1.037)
+tran_chain_1k              17.22 ms  now 0.965 (0.947-0.982)
+sram_1k                    26.38 ms  now 0.982 (0.975-1.048)
+sampler_1k                 48.88 ms  now 0.975 (0.943-1.269)
+mesh_600                   49.08 ms  now 0.991 (0.967-1.009)
+tran_post_2k               73.63 ms  now 0.986 (0.882-1.086)
+geometric mean                      now 0.979 
+ALONE on 4-7 (others: 23% of a core)
+== guard, large, 4 worker(s)
+logic_10k                 167.30 ms  now 0.956 (0.928-1.074)
+tran_chain_10k            103.06 ms  now 0.964 (0.939-1.177)
+ring_10k                  110.31 ms  now 0.991 (0.920-1.101)
+sram_10k                  198.96 ms  now 1.001 (0.962-1.030)
+digital_pll               227.68 ms  now 0.990 (0.960-1.019)
+caravel_clocking          214.77 ms  now 1.004 (0.967-1.038)
+geometric mean                      now 0.984 
+ALONE on 4-7 (others: 10% of a core)
+== guard, use, 4 worker(s)
+digital_pll_use          1047.67 ms  now 0.971 (0.873-0.990)
+caravel_clocking_use     1360.21 ms  now 0.997 (0.941-1.002)
+geometric mean                      now 0.984 
+ALONE on 4-7 (others: 12% of a core)
+
+# about 100 transistors at four workers, which the batch above never got undisturbed: 13 runs, then twice 24 with the old program entered twice
+== about 100, 4 worker(s)
+ring_100                    5.29 ms  now 0.959 (0.810-1.140)
+logic_100                  13.99 ms  now 1.037 (0.914-1.208)
+sram_100                    4.21 ms  now 0.966 (0.630-0.992)
+sampler_100                 8.46 ms  now 1.018 (0.869-1.171)
+mesh_100                   12.39 ms  now 1.150 (0.972-1.174)
+geometric mean                      now 1.024 
+ALONE on 4-7 (others: 6% of a core)
+== part 1 (try 1)
+mesh_100                   12.52 ms  again 0.998 (0.812-1.228)  now 0.986 (0.804-1.186)
+logic_100                  13.12 ms  again 1.004 (0.818-1.168)  now 0.940 (0.781-1.031)
+ring_100                    5.22 ms  again 0.989 (0.851-1.059)  now 0.949 (0.834-1.105)
+sram_100                    4.57 ms  again 0.999 (0.876-1.107)  now 0.896 (0.822-1.029)
+sampler_100                 8.55 ms  again 1.011 (0.691-1.152)  now 0.942 (0.569-1.115)
+geometric mean                      again 1.000  now 0.942 
+ALONE on 4-7 (others: 18% of a core)
+== part 2 (try 1)
+mesh_100                   13.11 ms  again 0.985 (0.830-1.201)  now 0.974 (0.788-1.169)
+logic_100                  14.01 ms  again 0.999 (0.894-1.122)  now 0.942 (0.831-1.100)
+ring_100                    5.40 ms  again 1.007 (0.858-1.169)  now 0.960 (0.758-1.180)
+sram_100                    4.18 ms  again 0.993 (0.893-1.092)  now 0.893 (0.799-1.055)
+sampler_100                 8.82 ms  again 1.021 (0.859-1.165)  now 0.935 (0.803-1.095)
+geometric mean                      again 1.001  now 0.940 
+ALONE on 4-7 (others: 15% of a core)
+
+# bytes (rows, steps, plan, status) of the final program at one worker and four against the old at one, as planned and with replay off, every model built in
+kinds 102 decks; other bytes: none ; no rows in either program: 5 ['gm6', 'ldo_load_step', 'hussamp', 'ab_opamp', 'ab_integ']
+coverage 144 decks; other bytes: none ; no rows in either program: 29 ['ab_integ.tran', 'ab_opamp.tran', 'add20.tran', 'bandgap.tran', 'caravel_clocking.tran', 'caravel_clocking_use.tran', 'chip2.tran', 'dac.tran', 'digital_pll.tran', 'digital_pll_use.tran', 'g1310.tran', 'gm17.tran', 'gm6.tran', 'hussamp.tran', 'jge.tran', 'ldo_load_step.ac', 'ldo_load_step.noise', 'ldo_load_step.tran', 'logic_10k_mos1.tran', 'mem_plus.tran', 'mux8.tran', 'nand.tran', 'pc_frame.tran', 'pchip.tran', 'ram2k.tran', 'slowlatch.tran', 'smult20.tran', 'sqrt.tran', 'todd3.tran']
+held out, not run: 19
