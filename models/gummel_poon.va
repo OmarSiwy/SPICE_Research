@@ -432,7 +432,7 @@ module gummel_poon(c, b, e, s);
 
         // ---- bias-dependent forward transit time --------------------------
         argtf = 0.0;
-        if (tf_t > 0.0 && vbe > 0.0 && xtf > 0.0) begin
+        if (xtf > 0.0 && tf_t > 0.0 && vbe > 0.0) begin
             argtf = xtf;
             if (vtf > 0.0) argtf = argtf * exp(vbc / (1.44 * vtf));
             if (itf_t > 0.0) begin
