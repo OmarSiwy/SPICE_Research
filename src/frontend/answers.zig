@@ -32,10 +32,13 @@ const Error = Notes.Error;
 pub const Answers = struct {
     arena: Allocator,
     rows: std.ArrayList(Row) = .empty,
+    /// Why the engine did not run the first query it refused.
+    refusal: ?run.Refusal = null,
 
     /// Takes the results of one pass, whose data it copies.
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
+        for (report.refusals) |refusal| answers.refusal = answers.refusal orelse refusal;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
             var named = try shown(arena, &job.built.names, result, ask.without);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);

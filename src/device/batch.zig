@@ -24,6 +24,7 @@
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
+//! - `pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is one the core gets wrong.
 //! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
@@ -205,6 +206,25 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
 pub fn kindOf(batch: Batch) Kind {
     assert(batch.kind < std.enums.values(Kind).len);
     return @fromBackingInt(batch.kind);
+}
+
+/// Whether `batch` stages a gate charge that is wrong off the operating point:
+/// Meyer's, capacitances that are no derivative of a charge and that ngspice
+/// adds up from the last accepted point. These five models ask the simulator
+/// for its iteration to do so, which nothing passes them (DECISIONS M6). A
+/// card without an oxide has no such charge, and one oxide more than it had
+/// tells it apart: MOS1 has none until `tox` is given. In doubt it is wrong.
+pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool {
+    const name = @tagName(kindOf(batch));
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
+        if (std.mem.eql(u8, name, meyer)) break;
+    } else return false;
+    const thickness = parameterOf(batch, "tox") catch return true;
+    if (thickness == 0) return false;
+    const given = try gpa.dupe(f64, batch.card);
+    defer gpa.free(given);
+    changeCard(batch, given, "tox", thickness) catch return true;
+    return sameCard(batch, given);
 }
 
 /// Whether `whole` holds a hand-written model that declares `State`: the

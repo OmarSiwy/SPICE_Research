@@ -163,6 +163,11 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
             } else try writer.print("  {s:<24} {e:.6}\n", .{ name, result.data[at] });
         }
     }
+    if (answers.refusal != null) {
+        try writer.writeAll("\nrefused: ");
+        try advise.printRefusal(answers.refusal, writer);
+        try writer.writeByte('\n');
+    }
     try answers.printMeasures(writer, measures);
     return status;
 }

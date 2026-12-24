@@ -57,7 +57,7 @@ pass	ac/lane_tail_9.sp
 pass	ac/lin_zero_hz.sp	
 refused	ac/ltra_ac_lossless_limit.sp	the engine has no 'O' element
 refused	ac/ltra_ac_lossy_telegrapher.sp	the engine has no 'O' element
-wrong	ac/mos2_mos3_meyer_weak_inversion.sp	AC Analysis: i(vg2d)[0] = 0, not [0.0, 9.187018651635324e-09]
+failed	ac/mos2_mos3_meyer_weak_inversion.sp	AC Analysis: NOT COMPLETE (failed), 0 points
 refused	ac/no_ac_drive.sp	no source has a small signal ('ac 1')
 pass	ac/notch_tank.sp	
 pass	ac/passive_model_temp.sp	
@@ -576,9 +576,9 @@ refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more node
 wrong	noise/isrc_input_total.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.07035478e-09, not 4.071371529487329e-09
 refused	noise/jfet_channel.sp	a resistor without noise is not built
 refused	noise/ngspice_mos1_cs.sp	an output between two nodes is not built
-pass	noise/ngspice_mos2_cs.sp	
+failed	noise/ngspice_mos2_cs.sp	Noise Spectral Density Curves: NOT COMPLETE (failed), 0 points
 refused	noise/ngspice_mos3_cs.sp	an output between two nodes is not built
-pass	noise/ngspice_mos3_mos9_channel.sp	
+failed	noise/ngspice_mos3_mos9_channel.sp	Noise Spectral Density Curves: NOT COMPLETE (failed), 0 points
 refused	noise/ngspice_vdmos_cs.sp	an output between two nodes is not built
 refused	noise/ngspice_vdmos_theta.sp	an output between two nodes is not built
 refused	noise/noise_table_card_knots.sp	'.hdl' is no card this reader knows
@@ -938,7 +938,7 @@ pass	tran/bench_ensemble_opamp_mc.sp
 pass	tran/bench_ensemble_pvt_corners.sp	
 pass	tran/bench_medium_rc_ladder_50.sp	
 pass	tran/bench_mosfet_nmos_cs.sp	
-wrong	tran/bench_ngspice_mosamp.sp	Transient Analysis: v(8)[13] = -0.0924204725, not -0.092788385731887
+failed	tran/bench_ngspice_mosamp.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
 wrong	tran/bench_ngspice_mosmem.sp	Transient Analysis: v(6)[54] = -0.0169051421, not -0.016988098102666
 pass	tran/bench_ngspice_rc.sp	
 pass	tran/bench_ngspice_schmitt.sp	
@@ -974,8 +974,8 @@ refused	tran/device_lossy_tline.sp	the engine has no 'O' element
 refused	tran/device_mesa_oscillator.sp	the engine has no 'B' element
 refused	tran/device_mesa_oscillator_fast.sp	the engine has no 'B' element
 pass	tran/device_mos1_large_signal.sp	
-wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(11)[51] = 0.337851649, not 0.33682706108761
-wrong	tran/device_mos6_simpleinv.sp	Transient Analysis: v(11)[91] = 0.919496727, not 0.91397425337782
+failed	tran/device_mos6_inverter.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
+failed	tran/device_mos6_simpleinv.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
 refused	tran/device_switch.sp	the engine has no 'S' element
 refused	tran/device_switch_hysteresis.sp	the engine has no 'S' element
 refused	tran/device_tline.sp	the engine has no 'T' element
