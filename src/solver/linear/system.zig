@@ -43,8 +43,8 @@ pub const Values = struct {
 pub const Passive = struct {
     context: *const anyopaque,
     /// Lane `lane`'s, for the weight `weight` of `C`, one value a slot of the
-    /// matrix's pattern into `out`: symmetric, nothing above zero off the
-    /// diagonal, no row's sum below zero. Runs on `pool`, whose size moves no bit.
+    /// matrix's pattern into `out`: between nodes symmetric, nothing above zero
+    /// off the diagonal, no row's sum below zero; a current's row and column as they are. Runs on `pool`, whose size moves no bit.
     fill: *const fn (context: *const anyopaque, gpa: Allocator, pool: *exec.Pool, lane: usize, weight: f64, out: []f64) Allocator.Error!void,
 };
 
@@ -56,7 +56,9 @@ pub const Totals = struct {
     iterations: u64 = 0,
     /// Lane solves done directly instead (every outcome but `converged`).
     fallbacks: u64 = 0,
-    /// Of those, the ones whose preconditioner was refused.
+    /// Held solves tried again in f64, where directions in f32 no longer shrank or ran out.
+    second_tries: u64 = 0,
+    /// Of the fallbacks, the ones whose preconditioner was refused.
     refused: u64 = 0,
     /// Multiply-adds of the Krylov solves: operator, preconditioner,
     /// orthogonalisation and the recomputed residual; the direct

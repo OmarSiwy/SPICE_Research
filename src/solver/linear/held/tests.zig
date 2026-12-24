@@ -38,7 +38,45 @@ const Grid = struct {
     built: core.pattern.Assembly,
     capacitance: []f64,
     device: []f64,
+    /// What neither the step nor the devices scale: where the currents of `wired` enter.
+    fixed: []f64,
     gpa: Allocator,
+
+    /// A branch with a current of its own, to ground where it has one end; without inductance an ideal source.
+    const Wire = struct { from: usize, to: ?usize = null, henries: f64 = 0 };
+
+    /// `grid` with `wires`, whose currents are the unknowns past its nodes.
+    fn wired(grid: *const Grid, wires: []const Wire) !Grid {
+        const gpa = grid.gpa;
+        const base = grid.built.pattern;
+        const n = base.unknownCount();
+        const Entry = struct { row: core.UnknownId, column: core.UnknownId, c: f64 = 0, g: f64 = 0, one: f64 = 0 };
+        var entries: std.MultiArrayList(Entry) = .empty;
+        defer entries.deinit(gpa);
+        for (0..n) |column| for (base.column_starts[column]..base.column_starts[column + 1]) |slot| {
+            try entries.append(gpa, .{ .row = base.row_of[slot], .column = .from(column), .c = grid.capacitance[slot], .g = grid.device[slot] });
+        };
+        for (wires, n..) |wire, current| {
+            for ([_]?usize{ wire.from, wire.to }, [_]f64{ 1, -1 }) |end, sign| if (end) |node| {
+                try entries.append(gpa, .{ .row = .from(node), .column = .from(current), .one = sign });
+                try entries.append(gpa, .{ .row = .from(current), .column = .from(node), .one = sign });
+            };
+            if (wire.henries > 0) try entries.append(gpa, .{ .row = .from(current), .column = .from(current), .c = -wire.henries });
+        }
+        var built = try core.pattern.build(gpa, @intCast(n + wires.len), entries.items(.row), entries.items(.column));
+        errdefer built.deinit(gpa);
+        const slots = built.pattern.slotCount();
+        const memory = try gpa.alloc(f64, 3 * slots);
+        @memset(memory, 0);
+        for (0..entries.len) |at| {
+            const entry = entries.get(at);
+            const slot = slotOf(built.pattern, entry.row.index(), entry.column.index());
+            memory[slot] += entry.c;
+            memory[slots + slot] += entry.g;
+            memory[2 * slots + slot] += entry.one;
+        }
+        return .{ .side = grid.side, .built = built, .capacitance = memory[0..slots], .device = memory[slots..][0..slots], .fixed = memory[2 * slots ..], .gpa = gpa };
+    }
 
     fn init(gpa: Allocator, side: u32, random: std.Random) !Grid {
         const n = side * side;
@@ -79,14 +117,14 @@ const Grid = struct {
         var built = try core.pattern.build(gpa, n, rows.items, columns.items);
         errdefer built.deinit(gpa);
         const slots = built.pattern.slotCount();
-        const memory = try gpa.alloc(f64, 2 * slots);
+        const memory = try gpa.alloc(f64, 3 * slots);
         @memset(memory, 0);
         for (rows.items, columns.items, linear.items, active.items) |row, column, c, g| {
             const slot = slotOf(built.pattern, row.index(), column.index());
             memory[slot] += c;
             memory[slots + slot] += g;
         }
-        return .{ .side = side, .built = built, .capacitance = memory[0..slots], .device = memory[slots..], .gpa = gpa };
+        return .{ .side = side, .built = built, .capacitance = memory[0..slots], .device = memory[slots..][0..slots], .fixed = memory[2 * slots ..], .gpa = gpa };
     }
 
     /// `grid` with node `node` all but afloat, its own row and what others hold it by.
@@ -109,13 +147,13 @@ const Grid = struct {
     }
 
     fn deinit(grid: *Grid) void {
-        grid.gpa.free(grid.capacitance.ptr[0 .. 2 * grid.capacitance.len]);
+        grid.gpa.free(grid.capacitance.ptr[0 .. 3 * grid.capacitance.len]);
         grid.built.deinit(grid.gpa);
     }
 
     /// Lane `lane`'s matrix: the capacitances at `weight`, and the devices `drive` strong.
     fn stamp(grid: *const Grid, weight: f64, drive: f64, lane: usize, lanes: usize, plane: []f64) void {
-        for (grid.capacitance, grid.device, 0..) |c, g, slot| plane[laneIndex(slot, lane, lanes)] = weight * c + drive * g;
+        for (grid.capacitance, grid.device, grid.fixed, 0..) |c, g, one, slot| plane[laneIndex(slot, lane, lanes)] = weight * c + drive * g + one;
     }
 
     /// The matrix without the devices.
@@ -123,7 +161,7 @@ const Grid = struct {
         return .{ .context = grid, .fill = struct {
             fn fill(context: *const anyopaque, _: Allocator, _: *exec.Pool, _: usize, weight: f64, out: []f64) Allocator.Error!void {
                 const self: *const Grid = @ptrCast(@alignCast(context));
-                for (self.capacitance, out) |c, *value| value.* = weight * c;
+                for (self.capacitance, self.fixed, out) |c, one, *value| value.* = weight * c + one;
             }
         }.fill };
     }
@@ -363,15 +401,93 @@ test "a batch solves as the exact factor does, each lane as alone, down every wa
     }
 }
 
+test "currents taken out before a held solve come back as the exact factor has them" {
+    // Oracle: the exact sparse factor of the matrix with every current in it, as in the test
+    // above and by the same steps. A coil between two nodes and one to ground; a chain of three
+    // ideal sources given end first; one to a node already held, and one that hangs on it; a
+    // coil from a node that leaves, and one whose two ends a chain ties together.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0xc011);
+    var bare: Grid = try .init(gpa, 12, prng.random());
+    defer bare.deinit();
+    var grid = try bare.wired(&.{
+        .{ .from = 5, .to = 90, .henries = 0.3 }, .{ .from = 40, .henries = 0.02 },
+        .{ .from = 33, .to = 34 },                .{ .from = 60, .to = 33 },
+        .{ .from = 60, .to = 10 },                .{ .from = 100 },
+        .{ .from = 121, .to = 100 },              .{ .from = 34, .to = 70, .henries = 0.1 },
+        .{ .from = 10, .to = 34, .henries = 1 },
+    });
+    defer grid.deinit();
+    try agree(gpa, &grid);
+}
+
+test "a current that reads another, a third node or a loop of sources stays, by its number" {
+    // Oracle: by hand. The nodes are 0 to 24, the currents 25 on. Two coils coupled through an
+    // entry between their currents; a source whose row reads a third node; three sources in a
+    // ring, and two across one pair of nodes; one without a diagonal that no ideal source owns.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x4e0);
+    var bare: Grid = try .init(gpa, 5, prng.random());
+    defer bare.deinit();
+    const coils = [_]Grid.Wire{ .{ .from = 1, .to = 2, .henries = 1 }, .{ .from = 7, .to = 8, .henries = 1 } };
+    const ring = [_]Grid.Wire{ .{ .from = 1, .to = 2 }, .{ .from = 2, .to = 3 }, .{ .from = 3, .to = 1 } };
+    const Case = struct { wires: []const Grid.Wire, entry: ?[2]u32 = null, ideal: u32 = 28, refused: []const u32 };
+    for ([_]Case{
+        .{ .wires = &coils, .entry = .{ 25, 26 }, .refused = &.{ 25, 26 } },
+        .{ .wires = ring[0..1], .entry = .{ 25, 9 }, .refused = &.{25} },
+        .{ .wires = &ring, .refused = &.{ 25, 26, 27 } },
+        .{ .wires = &.{ ring[0], .{ .from = 2, .to = 1 } }, .refused = &.{ 25, 26 } },
+        .{ .wires = ring[0..1], .ideal = 25, .refused = &.{25} },
+    }) |case| {
+        var grid = try bare.wired(case.wires);
+        defer grid.deinit();
+        const own = grid.built.pattern;
+        const n = own.unknownCount();
+        var rows: std.ArrayList(core.UnknownId) = .empty;
+        defer rows.deinit(gpa);
+        var columns: std.ArrayList(core.UnknownId) = .empty;
+        defer columns.deinit(gpa);
+        for (0..n) |column| for (own.row_of[own.column_starts[column]..own.column_starts[column + 1]]) |row| {
+            try rows.append(gpa, row);
+            try columns.append(gpa, .from(column));
+        };
+        if (case.entry) |entry| {
+            try rows.append(gpa, .from(entry[0]));
+            try columns.append(gpa, .from(entry[1]));
+        }
+        var built = try core.pattern.build(gpa, n, rows.items, columns.items);
+        defer built.deinit(gpa);
+        const voltage = try gpa.alloc(bool, n);
+        defer gpa.free(voltage);
+        for (voltage, 0..) |*is_node, unknown| is_node.* = unknown < 25;
+        const found = try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal);
+        try testing.expect(std.mem.findScalar(u32, case.refused, found.refused) != null);
+        @memset(voltage, true);
+        try testing.expectEqual(.nothing, std.meta.activeTag(try held.taken.Taken.init(gpa, built.pattern, null, voltage, case.ideal)));
+    }
+}
+
 /// The body of the test above, on one grid.
 fn agree(gpa: Allocator, grid: *const Grid) !void {
     const pattern = grid.built.pattern;
     const n: usize = pattern.unknownCount();
     var factors: sparse_lu.Symbolic = try .init(gpa, pattern, .minimum_degree);
     defer factors.deinit(gpa);
-    var structure = (try Structure.init(gpa, pattern, factors.column_of_step)).?;
+    // The unknowns past the grid's nodes are currents.
+    const voltage = try gpa.alloc(bool, n);
+    defer gpa.free(voltage);
+    for (voltage, 0..) |*is_node, unknown| is_node.* = unknown < grid.side * grid.side;
+    var currents: ?held.taken.Taken = switch (try held.taken.Taken.init(gpa, pattern, null, voltage, @intCast(n))) {
+        .nothing => null,
+        .taken => |found| found,
+        .refused => return error.TestUnexpectedResult,
+    };
+    defer if (currents) |*taken| taken.deinit();
+    const order = if (currents) |*taken| try taken.order(gpa, factors.column_of_step) else factors.column_of_step;
+    defer if (currents != null) gpa.free(order);
+    var structure = (try Structure.init(gpa, if (currents) |*taken| taken.pattern else pattern, order)).?;
     defer structure.deinit();
-    const symbolic: held.Symbolic = .{ .structure = &structure, .exact = .{ .symbolic = &factors } };
+    const symbolic: held.Symbolic = .{ .structure = &structure, .taken = if (currents) |*taken| taken else null, .exact = .{ .symbolic = &factors } };
     const lanes = 3;
     const steps = [_]Step{
         .{ .weights = &.{ 10, 10, 20 }, .drives = &.{ 0.5, 1, 1 } },
@@ -415,8 +531,11 @@ fn agree(gpa: Allocator, grid: *const Grid) !void {
             direct.solve(symbolic.exact, want, &pool, .w1);
             // Newton's test at an iterate of one volt: 1e-3 relative and 1e-6.
             var reach: f64 = 1;
-            for (want) |value| reach = @max(reach, @abs(value) / 1.001e-3);
-            for (want, got) |expected, value| try testing.expectApproxEqAbs(expected, value, 1e-2 * 1.001e-3 * reach);
+            for (want[0 .. grid.side * grid.side]) |value| reach = @max(reach, @abs(value) / 1.001e-3);
+            // A current is off by what its node's row makes of the volts.
+            var siemens: f64 = 1;
+            for (plane) |value| siemens = @max(siemens, @abs(value));
+            for (want, got, voltage) |expected, value, is_node| try testing.expectApproxEqAbs(expected, value, 1e-2 * 1.001e-3 * reach * if (is_node) 1 else 5 * siemens);
         }
     }
     try testing.expectEqual(grid.weak != null, small > 0);

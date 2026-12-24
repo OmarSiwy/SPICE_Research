@@ -1,0 +1,90 @@
+# currents taken out (HF13): ab.py and regions.py, main b9c08d6c (A) against held-flows 854e3358 (B), Ryzen 9 3950X, both with the coverage 
+logic_10k_coil         A   2873.95 ms  B   1589.66 ms  B/A 0.549 (0.538 to 0.556)  BYTES DIFFER
+logic_10k_supply_meter A   1796.71 ms  B    328.44 ms  B/A 0.182 (0.181 to 0.184)  BYTES DIFFER
+logic_10k_ammeter      A   1647.40 ms  B    340.04 ms  B/A 0.208 (0.206 to 0.211)  BYTES DIFFER
+logic_1k_coil          A    257.86 ms  B    252.17 ms  B/A 0.978 (0.950 to 1.012)  BYTES DIFFER
+logic_1k_ammeter       A    178.62 ms  B    164.76 ms  B/A 0.921 (0.886 to 0.929)  BYTES DIFFER
+geometric mean         B/A 0.451, 1 worker(s) on 4-7
+logic_10k_plain        A    302.12 ms  B    301.78 ms  B/A 1.000 (0.983 to 1.013)  same bytes
+logic_1k_plain         A    160.75 ms  B    160.32 ms  B/A 0.998 (0.953 to 1.083)  same bytes
+geometric mean         B/A 0.999, 1 worker(s) on 4-7
+logic_10k_coil       1w run                 2891.8    1613.7 ms  0.558
+logic_10k_coil       1w factor              2202.2     919.2 ms  0.417
+logic_10k_coil       1w evaluate             425.5     439.4 ms  1.033
+logic_10k_coil       1w solve                106.8     131.5 ms  1.232
+logic_10k_coil       1w assemble              62.3      58.9 ms  0.946
+logic_10k_coil       1w symbolic              49.7      23.0 ms  0.462
+logic_10k_coil       1w step_control          31.4      27.4 ms  0.872
+logic_10k_coil       1w stamp_linear           3.6       3.5 ms  0.986
+logic_10k_coil       1w output                 3.4       3.5 ms  1.032
+logic_10k_coil       1w factor and solve    2308.9    1050.7 ms  0.455
+logic_10k_supply_meter 1w run                 1796.2     331.7 ms  0.185
+logic_10k_supply_meter 1w factor              1443.6      37.6 ms  0.026
+logic_10k_supply_meter 1w evaluate             125.9     122.4 ms  0.972
+logic_10k_supply_meter 1w symbolic              72.3      26.9 ms  0.372
+logic_10k_supply_meter 1w solve                 67.8      63.5 ms  0.937
+logic_10k_supply_meter 1w assemble              45.8      42.3 ms  0.924
+logic_10k_supply_meter 1w step_control          29.8      24.6 ms  0.828
+logic_10k_supply_meter 1w output                 4.1       3.8 ms  0.934
+logic_10k_supply_meter 1w stamp_linear           3.4       3.1 ms  0.922
+logic_10k_supply_meter 1w factor and solve    1511.4     101.1 ms  0.067
+ALONE on 4-7 (others: 5% of a core)
+logic_10k_coil         A   1370.34 ms  B    938.09 ms  B/A 0.682 (0.668 to 0.692)  BYTES DIFFER
+logic_10k_supply_meter A    684.42 ms  B    148.62 ms  B/A 0.217 (0.204 to 0.219)  BYTES DIFFER
+logic_10k_ammeter      A    626.69 ms  B    170.88 ms  B/A 0.272 (0.268 to 0.282)  BYTES DIFFER
+logic_1k_coil          A    134.79 ms  B    142.33 ms  B/A 1.064 (1.027 to 1.078)  BYTES DIFFER
+logic_1k_ammeter       A     91.34 ms  B     95.04 ms  B/A 1.041 (1.024 to 1.071)  BYTES DIFFER
+geometric mean         B/A 0.537, 4 worker(s) on 4-7
+logic_10k_plain        A    129.70 ms  B    129.63 ms  B/A 1.000 (0.982 to 1.118)  same bytes
+logic_1k_plain         A     90.29 ms  B     89.75 ms  B/A 0.993 (0.975 to 1.018)  same bytes
+geometric mean         B/A 0.997, 4 worker(s) on 4-7
+logic_10k_coil       4w run                 1369.5     929.6 ms  0.679
+logic_10k_coil       4w factor              1030.9     606.0 ms  0.588
+logic_10k_coil       4w evaluate             143.9     140.4 ms  0.976
+logic_10k_coil       4w solve                104.2     115.7 ms  1.110
+logic_10k_coil       4w symbolic              41.1      15.4 ms  0.375
+logic_10k_coil       4w assemble              24.0      22.5 ms  0.934
+logic_10k_coil       4w step_control          15.3      12.6 ms  0.828
+logic_10k_coil       4w output                 3.5       3.5 ms  1.002
+logic_10k_coil       4w stamp_linear           3.3       3.0 ms  0.919
+logic_10k_coil       4w factor and solve    1135.1     721.7 ms  0.636
+logic_10k_supply_meter 4w run                  690.5     154.1 ms  0.223
+logic_10k_supply_meter 4w factor               482.8      27.3 ms  0.057
+logic_10k_supply_meter 4w solve                 64.9      35.3 ms  0.544
+logic_10k_supply_meter 4w symbolic              63.7      17.5 ms  0.275
+logic_10k_supply_meter 4w evaluate              38.4      35.9 ms  0.935
+logic_10k_supply_meter 4w assemble              16.6      15.0 ms  0.900
+logic_10k_supply_meter 4w step_control          12.9      10.1 ms  0.783
+logic_10k_supply_meter 4w output                 4.0       3.6 ms  0.902
+logic_10k_supply_meter 4w stamp_linear           3.3       2.8 ms  0.839
+logic_10k_supply_meter 4w factor and solve     547.8      62.6 ms  0.114
+ALONE on 4-7 (others: 1% of a core)
+# the transient alone (_given: every node starts at a given voltage), then on held-flows linear=sparse_lu (A) against linear=held_factor (B)
+logic_10k_coil_given   A   2275.88 ms  B    750.88 ms  B/A 0.330 (0.325 to 0.339)  BYTES DIFFER
+logic_10k_plain_given  A    737.48 ms  B    732.13 ms  B/A 0.997 (0.986 to 1.003)  same bytes
+geometric mean         B/A 0.574, 1 worker(s) on 0-3
+logic_10k_coil_given   A    819.69 ms  B    305.95 ms  B/A 0.373 (0.331 to 0.401)  BYTES DIFFER
+logic_10k_plain_given  A    258.87 ms  B    257.82 ms  B/A 0.996 (0.887 to 1.000)  same bytes
+geometric mean         B/A 0.610, 4 worker(s) on 0-3
+exact against held, 1
+logic_1k_plain         A    181.52 ms  B    164.37 ms  B/A 0.896 (0.868 to 0.921)  BYTES DIFFER
+logic_1k_ammeter       A    180.58 ms  B    169.71 ms  B/A 0.924 (0.868 to 0.985)  BYTES DIFFER
+logic_1k_coil          A    263.07 ms  B    259.55 ms  B/A 0.979 (0.945 to 1.020)  BYTES DIFFER
+geometric mean         B/A 0.932, 1 worker(s) on 0-3
+exact against held, 4
+logic_1k_plain         A     91.75 ms  B     90.68 ms  B/A 0.986 (0.893 to 1.094)  BYTES DIFFER
+logic_1k_ammeter       A     90.83 ms  B     95.01 ms  B/A 1.043 (1.036 to 1.080)  BYTES DIFFER
+logic_1k_coil          A    133.16 ms  B    142.75 ms  B/A 1.074 (1.019 to 1.101)  BYTES DIFFER
+geometric mean         B/A 1.034, 4 worker(s) on 0-3
+ALONE on 0-3 (others: 47% of a core)
+# errors over the watched nodes against ngspice at reltol 1e-4, vntol 1e-7, steps of at most 0.25 ps
+logic_1k_coil        ngspice  points   415 rms 1.35013 mV  worst 10.7919 mV
+logic_1k_coil        main     points   415 rms 1.35044 mV  worst 10.7924 mV
+logic_1k_coil        new      points   415 rms 1.35044 mV  worst 10.7924 mV
+logic_1k_ammeter     ngspice  points   417 rms 1.16949 mV  worst 10.7685 mV
+logic_1k_ammeter     main     points   417 rms 1.16941 mV  worst 10.7684 mV
+logic_1k_ammeter     new      points   417 rms 1.16941 mV  worst 10.7684 mV
+logic_10k_coil       ngspice  points   102 rms 0.03469 mV  worst 0.3548 mV
+logic_10k_coil       main     points   102 rms 0.03477 mV  worst 0.3566 mV
+logic_10k_coil       new      points   102 rms 0.03477 mV  worst 0.3566 mV
+# operating point alone, iterations: logic_10k_coil 97 (gmin 96), the same with 1 mohm in the coil's place 2
