@@ -3,8 +3,8 @@
 saying whether it passed, was refused and why, or answered wrong.
 
 Usage: python3 -I corpus.py <circuit-spice> <corpus/tests/netlist> [out=<tsv>] [known=<tsv>] [<part of a deck's path>...]
-`known` is an earlier run's `out` (verdicts.tsv beside this script): what changed since is printed, and a change
-ends the script with 1.
+`known` is an earlier run's `out` (verdicts.tsv beside this script): every verdict that changed is printed, and the
+script ends with 1 where one is worse than it was, by `WORTH`, or a deck listed there is not in the corpus.
 A deck `<stem>.sp` has its oracle in `<stem>.expected.json` (Scouren/Conformance-Suite): plots by name, columns
 with their values and tolerances, matched row by row, at selected rows, at points of an axis or in any order.
 Verdicts: `pass`, every column of every plot within its tolerance; `refused`, with the reader's first sentence;
@@ -194,6 +194,10 @@ def verdict(spice, deck):
         return "pass", ""
 
 
+# An answer that is off is worse than none, and none is worse than the right one.
+WORTH = {"pass": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong": 0, "crashed": 0}
+
+
 def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
@@ -210,11 +214,18 @@ def main():
     lines = [f"{state}\t{deck}\t{why}" for deck, (state, why) in zip(decks, verdicts)]
     if "out" in told:
         open(told["out"], "w").write("\n".join(lines) + "\n")
-    changed = [f"{known[deck]} -> {line}" for deck, line, (state, _) in zip(decks, lines, verdicts) if deck in known and state != known[deck]]
-    if known or "out" not in told:
-        print("\n".join(changed if known else lines))
+    worse = [f"worse: {deck}, {known[deck]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
+    better = []
+    for deck, line, (state, _) in zip(decks, lines, verdicts):
+        if state != known.get(deck, state):
+            falls = WORTH[state] < WORTH[known[deck]]
+            (worse if falls else better).append(f"{'worse' if falls else 'better or as good'}: {known[deck]} -> {line}")
+    if known:
+        print("\n".join(better + worse + [f"{len(worse)} worse"]))
+    elif "out" not in told:
+        print("\n".join(lines))
     print(collections.Counter(state for state, _ in verdicts).most_common(), file=sys.stderr)
-    return 1 if changed else 0
+    return 1 if worse else 0
 
 
 if __name__ == "__main__":
