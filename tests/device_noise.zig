@@ -27,6 +27,8 @@ const Circuit = core.circuit.Circuit;
 const NodeId = core.circuit.NodeId;
 const ground = core.circuit.ground;
 const cards = @import("fixtures/models/circuits.zig").cards;
+const model_cards = @import("model_cards");
+const sky130 = @import("fixtures/sky130.zig");
 const fixture: Fixture = @import("fixtures/ngspice_noise.zon");
 const noise = analyses.Module(.noise);
 
@@ -37,7 +39,7 @@ const Deck = struct {
     points: []const struct { hertz: f64, total: f64, flicker: f64 },
 };
 
-const Fixture = struct { version: []const u8, per_decade: u32, amplifier: Deck, diode: Deck, mirror: Deck, bsim3: Deck, bsim3_charge: Deck, soi_dd: Deck, soi_fd: Deck, vdmos: Deck, resistor: Deck, bsim4_slopes: Deck, mos3: Deck, jfet2: Deck, vbic: Deck };
+const Fixture = struct { version: []const u8, per_decade: u32, amplifier: Deck, diode: Deck, mirror: Deck, bsim3: Deck, bsim3_charge: Deck, soi_dd: Deck, soi_fd: Deck, vdmos: Deck, resistor: Deck, bsim4_slopes: Deck, mos3: Deck, jfet2: Deck, vbic: Deck, sky130_n: Deck, sky130_p: Deck };
 
 /// One end of an element: a node of the deck or ground.
 const Node = enum(u32) { a, b, c, none = std.math.maxInt(u32) };
@@ -64,7 +66,7 @@ const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12
 /// The line of NO2.
 const line = 1e-3;
 
-/// The decks 4 to 7, 9 and 10 of `fixtures/ngspice_noise.py`, node `b` the output of each and
+/// The decks 4 to 7 and 9 to 11 of `fixtures/ngspice_noise.py`, node `b` the output of each and
 /// source 1 the input of those that have two.
 const benches = [_]Bench{
     .{ .name = "bsim3", .model = "bsim3", .sources = &.{ .{ .node = .a, .volts = 3 }, .{ .node = .c, .volts = 1.2 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 5e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "tox", .value = 7e-9 }, .{ .name = "toxm", .value = 7e-9 }, .{ .name = "vth0", .value = 0.6 }, .{ .name = "u0", .value = 400 }, .{ .name = "rsh", .value = 150 }, .{ .name = "kf", .value = 2e-28 }, .{ .name = "af", .value = 1.1 }, .{ .name = "ef", .value = 0.95 }, .{ .name = "w", .value = 2e-6 }, .{ .name = "l", .value = 0.5e-6 } } },
@@ -77,6 +79,8 @@ const benches = [_]Bench{
     .{ .name = "mos3", .model = "mos3", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = 2 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 40e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "vto", .value = 0.7 }, .{ .name = "kp", .value = 50e-6 }, .{ .name = "tox", .value = 20e-9 }, .{ .name = "gamma", .value = 0.5 }, .{ .name = "phi", .value = 0.7 }, .{ .name = "theta", .value = 0.05 }, .{ .name = "kappa", .value = 0.2 }, .{ .name = "nsub", .value = 1e16 }, .{ .name = "vmax", .value = 1e5 }, .{ .name = "kf", .value = 1e-26 }, .{ .name = "af", .value = 1 }, .{ .name = "w", .value = 10e-6 }, .{ .name = "l", .value = 2e-6 } } },
     .{ .name = "vbic", .model = "vbic13_4t", .flicker = "Ibei flicker noise", .sources = &.{ .{ .node = .a, .volts = 2 }, .{ .node = .c, .volts = 0.82 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 500 }}, .terminals = &.{ .b, .c, .none, .none }, .card = &.{ .{ .name = "is", .value = 5e-18 }, .{ .name = "ibei", .value = 2e-20 }, .{ .name = "iben", .value = 1e-17 }, .{ .name = "ibci", .value = 1e-20 }, .{ .name = "cje", .value = 3e-13 }, .{ .name = "cjc", .value = 8e-14 }, .{ .name = "rcx", .value = 8 }, .{ .name = "rbx", .value = 12 }, .{ .name = "re", .value = 20 }, .{ .name = "rs", .value = 20 }, .{ .name = "tf", .value = 1.2e-12 }, .{ .name = "kfn", .value = 1e-9 } } },
     .{ .name = "jfet2", .model = "jfet2", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 5 }, .{ .node = .c, .volts = -0.5 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 1e3 }}, .terminals = &.{ .b, .c, .none }, .card = &.{ .{ .name = "vto", .value = -2 }, .{ .name = "beta", .value = 1e-3 }, .{ .name = "lambda", .value = 0.02 }, .{ .name = "rd", .value = 20 }, .{ .name = "rs", .value = 30 }, .{ .name = "is", .value = 1e-14 }, .{ .name = "kf", .value = 1e-17 }, .{ .name = "af", .value = 1 } } },
+    .{ .name = "sky130_n", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.7 } }, .resistors = &.{.{ .ends = .{ .a, .b }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .none, .none }, .card = model_cards.sky130_nfet_01v8.parameters ++ sky130.nfet[0..8] },
+    .{ .name = "sky130_p", .model = "bsim4va", .flicker = ".flicker", .sources = &.{ .{ .node = .a, .volts = 1.8 }, .{ .node = .c, .volts = 0.8 } }, .resistors = &.{.{ .ends = .{ .b, .none }, .ohms = 10e3 }}, .terminals = &.{ .b, .c, .a, .a }, .card = model_cards.sky130_pfet_01v8.parameters ++ sky130.pfet[0..8] },
 };
 
 // ---- private ----
