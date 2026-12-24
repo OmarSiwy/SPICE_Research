@@ -26,6 +26,7 @@ const outlines = @import("outline.zig");
 const passes = @import("passes.zig");
 const place = @import("place.zig");
 const ports_module = @import("ports.zig");
+const spectra = @import("spectra.zig");
 const Built = place.Built;
 const Code = @import("notes.zig").Code;
 const Cursor = @import("cursor.zig").Cursor;
@@ -148,12 +149,14 @@ const Asker = struct {
                     asker.asks.items[asker.asks.items.len - 1].ports = ports;
                 }
             },
+            // `Answers` works them out; what is wrong with one is said before anything runs.
+            .four, .fft => _ = try spectra.read(evaluator, arena, asker.control),
             .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
         }
         const reads_all = switch (control.kind) {
             .op, .ac, .noise, .tf, .pz, .sp => false,
             // They look at the rest of their card themselves, or in a place of their own.
-            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => true,
+            .dc, .tran, .sens, .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => true,
         };
         const left = cursor.peek();
         if (reads_all or left == 0) return;
@@ -437,7 +440,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
 pub fn asksAny(evaluator: *Evaluator) Error!void {
     for (evaluator.outline.controls.items) |control| switch (control.kind) {
         .op, .dc, .ac, .tran, .noise, .tf, .sens, .pz, .sp => return,
-        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step => {},
+        .option, .temperature, .initial, .nodeset, .save, .print, .measure, .step, .four, .fft => {},
     };
     return refuse(evaluator, .form, .{ .at = 0, .file = evaluator.outline.scopes.items[0].place.file }, "the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)", .{});
 }
@@ -511,7 +514,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
         .save, .print, .measure => while (cursor.peek() != 0) : (cursor.at += 1) {
             asked.settings.names = asked.settings.names or cursor.text[cursor.at] == '@';
         },
-        .initial, .nodeset, .step => {},
+        .initial, .nodeset, .step, .four, .fft => {},
     }
 }
 

@@ -18,12 +18,13 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
-const Complex = std.math.Complex(f64);
 const core = @import("core");
 const Result = core.Result;
 
 /// A port: its number on the card, the row of its source, its two nodes and its impedance in ohms.
 pub const Port = struct { number: u32, source: u32, plus: core.circuit.NodeId, minus: core.circuit.NodeId, ohms: f64 };
+
+const Complex = std.math.Complex(f64);
 
 /// By number.
 pub fn before(_: void, a: Port, b: Port) bool {

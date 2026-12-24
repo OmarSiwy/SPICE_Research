@@ -30,6 +30,7 @@ const Built = @import("place.zig").Built;
 const Names = @import("place.zig").Names;
 const hidden = @import("place.zig").hidden;
 const Notes = @import("notes.zig").Notes;
+const spectra = @import("spectra.zig");
 const withParameters = @import("ports.zig").withParameters;
 const Result = core.Result;
 const Error = Notes.Error;
@@ -97,6 +98,9 @@ pub const Answers = struct {
     /// name. A name they save and no plot has is said in the notes.
     pub fn finish(answers: *Answers, evaluator: *Evaluator) Error![]Result {
         const arena = answers.arena;
+        for (evaluator.outline.controls.items, 0..) |control, row| if (control.kind == .four or control.kind == .fft) {
+            try answers.addSpectra(evaluator, &try spectra.read(evaluator, arena, @intCast(row)));
+        };
         std.mem.sort(Row, answers.rows.items, {}, Row.before);
         const results = try arena.alloc(Result, answers.rows.items.len);
         for (results, answers.rows.items) |*into, row| {
@@ -162,6 +166,18 @@ pub const Answers = struct {
             result.data = data;
         }
         return result;
+    }
+
+    /// The spectra `card` asks of its transient, a set a step.
+    fn addSpectra(answers: *Answers, evaluator: *Evaluator, card: *const spectra.Card) Error!void {
+        for (0..answers.rows.items.len) |at| {
+            const row = answers.rows.items[at];
+            // One that broke off has no last period, and says so itself.
+            if (row.control != card.over or row.status != .complete) continue;
+            const made = try spectra.plots(answers.arena, card, row.result);
+            for (made) |plot| try answers.rows.append(answers.arena, .{ .step = row.step, .control = card.control, .label = row.label, .status = row.status, .result = plot });
+            if (made.len == 0) try evaluator.notes.warn(&evaluator.outline.files, .unknown, card.place, "no spectrum: the transient has no such output, or begins after the stretch does", .{});
+        }
     }
 
     /// Puts the points of a sweep's pass behind those of its earlier ones.

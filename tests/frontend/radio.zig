@@ -1,8 +1,9 @@
 //! Suite: a netlist's cards for radio circuits, from the deck to the answer:
-//! ports and the parameters of any number of them (`.sp`), and what is
-//! refused by name.
+//! ports and the parameters of any number of them (`.sp`), the spectrum of a
+//! transient (`.four`, `.fft`), and what is refused by name.
 //! Cites: ngspice 47 `vsrcload.c`, `vsrcacld.c` (a port has its impedance in
-//! series in every analysis, without noise), `cktspdum.c` (the columns).
+//! series in every analysis, without noise), `cktspdum.c` (the columns),
+//! `fourier.c` (200 samples of the last period).
 //!
 //! Contents:
 //! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
@@ -10,12 +11,12 @@
 const std = @import("std");
 const testing = std.testing;
 const Allocator = std.mem.Allocator;
-const Complex = std.math.Complex(f64);
 const core = @import("core");
 const exec = @import("exec");
 const frontend = @import("frontend");
 const plan = @import("plan");
 const run = @import("run");
+const Complex = std.math.Complex(f64);
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
 
@@ -127,6 +128,12 @@ test "ports that are none and cards that ask too much are refused by name" {
         .{ "v1 a 0 portnum 1.5\nr1 a 0 1\n.sp lin 1 1k 1k\n", "portnum" },
         .{ "i1 a 0 portnum 1\nr1 a 0 1\n.op\n", "current source" },
         .{ "v1 a 0 portnum 1\nr1 a 0 1\n.sp lin 1 1k 1k 1\n", "noise" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.four 1k v(a)\n.op\n", ".tran" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.tran 1u 1m\n.four 100 v(a)\n", "longer" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.tran 1u 1m\n.four 1k\n", "output" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.tran 1u 1m\n.fft v(a) stop=2m\n", "stop" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.tran 1u 1m\n.fft v(a) window=boat\n", "boat" },
+        .{ "v1 a 0 1\nr1 a 0 1\n.tran 1u 1m\n.fft v(a) colour=1\n", "colour" },
     };
     for (cases) |case| {
         var notes: frontend.Notes = .init(testing.allocator);
@@ -139,5 +146,69 @@ test "ports that are none and cards that ask too much are refused by name" {
             for (notes.rows.items) |note| std.debug.print("said: {s}\n", .{note.text});
             return error.NotNamed;
         }
+    }
+}
+
+test "the harmonics of the last period, and their distortion" {
+    // Oracle: by hand. 0.3 + sin + 0.1 sin of the third, each -40 dB a decade of a chord's error from it: 1 us steps of
+    // 1 ms are off by (2 pi / 1000)^2 / 8, 5e-6. The distortion is a tenth, 10 percent. b is half of a.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "four\nv1 x 0 sin(0.3 1 1k)\nv2 a x sin(0 0.1 3k)\nr1 a b 1k\nr2 b 0 1k\n" ++
+        ".tran 1u 2.5m\n.four 1k v(a) v(a,b) 4\n.save v(b)\n");
+    try testing.expectEqual(4, told.results.len);
+    for (told.results[1..3], [_][]const u8{ "Fourier Analysis v(a)", "Fourier Analysis v(a,b)" }, [_]f64{ 1, 0.5 }) |table, name, scale| {
+        try testing.expectEqualStrings(name, table.plotname);
+        try testing.expectEqual(5, table.npoints);
+        for ([_]f64{ 0.3, 1, 0, 0.1, 0 }, 0..) |want, harmonic| {
+            try expectNear(.init(scale * want, 0), try at(table, "magnitude", harmonic), 2e-5);
+            try expectNear(.init(1e3 * @as(f64, @floatFromInt(harmonic)), 0), try at(table, "frequency", harmonic), 1e-9);
+        }
+        // The last period begins at 1.5 ms, half a period in: both sines run backwards.
+        try expectNear(.init(180, 0), .init(@abs((try at(table, "phase", 1)).re), 0), 0.01);
+        try expectNear(.init(0.1, 0), try at(table, "normalized_magnitude", 3), 1e-5);
+    }
+    const distortion = told.results[3];
+    try testing.expectEqualStrings("Total Harmonic Distortion in Percent", distortion.plotname);
+    for ([_][]const u8{ "v(a)", "v(a,b)" }) |name| try expectNear(.init(10, 0), try at(distortion, name, 0), 1e-3);
+}
+
+test "a spectrum through a window, its largest bin one or its own size" {
+    // Oracle: the sum of the transform's definition over the samples of 0.5 sin(2 pi 2k t) at 1 ms + 4 ms k / 256,
+    // by a Python of three lines, the zero bin the mean; a sine of whole periods is alone in its bin.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "fft\nv1 a 0 sin(0 0.5 2k)\nr1 a 0 1k\n.tran 1u 6m\n.fft v(a) start=1m stop=5m np=256 ";
+    const Case = struct { []const u8, usize, Complex };
+    for ([_]Case{
+        .{ "window=hann", 7, .init(0.006168612381763651, 0.5029174453108339) },
+        .{ "window=kaiser alfa=3", 7, .init(0.007625939499375468, 0.620997272858692) },
+        .{ "window=kaiser alfa=3", 0, .init(5.44541290635735e-6, 0) },
+        .{ "", 8, .init(0, -1) },
+        .{ "format=unorm", 8, .init(0, -0.5) },
+        .{ "format=unorm window=hann", 40, .init(0, 0) },
+    }) |case| {
+        errdefer std.debug.print("{s}, bin {d}\n", .{ case[0], case[1] });
+        const told = try answer(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ deck, case[0], "\n" }));
+        try testing.expectEqualStrings("FFT Analysis v(a)", told.results[1].plotname);
+        try testing.expectEqual(129, told.results[1].npoints);
+        try expectNear(.init(250 * @as(f64, @floatFromInt(case[1])), 0), try at(told.results[1], "frequency", case[1]), 1e-9);
+        try expectNear(case[2], try at(told.results[1], "v(a)", case[1]), 5e-5);
+    }
+}
+
+test "the figures of a spectrum are those of the converter it measures" {
+    // Oracle: their definitions, by hand. 1 V at 1 kHz, 10 mV at its third and 1 mV at 1.5 kHz, all on bins of 100 Hz.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const told = try answer(arena.allocator(), "figures\nv1 a 0 sin(0 1 1k)\nv2 b a sin(0 0.01 3k)\nv3 out b sin(0 0.001 1.5k)\nr1 out 0 1k\n.tran 1u 10m\n.fft v(out) np=1000\n");
+    const figures = told.results[2];
+    try testing.expectEqualStrings("FFT Figures v(out)", figures.plotname);
+    // 1000 points become the next power of two.
+    try testing.expectEqual(513, told.results[1].npoints);
+    const together = 10 * @log10(1.0 / (1e-4 + 1e-6));
+    for ([_][]const u8{ "thd_percent", "snr_db", "sndr_db", "enob_bits", "sfdr_db" }, [_]f64{ 1, 60, together, (together - 1.76) / 6.02, 40 }) |name, want| {
+        errdefer std.debug.print("{s}\n", .{name});
+        try expectNear(.init(want, 0), try at(figures, name, 0), 1e-3 * want);
     }
 }
