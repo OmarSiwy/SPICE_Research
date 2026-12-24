@@ -54,6 +54,10 @@ it is in, a transient or AC analysis that meets such a charge is refused by name
 
 ## How we keep it so
 
+Since 24 December 2026 item 2 is a test: `zig build test-suites -Dmodels=all -Dtest-filter=models.test.` holds every model of the build (57 kinds) to differences of its own values, MOS1 and MOS6 with an oxide, and a device with a memory also at the point it remembers.
+Two are named gaps (`known_partials`, `tests/models.zig`), and one that comes right fails the test until its name goes: `mesa` leaves the slope of its capacitances out, as ngspice does, and is exact at an accepted point; `hfet2` is off by some 1e-15 S beside a shunt of 1e-12 S.
+`mos2`, `mos3` and `mos9` came right with the charge; `l_utsoi`'s one point of 256 (1.3e-6 for a bound of 1e-6) is not among the 64 taken. Beside it stand the charge that an accepted point must not move, and the gate's AC current by Meyer's closed form (levels 2 and 3).
+
 1. **Refuse what is not right.** Whatever DECISIONS or REQUESTS call unmapped has a refusal and a test that sees it.
 2. **Every model in the gate**: partials against differences with cards that switch each effect on; currents, conductances and capacitances against ngspice's own C model where it has one. The Compact
    Model Coalition holds suppliers to such tests, and its linter looks for hidden state in a model before any run.
