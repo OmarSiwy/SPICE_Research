@@ -4076,7 +4076,7 @@ iterations, so those segments keep 32. The cut depends on the sweep and the
 plan alone. Replay along a segment (plan item 1C) goes where `solveNext`
 starts from the last point.
 
-**ST12. A sweep is joined only where both sides of a seam are one solution.** (The line, written before the code.)
+**ST12. A sweep is joined only where both sides of a seam are one solution.** (In; the line was written before the code.)
 A sweep means that every point starts from the one before it (ngspice's
 `dctrcurv.c`), so where a circuit has two solutions the way there picks one.
 ST9's segments each start afresh and are joined unchecked: `schmitt_sweep`
@@ -4089,6 +4089,19 @@ solved again, in order, from there. The line: (1) all 401 points of
 seen red first; (2) a sweep without hysteresis keeps its bytes at every worker
 count, and its time grows by no more than the seams' solves; (3) no sweep
 publishes a solution that its own order does not reach.
+*What came out* (`src/analysis/dc.zig`; the counts above are an older build's: on `main` 83 points each way).
+(1) Held: 0 of 401 points off ngspice 47's sweep, up and down. `schmitfast`, a
+MOS trigger, was off at 1,222 of 2,001 points by up to 5 V and nobody had
+seen it; now at none. (2) Held: `dc_sweep_64` and `dc_sweep_1024` keep every
+byte, and `schmitt_sweep`'s are the same on 1, 4 and 16 workers. The seams'
+solves are 1.23 of the time on 64 points, cut into 16 segments, and 1.05 to 1.07 on
+1,024; a sweep with hysteresis is solved again behind every seam that parts,
+in order and so on one worker: 1.16 to 1.26 on `schmitt_sweep`, 1.56 and 2.76
+on `schmitfast`. (3) Held by construction, but for a seam whose solve from the
+last point fails: the segment's own start then stands, unchecked.
+*What is left.* `bandgap` is off ngspice at six points, 0.80 to 0.90 V, with
+and without this: a node of it hangs on 1 pA there. Longer segments would
+halve the price on short sweeps, and move their bytes.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model

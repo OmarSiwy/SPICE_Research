@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const Allocator = std.mem.Allocator;
 const core = @import("core");
 const device = @import("device");
 const exec = @import("exec");
@@ -70,6 +71,28 @@ const Bench = struct {
         return batch;
     }
 };
+
+// ---- private ----
+
+/// `trigger.build`'s circuit of Gummel-Poon transistors, `coverage/found/schmitt_op_330kV.txt`; the test skips without the model.
+fn gummelPoon(gpa: Allocator) !core.circuit.Circuit {
+    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
+    const card = try device.prepare(gpa, kind, &.{ .{ .name = "bf", .value = 80 }, .{ .name = "is", .value = 1e-15 }, .{ .name = "rb", .value = 100 }, .{ .name = "rc", .value = 10 }, .{ .name = "vaf", .value = 50 } }, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = trigger.nodes, .name_bytes = 32, .resistors = 6, .voltage_sources = 2, .batches = 1 });
+    errdefer b.deinit();
+    var node: [trigger.nodes]NodeId = undefined;
+    for (&node, [_][]const u8{ "vdd", "s", "c1", "c2", "b2", "e", "b1" }) |*id, name| id.* = b.node(name);
+    b.voltageSource(node[0], ground, 5);
+    b.voltageSource(node[1], ground, 0);
+    for ([_]struct { u8, ?u8, f64 }{ .{ 0, 2, 2200 }, .{ 0, 3, 1000 }, .{ 2, 4, 1000 }, .{ 4, null, 10_000 }, .{ 5, null, 330 }, .{ 1, 6, 1000 } }) |r| b.resistor(node[r[0]], if (r[1]) |k| node[k] else ground, r[2]);
+    const pair = try device.productionCard(&b, kind, card, 2);
+    try pair.instance(&b, &.{ node[2], node[6], node[5], ground }, &.{});
+    try pair.instance(&b, &.{ node[3], node[4], node[5], ground }, &.{});
+    return b.finish();
+}
+
+// ---- tests ----
 
 test "from anywhere, Newton ends where the currents balance: each start gives the circuit's one operating point" {
     // Oracle: the point Newton reaches from zero (`fixtures/trigger.zig`). Some lane must have been refused on its way.
@@ -276,20 +299,7 @@ test "the trigger of Gummel-Poon transistors stands where ngspice has it at ever
     // Oracle: ngspice 47's operating points. Base and collector resistance and the Early
     // voltage together sent four of these inputs to hundreds of kilovolts (48a28319).
     const gpa = testing.allocator;
-    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
-    const card = try device.prepare(gpa, kind, &.{ .{ .name = "bf", .value = 80 }, .{ .name = "is", .value = 1e-15 }, .{ .name = "rb", .value = 100 }, .{ .name = "rc", .value = 10 }, .{ .name = "vaf", .value = 50 } }, &.{});
-    defer gpa.free(card);
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = trigger.nodes, .name_bytes = 32, .resistors = 6, .voltage_sources = 2, .batches = 1 });
-    errdefer b.deinit();
-    var node: [trigger.nodes]NodeId = undefined;
-    for (&node, [_][]const u8{ "vdd", "s", "c1", "c2", "b2", "e", "b1" }) |*id, name| id.* = b.node(name);
-    b.voltageSource(node[0], ground, 5);
-    b.voltageSource(node[1], ground, 0);
-    for ([_]struct { u8, ?u8, f64 }{ .{ 0, 2, 2200 }, .{ 0, 3, 1000 }, .{ 2, 4, 1000 }, .{ 4, null, 10_000 }, .{ 5, null, 330 }, .{ 1, 6, 1000 } }) |r| b.resistor(node[r[0]], if (r[1]) |k| node[k] else ground, r[2]);
-    const pair = try device.productionCard(&b, kind, card, 2);
-    try pair.instance(&b, &.{ node[2], node[6], node[5], ground }, &.{});
-    try pair.instance(&b, &.{ node[3], node[4], node[5], ground }, &.{});
-    var circuit = try b.finish();
+    var circuit = try gummelPoon(gpa);
     defer circuit.deinit();
     for ([_]struct { input: f64, c1: f64, e: f64 }{ .{ .input = 0.5, .c1 = 3.0759718374, .e = 1.380844458 }, .{ .input = 0.93, .c1 = 3.0759718379, .e = 1.3808444581 }, .{ .input = 0.94, .c1 = 3.0759718379, .e = 1.3808444581 }, .{ .input = 0.98, .c1 = 3.0759718379, .e = 1.3808444582 }, .{ .input = 1.0, .c1 = 3.0759718379, .e = 1.3808444582 }, .{ .input = 3.0, .c1 = 1.006754687, .e = 0.95661204112 } }) |case| for ([_]plan.Initialiser{ .wave_order, .continuation }) |initialiser| {
         var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -305,4 +315,43 @@ test "the trigger of Gummel-Poon transistors stands where ngspice has it at ever
         try testing.expectApproxEqAbs(case.c1, data[2], 2 * (1e-3 * case.c1 + 1e-6));
         try testing.expectApproxEqAbs(case.e, data[5], 2 * (1e-3 * case.e + 1e-6));
     };
+}
+
+test "the trigger of Gummel-Poon transistors sweeps up and down as ngspice does" {
+    // Oracle: ngspice 47's own two sweeps, `dc vin 0 4 0.01` and back: the two collectors on
+    // both sides of the thresholds, 1.29 V on the way down and 2.16 V on the way up.
+    const gpa = testing.allocator;
+    const Row = struct { input: f64, up: [2]f64, down: [2]f64 };
+    const rows = [_]Row{
+        .{ .input = 0.5, .up = .{ 3.075972, 1.47004 }, .down = .{ 3.075972, 1.47004 } },
+        .{ .input = 1.29, .up = .{ 3.075972, 1.47004 }, .down = .{ 1.204281, 4.997835 } },
+        .{ .input = 1.33, .up = .{ 3.075972, 1.47004 }, .down = .{ 1.000275, 5.0 } },
+        .{ .input = 1.5, .up = .{ 3.075972, 1.47004 }, .down = .{ 0.752014, 5.0 } },
+        .{ .input = 1.8, .up = .{ 3.075964, 1.470041 }, .down = .{ 0.78696, 5.0 } },
+        .{ .input = 2.0, .up = .{ 3.059831, 1.472296 }, .down = .{ 0.820144, 5.0 } },
+        .{ .input = 2.1, .up = .{ 2.828769, 1.506545 }, .down = .{ 0.837712, 5.0 } },
+        .{ .input = 2.15, .up = .{ 2.551228, 1.562276 }, .down = .{ 0.846656, 5.0 } },
+        .{ .input = 2.17, .up = .{ 0.85023, 5.0 }, .down = .{ 0.85026, 5.0 } },
+        .{ .input = 3.0, .up = .{ 1.006755, 5.0 }, .down = .{ 1.006755, 5.0 } },
+    };
+    var circuit = try gummelPoon(gpa);
+    defer circuit.deinit();
+    const stride = circuit.unknown_count + 1;
+    for ([_]dc.Params{ .{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 4, .step = 0.01 }, .{ .swept = .{ .source = .from(1) }, .start = 4, .stop = 0, .step = -0.01 } }, 0..) |sweep, way| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = .wave_order } });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        for (rows) |row| {
+            const point: usize = @intFromFloat(@round((row.input - sweep.start) / sweep.step));
+            for (if (way == 0) row.up else row.down, [_]usize{ 2, 3 }) |volts, node| {
+                errdefer std.debug.print("input {d}, way {d}, node {d}\n", .{ row.input, way, node });
+                try testing.expectApproxEqAbs(volts, report.results[0].data[point * stride + 1 + node], 2 * (1e-3 * volts + 1e-6));
+            }
+        }
+    }
 }
