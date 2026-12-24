@@ -22,6 +22,7 @@ Everything the project has researched, in one place: what the best simulator sho
 | Planner, machine file, scheduler, bench, oracles | [12 planner, scheduler and tests](12-planner-scheduler-and-tests.md) |
 | How fast are we against ngspice, and what is each number worth? | [13 against ngspice](13-against-ngspice.md) |
 | What did ESpice do faster? | [the race](verdicts/13b-espice-race.md) |
+| Why does a circuit stop, or come out wrong, and how do we keep it from happening? | [15 robustness](15-robustness.md) |
 | Papers and patents, and our rule for each | [14 references and patents](14-references-and-patents.md) |
 
 **Asked often, answered in one line**

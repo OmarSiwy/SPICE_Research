@@ -253,3 +253,11 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [BENCH 11](../../BENCH.md#11-the-production-models-bsim4), [DECISIONS M2](../../DECISIONS.md#the-production-models). Added 2026-12-22 by the check: no row, verdict or topic held it.
 
 **2026-12-22, campaign (machine).** Not now. Seventeen models wait for one hook, `setupInstance`: every FinFET. It limits whom the simulator serves, not the 50x. First after the trial. [report](../../../research/campaign/machine/REPORT.md)
+
+### rob-one-book One book for the charge of a device with memory: OPEN
+
+- **What it is.** A model that adds a charge up from the last accepted point keeps a sum of its own; the integrator keeps the history of the same charge. The history is shifted to the device's sum whenever a step is accepted.
+- **Reasoning.** The two differ by what Newton's last update moved. Over a step `h` that is a current of the difference over `h`, so a shrinking step makes it worse, not better. A shift of the whole history is seen by no divided difference.
+- **Measured.** Without the gate charge `nand`, `add20`, `slowlatch` and `jge` finish; with the sum kept in the model alone, only `jge` does.
+- **What would improve or reopen it.** Not built. Shown first: that the difference of the two books is what stops `add20` at its second point.
+- **Evidence.** [15 robustness](../15-robustness.md); Quarles 1989, 3.2.2.2.
