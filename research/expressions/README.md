@@ -30,6 +30,8 @@ Step 1 was tried on a copy of the kit with the zero terms struck out, with today
 the two `pfet` like them then stop at `'mulu0' is no parameter of bsim4va`, as five other transistors of the kit do.
 
 The corpus: 69 decks with 128 such elements, 99 of them B sources (85 of a voltage). For 25 decks it is the first thing refused. Median 5 operations, nine in ten at most 11, three over 64; four were not read by my count. Five are inductors by a current, which stay refused by name.
+`research/frontend/forms.md` counts the refused decks alone: 67 with 136 elements. By its forms polynomials serve 49 of them and no kit device; a tape serves all but memory and those inductors.
+It lists gf180's resistors as pieces, for they are written with `abs`; their zeros are what step 1 sees.
 
 ## 2. The form in the core
 
@@ -65,8 +67,9 @@ Not shared is the arithmetic, for ngspice has two: in a source's formula `a/b` i
   A slope by a third node leaves nothing in the held matrix, as a transconductance does.
 - **A voltage by value (`E`, `B v=`) has a current whose row reads a third node, and that refuses the held factor for the whole circuit** (HF13). `logic_10k` without it takes 6.6 times as long at one
   worker. 91 of the corpus's 128 elements are of this kind. A small macro model does not care; one in a large circuit does. Not solved here.
-- **Noise.** ngspice 47 gives a resistor by formula none unless it says `noisy=1`: 0 V for 64 uV on a 1 kOhm and 1 pF, also where the formula is a constant. After step 1 ours has the thermal noise
-  of a resistor. That is the physics, and a difference from ngspice to be named.
+- **Noise.** ngspice 47 gives a resistor by formula none unless it says `noisy=1`: 0 V for 64 uV on a 1 kOhm and 1 pF, also where the formula is a constant. After step 1 a plain
+  resistor would have it: the physics, but not ngspice's answer, and the corpus has a deck for just this (`noise/behavioural_resistor_noiseless.sp`, `'1000+0*v(out)'`).
+  A `vccs` between its own two nodes is the same conductance without noise and is in the default build, so a deck that asks for noise can have that in the resistor's place.
 
 ## 4. A capacitor by voltage, and its charge
 
@@ -107,7 +110,7 @@ Against ngspice the capacitors will differ by what ngspice loses, so their oracl
 
 1. Steps 1 and 2 as above, or step 1 alone first?
 2. `bsource`, `bsource_i` and `bsource_q` in the default build, as NL6 did for the linear sources. Their compile time was not measured.
-3. A folded resistor makes noise where ngspice's makes none: yes?
+3. A folded resistor is a plain one, and in a deck that asks for noise a `vccs` without noise, as ngspice has it: yes?
 4. What starts step 3. My proposal: a circuit of ours or a user's where these evaluations are over a tenth of the run.
 
 ## What was not looked at
