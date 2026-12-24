@@ -30,9 +30,18 @@ const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const solve_forms = sparse_lu.solve_forms;
 
-/// What a held factor is made on, and the entries its sweeps read once the
-/// trial has made one; null where the matrix has none.
-pub const Held = struct { structure: solver.linear.held.Structure, entries: ?u64 = null };
+/// What a held factor is made on, the currents taken out of the matrix for
+/// it, and the entries its sweeps read once the trial has made one; null where the matrix has none.
+pub const Held = struct {
+    structure: solver.linear.held.Structure,
+    currents: ?solver.linear.held.taken.Taken,
+    entries: ?u64 = null,
+
+    fn deinit(held: *Held) void {
+        held.structure.deinit();
+        if (held.currents) |*taken| taken.deinit();
+    }
+};
 
 /// What the symbolic step builds once for the circuit's one pattern:
 /// the device layout, the technique's system, the sparse LU's symbolic
@@ -58,6 +67,8 @@ pub const Topology = struct {
     torn: ?torn_krylov.Symbolic = null,
     /// What a held factor is made on, where a transient could be solved behind one.
     held: ?Held = null,
+    /// The current that keeps the circuit from a held factor its counts leave a chance.
+    held_refused: ?core.UnknownId = null,
     /// What N2's trial solve measured, when it ran and solved.
     trial: ?admission.Trial = null,
     /// Whether `system` holds the matrix without the nodes ideal sources fix, or why not.
@@ -82,14 +93,24 @@ pub const Topology = struct {
     pub fn hold(topology: *Topology, gpa: Allocator, session: Session) Allocator.Error!void {
         if (!admission.mayHold(session.circuit, session.overrides, session.contract, session.queries)) return;
         const pattern = topology.factored();
-        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
-        for (0..pattern.unknownCount()) |row| {
-            // A current: no node, so no branch of the held matrix.
-            if (!topology.system.voltage[if (unknowns) |own| own[row] else row]) return;
-        }
+        const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(pattern, topology.sparse.counts, topology.laneCounts())) return;
-        const structure = try solver.linear.held.Structure.init(gpa, pattern, topology.sparse.column_of_step);
-        topology.held = .{ .structure = structure orelse return };
+        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
+        const ideal_end = session.circuit.nodeCount() + @as(u32, @intCast(session.circuit.voltage_sources.volts.len));
+        switch (try solver.linear.held.taken.Taken.init(gpa, pattern, unknowns, topology.system.voltage, ideal_end)) {
+            .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
+                topology.held = .{ .structure = structure, .currents = null };
+            },
+            .refused => |current| topology.held_refused = .from(current),
+            .taken => |found| {
+                var taken = found;
+                errdefer taken.deinit();
+                const nodes = try taken.order(gpa, order);
+                defer gpa.free(nodes);
+                // Every node that stays has a diagonal: a coil's too, which its conductance gave it.
+                topology.held = .{ .structure = (try solver.linear.held.Structure.init(gpa, taken.pattern, nodes)) orelse return taken.deinit(), .currents = taken };
+            },
+        }
     }
 
     /// The parts of the topology that borrow its own fields, built once it
@@ -132,7 +153,7 @@ pub const Topology = struct {
 
     /// Frees everything built. Call it on the one that is in its place.
     pub fn deinit(topology: *Topology, gpa: Allocator) void {
-        if (topology.held) |*held| held.structure.deinit();
+        if (topology.held) |*held| held.deinit();
         if (topology.lanes) |*laid| laid.deinit();
         inline for (.{ &topology.torn, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
         for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);

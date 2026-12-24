@@ -455,7 +455,7 @@ setup-no-sorts	taken: built	the same: host work. A held inverse made on the card
 mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines and three barriers a direction	not judged there as an idea: a card gives every row of such a product its own thread, so its top is shared by nature; what it pays is the launches, one a product
 mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share
 mx-slices-cheapest	closed, measured: 0.998 of a run on four cores for 24 lines	not judged: a card's product is cut by its own prices, and the count of padding there is another
-held-flows	planned: some 180 lines in the held solver, none in a sweep	the same mathematics: the row leaves before the solve, so a card's loop has no case for it; the step in and out is a scatter an element
+held-flows	built: 345 lines before the held solver, none in a sweep; 2 to 3% of a run on such circuits	the same mathematics: the row leaves before the solve, so a card's loop has no case for it; the step in and out is a scatter an element
 held-internal	built: one field of the layout record, nothing in the solver	the same matrix; two rows more a transistor, which a card minds less than a host
 ES-ticket	closed, measured: 2.3x on four cores at best, slower than one core on thin and middling factors; the same rule in chunks is built (SO11)	closed: it is the card kernel's own form there, a chain of launches or barriers; see CORE-LEVEL and D-K6b
 ES-tridiag	closed, measured: 1.13 to 1.16 times our lanes	closed, priced: a chain of n steps in a row, against some 13 rounds of independent sets
@@ -463,3 +463,7 @@ ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2
 ES-zero-skip	closed, measured: 3 to 11% of a solve lost	closed: a branch on data in a kernel
 ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread has no loop overhead to halve
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
+coil-start	planned: an edge more in a search that runs once	the start is the host's; a card would save the same exact factors
+held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
+replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
+kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too

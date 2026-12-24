@@ -2164,8 +2164,10 @@ a PSP103 card runs VerA's evaluation, as before.
   has to be measured on real cores. Not started.
 - *Open: a wave of one n and one p transistor* costs two calls of a kernel
   at width 1; one call at width 2 would do.
-- *Open: which other shapes real cards need.* A card outside the built
-  shapes runs as before, ten times slower.
+- *Which other shapes real cards need.* A card outside the built shapes runs
+  as before, ten times slower. All 921 transistor cards of SkyWater's 130 nm
+  process are outside, and none of them even loads (request 57): `kernel-real-cards`
+  in the research index names what keeps them out.
 
 **VK9. The VerA that writes kernels is pinned like any package, and a run says which path evaluated its devices.**
 The core's additions to VerA are published on its repository as the branch
@@ -3922,6 +3924,7 @@ component past `block_max` holds over half the unknowns, P4's registered line.
 **ST3. `Features.mesh_share` is gone.** It kept P4 off meshes; ST1 removes the reason.
 
 **ST4. Where no ideal source holds a rail, the start is a guess with a bounded cost.**
+(An inductor costs `logic_10k` 97 iterations for 2 and, since HF13, most of its run: `coil-start` in the research index.)
 A rail on a source follower, a regulating loop, an inductor or a current
 sink is a net no source reaches, or one a load alone ties to the other
 rail. The first leaves the stages in one component, which refuses the start
@@ -4514,8 +4517,9 @@ the mean of its output over its batch's instances, of a pair the smaller
 direction, so that a transconductance leaves nothing and a channel its output
 conductance. That is a matrix of branches, which has a thinned `L D L'`
 whatever is left out. Candidate A builds the same from BSIM4's terminals; this
-reads staged outputs, so any model has it. An unknown that is no node (a branch current) has no branch, and a circuit
-that keeps one in its matrix has no held factor: refused by name when pinned.
+reads staged outputs, so any model has it. An unknown that is no node (a branch current) has no branch. Such a current
+is taken out before the solve (HF13); a circuit with one that cannot be has no
+held factor: refused by name when pinned, and the report names the element.
 A device's internal node is a node (HF12).
 *O-BA:* it is never part of a system. Every round assembles every device's
 own cells; this is read ten times a run and only factored.
@@ -4524,8 +4528,8 @@ own cells; this is read ten times a run and only factored.
 **HF3. The stop is the campaign's, 1e-5 of the update's reach in Newton's units.**
 f32 throughout, sixteen rows a slice, sums in a fixed order of fixed width on
 every host, no fused multiply-add. A solve whose update reaches past three
-tests stops at 1e-3 of the test. Stagnation in f32 is tried again in f64, then
-solved by the exact factor, whose pivot test stands.
+tests stops at 1e-3 of the test. A solve that stagnates gets a factor of its
+own matrix, then the exact one, whose pivot test stands (HF14).
 
 **HF4. What a lane learns, it learns from its own counts.**
 Leaning within 2.1 of a length until 40 extra directions are spent; a factor
@@ -4693,6 +4697,49 @@ iterations moved by more than 1%, downwards: 294 for 313, and 1,275 for 1,304 on
 the old test on 1e-12 V asked for iterations ngspice does not make. Of the 25 shared decks 21 ran and kept their bytes; four need models this build had not.
 On `logic_1k` with such cards the planner keeps the exact factor, and the run is 0.98 for the iterations alone.
 *What it leaves.* No replay for such a transistor (RB3, `held-internal` in the research index says what it would take), and no kernel for its card.
+
+**HF13. A coil's current and a source between two nodes are taken out before the held solve.**
+One such unknown in a matrix refused the held factor for the whole circuit (HF2): `logic_10k` then takes 6.6 times as long at one worker and
+12.1 at four (`main` with `linear=sparse_lu`, 23 December). A coil's row, `v_a - v_b - w L i`, is eliminated exactly: a branch of `1/(w L)` between its nodes,
+in the held matrix and in the one GCR multiplies by. A source's row makes its two nodes one, or one node and what an ideal source holds. What was taken out is read
+back from its own row. The assembled system and the exact factor behind the held one keep every unknown, and a circuit with none of them runs the code it ran.
+Refused as before, and named in the report: a current whose row reads another current or a third node (mutual inductance, controlled sources).
+*The line, written before the code* (Ryzen 9 3950X, against `main`, at one worker and at four). Three decks, each `logic_10k` with one thing more: a bond wire of 1 nH
+in the supply, a source of 0 V in the supply, a source of 0 V in one gate's wire. On each at least 80% of what the refusal costs comes back, in time an iteration:
+of `main` on the deck less `main` on `logic_10k`. At most one direction a solve more than `logic_10k`; accepted and rejected steps equal to the exact factor's on the same deck, iterations
+within 1%, answers within the campaign's rule. Every circuit without such an unknown keeps its bytes and its time (1.01).
+*How.* `held/taken.zig` stands before the held solver: it makes the pattern of the nodes that stay once, and at every solve their matrix, by one load an entry
+and a list of the entries that more than one slot feeds, their right-hand side, and the way back. The sweeps, the product and the stop are untouched. The order is the exact
+factor's, a merged node where the last of its nodes stood. In a session that also asks for an AC analysis the matrix keeps every supply's current; those
+are sources to ground, so such a transient has a held factor now too.
+*What came out* (`research/flows/logs/currents.txt`, `main` at b9c08d6c). Of the refusal's price the 0 V source in the supply wins back 98% at one worker and 97% at four (runs of 328 and
+149 ms for 1,797 and 684), the one in a gate's wire 97 and 92%. *Missed:* the bond wire, 50 and 35% (1,590 and 938 ms for 2,874 and 1,370). What is left there is no
+held solve but the operating point, 97 iterations up the gmin ladder with the exact factor, since no start sees a supply through a coil (ST4); with 1 mohm in the
+coil's place it takes 2. With the start point given, the coil's transient alone wins back 99 and 92%. Directions a solve 5.5 to 5.6 for 5.6, iterations equal to the exact factor's but on one deck of five (1,183 for
+1,182), steps equal, errors against ngspice `main`'s own. Plain decks 0.999 and 0.997 with the same bytes, 21 of the 25 shared ones run.
+*A clause for the worst solve, asked for by the lead after the runs above and written before the decks it speaks of were made.* The count that started this had
+2 of 12 solves stall with ten coils at 10 ps. So: ten bond wires of 1 nH, each to its own tenth of the die's supply, the ten nets joined by 2 ohm; `logic_1k` and
+`logic_10k`, as they are and with every time of the deck 30 times as long, with and without the wires. (a) No deck takes over 1.05 of its time with `linear=sparse_lu` pinned, at
+one worker and at four. (b) No single solve takes over twice the time of an exact factor and solve of the same matrix, in the median of three runs. (c) The report counts every way
+back a solve took: a factor of its own matrix, a second try in f64, the exact factor.
+*What came of it* (`research/flows/logs/worst.txt`, after HF14, which it brought about). (a) At one worker every deck holds, at most 1.02, and the 10,000 take 0.18 to 0.35. At four the
+10,000 take 0.22 to 0.49, and three of the four decks of 1,000 *miss*: 1.06, 1.06 and 1.08, since the exact factor's crew has drawn level there and the planner's prices know no
+crew. (b) Holds on the plain 10,000, at 0.77 of an exact solve. *Missed* on the others: one solve of 1,247 with ten coils stalls behind its own factor too and costs 3.5 exact ones; on 1,000
+transistors, where an exact solve is 50 us, one that has to make a held factor costs 10 and the one that stalls 18. (c) Holds: `own_factors`, `fallbacks`, `chosen_exact`; the f64 try is gone.
+*The price.* 2 to 3% of a run on one core, serial: on 1,000 transistors and four workers, where held and exact are level, a deck with such an unknown is 4 to 7% slower than behind the exact factor.
+*Not taken:* a stop that knows of the currents. A current is read through its node's conductance, so 1e-5 of a node's test can be many of the picoampere Newton tests a
+quiet one on, and a nearly linear circuit asked for one iteration of 126 more. The stop tightened for that gave the same iterations on four real decks for up to 0.7 directions a solve more.
+
+**HF14. A solve that stalls gets a factor of its own matrix at once, then the exact one; there is no second try in f64.**
+On `logic_10k` with every time 30 times as long 41 of 739 solves stalled, each went through f64 and each ended in the exact factor. The f64 run stopped after as many directions
+as the f32 one every time: what stood in the way was not rounding but a factor too far from the matrix, mostly one made for an earlier solve of the same length of step and stale since.
+Only a solve that ran out of its 25 directions behind the held factor was given one of its own, and needed 2 more. Now a stall is treated alike, behind either kind; the new factor takes
+the stale one's place; a solve that stalls behind its own goes to the exact factor, and its length of step remembers that price (HF4).
+*Measured* (Ryzen 9 3950X, against `main` 1e71024c): that deck 0.85 of the time at one worker and at four, none of its solves exact, the worst 3.8 ms where one that went to the exact factor took 8 to 12; `logic_1k` stretched alike 1.01 and
+0.97. Decks that never stall keep their bytes and their time (0.995 to 1.002 on four). Of the shared decks one moved, `digital_pll_use`, where f64 had saved one solve: 3,069 iterations for 3,070, answers within 1.2 nV of the
+exact factor's as before, 1.01 of the time.
+*The f64 try* was walked on none of 21 decks with the member pinned. After the mend it was tried twice on the four stretched decks: once in vain, once for 1.1 ms where an exact solve takes 0.1. `gcr.Space` keeps its type parameter, now
+always f32, until the branch `align`, which works on that file, is in.
 
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
