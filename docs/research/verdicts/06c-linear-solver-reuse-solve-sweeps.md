@@ -421,7 +421,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 - **What it is.** A transistor closed over its inner nodes enters the held matrix with its own capacitances and its batch's mean conductances, closed together at the step's weight. That one number falls under HF2's rule for a conductance, the smaller of a pair's directions, where a capacitance gets the mean. Here it is closed twice, at rest and at the weight, and the difference goes with the capacitances.
 - **Counted** (log `research/kernels/logs/held-apart.txt`; the line, 10% fewer on both decks, written first). Directions a run with SkyWater's cards: `logic_10k` 4,128 to 3,916, `logic_1k` 6,763 to 6,889, `digital_pll_use` 30,279 to 30,189. Held at every step, which the default does not choose there, `logic_1k` 16,767 to 14,654. Our own cards keep every byte.
-- **Lesson.** Neither the closing (the open system asks as many directions, 4,067 for 4,130) nor the rule its charge falls under is why these cards ask 11.8 directions a solve on `logic_10k` where ours ask 5.5.
+- **Left open: why these cards ask 11.8 directions a solve on `logic_10k` where ours ask 5.5.** Excluded, by count: the closing over the inner nodes (the open system asks 4,067 for 4,130); the mean of a batch's conductances ([held-own-g](#held-own-g-each-transistors-own-conductance-in-the-held-matrix-discarded): each one's own is worse on three decks of four); the rule a closed charge falls under (this trial). Not looked for further: it is the largest single factor between the two sets of cards that has no cause.
 
 ### ES-same No factor where the matrix is bit for bit the last one: DISCARDED (worth 1% before its cost)
 
