@@ -54,7 +54,8 @@ const Circuit = core.circuit.Circuit;
 const Batch = core.circuit.Batch;
 const BatchId = core.circuit.BatchId;
 
-/// What a shared run is made for; nothing else moves what is in its shares.
+/// What a shared run is made for. Nothing else moves what is in its shares, but for who puts another card into a batch
+/// of the same circuit: they take `Shared.asked` back (`operating_point/late.zig`).
 pub const Asked = struct { circuit: *const Circuit, plane: core.circuit.ValuePlane, starting: bool, static: bool, replays: bool, width: exec.Width };
 
 /// The run `linearize` shares out over batches: how many, their elements,

@@ -124,7 +124,11 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
             var read: f64 = 0;
             while (alone.state.running()) {
                 const asked = alone.ladder.device_gmin[0];
-                if (asked != 0 and asked != read) devices.set(asked);
+                if (asked != 0 and asked != read) {
+                    devices.set(asked);
+                    // A batch may have gone from its own card to the given one or back, on the same circuit.
+                    alone.stage.shared.asked = null;
+                }
                 read = asked;
                 try alone.iterate(gpa, if (asked != 0) stepped else context);
             }
