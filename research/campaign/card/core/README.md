@@ -116,6 +116,8 @@ Order: the inverse; `exec`; the kernels on the host against the CPU window; the 
 
 After `main` b9c08d6c was merged, three turns, ALONE: 799.0 ms for 1,002.0 (0.797) and 195.9 ms; the same published bytes.
 
+**On the final tree**, after `main` 719563d0 (SC13: the last two steps before a corner are equal), five turns, ALONE: `digital_pll_use` 784.2 ms (779.1 to 787.0) for the pinned driver's 987.8, **0.794**, and 0.788 of the newest `main`; `logic_10k` **192.4 ms** (192.2 to 215.0), 1.200 of the newest `main`. Every step of the CPU's window (1,013 and now 105), 4.3e-7 and 7.3e-7 V. The pinned driver keeps the old rule and takes 101 steps on `logic_10k`.
+
 **What it does not say.**
 - The first run of a process opens the card: 1,077 and 374 ms in all. One short run gains nothing over four cores.
 - `logic_10k` holds at a width of 6. The design said 16, which takes 261 ms here: a wide window evaluates more often, and double precision is this card's weak side. The width was chosen on this card, on the two circuits of the line. A card with full double precision will want another.
