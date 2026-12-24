@@ -60,6 +60,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.site_count = K.charges.len;
             record.reference = K.reference;
             record.floating = K.floating;
+            record.flows = flows();
             record.seeds = seeds();
             record.word_count = K.constant_count;
             record.state_count = K.latches.len;
@@ -239,6 +240,13 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
 
         fn modelOf(card: [*]const f64) *const V.Model {
             return @ptrCast(@alignCast(card));
+        }
+
+        /// The kernel's unknowns that are currents themselves: one the card merges into a node is that node.
+        fn flows() u64 {
+            var set: u64 = 0;
+            for (K.unknowns, 0..) |unknown, at| set |= (T.flows >> unknown & 1) << at;
+            return set;
         }
 
         /// The kernel's unknowns VerA's `seed` sets, through their members.

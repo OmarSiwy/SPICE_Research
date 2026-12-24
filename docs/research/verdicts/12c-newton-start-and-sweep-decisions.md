@@ -197,7 +197,9 @@
 
 **2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
-### D-L7 Internal nodes of a model judged as nodes: DISCARDED
+### D-L7 Internal nodes of a model judged as nodes: TAKEN
+
+**2026-12-23, core.** Taken with HF12, which needed the same declaration for the held factor. The operating points below did not move, but transients do: `logic_10k` with `rdsmod=1` takes 294 iterations for 313 and `logic_1k` 1,275 for 1,304, ngspice's own counts on both, at its error. VerA had written the kind of each unknown all along (`u_kinds`).
 
 **2026-12-22, campaign.** Both floors run in the operating-point harness. PSP103 has one internal node a device and BSIM4 with `rgatemod`, `rbodymod`, `rdsmod` and `rgeomod` six: judged as nodes or as currents the counts are 952 and 952, 77 and 78. **The floor is not what fails there.** It also moves the suspicion about `bsim4_resistance_modes`: ngspice's Newton from zero volts, without a junction start, solves chains of 1 to 20 such stages in 7 to 31 iterations with either floor. The wrong declaration stays wrong; it costs nothing measured. [report](../../../research/campaign/iterations/REPORT.md).
 
