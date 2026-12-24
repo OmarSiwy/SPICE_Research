@@ -390,7 +390,7 @@ pub fn Flow(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
-            for (0..context.accuracy.itl4) |_| {
+            for (0..context.accuracy.itl4) |iteration| {
                 if (!flow.state.running()) break;
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
                 T.assembleTransient(system, flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
@@ -405,11 +405,26 @@ pub fn Flow(comptime T: type) type {
                 const converged = probe.begin(site.io);
                 assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited);
                 newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
+                try flow.refuseUnbalanced(gpa, context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
             }
             for (flow.state.verdicts, flow.state.iterations, flow.iterations, flow.failed) |verdict, taken, *total, *failed| {
                 total.* += taken;
                 if (verdict != .converged) failed.* = true;
+            }
+        }
+
+        /// Takes back the acceptance of every lane that converged in iteration
+        /// `iteration` at a point where some row does not balance (DECISIONS
+        /// C12): a period starts where shooting puts it, and the devices are
+        /// limited from there. Such a lane takes its step and goes on.
+        fn refuseUnbalanced(flow: *Self, gpa: Allocator, context: anytype, iteration: u16) Allocator.Error!void {
+            const lanes = flow.lane_count;
+            for (flow.state.verdicts, flow.state.iterations, 0..) |verdict, taken, lane| {
+                if (verdict != .converged or taken != iteration) continue;
+                if (try solver.nonlinear.balance.missing(gpa, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, lane) == null) continue;
+                flow.state.refuse(lane);
+                for (0..context.system.unknown_count) |unknown| flow.x[laneIndex(unknown, lane, lanes)] += flow.rhs[laneIndex(unknown, lane, lanes)];
             }
         }
 

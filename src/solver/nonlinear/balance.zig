@@ -1,0 +1,125 @@
+//! Whether the currents of a point balance: a batch as an assembly left it
+//! and a lane in; the row that misses most, and what it misses, out.
+//! Newton's own test reads its last step alone, and a step is small beside
+//! its voltages where a circuit has run off as a whole.
+//! What a node's row misses is held against the currents that meet there
+//! (every linear element's product, the sources, every device's terminal,
+//! what its charges move), by `reltol`, and against `abstol` and what
+//! `vntol` moves through the node's own conductance. A device's inner node
+//! has one current alone, the device's own sum, so it is held against the
+//! largest current of its device. Any other row (a source's, a coil's) sums
+//! voltages: its floor is `vntol`.
+//! A row may miss `1 / sqrt(reltol)` of those tolerances: halfway, in orders
+//! of magnitude, from SPICE's tolerance to the whole of the currents. Newton
+//! accepts by its step, and at a point it was right to accept a row misses
+//! up to 3 tolerances; where it was wrong, over 950 of the 1,000 there are
+//! (docs/DECISIONS.md C12).
+//! Cites: Nagel 1975 section 3.2 (Kirchhoff's current law is what is solved);
+//! ngspice 47 `niconv.c` (its devices' own currents, tested each iteration).
+//!
+//! Contents:
+//! - `pub const Missing = struct`: a row that does not balance.
+//! - `pub fn missing(gpa: Allocator, context: anytype, point: anytype, lane: usize) Allocator.Error!?Missing`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const laneIndex = core.lanes.laneIndex;
+
+/// A row whose currents (a branch's: voltages) do not sum to zero, and what
+/// they sum to, in amperes (volts).
+pub const Missing = struct { unknown: u32, amount: f64 };
+
+/// The row of `lane` that misses the most of its tolerance, with what it
+/// misses, or null where none misses too much. `context` names the circuit,
+/// its layout, its system and the accuracy; `point` is `.{ .lanes, .x,
+/// .planes, .cells, .residual }`: the unknowns, the technique's planes and
+/// the devices' staged cells as the assembly left them, and every row's
+/// residual, a time step's or a period's with what its charges move. A NaN
+/// misses. Allocates scratch from `gpa` and frees it before it returns.
+/// Errors: `OutOfMemory`. Asserts a lane of the batch.
+pub fn missing(gpa: Allocator, context: anytype, point: anytype, lane: usize) Allocator.Error!?Missing {
+    const system = context.system;
+    const lanes: u32 = point.lanes;
+    const n: usize = system.unknown_count;
+    assert(lane < lanes);
+    const pattern = system.conductance.pattern;
+    const currents = system.currents.iteration;
+    const offsets = context.layout.offsets;
+    var instances: usize = 0;
+    for (offsets) |of| instances += of.instance_count;
+    const memory = try gpa.alloc(f64, 3 * n + instances);
+    defer gpa.free(memory);
+    @memset(memory, 0);
+    // Per row, the currents that meet there by size and their sum, and the node's conductance.
+    const met = memory[0..n];
+    const sums = memory[n..][0..n];
+    const conductances = memory[2 * n ..][0..n];
+    // Per instance, the largest current of its terminals and inner nodes.
+    const largest = memory[3 * n ..];
+
+    for (met, sums, 0..) |*size, *sum, row| {
+        sum.* = point.planes.offset[laneIndex(row, lane, lanes)];
+        size.* = @abs(sum.*);
+        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| {
+            const current = point.cells[laneIndex(term.cell, lane, lanes)];
+            sum.* += if (term.negate) -current else current;
+            size.* += @abs(current);
+            if (system.voltage[row]) {
+                const most = &largest[instanceOf(offsets, term.cell)];
+                most.* = @max(most.*, @abs(current));
+            }
+        }
+    }
+    const nodes = context.circuit.nodeCount();
+    for (met[nodes..], nodes..) |*size, row| if (system.voltage[row]) {
+        for (currents.terms[currents.segment_starts[row]..currents.segment_starts[row + 1]]) |term| size.* += largest[instanceOf(offsets, term.cell)];
+    };
+    for (0..n) |column| {
+        const volts = point.x[laneIndex(column, lane, lanes)];
+        for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+            const row = pattern.row_of[slot].index();
+            const conductance = point.planes.conductance_step[laneIndex(slot, lane, lanes)];
+            sums[row] += conductance * volts;
+            met[row] += @abs(conductance * volts);
+            if (row == column) conductances[row] += conductance;
+        }
+    }
+    const jacobian = system.jacobian;
+    for (jacobian.slots, 0..) |slot, segment| {
+        const row = pattern.row_of[slot].index();
+        if (slot < pattern.column_starts[row] or slot >= pattern.column_starts[row + 1]) continue;
+        for (jacobian.conductance.terms[jacobian.conductance.segment_starts[segment]..jacobian.conductance.segment_starts[segment + 1]]) |term| {
+            const conductance = point.cells[laneIndex(term.cell, lane, lanes)];
+            conductances[row] += if (term.negate) -conductance else conductance;
+        }
+    }
+
+    const accuracy = context.accuracy;
+    var found: ?Missing = null;
+    var worst: f64 = 1 / @sqrt(accuracy.reltol);
+    for (met, sums, conductances, 0..) |size, sum, conductance, row| {
+        const residual = point.residual[laneIndex(row, lane, lanes)];
+        const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;
+        // What the residual holds beyond the resting currents is what the charges move.
+        const share = @abs(residual) / (accuracy.reltol * (size + @abs(residual - sum)) + floor);
+        // `<=` is false on NaN.
+        if (share <= worst) continue;
+        worst = if (std.math.isNan(share)) std.math.inf(f64) else share;
+        found = .{ .unknown = @intCast(row), .amount = residual };
+    }
+    return found;
+}
+
+// ---- private ----
+
+/// The instance, counted through every batch, whose evaluation staged `cell`.
+fn instanceOf(offsets: anytype, cell: u32) usize {
+    var before: usize = 0;
+    for (offsets, 0..) |of, k| {
+        if (k + 1 == offsets.len or cell < offsets[k + 1].first_cell) return before + (cell - of.first_cell) % of.instance_count;
+        before += of.instance_count;
+    }
+    unreachable;
+}
