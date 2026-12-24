@@ -42,6 +42,9 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
+    .{ .name = "diode_plain", .model = "diode", .reference = "c", .units = false, .cards = &diode_plain },
+    .{ .name = "diode_stored", .model = "diode", .reference = "c", .units = false, .cards = &diode_stored },
+    .{ .name = "diode_bare", .model = "diode", .reference = "c", .units = false, .cards = &diode_bare },
     .{ .name = "gummel_poon_npn_plain", .model = "gummel_poon", .reference = "e", .units = true, .cards = &npn_plain },
     .{ .name = "gummel_poon_npn", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn },
     .{ .name = "gummel_poon_npn_graded", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn_graded },
@@ -112,6 +115,22 @@ const npn_bare = [_]Shape.Card{
 /// A lateral pnp without a resistance.
 const pnp_bare = [_]Shape.Card{
     .{ .parameters = ".{ .name = \"type\", .value = -1 }, .{ .name = \"bf\", .value = 20 }, .{ .name = \"vaf\", .value = 50 }," },
+};
+/// A junction diode as most decks write one: a resistance and a depletion charge. One with a breakdown has no shape: a deck
+/// brings one of a card, which does not fill a vector and gains nothing (docs/DECISIONS.md VK14).
+const diode_plain = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-9 }, .{ .name = \"n\", .value = 1.05 }, .{ .name = \"rs\", .value = 20 }, .{ .name = \"cjo\", .value = 5e-14 }, .{ .name = \"eg\", .value = 0.69 }, .{ .name = \"xti\", .value = 2 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-16 }, .{ .name = \"rs\", .value = 2 }, .{ .name = \"cjo\", .value = 4e-13 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }," },
+};
+/// The same with a transit time: a rectifier.
+const diode_stored = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 7e-9 }, .{ .name = \"n\", .value = 1.8 }, .{ .name = \"rs\", .value = 0.04 }, .{ .name = \"cjo\", .value = 2.5e-11 }, .{ .name = \"tt\", .value = 5e-6 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-14 }, .{ .name = \"rs\", .value = 1 }, .{ .name = \"cjo\", .value = 1e-12 }, .{ .name = \"vj\", .value = 0.7 }, .{ .name = \"m\", .value = 0.4 }, .{ .name = \"tt\", .value = 1e-8 }," },
+};
+/// A junction and nothing else: a macro model's clamp.
+const diode_bare = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-14 }, .{ .name = \"n\", .value = 0.05 }," },
+    .{ .parameters = ".{ .name = \"is\", .value = 1e-12 }, .{ .name = \"n\", .value = 1.2 }," },
 };
 
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
