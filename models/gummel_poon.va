@@ -418,11 +418,11 @@ module gummel_poon(c, b, e, s);
         if (td == 0.0) begin
             icc = cbe / qb - cbc / qb;
         end else begin
-            I(xf1) <+ V(xf2) - cbe / qb;
-            (* vera_lte = 0 *) I(xf1) <+ ddt(td * V(xf1));
-            I(xf2) <+ V(xf2) - V(xf1);
-            (* vera_lte = 0 *) I(xf2) <+ ddt(td * V(xf2) / 3.0);
-            icc = V(xf2) - cbc / qb;
+            I(xf1, s) <+ V(xf2, s) - cbe / qb;
+            (* vera_lte = 0 *) I(xf1, s) <+ ddt(td * V(xf1, s));
+            I(xf2, s) <+ V(xf2, xf1);
+            (* vera_lte = 0 *) I(xf2, s) <+ ddt(td * V(xf2, s) / 3.0);
+            icc = V(xf2, s) - cbc / qb;
         end
 
         // ---- transport current, split per branch so node KCL matches

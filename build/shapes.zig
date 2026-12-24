@@ -42,6 +42,7 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
     .{ .name = "psp103_n", .model = "psp103", .reference = "S", .units = false, .cards = &psp_n },
     .{ .name = "psp103_p", .model = "psp103", .reference = "S", .units = false, .cards = &psp_p },
+    .{ .name = "gummel_poon_npn", .model = "gummel_poon", .reference = "e", .units = false, .cards = &npn },
 };
 
 /// The round-4 bench cards with their junctions, as the decks give them:
@@ -70,6 +71,11 @@ const ptm45 = [_]Shape.Card{
 /// parameter that parts the default card's decisions from a kit's. A shape a polarity: its body branches on `TYPE`.
 const psp_n = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = 1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
 const psp_p = [_]Shape.Card{.{ .parameters = mos("1e-6", "0.1e-6", ".{ .name = \"type\", .value = -1 }, .{ .name = \"lov\", .value = 1e-8 },") }};
+/// A vertical npn with its three resistances: an ECL gate's card and one of MCNC's, with leakages and a base resistance that falls.
+const npn = [_]Shape.Card{
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 1e-17 }, .{ .name = \"bf\", .value = 100 }, .{ .name = \"vaf\", .value = 40 }, .{ .name = \"ikf\", .value = 0.005 }, .{ .name = \"rb\", .value = 120 }, .{ .name = \"rc\", .value = 40 }, .{ .name = \"re\", .value = 8 }, .{ .name = \"cje\", .value = 3e-14 }, .{ .name = \"cjc\", .value = 2e-14 }, .{ .name = \"cjs\", .value = 4e-14 }, .{ .name = \"tf\", .value = 1e-11 }," },
+    .{ .parameters = ".{ .name = \"type\", .value = 1 }, .{ .name = \"is\", .value = 5.33e-17 }, .{ .name = \"bf\", .value = 235.9 }, .{ .name = \"br\", .value = 0.3272 }, .{ .name = \"vaf\", .value = 632.9 }, .{ .name = \"var\", .value = 2.473 }, .{ .name = \"ikf\", .value = 0.01086 }, .{ .name = \"ikr\", .value = 0.001388 }, .{ .name = \"ise\", .value = 1.567e-18 }, .{ .name = \"isc\", .value = 1.06e-15 }, .{ .name = \"nf\", .value = 0.9724 }, .{ .name = \"nr\", .value = 0.9916 }, .{ .name = \"ne\", .value = 1.046 }, .{ .name = \"nc\", .value = 0.9955 }, .{ .name = \"rb\", .value = 182.2 }, .{ .name = \"rbm\", .value = 1e-5 }, .{ .name = \"rc\", .value = 207.6 }, .{ .name = \"re\", .value = 1.876 }, .{ .name = \"cje\", .value = 1.006e-12 }, .{ .name = \"pe\", .value = 0.4938 }, .{ .name = \"mje\", .value = 0.1034 }, .{ .name = \"cjc\", .value = 7.867e-13 }, .{ .name = \"pc\", .value = 0.3367 }, .{ .name = \"mjc\", .value = 0.1233 }, .{ .name = \"cjs\", .value = 2.488e-12 }, .{ .name = \"ps\", .value = 0.2636 }, .{ .name = \"tf\", .value = 1.5e-10 }, .{ .name = \"tr\", .value = 1.5e-9 }," },
+};
 
 /// The shape as Zig: `units`, `reference` and `cards`, each card its
 /// file's `parameters` and the `geometry` the shape adds.
