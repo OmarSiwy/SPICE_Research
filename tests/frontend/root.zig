@@ -437,6 +437,44 @@ test "the values of a call name each other as ngspice has it" {
     }
 }
 
+test "a voltage in products with a zero is no voltage" {
+    // Oracle: the same deck with the zero written out, or the number it leaves: the same circuit, bit for bit.
+    const deck = "t\n.param r0=2 k1=0 k2=0 one=1\n.func f(x) {{k1*x}}\nv1 a 0 1\n{s}\nr9 b 0 1\n.op\n";
+    for ([_][2][]const u8{
+        // GlobalFoundries' own form: every resistor of its 180 nm kit.
+        .{ "r1 a b r='r0*(100+k1*abs(v(a,b))/r0+k2*abs(v(a,b))*abs(v(a,b))/r0/r0)'", "r1 a b r='r0*(100+0+0)'" },
+        .{ "r1 a b '7+0*tanh(v(a)-one)'", "r1 a b 7" },
+        .{ "r1 a b {7-(v(a)>one)*k1}", "r1 a b 7" },
+        .{ "r1 a b {7+k1/v(a)+f(v(a,b)*v(b))}", "r1 a b 7" },
+        .{ "r1 a b r='k1 > 1 ? v(a) : 7'", "r1 a b 7" },
+        .{ "r1 a b {7+{k1*{i(v1)}}}", "r1 a b 7" },
+        .{ "c1 a b c='1p*(1+k1*v(a,b))'\nr1 a b 7", "c1 a b 1p\nr1 a b 7" },
+        // What is below zero in a parameter is ngspice's arithmetic of parameters, voltage or not.
+        .{ ".param p='(0-2)**2'\nr1 a b {p+k1*v(a)}", "r1 a b 4" },
+    }) |pair| {
+        errdefer std.debug.print("{s}\n", .{pair[0]});
+        var buffers: [2][512]u8 = undefined;
+        try expectEqualDecks(try std.fmt.bufPrint(&buffers[0], deck, .{pair[0]}), try std.fmt.bufPrint(&buffers[1], deck, .{pair[1]}));
+    }
+}
+
+test "a resistor told to be quiet makes no noise and carries the same current" {
+    // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
+    // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\nv1 in 0 1 ac 1\nr1 in out 1k\nr2 out 0 2k {s}\nr3 out 0 2k {s}\n.noise v(out) v1 dec 1 1 10\n.op\n";
+    var seen: [3]f64 = undefined;
+    for (&seen, [_][2][]const u8{ .{ "", "noisy=1" }, .{ "noisy=0", "noisy=0" }, .{ "noise=0", "" } }) |*density, words| {
+        var buffer: [256]u8 = undefined;
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        density.* = try last(told.results[0], "onoise_spectrum");
+        try testing.expectApproxEqRel(0.5, try last(told.results[told.results.len - 1], "v(out)"), 1e-9);
+    }
+    try testing.expectApproxEqRel(@sqrt(0.5), seen[1] / seen[0], 1e-9);
+    try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
@@ -646,6 +684,13 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a)-v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,v(a))'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='20+(0-2)**3+0*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
@@ -752,6 +797,138 @@ test "what a card says of noise counts where the deck asks for one" {
         // The node `d` and the current of `v1` are the circuit's own.
         try testing.expectEqual(2 + case[2], read.job.built.circuit.unknown_count);
     }
+}
+
+/// Two BSIM4 transistors: a conducting n of three side by side inside a call, its ends' resistances nodes of their own,
+/// and a p of two fingers whose drain stands above its source.
+const inner =
+    \\inside
+    \\.option reltol=1e-9 abstol=1e-16 vntol=1e-13
+    \\.model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.045 rdsw=150 rdsmod=1
+    \\.model p pmos level=54 version=4.8.2 toxe=2n vth0=-0.4 u0=0.015 rdsw=150
+    \\vd d 0 1
+    \\vg g 0 0.9
+    \\vs s 0 1.2
+    \\vlow low 0 0.9
+    \\x1 d g cell
+    \\.subckt cell d g
+    \\m1 d g 0 0 n w=2u l=0.1u m=3
+    \\.ends
+    \\m2 s 0 low s p w=4u l=0.1u nf=2
+    \\
+;
+
+test "a value inside a transistor is ngspice's, and is there where it is asked for" {
+    // Oracle: ngspice 47's `print @m.x1.m1[id] @m2[id]` and so on, on this deck.
+    const Row = struct { []const u8, f64, f64 };
+    const wanted = [_]Row{
+        .{ "id", 1.605353138998e-3, 6.257801318933e-4 },
+        .{ "gm", 5.798192100121e-3, 1.013640980528e-3 },
+        .{ "gds", 6.386571627608e-4, 1.301865022816e-3 },
+        .{ "gmbs", 2.663211408475e-4, 6.619006593189e-5 },
+        .{ "vth", 5.309297942024e-1, 5.349708216923e-1 },
+        .{ "vdsat", 2.417428087392e-1, 5.276094434098e-1 },
+        .{ "cgg", 7.255099360979e-15, 5.341758217216e-15 },
+        .{ "cgso", 1.002295670269e-14, 6.681971135126e-15 },
+        .{ "cgdo", 1.002295670269e-14, 6.681971135126e-15 },
+    };
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const cards = ".op\n.dc vg 0.8 0.9 0.1\n.tran 1n 2n\n.ac dec 1 1 10\n";
+    inline for (wanted) |row| {
+        const named = "@m.x1.m1[" ++ row[0] ++ "]";
+        const other = "@M2[" ++ row[0] ++ "]";
+        const told = try answer(arena.allocator(), inner ++ "vac a 0 0 ac 1\n.save all " ++ named ++ "\n.print dc " ++ other ++ "\n" ++ cards);
+        // The points of all three are the same at their end; the small signal has none of its own.
+        for (told.results[0..3]) |result| {
+            errdefer std.debug.print("{s} {s}\n", .{ result.plotname, row[0] });
+            try testing.expectApproxEqRel(row[1], try last(result, named), 2e-6);
+            try testing.expectApproxEqRel(row[2], try last(result, "@m2[" ++ row[0] ++ "]"), 2e-6);
+            try testing.expectEqual(@as(f64, 1), try last(result, "v(d)"));
+        }
+        try testing.expectError(error.NoColumn, last(told.results[3], named));
+    }
+    // Alone, it is all there is beside the scale.
+    const told = try answer(arena.allocator(), inner ++ ".save @x1.m1[gm]\n.dc vg 0.8 0.9 0.1\n");
+    try testing.expectEqual(@as(usize, 2), told.results[0].varnames.len);
+    try testing.expectApproxEqRel(wanted[1][1], try last(told.results[0], "@x1.m1[gm]"), 2e-6);
+}
+
+test "a measurement names a value inside a transistor, saved or not" {
+    // Oracle: ngspice 47's numbers of the test above, and their quotient.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", inner ++
+        \\.dc vg 0.8 0.9 0.1
+        \\.save v(d)
+        \\.meas dc current find @M.x1.m1[ID] at=0.9
+        \\.meas dc efficiency find par('@m.x1.m1[gm]/@m.x1.m1[id]') at=0.9
+        \\.meas dc whole param='current*efficiency'
+    );
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    const cards = try deck.measures(arena.allocator(), &notes);
+    var values: [3]f64 = undefined;
+    output.measureValues(cards, .dc, told.results[0], &values);
+    for ([_]f64{ 1.605353138998e-3, 5.798192100121e-3 / 1.605353138998e-3, 5.798192100121e-3 }, values) |wanted, value| try testing.expectApproxEqRel(wanted, value, 2e-6);
+    try testing.expectEqual(@as(usize, 0), notes.rows.items.len);
+}
+
+test "the slopes inside a transistor are those of its current" {
+    // Oracle: the difference of `id` itself over two steps of 10 uV; the velocity limit `vtl` is where ngspice's `gm` is not it.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "slopes\n.option reltol=1e-9 abstol=1e-16 vntol=1e-13\nvd d 0 {s}\nvg g 0 0.8\nvs s 0 {s}\nvb b 0 0\n" ++
+        ".model n nmos level=54 version=4.8.2 toxe=2n vth0=0.4 u0=0.045 rdsw=150 vtl=1e5\nm1 d g s b n w=2u l=0.1u\n" ++
+        ".save @m1[id] @m1[{s}]\n.dc {s}\n";
+    const Case = struct { []const u8, []const u8, []const u8, []const u8, f64 };
+    for ([_]Case{
+        .{ "1", "0", "gm", "vg 0.79999 0.80001 10u", 1 },
+        .{ "1", "0", "gds", "vd 0.99999 1.00001 10u", 1 },
+        .{ "1", "0", "gmbs", "vb -10u 10u 10u", 1 },
+        // Drain below source: the end called drain is where the channel starts, and `id` stays positive.
+        .{ "0", "0.3", "gds", "vs 0.29999 0.30001 10u", 1 },
+        .{ "0", "0.3", "gm", "vg 0.79999 0.80001 10u", 1 },
+    }) |case| {
+        var buffer: [512]u8 = undefined;
+        errdefer std.debug.print("{s} {s}\n", .{ case[2], case[3] });
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ case[0], case[1], case[2], case[3] }));
+        const data = told.results[0].data;
+        try testing.expectEqual(@as(usize, 9), data.len);
+        try testing.expectApproxEqRel((data[7] - data[1]) / (data[6] - data[0]), data[5], 1e-5);
+    }
+}
+
+test "a value nobody can give is named, with those the model has" {
+    // Oracle: the names `models/bsim4va.va` declares, and the elements of the deck.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", inner ++ ".save v(d) @m2[ft] @m9[id] @vd[dc] @m2[gm\n.op\n");
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    const told = try deck.simulate(&memory, arena.allocator(), testing.io, &pool, &notes, &machine, Unpinned{});
+    try testing.expectEqual(@as(usize, 1), told.results[0].varnames.len);
+    const none = " is not given: it is no transistor or diode of an '.op', '.dc' or '.tran'";
+    for ([_][]const u8{
+        "'@m2[ft]' is not given: its model names vth vdsat id gm gds gmbs cgso cgdo cgg",
+        "'@m9[id]'" ++ none,
+        "'@vd[dc]'" ++ none,
+        "nothing called 'v(@m2[gm)' to save",
+    }, notes.rows.items) |wanted, note| try testing.expectEqualStrings(wanted, note.text);
+    try testing.expectEqual(@as(usize, 4), notes.rows.items.len);
 }
 
 test "the workers do not show in the circuit" {

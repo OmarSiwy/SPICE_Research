@@ -1,7 +1,7 @@
 same	sky130_fd_pr__cap_mim_m3_1	mimcap_test	1.7e-14	1.7e-14	2.645000e-15	2.645000e-15	2.645000e-15	0.02	3.25
 same	sky130_fd_pr__cap_mim_m3_2	mimcap_test	1.7e-14	1.7e-14	2.645000e-15	2.645000e-15	2.645000e-15	0.03	3.35
-refused	sky130_fd_pr__cap_var_hvt	capval_test	/home/omare/.ciel/ciel/sky130/versions/8afc8346a57fe1ab7934ba5a6056ea8b43078e71/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_var_hvt.model.spice:112: refused: a value that follows a voltage or a current of the circuit is not built	0.02	3.06
-refused	sky130_fd_pr__cap_var_lvt	capval_test	/home/omare/.ciel/ciel/sky130/versions/8afc8346a57fe1ab7934ba5a6056ea8b43078e71/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__cap_var_lvt.model.spice:95: refused: a value that follows a voltage or a current of the circuit is not built	0.03	3.46
+refused	sky130_fd_pr__cap_var_hvt	capval_test	sky130_fd_pr__cap_var_hvt.model.spice:112: refused: a value that follows a voltage or a current of the circuit is not built	0.02	3.06
+refused	sky130_fd_pr__cap_var_lvt	capval_test	sky130_fd_pr__cap_var_lvt.model.spice:95: refused: a value that follows a voltage or a current of the circuit is not built	0.03	3.46
 same	sky130_fd_pr__esd_nfet_01v8	nfet_vth	2.6e-12	2.6e-06	6.833493e-01	6.833493e-01	6.833493e-01	0.36	3.79
 same	sky130_fd_pr__esd_nfet_05v0_nvt	nfet_vth	3.0e-11	6.6e-07	4.342330e-01	4.342330e-01	4.342330e-01	0.52	3.75
 same	sky130_fd_pr__esd_nfet_g5v0d10v5	nfet_vth	2.6e-11	2.5e-05	8.154819e-01	8.154819e-01	8.154819e-01	0.38	3.67
@@ -20,9 +20,9 @@ same	sky130_fd_pr__pfet_01v8	pfet_vth	5.5e-11	5.4e-05	6.258781e-01	6.258781e-01	
 same	sky130_fd_pr__pfet_01v8_hvt	pfet_vth	1.1e-10	1.1e-04	8.006535e-01	8.006535e-01	8.006535e-01	0.44	3.91
 same	sky130_fd_pr__pfet_01v8_lvt	pfet_vth	4.8e-11	9.7e-06	5.454968e-01	5.454968e-01	5.454968e-01	0.44	2.78
 same	sky130_fd_pr__pfet_01v8_mvt	pfet_vth	5.2e-11	6.0e-07	4.236335e-01	4.236335e-01	4.236335e-01	0.44	3.67
-refused	sky130_fd_pr__pfet_20v0	pfet_vth	continuous/models_fet.spice:21145: refused: a value that follows a voltage or a current of the circuit is not built	0.02	4.48
+off	sky130_fd_pr__pfet_20v0	pfet_vth	1.9e-03	5.5e-02	8.441763e-01	8.441758e-01	8.441767e-01; kept: ngspice's drain current is not its supply's: the kit's parasitic diodes have under 1e-10 ohm in series, whose conductance rounds the current away; without that resistance every point is ours within 2e-6 (docs/DECISIONS.md NL16)	0.83	4.48
 same	sky130_fd_pr__pfet_g5v0d10v5	pfet_vth	6.8e-10	6.8e-04	8.245949e-01	8.245949e-01	8.245949e-01	0.46	3.73
-off	sky130_fd_pr__pfet_g5v0d16v0	pfet_vth	4.3e-03	3.4e-01	8.453486e-01	8.453402e-01	8.453568e-01	0.47	3.76
+off	sky130_fd_pr__pfet_g5v0d16v0	pfet_vth	4.3e-03	3.4e-01	8.453486e-01	8.453402e-01	8.453568e-01; kept: ngspice's drain current is not its supply's: the kit's parasitic diodes have under 1e-10 ohm in series, whose conductance rounds the current away; without that resistance every point is ours within 2e-6 (docs/DECISIONS.md NL16); and its card says version 4.5	0.40	3.76
 same	sky130_fd_pr__diode_pd2nw_05v5	diode_vth	1.6e-05	1.1e+00	1.019348e+00	1.019344e+00	1.395783e+00	0.17	32.99
 same	sky130_fd_pr__diode_pd2nw_05v5_esd	diode_vth	1.3e-05	3.4e-05	1.018473e+00	1.018469e+00	1.398578e+00	0.31	3.42
 same	sky130_fd_pr__diode_pd2nw_05v5_esd_v5	diode_vth	1.9e-06	4.8e-06	1.117173e+00	1.117172e+00	1.399625e+00	0.05	2.54

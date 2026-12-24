@@ -27,10 +27,11 @@
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
 //! - `pub const Cards = struct`: the entries that make a model's cards and instances.
+//! - `pub const Names = extern struct`, `pub const Inside = struct`: the values a model names of itself, and the entry that gives them.
 //! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
 //! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
 //! - `pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime entry: []const u8) [:0]const u8`
-//! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the three, declared external.
+//! - `pub fn externs(comptime Entries: type, comptime prefix: []const u8, comptime model: []const u8) Entries`: one of the four, declared external.
 
 const std = @import("std");
 
@@ -196,6 +197,24 @@ pub const Cards = struct {
     collapse: *const fn (card: [*]const f64, roots: [*]u8) callconv(.c) void,
 };
 
+/// The names of the values a model works out of itself at a point: a
+/// current, a slope of it, a threshold.
+pub const Names = extern struct { count: u32, list: [*]const [*:0]const u8 };
+
+/// The entries of a model, never a kernel's, for a caller that asks what is
+/// inside a device after a run. They are an object of their own in the
+/// library, made of the model's source with `INSIDE` defined, so that no
+/// entry a run calls carries the slopes they need.
+pub const Inside = struct {
+    names: *const Names,
+    /// A `Chunk` with the inputs of `linearize`, over every unknown of the
+    /// model, merged ones at their root's value; one output column per name.
+    /// A current, a conductance, a charge or a capacitance is that of all
+    /// `$mfactor` devices side by side, every other value one device's.
+    /// Cost: the card's set-up once, then an evaluation an element.
+    values: *const fn (chunk: *const Chunk) callconv(.c) void,
+};
+
 /// The entries a kernel has beside its evaluations.
 pub const Admission = struct {
     /// Writes a prepared card the kernel was generated on, the model's words.
@@ -236,7 +255,7 @@ pub fn symbol(comptime prefix: []const u8, comptime model: []const u8, comptime 
     return std.fmt.comptimePrint("{s}vera_v{d}_{s}__{s}", .{ prefix, version, model, entry });
 }
 
-/// `Entries` (`Cards`, `Admission` or `Evaluations`) of `model`, each the
+/// `Entries` (`Cards`, `Inside`, `Admission` or `Evaluations`) of `model`, each the
 /// external `symbol(prefix, model, name)` of its field: resolved by the
 /// linker against the library, or against the same compilation when the
 /// model is compiled inline.
