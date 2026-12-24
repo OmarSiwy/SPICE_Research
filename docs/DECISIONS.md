@@ -2479,6 +2479,18 @@ decks without a bipolar keep their bytes, that one being the other. Iterations w
 reference has (`abi.Coupling`, made from VerA's own patterns, ABI version 7) and `assembly.placesOf` places those. The kernel suite reads a kernel's matrix through it, so an entry
 left out in error stands as zero against VerA's value; seen red with one forgotten. A transistor kept by replay needs all four places of a partial (`kept_shape.zig`), and a kernel without them is refused there.
 
+**VK14. Kernels for the junction diode. (The line below was committed before any shape and any run, 24 December 2026.)**
+Five transients of the coverage table that run today have one: `charge_pump` (11 of one card), `linear_supply` (4 and 1), `lc_vco` (2), `opamp_macromodel` (2), `load_switch` (1); and one that is
+held out, looked at once, at the end. By region on one core, f54401ce: evaluation is 37% of `charge_pump` at 91 ns a diode, 45% of `linear_supply` with four other models in it, 30% of
+`opamp_macromodel` and 35% of `load_switch` with others in it. So a kernel that cost nothing would take `charge_pump` to 0.63, and one or two diodes fill a lane of four with copies.
+*The line.*
+- 5,000 points a shape, half on ties, terminals within 1.2 V: nothing that is not finite, and every value and partial within 1e-12 of VerA's own, relative to the largest of its plane, at widths 1 and 4.
+- By pairs on one core against f54401ce: `charge_pump` at most 0.85, `linear_supply` 0.92, and no row with a diode above 1.00.
+- Steps and iterations within 1% (not the same: VK12 found that one rounding moves an oscillator's grid by more).
+- A deck without a diode keeps its bytes.
+- Objects and the programs that write them take at most 15 s more, by the build's own times.
+- A shape that gains nothing on the decks it serves does not go in.
+
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
 **KR1. Each model has its own SIMD width, and the factor has its own.**
