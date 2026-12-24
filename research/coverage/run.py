@@ -82,6 +82,10 @@ def decks(name):
         yield word, d
 
 
+# The oracle is built without OSDI: a deck with a model of that kind runs on the packaged release 45, one thread.
+OSDI_NGSPICE = os.environ.get("OSDI_NGSPICE", "/nix/store/mclawsglbgvysxshnl8rx09d1k7ld8bn-ngspice-45/bin/ngspice")
+
+
 def names():
     return sys.argv[2:] or [c["name"] for c in CIRCUITS]
 
@@ -93,8 +97,9 @@ def ngspice(d, stem, binary="ng", seconds=600, **how):
         os.remove(out)
     with open(stem + ".cir", "w") as file:
         file.write(d.ngspice_text(out, osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1], **how))
+    program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else f"{ORACLE}/{binary}/bin/ngspice"
     try:
-        done = subprocess.run([f"{ORACLE}/{binary}/bin/ngspice", "-b", stem + ".cir"], capture_output=True, text=True, timeout=seconds, cwd=os.path.dirname(stem))
+        done = subprocess.run([program, "-b", stem + ".cir"], capture_output=True, text=True, timeout=seconds, cwd=os.path.dirname(stem))
     except subprocess.TimeoutExpired:
         return None, [], f"stopped after {seconds} s"
     log = done.stdout + done.stderr

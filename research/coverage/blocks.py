@@ -96,6 +96,20 @@ def logic_1k_psp():
     return spread(d)
 
 
+def chain_1k_psp():
+    d = Deck("500 inverters in PSP103")
+    d.model("nch", "psp103", type=1.0)
+    d.model("pch", "psp103", type=-1.0)
+    d.v("vdd", "vdd", "0", ("dc", 1.2))
+    d.v("vin", "g0", "0", ("pulse", 0.0, 1.2, 0.1e-9, 50e-12, 50e-12, 0.45e-9, 1e-9))
+    for k in range(500):
+        d.x("pch", f"g{k + 1}", f"g{k}", "vdd", "vdd", w=0.8e-6, l=0.1e-6)
+        d.x("nch", f"g{k + 1}", f"g{k}", "0", "0", w=0.4e-6, l=0.1e-6)
+        d.c(f"g{k + 1}", "0", 2e-15)
+    d.analysis = ("tran", 10e-12, 2e-9)
+    return spread(d)
+
+
 def logic_10k_mos1():
     d = logic(24, 125, 0.36e-9, "logic_10k in level 1")
     d.lines.clear()

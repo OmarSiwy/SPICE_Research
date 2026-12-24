@@ -528,8 +528,8 @@ def gan_half_bridge():
 
 def finfet_sram(rows=32, columns=4):
     d = Deck("an array of 128 cells in BSIM-CMG, its default card")
-    d.model("nf", "bsimcmg", type=1.0)
-    d.model("pf", "bsimcmg", type=0.0)
+    d.model("nf", "bsimcmg", devtype=1.0)
+    d.model("pf", "bsimcmg", devtype=0.0)
     d.v("vdd", "vdd", "0", ("dc", 0.8))
     for y in range(rows):
         d.v(f"vwl{y}", f"wl{y}", "0", ("pulse", 0.0, 0.8, 50e-12, 10e-12, 10e-12, 300e-12, 1e-9) if y == 3 else ("dc", 0.0))

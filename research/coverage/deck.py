@@ -30,7 +30,7 @@ KINDS = {
     "vdmos": ("m", ("vdmos", "vdmos"), "", ()),
     # ngspice has no PSP103 of its own: the same file through OSDI.
     "psp103": ("n", ("psp103va", "psp103va"), "", ("w", "l")),
-    "bsimcmg": ("n", ("bsimcmg_va", "bsimcmg_va"), "", ("l", "nfin")),
+    "bsimcmg": ("n", ("bsimcmg", "bsimcmg"), "", ("l", "nfin")),
     "asmhemt": ("n", ("asmhemt", "asmhemt"), "", ("w", "l")),
 }
 

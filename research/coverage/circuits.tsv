@@ -89,6 +89,7 @@ logic_1k_flipflop	built		ours	ours	structure=general device=bsim4 device=digital
 logic_1k_switch	built		ours	ours	structure=general device=bsim4 device=switch unknowns=none drive=pulse activity=front scale=one size=1k start=easy lanes=one analysis=tran	one power gate as a switch
 logic_1k_line	built		ours	ours	structure=general device=bsim4 device=line unknowns=none drive=pulse activity=front scale=one size=1k start=easy lanes=one analysis=tran	one output through a line
 logic_1k_psp	built		ours	ours	structure=general device=mos_new unknowns=none drive=pulse activity=front scale=one size=1k start=easy lanes=one analysis=tran	PSP103; ngspice loads it through OSDI
+chain_1k_psp	built		ours	ours	structure=chain device=mos_new unknowns=none drive=pulse activity=front scale=one size=1k start=easy lanes=one analysis=tran	logic_1k_psp stalls in both programs; this one runs
 logic_10k_mos1	built		ours	ours	structure=general device=mos_old unknowns=none drive=pulse activity=front scale=one size=10k start=easy lanes=one analysis=tran	
 ecl_chain_1k	built		ours	ours	structure=chain device=bipolar unknowns=device_internal drive=pulse activity=front scale=one size=1k start=easy lanes=one analysis=op analysis=tran	
 logic_10k_asleep	built		ours	ours	structure=general device=bsim4 unknowns=none drive=pulse activity=quiet scale=one size=10k start=easy lanes=one analysis=tran	one input of 125 moves
