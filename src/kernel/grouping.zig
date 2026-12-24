@@ -150,7 +150,8 @@ pub const Laying = enum { grouped, listed };
 
 /// What a plane is built from. Entry `e` stands over slot `from[e]`; the
 /// segments of its lists in `first` and `second` are `segment_of[from[e]]`,
-/// `none` where it has neither. With `products` it has row `from[e]`'s too.
+/// `none` where it has neither. With `products` it has row `from[e]`'s too, and
+/// a row without a segment is nobody's: the table leaves it as it is.
 pub const Lists = struct {
     from: []const u32,
     segment_of: []const u32,
@@ -378,7 +379,8 @@ pub fn build(memory: Allocator, gpa: Allocator, lists: Lists, laying: Laying, cu
             var work: u64 = 0;
             while (entry < cut and expected + copied / group < work_per_chunk and places < places_max) : (entry += 1) {
                 const slot = lists.from[entry];
-                if (lists.segment_of[slot] == Lists.none and lists.products == null) {
+                if (lists.segment_of[slot] == Lists.none) {
+                    if (lists.products != null) continue;
                     try maker.addBare(entry, slot, first_bare);
                     copied += 1;
                     continue;

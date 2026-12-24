@@ -58,7 +58,7 @@ fn expectReducedBits(gpa: Allocator, random: std.Random, circuit: *const Circuit
     defer layout.deinit(gpa);
     var system = try technique.unknowns(gpa, circuit, layout);
     defer system.deinit();
-    try testing.expect(try technique.reduce(&system, gpa, circuit));
+    try testing.expect(try technique.reduce(&system, gpa, circuit, layout));
     const split = &system.reduced.?.split;
     var ledger: probe.Ledger = try .init(gpa, 1, 1);
     defer ledger.deinit(gpa);
