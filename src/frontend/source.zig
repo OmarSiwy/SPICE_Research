@@ -1,7 +1,7 @@
 //! An independent source's card: what follows its nodes in; its value at
 //! rest, its small signal and its shape over time out. A value left out takes
-//! ngspice's default, which for a pulse and a sine rests on the step and the
-//! end of the deck's transient.
+//! ngspice's default, which for a pulse, a sine and an exponential rests on
+//! the step and the end of the deck's transient.
 //! Cites: ngspice 47 `spicelib/devices/vsrc/vsrcload.c` (the defaults, and
 //! that one given as zero is left out too), `vsrcpar.c` (the keywords).
 //!
@@ -73,7 +73,8 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
             },
             .m => source.parallel = try evaluator.value(cursor),
             .r => if (try evaluator.value(cursor) >= -0.5) return refuse(evaluator, .unsupported, item.place, "a pwl that repeats is not built", .{}),
-            .exp, .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
+            .exp => source.shape = try exponential(evaluator, item.place, try numbers(evaluator, cursor, 2, 6), clock),
+            .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
             .portnum, .z0 => return refuse(evaluator, .unsupported, item.place, "a source with an impedance of its own is not built", .{}),
             .distof1, .distof2 => {
                 try evaluator.notes.warn(&evaluator.outline.files, .ignored, item.place, "'{s}' of a source is not read: no analysis here asks for it", .{word});
@@ -163,6 +164,22 @@ fn sine(given: []const f64, clock: ?Clock) waveform.Shape {
     } };
 }
 
+/// What is left out or zero is the step, and the fall's delay a step after the rise's.
+fn exponential(evaluator: *Evaluator, place: Place, given: []const f64, clock: ?Clock) Error!waveform.Shape {
+    const told = clock orelse return .{ .constant = given[0] };
+    const rise_delay = orElse(given, 2, told.step);
+    const shape: waveform.Exponential = .{
+        .from = given[0],
+        .to = given[1],
+        .rise_delay = rise_delay,
+        .rise = orElse(given, 3, told.step),
+        .fall_delay = orElse(given, 4, rise_delay + told.step),
+        .fall = orElse(given, 5, told.step),
+    };
+    if (shape.rise < 0 or shape.fall < 0) return refuse(evaluator, .value, place, "a time constant below zero", .{});
+    return .{ .exponential = shape };
+}
+
 fn corners(evaluator: *Evaluator, place: Place, given: []const f64) Error!waveform.Shape {
     if (given.len % 2 != 0) return refuse(evaluator, .form, place, "a pwl is pairs of a time and a value", .{});
     const list = try evaluator.arena.alloc(waveform.Point, given.len / 2);
@@ -208,6 +225,8 @@ test "a source's card gives its rest, its small signal and its shape" {
         .{ "pulse(0 1)", .{ .shape = .{ .pulse = .{ .low = 0, .high = 1, .rise = 1e-12, .fall = 1e-12, .width = 1e-8, .period = 0 } } } },
         .{ "PULSE 0 1 1n 2n 3n", .{ .shape = .{ .pulse = .{ .low = 0, .high = 1, .delay = 1.0000000000000001e-9, .rise = 2.0000000000000001e-9, .fall = 3.0000000000000004e-9, .width = 0, .period = 1e-8 } } } },
         .{ "3 sin(0, level, 1e6) ac 1", .{ .constant = 3, .magnitude = 1, .shape = .{ .sine = .{ .offset = 0, .amplitude = 2, .frequency = 1e6 } } } },
+        .{ "exp(0 1)", .{ .shape = .{ .exponential = .{ .from = 0, .to = 1, .rise_delay = 1e-12, .rise = 1e-12, .fall_delay = 2e-12, .fall = 1e-12 } } } },
+        .{ "EXP(0.5 2 0 4 2 8)", .{ .shape = .{ .exponential = .{ .from = 0.5, .to = 2, .rise_delay = 1e-12, .rise = 4, .fall_delay = 2, .fall = 8 } } } },
         .{ "pwl(0 0 1 2) td=1", .{ .shape = .{ .pwl = &.{ .{ .time = 1, .volts = 0 }, .{ .time = 2, .volts = 2 } } } } },
     };
     for (cases) |case| {
@@ -222,7 +241,7 @@ test "a source the engine has no shape for is refused" {
     // Oracle: by hand.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    for ([_][]const u8{ "exp(0 1 1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1n 1n 5n 2n)", "pulse(0 1", "nobody", "colour=1" }) |card| {
+    for ([_][]const u8{ "sffm(0 1 1n)", "exp(0)", "exp(0 1 1n -1n)", "pwl(0 0 0 1)", "pwl(0 0 1)", "pulse(1)", "pulse(0 1 0 1n 1n 5n 2n)", "pulse(0 1", "nobody", "colour=1" }) |card| {
         var notes: Notes = .init(testing.allocator);
         defer notes.deinit();
         errdefer std.debug.print("{s}\n", .{card});
