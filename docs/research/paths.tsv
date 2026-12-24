@@ -486,3 +486,5 @@ nl-compose	built: 1 unknown pair and one linear device a source	the same rows on
 rv-gap	not built, the lead's decision: ngspice's steps (SC12), `trtol` for more care; VACASK 0.22 of the error for 1.17 times the steps, `trtol` 3.5 0.37 for 1.2 times the iterations (sram_10k)	the same steps on a card, so the same answer
 rob-one-book	open: one evaluation a step of batches with state	open: the same, state lives on the host today
 rob-all-models	taken	taken: the oracle runs the card's kernels against the host's
+core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
+NG-Coverage	taken	the same circuits judge a card; none has run on one
