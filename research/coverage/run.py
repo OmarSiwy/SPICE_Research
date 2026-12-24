@@ -267,7 +267,7 @@ def cores(count):
 def apart(kind, rows, truth):
     """How far `rows` are from the careful run: the most and the root mean square, over each node's own swing, the worst node's.
     A transient is read at 400 even times on the line between points; a sweep and an operating point row by row."""
-    if not rows or not truth:
+    if not rows or not truth or kind == "tran" and (len(rows) < 2 or rows[-1][0] < 0.999 * truth[-1][0]):  # a run that stopped has none
         return None
     worst = [0.0, 0.0]
     columns, fine_columns = list(zip(*rows)), list(zip(*truth))

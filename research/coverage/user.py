@@ -171,6 +171,9 @@ def pll(stages=5, dividers=3, end=2e-6, extra=0):
     for k in range(extra):  # the logic that such a clock drives
         inverter(d, f"x{k}", clock if k % 8 == 0 else f"x{k - 1}")
     d.starts = [("vdd", 1.2), ("bp", 0.6), ("bn", 0.55), ("vm", 0.8), ("ctl", 0.45), ("lf", 0.45)] + [(f"o{k}", 1.2 * (k % 2)) for k in range(stages)]
+    # Every latch on one side: from zero volts on both they fall where rounding sends them, and two simulators then run two circuits.
+    high = ["ck0", "d0a", "a1", "a3", "aup", "b2", "bup", "rst", "upb"] + [f"{name}{k}{end_}" for k in range(dividers) for name, end_ in (("q", ""), ("d", "b"))]
+    d.starts += [(n, 1.2) for n in high] + [(f"x{k}", 1.2 * (k % 8 % 2)) for k in range(extra)]
     d.analysis, d.watch = ("tran", 100e-12, end), ["ctl", clock, "o0"]
     return d
 

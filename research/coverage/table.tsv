@@ -72,3 +72,89 @@ gilbert_mixer	noise	user	holdout	6	37	0.0011	Sparse	0.0011	Sparse	0.000405	0.000
 gilbert_mixer	tran	user	holdout	6	37	0.0421	Sparse	0.0421	Sparse	0.0628	0.0628	0.671	0.671	4008	4007	0.00063	0.0096	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)		
 sense_amp_column	op	user		12360	4782	7.82	KLU	7.59	KLU, 4	0.0329	0.0172	238	442			5.6e-15	3.5e-14	exact; 12360 bsim4va		
 sense_amp_column	tran	user		12360	4782	17.4	KLU	13.4	KLU, 4	0.432	0.175	40.2	76.6	226	225	0.002	0.002	replay, thin; 12360 bsim4va		
+clock_tree	tran	user	holdout	1020	2554	1.29	Sparse	0.637	Sparse, 4	0.276	0.153	4.67	4.17	538	537	0.0002	0.00024	replay, thin; 1020 bsim4va		
+line_driver	tran	user	holdout	10		0.0569	Sparse	0.0407	Sparse, 4					3632		0.00061			core: no way in: a transmission line: no model of one builds	
+crystal_oscillator	tran	user		2	7	0.269	Sparse	0.269	Sparse	0.215	0.214	1.25	1.26	30012	30007	0.35	0.36	exact; 1 lrs (hand_written) + 2 bsim4va		
+linear_supply	tran	user		6	23	0.00783	Sparse	0.00783	Sparse	0.0103	0.0103	0.761	0.761	1037	1066	0.00064	0.0008	exact; 2 lrs (hand_written) + 1 cccs (vera) + 5 diode (vera) + 1 gummel_poon (vera) + 1 vcvs (vera)		a mutual inductance
+charge_pump	tran	user		11	28	0.221	Sparse	0.221	Sparse	0.22	0.219	1	1.01	30862	30815	0.00018	0.00018	exact; 11 diode (vera)		
+gan_half_bridge	tran	user		2															core: no way in: asmhemt: the model does not build into the core; ngspice: Error on line 6 or its substitute:; unknown device type - error; Simulation interrupted due to error!; Error: incomplete or empty netlist	
+finfet_sram	tran	user		768		2.67	Sparse	0.969	Sparse, 4					520					core: no way in: bsimcmg: the model does not build into the core	
+soi_ring	op	user		1002	1505					0.0145	0.00681							exact; 1002 b3soidd (vera)	ngspice: stopped after 400 s	
+soi_ring	tran	user		1002	1505	0.542	KLU	0.542	KLU	0.474	0.181	1.14	2.99	94	89	0.086	0.089	thin; 1002 b3soidd (vera)		
+strongarm_offset	tran	user		11	13	0.00853	Sparse	0.00477	Sparse, 4	0.0053	0.00526	1.61	0.906	334	333	0.00049	0.00049	exact; 11 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core
+cell_corners	tran	user		28	18	0.0163	Sparse	0.00744	Sparse, 4	0.00551	0.00547	2.96	1.36	260	259	0.00065	0.00065	exact; 28 bsim4va		delvto (the core's range is 0 to 1) added to vth0 for the core
+lna_sige	ac	user		2	38	0.000689	Sparse	0.000689	Sparse	0.000441	0.000315	1.56	2.19			1.5e-10	9.9e-07	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)		
+lna_sige	noise	user		2	38	0.00105	Sparse	0.00105	Sparse	0.000326	0.000325	3.24	3.24			2.5e-10	1.6	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)		
+lna_sige	op	user		2	38	0.000162	Sparse	0.000162	Sparse	0.000197	0.000189	0.823	0.854			0	0	exact; 3 lrs (hand_written) + 2 vbic13_4t (vera)		
+jfet_preamp	ac	user		2	16	0.000388	Sparse	0.000382	Sparse, 4	0.000182	0.000153	2.12	2.5			2.5e-09	2.5e-09	exact; 2 jfet (vera)		
+jfet_preamp	noise	user		2	16	0.000704	Sparse	0.000704	Sparse	0.000139	0.000136	5.07	5.16			1.1e-09	7.7e-05	exact; 2 jfet (vera)		
+jfet_preamp	op	user		2	16	8.93e-05	Sparse	8.93e-05	Sparse	9.45e-05	9.45e-05	0.945	0.945			1.4e-08	1.4e-08	exact; 2 jfet (vera)		
+jfet_preamp	tran	user		2	16	0.00645	Sparse	0.00645	Sparse	0.00625	0.00623	1.03	1.04	2008	2007	0.00012	0.00012	exact; 2 jfet (vera)		
+relay_flyback	tran	user	holdout	1		0.027	Sparse	0.0268	Sparse, 4					8072		0.0025			core: no way in: a switch: no model of one builds	
+active_filter	ac	user	holdout	0	17	0.00063	Sparse	0.00063	Sparse	0.000165	0.000118	3.81	5.32			1.1e-15	8.4e-15	exact; 3 vccs (vera) + 3 vcvs (vera)		
+active_filter	tran	user	holdout	0	17	0.00596	Sparse	0.00596	Sparse	0.00543	0.00543	1.1	1.1	2013	2012	0.0004	0.0004	exact; 3 vccs (vera) + 3 vcvs (vera)		
+bus_package	tran	user	holdout	128		0.29	KLU	0.148	KLU, 4					566					core: no way in: three coupled coils: no instance can be bound to a coil's current	
+logic_1k_coil	tran	built		1046	544	1.39	KLU	0.634	KLU, 4	0.269	0.163	5.18	3.89	423	422	0.0056	0.0056	replay, held; 1 lrs (hand_written) + 1046 bsim4va		
+logic_10k_coil	tran	built		10444	5243	22	KLU	18.3	KLU, 4	1.71	0.912	12.9	20	107	105	0.0014	0.0014	replay, held; 1 lrs (hand_written) + 10444 bsim4va		
+logic_1k_ammeter	tran	built		1046	543	1.32	KLU	0.57	KLU, 4	0.176	0.103	7.48	5.54	423	422	0.0037	0.0037	replay, held; 1046 bsim4va		
+logic_1k_resistive	tran	built		1046	2633	1.63	KLU	0.773	KLU, 4	0.542	0.412	3	1.88	423	422	0.0052	0.0052	thin; 1046 bsim4va		
+logic_1k_flipflop	tran	built		1046	542					1.42	1.4				640			step_machine, held; 1 toggle (hand_written) + 1046 bsim4va	ngspice: the core's own flip-flop has no ngspice twin here (built without XSPICE)	
+logic_1k_switch	tran	built		1046		1.56	KLU	0.66	KLU, 4					441		0.008			core: no way in: a switch: no model of one builds	
+logic_1k_line	tran	built		1046		13.2	KLU	7.02	Sparse, 4					5731		0.00092			core: no way in: a transmission line: no model of one builds	
+logic_1k_psp	tran	built		1046	1587										3872			thin; 1046 psp103 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 3.56e-11, timestep = 1.25e-23: trouble with node "g0_0"; tran simulation(s) aborted	
+chain_1k_psp	tran	built		1000	1504	5.18	Sparse	2.07	KLU, 4	1.86	0.588	2.79	3.51	234	233			thin; 1000 psp103 (vera)		
+ecl_chain_1k	op	built		1002	4348	0.659	KLU	0.659	KLU	0.869	0.41	0.758	1.61			3.7e-14	1.5e-14	exact; by device_gmin; 1002 gummel_poon (vera)		
+ecl_chain_1k	tran	built		1002	4348	1.58	KLU	1.58	KLU	2.01	0.846	0.786	1.87	355	396	0.13	0.11	thin; 1002 gummel_poon (vera)		
+logic_10k_asleep	tran	built		10444	5240	10.1	KLU	8.97	KLU, 4	0.216	0.115	46.9	78.1	72	71	0.0022	0.0022	replay, held; 10444 bsim4va		
+logic_10k_awake	tran	built		10000	5004	3.88	Sparse	2.4	KLU, 4	0.61	0.183	6.36	13.1	105	104	0.0068	0.007	replay, thin; 10000 bsim4va		
+filter_bank_1k	ac	built		700	704	0.0268	Sparse	0.0238	Sparse, 4	0.00567	0.00495	4.72	4.82			1.2e-06	1.9e-12	exact; 700 bsim4va		
+filter_bank_1k	noise	built		700	704	0.198	Sparse	0.198	Sparse	0.0117	0.0112	17	17.7			3.2e-07	1.2e-06	exact; 700 bsim4va		
+filter_bank_1k	op	built		700	704	0.00729	Sparse	0.00451	Sparse, 4	0.00145	0.00129	5.04	3.5			6.8e-08	1.1e-13	exact; 700 bsim4va		
+filter_bank_1k	tran	built		700	704	1.43	Sparse	0.603	KLU, 4	0.215	0.132	6.66	4.56	1008	1007	2.2e-05	7e-05	replay, thin; 700 bsim4va		
+logic_1k_pwl	tran	built		1046	541	1.48	KLU	0.634	KLU, 4	0.206	0.116	7.19	5.48	454	453	0.0062	0.0062	replay, held; 1046 bsim4va		
+latches_1k	op	built		1000	502	0.00762	Sparse	0.00449	Sparse, 4	0.00211	0.00191	3.61	2.36			2e-15	1.8e-15	exact; 1000 bsim4va		
+schmitt_sweep	dc	built		2	13	0.00137	Sparse	0.00137	Sparse	0.00544	0.0023	0.252	0.595			4.2e-06	0.32	exact; 2 gummel_poon (vera)		
+schmitt_sweep	down	built		2	13	0.00153	Sparse	0.00153	Sparse, 4	0.0055	0.00243	0.278	0.629			3.8e-06	0.24	exact; 2 gummel_poon (vera)		
+adder_monte_carlo	op	built		224	116	0.00708	Sparse	0.00343	Sparse, 4	0.000667	0.000664	10.6	5.16			2.2e-16	4.4e-16	exact; 224 bsim4va		
+adder_monte_carlo	tran	built		224	116	0.0904	Sparse	0.0368	Sparse, 4	0.0173	0.0173	5.22	2.13	170	169	0.0014	0.0014	thin; 224 bsim4va		
+grid_ac_1k	ac	built		512	1060	0.0621	KLU	0.0606	KLU, 4	0.0456	0.0407	1.36	1.49			1.1e-14	1.1e-13	exact; 16 lrs (hand_written) + 512 bsim4va		
+ring_pss_1k	tran	built		1002	503	0.507	Sparse	0.197	KLU, 4	0.0223	0.0154	22.8	12.8	132	127	0.13	0.14	replay, thin; 1002 bsim4va		
+pll_1k	tran	built		1073	556	9.7	Sparse	3.88	KLU, 4	0.797	0.456	12.2	8.5	3206	3203	0.021	0.51	replay, thin; 1073 bsim4va		
+bus_32	tran	built		128	322	0.471	KLU	0.391	KLU, 4	0.098	0.0966	4.81	4.05	365	364	0.0025	0.0025	held; 128 bsim4va		
+load_switch	tran	built		2	12	0.00859	Sparse	0.00854	Sparse, 4	0.00863	0.00861	0.996	0.991	2207	2298	0.00013	2e-05	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)		
+opamp_macromodel	ac	built		2	14	0.000427	Sparse	0.000417	Sparse, 4	0.00014	0.00014	3.06	2.98			2e-16	1.8e-15	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)		
+opamp_macromodel	op	built		2	14	8.96e-05	Sparse	8.96e-05	Sparse	0.000102	9.78e-05	0.882	0.916			0	0	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)		
+opamp_macromodel	tran	built		2	14	0.00198	Sparse	0.00198	Sparse	0.00183	0.00183	1.08	1.08	645	644	0.00037	0.00037	exact; 2 diode (vera) + 1 vccs (vera) + 2 vcvs (vera)		
+colpitts	op	built		1	11	9.05e-05	Sparse	9.05e-05	Sparse	0.000119	0.000116	0.758	0.783			4.3e-06	1.2e-05	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time
+colpitts	tran	built		1	11	0.0105	Sparse	0.0105	Sparse	0.0137	0.0137	0.764	0.764	2245	2422	0.55	0.53	exact; 1 lrs (hand_written) + 1 gummel_poon (vera) + 1 vccs (vera)		a current source in time
+ab_integ	tran	user		31	32	0.148	Sparse	0.148	Sparse	0.198	0.198	0.748	0.748	4050	4049	3.5e-05	2.3	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
+ab_opamp	tran	user		31	31	0.0761	Sparse	0.0761	Sparse	0.104	0.103	0.734	0.736	2008	2007	7.7e-06	0.02	exact; 31 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
+add20	tran	user		958	2479	1.58	KLU	1.58	KLU					428	252	0.0044		thin; 958 mos2 (vera)	core: failed	mos2 ld=-8.3e-08 (out of the core's range) made 0 in both; mos2 ld=-2.3e-08 (out of the core's range) made 0 in both
+arom	tran	user	holdout	116		0.403	Sparse	0.403	Sparse					1337		0.0081			core: no way in: a source of the shape EXP	
+cram	tran	user	holdout	60	44	0.107	Sparse	0.107	Sparse	0.115	0.115	0.929	0.929	1122	1171	0.0017	0.03	exact; 60 mos2 (vera)		
+dac	tran	user		2635	6366	4.28	KLU	4.28	KLU					134		0.00019			core: cancelled	mos2 mj=1.067 (out of the core's range) made 0.99 in both
+e1480	tran	user	holdout	77	204					0.0108	0.0107				131		1.9e-05	thin; 49 diode (vera) + 28 mos2 (vera)	ngspice: doAnalyses: TRAN:  Timestep too small; initial timepoint: trouble with node "x3_5"; tran simulation(s) aborted	
+g1310	tran	user		42	97	0.0101	Sparse	0.0101	Sparse	0.00829	0.00829	1.22	1.22	196	193	0.0031	0.0027	thin; 28 diode (vera) + 14 mos2 (vera)		
+gm17	tran	user		56	148	0.00666	Sparse	0.00666	Sparse	0.00703	0.00702	0.948	0.949	85	85	0.0026	0.034	thin; 56 mos3 (vera)		
+gm6	tran	user		5	20	0.00194	Sparse	0.00194	Sparse	0.00309	0.00309	0.628	0.628	224	256	0.0032	0.1	exact; 5 mos2 (vera)		
+hussamp	tran	user		16	17	0.00194	Sparse	0.00194	Sparse	0.00326	0.00315	0.594	0.615	118	117	0.0015	0.0015	exact; 16 mos2 (vera)		
+jge	tran	user		348	243	1.76	KLU	1.76	KLU					5403	1221	0.00031		thin; 348 mos3 (vera)	core: failed	mos3 fc=0 (out of the core's range) made 1e-06 in both
+mcnc_latch	tran	user		14	65	0.00525	Sparse	0.00521	Sparse, 4	0.0101	0.00952	0.52	0.547	223	254	0.0059	0.0013	thin; 14 gummel_poon (vera)		
+mcnc_opampal	tran	user		148	518	0.133	KLU	0.133	KLU	0.262	0.26	0.509	0.513	1008	1010	0.00022	0.00035	thin; 148 gummel_poon (vera)		
+mcnc_rca	tran	user		11	32	0.00263	Sparse	0.00258	Sparse, 4	0.00392	0.00392	0.67	0.657	258	261	0.0018	0.0018	exact; 11 gummel_poon (vera)		
+mosrect	tran	user	holdout	4	14	0.00817	Sparse	0.00817	Sparse	0.008	0.008	1.02	1.02	1008	1010	4.6e-05	0.00071	exact; 2 lrs (hand_written) + 1 cccs (vera) + 4 mos2 (vera) + 1 vcvs (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; a mutual inductance
+mux8	tran	user		64	42	0.832	Sparse	0.832	Sparse	0.828	0.828	1.01	1.01	5294	5392	0.0062	0.0053	exact; 64 mos2 (vera)		
+nand	tran	user		25	19	0.0335	Sparse	0.0335	Sparse					1029	908	0.0014		exact; 25 mos2 (vera)	core: failed	mos2 mj=1.067 (out of the core's range) made 0.99 in both
+pchip	tran	user		942	2298										6846	0.0025		thin; 942 mos2 (vera)	core: failed; ngspice: doAnalyses: TRAN:  Timestep too small; time = 2.02944e-06, timestep = 1.25e-19: trouble with node "vx1in#branch"; tran simulation(s) aborted	mos2 mj=1.067 (out of the core's range) made 0.99 in both
+pump	tran	user	holdout	1	4	0.00227	Sparse	0.00224	Sparse, 4	0.0082	0.0082	0.277	0.273	681	1539	0.093	0.36	exact; 1 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
+rich3	tran	user		106		0.372	KLU	0.37	KLU, 4					1439		0.0044			core: no way in: a source of the shape EXP	
+ring	tran	user	holdout	34	19	3.5	KLU	3.49	KLU, 4	0.043	0.043	81.4	81.1	1010	1007	0.82	0.46	exact; 34 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both
+schmitecl	tran	user		4	18	0.00125	Sparse	0.00125	Sparse	0.00123	0.00122	1.02	1.02	128	126	0.052	0.052	exact; 4 gummel_poon (vera)		
+schmitfast	dc	user		6	19	0.0112	Sparse	0.0112	Sparse	0.0189	0.0059	0.59	1.89			8.5e-07	0.77	exact; 6 mos2 (vera)		mos2 mj=1.067 (out of the core's range) made 0.99 in both; mos2 ld=-1.68e-07 (out of the core's range) made 0 in both; mos2 ld=-1.38e-07 (out of the core's range) made 0 in both
+slowlatch	tran	user		14	45	0.0128	Sparse	0.0128	Sparse					569	812	0.0013		thin; 14 mos3 (vera)	core: failed	
+sqrt	tran	user		1188	2900	23.5	KLU	23.5	KLU					9255	7930	0.00089		thin; 1188 mos2 (vera)	core: failed	
+sram	tran	user	holdout	1008	2374	38.9	KLU	38.9	KLU					12172	446	0.0031		thin; 1008 mos2 (vera)	core: failed	
+todd3	tran	user		13	45	0.00389	Sparse	0.00389	Sparse, 4	0.00874	0.00869	0.445	0.448	125	203	0.013	0.026	thin; 13 mos3 (vera)		
+toronto	tran	user	holdout	58	152	0.0224	Sparse	0.0222	Sparse, 4	0.0272	0.0271	0.825	0.821	366	375	0.0038	0.0055	thin; 58 mos3 (vera)		
+vreg	dc	user	holdout	20	20	0.00099	Sparse	0.00099	Sparse	0.0171	0.00655	0.058	0.151			2.9e-06	0.0012	exact; 20 gummel_poon (vera)		
+behavioural_limiter	tran	built		0		0.00134	Sparse	0.00131	Sparse, 4					509		0.0006			core: no way in: a behavioural expression: its tape is an array, and a card takes named numbers	
