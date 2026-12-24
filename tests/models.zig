@@ -44,8 +44,6 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// The most columns one entry call of these tests takes.
 const columns_max = 1024;
 
-// ---- private ----
-
 /// The models with a partial known to be wrong at some point: the gaps of the
 /// derivative test. `remembered`: at the point it remembers it is exact.
 const known_partials = [_]struct { name: []const u8, remembered: bool }{
@@ -57,6 +55,8 @@ const known_partials = [_]struct { name: []const u8, remembered: bool }{
 
 /// What a comparison of a point's partials with differences finds.
 const Partials = union(enum) { straddles, right, wrong: struct { output: abi.Output, staged: f64, fine: f64 } };
+
+// ---- private ----
 
 /// Every partial `kind` stages at `in` against the difference of its values,
 /// columns the card merges (`roots`) taken together.
