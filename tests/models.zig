@@ -60,35 +60,42 @@ const Partials = union(enum) { straddles, right, wrong: struct { output: abi.Out
 
 // ---- private ----
 
-/// Every partial `kind` stages at `in` against the difference of its values,
-/// columns the card merges (`roots`) taken together.
+/// Every partial `kind` stages at `in` against the difference of its values, columns the card merges (`roots`) taken together.
+/// Each is held beside the largest of its own row and plane: beside all of them a capacitance of 1e-15 F could be anything where some
+/// conductance is 1e-3 S. One whose differences at two steps disagree is not held.
 fn partialsAt(kind: device.Kind, card: []const f64, in: [1][columns_max]f64, roots: []const u8) Partials {
     const record = device.layoutOf(kind);
     const outputs = record.outputs[0..record.linearize_count];
     var out: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).linearize, card, &in, inputCount(record), &out, record.linearize_count);
-    var scale: f64 = 1e-15;
-    for (outputs, out[0][0..outputs.len]) |output, value| if (output.plane == .g or output.plane == .c) {
-        scale = @max(scale, @abs(value));
-    };
+    var values: [1][columns_max]f64 = undefined;
+    call(device.entriesOf(kind).residual, card, &in, inputCount(record), &values, record.residual_count);
+    var straddles = false;
     for (outputs) |output| {
         if (output.plane != .g and output.plane != .c) continue;
+        // The staged partials of this row by every column merged with this one, and the row's largest.
+        var staged: f64 = 0;
+        var largest: f64 = 0;
+        for (outputs, out[0][0..outputs.len]) |other, value| {
+            if (other.plane != output.plane or other.row != output.row) continue;
+            largest = @max(largest, @abs(value));
+            if (roots[other.column] == roots[output.column]) staged += value;
+        }
         const coarse = difference(kind, card, in[0], output, roots, 1e-6);
         const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
-        if (@abs(coarse - fine) > 1e-6 * scale) return .straddles;
-    }
-    for (outputs) |output| {
-        if (output.plane != .g and output.plane != .c) continue;
-        // The staged partials of this row by every column merged with this one.
-        var staged: f64 = 0;
-        for (outputs, out[0][0..outputs.len]) |other, value| {
-            if (other.plane == output.plane and other.row == output.row and roots[other.column] == roots[output.column]) staged += value;
+        largest = @max(largest, @abs(fine));
+        const rounding = 1e-8 * @abs(values[0][valueOf(record, output)]);
+        if (@abs(coarse - fine) > 1e-5 * largest + rounding) {
+            straddles = true;
+            continue;
         }
-        const fine = difference(kind, card, in[0], output, roots, 0.25e-6);
-        // A NaN is wrong too.
-        if (!(@abs(fine - staged) <= 1e-6 * scale + 1e-4 * @abs(staged))) return .{ .wrong = .{ .output = output, .staged = staged, .fine = fine } };
+        if (@abs(fine - staged) <= 1e-4 * largest + rounding) continue;
+        // What a step of a microvolt loses beside a larger current of the same node, a wide one shows. A NaN is wrong too.
+        const wide = difference(kind, card, in[0], output, roots, 1e-4);
+        const floor: f64 = if (output.plane == .g) 1e-16 else 1e-24;
+        if (!(@abs(wide - staged) <= 1e-3 * largest + floor)) return .{ .wrong = .{ .output = output, .staged = staged, .fine = wide } };
     }
-    return .right;
+    return if (straddles) .straddles else .right;
 }
 
 /// Names a wrong partial and fails.
@@ -164,10 +171,7 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
         up[0][unknown] += h;
         down[0][unknown] -= h;
     };
-    const plane: abi.Plane = if (output.plane == .g) .f else .q;
-    const at = for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
-        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
-    } else unreachable;
+    const at = valueOf(record, output);
     var high: [1][columns_max]f64 = undefined;
     var low: [1][columns_max]f64 = undefined;
     call(device.entriesOf(kind).residual, card, &up, inputCount(record), &high, record.residual_count);
@@ -211,6 +215,14 @@ fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_part
     try testing.expect(3 * smooth >= 2 * 64);
     errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
     if (known != null) try testing.expect(wrong > 0);
+}
+
+/// The position among `residual`'s outputs of the value that `output` differentiates.
+fn valueOf(record: *const abi.Layout, output: abi.Output) usize {
+    const plane: abi.Plane = if (output.plane == .g) .f else .q;
+    return for (record.outputs[0..record.linearize_count], 0..) |candidate, index| {
+        if (candidate.plane == plane and candidate.row == output.row) break residualPosition(record, index);
+    } else unreachable;
 }
 
 /// The position among `residual`'s outputs of `linearize`'s output `index`, an `f` or a `q`.
