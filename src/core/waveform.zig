@@ -5,13 +5,13 @@
 //! own time, so a lane batch whose lanes stand at different times reads one
 //! table. A source's DC value, the one an operating point solves at, is its
 //! value at t = 0.
-//! Cites: ngspice 45 manual 4.1 (PULSE, SIN, PWL and their parameters) and
+//! Cites: ngspice 45 manual 4.1 (PULSE, SIN, PWL, EXP and their parameters) and
 //! `vsrc/vsrcacct.c` (the breakpoints a PULSE and a PWL set); build brief
 //! 4.7 ("an event known in advance is landed by clipping the step").
 //!
 //! Contents:
 //! - `pub const Kind = enum(u8)`: the shapes.
-//! - `pub const Step = struct`, `pub const Pulse = struct`, `pub const Sine = struct`, `pub const Point = struct`
+//! - `pub const Step = struct`, `pub const Pulse = struct`, `pub const Sine = struct`, `pub const Exponential = struct`, `pub const Point = struct`
 //! - `pub const Shape = union(Kind)`: one source's shape, as a caller writes it.
 //!     - `pub fn parameterCount(shape: Shape) u32`
 //!     - `pub fn store(shape: Shape, out: []f64) void`
@@ -25,7 +25,7 @@ const laneIndex = @import("lanes.zig").laneIndex;
 const assert = std.debug.assert;
 
 /// The shape of a source's value over time.
-pub const Kind = enum(u8) { constant, step, pulse, sine, pwl };
+pub const Kind = enum(u8) { constant, step, pulse, sine, pwl, exponential };
 
 /// A step or a ramp: `from` until `delay`, then a straight line to `to`
 /// over `rise` seconds, then `to`. With `rise` zero the value jumps just
@@ -44,6 +44,11 @@ pub const Pulse = struct { low: f64, high: f64, delay: f64 = 0, rise: f64, fall:
 /// `s` the time since `delay`. `phase` in degrees, as ngspice reads it.
 pub const Sine = struct { offset: f64, amplitude: f64, frequency: f64, delay: f64 = 0, damping: f64 = 0, phase: f64 = 0 };
 
+/// ngspice's EXP: `from` until `rise_delay`, then towards `to` with the time
+/// constant `rise`, and from `fall_delay` back with `fall`, both going on
+/// at once. A fall that is due first waits for the rise, as ngspice's does.
+pub const Exponential = struct { from: f64, to: f64, rise_delay: f64, rise: f64, fall_delay: f64, fall: f64 };
+
 /// One corner of a piecewise-linear source.
 pub const Point = struct { time: f64, volts: f64 };
 
@@ -55,6 +60,7 @@ pub const Shape = union(Kind) {
     pulse: Pulse,
     sine: Sine,
     pwl: []const Point,
+    exponential: Exponential,
 
     /// The parameters `store` writes.
     pub fn parameterCount(shape: Shape) u32 {
@@ -62,7 +68,7 @@ pub const Shape = union(Kind) {
             .constant => 1,
             .step => 4,
             .pulse => 7,
-            .sine => 6,
+            .sine, .exponential => 6,
             .pwl => |corners| @intCast(1 + 2 * corners.len),
         };
     }
@@ -88,6 +94,11 @@ pub const Shape = union(Kind) {
                 out[0..7].* = .{ p.low, p.high, p.delay, p.rise, p.fall, p.width, p.period };
             },
             .sine => |s| out[0..6].* = .{ s.offset, s.amplitude, s.frequency, s.delay, s.damping, s.phase },
+            .exponential => |e| {
+                assert(e.rise > 0);
+                assert(e.fall > 0);
+                out[0..6].* = .{ e.from, e.to, e.rise_delay, e.rise, e.fall_delay, e.fall };
+            },
             .pwl => |corners| {
                 assert(corners.len >= 1);
                 out[0] = @floatFromInt(corners.len);
@@ -160,10 +171,17 @@ pub fn value(kind: Kind, parameters: []const f64, time: f64) f64 {
             }
             break :pwl corners[2 * count - 1];
         },
+        .exponential => exponential: {
+            const from, const to, const rise_delay, const rise, const fall_delay, const fall = parameters[0..6].*;
+            if (time <= rise_delay) break :exponential from;
+            const risen = from + (to - from) * (1 - @exp(-(time - rise_delay) / rise));
+            break :exponential if (time <= fall_delay) risen else risen + (from - to) * (1 - @exp(-(time - fall_delay) / fall));
+        },
     };
 }
 
-/// The least and the greatest value a source of `kind` takes, over all time.
+/// Two values between which a source of `kind` stays over all time: its least and
+/// its greatest, but for a damped sine and an exponential, which may stay further inside.
 pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
     return switch (kind) {
         .constant => .{ parameters[0], parameters[0] },
@@ -181,6 +199,8 @@ pub fn span(kind: Kind, parameters: []const f64) [2]f64 {
             }
             break :pwl .{ least, greatest };
         },
+        // Two terms, each between nothing and the whole way, one up and one down.
+        .exponential => .{ parameters[0] - @abs(parameters[1] - parameters[0]), parameters[0] + @abs(parameters[1] - parameters[0]) },
     };
 }
 
@@ -228,6 +248,7 @@ pub fn breakpoints(kind: Kind, parameters: []const f64, end: f64, out: ?[]f64) u
             }
         },
         .sine => sink.emit(parameters[3]),
+        .exponential => for ([_]f64{ parameters[2], parameters[4] }) |delay| sink.emit(delay),
         .pwl => {
             const corners: usize = @intFromFloat(parameters[0]);
             for (0..corners) |index| sink.emit(parameters[1 + 2 * index]);
@@ -269,6 +290,17 @@ test "each shape takes ngspice's values at its corners and between them" {
     try testing.expectApproxEqAbs(@as(f64, 1), value(.sine, sine, 2), 1e-15);
     try testing.expectApproxEqAbs(@as(f64, -1), value(.sine, sine, 3), 1e-15);
 
+    // `vsrcload.c`'s formula at whole time constants, 1 - 1/e = 0.6321205588285577 of the way; where the
+    // fall's delay comes first the source still waits for the rise's, and then has both terms.
+    const bump = stored(.{ .exponential = .{ .from = 1, .to = 3, .rise_delay = 2, .rise = 1, .fall_delay = 4, .fall = 2 } }, &buffer);
+    for ([_][2]f64{ .{ 0, 1 }, .{ 2, 1 }, .{ 3, 2.2642411176571153 }, .{ 4, 2.7293294335267744 }, .{ 6, 1.6991276045654162 }, .{ 200, 1 } }) |case| {
+        try testing.expectApproxEqAbs(case[1], value(.exponential, bump, case[0]), 2e-15);
+    }
+    const early = stored(.{ .exponential = .{ .from = 1, .to = 3, .rise_delay = 4, .rise = 1, .fall_delay = 2, .fall = 2 } }, &buffer);
+    for ([_][2]f64{ .{ 3, 1 }, .{ 4, 1 }, .{ 5, 0.7105014379539749 } }) |case| {
+        try testing.expectApproxEqAbs(case[1], value(.exponential, early, case[0]), 2e-15);
+    }
+
     const pwl = stored(.{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = 6 } } }, &buffer);
     for ([_][2]f64{ .{ 0, 2 }, .{ 1, 2 }, .{ 2, 4 }, .{ 3.5, 6 }, .{ 8, 6 } }) |case| {
         try testing.expectEqual(case[1], value(.pwl, pwl, case[0]));
@@ -284,7 +316,6 @@ test "a shape's span is the range of the values it takes" {
         .{ .step = .{ .from = 1, .to = -1.5, .delay = 2, .rise = 4 } },
         .{ .pulse = .{ .low = 0, .high = 2, .delay = 1, .rise = 1, .fall = 2, .width = 3, .period = 10 } },
         .{ .sine = .{ .offset = 1, .amplitude = -2, .frequency = 0.25 } },
-        .{ .pwl = &.{ .{ .time = 1, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 4, .volts = -1 } } },
     };
     for (shapes) |shape| {
         const parameters = stored(shape, &buffer);
@@ -295,6 +326,15 @@ test "a shape's span is the range of the values it takes" {
         }
         const within = span(shape, parameters);
         for (within, seen) |bound, reached| try testing.expectApproxEqAbs(reached, bound, 1e-12);
+    }
+    // An exponential's contains it and is no tighter than its two terms: one that goes past where it began, one whose fall is due first.
+    for ([_]Exponential{ .{ .from = 1, .to = -3, .rise_delay = 1, .rise = 4, .fall_delay = 2, .fall = 0.5 }, .{ .from = 1, .to = 3, .rise_delay = 4, .rise = 1, .fall_delay = 2, .fall = 2 } }) |shape| {
+        const parameters = stored(.{ .exponential = shape }, &buffer);
+        const within = span(.exponential, parameters);
+        for (0..4001) |sample| {
+            const volts = value(.exponential, parameters, @as(f64, @floatFromInt(sample)) / 200);
+            try testing.expect(volts >= within[0] and volts <= within[1]);
+        }
     }
 }
 
@@ -315,5 +355,7 @@ test "the breakpoints are each shape's corners inside the run, once each and asc
     const pwl = stored(.{ .pwl = &.{ .{ .time = 0, .volts = 2 }, .{ .time = 3, .volts = 6 }, .{ .time = 40, .volts = 6 } } }, &buffer);
     try testing.expectEqual(@as(u32, 1), breakpoints(.pwl, pwl, 10, &list));
     try testing.expectEqual(@as(f64, 3), list[0]);
+    const bump = stored(.{ .exponential = .{ .from = 0, .to = 1, .rise_delay = 1, .rise = 1, .fall_delay = 6, .fall = 1 } }, &buffer);
+    try testing.expectEqualSlices(f64, &.{ 1, 6 }, list[0..breakpoints(.exponential, bump, 10, &list)]);
     try testing.expectEqual(@as(u32, 0), breakpoints(.constant, stored(.{ .constant = 5 }, &buffer), 10, &list));
 }

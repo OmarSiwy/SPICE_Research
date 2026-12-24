@@ -4969,6 +4969,13 @@ exact factor's as before, 1.01 of the time.
 *The f64 try* was walked on none of 21 decks with the member pinned. After the mend it was tried twice on the four stretched decks: once in vain, once for 1.1 ms where an exact solve takes 0.1. `gcr.Space` keeps its type parameter, now
 always f32, until the branch `align`, which works on that file, is in.
 
+**HF15. A pivot under 1e-6 of its diagonal is none, and the exact factor serves that length of step.**
+The solve runs in f32, whose last place is 6e-8 of a row's diagonal. A group of nodes joined far more tightly than it is held, two ends of 1 uF behind 100 Mohm, has its hold rounded away: the residual of moving
+them together is nothing, and the solve says solved with an answer that is off by some 6e-8 over the hold's share. `ab_opamp` was 0.12 mV off on such a pair, `complete`. The held factor's pivots, made in f64, are that
+share, so the test costs one comparison an unknown and factor, and where it fails the way out is the one for a pivot that is not positive. At the line a solve is some 6% off its own update, which Newton's next pass
+sees; the deck nearest above it of 123 stands at 1.1e-5 and is within 3e-8 mV of the exact factor. Not judged where the planner tries the shape at 1 ps: there every large capacitor fails.
+*Alternatives:* a second try in f64 (HF14 took it out, and the matrix in f64 costs every solve its bandwidth); the true residual after each solve, a product more for all to catch one in 123.
+
 ## Replay on a budget (`ce-budget`; branch `replay`)
 
 **RB1. Replay is a third bypass, and what it keeps has planes of its own.**
@@ -5471,3 +5478,17 @@ ngspice's older releases, which it had not; that found BSIM3's `acm` and `lmlt`,
 4.8 the limit of the last two is 1.000001e24; a diode's `xom` and `xoi` are in angstrom. `models.inUnits` does the same. The limit is met to the bit: `1e+23` is a digit
 above it as ngspice reads numbers and `1.0e+23`, SkyWater's spelling, is not. The oxides were read as metres until 24 December 2026, a capacitance 1e10 times too small.
 The equations are 4.8's for every `version`.
+
+**NL11. An EXP source is one more shape in the table of sources. (The line below was committed before any code, 24 December 2026.)**
+Three ways were weighed. *Corners made by the reader:* a chord of an exponential of time constant 1 errs by h^2 e^-t / 8, so an edge needs 2 / sqrt(8 e) corners at an error e of the swing, 71 at 1e-4 and 707 at 1e-6, and a step must land on each.
+*Two damped sines in series, of frequency 0 and phase 90:* exact, no line of the core, but an unknown and a node nobody wrote for each source. *A shape of its own:* six numbers and two corners, some 20 lines in `core/waveform.zig` and a dozen in the reader, no unknown. The third is built.
+*The line.*
+- Its values are ngspice 47's formula (`vsrcload.c`) worked by hand, to 1e-15 of the swing, before, at and after both delays, and with the fall's delay before the rise's, where ngspice holds the first value until the rise.
+- The corpus's three EXP decks (`tran/source_t0_exp`, `tran/source_exp_defaults_ngspice`, `tran/bench_tran_exp_source`) pass, and no other verdict changes.
+- `rich3` of the coverage set finishes with at most 1.1 times ngspice 47's rms error against its careful run (`arom`, held out, is not looked at here).
+- At most 45 lines more in `src/` without tests, no line in `contract.zig` or the ABI, no model compiled again; decks without an EXP source keep their bytes.
+A miss of any of these is a stop, not a wider line.
+
+*The result: met, with one part judged on another tree.* The formula at whole time constants to 2e-15 on a swing of 2, a fall that is due first among them. The corpus's three decks pass and nothing else moves (pass 477 to 480). 38 lines more in `src/`: the first form had 50, for it held the exact range a source stays in,
+which only the windows' band reads and with a margin; two values that contain it do. Seven decks without an EXP source keep their bytes. `rich3` is 106 transistors of MOS level 3, refused on this branch for their gate charge; merged with `meyer-charge` (d54f903e) it finishes at 0.0038 rms, ngspice 47 as it comes at 0.0044.
+ngspice sets no corners for an EXP source ("no breakpoints (yet)", `vsrcacct.c`); here a step lands on both delays, as on a sine's.
