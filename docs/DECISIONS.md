@@ -1842,7 +1842,9 @@ of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm w
 *Then 30 files as ESpice has them since.* Its `dev/performance` (1e55e062) had mended 32 of them after our copy, the
 bipolar's four faults above among them, found there on their own. Merged three ways, what we had changed kept: the bipolar's
 `tlev`, `tlevc` and 46 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
-breakdown and Miller charge, instance temperatures, second names. @@ *Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
+breakdown and Miller charge, instance temperatures, second names. 16 of the corpus' decks went from wrong or refused to right, none back,
+and `bjt_card_tempco` from refused to wrong, which is kept (below).
+*Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
 asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
 *Time*, one core, 9 pairs, 13 decks: 0.99 to 1.02, a bipolar opamp of 148 transistors 0.64.
 *A model's currents and charges are its definition, and ngspice's C is their oracle; its partials are the slopes of those.* So where ngspice
