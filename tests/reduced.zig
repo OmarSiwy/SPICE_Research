@@ -206,6 +206,52 @@ test "every kind of source: the operating point, and a sweep of each, without th
     };
 }
 
+test "a linear circuit's sources between nodes are taken out too: on fixed nodes, in a chain and in a tree, their currents read back" {
+    // Oracle: the same run with the whole matrix pinned, whose factor meets every source as
+    // a row; and Ohm's law in the first arm. 1 V behind 1 k, an ammeter of 0 V, 1 k, a
+    // source of 0.25 V and 1 k to ground: 0.25 mA. The third arm is a tree, one node with three
+    // sources; the second hangs on the supply, and a fourth source on it.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = built: {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 13, .name_bytes = 32, .voltage_sources = 8, .waveform_values = 7, .resistors = 13, .capacitors = 4 });
+        errdefer b.deinit();
+        var nodes: [13]NodeId = undefined;
+        for (&nodes, 0..) |*node, k| node.* = b.node(&.{'a' + @as(u8, @intCast(k))});
+        b.voltageSource(nodes[0], ground, 1);
+        b.resistor(nodes[0], nodes[1], 1e3);
+        b.voltageSource(nodes[1], nodes[2], 0);
+        b.resistor(nodes[2], nodes[3], 1e3);
+        b.voltageSource(nodes[3], nodes[4], 0.25);
+        b.resistor(nodes[4], ground, 1e3);
+        b.voltageSource(nodes[5], nodes[0], -0.5);
+        b.resistor(nodes[5], ground, 2e3);
+        b.voltageWaveform(nodes[6], nodes[5], .{ .pulse = .{ .low = 0, .high = 0.4, .delay = 1e-9, .rise = 1e-10, .fall = 1e-10, .width = 2e-9, .period = 8e-9 } });
+        b.resistor(nodes[6], nodes[7], 5e2);
+        for ([_]usize{ 8, 9, 10 }, [_]f64{ 0, 0.1, -0.2 }) |leaf, volts| {
+            b.voltageSource(nodes[7], nodes[leaf], volts);
+            b.resistor(nodes[leaf], ground, 1e3 * @as(f64, @floatFromInt(leaf)));
+            b.capacitor(nodes[leaf], nodes[leaf + 1], 1e-13);
+        }
+        b.resistor(nodes[11], nodes[8], 3e3);
+        b.resistor(nodes[11], nodes[12], 1e3);
+        b.resistor(nodes[12], ground, 1e3);
+        b.resistor(nodes[12], nodes[2], 1e6);
+        b.capacitor(nodes[2], ground, 1e-12);
+        b.resistor(nodes[10], nodes[12], 4e3);
+        break :built try b.finish();
+    };
+    defer circuit.deinit();
+    const point = try expectSame(arena.allocator(), &circuit, .{ .queries = &one_op, .parameters = .{ .op = &.{.{}} } });
+    try testing.expectApproxEqRel(@as(f64, 0.25e-3), point.results[0].data[circuit.nodeCount() + 1], 2e-3);
+    for (0..8) |source| for ([_]?plan.Sweep{ .cold, .warm }) |order| {
+        _ = try expectSame(arena.allocator(), &circuit, .{ .queries = &one_dc, .parameters = .{ .dc = &.{.{ .swept = .{ .source = .from(source) }, .start = -0.5, .stop = 0.5, .step = 0.125 }} }, .pins = .{ .sweep = order } });
+    };
+    const report = try expectSame(arena.allocator(), &circuit, .{ .queries = &one_tran, .parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 16e-9, .print_step = 1e-10 }} } });
+    try testing.expect(report.steps[0].accepted > 50);
+}
+
 test "the dense member solves the same system without the fixed nodes" {
     // Oracle: the same run with the whole matrix pinned. The split is `direct`'s and not
     // the sparse member's, so dense LU sees the remaining matrix alone.

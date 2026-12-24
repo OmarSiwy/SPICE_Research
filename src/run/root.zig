@@ -241,7 +241,7 @@ const Spine = struct {
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else if (topology.tied) |*tied| tied else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -387,7 +387,7 @@ const Spine = struct {
                     .circuit = spine.session.circuit,
                     .layout = layout,
                     .system = &topology.system,
-                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null },
+                    .linear = .{ .member = member, .split = if (topology.system.reduced) |*reduced| &reduced.split else null, .tied = if (topology.tied) |*tied| tied else null },
                     .accuracy = spine.session.accuracy,
                     .pool = &team,
                     .width = placed.where.lane_width,

@@ -29,12 +29,13 @@ const sparse_lu = solver.linear.sparse_lu;
 const dense_lu = solver.linear.dense_lu;
 const torn_krylov = solver.linear.torn_krylov;
 const solve_forms = sparse_lu.solve_forms;
+const Taken = solver.linear.held.taken.Taken;
 
 /// What a held factor is made on, the currents taken out of the matrix for
 /// it, and the entries its sweeps read once the trial has made one; null where the matrix has none.
 pub const Held = struct {
     structure: solver.linear.held.Structure,
-    currents: ?solver.linear.held.taken.Taken,
+    currents: ?Taken,
     entries: ?u64 = null,
 
     fn deinit(held: *Held) void {
@@ -65,6 +66,8 @@ pub const Topology = struct {
     schedules: [2]?solve_forms.Schedule = .{ null, null },
     /// N2's symbolic part, borrowing `sparse` for its fallback.
     torn: ?torn_krylov.Symbolic = null,
+    /// The sources between two nodes of a linear circuit, taken out of the matrix that is factored.
+    tied: ?Taken = null,
     /// What a held factor is made on, where a transient could be solved behind one.
     held: ?Held = null,
     /// The current that keeps the circuit from a held factor its counts leave a chance.
@@ -84,7 +87,8 @@ pub const Topology = struct {
 
     /// The pattern the direct solvers factor: the whole matrix, or the one without the fixed nodes.
     pub fn factored(topology: *const Topology) Pattern {
-        return factoredOf(&topology.system);
+        if (topology.tied) |*tied| return tied.pattern;
+        return if (topology.system.reduced) |*reduced| reduced.split.pattern else topology.system.conductance.pattern;
     }
 
     /// The held factor's structure where the session pins it, or its
@@ -95,9 +99,8 @@ pub const Topology = struct {
         const pattern = topology.factored();
         const order = topology.sparse.column_of_step;
         if (session.overrides.linear == null and !admission.holdingMayPay(session.circuit.isLinear(), pattern, topology.sparse.counts, topology.laneCounts())) return;
-        const unknowns: ?[]const u32 = if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
-        const ideal_end = session.circuit.nodeCount() + @as(u32, @intCast(session.circuit.voltage_sources.volts.len));
-        switch (try solver.linear.held.taken.Taken.init(gpa, pattern, unknowns, topology.system.voltage, ideal_end)) {
+        const unknowns: ?[]const u32 = if (topology.tied) |*tied| tied.unknowns else if (topology.system.reduced) |*reduced| reduced.split.unknowns else null;
+        switch (try Taken.init(gpa, pattern, unknowns, topology.system.voltage, idealEnd(session.circuit))) {
             .nothing => if (try solver.linear.held.Structure.init(gpa, pattern, order)) |structure| {
                 topology.held = .{ .structure = structure, .currents = null };
             },
@@ -160,6 +163,7 @@ pub const Topology = struct {
         inline for (.{ &topology.torn, &topology.dense, &topology.dissected }) |part| if (part.*) |*built| built.deinit(gpa);
         for (&topology.schedules) |*schedule| if (schedule.*) |*built| built.deinit(gpa);
         topology.sparse.deinit(gpa);
+        if (topology.tied) |*tied| tied.deinit();
         topology.system.deinit();
         topology.layout.deinit(gpa);
     }
@@ -170,8 +174,28 @@ pub const Topology = struct {
         return if (topology.lanes) |*laid| laid.counts else null;
     }
 
-    fn factoredOf(system: *const techniques.Module(.charge_flux_mna).System) Pattern {
-        return if (system.reduced) |*reduced| reduced.split.pattern else system.conductance.pattern;
+    /// The sources between two nodes of a linear circuit, where they are all
+    /// the currents its matrix holds. Left in, each is a pivot of zero that
+    /// the frozen order fails on; taken out, a grid of resistors stays, whose
+    /// diagonal is its pivots. Null without one, or with a coil, whose own
+    /// diagonal is zero at rest, a controlled source or a loop of them.
+    fn tiedOf(gpa: Allocator, circuit: *const core.circuit.Circuit, begun: *const techniques.Module(.charge_flux_mna).Begun) Allocator.Error!?Taken {
+        const voltage = try techniques.Module(.charge_flux_mna).voltagesOf(gpa, circuit);
+        defer gpa.free(voltage);
+        switch (try Taken.init(gpa, begun.factored(), if (begun.split) |*split| split.unknowns else null, voltage, idealEnd(circuit))) {
+            .nothing, .refused => return null,
+            .taken => |found| {
+                var taken = found;
+                if (taken.coils.len == 0) return taken;
+                taken.deinit();
+                return null;
+            },
+        }
+    }
+
+    /// The first unknown past the nodes and the currents of the ideal sources.
+    fn idealEnd(circuit: *const core.circuit.Circuit) u32 {
+        return circuit.nodeCount() + @as(u32, @intCast(circuit.voltage_sources.volts.len));
     }
 
     fn buildOn(gpa: Allocator, pool: *exec.Pool, session: Session, static: bool) sparse_lu.Error!Topology {
@@ -181,8 +205,13 @@ pub const Topology = struct {
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
         var begun = try technique.begin(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        var tied = if (fixed == .taken_out and session.circuit.isLinear()) tiedOf(gpa, session.circuit, &begun) catch |err| {
+            begun.deinit(gpa);
+            return err;
+        } else null;
+        errdefer if (tied) |*sources| sources.deinit();
         // The order needs the pattern alone, and the assembly's tables nothing of the order.
-        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = begun.factored() };
+        var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = if (tied) |*sources| sources.pattern else begun.factored() };
         pool.run(2, &halves, Halves.half);
         var system = halves.system catch |err| {
             if (halves.sparse) |*made| made.deinit(gpa) else |_| {}
@@ -194,7 +223,7 @@ pub const Topology = struct {
         errdefer sparse.deinit(gpa);
         if (system.replayed == null) layout.dropBlocks();
         if (system.reduced == null and fixed == .taken_out) fixed = .none;
-        const pattern = factoredOf(&system);
+        const pattern = halves.pattern;
         // Nested dissection's symbolic step where a pin asks for it or its counts repay it (DECISIONS OR3), at once where no held factor may come first.
         const put_off = session.overrides.ordering == null and admission.mayHold(session.circuit, session.overrides, session.contract, session.queries);
         var dissected = if (put_off) null else try admission.dissectedOf(gpa, session.circuit.isLinear(), pattern, &sparse, session.overrides, session.contract, session.queries);
@@ -202,7 +231,7 @@ pub const Topology = struct {
         var lanes = try admission.lanesOf(gpa, pattern, sparse.counts, session.overrides, session.contract, session.queries, pool.workerCount());
         errdefer if (lanes) |*made| made.deinit();
         const dense: ?dense_lu.Symbolic = if (session.overrides.linear == .dense_lu and pattern.unknownCount() <= dense_lu.unknowns_max) try .init(gpa, pattern) else null;
-        return .{ .layout = layout, .system = system, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
+        return .{ .layout = layout, .system = system, .tied = tied, .sparse = sparse, .dissected = dissected, .put_off = put_off, .dense = dense, .lanes = lanes, .fixed_nodes = fixed };
     }
 };
 
