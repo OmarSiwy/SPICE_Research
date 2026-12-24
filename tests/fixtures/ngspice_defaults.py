@@ -38,6 +38,7 @@ CARDS = {
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
+    "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
 }
 TERMINALS = {"q": 4, "m": 4, "d": 2, "j": 3}
 # The first at which ngspice finds the operating point: a gate behind a resistance that is all but open stops it at the tighter.

@@ -48,7 +48,8 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // credited above and remain under their terms.
 
 // Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
-// - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f).
+// - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
+// - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it.
 // And in the ranges of its parameters: a range now holds what
 // Berkeley's C model (b4check.c, in ngspice 47) calls fatal and is open where C takes any number. The former ones were
 // tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every transistor card of SkyWater's 130 nm process.
@@ -9619,7 +9620,7 @@ module bsim4va(d, g, s, b);
             end
             2: begin // Variable resistance
                 V(g,gm)   <+ 0.0;
-                I(gm,gi)  <+ V(gm,gi) * (BSIM4gcrg + BSIM4grgeltd);
+                I(gm,gi)  <+ V(gm,gi) * BSIM4gcrg; // grgeltd in series is in it already
             end
             3: begin // 2 internal gate nodes, TODO check `gcgmgmb needs?
                 if (verbose == 1) begin
