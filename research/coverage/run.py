@@ -195,8 +195,9 @@ def careful(d, stem):
             if whole(d, done[1]):
                 return done
             best = max(best, done, key=lambda run: len(run[1]))
-            if done[0] is None:
-                return best
+            if done[0] is None:  # too large for that: ngspice as it comes, in a third of its longest step
+                rough = "trtol=1"
+                return (*ngspice(d, stem, seconds=3000, options=rough, solver="klu", **({"step_max": cap_of(d) / 3} if short else {})), rough + " klu, a third")
     return best
 
 
