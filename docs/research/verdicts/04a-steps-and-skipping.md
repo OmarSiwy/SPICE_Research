@@ -120,7 +120,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** The mild form of r3-P3 (option `only_last`): holding the factor for the confirming iterate alone saves 1.36x of the factors on the busy group and 1.29x on `logic_1k`. With ce-publish r3-P3 is inside the accuracy limit too, and saves twice as much. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r2-B5 Step machine: TR-BDF2 chosen by cost: TAKEN
+### r2-B5 Step machine: TR-BDF2 chosen by cost: DISCARDED
+
+**2026-12-23, taken out (DECISIONS SC15).** As the default beside a digital block it needs 1.58 times the trapezoid's iterations at equal error on 48 families of circuits, and nothing else chose it. Cheaper on three of 82.
 
 **Settled 2026-12-22 (check): `built`.** Lanes disagreed (gpu: pinned only). Since 5d61a87 on `main` the planner itself chooses it for a transient with digital primitives and no oscillator hint (`plan/registered.zig`); it was pinned only before that.
 
@@ -159,7 +161,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** None.
 - **Evidence.** measured, toy; built and tested. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop); [DECISIONS T8](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 literature 1.5 Defect](../sources/r3/literature/REPORT.md#15-defect-control-dense-output-event-location-bears-on-b5). Code: `src/events/locate.zig`, `src/solver/integrate/dense_output.zig`.
 
-### r2-defect Defect audit with a charge ledger: TAKEN
+### r2-defect Defect audit with a charge ledger: DISCARDED
+
+**2026-12-23, gone with the step machine (DECISIONS SC15).** It audited that integrator's steps alone, and nothing read its number.
 
 - **What it is.** Evaluate the circuit's KCL residual on the interpolant at two points a step, carry the charge it implies from step to step, and publish the worst.
 - **Reasoning.** It reports accuracy without a reference run or a new tolerance. It tracks the true error but conservatively, so it is a report, not the step controller. Without carrying charge between slabs it under-reports by 2.3 to 4.7 times.
@@ -385,10 +389,12 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
-### rv-gap A step at most a fraction of the gap between two corners: OPEN
+### rv-gap A step at most a fraction of the gap between two corners: DISCARDED
+
+**2026-12-23, not built, the lead's decision.** Our steps are ngspice's (DECISIONS SC12), and whoever wants more care has `Accuracy.trtol`. Both prices, on `sram_10k`: VACASK errs 0.22 of ngspice 45.2's rms for 1.17 times the steps (0.34 of ngspice 47's for 1.18), all its rules together, on its own grid; `trtol` 3.5 on ours errs 11.4 mV for 31.1, 0.37, at 20% more iterations (SC5). Never run on our grid.
 
 - **What it is.** Between two corners no step is longer than a quarter of the gap (VACASK, `tran_fbr`), so a ramp always has four steps or more.
 - **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each). Against ngspice 47, which has the equal steps: 0.34 to 0.64 on the SRAMs, 0.91 to 6.4 on seventeen others.
 - **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too.
-- **What would improve or reopen it.** Beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
+- **What would improve or reopen it.** A circuit where `trtol` buys less than this. Then beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
 - **Evidence.** [rivals](../../../research/rivals/README.md).

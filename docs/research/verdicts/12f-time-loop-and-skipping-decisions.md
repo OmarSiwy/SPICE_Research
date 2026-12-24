@@ -70,7 +70,9 @@
 - **What would improve or reopen it.** B5 still bounds per node, by design; nobody has compared it on busy circuits.
 - **Evidence.** Both simulators' bounds logged side by side. Best number: 25 rejected steps became ngspice's 5 on a busy case (PLAN step 0). [DECISIONS SC1](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0), [DECISIONS SC2](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/device/assembly/step_charges.zig`.
 
-### D-T10 TR-BDF2 with events and defect audit (B5): OPEN: re-judge
+### D-T10 TR-BDF2 with events and defect audit (B5): DISCARDED
+
+**2026-12-23, judged again and taken out (DECISIONS SC15).**
 
 **2026-12-23, judged on kinds of circuit (falls as a default).** With an idle divider in every deck, so that the plan takes it: 1.58 times the trapezoid's iterations at equal rms error on the mean of 48 families, logic 1.81, wires 1.99, rings 1.38, layouts 1.44; at defaults 0.34 of the error for 2.66 times the iterations. Time not measured. Card: the same, more dependent solves for the same error. [report](../../../research/kinds/README.md).
 
@@ -137,7 +139,7 @@
 
 ### ES-C3 One solve a step for linear circuits: TAKEN
 
-**2026-12-24, built (DECISIONS SC14).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 50 of 50 runs; `rc` over a million steps 1.35 times faster on one core (2.6 times ngspice 47, from 1.9), other circuits of resistors and capacitors 1.19 to 1.25. Open: a circuit with inductors, which count as a device.
+**2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 50 of 50 runs; `rc` over a million steps 1.35 times faster on one core (2.6 times ngspice 47, from 1.9), other circuits of resistors and capacitors 1.19 to 1.25. Open: a circuit with inductors, which count as a device.
 
 **2026-12-23, a circuit that asks for it.** VACASK's `rc`, a million steps of one resistor and one capacitor: 0.94 s ours, 1.26 VACASK, 1.82 ngspice 45.2 (one core), at two solves a step, so 1.9 times ngspice where 3 is the floor; against 47 1.04, 1.29 and 1.88 s, 1.8 times. Still not built. [rivals](../../../research/rivals/README.md).
 

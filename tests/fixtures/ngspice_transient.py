@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates tests/fixtures/ngspice_transient.zon: ngspice 47's transients
-of four decks, each a fixture with its own tolerance (brief decision 6.12).
+of five decks, each a fixture with its own tolerance (brief decision 6.12).
 
 Usage:
     python3 -I tests/fixtures/ngspice_transient.py <ngspice> > tests/fixtures/ngspice_transient.zon
@@ -25,6 +25,10 @@ The decks, written below and typed once more in tests/ngspice_transient.zig:
    0.1 ns, edges 50 ps, width 0.45 ns, period 1 ns), to 2 ns, at ngspice's
    default temperature. The core runs the same source ported to Verilog-A
    (`models/bsim4va.va`) through VerA, so the oracle is independent of it.
+
+5. `rc_given`: deck 1 to 4 ns from given values, 0 V in and 0.5 V out (`uic`,
+   no operating point), where ngspice sets a breakpoint at the first print
+   step. Its first row is then the first step's and not time zero.
 
 Each deck runs twice. With the step capped at 2 ps (the round-4 decks'
 cap) the script keeps every accepted point at least `SPACING` after the
@@ -85,6 +89,13 @@ RC_PULSE = {
     "reason": "A linear deck under the same rules: the same 460 points (times within 1e-23 s) "
               "and values within rounding (4.0e-14 V capped, 1.0e-14 V at the default control). "
               "ngspice lies 1.9e-7 V (capped) and 4.9e-4 V (default) from the closed form.",
+}
+RC_GIVEN = RC_PULSE | {
+    "given": {"in": 0.0, "out": 0.5},
+    "unknowns": (0.0, 0.5, 0.0),
+    "tran": (0.1e-9, 4e-9),
+    "reason": "A linear deck under the same rules: the same points, the corner at the first print step "
+              "among them, and values within rounding.",
 }
 RECTIFIER = {
     "lines": ["v1 in 0 sin(0 2 1g)", "q1 in in out qn", "c1 out 0 1p", "r1 out 0 1k",
@@ -163,10 +174,11 @@ def run_ngspice(ngspice, deck, tmax):
         path = os.path.join(work, "deck.cir")
         out = os.path.join(work, "out.txt")
         vectors = " ".join(f"v({name})" for name in deck["nodes"])
-        body = deck["lines"] + [
+        given = " ".join(f"v({name})={value!r}" for name, value in deck.get("given", {}).items())
+        body = deck["lines"] + ([f".ic {given}"] if given else []) + [
             deck.get("options", HAND_WRITTEN_TEMPERATURE),
             ".control", "set wr_singlescale", "set wr_vecnames", "option numdgt=17",
-            f"tran {step!r} {stop!r}{cap}", f"wrdata {out} {vectors}", "rusage traniter rejected",
+            f"tran {step!r} {stop!r}{cap}{' uic' if given else ''}", f"wrdata {out} {vectors}", "rusage traniter rejected",
             "quit", ".endc", ".end",
         ]
         with open(path, "w") as handle:
@@ -345,6 +357,7 @@ def main():
             raise SystemExit(f"rc_pulse: ngspice's {label} run lies {deviation!r} V from the closed form")
     write_deck(out, "rc_pulse", RC_PULSE, rc, [
         f".closed_form_capped_volts = {capped!r},", f".closed_form_default_volts = {default!r},"])
+    write_deck(out, "rc_given", RC_GIVEN, measure(ngspice, RC_GIVEN), [".given = .{ " + ", ".join(map(repr, RC_GIVEN["unknowns"])) + " },"])
     for name, deck in (("rectifier", RECTIFIER), ("inverter_chain", INVERTER_CHAIN), ("bsim4_chain", BSIM4_CHAIN)):
         measured = measure(ngspice, deck)
         if "updated" in deck:

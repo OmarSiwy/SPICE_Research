@@ -28,7 +28,7 @@
 //!     - `pub fn start(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn cut(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, lane: usize, duration: f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn read(charges: *const StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, out: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn ruleOf(kind: device.Kind) Rule`
 //!
 //! `AddScaled` is an `exec.map` kernel, whose `pub` members the map reads:
@@ -150,7 +150,7 @@ pub const StepCharges = struct {
     /// the step: `weights` on what `Past.reads` gives and `current` on the
     /// new charge, as the rows' own. Allocates nothing.
     /// Asserts one weight a lane and the plane's length.
-    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [4][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    pub fn measure(charges: *StepCharges, circuit: *const Circuit, stage: Stage, x: []const f64, weights: [3][]const f64, current: []const f64, pool: *exec.Pool, width: exec.Width) void {
         assert(current.len == stage.lane_count);
         charges.read(circuit, stage, x, charges.past.at[0], pool, width);
         integrate.companion.history(pool, width, weights, charges.past.reads(), charges.history);

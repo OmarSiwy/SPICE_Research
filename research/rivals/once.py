@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One solve a step without a device (DECISIONS SC14): two timing drivers, the same published bytes on circuits without a device and with, or not.
+"""One solve a step without a device (DECISIONS SC16): two timing drivers, the same published bytes on circuits without a device and with, or not.
 once.py <driver before> <driver after> <folder for the answers> <deck.txt>..."""
 import random, re, subprocess, sys, os
 
@@ -48,7 +48,7 @@ for name, text in (("line_1000", line(1000, 0)), ("line_spread", line(300, 6)), 
     decks.append(os.path.join(FOLDER, name + ".txt")); open(decks[-1], "w").write("\n".join(text) + "\n")
 apart = 0
 for deck in decks:
-    for options in (["workers=1"], ["workers=4"], ["workers=1", "integrator=step_machine"], ["workers=1", "published=updated"], ["workers=1", "method=gear2"]):
+    for options in (["workers=1"], ["workers=4"], ["workers=1", "published=updated"], ["workers=1", "method=gear2"]):
         (a, s, t), (b, u, v) = (answer(driver, deck, side, options) for driver, side in ((BEFORE, "before"), (AFTER, "after")))
         if not s: print(f"{os.path.basename(deck):22s} {' '.join(options):36s} {a} | {b}"); apart += a != b; continue
         same = a == b and s[:2] == u[:2] and a.count("row ") > 1; apart += not same

@@ -66,7 +66,7 @@ pub const Cache = struct {
     epoch: u32 = no_key,
     block: u32 = no_key,
     /// Whether the solves on the factor stood when they were tested once more
-    /// (DECISIONS SC14). The caller sets it; a new factor's are not yet.
+    /// (DECISIONS SC16). The caller sets it; a new factor's are not yet.
     confirmed: bool = false,
     /// The bits of each lane's step coefficient at the last refresh.
     steps: []u64,

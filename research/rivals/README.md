@@ -52,7 +52,7 @@ Xyce as an initial condition: by `.nodeset` it starts `sram_100` in the opposite
 these four turns had others' builds beside them (load 20 to 40). On a quieter machine, three turns with ngspice's
   head: 50.9, 79.8 (1.6x) and 102.3 s (2.0x). Our plan runs PSP103 one transistor at a time and skips none; its kernel, 180 ns against 1,440, waits for request 48 (r5-eval-PSP).
 - **A few transistors**: `pulse_train` 1.1 times ngspice, `opamp_open` 1.6, `opamp_loop` and `crossing` 1.8, `latch` 3.1. BSIM4's evaluation is 52 to 65% of the first four.
-- **A linear circuit**: an RC over a million steps (VACASK's `rc`), 1.04 s ours, 1.29 VACASK, 1.88 ngspice. It took two solves a step; since SC14 one, the same bytes: 0.73 s (`once.py`).
+- **A linear circuit**: an RC over a million steps (VACASK's `rc`), 1.04 s ours, 1.29 VACASK, 1.88 ngspice. It took two solves a step; since SC16 one, the same bytes: 0.73 s (`once.py`).
 
 ## Who starts, finishes and is right (`robust.py`, `logs/robust.txt`)
 
@@ -89,7 +89,7 @@ It is ngspice 27's transient (no equal steps before a corner), and stops on `sra
 | BSIM4 4.8.3; PSP 103.4 | ECL-2.0; NXP's, Delft's and CEA's own | free; a product with PSP names the three |
 | CUDA 13.5 | NVIDIA's agreement | no clause on benchmarks found; no reverse engineering |
 | The c6288 deck | VACASK's AGPL, having no notice of its own | read from a clone, never stored here |
-| **Cogenda's BSIM3 and BSIM4** in VACASK (`devices/bsim3v3.va`, `bsim4v8.va`) | **CC-BY-NC 4.0** | **left out** (`build.sh`); no deck here used them |
+| **Cogenda's BSIM3 and BSIM4** in VACASK (`devices/bsim3v3.va`, `bsim4v8.va`) | **CC-BY-NC 4.0** | **deleted, and left out of the recipe** (`build.sh`); the decks' BSIM4 is VACASK's other one, `devices/spice/bsim4v8.va`, converted by its Verilog-A Distiller from ngspice's C (AGPL-3 as VACASK) |
 
 ## Not compared
 

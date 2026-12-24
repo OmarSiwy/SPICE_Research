@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Published = enum(u8)`: the two points.
-//! - `pub fn publishedBy(asked: ?Published, steps_at_once: u32, own_stages: bool, replays: bool) ?Published`
+//! - `pub fn publishedBy(asked: ?Published, steps_at_once: u32, replays: bool) ?Published`
 //! - `pub fn stepsOf(update: []const f64, moves: []const bool, out: []f64) void`
 
 const std = @import("std");
@@ -24,16 +24,14 @@ pub const Published = enum(u8) { updated, linearised };
 /// run (null). `steps_at_once` steps iterated together publish the updated
 /// point alone: the steps behind stand on it, and without it the window's
 /// added error on 10,000 transistors of logic is 13.9 times the limit. So
-/// does a run that `replays` linear models, whose budget was judged with it. An
-/// integrator with `own_stages` publishes the point of its last stage
-/// alone. Else ngspice's, unless the row asks for the other. Null: the run
+/// does a run that `replays` linear models, whose budget was judged with it.
+/// Else ngspice's, unless the row asks for the other. Null: the run
 /// does not publish the point asked for. Asserts at least one step.
-pub fn publishedBy(asked: ?Published, steps_at_once: u32, own_stages: bool, replays: bool) ?Published {
+pub fn publishedBy(asked: ?Published, steps_at_once: u32, replays: bool) ?Published {
     assert(steps_at_once >= 1);
-    assert((steps_at_once == 1 and !replays) or !own_stages);
-    const only: ?Published = if (steps_at_once > 1 or replays) .updated else if (own_stages) .linearised else null;
-    const point = asked orelse return only orelse .linearised;
-    return if (only == null or only == point) point else null;
+    const updated_alone = steps_at_once > 1 or replays;
+    if (asked == .linearised and updated_alone) return null;
+    return asked orelse if (updated_alone) .updated else .linearised;
 }
 
 /// Writes how far each lane's published point stands from the linearised
@@ -58,7 +56,7 @@ const testing = std.testing;
 
 test publishedBy {
     // Oracle: the rule as a table written by hand (DECISIONS TW10).
-    const Case = struct { asked: ?Published, steps: u32 = 1, stages: bool = false, replays: bool = false, point: ?Published };
+    const Case = struct { asked: ?Published, steps: u32 = 1, replays: bool = false, point: ?Published };
     for ([_]Case{
         .{ .asked = null, .point = .linearised },
         .{ .asked = .linearised, .point = .linearised },
@@ -69,9 +67,7 @@ test publishedBy {
         .{ .asked = null, .replays = true, .point = .updated },
         .{ .asked = .updated, .replays = true, .point = .updated },
         .{ .asked = .linearised, .replays = true, .point = null },
-        .{ .asked = null, .stages = true, .point = .linearised },
-        .{ .asked = .updated, .stages = true, .point = null },
-    }) |case| try testing.expectEqual(case.point, publishedBy(case.asked, case.steps, case.stages, case.replays));
+    }) |case| try testing.expectEqual(case.point, publishedBy(case.asked, case.steps, case.replays));
 }
 
 test stepsOf {
