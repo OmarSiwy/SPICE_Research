@@ -137,6 +137,33 @@ test "resistors and sources of current by formula draw ngspice's currents" {
     try testing.expectApproxEqRel(2.0 / (1200.0 * (1 + 2e-3 * 20 + 1e-6 * 400.0)), try at(warm, 0, "i(vx)"), 1e-9);
 }
 
+test "an E by value gives volts in each of its spellings, and a B's current is an answer" {
+    // Oracle: by hand, v(x) = 1.5: twice its square is 4.5 V, into 1 kohm.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const result = try only(arena.allocator(), "volts\n" ++ rest ++ "vx x 0 1.5\ne1 a 0 value={2*v(x)*v(x)}\ne2 b 0 vol='2*v(x)^2'\nb3 c 0 v=2*v(x)^2\nra a 0 1k\nrb b 0 1k\nrc c 0 1k\n.op\n.end\n");
+    for ([_][]const u8{ "v(a)", "v(b)", "v(c)" }) |name| try testing.expectApproxEqRel(4.5, try at(result, 0, name), 1e-12);
+    for ([_][]const u8{ "i(e1)", "i(e2)", "i(b3)" }) |name| try testing.expectApproxEqRel(-4.5e-3, try at(result, 0, name), 1e-9);
+}
+
+test "a resistor that follows the circuit says that it makes no noise, and is refused where noise is asked of it" {
+    // Oracle: ngspice's rule for such a resistor (`inpcom.c`), whose silence is told (DECISIONS NL9).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    if (!@hasField(device.Kind, "bsource")) return error.SkipZigTest;
+    const deck = "noise\nv1 a 0 1 ac 1\nr1 a b 1k\nr2 b 0 '1k*(1+0.1*v(b))'{s}\n.noise v(b) v1 dec 1 1k 10k\n.end\n";
+    var said: std.ArrayList(u8) = .empty;
+    try testing.expectError(error.Refused, answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), deck, .{" noisy=1"}), &said));
+    try testing.expect(std.mem.indexOf(u8, said.items, "the noise of a resistor that follows") != null);
+    const quiet = try answer(arena.allocator(), try std.fmt.allocPrint(arena.allocator(), deck, .{""}), &said);
+    // `r1` alone makes noise: 4 k T / 1k into its own conductance and the slope of `v / (1k (1 + 0.1 v))` at v, where
+    // `(1 - v) (1 + 0.1 v) = v`.
+    const v = (-1.9 + @sqrt(1.9 * 1.9 + 0.4)) / 0.2;
+    const conductance = 1e-3 + 1e-3 / ((1 + 0.1 * v) * (1 + 0.1 * v));
+    const wanted = @sqrt(4 * 1.380649e-23 * 300.15 * 1e-3) / conductance;
+    try testing.expectApproxEqRel(wanted, try at(quiet.results[0], 0, "onoise_spectrum"), 1e-5);
+}
+
 test "a capacitor by formula gives back the charge it took, written as a charge or as farads" {
     // Oracle: the fixture for a charge; for farads by hand, the integral of the text over the voltage: 1p (v + 0.25 v^2)
     // is 3 pC at 2 V and 1p (0.5 v + 0.15 (ln cosh(2 v - 1) - ln cosh 1)) is 1.28133 pC. Nothing is left at the end.
