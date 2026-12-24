@@ -18,6 +18,7 @@ import json
 import math
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -369,6 +370,15 @@ def truth_of(name, word):
     return json.load(open(path))["rows"] if os.path.exists(path) else []
 
 
+def others(before=None):
+    """What others did on our cores and their siblings, as `timed.sh` counts it: a mark, then the share of one core since it."""
+    ours_ = cores(4) | {c + 16 for c in cores(4)}
+    busy = sum(sum(int(line.split()[k]) for k in (1, 2, 3, 6, 7)) for line in open("/proc/stat") if re.match(r"cpu\d", line) and int(line.split()[0][3:]) in ours_) / os.sysconf("SC_CLK_TCK")
+    own = sum(getattr(resource.getrusage(who), field) for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN) for field in ("ru_utime", "ru_stime"))
+    mark = (time.time(), busy - own)
+    return mark if before is None else (mark[1] - before[1]) / (mark[0] - before[0])
+
+
 def timed():
     folder, began = os.path.join(ROOT, "results"), time.time()
     os.makedirs(folder, exist_ok=True)
@@ -381,7 +391,12 @@ def timed():
             if time.time() - began > 300:
                 print("more to do", flush=True)
                 return
+            mark = others()
             record = {**old, **ours(d, os.path.join("/dev/shm", f"coverage.{name}.{word}"), word)} if old else once(name, word, d)
+            share = others(mark)
+            if share >= 0.6:
+                print(f"{name}.{word}: void, others took {share:.0%} of a core", flush=True)
+                continue
             waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
             if old:
                 waves["ngspice"] = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))["ngspice"]
