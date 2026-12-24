@@ -36,6 +36,7 @@ Operating Point: 1 point
 - The nodes on the `.subckt` line are its connections, matched by position with those of the call.
 - All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`.
 - `wn=1u` on the `.subckt` line is a parameter with a default. A call may give another value. A `.param` inside the body is a parameter too, and a call may give it as well.
+- A value on a call may name the call's others: `xm d g s b nfet w=2u nf=4 ad='w/nf*0.2u'`, the way layout tools write it. It means the block's plain numbers first, given or default, then what the call computes before it in the block's order, and only then what the caller calls so.
 - `m=4` on a call makes four of it side by side.
 - A subcircuit may call others and define its own. It may not call itself.
 - `.model` cards inside a subcircuit belong to it alone.

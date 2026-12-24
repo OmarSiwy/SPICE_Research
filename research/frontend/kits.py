@@ -5,7 +5,8 @@ drawing a device (`libs.tech/xschem/tests`), which schematic.py reads.
 
 Usage: python3 -I kits.py <circuit-spice with every model> <ngspice> <kit: .../sky130A or .../gf180mcuD> [out=<tsv>] [kept=<folder>]
        [known=<tsv>] [<part of a device's name>...]
-`kept` holds ngspice's answers from run to run, each beside the deck it answers. `known` is an earlier run's `out`: every
+`kept` holds ngspice's answers from run to run, each beside the deck it answers; with `-` for ngspice only those are
+used, and the script stops at a device whose answer, to the bench as it now is, is not among them. `known` is an earlier run's `out`: every
 verdict that changed is printed, and the script ends with 1 only where one is worse than it was.
 Every bench is the kit's file with its names filled in, as its own script fills them. ngspice runs its control block;
 the engine, which runs none, is given the block's `dc`, `op` and `tran` lines as cards. Both are asked for the same accuracy.
@@ -174,6 +175,8 @@ def theirs_of(ngspice, folder, deck, runs, mode):
     folder.mkdir(parents=True, exist_ok=True)
     asked, took = folder / "theirs.sp", folder / "seconds"
     if not took.exists() or asked.read_text() != deck:
+        if ngspice is None:
+            raise SystemExit(f"{folder}: no answer of ngspice to this bench is kept: run once with ngspice")
         for old in folder.iterdir():
             old.unlink()
         began = time.monotonic()
@@ -231,7 +234,7 @@ def judge(spice, ngspice, kit, kept, device):
 def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
-    spice, ngspice = (os.path.abspath(p) for p in sys.argv[1:3])
+    spice, ngspice = os.path.abspath(sys.argv[1]), None if sys.argv[2] == "-" else os.path.abspath(sys.argv[2])
     folder = pathlib.Path(sys.argv[3]).expanduser().resolve()
     kit = (SkyWater if (folder / "libs.tech/combined").exists() else GlobalFoundries)(folder)
     told = dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a)
