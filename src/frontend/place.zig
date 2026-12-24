@@ -174,10 +174,7 @@ const Placer = struct {
         const resistors = template.of('r');
         for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
-            if (variant.quiet.len > 0 and variant.quiet[which].card != outlines.none) {
-                try placer.device(variant.quiet[which], &.{ a, b, a, b }, place, false);
-                continue;
-            }
+            if (try placer.carries(variant.carried[0], which, .{ a, b }, nodes, place)) continue;
             if (a == b) continue; // no current ever flows in it
             // ngspice takes a smaller one for this.
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
@@ -189,8 +186,9 @@ const Placer = struct {
             }
         }
         const capacitors = template.of('c');
-        for (capacitors.node, variant.values[1], capacitors.place) |at, farads, place| {
+        for (capacitors.node, variant.values[1], capacitors.place, 0..) |at, farads, place, which| {
             const a, const b = nodes.pair(at);
+            if (try placer.carries(variant.carried[1], which, .{ a, b }, nodes, place)) continue;
             if (a == b) continue;
             if (!std.math.isFinite(farads)) try placer.fault(.value, place, "{e} farads", .{farads});
             placer.builder.capacitor(a, b, farads);
@@ -299,6 +297,10 @@ const Placer = struct {
         for (rows.node, rows.tail, rows.place) |at, tail, place| {
             const placed = variant.devices[letter - 'a'][tail];
             if (placed.sensed != outlines.none) continue; // placed with the source it follows
+            if (placed.is_formula) {
+                try placer.putFormula(placed, nodes.pair(at), nodes, place);
+                continue;
+            }
             // A card's nodes past the terminals of its model are ground; a terminal past those of its card is a temperature.
             const count = terminalsOf(placer.elaborator, placed);
             var terminals: [5]NodeId = undefined;
@@ -325,6 +327,25 @@ const Placer = struct {
         try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + @abs(half), .band = @max(0, 2 * half), .start = start });
         // A band that turns the switch on entry does so from below as well.
         if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
+    }
+
+    /// Puts the card that stands for a resistor or a capacitor where `carried` has one; whether it has.
+    fn carries(placer: *Placer, carried: []const elaborate.Placed, row: usize, ends: [2]NodeId, nodes: Nodes, place: Place) Error!bool {
+        if (carried.len == 0 or carried[row].card == outlines.none) return false;
+        // No current ever flows between a node and itself.
+        const placed = carried[row];
+        if (placed.is_formula) try placer.putFormula(placed, ends, nodes, place) else try placer.device(placed, &.{ ends[0], ends[1], ends[0], ends[1] }, place, false);
+        return true;
+    }
+
+    /// A source that computes a formula: its two ends, the nodes it follows, and ground for the rest.
+    fn putFormula(placer: *Placer, placed: elaborate.Placed, ends: [2]NodeId, nodes: Nodes, place: Place) Error!void {
+        const layout = engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?);
+        var terminals: [10]NodeId = @splat(core.circuit.ground);
+        assert(layout.terminal_count == terminals.len);
+        terminals[0..2].* = ends;
+        for (terminals[2..][0..placed.controls.len], placed.controls) |*terminal, control| terminal.* = nodes.numbered(control);
+        try placer.device(placed, &terminals, place, layout.unknown_count > layout.terminal_count);
     }
 
     /// One element of a card; `named`: a result names a current of it.
@@ -365,7 +386,11 @@ const Nodes = struct {
 
     /// Node `at` of the template's list.
     inline fn of(nodes: Nodes, at: u32) NodeId {
-        const node = nodes.template.nodes[at];
+        return nodes.numbered(nodes.template.nodes[at]);
+    }
+
+    /// The node that the template numbers `node`.
+    inline fn numbered(nodes: Nodes, node: u32) NodeId {
         if (node & (templates.global_bit | templates.port_bit) == 0) {
             const rank = if (nodes.ranks.len == 0) node else nodes.ranks[node];
             // A call may name a node nothing touches; nothing inside asks for it either.
@@ -427,8 +452,8 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;
         for (variant.drivers) |driver| counts[driver.card] += times;
-        for (variant.quiet) |quiet| if (quiet.card != outlines.none) {
-            counts[quiet.card] += times;
+        for (variant.carried) |list| for (list) |placed| if (placed.card != outlines.none) {
+            counts[placed.card] += times;
         };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
         for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
@@ -528,6 +553,11 @@ fn measure(arena: Allocator, elaborator: *const Elaborator, variant: *const Vari
         const count = templates.references(@intCast(letter));
         if (count == 0 or is_plain) continue;
         for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
+    }
+    // A formula follows nodes that its element is not at.
+    if (!is_plain) {
+        for ("beg") |letter| for (variant.devices[letter - 'a']) |placed| for (placed.controls) |node| marks.touch(node);
+        for (variant.carried) |list| for (list) |placed| for (placed.controls) |node| marks.touch(node);
     }
     var extent: Extent = .{};
     for (calls.node, calls.tail) |first, tail| {

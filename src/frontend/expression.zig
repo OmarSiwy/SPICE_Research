@@ -283,15 +283,15 @@ pub const Evaluator = struct {
         const name = names.key(cursor.text, start, cursor.at);
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
-        const followed = [_]Key{ comptime names.of("v"), comptime names.of("i") };
-        if (std.mem.findScalar(Key, &followed, name) != null and evaluator.function(name) == null) {
+        const probes = [_]Key{ comptime names.of("v"), comptime names.of("i") };
+        if (std.mem.findScalar(Key, &probes, name) != null and evaluator.function(name) == null) {
             evaluator.probe = place;
-            if (evaluator.writes) |formula| {
-                if (name == followed[1]) return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a current is not built", .{});
+            if (evaluator.writes) |written| {
+                if (name == probes[1]) return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a current is not built", .{});
                 const plus = cursor.name();
                 const minus = if (cursor.take(',')) cursor.name() else comptime names.of("0");
                 if (plus == 0 or minus == 0 or !cursor.take(')')) return evaluator.refuse(place, "'v' takes a node or two", .{});
-                return formula.voltage(evaluator.arena, plus, minus);
+                return written.voltage(evaluator.arena, plus, minus);
             }
             // Nodes and sources, no expression.
             cursor.at -= 1;
@@ -321,8 +321,8 @@ pub const Evaluator = struct {
             const least, const most = known.takes();
             if (arguments.len < least or arguments.len > most) return evaluator.refuse(place, "'{s}' takes {d} arguments, not {d}", .{ written, least, arguments.len });
             for (arguments) |argument| if (isFollowing(argument)) {
-                const formula = evaluator.writes orelse return following;
-                return try formula.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
+                const into = evaluator.writes orelse return following;
+                return try into.call(evaluator.arena, known, arguments) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "'{s}' of what follows the circuit is not built", .{written});
             };
             return known.of(arguments);
         };
@@ -341,7 +341,7 @@ pub const Evaluator = struct {
 
     /// An operation on a value that follows the circuit: a row where it is written down, else what says that it follows.
     fn followed(evaluator: *Evaluator, code: formulas.Code, of: []const f64) Error!f64 {
-        return if (evaluator.writes) |formula| try formula.record(evaluator.arena, code, of) else following;
+        return if (evaluator.writes) |into| try into.record(evaluator.arena, code, of) else following;
     }
 
     /// `x operator y`, one of which follows the circuit. Nothing is left where a product or a quotient has a zero, for
@@ -361,8 +361,8 @@ pub const Evaluator = struct {
             .both => .both,
             .either => .either,
             .power => {
-                const formula = evaluator.writes orelse return following;
-                return try formula.power(evaluator.arena, x, y) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
+                const into = evaluator.writes orelse return following;
+                return try into.power(evaluator.arena, x, y) orelse evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a power to what follows the circuit, of a base that may be negative, is not built", .{});
             },
             .remainder, .whole => {
                 if (evaluator.writes == null) return following;

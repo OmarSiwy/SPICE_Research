@@ -17,7 +17,7 @@
 //!     - `pub fn power(formula: *Formula, arena: Allocator, base: f64, exponent: f64) Allocator.Error!?f64`
 //!     - `pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64`
 //!     - `pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64`
-//!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]const device.Parameter`
+//!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter`
 //! - `pub const controls_max`: the nodes one card follows.
 
 const std = @import("std");
@@ -228,7 +228,7 @@ pub const Formula = struct {
     }
 
     /// The card's parameters for `value`: one operation a step, its operands before it, and the numbers they name.
-    pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]const device.Parameter {
+    pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]device.Parameter {
         var writer: Writer = .{ .formula = formula };
         try writer.put(value, 0);
         assert(writer.depth == 1);
