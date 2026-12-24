@@ -1,0 +1,14 @@
+trigger with a band of 400 mV: a sine of 10 kHz with a ripple on it drives a switch whose output charges a ladder
+vs a 0 sin(0 1 10k)
+vr in a sin(0 100m 130k)
+vdd vdd 0 5
+rp vdd q 10k
+s1 q 0 in 0 sm
+c1 q 0 100p
+r2 q o1 22k
+c2 o1 0 220p
+r3 o1 out 47k
+c3 out 0 100p
+.model sm sw(vt=0.1 vh=0.2 ron=100 roff=1e9)
+.tran 100n 400u
+.end

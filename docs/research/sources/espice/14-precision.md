@@ -435,7 +435,7 @@ falls 5.8x to 10.4x. At 27 it falls 2.6x to 4.6x.
 `arp_leval_bsim4va` on the 8,192-point transient sweep, with the terms of
 `tools/gpu_extrapolate.py` ([05](05-levers-gpu.md#what-binds-each-kernel)).
 The first row is measured; the others are computed here. Instructions per
-evaluation are taken as 11,382 / 0.43 = 26,470 (page 05: 43% of the
+evaluation are taken as 11,382 / 0.43 = 26,468 (page 05: 43% of the
 kernel's instructions are FP64).
 
 | | fp64 | FP32 work | issue | mem | lat | Binds | µs per launch |
@@ -446,10 +446,10 @@ kernel's instructions are FP64).
 | G4 and exact f64 in the integer pipe | 0 | — | 970 | 711 | 2,580 | chain | 2,580: loses to G4 |
 
 - G4's factor: (4,231 + 7,151 / 60.6) / 11,382 = 0.382.
-- Pairs: instructions go 26,470 to 26,470 - 4,231 + (24,602..44,136) =
+- Pairs: instructions go 26,468 to 26,468 - 4,231 + (24,602..44,136) =
   46,841..66,375, which is 1.77x to 2.51x. The issue and latency terms
   scale with that.
-- Integer pipe: 26,470 - 4,231 + 4,231 x 30 = 149,169 instructions, 5.6x.
+- Integer pipe: 26,468 - 4,231 + 4,231 x 30 = 149,169 instructions, 5.6x.
   It would have to cost under 14 instructions per f64 operation to match
   G4.
 

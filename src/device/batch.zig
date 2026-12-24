@@ -24,8 +24,9 @@
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
-//! - `pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is one the core gets wrong.
-//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
+//! - `pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is a sum along a path.
+//! - `pub fn hasHysteresis(batch: Batch) bool`: whether it is of switches that remember.
+//! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives or switches.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
@@ -227,13 +228,13 @@ pub fn kindOf(batch: Batch) Kind {
     return @fromBackingInt(batch.kind);
 }
 
-/// Whether `batch` stages a gate charge that is wrong off the operating point:
-/// Meyer's, capacitances that are no derivative of a charge and that ngspice
-/// adds up from the last accepted point. These five models ask the simulator
-/// for its iteration to do so, which nothing passes them (DECISIONS M6). A
-/// card without an oxide has no such charge, and one oxide more than it had
-/// tells it apart: MOS1 has none until `tox` is given. In doubt it is wrong.
-pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool {
+/// Whether `batch` stages a charge that only a path gives: Meyer's of the gate,
+/// capacitances that are no derivative of a charge, added up from accepted
+/// point to accepted point (DECISIONS M6). A periodic analysis walks none, and
+/// an alternating sensitivity leaves the point the device remembers. A card
+/// without an oxide has no such charge, and one oxide more than it had tells
+/// it apart: MOS1 has none until `tox` is given. In doubt it has.
+pub fn chargeOfPath(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     const name = @tagName(kindOf(batch));
     for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
         if (std.mem.eql(u8, name, meyer)) break;
@@ -246,12 +247,18 @@ pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     return sameCard(batch, given);
 }
 
-/// Whether `whole` holds a hand-written model that declares `State`: the
-/// digital primitives, whose bits move along a run.
+/// Whether `batch` is of switches with hysteresis: inside the band they stay
+/// where the points before left them (`ideal_switch.va`).
+pub fn hasHysteresis(batch: Batch) bool {
+    return isSwitch(batch) and (parameterOf(batch, "vh") catch return true) != 0;
+}
+
+/// Whether `whole` holds a model whose position moves along a run: the
+/// digital primitives, hand-written with a `State`, and switches.
 pub fn holdsDigitalState(whole: *const circuit.Circuit) bool {
     for (whole.batches) |batch| {
         const kind = kindOf(batch);
-        if (models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
+        if (isSwitch(batch) or models.handWrittenOf(kind) != null and models.layoutOf(kind).state_count > 0) return true;
     }
     return false;
 }
@@ -320,6 +327,11 @@ pub fn classFields(comptime D: type) u64 {
 }
 
 // ---- private ----
+
+/// Whether `batch` is of switches (`models/ideal_switch.va`).
+fn isSwitch(batch: Batch) bool {
+    return std.mem.eql(u8, @tagName(kindOf(batch)), "ideal_switch");
+}
 
 /// The class mask of every one of `count` fields.
 fn everyField(count: u32) u64 {

@@ -2,6 +2,8 @@
 
 The whole of ESpice was built with our toolchain and raced on 2026-12-22, case by case and kernel by kernel: [report](../sources/r5/salvage/REPORT.md). Eight pieces are taken. With the model kernels in, ESpice led on 1 of the 18 cases timed. All but the pool gate tighten code and change no architecture, so they wait for round 6. The report's section 3 lists what stays behind and why; its slot tape is barred by O-NV and was slower as well.
 
+**2026-12-23, whole programs again** (`main` f94d8910, five BSIM4 decks, medians of three, [research/espice](../../../research/espice/README.md)). ESpice over ours on one core: 10.3, 8.5, 12.4, 8.8 and 30.7 on `logic_1k`, `sram_10k`, `ring_10k`, `digital_pll` and `logic_10k`; on four: 6.5, 12.2, 18.7, 13.9 and 37.6. Its better gain from four cores on `logic_1k` is the weight of its evaluation, three quarters of its run against half of ours, and no work it shares out that we do not.
+
 ### sv-ac-planes AC planes per group of 8 lanes: TAKEN (fourth)
 
 **Idea.** Give each 8-lane group its own aligned planes instead of striding through 64 lanes an entry; reciprocal pivots by Smith's scaling as a second step.

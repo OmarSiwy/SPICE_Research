@@ -181,7 +181,6 @@ fn noiseOf(gpa: Allocator, arena: Allocator, circuit: *const Circuit, output: u3
     defer ledger.deinit(gpa);
     const row: noise.Params = .{ .output = .from(output), .source = .from(source), .sweep = .{ .scale = .decade, .points = per_decade, .start = 1, .stop = 1e9 } };
     const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{ .circuit = circuit, .queries = &.{.{ .analysis = run.tagOf("noise"), .params = 0 }}, .parameters = .{ .op = &.{.{}}, .noise = &.{row} }, .accuracy = solved, .machine = &machine });
-    if (report.refusals[0] != null) return error.Refused;
     try testing.expectEqual(sched.Status.complete, report.statuses[0]);
     // White and flicker are all these models have, so nothing is left out.
     try testing.expectEqual(0, report.omitted_noise[0].len);
@@ -247,10 +246,8 @@ test "the noise of the models once silent, and of two that read a slope, is ngsp
     var failures: u32 = 0;
     inline for (benches) |bench| if (std.meta.stringToEnum(device.Kind, bench.model)) |kind| {
         compared += 1;
-        // A known gap: Meyer's gate charge is refused off the operating point until it is right (request 60, DECISIONS M6).
-        const compared_now = compare(gpa, bench, kind, @field(fixture, bench.name));
         // Every deck speaks, not the first that fails alone.
-        if (comptime std.mem.eql(u8, bench.model, "mos3")) try testing.expectError(error.Refused, compared_now) else compared_now catch |failed| {
+        compare(gpa, bench, kind, @field(fixture, bench.name)) catch |failed| {
             std.debug.print("{s}: {t}\n", .{ bench.name, failed });
             failures += 1;
         };
