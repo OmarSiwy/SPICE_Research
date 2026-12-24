@@ -98,13 +98,14 @@
 - **On a card.** One reduction more over the devices, in the launch that evaluates them.
 - **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
 
-### NG-FirstPrint ngspice's corner at the first print step: OPEN
+### NG-FirstPrint ngspice's corner at the first print step: TAKEN
 
-- **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and three points more. The core has none.
+- **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and some points more. The core had none until 23 December.
 - **What it costs.** `pll_1k`, a PLL in transistors: 463 mV rms where ngspice 47 has 14.66. With a source on an idle node that has its one corner there: 14.65. `ring_pss_1k` 69.0 mV, 65.9 with it, ngspice 66.2. `lc_vco` and `crystal_oscillator` do not care.
+- **Built** (DECISIONS SC14), on ngspice's own grid alone: `pll_1k` 1.000 of 47's error, the four layouts at its points, rejections and iterations to the last one, 93 circuits from an operating point at the same bits.
 - **Lesson.** The difference was known and written down as three points more. *Do:* give a named difference its price on a circuit that remembers its start.
 - **On a card.** The host chooses the step.
-- **Best number.** 463 to 14.65 mV rms (measured in core, the corner given from outside). **Where:** none; [log](../../../research/kinds/logs/first-print-corner.txt).
+- **Best number.** 463 to 14.66 mV rms (measured in core). **Where:** `tran.Params.corner` in `src/analysis/tran.zig`; [given-values.txt](../../../research/kinds/logs/given-values.txt), [first-print-corner.txt](../../../research/kinds/logs/first-print-corner.txt).
 
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
