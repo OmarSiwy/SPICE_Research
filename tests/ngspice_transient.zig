@@ -364,7 +364,7 @@ test "a chain of SkyWater's own transistors matches ngspice's, point by point" {
     // Oracle: ngspice 47's own C BSIM4 on the kit's two cards (`fixtures/ngspice_transient.py`, deck
     // `sky130_chain`): its points, rejections and iterations, and its values within the deck's tolerance.
     const gpa = testing.allocator;
-    var circuit = try sky130.chain(gpa, 5);
+    var circuit = try sky130.chain(gpa, 5, false);
     defer circuit.deinit();
     try checkDeck(gpa, &circuit, fixture.sky130_chain, chain_nodes, .same);
 }
