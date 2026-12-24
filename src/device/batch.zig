@@ -216,7 +216,7 @@ pub fn kindOf(batch: Batch) Kind {
 /// tells it apart: MOS1 has none until `tox` is given. In doubt it is wrong.
 pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool {
     const name = @tagName(kindOf(batch));
-    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
+    for ([_][]const u8{ "mos1", "mos6", "mos9" }) |meyer| {
         if (std.mem.eql(u8, name, meyer)) break;
     } else return false;
     const thickness = parameterOf(batch, "tox") catch return true;

@@ -116,7 +116,7 @@ module mos3(d, g, s, b);
     real gdsat, emax, delxl, clfact, gmch, sid, alphan, fln, wn, ln_;
     real ibs, ibd, qbs, qbd;
     real vgst, vdsp, cgsh, cgdh, cgbh, chgs, chgd, capgs, capgd, capgb;
-    real pcapgs, pcapgd, pcapgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf;
 
     // Bulk junction current: MOS3's reverse branch is the (3Vt/(v*e))^3 form
     // (mos3load.c), not MOS1's flat -Isat. The forward exp is tangent-continued
@@ -492,54 +492,17 @@ module mos3(d, g, s, b);
             chgs = cgdh;
             chgd = cgsh;
         end
-        // At the operating point $prev is not latched yet, and ngspice's
-        // MODETRANOP charge, which the transient's charge history starts
-        // from, is (2*half + overlap)*v (mos3load.c).
-        // ngspice stamps geq = ag0*C with no dC/dV term (NIintegrate at
-        // mos3load.c:1182): vera_nodiff keeps the caps coefficients, so C*ddt(V)
-        // linearizes to exactly C.
-        (* vera_nodiff *) if (analysis("static")) begin
-            capgs = 2.0 * chgs + cgsov;
-            capgd = 2.0 * chgd + cgdov;
-            capgb = 2.0 * cgbh + cgbov;
-        end else begin
-            capgs = chgs + $prev(chgs) + cgsov;
-            capgd = chgd + $prev(chgd) + cgdov;
-            capgb = cgbh + $prev(cgbh) + cgbov;
-        end
-        // The first Newton iteration of a transient step (mos3load.c:1128-1170).
-        // MODEINITPRED extrapolates the gate charges from the last two
-        // accepted points. On the host's linear predictor that is the
-        // increment since the last accept at that accept's capacitance.
-        // MODEINITTRAN, the first step, stamps no gate-cap current or
-        // conductance; $abstime > 0 leaves out the t = 0 commit.
-        // ngspice's geq keeps the present capacitance, so the extrapolation
-        // is a second ddt() site per cap on a frozen copy of the voltage:
-        // (pcap - cap)*(V - V_accept) in value, no Jacobian, zero at every
-        // accepted point.
-        pcapgs = $prev(capgs);
-        pcapgd = $prev(capgd);
-        pcapgb = $prev(capgb);
-        (* vera_nodiff *) begin
-            vgsf = V(g, si);
-            vgdf = V(g, di);
-            vgbf = V(g, b);
-        end
-        if (analysis("static") || $simparam("iteration") != 1) begin
-            pcapgs = capgs;
-            pcapgd = capgd;
-            pcapgb = capgb;
-        end
-        @(initial_step("tran")) begin
-            if ($abstime > 0.0 && $simparam("iteration") == 1) begin
-                capgs = 0.0;
-                capgd = 0.0;
-                capgb = 0.0;
-                pcapgs = 0.0;
-                pcapgd = 0.0;
-                pcapgb = 0.0;
-            end
-        end
+        // Meyer's capacitances are no derivative of a charge: the charge of each is added up from the last accepted
+        // point, by the mean of the capacitance there and here, as ngspice does. $prev is what that point committed.
+        capgs = 2.0 * chgs + cgsov;
+        capgd = 2.0 * chgd + cgdov;
+        capgb = 2.0 * cgbh + cgbov;
+        vgsf = V(g, si);
+        vgdf = V(g, di);
+        vgbf = V(g, b);
+        qmgs = $prev(qmgs) + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+        qmgd = $prev(qmgd) + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+        qmgb = $prev(qmgb) + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
 
         // ============ contributions =======================================
         I(di, si) <+ type * m * mode * id;
@@ -548,12 +511,9 @@ module mos3(d, g, s, b);
         // qbd/qbs join no LTE check: mos3trun.c truncates qgs, qgd, qgb only.
         (* vera_lte = 0 *) I(b, di) <+ type * ddt(qbd);
         (* vera_lte = 0 *) I(b, si) <+ type * ddt(qbs);
-        I(g, si) <+ capgs * ddt(V(g, si));
-        I(g, di) <+ capgd * ddt(V(g, di));
-        I(g, b)  <+ capgb * ddt(V(g, b));
-        (* vera_lte = 0 *) I(g, si) <+ (pcapgs - capgs) * ddt(vgsf);
-        (* vera_lte = 0 *) I(g, di) <+ (pcapgd - capgd) * ddt(vgdf);
-        (* vera_lte = 0 *) I(g, b) <+ (pcapgb - capgb) * ddt(vgbf);
+        I(g, si) <+ ddt(qmgs);
+        I(g, di) <+ ddt(qmgd);
+        I(g, b) <+ ddt(qmgb);
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;
         if (gsource > 0.0) I(s, si) <+ gsource * V(s, si);
