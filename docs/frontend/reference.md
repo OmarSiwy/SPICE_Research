@@ -62,7 +62,8 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.noise v(out) source dec\|oct\|lin points from to` | |
 | `.tf v(out)\|i(source) source` | |
 | `.sens v(out)\|i(source)` | |
-| `.pz in+ in- out 0 vol pol\|zer\|pz` | |
+| `.pz` | the circuit's poles |
+| `.pz in+ in- out 0 vol pol\|zer\|pz`, `.pz v(out) source` | of a transfer from a voltage source |
 | `.ic v(node)=value ...` | with `uic` |
 | `.nodeset v(node)=value ...` | |
 | `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |

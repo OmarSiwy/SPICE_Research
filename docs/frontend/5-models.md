@@ -30,7 +30,7 @@ vf                  =  6.887978e-01
 
 | Type | For | `level` |
 |---|---|---|
-| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 1040: PSP 103 |
+| `nmos`, `pmos` | M | 1, 2, 3, 6, 9: the classic models; 4, 5: BSIM1, 2; 8, 49: BSIM3, for `.op`, `.dc`, `.tf` and `.sens` only; 14, 54: BSIM4; 55, 56: BSIM-SOI FD, DD; 1040: PSP 103 |
 | `vdmos` | M with three nodes | none: power transistors |
 | `npn`, `pnp` | Q | 1, 2: Gummel-Poon; 4, 9: VBIC; 8: HICUM |
 | `d` | D | 1, 3: the junction diode; 6: JUNCAP |
@@ -40,7 +40,7 @@ vf                  =  6.887978e-01
 
 `level` is 1 where you leave it out. `psp103va` and the other names a deck written for OSDI uses are types too. A level this list does not have, or a model your build was made without, is refused by name.
 
-A parameter the model does not have is left out, with a warning that names it. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`).
+A parameter that neither ngspice's model nor this one has is left out, with a warning that names it; one that only ngspice's has is refused. Read those warnings: they are often a typing mistake. The second spellings of ngspice are understood (`vt0` for `vto`, `va` for `vaf`, `cj0` for `cjo`).
 
 ## Which to use
 

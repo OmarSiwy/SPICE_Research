@@ -1,20 +1,36 @@
-# A front end for ESpice's netlists: the plan
+# The netlist reader
 
-**Status: a plan, 23 December 2026. Nothing is built.** Read for it: ESpice `main` 9578555 (`src/frontend/`, `docs/using/`), its corpus
-(Scouren/Conformance-Suite 4877a5c) and this repository at 5baef9e3. "Measured" is on the Ryzen 9 3950X through `timed.sh`, undisturbed
-unless said; "prototype" is a 400-line throwaway that reads text into tables and builds no circuit.
+**Status: built, 24 December 2026**, in `src/frontend/`. To write netlists, read [the guide](frontend/README.md); this page is for who changes the reader.
+Read for it: ESpice `main` 9578555 (`src/frontend/`, `docs/using/`), its corpus (Scouren/Conformance-Suite 4877a5c), ngspice 47. "Measured" is on the
+Ryzen 9 3950X through `timed.sh`, undisturbed unless said; "prototype" is `research/frontend/prototype.zig`, which reads text into tables and builds no circuit.
 
 ## 1. The answer
 
-- **Take ESpice's language, not its reader.** The reader is about 18,000 code lines and needs 190 to 230 ms for a deck of 11,559 transistors. Our whole
-  run of `logic_10k` is 466 ms. The prototype's stages take 4.4 ms on that deck, though they do less.
-- **It sits on top.** One module, `src/netlist/`, above `advise`. Nothing below may import it, which the build enforces. It ends before the first
-  iteration and hands over a `Circuit` and a `Session`, so it cannot slow a solve: the circuit has the same bytes as one built by hand (tested).
-- **Budget: 3,000 code lines; 4,000 is a stop.** ngspice's rules first, HSPICE's as a second rule set, Spectre left out.
-- **Reading text is the small part.** Three other things decide what a user feels: building a card per transistor geometry (about 27 us each), a
-  process kit's 7 MB of models, and what the engine does with a real kit's transistors (section 4, first row).
+- **ESpice's language, not its reader.** That one is about 18,000 code lines and needs 190 to 230 ms for a deck of 11,559 transistors.
+- **It sits on top.** Nothing in the core imports it, which the build enforces, and it uses only what any front end may. It ends before the first
+  iteration and hands over a `Circuit` and a `Session`: the circuit is the one a plain dump gives, bit for bit, so no solve is slower.
+- **4,578 code lines. The plan said 3,000, and to stop at 4,000.** What it had not counted: 250 of measurements, 200 of steps and sweeps, some 150 that make
+  current sources, F and H out of what the core has, and the refusals. There is one path for everything; what could go is a feature.
+- **`logic_10k` (10,444 transistors) is read and built in 4.1 ms** on one core, 3.5 on four. Its run to 0.36 ns takes 337 ms from the deck and 331 from the dump (medians
+  of 5; the deck's holds the 2.5 ms of building and every node's curve, the dump's some of them). Reading is 1.2% of that run; the plan's line was 1%.
 
 ## 2. What was measured
+
+The reader itself, milliseconds, best of 20 (2 for the last), 24 December, undisturbed. Read is files to columns, build is columns to `Circuit` with every card prepared.
+
+| Deck | Size | Read, 1 core | Build, 1 core | Read, 4 cores | Build, 4 cores |
+|---|---|---|---|---|---|
+| `logic_10k`: 10,444 transistors, 4 cards | 1.1 MB | 1.6 | 2.5 | 1.0 | 2.5 |
+| `mem_plus`: 7,454 transistors, 231 cards | 1.2 MB | 1.8 | 4.2 | 1.4 | 3.8 |
+| `ram2k`: 13,880 transistors, 115 cards | 1.6 MB | 2.5 | 3.8 | 1.7 | 3.6 |
+| `smult20`: 11,559 transistors, 602 cards | 2.3 MB | 3.7 | 9.2 | 2.3 | 7.9 |
+| `ibmpg2`: a power grid of 208,325 resistors | 11 MB | 14 | 57 | 8.4 | 46 |
+| `ibmpg6`: one of 1.6 million, and 1.6 million sources | 175 MB | 216 | 1,323 | 143 | 1,156 |
+
+ESpice reads `smult20` in 80 to 117 ms and makes the problem in 70 to 127 more (four runs on a busy machine). In the three CircuitSim90 decks `ld` below 0 and `mj` above 1 were changed, which `mos2` does not take.
+Most of a grid's build is one thread filling the core's `Builder`: shards for the names (nl-shards) are the next step, when somebody's deck asks for it.
+
+### Before it was built, by the prototype
 
 Milliseconds, best of 15 (3 for the largest). "Plain" is the same job with std's tokenizer, hash map and float parser.
 
@@ -35,69 +51,57 @@ Milliseconds, best of 15 (3 for the largest). "Plain" is the same job with std's
 - **A geometry is a card, a batch and a set-up.** 1,200 equal transistors: 7.4 ms for the process with one geometry, 40.7 with 1,200. Real
   decks have few: 231 for 7,454 transistors, 115 for 13,880, 602 for 11,559. So `smult20` pays about 16 ms for cards (estimate), four times its text.
 
-## 3. The language, and what of it runs
+## 3. What of the language runs
 
-Taken as ESpice documents it (`docs/using/reference.md`, `dialects.md`): lines, comments, continuations, numbers by ngspice's own arithmetic, `.param`, `.func`,
-expressions, `.subckt`, `.include`, `.lib`, `.if`, `.global`, model bins, LEVEL tables, sources, options, `.ic`, `.nodeset`, `.save`, `.meas`, `.step`, `.alter`.
-**What the engine cannot run is refused with its name, file and line. Nothing is dropped in silence.**
+[The guide](frontend/README.md) says all of it, [its last page](frontend/9-refusals.md) what is refused. **Nothing is dropped in silence.** Of ESpice's 1,097 decks
+(`research/frontend/corpus.py`, every model built):
 
-The corpus has 1,097 decks: 1,044 in ngspice's rules, 52 in HSPICE's, 1 in Spectre's. What each needs, by a text scan (**an estimate**; step 3 replaces it by a run):
+| Verdict | Decks | |
+|---|---|---|
+| pass | 479 | every value within the corpus's tolerance |
+| refused, by name, file and line | 555 | 312 for a card the reader does not know, 82 for an element the engine lacks, the rest one by one in `verdicts.tsv` |
+| stopped | 5 | nodes that hang on capacitors alone have no operating point here |
+| wrong, and called complete | 55 | 26 are the engine's or a model's: ngspice 47 agrees with the corpus. 21 where ngspice 47 does not give the corpus's answer either. 8 that the corpus wants refused: 5 by HSPICE's rules, 2 steps of a `.tran`'s end, which work here, and a `.probe` |
+| not judged | 3 | |
 
-| With | Decks that can run |
+The 26: noise at 300 K for 27 degrees (6), BSIM4's noise (2) and its `rsh` (2), `vdmos` (5), the AC of a bipolar transistor's base (2), and one each of `vbic`'s noise,
+the noise of each element, `.ac dec`'s grid, `mos6`, `mos2`'s gate charge, `jfet2`, `mosamp`, `.sens` of a transistor, `.tf` into an open input.
+
+## 4. What the engine could still offer
+
+| Missing | Decks refused for it, or why it matters |
 |---|---|
-| a front end alone, the engine as it is | 469 |
-| + the other models already in `models/` built (`-Dmodels=all`) | 568 |
-| + temperature | 673 |
-| + current sources | 715 |
-| + AC on any number of sources | 735 |
-| + linear E, G, F, H, K | 774 |
-| + EXP, SFFM, AM, PAT waves; then expressions (B) | 787; 835 |
-| + switches; transmission lines; Verilog-A at run time | 860; 905; 950 |
+| Analyses: `.hb`, `.disto`, `.four`, `.mc` and more; Verilog-A at run time (`.hdl`) | 243 |
+| **Not the engine's lack but the reader's**: a card for `.sp`, `.pss`, `.pac`, `.pnoise` and `.trannoise` | 69: the next step |
+| Expressions in a source (`B`), delays and lines (`T`, `O`, `W`, `P`, `Y`), switches (`S`), `K` | 82 |
+| Noise at the circuit's temperature | 7 |
+| An `.ic` that holds its nodes while the start is solved; an element's own `ic` | 2; ngspice's usual way to start an oscillator |
+| Charges in `bsim3`, which is a core for DC: `.tran` and `.ac` are refused with it | every BSIM3 deck |
+| Parameter ranges of ngspice: `mos2` with `ld` below 0, sky130's cards | three CircuitSim90 decks; a process |
 
-## 4. What the engine must offer
-
-None of it blocks step 1. Each is a row for `docs/REQUESTS.md`, in this order:
-
-| # | Missing today | Why it matters | Size |
-|---|---|---|---|
-| 1 | **A kernel, replay and the held factor for BSIM4 with body nodes** (`rbodymod=1`), which all 801 transistor cards of sky130's `tt` corner set | Measured: `logic_1k` takes 0.20 s, and **2.04 s** with that one flag. It falls back to VerA's evaluation with replay off. So expect real sky130 decks far from the speeds in our tables, ten times by this one test | research; sky130's own cards are still to be timed |
-| 2 | Temperature on a card | 168 decks name one, and every corner run. No entry sets it (`gmin` has one) | small, in `src/vera/` and `vera_map.zig` |
-| 3 | A table of current sources in `Circuit` | 89 decks; `ibmpg4t` has 265,944. A library model sees time zero only, so a moving one has no way in | small: right-hand side only |
-| 4 | Published columns chosen by the caller (`.save`) | Every unknown is kept at every step: 13 MB a step on `ibmpg6` | small |
-| 5 | AC magnitude and phase per source | Today one voltage source at phase zero | small |
-| 6 | Terminals on a source's current (F, H, K) | An instance binds to nodes only | medium |
-
-E and G work today through the library's models, but as nonlinear devices. The front end uses them and says so.
+What it lacked and the reader makes of what there is (docs/DECISIONS.md NL4): current sources, F and H, several small-signal sources, sweeps of
+anything but one source. A table of current sources is worth having when a power grid of 100,000 of them is somebody's deck.
 
 ## 5. The design
 
-Usage first:
-
 ```zig
-var deck = try netlist.read(gpa, io, &pool, path, .{});   // files to columns; a refusal names file and line
+var deck = try frontend.read(gpa, io, &pool, &notes, path);
 defer deck.deinit();
-for (0..deck.runCount()) |row| {                          // 1, or one per .step, .alter and .temp row
-    var job = try deck.build(gpa, &pool, row, machine);   // a Circuit and its Session
-    defer job.deinit();
-    // advise.ask and run.run, as docs/EXTENDING.md shows
-    try deck.write(io, row, &report);                     // the user's names, .save, .meas, the file
-}
+const told = try deck.simulate(&memory, arena, io, &pool, &notes, machine, setup);   // or passes() and build(), one by one
 ```
 
-| Stage | In to out | How |
-|---|---|---|
-| 1. Load | paths to bytes | Each file once, 64 bytes of padding, never copied, folded or pasted. The deck is a list of ranges (file, first card, last card); a `.lib` section is one range |
-| 2. Index | bytes to word offsets and card starts | 64 bytes at a time as bit masks. Comments and `+` disappear in the masks, so a continued line is joined for nothing |
-| 3. Columns | cards to one table a kind | Fixed node counts by letter. Literal numbers are read here; anything else keeps its card and word for stage 5 |
-| 4. Names | 16-byte keys to `u32` | A name of up to 15 bytes is its own key, a longer one a 120-bit hash. Its number is its rank of first appearance |
-| 5. Expand | templates and instances to flat columns | A subcircuit is read **once**, with local node numbers. An instance is a base plus an offset: no text, no hash. Equal parameter lists are evaluated once |
-| 6. Cards | model and geometry to batches | Only the `.model` a device names is parsed. Equal geometries share a card. `device.prepare` runs across the pool: it is most of the time |
-| 7. Hand over | columns to `Builder`, cards to `Session` | Every value the builder asserts on is checked first, with a message. The text's memory is freed before the run |
+| File | In to out |
+|---|---|
+| `files`, `index`, `cursor` | paths to bytes, each file once; bytes to bit masks of words and cards, 64 at a time; a word where it is asked for |
+| `walk`, `outline` | the dot cards to scopes, models and what is asked |
+| `template` | a body's cards to columns, one table a letter, node names to numbers by first appearance |
+| `expression`, `elaborate` | a body and its parameters to values: once per different call |
+| `models`, `cards`, `passive`, `source` | a `.model` a device names, and the device's sizes, to one card per different text, prepared on the pool |
+| `place` | variants and calls to the core's `Builder`: an offset per call, no text |
+| `passes`, `session`, `measure`, `answers` | `.step` and sweeps to runs; analyses and options to a `Session`; results to the user's names and `.meas` |
+| `number`, `names`, `notes`, `root` | ngspice's arithmetic; a name as a 16-byte key; refusals with file and line; the calls above |
 
-**Sizes.** Word offsets 8 bytes a word (4 if the end can be found again as fast: to be timed), card starts 4, keys 16, node numbers 4, values 8. Text is worked in pieces
-of 256 KB, so a piece and its offsets fit the 512 KB of L2. One arena for the deck.
-
-**One code path.** Pieces and shards are counted from the input's size alone, never from the workers, so 1 and N workers give the same bytes. A small deck is one piece and one shard.
+Pieces of text are counted from the input's size, never from the workers, so 1 and N workers give the same bytes.
 
 ## 6. The techniques you asked for, each with its verdict
 
@@ -113,52 +117,18 @@ of 256 KB, so a piece and its offsets fit the 512 KB of L2. One arena for the de
 
 ## 7. Tests
 
-Each is seen red first and names its oracle.
+`tests/frontend/`, and `research/frontend/` for what a suite is too small for.
 
 | What could be wrong | Oracle |
 |---|---|
-| The masks | a reader that takes one byte at a time (about 120 lines, tests only), on random and real decks, at each of the 64 alignments |
-| A number | ngspice's `INPevaluate` rule by hand-made cases and ngspice's own echo; more than 15 digits too |
-| **The engine is touched** | `research/vs-ngspice/compare.py` writes each circuit both as an ngspice deck and as our dump. Both must give the same `Circuit`, field by field, and a run with the same bytes |
-| Meaning | the corpus: 1,097 decks whose answers come from other tools or closed forms. A file lists each deck as pass or as a named gap; a change either way fails until the file says so |
-| Bad input | its 44 `invalid` decks; fuzzing: no panic, no engine assertion, no error outside the declared set, every one with file and line |
-| Subcircuits, includes, bins | the same circuit written flat, pasted, split on `+`, in capitals, with comments between, renamed: equal circuits |
-| Threads | 1, 2, 4 and 16 workers, and pieces of 64 bytes: the same bytes |
-| Memory | every allocation failed in turn; nothing leaked |
-| Real decks | CircuitSim90, the IBM grids and a sky130 inverter against ngspice's operating point (fetched, not stored); the decks branch `coverage` collects, in ngspice's own language |
-| Speed | the lines of section 8, and a pair in `tests/codegen.zig` for the mask loop |
+| The masks, the numbers | a reader of one byte at a time; ngspice's `INPevaluate`, transcribed |
+| **The circuit** | the core's own dump: 60 random circuits in the suite, the 36 of `compare.py` in `same.py`, bit for bit |
+| Meaning | closed forms; ngspice 47's printed digits; `corpus.py`, every deck with a verdict |
+| The guide | `tests/frontend/guide.zig` runs every deck of it and compares what the page prints |
+| Bad input | 400 damaged decks: a refusal with file and line or a circuit, no panic, no leak; each kind of fault by name |
+| Threads | one worker's circuit |
 
-## 8. Steps
-
-Each is one branch through the whole gate. Its lines are committed before its code.
-
-| Step | Brings | Done when |
-|---|---|---|
-| 0 | The prototype and the text scan into `research/frontend/`; the lines below; the ideas tried into `docs/research/ideas.tsv` | `check.py` exits 0 |
-| 1 | Flat decks: load, index, numbers, names, R C L V M D, `.model`, `.op .dc .tran .ac`, options, `.ic` | same circuit and bytes as the dump on every `compare.py` case; `logic_10k` read and built in at most 1% of its run on one core; `smult20` text stages at most 6 ms |
-| 2 | `.param`, expressions, `.subckt`, `.include`, `.lib`, `.if`, bins, unused models never read, cards on the pool | a sky130 inverter agrees with ngspice; two sky130 transistors from call to circuit in at most 15 ms, files already in memory |
-| 3 | Every analysis the engine has, `.save`, `.meas`, output, `.step`, `.alter`; the corpus | every deck has a verdict; the count that runs is measured and compared with 469 |
-| 4 | Shards for names, HSPICE's rules | `ibmpg6` from text to columns in at most 200 ms on 4 cores (prototype: 150); smaller decks no slower |
-
-All code is written in a worktree of its own (`spice-work/claude/work/cc-<name>`), never in the main folder, where merges run. Builds go through `busy.sh`, times through `timed.sh`.
-Before step 3 counts a deck with bipolars, the engine's fault with them must be mended: the lead session reports an operating point given as complete at -330 kV (23 December, not checked here).
-
-| File in `src/netlist/` | Code lines, at most |
-|---|---|
-| `root` (the calls of section 5), `refusal` | 200 |
-| `load`, `index`, `number`, `name` | 700 |
-| `card`, `source`, `model` | 700 |
-| `expression`, `scope` (parameters, subcircuits, `.if`) | 750 |
-| `session`, `measure`, `variant` | 650 |
-
-After step 1 `circuit-core run` takes a deck as well as a dump. After step 3 the coverage work's Python reader (`fetched.py`) can go.
-
-## 9. Left out, until a user's deck needs it
+## 8. Left out, until a user's deck needs it
 
 Spectre (one deck of 1,097). HSPICE's optimiser, `.mosra`, `.vec`, S-parameter and W-element fitting. `.control` scripts (skipped with a warning, as ESpice does). Expressions over lanes: once equal
 parameter lists are evaluated once, too few are left. A cache of parsed files: 2.3 ms does not need one.
-
-## 10. For the owner
-
-1. **May the front end live in this repository**, as a module above everything? `README.md`, `HANDOFF.md` and `docs/EXTENDING.md` say "no netlist reader here"; the core would keep that rule. The other way is a repository of its own that pins this one.
-2. **May the engine change for rows 1 to 4 of section 4?** They are small except the first, which is the one that matters for real kits.

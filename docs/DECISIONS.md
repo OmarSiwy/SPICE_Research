@@ -5263,6 +5263,14 @@ small-signal sources, sweeps of temperature, parameters and resistors, one sweep
 A sweep of anything but one source builds the circuit anew at every point: simple, and dear for a large one.
 **NL5. Where ngspice's rule surprises, ours says so.** `m=` on a call multiplies the elements' own, as HSPICE does,
 where ngspice replaces it. An `.ic` without `uic` is refused, not left out.
-**NL6. The linear controlled sources are in the default build**: E, F, G, H and I need them, and they are small.
+**NL6. The linear controlled sources are in the default build**: E, F, G, H and I need them, and the four take 3.3
+seconds of one core to compile, once.
 **NL7. A ledger holds `run.rows_per_query` rows a query.** A run records what a query stands on beside it; a
 ledger of one row a query was written past its end in a release build.
+**NL8. What the simulator tells a device is a value of its card by name**: `$temperature`, `$tnom` and `$gmin`, Verilog-A's
+names, taken by `Card.set`. So they stand before the card is checked and before a kernel is asked to serve it, and the
+library's interface keeps its version. Diode and `mos1` agree with ngspice 47 to 1e-5 at 85 degrees, BSIM4 to 1e-3; the
+bench's BSIM4 cards from -40 to 85.
+**NL9. Nothing is answered without a word.** A parameter that ngspice's model reads and the engine's lacks is refused
+where it is not zero (`models.missing`, found by `research/frontend/missing.py`); one ngspice does not know either is
+named and left out, as there. A transistor model without charges (`bsim3`) is refused where charges move.

@@ -35,9 +35,9 @@ const help =
     \\store=<folder> keeps the calibration and the log
     \\  elsewhere than ~/.local/share/circuit-core.
     \\
-    \\There is no SPICE netlist reader here. This is a
-    \\library for front ends: yours reads its netlists
-    \\and builds circuits through the library
+    \\A SPICE netlist goes to circuit-spice
+    \\(docs/frontend/README.md). A front end of your own
+    \\builds circuits through the library
     \\(docs/EXTENDING.md). <dump> is a plain list of a
     \\circuit's elements, for tests and tools
     \\(src/description.zig).

@@ -185,8 +185,8 @@ pub const Evaluator = struct {
             const operator = operatorAt(cursor, closed);
             const binding = operator.binding() orelse return left;
             if (@backingInt(binding) > @backingInt(loosest)) return left;
-            if (!closed and (operator == .remainder or operator == .whole) and cursor.text[cursor.at - 1] > ' ') {
-                return evaluator.refuse(cursor.place(), "ngspice reads a number run into this as the number alone: put the expression in braces", .{});
+            if (!closed and (operator == .remainder or operator == .whole)) {
+                return evaluator.refuse(cursor.place(), "ngspice reads the number before this alone: put the expression in braces", .{});
             }
             cursor.at += operator.bytes();
             const right = if (binding == .power)

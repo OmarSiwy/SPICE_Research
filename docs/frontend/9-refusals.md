@@ -18,6 +18,9 @@ It goes on after a fault, so one run tells you of all of them. `circuit-spice` t
 | this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
 | 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
 | an .if of this file has no .endif in it | they must stand in one file |
+| diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
+| bsim3 has no charges here | this build's BSIM3 is for `.op`, `.dc`, `.tf` and `.sens` |
+| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
 | more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
 
 If the first element is missing, it stood on the first line, which is the title.
@@ -36,9 +39,9 @@ If the first element is missing, it stood on the first line, which is the title.
 | a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
-| noise away from 27 degrees | none yet |
+| noise away from 27 degrees, or of each element apart | none yet |
 | a negative resistance | `G` with its own nodes as control |
-| `.four`, `.fft`, `.disto`, `.pss`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.four`, `.fft`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |
 | Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
 

@@ -11,7 +11,7 @@ A deck may ask for as many as it likes. They run in the order of the cards, each
 | `.noise v(out) vin dec 20 1 1g` | the noise at an output |
 | `.tf v(out) vin` | gain, input and output impedance at rest |
 | `.sens v(out)` | how much each element's value moves an output |
-| `.pz in 0 out 0 vol pz` | poles and zeros |
+| `.pz`, `.pz v(out) source`, `.pz in 0 out 0 vol pz` | poles; poles and zeros |
 | `.step param r list 1k 2k` | everything, once per value |
 
 ## .op
@@ -118,7 +118,7 @@ Pole-Zero Analysis: 1 point
   pole(2)                  -1.005000e7 3.001662e7j
 ```
 
-A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. The card of `.pz` names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`.
+A sensitivity is in volts per unit: `r1` says how many volts the output moves for one ohm. Poles are in radians a second. `.pz` alone gives the circuit's poles, `.pz v(out) vin` poles and zeros from a source to an output. ngspice's own form names the two nodes of the input, where a voltage source must stand, the two of the output, `vol`, and `pol`, `zer` or `pz`.
 
 ## Options
 

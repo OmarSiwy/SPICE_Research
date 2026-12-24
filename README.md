@@ -17,7 +17,7 @@ top of it: [write your first one](docs/frontend/README.md).
 nix develop                       # NixOS: every tool; elsewhere: pip install ziglang==0.17.1
 python3 -m ziglang build          # type-check everything
 python3 -m ziglang build test     # every test and check; -Dtest-filter=<text> runs the matching tests
-python3 -m ziglang build programs # the command line, the bench, the calibration, ReleaseFast
+python3 -m ziglang build programs # the command lines (circuit-spice runs a netlist), the bench, the calibration, ReleaseFast
 ```
 
 `AGENTS.md` has the fast loop, the gate and the rules. `-Dprobe` compiles the region ledger in; without it every

@@ -41,7 +41,7 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What it is.** Start at 1,024 slots and double twice when half full, instead of a slot a reference.
 - **Reasoning.** A circuit names each node many times: `logic_10k` has 41,776 references to 5,231 names, and a table for the references left the cache and touched 640 new pages.
 - **What would improve or reopen it.** none.
-- **Best number.** `logic_10k` read and built in 4.5 ms, 5.5 before (measured on a busy machine, best of 20). **Where:** `src/frontend/names.zig`.
+- **Best number.** `logic_10k` read and built in 4.1 ms, 5.5 before (measured, best of 40). **Where:** `src/frontend/names.zig`.
 - **On a card.** Closed, argued: as nl-keys.
 
 ### nl-direct Expressions read and computed in one pass: TAKEN
