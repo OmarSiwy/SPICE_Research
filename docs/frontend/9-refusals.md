@@ -33,6 +33,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 | Not built | Instead |
 |---|---|
 | `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
+| a value that follows a voltage or a current: `r='1k*(1+v(a))'` | none yet, but where a zero multiplies the voltage ([elements](3-elements.md)) |
 | `K`, coupled coils | none |
 | `.dc` over a switch with `vh` | a slow ramp and `.tran` |
 | `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
@@ -48,6 +49,7 @@ Where the engine would not run the analysis at all, the last line says why: `ref
 
 ## Where this differs from ngspice
 
+- A resistor whose value names a voltage, only to multiply it with zero, has its thermal noise here. ngspice gives such a one none unless it says `noisy=1`. `noisy=0` takes it away in both.
 - `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
 - `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
 - Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.

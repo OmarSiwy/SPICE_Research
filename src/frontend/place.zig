@@ -173,8 +173,12 @@ const Placer = struct {
         const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
         const resistors = template.of('r');
-        for (resistors.node, variant.values[0], resistors.place) |at, ohms, place| {
+        for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
+            if (variant.quiet.len > 0 and variant.quiet[which].card != outlines.none) {
+                try placer.device(variant.quiet[which], &.{ a, b, a, b }, place, false);
+                continue;
+            }
             if (a == b) continue; // no current ever flows in it
             // ngspice takes a smaller one for this.
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
@@ -422,6 +426,9 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;
         for (variant.drivers) |driver| counts[driver.card] += times;
+        for (variant.quiet) |quiet| if (quiet.card != outlines.none) {
+            counts[quiet.card] += times;
+        };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
         for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
         for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;

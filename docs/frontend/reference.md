@@ -15,7 +15,7 @@ elements and cards, in any order
 
 | Card | |
 |---|---|
-| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | also `r=value` |
+| `Rname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp= noisy=]` | also `r=value` |
 | `Cname a b value\|model [w= l= tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Lname a b value\|model [tc1= tc2= m= scale= temp= dtemp=]` | |
 | `Vname + - [dc] value [ac mag [phase]] [shape]` | |

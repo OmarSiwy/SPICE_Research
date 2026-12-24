@@ -437,6 +437,44 @@ test "the values of a call name each other as ngspice has it" {
     }
 }
 
+test "a voltage in products with a zero is no voltage" {
+    // Oracle: the same deck with the zero written out, or the number it leaves: the same circuit, bit for bit.
+    const deck = "t\n.param r0=2 k1=0 k2=0 one=1\n.func f(x) {{k1*x}}\nv1 a 0 1\n{s}\nr9 b 0 1\n.op\n";
+    for ([_][2][]const u8{
+        // GlobalFoundries' own form: every resistor of its 180 nm kit.
+        .{ "r1 a b r='r0*(100+k1*abs(v(a,b))/r0+k2*abs(v(a,b))*abs(v(a,b))/r0/r0)'", "r1 a b r='r0*(100+0+0)'" },
+        .{ "r1 a b '7+0*tanh(v(a)-one)'", "r1 a b 7" },
+        .{ "r1 a b {7-(v(a)>one)*k1}", "r1 a b 7" },
+        .{ "r1 a b {7+k1/v(a)+f(v(a,b)*v(b))}", "r1 a b 7" },
+        .{ "r1 a b r='k1 > 1 ? v(a) : 7'", "r1 a b 7" },
+        .{ "r1 a b {7+{k1*{i(v1)}}}", "r1 a b 7" },
+        .{ "c1 a b c='1p*(1+k1*v(a,b))'\nr1 a b 7", "c1 a b 1p\nr1 a b 7" },
+        // What is below zero in a parameter is ngspice's arithmetic of parameters, voltage or not.
+        .{ ".param p='(0-2)**2'\nr1 a b {p+k1*v(a)}", "r1 a b 4" },
+    }) |pair| {
+        errdefer std.debug.print("{s}\n", .{pair[0]});
+        var buffers: [2][512]u8 = undefined;
+        try expectEqualDecks(try std.fmt.bufPrint(&buffers[0], deck, .{pair[0]}), try std.fmt.bufPrint(&buffers[1], deck, .{pair[1]}));
+    }
+}
+
+test "a resistor told to be quiet makes no noise and carries the same current" {
+    // Oracle: by hand. 1 k above and two of 2 k below: at the output half the power is the first's and a quarter each
+    // of the others', so the density without both of them is sqrt(1/2) of the whole and without one sqrt(3/4).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\nv1 in 0 1 ac 1\nr1 in out 1k\nr2 out 0 2k {s}\nr3 out 0 2k {s}\n.noise v(out) v1 dec 1 1 10\n.op\n";
+    var seen: [3]f64 = undefined;
+    for (&seen, [_][2][]const u8{ .{ "", "noisy=1" }, .{ "noisy=0", "noisy=0" }, .{ "noise=0", "" } }) |*density, words| {
+        var buffer: [256]u8 = undefined;
+        const told = try answer(arena.allocator(), try std.fmt.bufPrint(&buffer, deck, .{ words[0], words[1] }));
+        density.* = try last(told.results[0], "onoise_spectrum");
+        try testing.expectApproxEqRel(0.5, try last(told.results[told.results.len - 1], "v(out)"), 1e-9);
+    }
+    try testing.expectApproxEqRel(@sqrt(0.5), seen[1] / seen[0], 1e-9);
+    try testing.expectApproxEqRel(@sqrt(0.75), seen[2] / seen[0], 1e-9);
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
@@ -646,6 +684,13 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+1e-30*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a)-v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='1+0**v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='-min(0,v(a))'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 r='20+(0-2)**3+0*v(a)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\n.param x='v(a)'\nr1 a 0 {x}\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nr1 a 0 {1+0*v(a}\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
