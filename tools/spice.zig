@@ -1,0 +1,168 @@
+//! `circuit-spice`: a netlist in; its answers out. The command line of the
+//! netlist reader: it reads a deck, asks the library how to run it here, runs
+//! every pass of it, prints operating points and measurements, and writes the
+//! plots to a file. docs/frontend/ teaches the language.
+//!
+//! Contents:
+//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: gives each session the planner's choices.
+//! - `pub fn main(init: std.process.Init) !void`
+
+const std = @import("std");
+const advise = @import("advise");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const output = @import("output");
+const plan = @import("plan");
+const run = @import("run");
+
+const help =
+    \\circuit-spice <deck> [out=<file>] [format=<name>] [threads=<n>]
+    \\  runs the deck's analyses and prints its operating
+    \\  points and measurements; every plot goes to <file>
+    \\circuit-spice check <deck>
+    \\  reads the deck and builds its circuit; runs nothing
+    \\
+    \\format: csv (the default), raw (ngspice's binary raw
+    \\  file, every plot in one), ascii, psf, citi,
+    \\  touchstone, sst2, fsdb. A csv file holds one plot;
+    \\  the second goes to <file>.2, the third to <file>.3.
+    \\threads: how many cores to use; the library chooses
+    \\  where nothing is given.
+    \\
+    \\Ends with 0 when every analysis completed, 1 when one
+    \\did not, 2 when the deck was refused; what was said
+    \\stands on standard error, with its file and line.
+    \\The language: docs/frontend/README.md.
+    \\
+;
+
+/// The most threads one may ask for.
+const threads_max = 1024;
+/// The most columns printed of a plot of one point.
+const printed_max = 400;
+
+/// What the command line asks.
+const Arguments = struct {
+    deck: []const u8,
+    checks: bool = false,
+    out: ?[]const u8 = null,
+    format: output.Format = .csv,
+    threads: ?u32 = null,
+};
+
+/// The planner's choices, given to every pass.
+const Chosen = struct {
+    pins: plan.Overrides,
+
+    /// Called by `Deck.simulate` with each session before it runs.
+    pub fn prepare(chosen: Chosen, session: *run.Session) void {
+        session.overrides = chosen.pins;
+    }
+};
+
+/// Runs the command. It ends the process with 1 or 2 as `help` says.
+pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
+    const io = init.io;
+    var buffers: [2][4096]u8 = undefined;
+    var streams = [2]std.Io.File.Writer{ std.Io.File.stdout().writerStreaming(io, &buffers[0]), std.Io.File.stderr().writerStreaming(io, &buffers[1]) };
+    const writer = &streams[0].interface;
+    const complaints = &streams[1].interface;
+    const words = try init.minimal.args.toSlice(arena);
+    const arguments = parse(words[1..]) orelse {
+        try writer.writeAll(help);
+        try writer.flush();
+        std.process.exit(if (words.len > 1 and std.mem.find(u8, words[1], "help") == null) 2 else 0);
+    };
+    // The allocator several workers ask at once; the deck's own tables are its arenas'.
+    const gpa = std.heap.smp_allocator;
+    var notes: frontend.Notes = .init(gpa);
+    const status = answer(gpa, arena, io, arguments, &notes, writer) catch |err| status: {
+        if (err != error.Refused) try complaints.print("{s}: {t}\n", .{ arguments.deck, err });
+        break :status 2;
+    };
+    try notes.write(complaints);
+    try complaints.flush();
+    try writer.flush();
+    std.process.exit(status);
+}
+
+// ---- private ----
+
+/// The arguments sorted by what they set; null for none, or one nobody knows.
+fn parse(words: []const [:0]const u8) ?Arguments {
+    var arguments: Arguments = .{ .deck = "" };
+    for (words) |word| {
+        if (std.mem.eql(u8, word, "check") and arguments.deck.len == 0) {
+            arguments.checks = true;
+        } else if (std.mem.cutPrefix(u8, word, "out=")) |path| {
+            arguments.out = path;
+        } else if (std.mem.cutPrefix(u8, word, "format=")) |name| {
+            arguments.format = output.parseFormat(name) orelse return null;
+        } else if (std.mem.cutPrefix(u8, word, "threads=")) |count| {
+            arguments.threads = std.fmt.parseInt(u32, count, 10) catch return null;
+            if (arguments.threads.? == 0 or arguments.threads.? > threads_max) return null;
+        } else if (arguments.deck.len == 0 and std.mem.findScalar(u8, word, '=') == null) {
+            arguments.deck = word;
+        } else return null;
+    }
+    return if (arguments.deck.len == 0) null else arguments;
+}
+
+fn plural(count: usize) []const u8 {
+    return if (count == 1) "" else "s";
+}
+
+/// Reads and runs the deck; the process's status.
+fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, arguments: Arguments, notes: *frontend.Notes, writer: *std.Io.Writer) !u8 {
+    var single: exec.Pool = try .init(gpa, io, 1);
+    defer single.deinit(gpa);
+    var deck = try frontend.read(gpa, io, &single, notes, arguments.deck);
+    defer deck.deinit();
+    const passes = try deck.passes(arena, notes);
+    const measures = try deck.measures(arena, notes);
+    var threads = arguments.threads orelse 1;
+    var chosen: Chosen = .{ .pins = .{} };
+    {
+        var job = try deck.build(gpa, &single, notes, &advise.borrowed.machine, passes[0]);
+        defer job.deinit();
+        const circuit = &job.built.circuit;
+        var elements: usize = circuit.resistors.siemens.len + circuit.voltage_sources.volts.len + circuit.grounded_capacitors.farads.len + circuit.coupling_capacitors.farads.len;
+        for (circuit.batches) |batch| elements += batch.instance_count;
+        // The reader's own nodes and sources, behind a current source or where a current is followed, are not the deck's.
+        var nodes: usize = 0;
+        for (0..circuit.nodeCount()) |node| nodes += @intFromBool(circuit.nodeName(.from(node))[0] != frontend.hidden);
+        for (job.built.names.sources) |source| elements -= @intFromBool(source.drives);
+        try writer.print("{s}\n{d} node{s}, {d} element{s}, {d} run{s}\n", .{ deck.title(), nodes, plural(nodes), elements, plural(elements), passes.len, plural(passes.len) });
+        if (arguments.checks) return 0;
+        if (arguments.threads == null and job.session.queries.len != 0) {
+            const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = try advise.hardwareNow(gpa, arena, io), .log = &.{} };
+            const advice = try advise.ask(gpa, arena, io, job.session, known);
+            if (advice.pick()) |pick| {
+                threads = pick.threads;
+                chosen.pins = pick.pins;
+            }
+        }
+    }
+    var pool: exec.Pool = try .init(gpa, io, threads);
+    defer pool.deinit(gpa);
+    var memory: run.Memory = .init(gpa, io);
+    defer memory.deinit();
+    const answers = try deck.simulate(&memory, arena, io, &pool, notes, &advise.borrowed.machine, chosen);
+    if (arguments.out) |path| try answers.write(gpa, io, .{ .format = arguments.format, .path = path });
+    var status: u8 = 0;
+    for (answers.results, answers.statuses) |result, ended| {
+        if (ended != .complete) status = 1;
+        try writer.print("\n{s}: ", .{result.plotname});
+        if (ended != .complete) try writer.print("NOT COMPLETE ({t}), ", .{ended});
+        try writer.print("{d} point{s}\n", .{ result.npoints, plural(result.npoints) });
+        if (result.npoints != 1 or result.varnames.len > printed_max) continue;
+        for (result.varnames, 0..) |name, at| {
+            if (result.is_complex) {
+                try writer.print("  {s:<24} {e:.6} {e:.6}j\n", .{ name, result.data[2 * at], result.data[2 * at + 1] });
+            } else try writer.print("  {s:<24} {e:.6}\n", .{ name, result.data[at] });
+        }
+    }
+    try answers.printMeasures(writer, measures);
+    return status;
+}

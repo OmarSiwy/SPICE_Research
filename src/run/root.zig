@@ -26,6 +26,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
+//! - `pub const rows_per_query`: how many rows a ledger holds for each query.
 //! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
 //! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
@@ -135,6 +136,10 @@ pub const Report = struct {
 /// `Session.accuracy` outside its range (`core.accuracy.invalidOption`
 /// names it).
 pub const Error = Allocator.Error || sched.Error || output.Session.Error || error{InvalidAccuracy};
+
+/// The rows a run records at most for each query of its session, itself and
+/// what it stands on: a ledger given to `run` holds this many a query.
+pub const rows_per_query: u32 = 1 + registry.analysis.Prerequisites.max;
 
 /// The analyses of the registry, counted.
 const analysis_count = std.enums.values(analyses.Tag).len;
@@ -505,7 +510,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 
     const scheduled = probe.begin(io);
     var requests: sched.Requests = try .init(gpa, .{
-        .queries_max = @intCast(query_count * (1 + registry.analysis.Prerequisites.max)),
+        .queries_max = @intCast(query_count * rows_per_query),
         .edges_max = @intCast(query_count * registry.analysis.Prerequisites.max),
     });
     defer requests.deinit(gpa);
