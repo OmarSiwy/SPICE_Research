@@ -12,8 +12,8 @@
 //! Contents:
 //! - `pub const Reduced = struct`: a reduction and the table that fills its plane.
 //!     - `pub fn deinit(reduced: *Reduced) void`
-//! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced`
-//! - `pub fn splitOf(gpa: Allocator, circuit: *const Circuit, whole: Pattern) Allocator.Error!?Reduction`
+//! - `pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced`
+//! - `pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, whole: Pattern) Allocator.Error!?Reduction`
 //! - `pub fn tableOf(memory: Allocator, gpa: Allocator, split: *const Reduction, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 
 const std = @import("std");
@@ -22,6 +22,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const kernel = @import("kernel");
 const solver = @import("solver");
+const assembly = @import("assembly");
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 const grouping = kernel.grouping;
@@ -32,6 +33,7 @@ const Jacobian = pulled.Jacobian;
 const Tables = pulled.Tables;
 const Reduction = solver.linear.reduction.Reduction;
 const Held = solver.linear.reduction.Held;
+const Own = solver.linear.reduction.Own;
 
 /// A reduction and what its plane and the residual are pulled by.
 pub const Reduced = struct {
@@ -51,20 +53,32 @@ pub const Reduced = struct {
 /// iteration devices `pull` gives and whose residual's rows are `rows`, or
 /// null where no source qualifies or nothing would remain. `zero` is a staged
 /// cell that holds zero. The table lives in `memory`, scratch in `gpa`; caller owns the result and must `deinit` it.
-pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced {
-    var split = try splitOf(gpa, circuit, whole) orelse return null;
+pub fn of(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, whole: Pattern, pull: Jacobian, rows: Table, zero: u32, laying: Laying) Allocator.Error!?Reduced {
+    var split = try splitOf(gpa, circuit, layout, whole) orelse return null;
     errdefer split.deinit();
     const table = try tableOf(memory, gpa, &split, pull, whole.slotCount(), zero, laying);
     return .{ .split = split, .tables = try .init(memory, table, rows) };
 }
 
 /// The pattern `whole` of `circuit`'s Newton matrix without what the sources
-/// that qualify fix, or null as `of`. Caller owns the result and must `deinit` it.
-pub fn splitOf(gpa: Allocator, circuit: *const Circuit, whole: Pattern) Allocator.Error!?Reduction {
+/// that qualify fix and the inner nodes that `layout` has closed, or null as `of` and where that leaves nothing. Caller owns the result and must `deinit` it.
+pub fn splitOf(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, whole: Pattern) Allocator.Error!?Reduction {
     const sources = try heldBy(gpa, circuit);
     defer gpa.free(sources);
     if (sources.len == 0 or 2 * sources.len >= whole.unknownCount()) return null;
-    return try .init(gpa, whole, sources);
+    var own: std.ArrayList(Own) = .empty;
+    defer own.deinit(gpa);
+    if (layout.closed) for (layout.blocked) |*blocked| {
+        if (blocked.shape.node_count == 0) continue;
+        var batch: Own = .{ .first_node = blocked.first_node, .node_count = blocked.shape.node_count, .instance_count = blocked.instance_count, .terminals = undefined, .first_cell = blocked.first_entry + assembly.inner.nodes_at, .cell_step = blocked.column_count };
+        for (&batch.terminals, blocked.terminals()) |*reads, terminal| reads.* = layout.entries[blocked.first_unknown + @as(usize, terminal) * blocked.instance_count ..][0..blocked.instance_count];
+        try own.append(gpa, batch);
+    };
+    var solved: usize = 2 * sources.len;
+    for (own.items) |batch| solved += batch.node_count * batch.instance_count;
+    // A device alone between sources: closed too, it would leave nothing to solve.
+    if (solved >= whole.unknownCount()) return null;
+    return try .init(gpa, whole, sources, own.items);
 }
 
 /// The table of the plane of `split`, a reduction of a pattern of `slot_count`

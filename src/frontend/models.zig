@@ -18,6 +18,7 @@
 //! - `pub fn isMissing(model: []const u8, written: []const u8) bool`
 //! - `pub fn inUnits(name: []const u8, version: f64, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
+//! - `pub fn isWarm(model: []const u8) bool`
 
 const std = @import("std");
 const device = @import("device");
@@ -32,7 +33,7 @@ pub const unread = [_][2][]const u8{ .{ "hfet1", "tnom" }, .{ "hfet2", "tnom" },
 /// A model and a parameter that ngspice 47 reads in a noise analysis alone (`b4noi.c`), or for one: `b4set.c` makes
 /// the two nodes of TNOIMOD 1 only where the deck has a `.noise`, and the engine's model makes them for every card
 /// that says 1. Without a noise in the deck they say nothing, and are taken out.
-pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "lintnoi" }, .{ "bsim4va", "idovvds" } };
+pub const noisy = [_][2][]const u8{ .{ "bsim4va", "tnoimod" }, .{ "bsim4va", "idovvds" } };
 
 const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
@@ -96,8 +97,14 @@ const missing = [_][2][]const u8{
     .{ "bsim3", "acm lmlt" },
     .{ "b3soifd", "shmod" },
     .{ "b3soidd", "shmod" },
-    .{ "bsim4va", "gidlclamp idovvds ketac lintnoi lketac pketac wketac" },
+    .{ "bsim4va", "gidlclamp idovvds ketac lketac pketac wketac" },
 };
+
+/// Whether the last terminal of `model` is its temperature, which an element need not name: a node of its own then,
+/// held at the circuit's temperature by a card without self-heating.
+pub fn isWarm(model: []const u8) bool {
+    return std.mem.eql(u8, model, "bsimcmg");
+}
 
 /// The type `word`, in any case, names; null for one no card here takes.
 pub fn typeOf(word: []const u8) ?Type {

@@ -295,7 +295,8 @@ const AddScaled = struct {
 /// The rule of `kind`: ngspice's for the models it holds itself, OSDI's for
 /// every other production model, each site for a hand-written one. A
 /// kernel's is its model's: its charges are its nodes' sums already, which
-/// both node rules read, and no model tested site by site has a kernel.
+/// both node rules read. Of a model tested site by site they are the same
+/// charges only where it has one, the diode; asserts so.
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
@@ -310,8 +311,9 @@ pub fn ruleOf(kind: device.Kind) Rule {
         .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
     });
     const rule = named.get(std.mem.span(record.name)) orelse .nodes;
-    assert(model == kind or rule != .sites);
-    return rule;
+    if (model == kind or rule != .sites) return rule;
+    assert(record.site_count == 1);
+    return .{ .sites = .{ .first = 0, .count = device.layoutOf(kind).site_count } };
 }
 
 // ---- private ----
@@ -358,12 +360,13 @@ const testing = std.testing;
 test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     // Oracle: ngspice's sources, read by hand. `b4trunc.c` without gate or body networks
     // tests qb, qg and qd: three charges an instance, `qg = qgate`, `qd = qdrn - qbd` and
-    // `qb = qbulk + qbd + qbs` (`b4ld.c`), so 1, 2 and 3 staged columns. `captrunc.c` tests
+    // `qb = qbulk + qbd + qbs` (`b4ld.c`); at `rgatemod` 3 also qgmid, the model's sixth charge,
+    // which without a middle node is the gate's and zero: 2, 2 and 3 staged columns. `captrunc.c` tests
     // C v of each capacitor, `indtrunc.c` L i of each coil. A coil of 2 uH at 3 A holds
     // 6e-6 Wb; 5 pF from 2 V to 0.5 V hold 7.5e-12 C.
     const gpa = testing.allocator;
     const record = device.layoutOf(.bsim4va);
-    try testing.expectEqual(@as(u8, 5), record.site_count);
+    try testing.expectEqual(@as(u8, 6), record.site_count);
     try testing.expectEqual(Rule.nodes_but_return, ruleOf(.bsim4va));
 
     // `mos1trun.c` tests qgs, qgd and qgb: `mos1.va`'s third to fifth charges, each from the
@@ -411,9 +414,10 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
 test "a diode-connected transistor and one whose bulk is its source keep each terminal's charge apart" {
     // Oracle: `b4trunc.c`, which tests qg, qd and qb of an instance wherever its terminals
     // are wired. The staged charges are typed, not evaluated: qgate 1, qdrn 10, qbulk 100,
-    // qbs 1000 and qbd 10000 for the first instance, ten times as much for the second, of
-    // four parallel devices. By `b4ld.c`: qg = qgate, qd = qdrn - qbd = -9990 and qb =
-    // qbulk + qbs + qbd = 11100 for one, and of the four one device's quarter.
+    // qbs 1000, qbd 10000 and qgmid 100000 for the first instance, ten times as much for the
+    // second, of four parallel devices. By `b4ld.c`: qd = qdrn - qbd = -9990 and qb = qbulk +
+    // qbs + qbd = 11100 for one; the gate, merged with its middle node, holds qgate + qgmid =
+    // 100001; and of the four one device's quarter.
     const gpa = testing.allocator;
     const words = try device.prepare(gpa, .bsim4va, &.{}, &.{});
     defer gpa.free(words);
@@ -451,7 +455,7 @@ test "a diode-connected transistor and one whose bulk is its source keep each te
     @memset(x, 0);
     charges.start(&circuit, &stage, x, &pool, .w4);
     // Terminal by terminal (drain, gate, bulk), the two instances side by side.
-    for ([_]f64{ -9990, -24975, 1, 2.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
+    for ([_]f64{ -9990, -24975, 100001, 250002.5, 11100, 27750 }, charges.past.at[1]) |want, got| try testing.expectApproxEqRel(want, got, 1e-14);
 }
 
 test "a kernel gives the step bound its model's charges, tied terminals and parallel devices included" {

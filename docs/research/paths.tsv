@@ -159,6 +159,7 @@ N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thic
 N3	closed, measured: its verdict	won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
+C13-islands	taken, built: only climbs that have failed pay	the host's: a card's failed lanes are climbed there one by one already
 ST12-seams	taken, built: one more point a segment, and a segment again where a seam parts	taken with sweeps on a card: a seam is one more lane; where seams part the sweep is a chain and belongs on the host
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
@@ -476,8 +477,12 @@ held-blind	built: one comparison an unknown and factor	the same test; a card in 
 held-shape	open: nodes with two branches taken out as currents are	the same, on the host, once a topology
 taken-short	closed: up to 7% slower	not tried
 held-stall	built: fewer lines than before	the same rule; on a card a factor of a solve's own matrix is dear and its sweeps serial, so there the exact factor may come first (not priced)
-replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
-kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
+replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
+inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
+held-own-g	closed: more directions on three decks of four	the same counts
+held-apart	closed: 5% fewer directions on one deck, 2% more on another	the same counts
+kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
+noise-total	closed: ours is nearer the truth	no difference
 kernel-bipolar	taken	taken: the card's kernels are made from the same shapes; not timed there
 reference-entries	taken	taken: the card's pattern is built from the same record, so it stores and eliminates the fewer entries too; not timed there
 kernel-diode	taken	taken: the card's kernels are made from the same shapes; not timed there

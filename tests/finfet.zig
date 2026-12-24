@@ -1,0 +1,175 @@
+//! Suite: FinFETs from a user's deck to the answer: ASAP7's cards as they are
+//! published, level 72 in HSPICE's spelling, four nodes a transistor; currents,
+//! small signals, self-heating, noise and a chain in time against ngspice 47
+//! with a build of the same `bsimcmg.va` that shares no code with VerA; and a
+//! card that the model itself stops on.
+//! Skips where the build has no `bsimcmg` (`-Dmodels=all` has).
+//! Cites: `fixtures/ngspice_finfet.py`, which makes the numbers;
+//! `fixtures/frontend/asap7_rvt.pm`; docs/DECISIONS.md M15.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const frontend = @import("frontend");
+const plan = @import("plan");
+const run = @import("run");
+
+const cards = @embedFile("fixtures/frontend/asap7_rvt.pm");
+const Pair = [2]f64;
+const Polarity = struct { drain: []const f64, warm: []const f64, signal: []const Pair, gate: []const Pair };
+const fixture: struct {
+    version: []const u8,
+    hertz: f64,
+    biases: []const [3]f64,
+    n: Polarity,
+    p: Polarity,
+    noise: []const struct { hertz: f64, volts: f64 },
+    chain: []const struct { seconds: f64, first: f64, last: f64 },
+} = @import("fixtures/ngspice_finfet.zon");
+const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
+const rest = ".options reltol=1e-9 abstol=1e-18 vntol=1e-12\n";
+
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+// ---- private ----
+
+/// Everything the deck `text` asks for, run on one worker; in `arena`. A refusal's words go into `said`.
+fn answer(arena: Allocator, text: []const u8, said: *std.ArrayList(u8)) !frontend.Simulated {
+    if (!@hasField(device.Kind, "bsimcmg")) return error.SkipZigTest;
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var notes: frontend.Notes = .init(gpa);
+    defer notes.deinit();
+    errdefer for (notes.rows.items) |note| said.print(arena, "{t}: {s}\n", .{ note.code, note.text }) catch {};
+    var deck = try frontend.readText(gpa, testing.io, &pool, &notes, "deck", text);
+    defer deck.deinit();
+    var memory: run.Memory = .init(gpa, testing.io);
+    defer memory.deinit();
+    return deck.simulate(&memory, arena, testing.io, &pool, &notes, &machine, Unpinned{});
+}
+
+/// The one result of `text`, a run that completed.
+fn only(arena: Allocator, text: []const u8) !core.Result {
+    var said: std.ArrayList(u8) = .empty;
+    errdefer if (said.items.len != 0) std.debug.print("{s}", .{said.items});
+    const answers = try answer(arena, text, &said);
+    try testing.expectEqual(1, answers.results.len);
+    try testing.expectEqual(.complete, answers.statuses[0]);
+    return answers.results[0];
+}
+
+/// The values of column `name` at point `point`: the real one, and the imaginary where there is one.
+fn at(result: core.Result, point: usize, name: []const u8) !Pair {
+    const parts: usize = if (result.is_complex) 2 else 1;
+    for (result.varnames, 0..) |named, column| if (std.mem.eql(u8, named, name)) {
+        const first = parts * (point * result.varnames.len + column);
+        return .{ result.data[first], if (result.is_complex) result.data[first + 1] else 0 };
+    };
+    std.debug.print("no column {s} beside {s}\n", .{ name, result.varnames[result.varnames.len - 1] });
+    return error.NoColumn;
+}
+
+/// A transistor a bias of the fixture, every terminal on a source of its own.
+fn transistors(arena: Allocator, sign: f64, warm: bool, analysis: []const u8) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena, "finfets\n{s}{s}", .{ rest, try heated(arena, warm) });
+    for (fixture.biases, 0..) |bias, k| try text.print(arena, "vd{d} d{d} 0 {d}\nvg{d} g{d} 0 {d} ac 1\nvb{d} b{d} 0 {d}\nm{d} d{d} g{d} 0 b{d} {s} l=20n nfin=3\n", .{
+        k, k, sign * bias[0], k, k, sign * bias[1], k, k, sign * bias[2], k, k, k, k, if (sign > 0) "nmos_rvt" else "pmos_rvt",
+    });
+    try text.print(arena, "{s}\n.end\n", .{analysis});
+    return text.items;
+}
+
+/// The cards, with their self-heating on where `warm`.
+fn heated(arena: Allocator, warm: bool) ![]const u8 {
+    if (!warm) return cards;
+    try testing.expectEqual(2, std.mem.count(u8, cards, "shmod   = 0"));
+    return std.mem.replaceOwned(u8, arena, cards, "shmod   = 0", "shmod   = 1");
+}
+
+// ---- tests ----
+
+test "ASAP7's transistors draw ngspice's currents at rest, cold and heating themselves" {
+    // Oracle: the fixture, two compilers of one source, and two solvers.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([2]f64{ 1, -1 }, [2]Polarity{ fixture.n, fixture.p }) |sign, polarity| for ([2][]const f64{ polarity.drain, polarity.warm }, [2]bool{ false, true }) |currents, warm| {
+        const result = try only(arena.allocator(), try transistors(arena.allocator(), sign, warm, ".op"));
+        for (currents, 0..) |amperes, k| {
+            const found = try at(result, 0, try std.fmt.allocPrint(arena.allocator(), "i(vd{d})", .{k}));
+            try testing.expectApproxEqAbs(amperes, found[0], 1e-9 * @abs(amperes) + 1e-18);
+        }
+    };
+    // What heating changes is far over what is allowed: the two runs are not one.
+    try testing.expect(@abs(fixture.n.warm[10] / fixture.n.drain[10] - 1) > 0.01);
+}
+
+test "their small signals are ngspice's, at the drain and at the gate" {
+    // Oracle: the fixture, 1 V at every gate at 1 GHz: the transconductance and the capacitances of 18 biases.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([2]f64{ 1, -1 }, [2]Polarity{ fixture.n, fixture.p }) |sign, polarity| {
+        const result = try only(arena.allocator(), try transistors(arena.allocator(), sign, false, ".ac lin 1 1g 1g"));
+        for ([2][]const Pair{ polarity.signal, polarity.gate }, [2][]const u8{ "vd", "vg" }) |phasors, source| for (phasors, 0..) |phasor, k| {
+            const found = try at(result, 0, try std.fmt.allocPrint(arena.allocator(), "i({s}{d})", .{ source, k }));
+            const scale = @max(@abs(phasor[0]), @abs(phasor[1]));
+            for (phasor, found) |wanted, part| try testing.expectApproxEqAbs(wanted, part, 1e-9 * scale);
+        };
+    }
+}
+
+test "an amplifier's noise is ngspice's from the flicker's end to the channel's" {
+    // Oracle: the fixture, volts per root hertz at the output of a transistor with 20 kohm.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for (fixture.noise) |point| {
+        const text = try std.fmt.allocPrint(arena.allocator(), "noise\n{s}{s}vdd vdd 0 0.7\nvin in 0 0.35 ac 1\nrl vdd out 20k\nm1 out in 0 0 nmos_rvt l=20n nfin=3\n.noise v(out) vin lin 1 {e} {e}\n.end\n", .{ rest, cards, point.hertz, point.hertz });
+        var said: std.ArrayList(u8) = .empty;
+        errdefer std.debug.print("{s}", .{said.items});
+        const answers = try answer(arena.allocator(), text, &said);
+        try testing.expectApproxEqRel(point.volts, (try at(answers.results[0], 0, "onoise_spectrum"))[0], 1e-7);
+    }
+}
+
+test "a chain of four inverters switches when ngspice's does" {
+    // Oracle: the fixture, ngspice at `reltol` 1e-6 and steps of 0.02 ps; within 1.4 mV, a five hundredth of the supply, at every 2.5 ps.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var text: std.ArrayList(u8) = .empty;
+    try text.print(arena.allocator(), "chain\n.options reltol=1e-5 abstol=1e-14 vntol=1e-8 chgtol=1e-19\n{s}vdd vdd 0 0.7\nvin s0 0 pulse(0 0.7 10p 5p 5p 55p 200p)\n", .{cards});
+    for (0..4) |k| try text.print(arena.allocator(), "mp{d} s{d} s{d} vdd vdd pmos_rvt l=20n nfin=3\nmn{d} s{d} s{d} 0 0 nmos_rvt l=20n nfin=3\nc{d} s{d} 0 0.2f\n", .{ k, k + 1, k, k, k + 1, k, k, k + 1 });
+    try text.print(arena.allocator(), ".tran 0.5p 150p\n.end\n", .{});
+    const result = try only(arena.allocator(), text.items);
+    var point: usize = 1;
+    for (fixture.chain) |wanted| {
+        while (point + 1 < result.npoints and result.data[point * result.varnames.len] < wanted.seconds) point += 1;
+        const before, const after = .{ result.data[(point - 1) * result.varnames.len], result.data[point * result.varnames.len] };
+        const part = (wanted.seconds - before) / (after - before);
+        for ([2]f64{ wanted.first, wanted.last }, [2][]const u8{ "v(s1)", "v(s4)" }) |volts, name| {
+            const low, const high = .{ (try at(result, point - 1, name))[0], (try at(result, point, name))[0] };
+            errdefer std.debug.print("{s} at {e} s\n", .{ name, wanted.seconds });
+            try testing.expectApproxEqAbs(volts, low + part * (high - low), 0.0014);
+        }
+    }
+}
+
+test "a card that the model stops on is refused by the parameter that does it" {
+    // Oracle: `bsimcmg.va`, "Fatal: Leff = %g is not positive.": 20 nm less twice 15. ngspice stops there too.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var said: std.ArrayList(u8) = .empty;
+    const text = "too short\n" ++ cards ++ "vd d 0 0.7\nm1 d d 0 0 nmos_rvt l=20n nfin=3 lint=15n\n.op\n.end\n";
+    try testing.expectError(error.Refused, answer(arena.allocator(), text, &said));
+    errdefer std.debug.print("{s}", .{said.items});
+    try testing.expect(std.mem.indexOf(u8, said.items, "bsimcmg refuses") != null);
+    try testing.expect(std.mem.indexOf(u8, said.items, "lint") != null);
+}

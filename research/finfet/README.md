@@ -1,7 +1,7 @@
 # FinFETs: what BSIM-CMG would take, and BSIM-BULK, BSIM-IMG and ASM-HEMT beside it
 
-24 December 2026. A request with its size, for the owner to decide (docs/REQUESTS.md, 69). Branch `finfet-trial` holds the ten lines that
-part 1 took; nothing else is built. Every process under 20 nm speaks BSIM-CMG, so today none of them runs here.
+24 December 2026. A request with its size, for the owner to decide (docs/REQUESTS.md, 69). Parts 1 and 2 are built since
+(docs/DECISIONS.md M15, `tests/finfet.zig`, which holds AC, noise and self-heating as well); what follows is as it was asked. Every process under 20 nm speaks BSIM-CMG, so until then none of them ran here.
 
 ## In short
 

@@ -74,8 +74,8 @@ pub fn Card(comptime V: type) type {
             return .unknown_parameter;
         }
 
-        /// Runs VerA's card-time hooks in order; the first check that
-        /// refuses the card answers.
+        /// Runs VerA's card-time hooks in order, then asks the model; the
+        /// first check that refuses the card answers.
         pub fn finish(card: [*]f64) callconv(.c) abi.Status {
             const model = modelOf(card);
             if (@hasDecl(V, "derive")) V.derive(Bare, model);
@@ -83,6 +83,16 @@ pub fn Card(comptime V: type) type {
             if (@hasDecl(V, "checkCard") and V.checkCard(model) != null) return .out_of_range;
             if (@hasDecl(V, "checkRange") and V.checkRange(model) != null) return .out_of_range;
             if (@hasDecl(V, "setup")) V.setup(Bare, model);
+            // A model that tests its card itself says so in a variable of this name, zero bias or any.
+            inline for (if (@hasDecl(V, "op_vars")) V.op_vars else .{}, 0..) |name, index| if (comptime std.mem.eql(u8, name, "Fatal_Flag")) {
+                if (V.opVars(Bare, @splat(0), model, &V.Instance{}, .{})[index] != 0) return .out_of_range;
+            };
+            // Another stops by `$fatal` or `$error` at its first evaluation, whatever the bias, for such calls read the card.
+            if (@hasField(V.Instance, "vera_status__")) {
+                var asked: V.Instance = .{};
+                _ = V.eval(Bare, &@as([n]f64, @splat(0)), model, &asked, .{});
+                if (asked.vera_status__ != 0) return .out_of_range;
+            }
             return .ok;
         }
 

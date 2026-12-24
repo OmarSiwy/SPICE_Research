@@ -109,23 +109,44 @@ test "lanes that take the late rungs beside lanes that do not each equal their r
     };
 }
 
-test "a node that only capacitors reach has no operating point, though the circuit settles in time" {
-    // Oracle: by hand: between two capacitors any charge stands still, so every voltage of the
-    // node solves the DC equations and none is the answer. ngspice reports the one its
-    // transient holds.
+test "nodes that only capacitors reach stand where they divide the voltage from no charge, and are named" {
+    // Oracle: by hand: two capacitors in series, uncharged to begin with, share one charge, so
+    // the node between them stands at V c1 / (c1 + c2), whatever the resistor between its two
+    // halves. ngspice 47 gives 0.4999975 for the 0.5, by its transient operating point. A lane
+    // of a batch is its run alone, bitwise; without the capacitors nothing says where the
+    // nodes stand.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 8, .voltage_sources = 1, .resistors = 1, .capacitors = 2 });
-    const in = b.node("in");
-    const out = b.node("o");
-    const middle = b.node("m");
-    b.voltageSource(in, ground, 1);
-    b.resistor(in, out, 1e3);
-    b.capacitor(out, middle, 1e-12);
-    b.capacitor(middle, ground, 1e-12);
-    var circuit = try b.finish();
-    defer circuit.deinit();
-    const report = try solve(gpa, arena.allocator(), 1, &circuit, .{}, &.{.{}}, .w1);
-    try testing.expectEqual(sched.Status.failed, report.statuses[0]);
+    for ([_]?f64{ 1e-12, 3e-12, 2e-9, null }) |farads| for ([_]f64{ 1e-3, 1e3 }) |siemens| {
+        var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 8, .voltage_sources = 1, .resistors = 2, .capacitors = 2 });
+        const in = b.node("in");
+        const out = b.node("o");
+        const left = b.node("l");
+        const right = b.node("r");
+        b.voltageSource(in, ground, 1);
+        b.resistor(in, out, 1e3);
+        b.resistor(left, right, 1 / siemens);
+        if (farads) |ends_at| {
+            b.capacitor(out, left, 1e-12);
+            b.capacitor(right, ground, ends_at);
+        }
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        var points: [5]op.Params = undefined;
+        for (&points, 0..) |*point, k| point.* = .{ .source = .from(0), .volts = @floatFromInt(k) };
+        const together = try solve(gpa, arena.allocator(), 3, &circuit, .{}, &points, .w4);
+        try testing.expectEqualSlices(core.UnknownId, &.{ .from(left.index()), .from(right.index()) }, together.adrift);
+        for (points, 0..) |point, k| {
+            const alone = try solve(gpa, arena.allocator(), 1, &circuit, .{}, &.{point}, .w1);
+            for ([_]run.Report{ alone, together }, [_]usize{ 0, k }) |report, query| {
+                try testing.expectEqual(if (farads == null) sched.Status.failed else .complete, report.statuses[query]);
+                try testing.expectEqualDeep(alone.continuation[0], report.continuation[query]);
+                const ends_at = farads orelse continue;
+                const want = point.volts * 1e-12 / (1e-12 + ends_at);
+                for ([_][]const u8{ "l", "r" }) |name| try testing.expectApproxEqAbs(want, examples.voltageOf(report.results[query], name), 1e-6 * want);
+                for (alone.results[0].data, report.results[query].data) |x, y| try testing.expectEqual(@as(u64, @bitCast(x)), @as(u64, @bitCast(y)));
+            }
+        }
+    };
 }

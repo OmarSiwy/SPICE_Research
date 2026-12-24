@@ -7,7 +7,8 @@
 //! what its charges move), by `reltol`, and against `abstol` and what
 //! `vntol` moves through the node's own conductance. A device's inner node
 //! has one current alone, the device's own sum, so it is held against the
-//! largest current of its device. Any other row (a source's, a coil's) sums
+//! largest current of its device; where the devices solve for those nodes themselves (`Layout.closeInner`) no assembly
+//! writes such a row, and that sum is what it misses. Any other row (a source's, a coil's) sums
 //! voltages: its floor is `vntol`.
 //! A row may miss `1 / sqrt(reltol)` of those tolerances: halfway, in orders
 //! of magnitude, from SPICE's tolerance to the whole of the currents. Newton
@@ -45,11 +46,33 @@ pub fn roomOf(context: anytype) usize {
 /// misses, or null where none misses too much. `context` names the circuit,
 /// its layout, its system and the accuracy; `point` is `.{ .lanes, .x,
 /// .planes, .cells, .residual }`: the unknowns, the technique's planes and
-/// the devices' staged cells as the assembly left them, and every row's
-/// residual, a time step's or a period's with what its charges move. A NaN
+/// the devices' staged cells, their blocks behind them, as the assembly left them, and every row's
+/// residual, a time step's or a period's with what its charges move. With a
+/// field `strict` a row may miss its tolerance once and no more. A NaN
 /// misses. Works in `room`, `roomOf` numbers long, which the caller keeps.
 /// Asserts a lane of the batch.
 pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing {
+    return worstRow(room, context, point, lane, true);
+}
+
+/// Takes back the acceptance of `lane`, whose solve of a time step in `state` just converged,
+/// where its point does not balance (`missing`, by its `room`, `context` and
+/// `point`): the lane takes its Newton step `step` and goes on, or fails if
+/// that was its last iteration.
+pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void {
+    if (worstRow(room, context, point, lane, false) == null) return;
+    state.refuse(lane);
+    for (0..context.system.unknown_count) |unknown| {
+        const at = laneIndex(unknown, lane, @as(u32, point.lanes));
+        point.x[at] += step[at];
+    }
+}
+
+// ---- private ----
+
+/// `missing` of a point at rest, or of a time step's: there the inner nodes that devices solve for themselves are
+/// not judged, for their currents move charges besides and the staged ones may be an earlier point's.
+fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting: bool) ?Missing {
     const system = context.system;
     const lanes: u32 = point.lanes;
     const n: usize = system.unknown_count;
@@ -93,7 +116,9 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
             if (row == column) conductances[row] += conductance;
         }
     }
-    const jacobian = system.jacobian;
+    // Devices closed over their inner nodes give their terminals' conductances in blocks, and those nodes' own as they are staged.
+    const layout = context.layout;
+    const jacobian = if (system.closed) |closed| closed else system.jacobian;
     for (jacobian.slots, 0..) |slot, segment| {
         const row = pattern.row_of[slot].index();
         if (slot < pattern.column_starts[row] or slot >= pattern.column_starts[row + 1]) continue;
@@ -103,11 +128,19 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
         }
     }
 
+    if (layout.closed) for (layout.blocked) |*blocked| for (0..blocked.shape.node_count) |node| {
+        const own = blocked.first_cell + @as(usize, blocked.shape.ownConductance(node)) * blocked.instance_count;
+        const first = blocked.first_node + node * blocked.instance_count;
+        for (conductances[first..][0..blocked.instance_count], own..) |*conductance, cell| conductance.* = point.cells[laneIndex(cell, lane, lanes)];
+    };
+
     const accuracy = context.accuracy;
     var found: ?Missing = null;
-    var worst: f64 = 1 / @sqrt(accuracy.reltol);
+    var worst: f64 = if (@hasField(@TypeOf(point), "strict")) 1 else 1 / @sqrt(accuracy.reltol);
     for (met, sums, conductances, 0..) |size, sum, conductance, row| {
-        const residual = point.residual[laneIndex(row, lane, lanes)];
+        const solved_within = layout.closed and system.voltage[row] and row >= nodes;
+        if (solved_within and !resting) continue;
+        const residual = if (solved_within) sum else point.residual[laneIndex(row, lane, lanes)];
         const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;
         // What the residual holds beyond the resting currents is what the charges move.
         const share = @abs(residual) / (accuracy.reltol * (size + @abs(residual - sum)) + floor);
@@ -118,21 +151,6 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
     }
     return found;
 }
-
-/// Takes back the acceptance of `lane`, whose solve in `state` just converged,
-/// where its point does not balance (`missing`, by its `room`, `context` and
-/// `point`): the lane takes its Newton step `step` and goes on, or fails if
-/// that was its last iteration.
-pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void {
-    if (missing(room, context, point, lane) == null) return;
-    state.refuse(lane);
-    for (0..context.system.unknown_count) |unknown| {
-        const at = laneIndex(unknown, lane, @as(u32, point.lanes));
-        point.x[at] += step[at];
-    }
-}
-
-// ---- private ----
 
 /// The instance, counted through every batch, whose evaluation staged `cell`.
 fn instanceOf(offsets: anytype, cell: u32) usize {
