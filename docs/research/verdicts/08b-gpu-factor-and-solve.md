@@ -2,7 +2,7 @@
 
 Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin factors in 6 us and mesh factors in 1.3 to 1.4 ms on one core (PLAN step 4, prototypes), and a barrier of 0.9 us. No card kernel here has run against that host. "Argued here" marks arithmetic on the cited rows.
 
-### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (planned for cards; loop written, never run on one)
+### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (runs on a card, not yet a part of the core)
 
 **Campaign, 2026-12-22 (batch `card`): new.** The exact Newton system of a window of steps is solved by GMRES over all steps together. The preconditioner is the matrix inside small blocks (nodes joined by channels and resistors, cut at the supply, whose meshes are blocks of their own), each coupled in time and nothing between them. So one application has no levels in space, and its chain of steps is short work for one thread of a card.
 
@@ -26,6 +26,8 @@ Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin fa
 - **Lesson.** The coupling in time was called the floor of a card's window. It is not: levels in space are, and small blocks have none.
 - **Reopen or kill.** Run 2: over 100 us an application on an H100. Run 3: the loop over 80 ms, or not the testbed's steps.
 - **Evidence.** [tables](../../../research/campaign/card/couple-2.txt), [layouts](../../../research/campaign/card/layouts.txt), `research/testbed/ideas/cg-couple.cpp`.
+
+**2026-12-23, run on an RTX 3070.** The whole loop runs, with every step of the CPU's window and the same bytes on the host and on the card: `digital_pll_use` in 792 ms, 0.783 of our four cores, `logic_10k` in 205 ms, 1.21 of them, at a width of 6. The preconditioner is one thinned held inverse and each row's own diagonal (card-own), no longer small blocks. [Report](../../../research/campaign/card/core/README.md). Its price on an H100 is still a price.
 
 ### CORE-LEVEL A card refactor scheduled by level or by column: DISCARDED (for blocks under GMRES)
 
@@ -378,3 +380,15 @@ The discard covers this preconditioner, not windows in general. WIN's exact swee
 **Next.** Not as a dependency. One run on `tran_post_2k`'s matrix would say how far CORE-LEVEL is from NVIDIA's own.
 
 **Evidence.** [r4 hardware2: 1.1 Lanes a batched sparse factorisation carries](../sources/r4/hardware2/REPORT.md#11-lanes-a-batched-sparse-factorisation-carries), [espice 10: 3.2 Supernodal and multifrontal on GPUs](../sources/espice/10-device-lu-chain.md#32-supernodal-and-multifrontal-on-gpus)
+
+### card-own Each row's own diagonal behind the held inverse: TAKEN for cards
+Correcting a few rows exactly behind the held solve needs those rows chosen, and clustered, in every round. Correcting every row by its own diagonal needs no choice and takes fewer applications on both layouts counted. It costs one product with `G + w C` a stage. On logic alone blocks of two unknowns count better (277 applications for 334); a second preconditioner was not worth its code there.
+
+### card-lattice Held inverses on a lattice of step lengths: TAKEN for cards
+The first window's steps double, so "a new inverse when none is within a half" made one a step: seven or eight, all wanted before the first round. A step twice as long as its inverse's costs few applications, because where the capacitors rule the held matrix is off by a factor alone. The lattice starts at the longest step, which most steps of a layout have exactly. Ratios of 3 and 6 were tried: 3 makes a fifth inverse, 6 takes 361 applications for 353 on `logic_10k`. Tuned on three circuits; ten others gave every step with it.
+
+### card-ahead Applications launched before the last one was looked at: DISCARDED here, ask again on an H100
+Nothing is gained on a card where a wait costs some 6 us and an application 100: what the waits give the wasted applications take. The bytes do not change, since what was launched too much is not read.
+
+### card-group Smaller groups for the transistor's launch: DISCARDED below 128 threads
+From 256 to 128 threads a tenth is won; below that nothing changes, so the processor is full and its two double-precision units a clock are the limit. What helped was elsewhere: all cards of a kernel in one launch, 2.7 to 1.0 ms a round, where eleven launches had each filled under half of the processors.

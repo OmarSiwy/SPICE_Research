@@ -293,7 +293,7 @@ Y5b	closed, measured: its verdict	closed: the fixed passes diverge, by 1.3 a pas
 Y5c	taken: 13 factors and 5.8 sweeps an iteration on `logic_10k`, measured	taken up by the `card` batch: one factor for a whole window, applied as an inverse of depth 1
 mx-incomplete	taken: 2.3 to 3.2 times less linear time than the full L, measured	open there: 76 to 218 dependent levels a sweep; the `card` batch applies an inverse of depth 1 instead
 mx-squeeze	closed, measured: mx-incomplete leaves the same out and saves the fronts too	closed, counted: the levels of the exact L stay (490 on `logic_10k`), only their entries get fewer
-mx-inverse	not on one or two cores, measured: 1.1 to 5.8x slower than the sweep. On 8 to 32 cores a price only: about 11 against 18 us on `digital_pll` at 16 if it scales	offered to the `card` batch: two products an application, 14,000 to 52,000 entries for circuits of 4,000 to 5,000 unknowns
+mx-inverse	not on one or two cores, measured: 1.1 to 5.8x slower than the sweep. On 8 to 32 cores a price only: about 11 against 18 us on `digital_pll` at 16 if it scales	taken, measured on an RTX 3070: two products an application, 203,000 entries on `digital_pll_use`
 mx-one-meeting	closed, counted: one product more a solve and one breakdown of 41, for a meeting of 0.1 us on two EPYC cores	not judged: a card has no meetings but launches, and a solve there is written as one kernel; its sums cross the work group either way
 mx-window	closed, counted and priced: 45 ms on `digital_pll` against a line of 40, with 29% more rounds	closed, counted: 1,486 rounds and applications on `digital_pll` against 1,000 for cg-couple by blocks at width 32
 cm-lanes-steps	closed, counted: 3.4 times the vectors in the relaxation; 2% to save in the core's window	closed: the resident loop evaluates every step of the window in one launch already
@@ -460,3 +460,5 @@ ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2
 ES-zero-skip	closed, measured: 3 to 11% of a solve lost	closed: a branch on data in a kernel
 ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread has no loop overhead to halve
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
+card-ahead	cannot exist: a processor does not wait for a launch	closed on an RTX 3070, measured: 803 ms for 795; asked again in the paid run
+card-group	cannot exist: there are no groups of threads	taken at 128 threads, closed below, measured on an RTX 3070: 0.89 ms a round, 0.88 at 64 and 32
