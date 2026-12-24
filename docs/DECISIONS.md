@@ -2206,11 +2206,9 @@ cause was the limit on followed regions, not the products.)
   example's 61-point sweep the cold path falls from 554 iterations to 452
   and the warm one from 247 to 241, so warm is still cheaper but no longer
   by half (`tests/small_signal.zig`).
-- *Open: the grain.* A chunk is 8,192 outputs, now 424 transistors and some
-  38 us where it was 57 and 51 us, so 1,000 transistors in two batches are
-  4 chunks at most. The work a chunk holds hardly moved; what 16 workers
-  need is chunks sized by the barrier they pay, which is plan item 1B and
-  has to be measured on real cores. Not started.
+- *The grain: closed by KR9.* A chunk was 8,192 outputs, with a kernel 424
+  transistors and some 38 us where it had been 57 and 51 us, so 1,000
+  transistors in two batches were 4 chunks at most.
 - *Open: a wave of one n and one p transistor* costs two calls of a kernel
   at width 1; one call at width 2 would do.
 - *Which other shapes real cards need.* A card outside the built shapes runs
@@ -2515,6 +2513,14 @@ kept the helpers where the caller had been when the pool was made, and the calle
 Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
 *Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
 batch) and slower than KR7's eight at 30,000 (with sixteen evaluating it won one deck, `tran_chain_100k`, 0.94), I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
+
+**KR9. The production models' evaluation is one pool run over all their batches, cut by cost at whole vectors.**
+Before, every batch was a run of its own cut at 8,192 outputs, 424 transistors, so that without replay the evaluation of 1,000 transistors in four cards, 0.74 of the run, stood on one worker however many there were. Now `kernel.library.run`
+lays the vectors of all batches one behind the other, a vector's price its model's outputs, and cuts them into as many pieces as there are workers, or into fewer where a piece would hold less than 24 outputs of a whole vector (BSIM4 has 19: two workers share from three vectors on).
+*Against F6* the cut follows the worker count. F6 fears for bodies that are not exact per lane; a library's element has the same bits at every width and beside any other (VK1), so no byte depends on the cut. Hand-written models, a cold start and bit-equal bypass keep a run a batch.
+*Its line* and every number: [REPORT.md](../research/multicore/REPORT.md#one-evaluation-shared-out-over-all-cards-24-december-2026) (Ryzen 9 3950X, one L3, whole runs over 4631fcd9). At four workers about 100 transistors take 0.56 of the time, 1,000 without replay 0.46, other models 0.55, twenty circuits of 2 to 100 transistors 0.83; at one worker 0.995 to 1.002.
+*Two misses*: 0.459 where the line asked for 0.45, and `mesh_600` 0.704 where it asked for 0.65, which its evaluation's share of the run (0.32 at one worker) does not allow. The 102 circuits keep their bytes at 1 to 16 workers. 77 lines and 38 of tests.
+*Not covered*: other hosts; on a Xeon 6975P-C a second worker cost 7 to 12% on 1,000 transistors without replay (KR6). *On a card* nothing changes: a launch takes a whole batch.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 

@@ -54,10 +54,11 @@ pub const Run = struct {
 /// The elements of the widest vector.
 const widest = 8;
 
-/// The least cost of a piece, in outputs of a whole vector: two vectors of
-/// BSIM4's kernel. Of 48, 24 and 12, the 24 is best without a loss: over 14
-/// circuits of 2 to 48 transistors on four workers 0.93, 0.84 and 0.83 of the
-/// time of one, the last with two circuits 6 and 9% slower (docs/DECISIONS.md KR9).
+/// The least cost of a piece, in outputs of a whole vector: BSIM4's kernel
+/// has 19, so three of its vectors are the least that two workers share. Of
+/// 48, 24 and 12, the 24 is best without a loss: over 14 circuits of 2 to 48
+/// transistors on four workers 0.93, 0.84 and 0.83 of the time of one, the
+/// last with two circuits 6 and 9% slower (docs/DECISIONS.md KR9).
 const worth_a_meeting = 24;
 
 /// One run's batches, their cost together, and the pieces it is cut into.
