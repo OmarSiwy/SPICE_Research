@@ -157,6 +157,8 @@ mem-stream	closed, timed: the outputs are read again in the same iteration; its 
 N1	closed, measured: its verdict	closed, counted: the mesh keeps the matrix thick whoever factors it. Cutting the capacitors between blocks, and the mesh out as well, is what a card takes (cg-couple by=block)
 N3	closed, measured: its verdict	won there in another form: with its one-way links left out as well, blocks alone under GMRES need 7.6 applications a round on logic_10k and 13.1 and 21.7 on two layouts. The one-way order itself is dead there: 1,562 waits against 943 (counted, flow of cg-couple)
 ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3 mV, the same on any machine, where 1% of the 2 to 100 mV that ngspice itself is off allows 0.02 to 1 mV. Priced as well: 24 to 35% fewer evaluations are at most 4 to 6% of the loop
+NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
+NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
 NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
 NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	counted: 1.43x fewer iterations on logic_1k, 0.72x on wires (c-corner); worse on 7 of 8 cases with an estimate (c-through)	counted in a window: 173 rounds for 218 at W = 8, at 1.3x ngspice's error
@@ -268,7 +270,8 @@ r5t-R5	closed, measured: factors are 6 to 9% of the linear part, and each change
 r5t-R6	closed, counted: 34 to 48 iterations in series before the first segment starts, against 7 for a cold start in each	closed, counted: the same 34 to 48 dependent rounds, where cold segments start in one launch
 r5w-pred	closed, measured: 1.09x fewer rounds against a line of 1.3x	closed, counted: a perfect guess would give 1.2 to 1.8x at W = 16; the period gives 1.09x
 r5w-sweep	closed, measured: its verdict	won there in another form, cg-couple: 831 applications without levels for 3,513 solves in a row
-r7-third	open: the judged run on the testbed is next	open: fewer steps are fewer launches, which a card wants most; the weights are one more number a transistor and need no launch
+r7-third	closed: longer steps cost error on 5 of 19 circuits	closed with it: fewer steps were its gain on a card too
+r7-third-own	closed: it feeds an oscillation	closed with it: the rule is the same there
 RS-Acc0	closed, measured: its verdict	closed, counted: a step of logic_10k stands in a window of 32 for 6.4 rounds before it reaches the front (649 evaluations a device for 101 steps), so its first iterate is long gone when it could be accepted
 RS-Grow	measured: 0.77x at equal error on wire-only circuits (line 1.1x), 0.86 to 0.99x elsewhere; 1.22x only with 50 overlapping ramps	counted: it can only save dependent steps, and at equal error it adds them (0.77 to 1.0x), so a card loses as the CPU does
 SH-bjt	changes no cost	changes no cost
@@ -453,7 +456,7 @@ setup-no-sorts	taken: built	the same: host work. A held inverse made on the card
 mx-top-shared	closed, measured: 0.7% of a run on four cores for some 75 lines and three barriers a direction	not judged there as an idea: a card gives every row of such a product its own thread, so its top is shared by nature; what it pays is the launches, one a product
 mem-stagger	closed, measured: nothing beside huge pages	changes no cost: a card's planes are one allocation cut on 256 bytes, and it has no such cache to share
 mx-slices-cheapest	closed, measured: 0.998 of a run on four cores for 24 lines	not judged: a card's product is cut by its own prices, and the count of padding there is another
-held-flows	planned: some 180 lines in the held solver, none in a sweep	the same mathematics: the row leaves before the solve, so a card's loop has no case for it; the step in and out is a scatter an element
+held-flows	built: 345 lines before the held solver, none in a sweep; 2 to 3% of a run on such circuits	the same mathematics: the row leaves before the solve, so a card's loop has no case for it; the step in and out is a scatter an element
 held-internal	built: one field of the layout record, nothing in the solver	the same matrix; two rows more a transistor, which a card minds less than a host
 ES-ticket	closed, measured: 2.3x on four cores at best, slower than one core on thin and middling factors; the same rule in chunks is built (SO11)	closed: it is the card kernel's own form there, a chain of launches or barriers; see CORE-LEVEL and D-K6b
 ES-tridiag	closed, measured: 1.13 to 1.16 times our lanes	closed, priced: a chain of n steps in a row, against some 13 rounds of independent sets
@@ -461,3 +464,4 @@ ES-same	closed, measured: up to 25% of the matrices repeat, worth at most 1 to 2
 ES-zero-skip	closed, measured: 3 to 11% of a solve lost	closed: a branch on data in a kernel
 ES-pair	closed, measured: nothing on the columns we still walk	closed: a thread has no loop overhead to halve
 ES-stacked	closed, argued: twice the multiplies, four times the indices	closed: the same count holds, and indices cost more there
+coil-start	planned: an edge more in a search that runs once	the start is the host's; a card would save the same exact factors

@@ -51,6 +51,9 @@ Read beside it, no line: the same steps as today with third order on (`stretch =
 - **Behind a corner** a transistor whose nets are soft (stiffness up to 1) takes the trapezoid in the first step, not first order: its current does not jump, only ngspice's charge current does. Little is gained (`soft`).
 - **The first iterate** is on the parabola through three points in place of the line, except behind a corner (`ahead`). It changes no answer beyond Newton's stop, and saves 5 to 10% of the evaluations.
 - **`digital_pll_use` was looked at while tuning**, error and time: at a stretch of 1.75 it was over, so what `stretch` may be rests on it too. `caravel_clocking_use` and the other judged ones were not run.
+- **Candidate A takes two equal steps before a corner** (23 December, the lead's decision; DECISIONS SC13): ngspice's rule since release 46, now in the core and in the testbed's own step control (`engine/baseline.cpp`), which A and
+  `third` both ask for their steps. What `third` must beat is the A we ship. In the core the rule left 0.70 of the rms error on the geometric mean of 19 decks at the same steps, so there is less to win; `third`'s own errors were most where a ramp turns the first gate on, near the same place.
+  This page said earlier that A would stay as it was; that is withdrawn. No number of the line changes. The fine tables stay those made with 45.2: a step of zero has no last two steps.
 - **Error is judged by pairs.** Our grid differs from A's on every deck, and there one run says little: the matrix batch found the exact solver's error on `digital_pll@30` to move by 6% when all tolerances move by 0.1% ([its rule](../matrix/REPORT.md)). So: 60 pairs at scales from 0.999 to 1.001, of each of the four errors the mean of ours over the mean of A's, its standard error from twenty blocks (`judge.py`). Met: under 1.005 by two standard errors in all four. Over: over it by two in any. Open: 240 pairs; still open counts as not met. The single run at scale 1 is printed beside it.
 
 ## How the setting is chosen (23 December, before the tuning was read again)
@@ -62,3 +65,60 @@ If none stands that stretches, the line's third part cannot be met and the idea 
 
 Machine: Ryzen 9 3950X. Candidate A chooses held or exact by its own clock, so near the break-even (`logic_1k`) its bits differ from run to run, on `main` too;
 on `ring_1k`, `sram_1k`, `mesh_600` and `digital_pll` this branch with the option off has main's bits.
+
+## Result (23 December): closed at the tuning, the judged run not started
+
+No setting that stretches is met on every tuning circuit, so by the rule above the idea closes here. 60 pairs, nineteen circuits, over candidate A ([tuning.txt](logs/tuning.txt)):
+
+| Setting | Steps, geometric mean | Over on |
+|---|---|---|
+| `stretch=1.6 per_ramp=3` | 0.807 | 6: `ring_100`, `mesh_600`, `tran_chain_100`, `u_feedback_chain`, `u_wired_mesh`, `u_logic_wires` |
+| `stretch=1.5 per_ramp=3` | 0.827 | 5: the same but `ring_100` |
+| `stretch=1.6 per_ramp=4` | 0.834 | 7: the six and `u_ring_600` |
+| `per_ramp=3` | 1.021 | 2: `ring_100`, `u_ring_0v7` |
+| alone | 1.000 | 1: `ring_100`, worst error 1.034 |
+
+- **How far over.** On `mesh_600`, `u_wired_mesh` and `tran_chain_100` only the worst error along lines, by 2 to 16%. On `u_feedback_chain` all four errors, by 18 to 97%; on `u_logic_wires` the worst error by 23 to 35%.
+- **Not the baseline's doing.** Over the A of before SC13, one run each, `u_feedback_chain` is still at 1.63 and 1.92 in its worst error ([old-and-new-baseline.txt](logs/old-and-new-baseline.txt)). `u_logic_wires` would have passed there, at 0.71 and 0.78, on its own points.
+- **What is left.** Third order on ngspice's own steps, the last row: 0.51 of A's rms error (0.30 to 0.90), 0.55 of the worst, 0.92 of the evaluations. It has no line and its time was not measured, so it is a finding and not a proposal.
+- **Not measured:** the oscillators' period and swing, the time, the `v_`, `w_` and use decks at any of these settings. The `v_` and `w_` circuits were since run with A alone, for SC13.
+
+# On ngspice's own steps (23 December 2026)
+
+What the tuning left over, by the lead's wish judged by itself: `third=3`, no stretch, everything else ngspice's grid with two equal steps before a corner. First three questions, by argument and one cheap run each; what would close the idea is written before the runs.
+
+1. **Does it feed an oscillation?** Closes it if a circuit of transistors alone, a resonator, has its swing further from the fine reference than A's; a coil is refused by the core whatever this says, so there the question is only whether refusing is enough.
+2. **What does replay do to it?** A transistor at rest gives the current of its kept line, and here it enters at three points and not at two. Closes it if with replay more than half of the gain is gone that it has with every transistor evaluated (`replay=none`), or if on a circuit replay turns a gain into a loss.
+3. **Why is there a gain on the steps that corners cut short?** The rule falls back to the trapezoid where a step has doubled, since its weights allow half the stiffness there. Read by `only=1` and `only=2` (third order in the shorter steps alone, in the longest alone) and `soft=0` (no trapezoid in the first step behind a corner). Closes it if the gain is `soft`'s: then that alone is the idea, without a third order.
+
+The circuits are the nineteen of the tuning, spent already, and for 1 a resonator of its own (`tank.py`), so that `w_tank` stays unseen.
+
+## Answers (23 December): closed by the first question, no line written, nothing judged
+
+**1. It feeds an oscillation, and that closes it** ([log](logs/own-steps-oscillation.txt)). `t_tank` is a resonator of 24 transistors and four resistors that loses 0.17% of its swing a cycle, at 56 steps a cycle, 21 cycles:
+
+| | Period off | Swing off, mean | Swing off, last cycle | Error, rms |
+|---|---|---|---|---|
+| Candidate A | 1.0e-3 | 0.08% | 0.07% | 0.72 mV |
+| `third=3` | 2.3e-5 | 1.94% | 3.35% | 0.26 of A's |
+
+- The period is 45 times nearer and the waveform four times, but the swing is what the condition above names, and it is 46 times further off in the last cycle. With replay off the digits are the same.
+- It grows by 0.16% a cycle, four times what the rule feeds a lossless pair of transistors by the formula (0.036%). The resistors keep the trapezoid: a loss through a wire and the transistors that give it back are weighed differently, by a term of second order in the step. By numbers a wire with 0.4 of the resonance's admittance gives 0.17%. That this is the cause in `t_tank` is likely and not shown.
+- With a coil the same: the trapezoid keeps a limiting oscillator's swing to 4e-5, third order in its transistors moves it by 0.26% at 40 steps a cycle and 1.0% at 20. The period does not gain, for the coil's own error decides it. So refusing the rule where there is a coil is needed and would be enough there; it does not cover `t_tank`.
+- No cure within the idea: of the formulas from past points only a symmetric one keeps a lossless swing, and the trapezoid is the one of those that also bears losses.
+
+**2. Replay does nothing to it** ([log](logs/own-steps-replay-and-origin.txt)). The gain is 0.505 of A's rms error with replay and with every transistor evaluated, on no circuit more than 0.001 apart, though replay leaves out 57 to 71% of the evaluations (three circuits looked at).
+
+**3. The gain is the order's, and I was wrong about the fallback.** On the steps that corners cut short 99.0 to 100% of the transistors are on third order, and on the longest as many: where a step has doubled the bound halves, but such a step is short and its stiffness small. So the second of the four ways in the research record does not happen on these circuits.
+
+| Third order | rms error over A's, geometric mean |
+|---|---|
+| in every step | 0.505 |
+| in the shorter steps alone | 0.716 |
+| in the longest alone | 0.923 |
+| in every step, `soft=0` | 0.561 |
+| nowhere, `soft` alone | 0.993 |
+
+Logic and SRAM gain in the shorter steps, four fifths and two fifths of theirs; meshes in both. On `ring_100` either alone has more error than A, 1.39 and 1.36, and both together 0.58, so parts of A's error cancel there. On `u_feedback_chain` all of the gain is `soft`'s.
+
+**What would reopen it:** a use where a swing that is 0.1% a cycle off does no harm, with the loops that ring found beforehand and left on the trapezoid. Time was not measured.

@@ -2,7 +2,7 @@
 # Gives a bare Ubuntu 24.04 machine what the testbed needs, at the paths it has at home, so that no script knows where
 # it runs. Everything is fetched from its public source at a fixed commit.
 #   setup.sh machine    folders, Python packages, and stand-ins for the scripts that share our own machine
-#   setup.sh tools      ngspice 45.2 and its KLU from source, and the transistor library (model/public.sh)
+#   setup.sh tools      ngspice 47 and its KLU from source, and the transistor library (model/public.sh)
 #   setup.sh data       the decks, ngspice's answers, the layouts and the matrices, compared with what the repository records
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,9 +19,7 @@ machine)
 tools)
   sudo apt-get install -y -q autoconf automake libtool bison flex > /dev/null
   oracle=$work/r4/oracle; source=$(mktemp -d); mkdir -p "$source/build"
-  git clone -q https://github.com/ngspice/ngspice "$source/ngspice-src"
-  git -C "$source/ngspice-src" checkout -q 724dc77          # the tag ngspice-45.2
-  (cd "$source/ngspice-src" && ./autogen.sh) > "$source/log" 2>&1 || { tail -40 "$source/log"; exit 1; }
+  bash "$here/../vs-ngspice/source.sh" "$source/ngspice-src" > "$source/log" 2>&1 || { tail -40 "$source/log"; exit 1; }
   (cd "$source/build" && ../ngspice-src/configure --prefix=$oracle/ng --disable-debug --without-x --with-readline=no --enable-klu \
      --disable-xspice --disable-cider --disable-osdi --disable-openmp && make -j4 && make install) > "$source/log" 2>&1 || { tail -40 "$source/log"; exit 1; }
   # What the Makefile reads of the two trees.

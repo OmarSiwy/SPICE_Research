@@ -1,6 +1,6 @@
 # The testbed: one program in which every idea is a switch
 
-With every switch off it is ngspice 45.2: the same accepted steps, rejected steps and Newton iterations on every transient case and sweep, and on every operating point where ngspice agrees with itself. An idea is one file. The runner tries it on the cases, compares it with ngspice **at equal error**, and says whether its kill line held.
+With every switch off it is ngspice 47 (45.2 until 23 December 2026, DECISIONS SC13): the same accepted steps, rejected steps and Newton iterations on every transient case and sweep, and on every operating point where ngspice agrees with itself. An idea is one file. The runner tries it on the cases, compares it with ngspice **at equal error**, and says whether its kill line held.
 
 ```sh
 model/build.sh                          # once: the transistor (VerA's BSIM4 and its straight-line kernels)
@@ -13,7 +13,21 @@ python3 run.py --together r5t-R1 r5w-W --leave-out
 python3 bound.py steps                  # the most any idea on a term could save
 ```
 
-Data live in `/home/claude/work/testbed-data` (`$TESTBED_DATA`), with their hashes in `cases.json`. The C++ builds by itself.
+Data live in `/home/claude/work/testbed-data` or where `$TESTBED_DATA` says, with their hashes in `cases.json`. The C++ builds by itself, **into that folder** (`build/`).
+
+On our own machine there are two folders for now, and `cases.json` and this checkout's steps belong to the second:
+
+| Folder | ngspice's answers | For |
+|---|---|---|
+| `testbed-data` | 45.2 | lines begun on 45.2's steps, from a checkout older than SC13; also every campaign's own circuits and the layouts |
+| `testbed-data-47` | 47 | everything new; the 41 cases of `cases.json` |
+
+```sh
+export TESTBED_DATA=/home/claude/work/testbed-data-47
+python3 cases.py check                  # must say `41 cases as recorded`; on the other folder it lists what differs
+```
+
+Never run this checkout on `testbed-data` while a line of 45.2 is open there: it would build its own steps over that line's program. Fine references (`.fine`) serve both, since a step of zero has no last two steps before a corner.
 
 ## Adding an idea
 

@@ -382,7 +382,7 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **What would improve or reopen it.** Long layouts alone (0.978 on four), timed again with more pairs; or slices that read and write their own rows at once, which changes every price.
 - **Evidence.** Branch `held-slices` at 86052cfc: 24 lines more in `slices.zig`, none in a sweep.
 
-### held-flows A coil's current and a source between two nodes taken out of the held solve: OPEN
+### held-flows A coil's current and a source between two nodes taken out of the held solve: TAKEN
 
 - **What it is.** A two-terminal element with its current as an unknown has the row `v_a - v_b - z i = r`, with `z = w L` for a coil at the step's weight `w` and `z = 0` for a source. The held solver takes that row out exactly. For a coil a branch of `1/z` joins `a` and `b`, in the held matrix and in what GCR multiplies by. For a source the rows of `a` and `b` become one, and where the other end is held by a source to ground, as an ammeter in the supply is, the merged node is ground. What was taken out is read back from its own row after the solve. The assembled system does not change, nor does the exact factor a solve falls back on.
 - **Reasoning.** Both need the same three things: an entry fed by more than one slot of the plane, a step in, a step out. The matrix GCR sees has nodes only, so no tolerance and no stop changes. A coil's branch in the held matrix is off by at most the ratio of the two steps, 2.1, and each coil is a change of rank one.
@@ -390,7 +390,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Counted** (`research/flows/count.py`: a made-up block of 3,000 gates, f32, the core's stop, the held matrix factored whole; harder than our decks). At 1 ps 10 to 12 directions with 1, 10 or 100 coils of 0.1 or 1 nH, for 11 to 12 with an ideal supply. At 10 ps 36 to 42 for 38 to 40, but two solves of twelve stalled, both with ten coils behind a factor of half the step. With the row kept and its current near zero, nine of twelve stalled at 10 ps; at 1 mA it does as well as taken out. At 100 ps every solve stalls, the ideal supply's too.
 - **What it assumes.** `1/z` within some 1e5 of its nodes' own conductances, else f32 loses the difference of the two nodes: then f64 and the exact factor, as now.
 - **Not covered.** Mutual inductance, whose row names another current, and controlled sources: refused as today.
-- **Line proposed.** `logic_10k`, one core, with 1 nH in its supply, with a 0 V source there, with one between two gates: each wins back 80% of what the refusal costs that deck, with at most one direction a solve more; circuits without such an element keep their bytes.
+- **Measured** (Ryzen 9 3950X, whole runs; the share of what the refusal costs that comes back, one core and four). A 0 V source in the supply 98 and 97%, in one gate's wire 97 and 92%, a bond wire of 1 nH 50 and 35% for a line of 80%. The bond wire's transient alone, from a given start, 99 and 92%: the rest is its operating point ([coil-start](#coil-start-a-coil-taken-for-a-wire-where-the-operating-point-looks-for-supplies-open)). Steps, iterations and errors are the exact factor's.
+- **Tried and taken out: a stop that knows of the currents.** In a nearly linear circuit an ammeter's current near zero asked for one iteration of 126 more. Solving every system both ways showed why: after a move of 16,000 tests the volts were good to 0.0007 of theirs and the current off by 9 of its own. A least reach by each current's test mended the quiet solves, not that one, and cost up to 0.7 directions a solve on real decks whose iterations never differed.
+- **Cost.** 345 lines of code where 180 were estimated: the order in which sources hang on each other, and the way back, took the rest. 2 to 3% of a run, serial, so 1,000 transistors with such an unknown on four cores run 4 to 7% slower than with the exact factor. Reading the assembled plane in place, with only the touched entries set apart, would save most of that for a second path in the fill.
 
 ### held-internal A device's internal nodes in the held matrix: TAKEN
 
@@ -416,3 +418,10 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 ### ES-stacked AC as a real system of twice the size: DISCARDED
 
 **2026-12-23, read, not run** ([research/espice](../../../research/espice/README.md)): the twelve matrices of that day are real. ESpice has both: the doubled real system on the lanes of its real factor, and `lane/clu.zig`, complex, its pivots chosen on a real matrix of the moduli. *Ours* is complex alone (`ComplexNumeric`), pivots from the operating point. *Why complex is better:* a pair is 4 multiplies and one index where the doubled form has 8 and four, and the doubled pattern costs twice the ordering. What the race of 22 December found better in ESpice's AC is its planes, not the form: `sv-ac-planes`, still planned.
+
+### coil-start A coil taken for a wire where the operating point looks for supplies: OPEN
+
+- **What it is.** The start that needs 2 iterations on a chip (ST1) looks for its rails from the sources through resistors. A coil is a device of the model library, so the search ends at it, the rail is an unknown like any other, and every stage hangs on it.
+- **Measured.** `logic_10k` behind 1 nH and 0.1 ohm: 97 iterations, one plain and 96 up the gmin ladder; with 1 mohm where the coil was, 2. Each of the 97 makes an exact factor of the transient's pattern, under minimum degree, since HF11 leaves the dissection out where a held factor serves the transient. Together that is some 1.2 of the 1.6 s a run takes on one core (estimated from the regions).
+- **What it takes.** An edge for a two-terminal device whose third unknown is a current (`flows`, HF12) and whose row has no conductance of its own at DC; `release` then has to count that edge, since it judges a node by the conductances on its row.
+- **What could go wrong.** A coil that is no supply's, in a converter or an oscillator: `release` must free it, as it frees a node under a load resistor.

@@ -27,6 +27,7 @@
 //! - `pub const item`, `pub const class`, `pub const requires`: the registration.
 //! - `pub const provides`, `pub const lever`: the operator's declarations.
 //! - `pub const Structure`: what is kept of one topology (`structure.zig`).
+//! - `pub const taken`: the currents of a matrix, taken out before a solve.
 //! - `pub const branches`: the matrix that the factor is made of (`branches.zig`).
 //! - `pub const Options = struct`: the campaign's settings.
 //! - `pub const Price = struct`: what an exact solve and a direction cost.
@@ -37,7 +38,7 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //!     - `pub fn totals(numeric: *const Numeric) Totals`
 //!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
-//! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
+//! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, given: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //! - `pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure, passive: []const f64) Allocator.Error!?u64`
 //! - `pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void`
 
@@ -60,6 +61,8 @@ const Totals = system.Totals;
 
 /// What the solver keeps of one topology.
 pub const Structure = @import("structure.zig").Structure;
+/// The currents of a matrix, taken out before a solve.
+pub const taken = @import("taken.zig");
 /// The matrix of branches behind a linearised lane.
 pub const branches = @import("branches.zig").branches;
 /// The settings.
@@ -81,11 +84,18 @@ pub const lever: core.LeverClass = .tolerance;
 /// The topology's part, which outlives the batches on it.
 pub const Symbolic = struct {
     structure: *const Structure,
-    /// The factor a lane falls back on, on the same pattern.
+    /// The currents of the matrix, where it has any: `structure` is then of the nodes that stay.
+    taken: ?*const taken.Taken = null,
+    /// The factor a lane falls back on, on the matrix's own pattern.
     exact: exact.Exact,
     options: Options = .{},
     /// Null where the caller wants this solver whatever it costs.
     price: ?Price = null,
+
+    /// The matrix's own unknowns and slots.
+    fn whole(symbolic: *const Symbolic) [2]u32 {
+        return if (symbolic.taken) |currents| .{ currents.matrix.unknownCount(), currents.matrix.slotCount() } else .{ symbolic.structure.n, symbolic.structure.slot_count };
+    }
 };
 
 /// One lane batch's state.
@@ -95,8 +105,10 @@ pub const Numeric = struct {
     singular: []bool,
     /// Per lane, zero: a thinned factor's growth says nothing of the matrix.
     growth: []f64,
-    /// What the last `factor` read, borrowed until the next.
+    /// What the last `factor` read, borrowed until the next; and that without its currents, where there are any.
+    given: Values = .{ .jacobian = &.{}, .jacobian_step = &.{} },
     values: Values = .{ .jacobian = &.{}, .jacobian_step = &.{} },
+    space: ?taken.Space = null,
     accuracy: core.Accuracy = .{},
 
     /// Allocates the state of `lane_count` lanes. Caller owns the result and
@@ -114,15 +126,17 @@ pub const Numeric = struct {
         var made: usize = 0;
         errdefer for (lanes[0..made]) |*lane| lane.deinit(gpa);
         for (lanes) |*lane| {
-            lane.* = try .init(gpa, symbolic.structure);
+            lane.* = try .init(gpa, symbolic.structure, symbolic.whole()[0]);
             made += 1;
         }
-        return .{ .lanes = lanes, .singular = singular, .growth = growth };
+        const space: ?taken.Space = if (symbolic.taken) |currents| try .init(gpa, currents, lane_count) else null;
+        return .{ .lanes = lanes, .singular = singular, .growth = growth, .space = space };
     }
 
     /// Frees everything the batch's solves allocated, with the same `gpa`.
     pub fn deinit(numeric: *Numeric, gpa: Allocator) void {
         for (numeric.lanes) |*lane| lane.deinit(gpa);
+        if (numeric.space) |*space| space.deinit(gpa);
         gpa.free(numeric.lanes);
         gpa.free(numeric.singular);
         gpa.free(numeric.growth);
@@ -165,8 +179,8 @@ const Lane = struct {
     unsolved: bool = false,
     out_of_memory: bool = false,
 
-    fn init(gpa: Allocator, structure: *const Structure) Allocator.Error!Lane {
-        const exact_rhs = try gpa.alloc(f64, structure.n);
+    fn init(gpa: Allocator, structure: *const Structure, unknown_count: u32) Allocator.Error!Lane {
+        const exact_rhs = try gpa.alloc(f64, unknown_count);
         errdefer gpa.free(exact_rhs);
         var crew: Crew = try .init(gpa, structure.tree.parts);
         errdefer crew.deinit(gpa);
@@ -211,14 +225,16 @@ const Solving = struct { symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa:
 
 /// Takes the batch's matrices in and gives every running lane the factor its
 /// length of step calls for, making one where there is none: of the matrix
-/// `values.passive` gives, or exact. Returns the products done. Allocates
+/// `given.passive` gives, or exact. Returns the products done. Allocates
 /// for a factor. Errors: `OutOfMemory`, after which nothing is to be solved.
 /// Asserts a weight for every lane, their unknowns and the passive matrix.
-pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
+pub fn factor(symbolic: Symbolic, numeric: *Numeric, given: Values, accuracy: core.Accuracy, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64 {
     const lanes = numeric.lanes.len;
-    const weights = values.weights.?;
+    const weights = given.weights.?;
     assert(weights.len == lanes);
-    assert(values.jacobian.len == @as(usize, symbolic.structure.slot_count) * lanes);
+    assert(given.jacobian.len == @as(usize, symbolic.whole()[1]) * lanes);
+    const values = if (numeric.space) |*space| space.enter(given) else given;
+    numeric.given = given;
     numeric.values = values;
     numeric.accuracy = accuracy;
     var products: u64 = 0;
@@ -261,14 +277,17 @@ pub fn fit(gpa: Allocator, pattern: core.pattern.Pattern, structure: *Structure,
 /// after which the lanes' results are not to be used. Asserts the size of `rhs`.
 pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     const lanes = numeric.lanes.len;
-    const structure = symbolic.structure;
-    assert(rhs.len == @as(usize, structure.n) * lanes);
-    const solving: Solving = .{ .symbolic = symbolic, .numeric = numeric, .rhs = rhs, .gpa = gpa, .pool = pool };
+    assert(rhs.len == @as(usize, symbolic.whole()[0]) * lanes);
+    const side = if (numeric.space) |*space| space.enterSide(numeric.given.jacobian, rhs) else rhs;
+    const solving: Solving = .{ .symbolic = symbolic, .numeric = numeric, .rhs = side, .gpa = gpa, .pool = pool };
     if (lanes == 1) oneLane(&solving, 0, 0) else pool.run(@intCast(lanes), &solving, oneLane);
     for (numeric.lanes, 0..) |*lane, index| {
         if (!runs(numeric.values, index)) continue;
         if (lane.out_of_memory) return error.OutOfMemory;
-        if (!lane.unsolved) continue;
+        if (!lane.unsolved) {
+            if (numeric.space) |*space| space.leave(numeric.given.jacobian, index, rhs);
+            continue;
+        }
         // One lane after another: this factor may use the whole pool.
         if (lane.shelf.using != .exact) {
             lane.totals.fallbacks += 1;
@@ -346,6 +365,7 @@ fn iterate(solving: *const Solving, lane: *Lane, index: usize) Allocator.Error!b
     }
     lane.shelf.settle();
     if (ending == .solved) return true;
+    lane.totals.second_tries += 1;
     if (lane.precise == null) lane.precise = try .init(gpa, structure);
     asked = .{ .system = given, .stop = .{ .share = options.stop.share, .loose = 0 }, .limit = gcr.directions_max };
     ending = try lane.run(f64, &lane.precise.?, solving, asked);
@@ -359,11 +379,11 @@ fn refactor(symbolic: Symbolic, numeric: *Numeric, index: usize, gpa: Allocator,
     const lane = &numeric.lanes[index];
     const lanes = numeric.lanes.len;
     if (lane.exact == null) {
-        if (lanes > 1) lane.exact_values = try gpa.alloc(f64, symbolic.structure.slot_count);
+        if (lanes > 1) lane.exact_values = try gpa.alloc(f64, symbolic.whole()[1]);
         lane.exact = try .init(gpa, symbolic.exact, 1);
     }
-    for (lane.exact_values, 0..) |*value, slot| value.* = numeric.values.jacobian[laneIndex(slot, index, lanes)];
-    const plane = if (lanes > 1) lane.exact_values else numeric.values.jacobian;
+    for (lane.exact_values, 0..) |*value, slot| value.* = numeric.given.jacobian[laneIndex(slot, index, lanes)];
+    const plane = if (lanes > 1) lane.exact_values else numeric.given.jacobian;
     const pairs = try lane.exact.?.refactor(symbolic.exact, plane, numeric.accuracy, gpa, pool, width);
     numeric.singular[index] = lane.exact.?.factor.singular[0];
     return pairs;
@@ -375,6 +395,7 @@ test {
     _ = @import("branches.zig");
     _ = @import("slices.zig");
     _ = @import("structure.zig");
+    _ = taken;
     _ = nodes;
     _ = @import("heap.zig");
     _ = @import("rows.zig");

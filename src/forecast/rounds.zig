@@ -135,7 +135,7 @@ pub fn leastSteps(span: Span) u64 {
                 steps += @intFromFloat(whole);
                 gap -= whole * grid.step_max;
             }
-            const clipped = events.breakpoints.clip(0, proposed, grid.step_max, &.{gap}, grid.merge);
+            const clipped = events.breakpoints.clip(0, proposed, grid.step_max, &.{gap}, grid.merge, .equal);
             steps += 1;
             const doubled = if (steps == 1) clipped.step else 2 * clipped.step;
             if (clipped.lands) {

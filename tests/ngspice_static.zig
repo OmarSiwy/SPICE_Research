@@ -1,6 +1,6 @@
 //! Suite: what an operating point and a DC sweep are off by at the default
 //! tolerances, on a chain of the production BSIM4, against the solved
-//! answer; no further from it than ngspice 45.2 at its own defaults
+//! answer; no further from it than ngspice 47 at its own defaults
 //! (docs/DECISIONS.md SC8). ngspice is the competitor here and not the
 //! truth: the truth is the same equations solved fully, by two routes of
 //! ngspice's in the fixture and by the core's own tight run in the test.
