@@ -3,11 +3,11 @@
 #   run.sh image <out>         no card: builds card-window, main's driver and graph.cu for any AVX2 host, unpacks the decks. NV: NVIDIA's compiler (its wheels, nvidia/cu13); without it nvcc of the path
 #   run.sh part <out> <name>   on a card: pll | clocking | logic | sram | cpu | graph | kernels | tune
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); root=$here/../../../../..; out=$2; mkdir -p "$out"
+here=$(cd "$(dirname "$0")" && pwd); root=$here/../../../../..; mkdir -p "$2"; out=$(cd "$2" && pwd)
 card() { echo "@ $1 lanes=$2 ${*:3}"; "$out/bin/card-window" "$out/$1.txt" on=cuda lanes="$2" workers="${WORKERS:-4}" "${@:3}" 2>&1; }
 case $1 in
 image)
-  (cd "$root" && python3 -m ziglang build card-window vs-driver -Doptimize=ReleaseFast -Dcpu=x86_64_v3 --prefix "$(cd "$out" && pwd)")
+  (cd "$root" && python3 -m ziglang build card-window vs-driver -Doptimize=ReleaseFast -Dcpu=x86_64_v3 --prefix "$out")
   for d in "$here"/decks/*.xz; do xz -dc "$d" > "$out/$(basename "$d" .xz)"; done
   if [ -n "${NV:-}" ]; then nvcc=("$NV/bin/nvcc" "-L$NV/lib"); else nvcc=(nvcc); fi
   "${nvcc[@]}" -O3 -std=c++17 --extended-lambda -gencode arch=compute_80,code=sm_80 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_90,code=sm_90 -o "$out/graph" "$here/../graph.cu"
