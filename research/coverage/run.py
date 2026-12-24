@@ -253,14 +253,14 @@ def cores(count):
 def apart(kind, rows, truth):
     """How far `rows` are from the careful run: the most and the root mean square, over each node's own swing, the worst node's.
     A transient is read at 400 even times on the line between points; a sweep and an operating point row by row."""
-    if not rows or not truth or len(rows[0]) != len(truth[0]):
+    if not rows or not truth:
         return None
     worst = [0.0, 0.0]
     columns, fine_columns = list(zip(*rows)), list(zip(*truth))
     times = [truth[0][0] + (truth[-1][0] - truth[0][0]) * (k + 0.5) / 400 for k in range(400)] if kind == "tran" else None
     if times is None and len(rows) != len(truth):
         return None
-    for k in range(1, len(columns)):
+    for k in range(1, min(len(columns), len(fine_columns))):  # the core's reader watches the first 64
         a, b = (at(columns, k, times), at(fine_columns, k, times)) if times else (columns[k], fine_columns[k])
         swing = max(max(fine_columns[k]) - min(fine_columns[k]), 1e-3 if kind != "noise" else max(fine_columns[k]))
         if kind == "op":
@@ -289,9 +289,9 @@ def rows_of_core(d, out):
         return [[row[0], row[1]] for row in out["rows"]]
     parts = 2 if out.get("complex") else 1
     if d.analysis[0] == "op":
-        places = [named.index(f"v({n})") for n in d.watch if f"v({n})" in named]
+        places = [named.index(f"v({n})") for n in d.watch]
         return [[0.0] + [row[k] for k in places] for row in out["rows"]]
-    places = [named.index(f"v({n})") for n in d.watch if f"v({n})" in named]
+    places = [named.index(f"v({n})") for n in d.watch]
     return [[row[0]] + [row[parts * k + p] for k in places for p in range(parts)] for row in out["rows"]]
 
 
