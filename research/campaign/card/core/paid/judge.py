@@ -42,6 +42,8 @@ for deck in LAYOUTS + LOGIC:
     limit = 0.40 if deck in LAYOUTS else 1.0
     verdicts.append("in" if a / b <= limit else "out" if deck in LAYOUTS and a / b > 0.67 else "between")
     print(f"{deck}: the card {a:.1f} ms (W {w}), the CPU {b:.1f} ({n}): {a / b:.3f}, line {limit}: {verdicts[-1]}")
+    four = cpu.get((deck, "workers=4"))
+    if four: print(f"{'':{len(deck)}}  the CPU on four cores {four:.1f} ms: {a / four:.3f}")
 two = verdicts[:2]
 if good and all(good) and None not in two:
     print("VERDICT:", "it goes in" if two == ["in", "in"] else "it does not" if "out" in two else "between: the owner decides")

@@ -4,7 +4,7 @@
 
 ## The line, written before the script and before any run
 
-The CPU's side is the newest driver of `main` on the same host, at the best of 4, 8 and 16 workers. A time is the median of a process's runs after the first: the operating point and the transient, the driver's start outside and reported.
+The CPU's side is the newest driver of `main` on the same host, at the best of 4, 8 and 16 workers. Its time on four cores is printed beside it, without a verdict. A time is the median of a process's runs after the first: the operating point and the transient, the driver's start outside and reported.
 
 **First, the answers.** Every step of the CPU's window of the same width on all four circuits; on the two layouts and `logic_10k` no node over 1e-5 V from it; the same bytes on a second run. If one fails, the run says nothing for the core, whatever its times.
 
