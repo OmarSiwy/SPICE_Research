@@ -4340,12 +4340,12 @@ The bound is not a few last digits because a device's own charge is a small diff
 4. At most 45 lines in `src/` without tests, none in an iteration that is not the last allowed.
 *The second half of request 70, a landing past its level,* is judged apart, after this: by pairs of 11 tolerances our period on `ripple` is 0.9 to 1.5 ns long and ngspice's single runs lie between 9.3 ns short and 2.9 long, so the miss of NL12 rests on one run. It is taken if it lowers the mean error of the events' times on the eleven circuits by a tenth or more, raises none by more than 2%, and costs at most 1% more steps.
 
-*The result* (e5095351 against baa21e32; `research/events/logs`, Zen 2).
+*The result* (e5095351 against baa21e32, line 3 again at 2d09a9f4 for its stricter rule; `research/events/logs`, Zen 2).
 | Of the line | | |
 |---|---|---|
 | 1. runs that stop, of 88 | 0; before 4, ngspice 47 one (`driver` at 1e-6) | met |
 | 2. rms of the runs that only now finish, over ngspice's at the same tolerances | `pwm` 0.004 and 0.02, `ripple` 0.16 to 0.64 | met |
-| 3. decks without a switch | @@BITS@@; 1,097 netlists: 515 pass, none worse | met |
+| 3. decks without a switch | the 102 circuits of `kinds` and the 144 coverage decks not held out keep their bytes, with replay and without, on one worker and on four; 1,097 netlists: 515 pass, none worse | met |
 | 4. lines in `src/` without tests | 33 | met |
 The reference of 2 is our own run with a longest step of 0.25 ns: ngspice goes to the same values as its steps shrink, but slower, for its switch turns at the end of a step (`pwm` at 60 us: 7.56460 V at 1 ns, 7.56715 at 0.06 ns; ours 7.56744 and 7.56741).
 *Not asked for and found.* `pump`, a charge pump of eight switches, never stopped, but took 804,000 to 4.6 million points at `reltol` 1e-5 and 1e-6; now 8,000 to 18,000, where ngspice takes 9,400 to 19,400.
@@ -4353,6 +4353,12 @@ The reference of 2 is our own run with a longest step of 0.25 ns: ngspice goes t
 Tighter runs of three more had it too, 13 runs of 88: `ring` lost 76 of 783 events at 1e-5 with the fine tolerances (52 ns off, now 0.2), `two` was 131 ns off at 1e-4 (now 2.4). `relax` at 1e-4 has a little more error than before, 3.3 ns for 2.6.
 *The landing past its level: not taken.* Sent back once more it halves the error of the events' times on `driver` (31.5 to 17.3 ns) and raises it on three (`relax` 1.15 to 1.56 ns, `ring` 0.092 to 0.112, `two` 0.64 to 1.21); a short landing that restarts nothing raises four. `ripple` cannot be read this way, its runs do not have the same number of events.
 *Not covered:* the window (`src/window`) has a Newton of its own without the rule; no circuit that stops there is known.
+*The bound, in numbers.* 1e-12 is 9,007 times 2^-53; where a capacitor holds a node that is about 1e-12 of its own voltage. The rule is asked at
+iteration `itl4` alone and never where a device was limited, and in a first step C12 judges after it. *Not bounded:* a node held by almost nothing beside
+large terms that cancel. No such case is known and none is excluded.
+*The known false points stay out.* The bipolar trigger from 2,500 random given voltages, each one step at a time and in a window of six: 1,205 runs
+complete, none with a false point, with the rule and without; it was never asked. With C12's check off the same count finds three. `schmitt_sweep` is a sweep,
+which the rule does not reach. `ab_opamp` keeps its bytes as planned, with `linear=held_factor`, and with that and `bypass=none`.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
