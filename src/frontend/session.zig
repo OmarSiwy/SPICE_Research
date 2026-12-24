@@ -45,9 +45,9 @@ pub const Asked = struct {
 };
 
 /// A query's card, a row of `Outline.controls`; the first time a transient
-/// prints; how far a small signal is turned, in degrees; and what the axis of
-/// a sweep is called.
-pub const Ask = struct { control: u32, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "" };
+/// prints; how far a small signal is turned, in degrees; what the axis of a
+/// sweep is called; and what the names of columns nobody asked for start with.
+pub const Ask = struct { control: u32, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "", without: []const u8 = "" };
 
 const Nodeset = @typeInfo(@FieldType(Row("op"), "nodesets")).pointer.child;
 
@@ -126,22 +126,50 @@ const Asker = struct {
                 try asker.query("sens", asker.sens.items.len - 1);
             },
             .pz => {
-                const ends = [2]core.circuit.NodeId{ try asker.nodeOrGround(cursor), try asker.nodeOrGround(cursor) };
-                const output = try asker.node(cursor);
-                const against = try asker.nodeOrGround(cursor);
-                if (against != core.circuit.ground) return asker.refuse(.unsupported, control.card, "an output between two nodes is not built", .{});
-                if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
-                _ = cursor.name();
-                const sources = asker.built.circuit.voltage_sources;
-                const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
-                    if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
-                } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
-                try asker.pz.append(arena, .{ .source = .from(row), .output = core.circuit.Circuit.unknownOf(output) });
+                const without = try asker.poles(control, cursor);
                 try asker.query("pz", asker.pz.items.len - 1);
+                asker.asks.items[asker.asks.items.len - 1].without = without;
             },
             .option, .temperature, .initial, .nodeset, .save, .measure, .step => {},
         }
         if (cursor.peek() != 0 and control.kind == .op) try evaluator.notes.warn(&evaluator.outline.files, .ignored, cursor.place(), "what follows .op is not read", .{});
+    }
+
+    /// `.pz in+ in- out 0 vol pol|zer|pz`; `.pz v(out) source`; or `.pz`
+    /// alone, the circuit's poles. What the names of the columns not asked
+    /// for start with, out.
+    fn poles(asker: *Asker, control: Control, cursor: *Cursor) Error![]const u8 {
+        const sources = asker.built.circuit.voltage_sources;
+        const unknownOf = core.circuit.Circuit.unknownOf;
+        if (cursor.peek() == 0) {
+            if (sources.plus.len == 0) return asker.refuse(.unsupported, control.card, "the poles of a circuit without a source are not built", .{});
+            // No input and no output has a say in them: what the first source drives stands for both.
+            const driven = if (sources.plus[0] != core.circuit.ground) sources.plus[0] else sources.minus[0];
+            try asker.pz.append(asker.arena, .{ .source = .from(0), .output = unknownOf(driven) });
+            return "zero(";
+        }
+        var ahead = cursor.*;
+        _ = ahead.word();
+        if (ahead.take('(')) {
+            const output = try asker.quantity(cursor);
+            try asker.pz.append(asker.arena, .{ .output = output, .source = try asker.source(cursor) });
+            return "";
+        }
+        const ends = [2]core.circuit.NodeId{ try asker.nodeOrGround(cursor), try asker.nodeOrGround(cursor) };
+        const output = try asker.node(cursor);
+        const against = try asker.nodeOrGround(cursor);
+        if (against != core.circuit.ground) return asker.refuse(.unsupported, control.card, "an output between two nodes is not built", .{});
+        if (cursor.name() != comptime names.of("vol")) return asker.refuse(.unsupported, control.card, "the input is a voltage: '.pz in 0 out 0 vol pz'", .{});
+        const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
+            if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
+        } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
+        try asker.pz.append(asker.arena, .{ .source = .from(row), .output = unknownOf(output) });
+        return switch (cursor.name()) {
+            names.of("pol") => "zero(",
+            names.of("zer") => "pole(",
+            names.of("pz") => "",
+            else => asker.refuse(.form, control.card, "what is asked for is 'pol', 'zer' or 'pz'", .{}),
+        };
     }
 
     /// `.tran step end [from [longest]] [uic]`.

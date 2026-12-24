@@ -65,7 +65,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 | `.pz in+ in- out 0 vol pol\|zer\|pz` | |
 | `.ic v(node)=value ...` | with `uic` |
 | `.nodeset v(node)=value ...` | |
-| `.temp degrees`, `.option key=value ...` | [the options](7-analyses.md#options) |
+| `.temp degrees [degrees ...]`, `.option key=value ...` | [the options](7-analyses.md#options) |
 
 ## Runs and results
 

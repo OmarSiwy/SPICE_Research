@@ -37,7 +37,7 @@ pub const Answers = struct {
     pub fn add(answers: *Answers, job: *const Job, report: *const run.Report) Allocator.Error!void {
         const arena = answers.arena;
         for (report.results, report.statuses, job.asks, 0..) |result, status, ask, query| {
-            var named = try shown(arena, &job.built.names, result);
+            var named = try shown(arena, &job.built.names, result, ask.without);
             if (named.is_complex and ask.phase != 0) turn(named, ask.phase);
             // The sources of one small-signal sweep follow each other.
             if (query > 0 and job.asks[query - 1].control == ask.control and named.is_complex) {
@@ -163,11 +163,12 @@ fn width(result: Result) usize {
 }
 
 /// A copy of `result` with the deck's names in place of the core's numbers
-/// and without the columns that are the reader's own.
-fn shown(arena: Allocator, names: *const Names, result: Result) Allocator.Error!Result {
+/// and without the columns that are the reader's own or start with `without`.
+fn shown(arena: Allocator, names: *const Names, result: Result, without: []const u8) Allocator.Error!Result {
     var columns: std.ArrayList(usize) = .empty;
     for (result.varnames, 0..) |column, at| {
         if (std.mem.findScalar(u8, column, hidden) != null) continue;
+        if (without.len > 0 and std.mem.startsWith(u8, column, without)) continue;
         // A coil is its inductance: what else the core's has, its deck did not write.
         if (std.mem.startsWith(u8, column, "lrs.") and !std.mem.endsWith(u8, column, ".l")) continue;
         const inside = std.mem.cutSuffix(u8, std.mem.cutPrefix(u8, column, "i(") orelse "", ")") orelse "";

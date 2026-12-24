@@ -134,7 +134,7 @@ A sensitivity is in volts per unit: `r1` says how many volts the output moves fo
 | `method=gear` | `trap` | damps the ringing that the trapezoidal rule leaves on hard edges |
 | `itl1`, `itl2`, `itl4` | 100, 50, 10 | iterations for an operating point, a sweep's point, a time step |
 | `trtol`, `chgtol` | 7, 1e-14 | how the time step is chosen |
-| `temp` | 27 | the circuit's temperature; `.temp 85` is the same |
+| `temp` | 27 | the circuit's temperature; `.temp 85` is the same, and `.temp -40 27 85` runs the deck at each |
 | `tnom` | 27 | the temperature the models were measured at |
 | `scale` | 1 | multiplies transistor sizes |
 | `rshunt`, `gshunt`, `cshunt` | none | a resistance, conductance or capacitance from every node to ground |
@@ -142,6 +142,6 @@ A sensitivity is in volts per unit: `r1` says how many volts the output moves fo
 
 Options about printing are ignored. Any other is named in a warning.
 
-Transistors and diodes run at 27 degrees only, for now; resistors, capacitors and coils at any temperature.
+Every element follows the temperature, noise excepted: that is computed at 27 degrees only, for now. An element with `temp=60` has a temperature of its own, one with `dtemp=10` is ten degrees warmer than the circuit.
 
 Next: [test benches](8-test-benches.md).

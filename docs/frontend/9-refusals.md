@@ -36,7 +36,7 @@ If the first element is missing, it stood on the first line, which is the title.
 | a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
 | `.ic` without `uic` | `uic`, or `.nodeset` |
 | `ic=` on an element, under `uic` | `.ic` with its nodes |
-| transistors and diodes away from 27 degrees, `dtemp=`, noise away from 27 degrees | none yet |
+| noise away from 27 degrees | none yet |
 | a negative resistance | `G` with its own nodes as control |
 | `.four`, `.fft`, `.disto`, `.pss`, `.hb`, `.mc` and other cards of ESpice | none yet |
 | `.control` blocks | the cards of the deck; the block is set aside with a warning |

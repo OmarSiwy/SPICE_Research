@@ -501,6 +501,22 @@ test "what cannot run is refused by name and line" {
     }
 }
 
+test "a pole-zero card gives what its form asks for" {
+    // Oracle: by hand. r1 into c1 beside r2 has one pole, -(1/r1 + 1/r2)/(c1 + c2)
+    // with c2 over r1, which makes a zero at -1/(r1 c2).
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const deck = "t\nv1 a 0 1\nr1 a b 1k\nr2 b 0 1k\nc1 b 0 1u\nc2 a b 3u\n.pz\n.pz v(b) v1\n.pz a 0 b 0 vol pol\n.pz a 0 b 0 vol zer\n";
+    const told = try answer(arena.allocator(), deck);
+    const wanted = [_][]const []const u8{ &.{"pole(1)"}, &.{ "pole(1)", "zero(1)" }, &.{"pole(1)"}, &.{"zero(1)"} };
+    try testing.expectEqual(wanted.len, told.results.len);
+    for (told.results, wanted) |result, columns| {
+        try testing.expectEqual(columns.len, result.varnames.len);
+        for (columns, result.varnames) |name, found| try testing.expectEqualStrings(name, found);
+        for (columns, 0..) |name, k| try testing.expectApproxEqRel(@as(f64, if (name[0] == 'p') -500 else -1e3 / 3.0), result.data[2 * k], 1e-9);
+    }
+}
+
 test "several temperatures are several runs" {
     // Oracle: by hand, r1 is 1k (1 + 1e-3 (T - 27)) over 1k.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -508,7 +524,7 @@ test "several temperatures are several runs" {
     const told = try answer(arena.allocator(), "t\nv1 a 0 1\nr1 a b 1k tc1=1m\nr2 b 0 1k\n.temp -73 27 127\n.op\n");
     const plots = [_][]const u8{ "Operating Point (temp=-73)", "Operating Point (temp=27)", "Operating Point (temp=127)" };
     try testing.expectEqual(plots.len, told.results.len);
-    for (told.results, plots, [_]f64{ 1 / 1.9, 0.5, 1 / 2.1 }) |result, plot, expected| {
+    for (told.results, plots, [_]f64{ 1.0 / 1.9, 0.5, 1.0 / 2.1 }) |result, plot, expected| {
         try testing.expectEqualStrings(plot, result.plotname);
         try testing.expectApproxEqAbs(expected, try last(result, "v(b)"), 1e-9);
     }

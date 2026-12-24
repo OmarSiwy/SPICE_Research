@@ -58,6 +58,22 @@ def column(names, name):
     return next((k for k, known in enumerate(names) if ends and ends in known), None)
 
 
+def roots(plot, start):
+    """The core's poles or zeros: one row, a column a root."""
+    return [value for name, value in zip(plot[1], plot[2][0] if plot[2] else []) if name.startswith(start)]
+
+
+def unlike(wanted, found, told):
+    """What is wrong with the roots `found`, in any order, or None."""
+    left = list(found)
+    for one in map(value, wanted):
+        hit = next((r for r in left if close(r, one, told["rtol"], told["atol"])), None)
+        if hit is None:
+            return f"no root at {one}: {found}"
+        left.remove(hit)
+    return f"roots nobody expects: {left}" if left else None
+
+
 def at_axis(table, axis, col, x):
     """Column `col` at `x` of the axis, on the line between its neighbours."""
     for before, after in zip(table, table[1:]):
@@ -72,6 +88,8 @@ def judge(want, plot):
     """What is wrong with `plot`, or None."""
     names, table = plot[1], plot[2]
     axis = want.get("axis")
+    if set(want["columns"]) == {"pole"}:
+        return unlike(want["columns"]["pole"]["values"], roots(plot, "pole("), want["columns"]["pole"])
     if want.get("row_count") not in (None, len(table)):
         return f"{len(table)} rows, not {want['row_count']}"
     along = column(names, axis["name"]) if axis else None
@@ -142,6 +160,12 @@ def verdict(driver, deck):
             if wrong:
                 return "wrong", f"{want['name']}: {wrong}"
         for check in expect.get("checks", []):
+            if check["kind"] == "pole_zero_sets":
+                found = next((p for p in plots if p[0].lower() == check["plot"].lower()), (None, [], []))
+                wrong = unlike(check["poles"], roots(found, "pole("), check) or unlike(check["zeros"], roots(found, "zero("), check)
+                if wrong:
+                    return "wrong", wrong
+                continue
             if check["kind"] != "measure":
                 return "unjudged", check["kind"]
             line = next((line for line in done.stdout.splitlines() if line.lower().split("=")[0].strip() == check["name"].lower()), None)
