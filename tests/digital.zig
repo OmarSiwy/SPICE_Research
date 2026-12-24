@@ -1,7 +1,6 @@
 //! Suite: the digital primitives in the analog transient. A ripple counter
 //! of toggle flip-flops on a pulse clock counts its rising edges, each
 //! output edge where an event-driven model of the same counter puts it;
-//! the step machine (whose stage points never commit) counts the same;
 //! a NAND gate follows its inputs. The flip-flops' bits are committed state,
 //! their clock crossings located on the dense output (the transient's
 //! watched crossings), their outputs the bridge's RC edges.

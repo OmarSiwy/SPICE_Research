@@ -331,8 +331,8 @@ test "a chain with replay takes the loop's steps with fewer evaluations, inside 
     }
 }
 
-test "replay with ngspice's point or with the step machine is refused by name" {
-    // Oracle: the rule was judged with the updated point and the trapezoid alone (DECISIONS RB3).
+test "replay with ngspice's point is refused by name" {
+    // Oracle: the rule was judged with the updated point alone (DECISIONS RB3).
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
