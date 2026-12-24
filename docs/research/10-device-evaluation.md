@@ -93,7 +93,7 @@ Round 4's own PSP103 ratios (0.54 to 0.65; 2.05 to 2.08) did not reproduce; the 
 
 Ordered by what I would test first.
 
-1. **How many shapes a real library has** (r5-eval-K6). Three cards were tried. It decides whether kernels can be built ahead.
+1. **Kernels for a real library's cards** (kernel-real-cards). None of SkyWater's 921 transistor cards has one, and none loads: the model's declared ranges refuse them first. Three shapes may serve most of them (estimated).
 2. **In-core time of the kernel**, iteration counts and grids: not reported when this was written.
 3. **PSP103's kernel was removed on branch `vera`** with no reason recorded (r5-eval-PSP).
 4. **Mixed cards in one vector** (r5-eval-K2) measured free, but the library still takes one card a run.

@@ -1,0 +1,56 @@
+# the clause for the worst solve (HF13) and the way back of a stalled one (HF14): ab.py and worst solves, main 1e71024c, held-flows bc8b8ae5, Ryzen 9 3950X
+# w_<size>[_ten]_x<n>: logic_<size>, with ten bond wires, every time n times as long, from a given start. 'exact against default': linear=sparse_lu (A), default (B)
+exact against default
+w_1k_x1                A    187.60 ms  B    167.04 ms  B/A 0.896 (0.880 to 0.946)  BYTES DIFFER
+w_1k_ten_x1            A    285.77 ms  B    251.95 ms  B/A 0.883 (0.823 to 0.939)  BYTES DIFFER
+w_1k_x30               A    428.96 ms  B    438.44 ms  B/A 1.021 (1.014 to 1.081)  BYTES DIFFER
+w_1k_ten_x30           A   1906.08 ms  B   1913.47 ms  B/A 0.992 (0.951 to 1.093)  BYTES DIFFER
+w_10k_x1               A   2065.95 ms  B    374.29 ms  B/A 0.175 (0.159 to 0.199)  BYTES DIFFER
+w_10k_ten_x1           A   2321.20 ms  B    678.42 ms  B/A 0.279 (0.273 to 0.292)  BYTES DIFFER
+w_10k_x30              A   5431.56 ms  B   1628.13 ms  B/A 0.302 (0.294 to 0.312)  BYTES DIFFER
+w_10k_ten_x30          A   9666.50 ms  B   3424.07 ms  B/A 0.353 (0.338 to 0.376)  BYTES DIFFER
+geometric mean         B/A 0.504, 1 worker(s) on 0-3
+main against new
+w_1k_x30               A    448.24 ms  B    455.24 ms  B/A 1.011 (0.984 to 1.026)  BYTES DIFFER
+w_10k_x30              A   1734.94 ms  B   1480.31 ms  B/A 0.850 (0.836 to 0.879)  BYTES DIFFER
+w_10k_x1               A    331.01 ms  B    337.92 ms  B/A 1.019 (1.002 to 1.039)  same bytes
+geometric mean         B/A 0.957, 1 worker(s) on 0-3
+w_1k_x30         exact      49 us  worst held solve     504 us (o--) 10.36  second     399 us  8.20
+w_1k_ten_x30     exact      72 us  worst held solve    1314 us (ttx) 18.30  second     679 us  9.45
+w_10k_x30        exact    5336 us  worst held solve    4111 us (o--)  0.77  second    4043 us  0.76
+w_10k_ten_x30    exact    6003 us  worst held solve   21029 us (ttx)  3.50  second    5567 us  0.93
+ALONE on 0-3 (others: 26% of a core)
+exact against default
+w_1k_x1                A     99.84 ms  B     97.94 ms  B/A 0.971 (0.922 to 1.118)  BYTES DIFFER
+w_1k_ten_x1            A    122.76 ms  B    136.47 ms  B/A 1.081 (1.034 to 1.129)  BYTES DIFFER
+w_1k_x30               A    217.59 ms  B    231.29 ms  B/A 1.063 (0.949 to 1.126)  BYTES DIFFER
+w_1k_ten_x30           A    804.16 ms  B    851.81 ms  B/A 1.059 (1.008 to 1.080)  BYTES DIFFER
+w_10k_x1               A    788.11 ms  B    176.01 ms  B/A 0.219 (0.203 to 0.231)  BYTES DIFFER
+w_10k_ten_x1           A    982.22 ms  B    279.81 ms  B/A 0.285 (0.278 to 0.297)  BYTES DIFFER
+w_10k_x30              A   1904.56 ms  B    861.38 ms  B/A 0.455 (0.410 to 0.466)  BYTES DIFFER
+w_10k_ten_x30          A   4041.07 ms  B   2006.29 ms  B/A 0.487 (0.436 to 0.512)  BYTES DIFFER
+geometric mean         B/A 0.598, 4 worker(s) on 4-7
+main against new
+w_1k_x30               A    233.06 ms  B    226.03 ms  B/A 0.970 (0.940 to 0.989)  BYTES DIFFER
+w_10k_x30              A   1071.81 ms  B    900.86 ms  B/A 0.853 (0.796 to 0.887)  BYTES DIFFER
+w_10k_x1               A    183.62 ms  B    185.70 ms  B/A 1.007 (0.934 to 1.016)  same bytes
+geometric mean         B/A 0.941, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 19% of a core)
+# more pairs on decks without a stall, then on the longest layouts
+w_10k_x1               A    330.04 ms  B    330.50 ms  B/A 1.000 (0.950 to 1.024)  same bytes
+logic_1k_plain         A    169.67 ms  B    170.05 ms  B/A 1.002 (0.935 to 1.140)  same bytes
+geometric mean         B/A 1.001, 1 worker(s) on 4-7
+digital_pll            A    518.21 ms  B    516.37 ms  B/A 0.995 (0.962 to 1.037)  same bytes
+caravel_clocking       A    486.35 ms  B    491.06 ms  B/A 0.998 (0.941 to 1.061)  same bytes
+geometric mean         B/A 0.997, 1 worker(s) on 4-7
+ALONE on 4-7 (others: 26% of a core)
+digital_pll_use        A   2524.41 ms  B   2569.92 ms  B/A 1.014 (0.982 to 1.086)  BYTES DIFFER
+caravel_clocking_use   A   3300.17 ms  B   3269.13 ms  B/A 0.996 (0.969 to 1.007)  same bytes
+geometric mean         B/A 1.005, 1 worker(s) on 4-7
+ALONE on 4-7 (others: 37% of a core)
+# every solve logged, factor and solve together, before (main's way back) and after; ends: first run, second run, exact (o solved, t stalled, p spent, x exact, - not run)
+before, w_10k_x30:     o-- 692 mean 868 us; po- 6 mean 3647; t-x 41 mean 10076 worst 16487, f32 16.5 directions and f64 16.5
+before, w_10k_ten_x30: o-- 1221 mean 1397 us; po- 6 mean 6812; t-x 23 mean 12600 worst 22076, f32 21.2 and f64 21.2
+after, w_10k_x30:      o-- 674 mean 661 us; po- 20 mean 3181; to- 45 mean 2532 worst 3108, 16.1 directions and 2.8 behind its own factor; none exact
+after, w_10k_ten_x30:  o-- 1201 mean 962 us; po- 23 mean 4819; to- 22 mean 4421; ttx 1, 21413 us
+(the two logs were taken on a loaded machine: counts, and times for their ratio only)
