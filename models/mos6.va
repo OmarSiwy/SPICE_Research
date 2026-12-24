@@ -9,6 +9,8 @@
 // Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them;
 // RSH without NRD or NRS is no resistance, as in ngspice, not one square's.
 //
+// Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
+//
 // Laid out section for section like mos1.va; only the parameter set and the
 // drain-current block differ. Channel (mos6load.c): power-law Vdsat/Idsat,
 // the (2-u)u parabolic linear blend, lambda = lamda0 - lamda1*vb. Voltage
@@ -107,7 +109,7 @@ module mos6(d, g, s, b);
     real mode, vgsx, vbx, vdsx, sbody, vonp, von, vgst, lvgon, vdsat, vdsatm;
     real idsat, lam, clm, u, fu, id, gmch, qbs, qbd;
     real cgsm, cgdm, cgbm, cbase, vdd, vdd1, chgs, chgd, capgs, capgd, capgb;
-    real pcapgs, pcapgd, pcapgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
     // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
@@ -412,53 +414,27 @@ module mos6(d, g, s, b);
             chgd = cgsm;
         end
         // Constant overlap + averaged Meyer intrinsic.
-        // At the operating point $prev is not latched yet, and ngspice's
-        // MODETRANOP charge, which the transient's charge history starts
-        // from, is (2*half + overlap)*v (mos6load.c).
-        // ngspice stamps geq = ag0*C with no dC/dV term (NIintegrate at
-        // mos6load.c:875): vera_nodiff keeps the caps coefficients.
-        (* vera_nodiff *) if (analysis("static")) begin
-            capgs = cgso * weff * m + chgs;
-            capgd = cgdo * weff * m + chgd;
-            capgb = cgbo * leff * m + cgbm;
+        // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
+        // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
+        // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
+        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        capgs = chgs;
+        capgd = chgd;
+        capgb = cgbm;
+        vgsf = V(g, si);
+        vgdf = V(g, di);
+        vgbf = V(g, b);
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
         end else begin
-            capgs = cgso * weff * m + 0.5 * (chgs + $prev(chgs));
-            capgd = cgdo * weff * m + 0.5 * (chgd + $prev(chgd));
-            capgb = cgbo * leff * m + 0.5 * (cgbm + $prev(cgbm));
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
         end
-        // The first Newton iteration of a transient step (mos6load.c:821-867).
-        // MODEINITPRED extrapolates the gate charges from the last two
-        // accepted points. On the host's linear predictor that is the
-        // increment since the last accept at that accept's capacitance.
-        // MODEINITTRAN, the first step, stamps no gate-cap current or
-        // conductance; $abstime > 0 leaves out the t = 0 commit.
-        // ngspice's geq keeps the present capacitance, so the extrapolation
-        // is a second ddt() site per cap on a frozen copy of the voltage:
-        // (pcap - cap)*(V - V_accept) in value, no Jacobian, zero at every
-        // accepted point.
-        pcapgs = $prev(capgs);
-        pcapgd = $prev(capgd);
-        pcapgb = $prev(capgb);
-        (* vera_nodiff *) begin
-            vgsf = V(g, si);
-            vgdf = V(g, di);
-            vgbf = V(g, b);
-        end
-        if (analysis("static") || $simparam("iteration") != 1) begin
-            pcapgs = capgs;
-            pcapgd = capgd;
-            pcapgb = capgb;
-        end
-        @(initial_step("tran")) begin
-            if ($abstime > 0.0 && $simparam("iteration") == 1) begin
-                capgs = 0.0;
-                capgd = 0.0;
-                capgb = 0.0;
-                pcapgs = 0.0;
-                pcapgd = 0.0;
-                pcapgb = 0.0;
-            end
-        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ ty * mode * id;
@@ -472,12 +448,9 @@ module mos6(d, g, s, b);
         // exactly cap; ddt(cap*v) would add v*dcap/dv. Both plates are
         // evaluated in the type-corrected frame, where the two ty factors
         // cancel.
-        I(g, si) <+ capgs * ddt(V(g, si));
-        I(g, di) <+ capgd * ddt(V(g, di));
-        I(g, b)  <+ capgb * ddt(V(g, b));
-        (* vera_lte = 0 *) I(g, si) <+ (pcapgs - capgs) * ddt(vgsf);
-        (* vera_lte = 0 *) I(g, di) <+ (pcapgd - capgd) * ddt(vgdf);
-        (* vera_lte = 0 *) I(g, b) <+ (pcapgb - capgb) * ddt(vgbf);
+        I(g, si) <+ ddt(qmgs + cgso * weff * m * vgsf);
+        I(g, di) <+ ddt(qmgd + cgdo * weff * m * vgdf);
+        I(g, b) <+ ddt(qmgb + cgbo * leff * m * vgbf);
 
         if (gdrain > 0.0) I(d, di) <+ gdrain * V(d, di);
         else V(d, di) <+ 0.0;

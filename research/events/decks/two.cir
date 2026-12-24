@@ -1,0 +1,13 @@
+two relaxation oscillators on one supply resistor: their events come close together
+vin s 0 5
+rs s vdd 100
+cs vdd 0 100p
+ra vdd a 1k
+ca a 0 1n
+sa a 0 a 0 sm
+rb vdd b 1.3k
+cb b 0 1n
+sb b 0 b 0 sm
+.model sm sw(vt=2.5 vh=1 ron=10 roff=1e9)
+.tran 20n 60u uic
+.end

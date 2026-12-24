@@ -1,0 +1,13 @@
+step-down converter, 12 to 5 V, 500 kHz, its switch driven by a pulse
+vin in 0 12
+vg g 0 pulse(0 5 0 20n 20n 850n 2u)
+s1 in sw g 0 sm
+d1 0 sw df
+l1 sw out 10u
+c1 out e 22u
+r1 e 0 20m
+rl out 0 5
+.model sm sw(vt=2.5 vh=0.5 ron=50m roff=1e8)
+.model df d(is=1e-7 n=1.05 rs=30m cjo=200p tt=0)
+.tran 20n 200u uic
+.end

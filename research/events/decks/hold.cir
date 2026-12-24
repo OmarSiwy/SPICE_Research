@@ -1,0 +1,11 @@
+sample and hold: a sine through a switch onto 100 pF, a clock of 1 MHz, a buffer into an RC
+vin in 0 sin(0 1 100k)
+vc clk 0 pulse(0 5 100n 10n 10n 300n 1u)
+s1 in h clk 0 sm
+ch h 0 100p
+e1 b 0 h 0 1
+r1 b out 1k
+c1 out 0 20p
+.model sm sw(vt=2.5 vh=0.5 ron=100 roff=1e12)
+.tran 20n 40u uic
+.end

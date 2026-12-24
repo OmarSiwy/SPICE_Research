@@ -1,0 +1,16 @@
+ring of five inverters, each a switch against a resistor: every event makes the next
+vdd vdd 0 5
+.subckt inv a y vdd
+r1 vdd y 10k
+s1 y 0 a 0 sm
+c1 y 0 1p
+.ends
+x1 n5 n1 vdd inv
+x2 n1 n2 vdd inv
+x3 n2 n3 vdd inv
+x4 n3 n4 vdd inv
+x5 n4 n5 vdd inv
+.model sm sw(vt=2.5 vh=0.3 ron=500 roff=1e9)
+.ic v(n1)=0
+.tran 1n 1u uic
+.end

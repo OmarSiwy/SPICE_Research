@@ -304,7 +304,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     var next = state;
     var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
     next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
-    if (state.aimed < next.target) {
+    if (state.aimed <= next.target) {
         clipped = .{ .step = state.aimed - state.time, .lands = true };
         next.target = state.aimed;
     }
@@ -312,6 +312,7 @@ pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { Stat
     next.lands = clipped.lands;
     next.saved = state.proposed;
     assert(next.target <= lane.end + lane.grid.merge);
+    assert(next.step > 0);
     const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
     const w = coefficients.weights(method, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
@@ -428,6 +429,31 @@ test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short
     try testing.expect(landed_at_four);
     try testing.expectEqual(Status.done, clock.column(.status)[0]);
     try testing.expectEqual(@as(f64, 10), clock.column(.time)[0]);
+}
+
+test "a step sent back to an event lands on it: order 1 and a tenth of the step from there" {
+    // Oracle: dctran.c's rule for a step that lands on a breakpoint, which an event is once a step is sent to it. A
+    // lane of steps of 1 s finds an event at 0.4 of one: the retry takes 0.4 s, and the step after it at most a tenth.
+    const gpa = testing.allocator;
+    const lane: Lane = .{ .end = 100, .print_step = 1, .grid = .of(1), .kind = .ngspice, .method = .trapezoid };
+    var clock: Clock = try .init(gpa, &.{lane}, &.{100}, &.{ 0, 1 });
+    defer clock.deinit(gpa);
+    var columns: [5][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
+    var result: [1]Result = undefined;
+    while (clock.column(.proposed)[0] < 1) {
+        clock.attempt(weights);
+        clock.settle(&.{.{ .converged = true, .bound = 1e9, .promoted = 1e9 }}, &result);
+    }
+    clock.attempt(weights);
+    clock.settle(&.{.{ .converged = true, .bound = 1e9, .promoted = 1e9, .event = .{ .reject_and_clip = 0.4 } }}, &result);
+    try testing.expectEqual(Result.rejected, result[0]);
+    clock.attempt(weights);
+    try testing.expectApproxEqRel(@as(f64, 0.4), clock.column(.step)[0], 1e-12);
+    clock.settle(&.{.{ .converged = true, .bound = 1e9, .promoted = 1e9 }}, &result);
+    try testing.expectEqual(@as(u32, 1), clock.column(.events)[0]);
+    try testing.expectEqual(@as(u8, 1), clock.column(.order)[0]);
+    try testing.expect(clock.column(.proposed)[0] <= 0.1);
 }
 
 test "a lane that keeps failing Newton fails under the shortest step; its neighbour is untouched" {
