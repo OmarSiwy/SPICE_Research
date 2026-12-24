@@ -157,7 +157,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     assert(last.len == n);
     const site = context.site;
     const making = probe.begin(site.io);
-    const edges: events.breakpoints.Run = .{ .end = problem.lane.end, .merge = problem.lane.grid.merge, .held = problem.held };
+    const edges: events.breakpoints.Run = .{ .end = problem.lane.end, .merge = problem.lane.grid.merge, .held = problem.held, .corner = problem.lane.corner };
     var starts: [2]u32 = undefined;
     const breakpoints = try events.breakpoints.gather(gpa, context.circuit, &.{edges}, &starts);
     defer gpa.free(breakpoints);

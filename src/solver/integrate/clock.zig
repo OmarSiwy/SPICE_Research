@@ -87,6 +87,8 @@ pub const Lane = struct {
     kind: Grid,
     /// The method: the trapezoid or Gear-2, or backward Euler on a fixed grid.
     method: coefficients.Method,
+    /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
+    corner: f64 = std.math.inf(f64),
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),

@@ -1,0 +1,105 @@
+# The core's error by kinds of circuit (23 December 2026)
+
+Why: "0.70 of the error, none worse" stood on nineteen decks whose only rings were one ring in three sizes; on 57 cases it is 0.84, with rings at 1.8. One run repeats to four digits on most decks. What misled was too few kinds.
+So four verdicts that are on by default are judged again, on many kinds, and by pairs of runs where the time grid moves.
+
+## Line, committed before the first error was read
+
+**Arms**, one worker, the core at this branch's commit, all on ngspice's grid:
+
+| Arm | Pins |
+|---|---|
+| A | `bypass=none published=linearised linear=sparse_lu`: ngspice's mode |
+| B | A with `published=updated`: the point after Newton's last update |
+| C | B with `bypass=budget`: replay |
+| D | C with `linear=held_factor`: the held factor |
+| default | no pin: what a user gets. Under 500 transistors it is mostly A, for the plan replays only above |
+| 47 | ngspice 47, serial, KLU |
+
+An arm whose pin a circuit does not admit is left out there and named.
+
+**Verdicts.** 1, the published point (RB3, RB6): B over A. 2, replay's budget (RB1 to RB6): C over B. 3, the held solve's stop, cut and f32 (HF3): D over C. 4, internal nodes in the held matrix (HF12): D over C on the kind `nodes`, which counts nowhere else. For the paper, no verdict: default over 47.
+
+**Error.** Rms and worst over the watched nodes at the run's own points, against the reference. `fine`: ngspice at three short steps, taken to a step of zero (`research/testbed/fine.py`). `coverage`: one careful ngspice at a tenth of its longest step (branch `coverage`, by `analyses`); its own error, about a hundredth of what is judged, is in every arm alike.
+
+**Pairs.** All arms at the same 60 settings, `reltol`, `vntol`, `abstol` and `chgtol` together from 0.999 to 1.001 of their defaults. A ratio is the mean of one arm over the mean of the other; its standard error from twenty blocks of neighbours. ngspice in pairs too where one run takes under 5 s, else once and marked.
+
+**Kinds and families** are in `circuits.tsv`. A family's ratio is the geometric mean of its circuits', a kind's of its families', and the mean of all is over families, so one circuit in three sizes counts once.
+
+**Floor.** A circuit with less than 10 uV rms in both arms of a ratio says nothing; it is listed apart and enters no mean.
+
+**A verdict falls** if, in rms or in the worst error, the mean over all families is over 1.02, or any single circuit is over 1.10, each by two standard errors.
+Known before: verdict 1 has 1.28 on `ring_1k` (one run, against 47), so it falls on one circuit at least; what is asked is how many kinds do that and by how much.
+
+`n_logic_100` was in the list and left it before any error was read: ngspice finishes its reference at no tolerance. `logic_1k_resistive` stands for that family.
+
+**Found while checking which arms run, before any error was read** (`arms.py admits`). `linear=held_factor` pinned ends ten circuits' runs as `failed`, where other pins that do not apply are refused by name: five with a coil (`logic_1k_coil`, `logic_10k_coil`, `lc_vco`, `crystal_oscillator`, `load_switch`), `logic_1k_ammeter`, `opamp_macromodel`, `hussamp`, `ab_opamp`, `ab_integ`. They have no arm D at 719563d0. Since HF13 nine of them run; `opamp_macromodel` still ends as `failed`. The plan never chooses it there. The core's iteration count stops at 65,535.
+Several 10,000-transistor decks and the layouts take ngspice over 5 s, so there default over 47 stands against one run of ngspice.
+
+Bipolar circuits wait for the operating point `espice` is mending. The nine circuits held out by the coverage list are not touched.
+
+## Result (23 December 2026)
+
+102 circuits, 35,982 runs of the core at 719563d0, ngspice 47 ([every circuit](logs/verdicts.txt)). Arms C and D once more, 12,240 runs, at becf724b, since the held factor changed that evening (HF13, HF14; [log](logs/held-again.txt)): C has the same bits on all 102 circuits. Nine circuits are under the floor. Ratios are rms, worst error; the means' standard errors are at most 0.0015.
+
+| Verdict | Mean over families | Circuits over 1.10 | |
+|---|---|---|---|
+| 1. published point, B over A | 1.010, 1.010 | 4 of 86 | **falls**, on single circuits, not on the mean |
+| 2. replay's budget, C over B | 0.999, 1.000 | none of 86 | stands |
+| 3. held factor, D over C, 719563d0 | 1.000, 1.000 | none of 76, ten did not run | stood |
+| 3. the same, becf724b | 0.999, 1.012 | 1 of 85, one did not run | **falls** on one circuit's worst error |
+| 4. held factor with nodes of their own | 1.000, 1.000 | none of 7 | stands, on both |
+
+**Verdict 1, by kind** (rms): logic 1.012, wires 1.003, memory 1.025, amplifier 0.991, sampler 1.001, ring 1.035, resonator 1.001, power 0.972, layout 1.006.
+Over 1.10 in two kinds: `adder_monte_carlo` 1.30 (0.088 to 0.115 mV); the rings `ring_1k` 1.28, `ring_100` 1.23, `w_ring_many` 1.14. From 1.05 to 1.10: `latch`, `tran_chain_1k`, `v_ring_long`, `w_ring_wires`.
+Better by more than 5%: `snap` 0.83, `u_mixed_chain` 0.84, `v_ring_0v8` 0.91, `w_ring_0v9` 0.91, `load_switch` 0.94, `opamp_loop` 0.94. It goes both ways: the point is nearer the step's own solution, and the error of the steps, which it does not touch, decides the total.
+By default a circuit gets this point only where replay is on, from 500 transistors: `ring_1k` is then the one over 1.10.
+
+**Verdict 3 falls on `ab_opamp`**, a level 2 amplifier that the held factor could not take before HF13: worst error 8.3 +- 1.0 times the exact factor's, rms 1.14 (0.10 to between 0.11 and 3.0 mV over the 60 runs). The harm is in single points, 7 of 2,008 over 0.1 mV and other ones at other tolerances, at steps of 100 ns; so some solves end too early there, which is a reading of the pattern and not shown. The same with its deck mended (2 points, 0.22 mV). Only the pin takes it there: the plan chooses the exact factor.
+
+**Verdicts 2 and 3 were really tried:** replay on in every run of C, the held factor in every run of D, no circuit bit-equal to the arm before. The largest effect of replay on a circuit whose steps do not move is 0.14% (`opamp_open`), of the held factor 0.01% but for `ab_opamp`; `load_switch` and `charge_pump` change with every step.
+
+**Pairs mattered on four circuits**, whose steps move with the tolerances: `gm6`, `soi_ring`, `charge_pump`, `load_switch`. On the others a run repeats.
+
+**Four circuits say nothing, found afterwards** while judging verdict 5: eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
+
+### For the paper: default over 47
+
+On 77 BSIM4 circuits 66 are within 2% of ngspice 47's rms error. Mean over families 1.006, worst error 1.002, without one circuit, `pll_1k`; with it 1.090 and 1.063. Three things keep it from being said of every circuit:
+
+1. **A run that starts from given values lacks a corner.** With `uic` ngspice sets one at the first print step (`dctran.c`); the core does not. `pll_1k`: 463 mV rms where ngspice has 14.66. With that corner given from outside, by a source on an idle node, the core has 14.65 ([log](logs/first-print-corner.txt)). `ring_pss_1k` 69.0 to 65.9 mV for 66.2. DECISIONS SC13 named the difference as three points more, not what it can cost. **Mended the same evening** (SC14, [log](logs/given-values.txt)): with the corner in the core `pll_1k` has 1.000 of ngspice's error, and on 76 BSIM4 circuits, `crystal_oscillator` left out, default over 47 is 1.004 in rms and 0.999 in the worst error on the mean of 42 families, 67 circuits within 2%. Worse by more: `ring_1k` 1.28, `tran_chain_1k` 1.08, `w_ring_wires` 1.05, `sense_amp_column` 1.04, `logic_10k_awake` 1.03, `v_mixed_chain` and `caravel_clocking_use` 1.02.
+2. **`models/mos2.va` takes no square of drain and source resistance where a deck gives none**; ngspice takes one, and so do the nine other models here that have `nrd`. With `rsh` set the current is up to 1.6 times ngspice's: `ab_integ` 65 mV for 0.001, `ab_opamp` 0.042 for 0.0009. With `nrd=nrs=1` written into the deck both have ngspice's error ([log](logs/level2.txt)).
+3. **`gm6`, level 2 too, is 9 times further off** in its transient, at the same currents at rest. The cause was not looked for.
+
+The first judge passed over every circuit that ngspice ran only once, and with them `pll_1k`; the numbers of verdicts 1 to 4 were not touched by it.
+
+# Verdict 5: TR-BDF2 where a circuit holds a digital block (T10, T11)
+
+The plan takes the step machine for every transient with a digital share above zero, however small. Its ground (T11): 1.4 to 3.3 times fewer steps than the trapezoid at matched accuracy for 0.6 to 1.3 times the iterations, on two trains of slow pulses. Judged here: is it the better default on circuits of many kinds?
+
+## Line, committed before its runs
+
+**Decks.** Every circuit of `circuits.tsv` that runs, with one divider more (`toggle`), on two nodes of its own and with a clock that never moves. It draws no current and moves no waveform, so the references stay right; the plan sees a digital block and takes TR-BDF2 by itself. Arm S is that default. Arm T is the same deck with `integrator=trapezoid_gear2`.
+
+**Runs.** Seven levels of care, the four tolerances at 8, 4, 2, 1, 1/2, 1/4 and 1/8 of their defaults and the longest step at ngspice's times the root of that; at each level three runs, 0.1% apart, averaged.
+
+**Work** is Newton iterations, those of rejected steps included: each is an evaluation and a solve. **Work at equal error**: S's iterations at level 1 over T's at S's rms error, read off T's curve by a line in logarithms; where S's error lies outside T's curve the nearest end is taken and the circuit marked. Families, kinds and floor as above.
+
+**The verdict falls** if the mean of work at equal error over all families is over 1.00, or if at level 1 any circuit has over 1.10 of T's rms error for more iterations than T's.
+
+**Seen before the line:** `logic_1k_flipflop`, a logic of 1,000 transistors with one divider, took 639 steps, 483 rejections and 5,343 iterations by default; `logic_1k` without it takes 422, 0 and 1,180. It has no reference and is not judged.
+
+## Result: it falls (23 December 2026)
+
+4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 88 circuits, 82 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
+
+| S over T, geometric means | All | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Work at equal rms error | 1.58 | 1.81 | 1.99 | 1.41 | 1.37 | 1.72 | 1.38 | 1.55 | 1.17 | 1.44 |
+| Rms error at defaults | 0.34 | 0.40 | 0.31 | 0.28 | 0.45 | 0.43 | 0.24 | 0.48 | 0.14 | 0.52 |
+| Iterations at defaults | 2.66 | 2.99 | 3.47 | 2.71 | 2.07 | 2.84 | 2.41 | 2.41 | 2.39 | 1.95 |
+
+- **It buys accuracy and does not pay for it.** A user with one divider gets a third of the error for 2.7 times the iterations; the trapezoid reaches the same error for 1.7 times its own. Only `latch`, `adder_monte_carlo` and `soi_ring` are cheaper with TR-BDF2, 0.89 to 0.97.
+- **Fewer steps, the ground of T11, do not appear:** 1.46 times as many are tried, a rejected one counted. T11's decks are slow pulses that settle, where a restart behind every edge is the cost; `pulse_train`, the nearest here, has 0.98 of the steps and 1.19 of the work.
+- **A divider that switches**, `logic_1k_flipflop`: 640 steps, 465 rejections and 5,231 iterations by default, 422, 0 and 1,180 with the trapezoid pinned. It has no reference, so nothing is said of its error.
+- **Not measured:** time. Replay does not run with the step machine, so each iteration costs more there than here counted. Other digital blocks than a divider.

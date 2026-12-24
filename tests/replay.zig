@@ -390,7 +390,7 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
-    // A noise analysis is linear about the run's points, and no run with replay was compared with a refined one as it reads them (TN1).
+    // The noise of a transient reads the run's points, and is as near a refined run's with replay as without (research/tnoise_replay, TN1).
     const read = try run.preview(gpa, arena.allocator(), testing.io, .{
         .circuit = &circuit,
         .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
@@ -400,8 +400,8 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, read.refusal);
     for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {
-        try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
-        try testing.expectEqual(plan.Reason.replay_not_judged, row.plan.reasonOf(.bypass));
+        try testing.expectEqual(plan.Bypass.budget, row.plan.what.bypass);
+        try testing.expectEqual(plan.Reason.registered, row.plan.reasonOf(.bypass));
     };
 }
 

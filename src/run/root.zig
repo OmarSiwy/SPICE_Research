@@ -293,7 +293,7 @@ const Spine = struct {
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
-                } else if (spine.session.parameters.tnoise.len != 0) .noise_read else .none else .none;
+                } else .none else .none;
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,

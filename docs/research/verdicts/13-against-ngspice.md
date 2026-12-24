@@ -84,6 +84,7 @@
 - **The first report was wrong.** One run each on 19 decks read 0.70 and none worse. The only rings there were `ring_100`, `ring_1k` and `ring_10k`, which answer alike. *Do:* before "none worse", run circuits the change was not found on.
 - **Where not.** On a fixed grid the steps are the user's. The periodic suite extrapolates from 400 and 800 equal steps and fell at once when two of them were not.
 - **How it was found.** The `rivals` helper read ngspice's head and undid the rule alone in a build of it: the old digits came back.
+- **The runs that found it** (rivals, 23 December 2026, one run a circuit, against 45.2): head 5314f238 has 0.45 to 0.70 of the rms error on eleven switching circuits and 0.80 to 1.01 on nine others, at 0.99 to 1.05 times the points. On five of them a build of head without this rule gave 45.2's points, iterations and error to every digit printed; one without the test of the devices' currents gave head's ([equaliser.txt](../../../research/rivals/logs/equaliser.txt)).
 - **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
 - **On a card.** The same steps, the same launches.
 - **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
@@ -96,6 +97,15 @@
 - **What would decide it.** A BSIM4 or diode deck where the two builds of ngspice part, and what it does to the error there. The core has the linear model at hand wherever replay keeps it.
 - **On a card.** One reduction more over the devices, in the launch that evaluates them.
 - **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
+
+### NG-FirstPrint ngspice's corner at the first print step: TAKEN
+
+- **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and some points more. The core had none until 23 December.
+- **What it costs.** `pll_1k`, a PLL in transistors: 463 mV rms where ngspice 47 has 14.66. With a source on an idle node that has its one corner there: 14.65. `ring_pss_1k` 69.0 mV, 65.9 with it, ngspice 66.2. `lc_vco` and `crystal_oscillator` do not care.
+- **Built** (DECISIONS SC14), on ngspice's own grid alone: `pll_1k` 1.000 of 47's error, the four layouts at its points, rejections and iterations to the last one, 93 circuits from an operating point at the same bits.
+- **Lesson.** The difference was known and written down as three points more. *Do:* give a named difference its price on a circuit that remembers its start.
+- **On a card.** The host chooses the step.
+- **Best number.** 463 to 14.66 mV rms (measured in core). **Where:** `tran.Params.corner` in `src/analysis/tran.zig`; [given-values.txt](../../../research/kinds/logs/given-values.txt), [first-print-corner.txt](../../../research/kinds/logs/first-print-corner.txt).
 
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 

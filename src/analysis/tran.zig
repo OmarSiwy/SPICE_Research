@@ -42,6 +42,7 @@
 //! - `pub const Published = enum(u8)`: the point of a converged step a row publishes.
 //! - `pub const Crossing = struct`: a level a node's crossing of is an event.
 //! - `pub const Params = struct`: one transient.
+//!     - `pub fn corner(params: Params) f64`
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
@@ -141,6 +142,13 @@ pub const Params = struct {
     volts: f64 = 0,
     /// The crossings this lane watches; the caller owns them for the run.
     crossings: []const Crossing = &.{},
+
+    /// The breakpoint ngspice's grid has where no source has one: the first
+    /// print step of a run from given values (`dctran.c`, `uic`), "to reduce
+    /// ringing of current in devices"; infinity for none (DECISIONS SC14).
+    pub fn corner(params: Params) f64 {
+        return if (params.start == .initial and params.grid == .ngspice) params.print_step else std.math.inf(f64);
+    }
 };
 
 /// The most attempts one lane batch may take before a bug is assumed.
@@ -282,7 +290,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
 /// What the clock is asked for by `row`, on the grid `kind`.
 fn laneOf(row: Params, kind: clock.Grid) clock.Lane {
     const step_max = if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end);
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = kind, .method = row.method };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = kind, .method = row.method, .corner = if (kind == .ngspice) row.corner() else std.math.inf(f64) };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -411,7 +419,7 @@ fn Batch(comptime T: type) type {
                 watched.* = row.crossings;
                 // The spine refused a row that asks for a point the run does not publish.
                 self.published[index] = integrate.published.publishedBy(row.published, context.window, context.integrator == .step_machine, context.bypass == .budget).?;
-                run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.* };
+                run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
             }
             self.watch = try .init(own, crossing_lists);
             self.starts = try own.alloc(u32, count + 1);
