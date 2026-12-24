@@ -145,13 +145,13 @@ def main():
 
 def table():
     labels = WORDS[1:]
-    records = {label: {f[:-5]: json.load(open(os.path.join(OUT, label, f))) for f in sorted(os.listdir(os.path.join(OUT, label)))} for label in labels}
+    records = {label: {f[:-5]: json.load(open(os.path.join(OUT, label, f))) for f in sorted(os.listdir(os.path.join(OUT, label))) if f.endswith(".json")} for label in labels}
     print("\t".join(["deck", "nodes"] + [f"{label} {what}" for label in labels for what in ("run ms", "whole ms", "worst", "rms", "points")]))
     for name in sorted(set().union(*records.values())):
         cells = [name, str(next(r[name]["nodes"] for r in records.values() if name in r))]
         for label in labels:
             r = records[label].get(name, {"status": "not run"})
-            cells += [f"{1e3 * r['run']:.2f}", f"{1e3 * r['whole']:.1f}", *([f"{e:.2g}" for e in r["error"]] if r["error"] else ["-", "-"]), str(r["points"]) + ("" if r["reaches the end"] else " SHORT")] if "run" in r else [r["status"][:60], "", "", "", ""]
+            cells += [f"{1e3 * r['run']:.2f}", f"{1e3 * r['whole']:.1f}", *([f"{e:.2g}" for e in r["error"]] if r["error"] else ["-", "-"]), str(r["points"]) + ("" if r["reaches the end"] else " SHORT")] if "run" in r else [re.sub(r"/dev/shm/\S+: ", "", r["status"])[:60], "", "", "", ""]
         print("\t".join(cells))
 
 
