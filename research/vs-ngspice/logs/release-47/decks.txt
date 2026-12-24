@@ -1,4 +1,4 @@
-# points of the output, accepted steps, rejections, iterations and errors against the fine tables made with 45.2: the core before the rule (5baef9e3) and with it, its default and in ngspice's mode (bypass=none published=linearised), beside ngspice 45.2 and 47, both without XSPICE, KLU; the core reads the start as step 0, ngspice counts it
+# ONE RUN a deck. Points of the output, accepted steps, rejections, iterations and errors against the fine tables made with 45.2: the core before the rule (5baef9e3) and with it, its default and in ngspice's mode (bypass=none published=linearised), beside ngspice 45.2 and 47, both without XSPICE, KLU; the core reads the start as step 0, ngspice counts it
 caravel_clocking
    before             points   165 steps   164 rejected   0 iterations   454  rms 0.1200 worst 2.05 mV  other points from 0, 0.10 ps
    default            points   165 steps   164 rejected   0 iterations   458  rms 0.1020 worst 1.72 mV  other points from 0, 0.10 ps
