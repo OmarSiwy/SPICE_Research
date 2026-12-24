@@ -35,6 +35,9 @@ const none = std.math.maxInt(u32);
 const cut_inverse = 3e-3;
 /// The least that is carried on to the later rows of its column.
 const cut_carried = 1e-4;
+/// A pivot no larger than this of its diagonal is none. What it is to hold, a group of nodes on their way together, the
+/// solves' f32 rounds to 6e-8 of that diagonal: they would come out some 6% off here and worse below, and say solved.
+const unseen = 1e-6;
 
 /// One node's columns, and which of them and of those under it the nodes above still need.
 const Piece = struct {
@@ -195,7 +198,7 @@ const Scratch = struct {
 
 /// The thinned factor of the symmetric matrix whose lower triangle and
 /// diagonal `values`, one a slot of the pattern, holds at `structure`'s
-/// slots; null where a pivot is not positive. Left-looking, by columns: an
+/// slots; null where a pivot is under `unseen` of its diagonal. Left-looking, by columns: an
 /// entry of L under `cut` is left out as soon as its column is made. Made by
 /// `crew.size` workers of `pool`, each a unit of the tree, and not laid out yet.
 /// Caller owns the result and must `deinit` it with `gpa`. Errors: `OutOfMemory`.
@@ -240,7 +243,7 @@ pub fn symmetric(gpa: Allocator, structure: *const Structure, values: []const f6
 }
 
 /// The same factor's columns of L, on a structure that is one part: what a
-/// tree is cut by. Null where a pivot is not positive. Caller owns the
+/// tree is cut by. Null as `symmetric` is. Caller owns the
 /// result and must `deinit` it with `gpa`. Asserts one part.
 pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f64, cut: f64) Allocator.Error!?Rows {
     assert(structure.tree.parts == 1);
@@ -261,7 +264,7 @@ pub fn columnsOf(gpa: Allocator, structure: *const Structure, values: []const f6
 // ---- private ----
 
 /// The columns of node `node`, its branches being done; not `made` where
-/// one of theirs is not, or a pivot is not positive.
+/// one of theirs is not, or a pivot is under `unseen` of its diagonal.
 fn make(gpa: Allocator, scratch: *const Scratch, queue: *const Queue, structure: *const Structure, values: []const f64, cut: f64, pieces: []Piece, inverse: []f32, node: u32) Allocator.Error!void {
     const tree = &structure.tree;
     const of = tree.nodes[node];
@@ -297,7 +300,7 @@ fn make(gpa: Allocator, scratch: *const Scratch, queue: *const Queue, structure:
         // Taken before the pivot is judged, so that a refused one leaves the working column empty.
         const start: u32 = @intCast(columns.others.items.len);
         try scratch.take(gpa, columns, pivot, cut);
-        if (!(pivot > 0) or !std.math.isFinite(pivot)) {
+        if (!(pivot > unseen * values[structure.diagonal[j]]) or !std.math.isFinite(pivot)) {
             piece.state = .no_pivot;
             return;
         }
