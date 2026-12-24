@@ -326,6 +326,46 @@ test "a card is evaluated by the first kernel whose shape it has, else by its mo
     }
 }
 
+test "a kernel's transistor is asked what is inside it through its model" {
+    // Oracle: the model itself on the same card, its unknowns laid out as the circuit has them: the same bits. The second
+    // of two instances, on a card whose ends are nodes of their own.
+    const gpa = testing.allocator;
+    const geometry = [_]device.Parameter{
+        .{ .name = "w", .value = 0.4e-6 },  .{ .name = "l", .value = 0.1e-6 }, .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 },
+        .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 }, .{ .name = "rdsmod", .value = 1 }, .{ .name = "rsh", .value = 5 },
+        .{ .name = "nrd", .value = 1 },     .{ .name = "nrs", .value = 1 },
+    };
+    const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, &geometry);
+    defer gpa.free(card);
+    var given: [2][2 * 16]f64 = undefined;
+    var names: usize = 0;
+    for (&given, [_]device.Kind{ .bsim4va_ends_flags, .bsim4va }) |*values, kind| {
+        if (kind == .bsim4va) device.withoutKernel(.bsim4va, card);
+        var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = 4, .name_bytes = 4, .batches = 1 });
+        errdefer builder.deinit();
+        const nodes = [4]core.circuit.NodeId{ builder.node("d"), builder.node("g"), builder.node("s"), builder.node("b") };
+        const batch = try device.productionCard(&builder, .bsim4va, card, 2);
+        try testing.expectEqual(kind, batch.kind);
+        try batch.instance(&builder, &.{ nodes[1], nodes[0], nodes[2], nodes[3] }, &.{});
+        try batch.instance(&builder, &nodes, &.{.{ .name = "mfactor", .value = 3 }});
+        var circuit = try builder.finish();
+        defer circuit.deinit();
+        // A time, four nodes, then the drains' and the sources' inner ones; two points.
+        const x = [_]f64{ 0, 1, 0.9, 0.05, -0.1, 0.5, 0.95, 0.6, 0.07, 1, 0.1, 0.8, 0.6, -0.1, 0.5, 0.12, 0.6, 0.58 };
+        try testing.expectEqual(@as(u32, x.len / 2 - 1), circuit.unknown_count);
+        names = device.insideOf(circuit.batches[0]).len;
+        try device.inside(gpa, circuit.batches[0], 1, .{ .data = &x, .stride = x.len / 2, .first = 1 }, values[0 .. 2 * names]);
+    }
+    try testing.expect(names >= 9);
+    for (given[0][0 .. 2 * names], 0..) |value, at| {
+        errdefer std.debug.print("{d} of {d}: {d}\n", .{ at, names, value });
+        try testing.expect(std.math.isFinite(value) and value != 0);
+        // The second point has its drain below its source: another value.
+        if (at % 2 == 1) try testing.expect(value != given[0][at - 1] or at / 2 >= names - 3);
+    }
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(given[1][0 .. 2 * names]), std.mem.sliceAsBytes(given[0][0 .. 2 * names]));
+}
+
 test "a kernel at a voltage that is no number gives currents that are none, and its neighbours their own" {
     // Oracle: IEEE 754: an evaluation of a NaN or an infinity has no value,
     // as VerA's own returns for a NaN; `exp`'s clamp alone would turn it

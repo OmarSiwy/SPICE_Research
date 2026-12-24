@@ -76,6 +76,7 @@ pwl(t1 v1 t2 v2 ...) [td=delay]
 |---|---|
 | `.step [lin\|dec\|oct] [param] name start stop step`, `.step [param] name list value ...` | `dec` and `oct`: the last number is points a decade or octave |
 | `.save v(a) v(a,b) i(v1) node v1#branch` | |
+| `.save [all] @m1[gm] @m.x1.m1[id]` | values inside a device, in `.op`, `.dc` and `.tran` |
 | `.meas tran\|ac\|dc name trig ... targ ...` | `trig v(a) val=x rise\|fall\|cross=n\|last [td=]`, or `at=x` |
 | `.meas ... name find q at=x`, `find q when q=x` | |
 | `.meas ... name when q=x\|q [rise= fall= cross= td=]` | |

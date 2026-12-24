@@ -12,6 +12,7 @@
 //! - `pub const hidden`: marks a node the deck does not have.
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
+//!     - `pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 }`
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
 //! - `pub const Turn = struct`: where a device turns.
 //! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
@@ -78,6 +79,20 @@ pub const Names = struct {
         const instance = std.fmt.parseInt(u32, parts.next() orelse return null, 10) catch return null;
         if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
         return .{ .name = all.devices[batch][instance], .part = parts.rest() };
+    }
+
+    /// The batch and the instance of the device its deck calls `name`, in
+    /// small letters: `x1.m1`, or `m.x1.m1` as ngspice has it. Null for no
+    /// device. It reads every name: for the few a deck asks after.
+    pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 } {
+        const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
+        // Only a call's name goes before a point, and that starts with an 'x'.
+        const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
+        const plain = if (lettered) name[2..] else name;
+        for (all.devices, 0..) |batch, row| for (batch, 0..) |known, instance| {
+            if (std.mem.eql(u8, known, plain)) return .{ @intCast(row), @intCast(instance) };
+        };
+        return null;
     }
 };
 

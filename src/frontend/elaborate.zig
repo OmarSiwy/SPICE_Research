@@ -72,7 +72,7 @@ pub const Settings = struct {
     moves: bool = false,
     /// Whether an analysis is a noise.
     noise: bool = false,
-    /// Whether an analysis names every element: a sensitivity, a noise.
+    /// Whether the elements need their names: for a sensitivity, a noise, or a `.save` of what is inside one.
     names: bool = false,
     /// What this pass puts in another value's place.
     overrides: []const passes.Override = &.{},

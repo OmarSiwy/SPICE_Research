@@ -13,6 +13,7 @@
 //!
 //! Contents:
 //! - `pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of device `V`.
+//! - `pub fn exportInside(comptime V: type, comptime Own: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports what device `V` names of itself.
 //! - `pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, comptime name: [:0]const u8, comptime prefix: []const u8) void`: exports every entry of kernel `K` of device `V`.
 //! - `pub fn Model(comptime V: type, comptime name: [:0]const u8) type`: the entries of device `V`, one declaration per field of `abi.Cards` and `abi.Evaluations`.
 //!     - `pub const layout: abi.Layout`
@@ -34,6 +35,28 @@ pub fn exportModel(comptime V: type, comptime name: [:0]const u8, comptime prefi
     const M = Model(V, name);
     exportEntries(abi.Cards, M, name, prefix);
     exportEntries(abi.Evaluations, M, name, prefix);
+}
+
+/// Exports `abi.Inside` of model `name`, whose cards are device `V`'s: from
+/// an object of its own, with `Own` the model's source generated with
+/// `INSIDE` defined, or `V` itself where the source does not ask for it.
+pub fn exportInside(comptime V: type, comptime Own: type, comptime name: [:0]const u8, comptime prefix: []const u8) void {
+    const listed = tables.insideOf(Own);
+    const spelled = comptime list: {
+        var list: [listed.len][*:0]const u8 = undefined;
+        for (&list, listed) |*into, one| into.* = std.fmt.comptimePrint("{s}", .{Own.op_vars[one.variable]});
+        break :list list;
+    };
+    exportEntries(abi.Inside, struct {
+        const names: abi.Names = .{ .count = spelled.len, .list = &spelled };
+        fn values(chunk: *const abi.Chunk) callconv(.c) void {
+            if (comptime listed.len == 0) return;
+            const given: *const V.Model = @ptrCast(@alignCast(chunk.card));
+            if (comptime V == Own) return evaluate.Evaluation(V).inside(given, chunk);
+            const own = card.Card(V).as(Own, given);
+            evaluate.Evaluation(Own).inside(&own, chunk);
+        }
+    }, name, prefix);
 }
 
 /// Exports every entry of `K`, a kernel VerA generated of device `V` on the
