@@ -14,12 +14,18 @@
 //!     - `pub const site_count`, `row_count`, `instance_fields`, `state_fields`, `value_count`
 //!     - `pub const word_count`, `generator_list`, `seed_writes`, `flows`, `outputs`, `residual_count`
 //! - `pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout`: its layout record.
+//! - `pub fn insideOf(comptime V: type) []const Inside`: the values a model names of itself.
+//! - `pub const Inside = struct`: one of them.
 //! - `pub fn constants(comptime V: type) []const ...`: VerA's `jac_const`, or none.
 //! - `pub fn toWord(value: anytype) f64`, `pub fn fromWord(comptime Field: type, word: f64) Field`
 //! - `pub fn bits(comptime mask: u64) []const usize`: the set bits of a mask, ascending.
 
 const std = @import("std");
 const abi = @import("vera_abi");
+
+/// A value a model names of itself: its position in VerA's `op_vars`, and
+/// whether devices side by side add it up.
+pub const Inside = struct { variable: usize, adds_up: bool };
 
 /// The most unknowns or charge sites a core device holds: one bit each in a `u64`.
 const unknowns_max = 64;
@@ -130,6 +136,25 @@ pub fn layout(comptime V: type, comptime name: [:0]const u8) abi.Layout {
         .field_names = &field_names,
         .state_defaults = &state_defaults,
     };
+}
+
+/// The operating-point variables of device `V` whose declaration says in
+/// what unit they are; one without is the model's own business. By its unit
+/// a current, a conductance, a charge, a capacitance or a power adds up over
+/// devices side by side.
+pub fn insideOf(comptime V: type) []const Inside {
+    @setEvalBranchQuota(1_000_000);
+    var list: []const Inside = &.{};
+    for (if (@hasDecl(V, "op_vars")) V.op_vars else [0][]const u8{}, 0..) |name, variable| {
+        const units = for (V.decl_meta) |row| {
+            if (row.kind == .variable and std.mem.eql(u8, row.name, name)) break row.units orelse continue;
+        } else continue;
+        const adds_up = for ([_][]const u8{ "A", "S", "A/V", "C", "coul", "F", "W" }) |unit| {
+            if (std.mem.eql(u8, units, unit)) break true;
+        } else false;
+        list = list ++ [1]Inside{.{ .variable = variable, .adds_up = adds_up }};
+    }
+    return list;
 }
 
 /// VerA's `jac_const`: the constant partials of the columns its body does not differentiate by.

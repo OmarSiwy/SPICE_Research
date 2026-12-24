@@ -1,4 +1,4 @@
-refused	ac/behavioural_capacitor_gf180_mim.sp	no function is called 'v'
+refused	ac/behavioural_capacitor_gf180_mim.sp	a value that follows a voltage or a current of the circuit is not built
 pass	ac/bench_adversarial_extreme_values.sp	
 pass	ac/bench_bjt_common_emitter.sp	
 pass	ac/bench_medium_ladder_filter.sp	
@@ -37,7 +37,7 @@ pass	ac/divider_phase_minus90.sp
 pass	ac/floating_ac_source.sp	
 pass	ac/hfet2_zero_vds_gds.sp	
 refused	ac/hicum2_collapsed_resistors.sp	hicumL2_va has 5 nodes and this element names 4
-refused	ac/inductor_coil_geometry.sp	neither this element nor a model gives it a value
+refused	ac/inductor_coil_geometry.sp	'nt' of a model of type l is not built
 refused	ac/kinduc_k_exact.sp	the engine has no 'K' element
 refused	ac/kinduc_tempco.sp	the engine has no 'K' element
 pass	ac/lane_tail_15.sp	
@@ -132,8 +132,8 @@ pass	convergence/resistor_chain_31.sp
 pass	convergence/resistor_chain_64.sp	
 pass	convergence/resistor_chain_8.sp	
 pass	dc/ascending.sp	
-refused	dc/behavioural_resistor.sp	no parameter is called 'a'
-refused	dc/behavioural_resistor_gf180.sp	no function is called 'v'
+refused	dc/behavioural_resistor.sp	a value that follows a voltage or a current of the circuit is not built
+refused	dc/behavioural_resistor_gf180.sp	a value that follows a voltage or a current of the circuit is not built
 pass	dc/bench_bjt_diff_amp.sp	
 pass	dc/bench_dc_sweep_nested_sweep.sp	
 pass	dc/bench_dc_sweep_param_sweep.sp	
@@ -146,7 +146,7 @@ pass	dc/bench_sweep_cmos_inv_sizing.sp
 pass	dc/bench_sweep_nmos_wl_opt.sp	
 pass	dc/bench_sweep_pmos_wl_opt.sp	
 refused	dc/bsource_functions_ngspice.sp	the engine has no 'B' element
-refused	dc/bsource_split.sp	no parameter is called 'n1'
+refused	dc/bsource_split.sp	a value that follows a voltage or a current of the circuit is not built
 pass	dc/current_ascending.sp	
 pass	dc/current_descending.sp	
 pass	dc/descending.sp	
@@ -349,10 +349,10 @@ refused	hdl/veriloga_wide_ladder.sp	'.hdl' is no card this reader knows
 pass	hdl/veriloga_wrong_node_count.sp	'.hdl' is no card this reader knows
 refused	hspice/ac_poi.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
 refused	hspice/ac_poi_ngspice.sp	a sweep is 'dec', 'oct' or 'lin', its points, and two frequencies
-refused	hspice/behavioural_capacitor_ctype0.sp	no parameter is called 'a'
-refused	hspice/behavioural_capacitor_ctype1.sp	no parameter is called 'ctl'
-refused	hspice/behavioural_inductor_ltype.sp	no parameter is called 'vsa'
-refused	hspice/behavioural_resistor.sp	no parameter is called 'a'
+refused	hspice/behavioural_capacitor_ctype0.sp	a value that follows a voltage or a current of the circuit is not built
+refused	hspice/behavioural_capacitor_ctype1.sp	a value that follows a voltage or a current of the circuit is not built
+refused	hspice/behavioural_inductor_ltype.sp	a value that follows a voltage or a current of the circuit is not built
+refused	hspice/behavioural_resistor.sp	a value that follows a voltage or a current of the circuit is not built
 refused	hspice/behavioural_sources.sp	a controlled source by 'value' is not built, only a linear one
 refused	hspice/behavioural_time_delay.sp	a controlled source by 'delay' is not built, only a linear one
 refused	hspice/checks.sp	'.check' is no card this reader knows
@@ -545,8 +545,8 @@ refused	noise/balanced_temp_0.sp	noise at 0 degrees is not built, only at 27
 refused	noise/balanced_temp_125.sp	noise at 125 degrees is not built, only at 27
 pass	noise/balanced_temp_27.sp	
 refused	noise/balanced_temp_minus40.sp	noise at -40 degrees is not built, only at 27
-refused	noise/behavioural_resistor_noiseless.sp	no parameter is called 'out'
-refused	noise/behavioural_resistor_noisy.sp	no parameter is called 'out'
+wrong	noise/behavioural_resistor_noiseless.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.87889492e-09, not 2.0356861186096448e-09; kept: ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)
+pass	noise/behavioural_resistor_noisy.sp	
 pass	noise/bench_noise_amp_noise.sp	
 pass	noise/bench_noise_bjt_flicker.sp	
 pass	noise/clamped_output.sp	
@@ -574,7 +574,7 @@ refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
 pass	noise/isrc_input_total.sp	
-refused	noise/jfet_channel.sp	a resistor without noise is not built
+pass	noise/jfet_channel.sp	
 refused	noise/ngspice_mos1_cs.sp	an output between two nodes is not built
 pass	noise/ngspice_mos2_cs.sp	
 refused	noise/ngspice_mos3_cs.sp	an output between two nodes is not built
@@ -667,7 +667,7 @@ pass	op/resistor_model_geometry.sp
 refused	op/resistor_negative_ngspice.sp	-2e3 ohms: the engine takes a positive resistance
 pass	op/save_forms.sp	
 pass	op/series_sources.sp	
-refused	op/sky130_opvars.sp	Operating Point: no column @m.xn.msky130_fd_pr__nfet_01v8[id]
+pass	op/sky130_opvars.sp	
 refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
 pass	op/switch_s_none.sp	
 pass	op/switch_s_off.sp	
@@ -806,7 +806,7 @@ pass	reference/rlc_underdamped_step.sp
 pass	reference/stiff_two_time_constants.sp	
 pass	reference/voltage_switch_hysteresis.sp	
 refused	regression/asrc_tc_1.sp	the engine has no 'B' element
-refused	regression/asrc_tc_2.sp	no function is called 'v'
+refused	regression/asrc_tc_2.sp	a value that follows a voltage or a current of the circuit is not built
 wrong	regression/bjt_card_tempco.sp	AC Analysis: i(vc1)[0] = -0.0828897007+0.000133708739j, not [-0.08262671638216418, 0.0001328753927276707]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bjt_card_vje.sp	
 pass	regression/bjt_instance_dtemp.sp	
@@ -926,8 +926,8 @@ pass	tf/negative_bias.sp
 pass	tf/second_source.sp	
 wrong	tf/tiny_input_conductance.sp	Transfer Function: input_resistance[0] = 1e+30, not 1e+20
 pass	tran/bbd_ten_cells.sp	
-refused	tran/behavioural_capacitor.sp	no parameter is called 'a'
-refused	tran/behavioural_inductor.sp	no parameter is called 'vsa'
+refused	tran/behavioural_capacitor.sp	a value that follows a voltage or a current of the circuit is not built
+refused	tran/behavioural_inductor.sp	a value that follows a voltage or a current of the circuit is not built
 pass	tran/bench_bypass_burst_clock.sp	
 pass	tran/bench_bypass_gated_branch.sp	
 wrong	tran/bench_bypass_idle_ladder.sp	Transient Analysis: v(m4)[47] = 0.0896454938, not 0.09057576266410071

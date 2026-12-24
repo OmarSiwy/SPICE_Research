@@ -17,6 +17,7 @@
 //!     - `pub fn same(a: [*]const f64, b: [*]const f64) callconv(.c) bool`
 //!     - `pub fn setGmin(card: [*]f64, siemens: f64) callconv(.c) void`
 //!     - `pub fn fill(card: [*]f64, comptime given: anytype) abi.Status`: a shape's card.
+//!     - `pub fn as(comptime Own: type, given: *const V.Model) Own.Model`: a finished card for the device made of the same source for another use.
 //!     - `pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, value: f64) callconv(.c) abi.Status`
 //!     - `pub fn collapse(card: [*]const f64, roots: [*]u8) callconv(.c) void`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
@@ -137,6 +138,23 @@ pub fn Card(comptime V: type) type {
             return finish(card);
         }
 
+        /// The finished card `given` for `Own`, a device VerA made of the
+        /// same source for another use: every field by its name, but what the
+        /// set-up keeps, which each device computes for itself. A compile
+        /// error where the two do not declare the same fields.
+        pub fn as(comptime Own: type, given: *const V.Model) Own.Model {
+            @setEvalBranchQuota(1_000_000);
+            const fields = comptime @typeInfo(V.Model).@"struct".field_names;
+            comptime std.debug.assert(fields.len == @typeInfo(Own.Model).@"struct".field_names.len);
+            var own: Own.Model = .{};
+            inline for (fields) |field| {
+                if (comptime isSetUp(field)) continue;
+                @field(own, field) = @field(given, field);
+            }
+            if (@hasDecl(Own, "setup")) Own.setup(Bare, &own);
+            return own;
+        }
+
         /// Sets instance field `name` (any case) of the layout's fields.
         pub fn instance(fields: [*]f64, name: [*]const u8, name_len: usize, to: f64) callconv(.c) abi.Status {
             inline for (T.instance_fields, 0..) |field, k| if (std.ascii.eqlIgnoreCase(name[0..name_len], field)) {
@@ -186,6 +204,11 @@ pub fn Card(comptime V: type) type {
 
 // ---- private ----
 
+/// Whether a field of VerA's `Model` is what its `setup` keeps, or its mark that it ran.
+fn isSetUp(field: []const u8) bool {
+    return std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok");
+}
+
 /// Each parameter of VerA's `Model`, paired with its field: every field
 /// but the host's (`...__`), what the set-up derives (`...__retained`) and its cache, by its own name or, for a
 /// Zig keyword or primitive VerA marks with a trailing `Z` (its
@@ -194,7 +217,7 @@ fn parameterFields(comptime V: type) []const [2][]const u8 {
     @setEvalBranchQuota(1_000_000);
     var list: []const [2][]const u8 = &.{};
     for (@typeInfo(V.Model).@"struct".field_names) |field| {
-        if (std.mem.endsWith(u8, field, "__") or std.mem.endsWith(u8, field, "__retained") or std.mem.eql(u8, field, "su") or std.mem.eql(u8, field, "su_ok")) continue;
+        if (std.mem.endsWith(u8, field, "__") or std.mem.endsWith(u8, field, "__retained") or isSetUp(field)) continue;
         const stem = field[0 .. field.len - 1];
         const keyword = field[field.len - 1] == 'Z' and (std.zig.Token.keywords.has(stem) or std.zig.primitives.isPrimitive(stem));
         list = list ++ .{.{ if (keyword) field[0 .. field.len - 1] else field, field }};
