@@ -44,7 +44,7 @@ the integrator's history are two books of one charge. They differ by what the la
 
 ## The repair, proposed (settled on 24 December 2026: not needed)
 
-The two books were one. The trial's own sum ran a whole step late (`$prev` of a variable not yet assigned), by 7.6e-13 C after the first step of `add20`; with that mended they are equal to the bit at every one of 6,470 accepted points of five circuits. A second fault
+The two books were one. The trial's own sum ran a whole step late (`$prev` of a variable not yet assigned), by 7.6e-13 C after the first step of `add20`; with that mended they are equal to the bit at every one of 6,468 accepted points of five circuits. A second fault
 stopped four of them still: `cgd` jumped at threshold in levels 2 and 3, by an omission of ours (DECISIONS M6). Nothing in the engine's history had to change.
 
 
