@@ -27,7 +27,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | P8 | f32 preconditioner only under a scaled condition of 1/eps | TAKEN | A real grid was 1.2e9 raw and 1.8e6 scaled, so the scaling is what admits it |
 | L1, L11, K7 | Dense LU first, then only as a pin | TAKEN | It is the sparse solver's judge. ESpice measured dense 2 to 4x slower at small sizes |
 | L6, L12 | Requirement codes checked at compile time | TAKEN | Two device codes are still unchecked (request 13) |
-| L7 | An internal unknown is tested as a current | OPEN | See D-L7: wrong for BSIM4 with resistance networks |
+| L7 | An internal unknown is tested as what its layout record says | TAKEN | See D-L7 and HF12; until then as a current, which was wrong for BSIM4 with resistance networks |
 | L13, B9, T15, SS12, K20, TK9, ML6, P14, W1, W6 | File lists, style exemptions, shared helpers | TAKEN | No performance content |
 | B1 | Rings in place of chains, and a failing case kept | TAKEN | The failing case found the ordering bug (D-K5). Keep one case that hurts |
 | B2, B3, B7, B12, W4 | Shape of a case, a gap case and the report | TAKEN | Holds |
@@ -35,7 +35,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | B10 | Case sizes chosen to suit dense LU | DISCARDED | Resized under sparse LU |
 | B11 | An ensemble draws the supply, not the devices | OPEN | See D-B11 |
 | R1 | One table of known gaps | TAKEN | See T-Gap |
-| R2 | A6 and S4 outside `src/analysis/` | OPEN | They could not compile as analyses then. Transposed solves exist since SS2, so A6 can move once a trajectory is recorded |
+| R2 | A6 and S4 outside `src/analysis/` | OPEN | They could not compile as analyses then. Transposed solves exist since SS2; A6 moved on 23 December 2026 (`src/analysis/tnoise.zig`), S4 is left |
 | R4 | ngspice's truncated error constants | TAKEN | Exact 1/12 and 2/9 move the steps off its grid |
 | R6, R12, P10 | Earliest crossing by bisection; crossings and breakpoints within the grid's resolution merged | TAKEN | Without P10 a clock ticked twice on a zero-length step |
 | R7 | Defect at two Gauss points, charge carried between steps | TAKEN | Resetting the ledger made the audit 2.3 to 4.7x worse in round 3 |

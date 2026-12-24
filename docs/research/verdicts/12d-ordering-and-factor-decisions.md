@@ -2,6 +2,8 @@
 
 ### D-K1 Full block triangular form (Tarjan) with minimum degree per block: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Counted on transient matrices, supplies out: see `ES-BTF`. ESpice's order by blocks fills as ours does on `ring_10k`, to the entry.
+
 - **What it is.** Order each strongly connected block alone; natural order where it fills less (ESpice #46).
 - **Reasoning.** KLU first splits the matrix into strongly connected blocks (Tarjan), orders each alone and factors only the diagonal blocks. The core took one piece of that: grounded branches and lone columns go first (K5, PA3). The rest was closed because extracted designs are one connected block (ESpice's census, and round 3 repeated it).
 - **What it assumed.** Post-layout circuits, where coupling capacitors join everything. At an operating point without capacitors a MOS gate draws no current, so logic is one-way and falls into many small blocks; that is why the wave-order start works. The new pattern without capacitors (ST7) has exactly that structure, and nobody has counted its factor by blocks.
@@ -33,6 +35,8 @@
 
 ### D-K6a Flat slot tape for small factors: DISCARDED
 
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). `sram_100` (34 unknowns, 353 pairs) and `ring_100` (48, 170), a factor and a solve: ESpice's tape 0.9 and 1.0 us, our columns 1.2 and 1.2, our lanes 0.7 and 0.6, KLU 1.5 and 1.5. *Why a tape beats columns:* no loop bounds, no scatter and gather, 12 bytes a pair that stay in L1. *Why the lanes beat it:* four rows an instruction, though they do 1.7 to 2.3 times the operations. It writes the matrix into the zeroed L + U pattern, which O-NV bars in any case.
+
 **2026-12-22, campaign, both paths.** On a card: closed, measured: a flat tape is one thread's chain, 102 to 149 ns a dependent step on a card against 0.84 to 1.03 on a core.
 
 - **What it is.** For a small factor, unroll the elimination once into a flat list of (target, left, right) slot triples and run it as one loop, with no column bookkeeping.
@@ -42,7 +46,7 @@
 - **What would improve or reopen it.** Circuits under 32 unknowns get neither. At 54 unknowns the general factor takes 0.90 us and the prototype's tape 0.84, so there is little left: test only if a case under 32 unknowns ever matters.
 - **Evidence.** Left out at the port, then measured by round 5 beside the lane factor, which won. Best number: 1.8 to 2.1x KLU against 2.9 to 5.0x for lanes (prototype, one core). [DECISIONS K6](../../DECISIONS.md#the-sparse-lu), [linear writer's verdict](../verdicts/06b-linear-solver-factor-2.md). Code: none.
 
-### D-K6b Subtree and multicore refactor: OPEN: re-judge for large fronts
+### D-K6b Subtree and multicore refactor: TAKEN (one lane's tiles on up to four workers)
 
 **2026-12-23: built** for one lane's tiles on up to four workers (DECISIONS SO11, `crew.zig`).
 
@@ -220,3 +224,12 @@
 - **What it assumed.** A ladder of many iterations from zero volts. The wave and torn starts avoid most of it, where they apply.
 - **What would improve or reopen it.** The core's shuffled mesh from a cold start (61 iterations, 2.4 s) is the test. Kill if the torn start covers every case where fill grows over 1.5x.
 - **Evidence.** Fill grew from 8.9x to 26.5x over 20 pivot changes on `logic_bsim4_10k`; the reorder took the run from 42.2 to 30.3 s. Best number: 1.4x of a run (measured, ESpice). [02-baseline, The operating point](../sources/espice/02-baseline.md#the-operating-point), [ESpice index, Ranking](../sources/espice/README.md#ranking). Code: missing.
+
+### D-HF11 No dissection for an exact factor that the held one leaves idle (core HF11): TAKEN
+
+- **What it is.** The held factor is made and its entries counted before the dissection is ordered. If it is the cheaper even against the best share of minimum degree's pairs that a dissection ever gave, no dissection is made.
+- **Reasoning.** D-OR3 asks whether an ordering repays itself; nobody asked whether anyone would factor under it. On `logic_10k`, `digital_pll` and `caravel_clocking` it was 43, 42 and 50% of the symbolic step, and every transient ran behind the held factor.
+- **What it assumed.** A bound for small matrices: eleven of 541 to 20,934 unknowns gave 0.67 of minimum degree's pairs at best and 3.98 at worst, so 0.6 stands for them and 0.38 above. A bound is not a proof.
+- **What it costs.** Whatever does factor exactly then has minimum degree's order: `logic_10k`'s operating point, 33 million pairs for 23, twice. The `factor` region took 43.7 ms for 36.4 on one core.
+- **What would improve or reopen it.** A circuit whose held factor falls back often.
+- **Evidence.** [DECISIONS HF11](../../DECISIONS.md#the-held-factor-candidate-as-linear-part), [research/setup](../../../research/setup/README.md).

@@ -299,7 +299,9 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 
 ### ES-bbd Bordered block diagonal form with block bypass: DISCARDED (the border costs more than the whole factor)
 
-**2026-12-23, by the clock** ([research/espice](../../../research/espice/README.md)). Given the best partition a flat circuit has (blocks to 64, a border to 511), ESpice's engine takes 3.1 to 23 times its own flat factor; it can cut four of eleven decks.
+*Why it loses:* it factors every block dense. A ring of 27 nodes has 83 entries of 729, and `sram_10k` cut at 64 unknowns leaves 364 blocks of up to 53, each made dense with its share of the border. It would need blocks that are dense, which a circuit has not, or many blocks asleep, which replay (RB1) already uses without a border.
+
+**2026-12-23, by the clock** ([research/espice](../../../research/espice/README.md)). Given the best partition a flat circuit has (blocks to 64, a border to 511), ESpice's engine takes 3.1 to 23 times its own flat factor; it can cut four of twelve decks.
 
 **2026-12-22, campaign, both paths.** Counted with METIS's cuts on `gpio_control_block`, `digital_pll`, `caravel_clocking`, two meshes and `RAM128`. The border is 2 to 28% of the unknowns and nearly dense once the blocks are gone: 1.0 to 14 times the pairs of a whole nested-dissection factor, against a line of 0.3. Its good half, skipping blocks that did not change, is what a held factor does with no border at all. [counts](../../../research/campaign/last/logs/blocks.txt).
 
@@ -345,3 +347,72 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Priced.** A product and four more recurrences a solve: some 7 ms of 72 on one worker of `logic_10k`, so 2.2 us a direction on two workers and 0.3 on 16. A meeting of two costs 0.08 to 0.13 us on three EPYCs (measured: two flags and an answer).
 - **What would improve or reopen it.** 16 real cores where a meeting takes over 0.3 us; and then the true residual looked at, with a restart, since f32 recurrences drift.
 
+### zen-loads Load an indexed row instead of gathering it: TAKEN
+
+- **What it is.** The held solve's sweeps and product read eight entries of a vector by index. A gather does it in one instruction; eight plain loads and the shuffles that join them do it in more.
+- **Reasoning.** On AMD's processors before Zen 4 the gather is microcode. On a Ryzen 9 3950X it took some 16 cycles for eight `f32`, the loads 6. The compiler's `fast_gather` says which host is which, so no list of ours is needed.
+- **Measured.** Whole runs, one core, pairs, same bytes: layouts 0.86, `logic_10k` 0.93; circuits with an exact factor unmoved. The older tables taken on EPYCs, AMD's too, probably stand too low; none was repeated.
+- **What would improve or reopen it.** A Zen 4 or 5 host, where gathers are better and nobody timed them here.
+- **Evidence.** DECISIONS HF10; `research/audit/`.
+
+### short-index Row indices of two bytes: TAKEN
+
+- **What it is.** Up to 65,535 unknowns an index fits a `u16`; four are taken in one 64-bit load.
+- **Reasoning.** After the loads above the loop was bound by them: 34 loads for 16 entries, two a cycle. Two bytes leave 22, and a quarter of the bytes read.
+- **Measured.** On top of `zen-loads`: layouts 0.94, `logic_10k` 0.96, same bytes. Vectors longer than 65,535 keep four bytes, so there the gain is missing.
+- **On a card.** Two thirds of an entry's bytes in `f32`; argued, not timed.
+- **What would improve or reopen it.** Offsets from the row's own number for larger circuits.
+- **Evidence.** DECISIONS HF10; `research/audit/`.
+### mx-top-shared The top of the held factor's tree shared by every worker: DISCARDED
+
+- **What it is.** After HF7 a node above the parts is products with every row independent: what it reads of the parts, its triangle's thinned inverse, that inverse turned. One worker did them for the top node. Here each worker takes a stretch of whole cache lines of each product, balanced by entries, from vector to vector so that nothing is copied back.
+- **Reasoning.** A cycle counter in every worker showed where a direction goes on four cores: the busiest worker spends 5.4 of 19 us above the parts, and the others wait for it. The critical path had 50,000 entries where an even share is 30,000.
+- **What it assumed.** A gain of about 5% of a run. It gave 0.7%. The top went from 3.1 us to 2.4, not to 0.8: its three products are 0.3 to 0.6 us each once shared, a barrier costs 0.2 to 0.3, and each worker now fetches lines the one had already.
+- **Lesson.** Independent is not the same as large enough. Below about a microsecond a product is not worth sharing on this machine.
+- **What it showed besides.** The parts' own sweeps take 6.0 us a direction on four workers, where one worker's time over four is 3.9. Not for lack of full slices (45 of 16 rows against 20 narrower ones); what each slice pays to read and write its own rows, one at a time, is the first suspect.
+- **What would improve or reopen it.** Layouts past 50,000 unknowns, whose top is larger; or a cut that prices the top as shared, which changes bits.
+- **Evidence.** [DECISIONS HF7](../../DECISIONS.md#the-held-factor-candidate-as-linear-part). Branch `held-cores` (d7351a92).
+
+### mx-slices-cheapest Slices of the held sweeps cut by measured prices: DISCARDED
+
+- **What it is.** The rows of a level are cut into slices of 16, 8, 4 and 1, each as long as its longest row. The cut took the widest that fits. Here the set-up picks, for each level, the widths whose priced sum is least, so that a long row does not make fifteen short ones read padding.
+- **Reasoning.** Prices measured on a Ryzen 9 3950X, in cycles, for a slice of length `l`: 41 + 11 l at 16 rows, 24 + 5.5 l at 8, 15 + 3 l at 4, 7 + 1.6 l at 1. By them the sweeps should cost 0.942 on one worker and 0.896 on four on `digital_pll`, 0.987 and 0.969 on `logic_10k`: 1.1% and 1.6% of a run.
+- **Measured** (whole runs, same bytes, commit 446bfc7e for 86052cfc). One worker: 1.016 on `digital_pll`, 1.007 on `caravel_clocking`, 1.008 on `logic_10k`, 0.988 on `sram_10k`, 0.988 on `digital_pll_use`. Four: 0.989, 0.993, 1.046, 1.005, and 0.979 and 0.976 on the two long layouts: 0.998 over the six.
+- **Lesson.** A price a slice, taken alone and warm, leaves out what its neighbours do. A saving of a tenth of the sweeps on paper was nothing to 2% on the clock.
+- **What would improve or reopen it.** Long layouts alone (0.978 on four), timed again with more pairs; or slices that read and write their own rows at once, which changes every price.
+- **Evidence.** Branch `held-slices` at 86052cfc: 24 lines more in `slices.zig`, none in a sweep.
+
+### held-flows A coil's current and a source between two nodes taken out of the held solve: OPEN
+
+- **What it is.** A two-terminal element with its current as an unknown has the row `v_a - v_b - z i = r`, with `z = w L` for a coil at the step's weight `w` and `z = 0` for a source. The held solver takes that row out exactly. For a coil a branch of `1/z` joins `a` and `b`, in the held matrix and in what GCR multiplies by. For a source the rows of `a` and `b` become one, and where the other end is held by a source to ground, as an ammeter in the supply is, the merged node is ground. What was taken out is read back from its own row after the solve. The assembled system does not change, nor does the exact factor a solve falls back on.
+- **Reasoning.** Both need the same three things: an entry fed by more than one slot of the plane, a step in, a step out. The matrix GCR sees has nodes only, so no tolerance and no stop changes. A coil's branch in the held matrix is off by at most the ratio of the two steps, 2.1, and each coil is a change of rank one.
+- **Why the row does not stay in GCR.** Its unit is Newton's test of a current, 1e-12 A near zero. In f32 the rounding of the node voltages alone is more than that.
+- **Counted** (`research/flows/count.py`: a made-up block of 3,000 gates, f32, the core's stop, the held matrix factored whole; harder than our decks). At 1 ps 10 to 12 directions with 1, 10 or 100 coils of 0.1 or 1 nH, for 11 to 12 with an ideal supply. At 10 ps 36 to 42 for 38 to 40, but two solves of twelve stalled, both with ten coils behind a factor of half the step. With the row kept and its current near zero, nine of twelve stalled at 10 ps; at 1 mA it does as well as taken out. At 100 ps every solve stalls, the ideal supply's too.
+- **What it assumes.** `1/z` within some 1e5 of its nodes' own conductances, else f32 loses the difference of the two nodes: then f64 and the exact factor, as now.
+- **Not covered.** Mutual inductance, whose row names another current, and controlled sources: refused as today.
+- **Line proposed.** `logic_10k`, one core, with 1 nH in its supply, with a 0 V source there, with one between two gates: each wins back 80% of what the refusal costs that deck, with at most one direction a solve more; circuits without such an element keep their bytes.
+
+### held-internal A device's internal nodes in the held matrix: TAKEN
+
+- **What it is.** An internal node has a diagonal and its device's own conductances as branches; only `hold` in `src/run/topology.zig` refuses it, because the core takes every unknown past the circuit's nodes for a current (L7). VerA writes each unknown's kind into the generated model (`u_kinds`), so request 13 (b) needs nothing from VerA: one field of the layout record, and `voltage` filled from it.
+- **What it changes besides.** Newton tests such a node on `vntol` and the ladder's gmin reaches it. D-L7 counted equal iterations either way. The record's layout moves, so every model compiles once more.
+- **The mean.** HF2 gives every instance of a batch the mean of an output. A geometry is a card and a batch of its own, so that is right for a series resistance too; only `mfactor` can spread it.
+- **Counted** (the same script). 13 directions at 1 ps for 11 to 12 without such nodes, 32 at 10 ps for 38 to 40; 20 to 22 at 1 ps if one mean served widths from 1 to 8.
+- **What it leaves.** Two rows more a transistor in every vector, and no replay of such a transistor (`kept_shape.zig`).
+- **Measured** (10,000 transistors with `rdsmod=1`, Ryzen 9 3950X). Factor and solve 0.25 of the exact factor's time on one core and 0.20 on four, for a line of 0.5; whole runs 0.67 and 0.53. 1.7 directions a solve more, for two. The iterations fell by 6% where the line said within 1%: they are ngspice's own now. Same error as ngspice.
+- **What it would take for such a transistor to replay.** `Shape.of` refuses it because the rule speaks of three directions and four rows (`budget.zig`), and `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig` are written on those two numbers. First a kernel, since replay reads one. Then five directions as a second value of the shape: 50 kept partials a transistor for 18, a block of 36 entries for 16, a test over five moves for three. The two ends cannot be split off as plain resistors, for with `rdsmod=1` their resistance follows the gate and the bulk. The proof stands as it is: it adds up the transistors' own diagonals at a node, and an inner node has one transistor and, since HF12, the tolerance the proof uses. The settings do not: they were found and judged on circuits without such nodes, so the judging on unseen circuits is done again. *Worth, estimated:* replay saves some 0.4 of the evaluation on `logic_10k`; with a kernel the resistive block spends 850 of its 1,985 ms there, so at best 17% of a run.
+### ES-same No factor where the matrix is bit for bit the last one: DISCARDED (worth 1% before its cost)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). *Ours* skips a factor by its key where a block has no device (`core-K15`) and otherwise factors at every iteration, or holds. *Counted in our runs, replay on, to the last repeat of each:* `sram_10k` 70 of 281 matrices, `sram_1k` 71 of 339, `tran_post_2k` 37 of 403, `tran_chain_10k` 33 of 488, `logic_10k` 13 of 200, `digital_pll` 4 of 429. *Why so many:* the second iteration of a quiet step finds every transistor within its budget and evaluates none, so the matrix stands. *Why it pays nothing all the same:* `sram_10k` is held, where a factor is not made anyway; on `sram_1k` it saves 0.6 ms of 57, on `tran_post_2k` 2.7 of 148, and the copy of the values, a write of the whole matrix every iteration, takes back a quarter to nearly all.
+
+**Reopen.** The pull into the matrix reads the old value's line in any case: a flag there costs one OR an entry and no copy.
+
+### ES-zero-skip Skip the columns whose solution is zero: DISCARDED (it costs its owner time)
+
+**2026-12-23, against ESpice, Zen 2** ([research/espice](../../../research/espice/README.md)). Ours has no such test. Taken out of ESpice's solve, that solve gets faster on every deck but the smallest: 5.7 to 5.1 us, 28.2 to 26.4, 134 to 127. *Why:* the zeros of the right-hand side (0 to 11%) fill in after a few steps, so the test is nearly always false and buys nothing, and it stands between every column and the next: a compare and a branch a column of one to nine entries, mispredicted where the zeros do lie.
+
+**Reopen.** Sparse right-hand sides, through the reach.
+
+### ES-stacked AC as a real system of twice the size: DISCARDED
+
+**2026-12-23, read, not run** ([research/espice](../../../research/espice/README.md)): the twelve matrices of that day are real. ESpice has both: the doubled real system on the lanes of its real factor, and `lane/clu.zig`, complex, its pivots chosen on a real matrix of the moduli. *Ours* is complex alone (`ComplexNumeric`), pivots from the operating point. *Why complex is better:* a pair is 4 multiplies and one index where the doubled form has 8 and four, and the doubled pattern costs twice the ordering. What the race of 22 December found better in ESpice's AC is its planes, not the form: `sv-ac-planes`, still planned.

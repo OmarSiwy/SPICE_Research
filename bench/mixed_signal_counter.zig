@@ -9,7 +9,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const tran.Params`
 
@@ -17,7 +17,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const tran = @import("analyses").Module(.tran);
 const digital = circuits.digital;
@@ -41,9 +40,6 @@ pub const expected_binding: probe.Region = .events;
 pub const evidence = "brief 2.2 (ESpice's own answer): events are slow because of locating the event, the " ++
     "integrator restart after it (order 1, the next step cut to a tenth) and one global " ++
     "timestep; brief 4.11: mixed-signal, a clocked flip-flop into an RC, events";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The counter, its outputs wired through RCs.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

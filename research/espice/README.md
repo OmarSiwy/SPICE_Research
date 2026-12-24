@@ -17,62 +17,105 @@ out), read by three programs that measure alike (`ours.zig`, `theirs.zig`, `klu.
 
 ## What came out (23 December 2026, Ryzen 9 3950X)
 
-Nothing of ESpice's went in as it is, but it beat us twice, and both times the fault was ours: in the plain loops of a lone circuit's
-factor and solve, and in having no exact factor of middling size on several cores. Both are mended. Now ESpice leads on one deck of eleven, by 5%.
+ESpice's code beat ours in five places. A lone circuit's loops read their slices anew after every store: mended (and beside it a masked store in
+our tiles, which AVX2 runs in microcode). Our solve by supernodes was slower than the plain one it had gone back to: deleted. An exact factor
+on several cores: built, in another form. Its **first pivoted factor is 2 to 3.5 times faster than ours** and stays so: no run we have makes one.
+Its dense LU is 2 to 4 times faster, and stays so where almost nothing uses ours. [Every idea of its solvers](#every-idea), won or lost, has its row, its reason and what would reopen it in `docs/research/`.
+
+*Corrected on the same day.* The first version of this file had left the pivoted factor out, had timed ESpice's `main` alone in parallel and
+called ours faster everywhere, and had read a lead of 5% on `logic_1k` from one pair of files. The programs are now copied afresh every turn
+(the pages a file gets can cost 1.39 times), and `development` runs with its levers on.
 
 ### One core: a refactor and a solve, microseconds
 
-The way our core takes on that deck, before (2db1854a) and now. Medians of three turns, `logs/one-core.txt`; set-up is ordering and
-symbolic step (for lanes both orders, as the core makes them), first the first factor. Residuals are 1e-16 to 3e-14 on every side.
+The way our core takes on that deck. Medians of three to five turns, `logs/one-core.txt`. Residuals are 1e-16 to 3e-14 on every side.
 
-| Deck | Ours before | Ours now | ESpice `main` | `development`, runs on | KLU | ESpice over ours | Set-up and first factor, ms: ours, ESpice, KLU |
-|---|---|---|---|---|---|---|---|
-| `logic_1k`, tiles | 52.9 | 43.8 | 41.8 | 41.1 | 55.2 | **0.95** | 0.53, 0.52, 0.35 |
-| `sram_100`, columns then lanes | 1.5 | 0.7 | 0.9 | 0.8 | 1.5 | 1.3 | 0.03, 0.02, 0.01 |
-| `sram_1k`, tiles then lanes | 20.3 | 10.3 | 15.4 | 14.8 | 20.8 | 1.5 | 0.37, 0.26, 0.16 |
-| `mesh_100`, tiles | 74.6 | 64.5 | 82.1 | 82.5 | 88.6 | 1.3 | 0.60, 0.58, 0.41 |
-| `sram_10k`, tiles | 270 | 232 | 244 | 241 | 315 | 1.05 | 3.7, 3.8, 2.3 |
-| `ring_10k`, lanes | 48.4 | 48.1 | 120 | 113 | 172 | 2.5 | 3.3, 1.3, 1.1 |
-| `tran_chain_10k`, lanes | 48.5 | 48.4 | 54.5 (tridiagonal) | the same | 138 | 1.13 | 3.1, 0.1, 0.9 |
-| `tran_post_2k`, lanes | 110 | 111 | 120 (tridiagonal) | the same | 308 | 1.08 | 4.3, 0.3, 2.0 |
-| `digital_pll`, exact | 2281 | 1700 | 4153 | 2126 | 5073 | 2.4 | 11.7, 11.6, 11.0 |
-| `caravel_clocking`, exact | 2198 | 1738 | 3282 | 1858 | 3920 | 1.9 | 12.4, 12.2, 9.0 |
-| `logic_10k`, exact | 10130 | 5743 | 16245 | 6783 | 20371 | 2.8 | 19.4, 21.5, 26.0 |
+| Deck | Ours, before | Ours, now | ESpice `main` | `development`, runs on | KLU | Better ESpice over ours |
+|---|---|---|---|---|---|---|
+| `logic_1k`, tiles | 52.9 | 42.4 | 41.4 | 41.5 | 56.5 | 0.98 |
+| `sram_100`, columns then lanes | 1.5 | 0.7 | 0.9 | 0.9 | 1.5 | 1.3 |
+| `sram_1k`, tiles then lanes | 20.3 | 10.3 | 15.1 | 15.1 | 21.3 | 1.5 |
+| `mesh_100`, tiles | 74.6 | 63.5 | 84.4 | 83.6 | 90.2 | 1.3 |
+| `sram_10k`, tiles | 270 | 231 | 241 | 248 | 320 | 1.04 |
+| `ring_10k`, lanes | 48.4 | 47.1 | 114 | 115 | 173 | 2.4 |
+| `tran_chain_10k`, lanes | 48.5 | 47.8 | 55.5 (tridiagonal) | the same | 140 | 1.16 |
+| `tran_post_2k`, lanes | 110 | 108 | 122 (tridiagonal) | the same | 311 | 1.13 |
+| `digital_pll`, exact | 2281 | 1694 | 4123 | 2075 | 4858 | 1.23 |
+| `caravel_clocking`, exact | 2198 | 1727 | 3382 | 1879 | 4552 | 1.09 |
+| `logic_10k`, exact | 10130 | 5505 | 16104 | 6696 | 20143 | 1.22 |
 
-The last three are held in a run (GCR behind one factor), and their exact factor stands for the operating point and the way back.
+Under 5% either way is level. "Before" is 2db1854a. In a run the last three, and since HF9 `logic_1k` and `sram_10k`, are held.
 
-- **Two faults ESpice's loops showed.** A lone circuit's solve multiplied every index by a lane count of one and read its slices anew
-  after every store: 0.68 of the time on `sram_10k` without. A tile's masked difference became a masked store, which Zen 2 runs in
-  microcode; masking the product gives the same bits: 0.53 of the factor's time on `logic_10k`. Neither shows on AVX-512.
-- **Lanes to 32 pairs a row, from 8.** Our own thin factor was kept from the circuits where ESpice led. The error of `sram_100` and
-  `sram_1k` does not move: 0.000% of ngspice's own over 100 pairs at tolerances moved by up to 0.2% (`paired.py`).
-- **Its tridiagonal solver** takes decks numbered along a chain. Lanes are faster, whatever the numbering; only its set-up is less.
-- **Its bordered blocks** can cut 4 of the 11 and take 3 to 23 times its own flat factor (`logic_1k`, `ring_10k`, `sram_1k`, `sram_10k`).
-- **Its ordering** (block form, minimum degree) gives our fill within 6%; KLU's set-up alone is the fastest, 2.1 ms of our
-  10.0 on `logic_10k`; with the first factor it is 26.0 of our 19.4. Dense LU and GMRES were not timed: no deck uses the first (closed: K7), and with one
-  preconditioner the second takes the directions ours takes.
+### The set-up and the first factor, milliseconds
+
+The first factor of ours replays the order's own pivots on trial, which has held on every one of these patterns; "pivoted" is what follows
+where it does not, the failed replay included. ESpice and KLU always pivot.
+
+| Deck | Order alone: ours, ESpice | Set-up: ours, ESpice, KLU | First factor: ours, ESpice, KLU | Ours, pivoted | ESpice's gain there |
+|---|---|---|---|---|---|
+| `logic_1k` | 0.20, 0.29 | 0.32, 0.34, 0.17 | 0.20, 0.19, 0.19 | 0.63 | **3.4** |
+| `sram_1k` | 0.13, 0.16 | 0.17, 0.20, 0.10 | 0.06, 0.07, 0.07 | 0.21 | **3.0** |
+| `mesh_100` | 0.15, 0.24 | 0.33, 0.30, 0.17 | 0.23, 0.30, 0.26 | 0.79 | **2.6** |
+| `sram_10k` | 2.4, 3.0 | 2.8, 3.3, 1.5 | 0.66, 0.64, 0.71 | 2.24 | **3.5** |
+| `ring_10k` | 0.57, 0.82 | 0.94, 0.94, 0.58 | 0.08, 0.37, 0.50 | 0.76 | **2.1** |
+| `digital_pll` | 4.1, 3.7 | 7.1, 4.4, 2.2 | 3.8, 7.1, 7.2 | 15.5 | **2.2** |
+| `caravel_clocking` | 4.7, 4.2 | 8.1, 4.9, 2.5 | 4.1, 7.5, 7.2 | 16.0 | **2.1** |
+| `logic_10k` | 4.2, 3.8 | 9.6, 4.7, 2.1 | 9.0, 16.8, 23.9 | 42.0 | **2.5** |
 
 ### Several cores: the refactor alone, microseconds (`logs/cores.txt`)
 
+ESpice's best form at each count, `main` or `development`: its subtrees, or on the two small decks its tickets.
+
 | Deck | Who | 1 | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|---|
-| `sram_10k` | ESpice, better of subtrees and ticket | 216 | 289 | 93 | 100 | 287 |
-| | ours | 200 | 125 | **86** | 81 | 134 |
-| `logic_1k` | ESpice (ticket) | 36 | 45 | 42 | 106 | 243 |
-| | ours | 37 | 28 | **25** | 24 | 25 |
-| `mesh_100` | ESpice (ticket) | 75 | 86 | 51 | 113 | 230 |
-| | ours | 56 | 39 | **39** | 39 | 41 |
-| `digital_pll` | ESpice | 4021 | 1971 | 1419 | 2338 | 3418 |
-| | ours | 1570 | 917 | **735** | 750 | 757 |
-| `caravel_clocking` | ESpice | 3141 | 1525 | 1050 | 2056 | 2951 |
-| | ours | 1589 | 1023 | **824** | 824 | 1208 |
-| `logic_10k` | ESpice | 16012 | 8843 | 5663 | 4653 | 6871 |
-| | ours | 5525 | 2859 | **2958** | 2952 | 2991 |
+| `sram_10k` | ESpice | 213 | 287 | 81 | 154 | 319 |
+| | ours | 206 | 126 | **73** | 134 | 87 |
+| `logic_1k` | ESpice | 36 | 44 | 41 | 64 | 220 |
+| | ours | 37 | 28 | **23** | 23 | 23 |
+| `mesh_100` | ESpice | 76 | 68 | 47 | 106 | 320 |
+| | ours | 56 | 40 | **38** | 37 | 69 |
+| `mesh_600` | ESpice | | 506 | 437 | 533 | 1006 |
+| | ours | 672 | 419 | **316** | 319 | 321 |
+| `digital_pll` | ESpice | 1944 | 996 | 720 | 913 | 1732 |
+| | ours | 1562 | 923 | **606** | 636 | 958 |
+| `caravel_clocking` | ESpice | 1741 | **890** | **565** | 939 | 2305 |
+| | ours | 1579 | 970 | 720 | 819 | 775 |
+| `logic_10k` | ESpice | 6466 | 3714 | 2314 | 4472 | 5186 |
+| | ours | 5268 | 2785 | **1872** | 1907 | 2158 |
 
-Ours never takes more than four. On `main` it took one. Subtrees alone, our first try, gave nothing: 64 to 85% of the work is a trunk
-of 50 to 120 heavy columns.
+Ours never takes more than four; the readings at 8 and 16 scatter by up to 1.8 times.
 
-### Whole runs against `main` 0077b012 (`logs/runs.txt`)
+### Every idea
+
+Each row is an id in `docs/research/ideas.tsv` (`python3 docs/research/find.py -v <id>`), with its reason in hardware and matrix, its verdict on
+a card, and what would reopen it.
+
+| ESpice's idea | Id | Against ours | Now |
+|---|---|---|---|
+| Slices by value, no lane arithmetic | `sv-by-value` | **better**, 1.3 to 1.5x | built |
+| No supernodes in a solve | `sv-run-share` | **better**, 1.1 to 1.3x | built: ours deleted |
+| Panels in the pivoted factor | `sv-pivot-panels` | **better**, 2.1 to 3.5x | not built: no run pivots afresh |
+| Dense LU by panels of eight | `sv-dense-panels` | **better**, 2.3 to 3.9x from order 64 | not built: under 1% of what uses it |
+| Subtrees on cores, then a pipelined tail | `ES-subtree` | better on one deck of seven at 2 and 4 cores | built as chunks |
+| Columns by ticket | `ES-ticket` | 1.2 to 4 times ours | its rule, in chunks |
+| The tail in tiles on every core | `ES-N1` | helps its tickets at 8 and 16 only | open for fronts of thousands |
+| Supernode runs in the replay | `ES-C1a` | 1.10 to 1.25 times our tiles | tiles stay |
+| Slot tape for small factors | `D-K6a` | beats our columns, loses to our lanes | closed |
+| Thomas solver for chains | `ES-tridiag` | 1.13 to 1.16 times our lanes; set-up 20x less | closed |
+| Bordered dense blocks | `ES-bbd` | 3 to 23 times its own flat factor | closed |
+| Dense LU for tiny circuits | `ES-dense-small` | 4 to 5 times slower at 32 unknowns | closed |
+| Block triangular form | `ES-BTF`, `D-K1` | one block on 8 of 12 decks | closed |
+| Minimum degree, one numbering | `core-SO2` | pairs 0.86 to 1.10 of ours, a matter of ties | both stand |
+| Dissection by levels | `ES-ND-level` | 1.8 to 4.3 times our pairs, 0.9 on one | closed |
+| Skip a zero's column in a solve | `ES-zero-skip` | costs ESpice 3 to 11% | closed |
+| The scatter loop in pairs | `ES-pair` | 4 to 13% on long columns, nothing on short | closed |
+| No factor for an equal matrix | `ES-same` | up to 25% repeat, worth 1% | closed; reopens without the copy |
+| Second chances, fill cap, probe, reorder | `core-K6`, `sv-refactor-guards`, `ES-C8` | never called on 12 patterns | as they stood |
+| Recycled Krylov space | `lin-recycle` | keeps nothing, our solves never restart | closed |
+| Stale factor under GMRES | `es-stale` | read, not run | ours holds another factor |
+| AC as a doubled real system | `ES-stacked` | read, not run | closed |
+
+### Whole runs against `main` 0077b012, the first merge (`logs/runs.txt`)
 
 Medians of seven turns; the same bytes at 1, 2, 4, 8 and 16 workers, and `main`'s but on the two `sram` decks that now go in lanes.
 Under 2% is no finding: `main` against itself gave 1.006 on `digital_pll`, single pairs 0.93 to 1.08.
@@ -97,6 +140,9 @@ node), an operating point. That such circuits gain like the pinned decks is argu
 
 HF9's price of an exact factor (6.4 ns an entry, 0.105 a pair, from two Xeons) now fits this machine as well: 1.66 ms priced and 1.70
 measured on `digital_pll`, 5.5 and 5.7 on `logic_10k`, where the old kernels took 2.28 and 10.1.
+
+What came after, the solve by columns and the crew's stages, moves no whole run: 0.995, 0.991 and 0.999 of `main` 446bfc7e at 1, 2 and 4
+workers over seven decks, the same bytes, with 46 code lines fewer.
 
 ### Recycling in the held solve: line 2 fails
 
@@ -126,8 +172,8 @@ ESpice reads the decks written for ngspice. Seconds with set-up, median of three
 
 ## The lines, read
 
-1. ESpice's refactor and solve take 0.954 of ours on `logic_1k` and more elsewhere: just short of the line. Its code is a plain column loop, which ours
-   already has and which is slower there than the lanes the admission turns down by 3%. Not ported.
+1. ESpice's refactor and solve took 0.79 of ours on `logic_1k`, 0.76 on `sram_1k` and 0.90 on `sram_10k` before: over the line. What made the difference
+   was ported (`sv-by-value`, `sv-run-share`); now it is 0.98 and more.
 2. Fails, by count.
 3. Read against 34fde753, the `main` it was written on: speed and bytes hold (`sram_10k` 0.78 at four workers, 0.90 at two; two of 29
    readings over 1.01 in seven turns, 0.991 and 0.997 in 25). **The size is missed**: 103 lines of code against 100, without comments and

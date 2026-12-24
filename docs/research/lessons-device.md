@@ -45,3 +45,7 @@ Each: the rule, what happened, how to avoid it. Ids point into [ideas.tsv](ideas
 21. **Give the reason in the commit.** "PSP103 keeps VerA's evaluation" has none, so the question must be asked again (r5-eval-PSP).
 
 22. **Do not trust a guest's topology.** `lscpu`'s L3 map contradicted latency, and pinned threads moved (r5-place).
+
+23. **Regions timed apart do not add up to a run.** The best count of each region, summed, promised 4 to 5% over four workers on one L3; the built mix was slower on every deck to 10,000 transistors, since one region's output lies in a cache the next one cannot reach. *Do:* call such a sum a bound, and build before believing it. (place-region)
+
+24. **Bound a placement by the data that moves.** L3 groups were shelved as worth under 2%, the barrier's share; they gave 13% over 15 decks. *Do:* count the lines workers read from each other. (r5-place)

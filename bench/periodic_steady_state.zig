@@ -10,7 +10,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub const period_guess`: the ring's period as the transient shows it.
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const pss.Params`
@@ -19,7 +19,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const pss = @import("analyses").Module(.pss);
 
@@ -42,9 +41,6 @@ pub const expected_binding: probe.Region = .solve;
 pub const evidence = "circuit-sim-by-hand complexity/01 section 1.4 (A08): direct shooting carries N_s " ++
     "sensitivity right-hand sides through every step, a period of triangular solves per state, " ++
     "O(T_p N_s z_LU); round-3 timescales report 3.2: 4 shooting-Newton iterations";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The 11-stage ring's period, in seconds, read off its transient (2 x 11
 /// stage delays of about 0.2 ns): a guess the shooting refines.

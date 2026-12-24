@@ -7,7 +7,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const op.Params`
 
@@ -15,7 +15,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const op = @import("analyses").Module(.op);
 
@@ -38,9 +37,6 @@ pub const expected_binding: probe.Region = .solve;
 pub const evidence = "brief 4.11: an ensemble, schedule and solve; brief 2.5 (register item 4): B4 is " ++
     "multilevel Monte Carlo on a shared factor, where each sample is a solve on the " ++
     "nominal factor";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The ring, bare.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

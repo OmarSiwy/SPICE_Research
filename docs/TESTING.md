@@ -232,11 +232,6 @@ and P4 (item 7) are built, their checks closed and turned into suites
 (`tests/bypass/`, `tests/wave_order.zig`). The host-ceiling gate (item 9) is a rule of `plan.place`,
 tested in `tests/placement/`.
 
-The bench's cases carry a status of their own (`registry.case.Status`):
-`.gap` says why a case does not run yet, and the report prints it. That is
-a case's description, not a check; request 23 asks that it name the row of
-this table it waits for.
-
 Conditions that are not gaps of a body: the GPU oracle compares only where
 a CUDA device opens (DECISIONS F14), and no card has `oracle_passed`.
 

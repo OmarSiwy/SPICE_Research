@@ -6,7 +6,7 @@
 //!
 //! Contents:
 //! - `pub const name`, `pub const row`, `pub const Size`, `pub const size`, `pub const analysis`
-//! - `pub const expected_binding`, `pub const evidence`, `pub const status`
+//! - `pub const expected_binding`, `pub const evidence`
 //! - `pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit`
 //! - `pub fn points(arena: Allocator, at: Size) Allocator.Error![]const op.Params`
 
@@ -14,7 +14,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const core = @import("core");
 const probe = @import("probe");
-const registry = @import("registry");
 const circuits = @import("circuits");
 const op = @import("analyses").Module(.op);
 const cards = @import("bench_cards");
@@ -37,9 +36,6 @@ pub const expected_binding: probe.Region = .evaluate;
 /// What that expectation rests on.
 pub const evidence = "brief 4.11 lists the sweep beside the single circuit; a lane batch runs the single " ++
     "circuit's evaluation once per lane, and BSIM4 evaluation dominates the single circuit (brief 2.2)";
-
-/// The analysis the case stands for runs today.
-pub const status: registry.case.Status = .runnable;
 
 /// The chain, bare, its input at 0 V.
 pub fn build(gpa: Allocator, at: Size) Allocator.Error!core.circuit.Circuit {

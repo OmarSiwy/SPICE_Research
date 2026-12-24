@@ -1,68 +1,171 @@
 == 2
-logic_1k          espice:ticket                    refactor 45.0 residual 1.3e-15
-logic_1k          ours:minimum_degree              setup 341.4 first 196.1 pivoted 691.9 refactor 28.0 solve 6
-mesh_100          espice:ticket                    refactor 86.2 residual 4.4e-16
-mesh_100          ours:minimum_degree              setup 311.1 first 214.1 pivoted 868.4 refactor 39.4 solve 7
-sram_10k          espice:ticket                    refactor 288.8 residual 4.6e-15
-sram_10k          ours:minimum_degree              setup 2825.2 first 557.2 pivoted 2404.2 refactor 125.1 solv
-digital_pll       espice:ticket                    refactor 3010.7 residual 2.2e-15
-digital_pll       espice:subtree                   refactor 1971.3 residual 2.2e-15
-digital_pll       ours:minimum_degree              setup 7585.3 first 3594.5 pivoted 16007.5 refactor 916.5 so
-caravel_clocking  espice:ticket                    refactor 2430.5 residual 1.2e-14
-caravel_clocking  espice:subtree                   refactor 1524.6 residual 1.2e-14
-caravel_clocking  ours:minimum_degree              setup 7842.1 first 3390.7 pivoted 16394.1 refactor 1022.7 s
-logic_10k         espice:ticket                    refactor 12343.3 residual 2.4e-15
-logic_10k         espice:subtree                   refactor 8842.7 residual 2.4e-15
-logic_10k         ours:minimum_degree              setup 9270.4 first 6442.7 pivoted 41394.7 refactor 2859.4 s
+logic_1k          espice:ticket                    refactor 43.7 residual 1.3e-15
+logic_1k          development:ticket               refactor 43.6 residual 1.3e-15
+logic_1k          development:ticket-tiles         refactor 44.0 residual 1.3e-15
+logic_1k          ours:minimum_degree              setup 324.9 first 177.8 pivoted 667.5 refactor 27.9 solve 5.1 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+mesh_100          espice:ticket                    refactor 67.9 residual 4.4e-16
+mesh_100          development:ticket               refactor 67.6 residual 4.4e-16
+mesh_100          development:ticket-tiles         refactor 68.4 residual 4.4e-16
+mesh_100          ours:minimum_degree              setup 306.8 first 192.9 pivoted 842.1 refactor 39.5 solve 6.8 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+sram_10k          espice:ticket                    refactor 289.5 residual 4.6e-15
+sram_10k          development:ticket               refactor 287.3 residual 4.6e-15
+sram_10k          development:ticket-tiles         refactor 287.3 residual 4.6e-15
+sram_10k          ours:minimum_degree              setup 2868.3 first 572.1 pivoted 2410.9 refactor 125.5 solve 24.3 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+mesh_600          espice:ticket                    refactor 1273.1 residual 1e-15
+mesh_600          espice:subtree                   refactor 891.8 residual 1e-15
+mesh_600          development:ticket               refactor 1308.9 residual 1e-15
+mesh_600          development:subtree              refactor 506.0 residual 1e-15
+mesh_600          development:ticket-runs          refactor 863.7 residual 1e-15
+mesh_600          development:ticket-tiles         refactor 860.5 residual 1e-15
+mesh_600          ours:minimum_degree              setup 2688.4 first 1757.3 pivoted 7992.9 refactor 418.7 solve 60.8 residual 2.4e-15 fill 9.45e+04 pairs 2.16e+06 refused 0
+digital_pll       espice:ticket                    refactor 2989.3 residual 2.2e-15
+digital_pll       espice:subtree                   refactor 2050.1 residual 2.2e-15
+digital_pll       development:ticket               refactor 3041.6 residual 2.2e-15
+digital_pll       development:subtree              refactor 996.1 residual 2.2e-15
+digital_pll       development:ticket-runs          refactor 2130.9 residual 2.2e-15
+digital_pll       development:ticket-tiles         refactor 2090.0 residual 2.2e-15
+digital_pll       ours:minimum_degree              setup 7285.4 first 3579.3 pivoted 15424.0 refactor 922.6 solve 121.6 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+caravel_clocking  espice:ticket                    refactor 2446.4 residual 1.2e-14
+caravel_clocking  espice:subtree                   refactor 1619.9 residual 1.2e-14
+caravel_clocking  development:ticket               refactor 2485.7 residual 1.2e-14
+caravel_clocking  development:subtree              refactor 890.2 residual 1.2e-14
+caravel_clocking  development:ticket-runs          refactor 1727.7 residual 1.2e-14
+caravel_clocking  development:ticket-tiles         refactor 1720.6 residual 1.2e-14
+caravel_clocking  ours:minimum_degree              setup 7939.5 first 3444.1 pivoted 16650.9 refactor 970.3 solve 136.1 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+logic_10k         espice:ticket                    refactor 12479.6 residual 2.4e-15
+logic_10k         espice:subtree                   refactor 8268.5 residual 2.4e-15
+logic_10k         development:ticket               refactor 12681.0 residual 2.4e-15
+logic_10k         development:subtree              refactor 3713.5 residual 2.4e-15
+logic_10k         development:ticket-runs          refactor 9377.6 residual 2.4e-15
+logic_10k         development:ticket-tiles         refactor 14390.7 residual 2.4e-15
+logic_10k         ours:minimum_degree              setup 9212.0 first 6346.5 pivoted 40820.5 refactor 2784.7 solve 240.4 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
 == 4
-logic_1k          espice:ticket                    refactor 41.5 residual 1.3e-15
-logic_1k          ours:minimum_degree              setup 396.7 first 207.9 pivoted 802.8 refactor 25.0 solve 7
-mesh_100          espice:ticket                    refactor 50.9 residual 4.4e-16
-mesh_100          ours:minimum_degree              setup 408.8 first 227.6 pivoted 1030.6 refactor 38.7 solve 
-sram_10k          espice:ticket                    refactor 270.6 residual 4.6e-15
-sram_10k          espice:subtree                   refactor 92.9 residual 4.6e-15
-sram_10k          ours:minimum_degree              setup 2813.9 first 522.1 pivoted 2359.9 refactor 86.0 solve
-digital_pll       espice:ticket                    refactor 1885.0 residual 2.2e-15
-digital_pll       espice:subtree                   refactor 1418.8 residual 2.2e-15
-digital_pll       ours:minimum_degree              setup 7006.8 first 2886.1 pivoted 15373.8 refactor 734.5 so
-caravel_clocking  espice:ticket                    refactor 1596.2 residual 1.2e-14
-caravel_clocking  espice:subtree                   refactor 1049.9 residual 1.2e-14
-caravel_clocking  ours:minimum_degree              setup 7915.6 first 3248.2 pivoted 16206.6 refactor 823.5 so
-logic_10k         espice:ticket                    refactor 7977.7 residual 2.4e-15
-logic_10k         espice:subtree                   refactor 5663.2 residual 2.4e-15
-logic_10k         ours:minimum_degree              setup 9165.9 first 6417.0 pivoted 40895.4 refactor 2957.7 s
+logic_1k          espice:ticket                    refactor 40.9 residual 1.3e-15
+logic_1k          development:ticket               refactor 41.3 residual 1.3e-15
+logic_1k          development:ticket-tiles         refactor 41.0 residual 1.3e-15
+logic_1k          ours:minimum_degree              setup 319.2 first 168.3 pivoted 645.4 refactor 23.3 solve 5.0 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+mesh_100          espice:ticket                    refactor 46.8 residual 4.4e-16
+mesh_100          development:ticket               refactor 51.1 residual 4.4e-16
+mesh_100          development:ticket-tiles         refactor 48.6 residual 4.4e-16
+mesh_100          ours:minimum_degree              setup 357.3 first 233.6 pivoted 886.7 refactor 38.3 solve 7.0 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+sram_10k          espice:ticket                    refactor 249.4 residual 4.6e-15
+sram_10k          espice:subtree                   refactor 80.6 residual 4.6e-15
+sram_10k          development:ticket               refactor 253.8 residual 4.6e-15
+sram_10k          development:subtree              refactor 80.5 residual 4.6e-15
+sram_10k          development:ticket-tiles         refactor 248.9 residual 4.6e-15
+sram_10k          ours:minimum_degree              setup 2874.7 first 525.0 pivoted 2373.4 refactor 73.2 solve 24.8 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+mesh_600          espice:ticket                    refactor 740.7 residual 1e-15
+mesh_600          espice:subtree                   refactor 747.9 residual 1e-15
+mesh_600          development:ticket               refactor 752.5 residual 1e-15
+mesh_600          development:subtree              refactor 436.6 residual 1e-15
+mesh_600          development:ticket-runs          refactor 559.4 residual 1e-15
+mesh_600          development:ticket-tiles         refactor 559.2 residual 1e-15
+mesh_600          ours:minimum_degree              setup 2978.6 first 1715.8 pivoted 8022.2 refactor 316.3 solve 63.7 residual 2.4e-15 fill 9.45e+04 pairs 2.16e+06 refused 0
+digital_pll       espice:ticket                    refactor 1730.4 residual 2.2e-15
+digital_pll       espice:subtree                   refactor 1377.8 residual 2.2e-15
+digital_pll       development:ticket               refactor 2146.1 residual 2.2e-15
+digital_pll       development:subtree              refactor 719.9 residual 2.2e-15
+digital_pll       development:ticket-runs          refactor 1351.2 residual 2.2e-15
+digital_pll       development:ticket-tiles         refactor 1358.9 residual 2.2e-15
+digital_pll       ours:minimum_degree              setup 7281.5 first 2783.0 pivoted 14793.5 refactor 606.2 solve 125.5 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+caravel_clocking  espice:ticket                    refactor 1443.5 residual 1.2e-14
+caravel_clocking  espice:subtree                   refactor 918.5 residual 1.2e-14
+caravel_clocking  development:ticket               refactor 1457.2 residual 1.2e-14
+caravel_clocking  development:subtree              refactor 565.0 residual 1.2e-14
+caravel_clocking  development:ticket-runs          refactor 1093.6 residual 1.2e-14
+caravel_clocking  development:ticket-tiles         refactor 1093.9 residual 1.2e-14
+caravel_clocking  ours:minimum_degree              setup 7900.1 first 3153.6 pivoted 16357.8 refactor 719.8 solve 139.2 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+logic_10k         espice:ticket                    refactor 7563.3 residual 2.4e-15
+logic_10k         espice:subtree                   refactor 5166.4 residual 2.4e-15
+logic_10k         development:ticket               refactor 8017.0 residual 2.4e-15
+logic_10k         development:subtree              refactor 2313.8 residual 2.4e-15
+logic_10k         development:ticket-runs          refactor 7591.0 residual 2.4e-15
+logic_10k         development:ticket-tiles         refactor 8799.5 residual 2.4e-15
+logic_10k         ours:minimum_degree              setup 9525.3 first 5705.6 pivoted 40722.9 refactor 1871.5 solve 206.2 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
 == 8
-logic_1k          espice:ticket                    refactor 105.6 residual 1.3e-15
-logic_1k          ours:minimum_degree              setup 339.2 first 193.9 pivoted 752.5 refactor 24.4 solve 6
-mesh_100          espice:ticket                    refactor 112.9 residual 4.4e-16
-mesh_100          ours:minimum_degree              setup 333.6 first 220.2 pivoted 945.7 refactor 39.1 solve 7
-sram_10k          espice:ticket                    refactor 334.5 residual 4.6e-15
-sram_10k          espice:subtree                   refactor 99.9 residual 4.6e-15
-sram_10k          ours:minimum_degree              setup 2844.1 first 550.6 pivoted 2442.3 refactor 81.2 solve
-digital_pll       espice:ticket                    refactor 2337.5 residual 2.2e-15
-digital_pll       espice:subtree                   refactor 2699.3 residual 2.2e-15
-digital_pll       ours:minimum_degree              setup 7377.9 first 3368.8 pivoted 15935.1 refactor 750.0 so
-caravel_clocking  espice:ticket                    refactor 2961.4 residual 1.2e-14
-caravel_clocking  espice:subtree                   refactor 2055.9 residual 1.2e-14
-caravel_clocking  ours:minimum_degree              setup 7542.5 first 3322.8 pivoted 15973.8 refactor 823.8 so
-logic_10k         espice:ticket                    refactor 4653.1 residual 2.4e-15
-logic_10k         espice:subtree                   refactor 8808.3 residual 2.4e-15
-logic_10k         ours:minimum_degree              setup 9380.7 first 6661.2 pivoted 41510.5 refactor 2952.2 s
+logic_1k          espice:ticket                    refactor 113.2 residual 1.3e-15
+logic_1k          development:ticket               refactor 64.2 residual 1.3e-15
+logic_1k          development:ticket-tiles         refactor 63.8 residual 1.3e-15
+logic_1k          ours:minimum_degree              setup 352.7 first 190.2 pivoted 736.2 refactor 23.4 solve 4.9 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+mesh_100          espice:ticket                    refactor 106.1 residual 4.4e-16
+mesh_100          development:ticket               refactor 121.9 residual 4.4e-16
+mesh_100          development:ticket-tiles         refactor 151.5 residual 4.4e-16
+mesh_100          ours:minimum_degree              setup 340.6 first 219.1 pivoted 965.0 refactor 36.9 solve 7.0 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+sram_10k          espice:ticket                    refactor 368.2 residual 4.6e-15
+sram_10k          espice:subtree                   refactor 154.3 residual 4.6e-15
+sram_10k          development:ticket               refactor 360.7 residual 4.6e-15
+sram_10k          development:subtree              refactor 157.6 residual 4.6e-15
+sram_10k          development:ticket-tiles         refactor 382.0 residual 4.6e-15
+sram_10k          ours:minimum_degree              setup 2935.6 first 571.5 pivoted 2675.2 refactor 134.2 solve 27.2 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+mesh_600          espice:ticket                    refactor 1024.2 residual 1e-15
+mesh_600          espice:subtree                   refactor 1136.3 residual 1e-15
+mesh_600          development:ticket               refactor 1540.2 residual 1e-15
+mesh_600          development:subtree              refactor 533.3 residual 1e-15
+mesh_600          development:ticket-runs          refactor 737.6 residual 1e-15
+mesh_600          development:ticket-tiles         refactor 736.2 residual 1e-15
+mesh_600          ours:minimum_degree              setup 2748.9 first 1691.9 pivoted 8016.7 refactor 318.8 solve 62.2 residual 2.4e-15 fill 9.45e+04 pairs 2.16e+06 refused 0
+digital_pll       espice:ticket                    refactor 1422.2 residual 2.2e-15
+digital_pll       espice:subtree                   refactor 2244.1 residual 2.2e-15
+digital_pll       development:ticket               refactor 1941.6 residual 2.2e-15
+digital_pll       development:subtree              refactor 912.8 residual 2.2e-15
+digital_pll       development:ticket-runs          refactor 2176.9 residual 2.2e-15
+digital_pll       development:ticket-tiles         refactor 2241.2 residual 2.2e-15
+digital_pll       ours:minimum_degree              setup 7313.9 first 3412.4 pivoted 15713.5 refactor 635.6 solve 125.0 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+caravel_clocking  espice:ticket                    refactor 1191.7 residual 1.2e-14
+caravel_clocking  espice:subtree                   refactor 2053.6 residual 1.2e-14
+caravel_clocking  development:ticket               refactor 2591.2 residual 1.2e-14
+caravel_clocking  development:subtree              refactor 938.7 residual 1.2e-14
+caravel_clocking  development:ticket-runs          refactor 1812.6 residual 1.2e-14
+caravel_clocking  development:ticket-tiles         refactor 1744.2 residual 1.2e-14
+caravel_clocking  ours:minimum_degree              setup 8090.8 first 3410.0 pivoted 17207.0 refactor 818.8 solve 141.3 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+logic_10k         espice:ticket                    refactor 7809.2 residual 2.4e-15
+logic_10k         espice:subtree                   refactor 6175.0 residual 2.4e-15
+logic_10k         development:ticket               refactor 10269.7 residual 2.4e-15
+logic_10k         development:subtree              refactor 4471.6 residual 2.4e-15
+logic_10k         development:ticket-runs          refactor 11180.1 residual 2.4e-15
+logic_10k         development:ticket-tiles         refactor 6809.2 residual 2.4e-15
+logic_10k         ours:minimum_degree              setup 9822.9 first 5715.4 pivoted 41260.1 refactor 1906.6 solve 202.0 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
 == 16
-logic_1k          espice:ticket                    refactor 243.3 residual 1.3e-15
-logic_1k          ours:minimum_degree              setup 326.5 first 186.2 pivoted 716.1 refactor 25.4 solve 7
-mesh_100          espice:ticket                    refactor 229.8 residual 4.4e-16
-mesh_100          ours:minimum_degree              setup 365.9 first 230.1 pivoted 957.7 refactor 41.0 solve 8
-sram_10k          espice:ticket                    refactor 681.4 residual 4.6e-15
-sram_10k          espice:subtree                   refactor 287.4 residual 4.6e-15
-sram_10k          ours:minimum_degree              setup 3048.5 first 589.2 pivoted 2674.8 refactor 134.0 solv
-digital_pll       espice:ticket                    refactor 3513.1 residual 2.2e-15
-digital_pll       espice:subtree                   refactor 3418.3 residual 2.2e-15
-digital_pll       ours:minimum_degree              setup 7094.5 first 3065.9 pivoted 15913.8 refactor 756.7 so
-caravel_clocking  espice:ticket                    refactor 3134.0 residual 1.2e-14
-caravel_clocking  espice:subtree                   refactor 2950.6 residual 1.2e-14
-caravel_clocking  ours:minimum_degree              setup 8055.7 first 3594.4 pivoted 17062.7 refactor 1208.1 s
-logic_10k         espice:ticket                    refactor 6870.9 residual 2.4e-15
-logic_10k         espice:subtree                   refactor 9545.1 residual 2.4e-15
-logic_10k         ours:minimum_degree              setup 9570.8 first 6791.3 pivoted 42487.3 refactor 2991.3 s
-ALONE on 0-15 (others: 19% of a core)
+logic_1k          espice:ticket                    refactor 275.7 residual 1.3e-15
+logic_1k          development:ticket               refactor 219.7 residual 1.3e-15
+logic_1k          development:ticket-tiles         refactor 264.4 residual 1.3e-15
+logic_1k          ours:minimum_degree              setup 305.4 first 179.3 pivoted 690.7 refactor 23.4 solve 5.4 residual 9.3e-16 fill 6.36e+03 pairs 3.98e+04 refused 0
+mesh_100          espice:ticket                    refactor 320.4 residual 4.4e-16
+mesh_100          development:ticket               refactor 370.6 residual 4.4e-16
+mesh_100          development:ticket-tiles         refactor 582.1 residual 4.4e-16
+mesh_100          ours:minimum_degree              setup 366.9 first 225.6 pivoted 951.5 refactor 68.5 solve 8.6 residual 4.8e-16 fill 9.87e+03 pairs 8.71e+04 refused 0
+sram_10k          espice:ticket                    refactor 632.0 residual 4.6e-15
+sram_10k          espice:subtree                   refactor 319.3 residual 4.6e-15
+sram_10k          development:ticket               refactor 675.5 residual 4.6e-15
+sram_10k          development:subtree              refactor 345.5 residual 4.6e-15
+sram_10k          development:ticket-tiles         refactor 693.9 residual 4.6e-15
+sram_10k          ours:minimum_degree              setup 2907.4 first 591.5 pivoted 2662.1 refactor 87.3 solve 25.4 residual 5.1e-15 fill 3.27e+04 pairs 2.49e+05 refused 0
+mesh_600          espice:ticket                    refactor 1398.4 residual 1e-15
+mesh_600          espice:subtree                   refactor 1553.3 residual 1e-15
+mesh_600          development:ticket               refactor 1469.7 residual 1e-15
+mesh_600          development:subtree              refactor 1006.0 residual 1e-15
+mesh_600          development:ticket-runs          refactor 1797.6 residual 1e-15
+mesh_600          development:ticket-tiles         refactor 1660.2 residual 1e-15
+mesh_600          ours:minimum_degree              setup 2995.2 first 1833.8 pivoted 8361.5 refactor 320.5 solve 62.2 residual 2.4e-15 fill 9.45e+04 pairs 2.16e+06 refused 0
+digital_pll       espice:ticket                    refactor 1731.9 residual 2.2e-15
+digital_pll       espice:subtree                   refactor 2676.4 residual 2.2e-15
+digital_pll       development:ticket               refactor 2343.7 residual 2.2e-15
+digital_pll       development:subtree              refactor 2294.7 residual 2.2e-15
+digital_pll       development:ticket-runs          refactor 3571.1 residual 2.2e-15
+digital_pll       development:ticket-tiles         refactor 3213.3 residual 2.2e-15
+digital_pll       ours:minimum_degree              setup 7637.7 first 3117.6 pivoted 15566.0 refactor 958.1 solve 167.0 residual 1.5e-15 fill 1.69e+05 pairs 5.55e+06 refused 0
+caravel_clocking  espice:ticket                    refactor 2532.7 residual 1.2e-14
+caravel_clocking  espice:subtree                   refactor 2759.2 residual 1.2e-14
+caravel_clocking  development:ticket               refactor 2568.2 residual 1.2e-14
+caravel_clocking  development:subtree              refactor 2305.4 residual 1.2e-14
+caravel_clocking  development:ticket-runs          refactor 3150.5 residual 1.2e-14
+caravel_clocking  development:ticket-tiles         refactor 3269.8 residual 1.2e-14
+caravel_clocking  ours:minimum_degree              setup 7843.2 first 3420.9 pivoted 16616.9 refactor 775.0 solve 142.4 residual 3e-14 fill 1.8e+05 pairs 5.1e+06 refused 0
+logic_10k         espice:ticket                    refactor 6810.0 residual 2.4e-15
+logic_10k         espice:subtree                   refactor 8427.3 residual 2.4e-15
+logic_10k         development:ticket               refactor 7133.5 residual 2.4e-15
+logic_10k         development:subtree              refactor 5186.0 residual 2.4e-15
+logic_10k         development:ticket-runs          refactor 12017.6 residual 2.4e-15
+logic_10k         development:ticket-tiles         refactor 6337.8 residual 2.4e-15
+logic_10k         ours:minimum_degree              setup 9201.1 first 5652.4 pivoted 40682.8 refactor 2158.4 solve 231.3 residual 5e-15 fill 3.16e+05 pairs 3.34e+07 refused 0
+ALONE on 0-15 (others: 44% of a core)

@@ -292,6 +292,8 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 
 ### es-stale Stale factor under GMRES: DISCARDED (for Y5c; it stays the way out at long steps)
 
+**2026-12-23, ESpice's own version** (`development`, `reuse.zig`), read and not run: the newest factor of the whole matrix under GMRES, accepted by LAPACK's backward-error bound of 30, or a refactor in the same iteration. The held factor (HF1) differs in both halves: its factor has no device's state, so it does not tire, and its stop is in Newton's units, some 1e5 times looser than that bound and as good for the waveform. Reopen where an answer must carry a backward error.
+
 - **What it is.** Keep an old factor as preconditioner while the matrix moves.
 - **Reasoning.** ESpice: a net loss on thin circuits, where a factor costs 0.66 to 1.4 solves. It pays above about `2g + 4` solves a factor; real designs over 70,000 unknowns cost 93 to 555. Round 1: 9, 22 and 46 iterations after 1%, 5% and all cells changed state.
 - **Assumed; does it still hold?** The bar is met by large designs, not by the cases in the plan. The lane factor has since cut the thin factor to about one solve.
