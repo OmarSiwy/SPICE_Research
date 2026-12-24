@@ -51,6 +51,27 @@ pub fn roomOf(context: anytype) usize {
 /// misses. Works in `room`, `roomOf` numbers long, which the caller keeps.
 /// Asserts a lane of the batch.
 pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Missing {
+    return worstRow(room, context, point, lane, true);
+}
+
+/// Takes back the acceptance of `lane`, whose solve of a time step in `state` just converged,
+/// where its point does not balance (`missing`, by its `room`, `context` and
+/// `point`): the lane takes its Newton step `step` and goes on, or fails if
+/// that was its last iteration.
+pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void {
+    if (worstRow(room, context, point, lane, false) == null) return;
+    state.refuse(lane);
+    for (0..context.system.unknown_count) |unknown| {
+        const at = laneIndex(unknown, lane, @as(u32, point.lanes));
+        point.x[at] += step[at];
+    }
+}
+
+// ---- private ----
+
+/// `missing` of a point at rest, or of a time step's: there the inner nodes that devices solve for themselves are
+/// not judged, for their currents move charges besides and the staged ones may be an earlier point's.
+fn worstRow(room: []f64, context: anytype, point: anytype, lane: usize, resting: bool) ?Missing {
     const system = context.system;
     const lanes: u32 = point.lanes;
     const n: usize = system.unknown_count;
@@ -116,7 +137,9 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
     var found: ?Missing = null;
     var worst: f64 = 1 / @sqrt(accuracy.reltol);
     for (met, sums, conductances, 0..) |size, sum, conductance, row| {
-        const residual = if (layout.closed and system.voltage[row] and row >= nodes) sum else point.residual[laneIndex(row, lane, lanes)];
+        const solved_within = layout.closed and system.voltage[row] and row >= nodes;
+        if (solved_within and !resting) continue;
+        const residual = if (solved_within) sum else point.residual[laneIndex(row, lane, lanes)];
         const floor = if (system.voltage[row]) accuracy.abstol + accuracy.vntol * @abs(conductance) else accuracy.vntol;
         // What the residual holds beyond the resting currents is what the charges move.
         const share = @abs(residual) / (accuracy.reltol * (size + @abs(residual - sum)) + floor);
@@ -127,21 +150,6 @@ pub fn missing(room: []f64, context: anytype, point: anytype, lane: usize) ?Miss
     }
     return found;
 }
-
-/// Takes back the acceptance of `lane`, whose solve in `state` just converged,
-/// where its point does not balance (`missing`, by its `room`, `context` and
-/// `point`): the lane takes its Newton step `step` and goes on, or fails if
-/// that was its last iteration.
-pub fn refuse(room: []f64, context: anytype, point: anytype, state: *newton.State, step: []const f64, lane: usize) void {
-    if (missing(room, context, point, lane) == null) return;
-    state.refuse(lane);
-    for (0..context.system.unknown_count) |unknown| {
-        const at = laneIndex(unknown, lane, @as(u32, point.lanes));
-        point.x[at] += step[at];
-    }
-}
-
-// ---- private ----
 
 /// The instance, counted through every batch, whose evaluation staged `cell`.
 fn instanceOf(offsets: anytype, cell: u32) usize {

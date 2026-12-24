@@ -584,7 +584,7 @@ fn Batch(comptime T: type) type {
             for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
                 if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
                 self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
-                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.cells, .residual = self.planes.residual }, &self.state, self.dx, lane);
+                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.padded(), .residual = self.planes.residual }, &self.state, self.dx, lane);
             }
         }
 
