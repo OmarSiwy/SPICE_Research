@@ -552,7 +552,7 @@ pass	noise/bench_noise_bjt_flicker.sp
 pass	noise/clamped_output.sp	
 wrong	noise/contributions.sp	Noise Spectral Density Curves: no column onoise_d1
 pass	noise/current_source_input.sp	
-wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176274959, not 0.00017556026944509664
+wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176274959, not 0.00017556026944509664; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
 refused	noise/device_bsim4_noise_ad_body_bias.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
 refused	noise/device_bsim4_noise_ad_multiplicity3.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
 refused	noise/device_bsim4_noise_ad_n_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
@@ -569,7 +569,7 @@ refused	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	bsim4va refuses this ele
 wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 1.83576678e-09, not 2.0209009628190556e-09
 refused	noise/device_bsim4_noise_tnoimod1.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
 wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230498, not 0.00012926517230443
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230498, not 0.00012926517230443; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
@@ -807,11 +807,11 @@ pass	reference/stiff_two_time_constants.sp
 refused	reference/voltage_switch_hysteresis.sp	the engine has no 'S' element
 refused	regression/asrc_tc_1.sp	the engine has no 'B' element
 refused	regression/asrc_tc_2.sp	no function is called 'v'
-pass	regression/bjt_card_tempco.sp	
+wrong	regression/bjt_card_tempco.sp	AC Analysis: i(vc1)[0] = -0.0828897007+0.000133708739j, not [-0.08262671638216418, 0.0001328753927276707]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bjt_card_vje.sp	
 pass	regression/bjt_instance_dtemp.sp	
-pass	regression/bjt_rbb_irb_ac.sp	
-pass	regression/bjt_rbb_rbm_ac.sp	
+wrong	regression/bjt_rbb_irb_ac.sp	AC Analysis: i(vc)[0] = -1.41352016, not [-1.2645794529034027, 0.0]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
+wrong	regression/bjt_rbb_rbm_ac.sp	AC Analysis: i(vc)[0] = -0.254023144, not [-0.22355577391270687, 0.0]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bsim4_tnoimod1.sp	
 pass	regression/card_tnom_degc.sp	
 pass	regression/diode_card_vb.sp	
