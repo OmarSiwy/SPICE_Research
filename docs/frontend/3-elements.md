@@ -13,6 +13,8 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `G` | current by a voltage | `g1 from to cplus cminus siemens` |
 | `F` | current by a current | `f1 from to vname gain` |
 | `H` | voltage by a current | `h1 plus minus vname ohms` |
+| `S` | switch, by a voltage | `s1 a b cplus cminus model [on]` |
+| `W` | switch, by a current | `w1 a b vname model [on]` |
 | `D` | diode | `d1 anode cathode model` |
 | `Q` | bipolar transistor | `q1 collector base emitter [substrate] model` |
 | `M` | MOS transistor | `m1 drain gate source bulk model w=1u l=0.1u` |
@@ -86,6 +88,36 @@ Operating Point: 1 point
 `e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
+
+## S, W
+
+A switch is a resistance with two values. It closes where its control rises through `vt + vh` and opens where it falls through `vt - vh`; in between it stays as it is. Here one empties the capacitor that closes it:
+
+```spice
+A capacitor that empties itself
+v1 in 0 5
+r1 in c 1k
+c1 c 0 1n
+s1 c 0 c 0 trigger
+.model trigger sw(vt=2.5 vh=1 ron=10)
+.tran 10n 5u uic
+.meas tran top max v(c)
+.meas tran bottom min v(c) from=2u
+.meas tran period trig v(c) val=2.5 rise=2 targ v(c) val=2.5 rise=3
+.end
+```
+
+```text
+top                 =  3.500000e+00 at=  4.627437e-06
+bottom              =  1.499917e+00 at=  2.068395e-06
+period              =  8.558716e-07 targ=  2.404898e-06 trig=  1.549026e-06
+```
+
+By hand the period is 855.878 ns. A time step ends where a control passes its level, so the turn is not late by a step.
+
+A `W` follows the current of a voltage source as `F` does, and its `.model name csw(it= ih= ron= roff=)` takes amperes. `ron` is 1 ohm unless given, `roff` 1e12. `on` says how an operating point that finds the control between the two levels has the switch; without it, open. With `vh` negative a switch turns when its control enters the band, from either side, as ngspice's does.
+
+Give a switch that moves its own control some `vh`: without it there is no answer to find. `.dc` over a switch with `vh` is refused, for the points of a sweep do not know where the one before left it.
 
 ## D, Q, M, J, Z
 

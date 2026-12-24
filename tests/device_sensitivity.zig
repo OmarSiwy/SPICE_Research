@@ -97,7 +97,7 @@ const stage_sweep: small_signal.Sweep = .{ .scale = .decade, .points = 1, .start
 const shared_sweep: small_signal.Sweep = .{ .scale = .decade, .points = 1, .start = 10, .stop = 1e5 };
 
 /// The devices' own card and the geometry each stage gives with it. MOS1's has overlaps and no
-/// oxide: with one, whatever reads its charge is refused (`run.Refusal.charge`).
+/// oxide: with one the alternating sensitivity is refused (`run.Refusal.charge`).
 const stages = [_]Stage{
     .{ .name = "bsim4", .kind = .bsim4va, .card = cards.bsim4_nch.parameters ++ &[_]device.Parameter{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } }, .supply = 1.2, .input = 0.6, .load = 10e3, .parameters = &.{ "vth0", "u0", "w", "l", "voff", "k1", "vsat" } },
     .{ .name = "psp103", .kind = .psp103, .card = cards.psp103_n.parameters ++ &[_]device.Parameter{ .{ .name = "w", .value = 1e-6 }, .{ .name = "l", .value = 0.1e-6 } }, .supply = 1.2, .input = 0.6, .load = 5e3, .parameters = &.{ "w", "l", "vfbo", "toxo", "uo" } },

@@ -249,17 +249,24 @@ test "a deck and a dump of one circuit give one circuit" {
 }
 
 test "an analysis the engine refuses hands its reason to the deck's user" {
-    // Oracle: DECISIONS M6. Meyer's gate charge, which a level 1 has once `tox` is given, is right at an operating point alone.
+    // Oracle: Kirchhoff: two sources across one node leave their currents undetermined, whatever the values.
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    inline for (.{ "", " tox=1e-8" }, .{ false, true }) |oxide, refused| {
-        const answers = try answer(arena.allocator(), "refusal\nvd d 0 1\nvg g 0 1\nm1 d g 0 0 n w=1u l=1u\n.model n nmos level=1 vto=0.5" ++ oxide ++ "\n.op\n.tran 1n 10n\n");
-        try testing.expectEqual(refused, answers.refusal != null);
-        if (refused) try testing.expectEqualStrings("mos1", @tagName(answers.refusal.?.charge));
-        for (answers.results, answers.statuses) |result, status| {
-            const right = !refused or std.mem.eql(u8, result.plotname, "Operating Point");
-            try testing.expectEqual(right, status == .complete);
-        }
+    const answers = try answer(arena.allocator(), "refusal\nv1 a 0 1\nv2 a 0 1\n.op\n");
+    try testing.expectEqual(.structurally_singular, std.meta.activeTag(answers.refusal.?));
+    try testing.expectEqual(.failed, answers.statuses[0]);
+}
+
+test "a transient, an AC and a noise analysis of a level 1 with an oxide are answered, as those of one without" {
+    // Oracle: DECISIONS M6: Meyer's gate charge is summed along the path, so none of what a deck can ask is refused.
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    inline for (.{ "", " tox=1e-8" }) |oxide| {
+        const answers = try answer(arena.allocator(), "oxide\nvd d 0 1\nvg g 0 1 ac 1\nr1 d e 1k\nm1 e g 0 0 n w=1u l=1u\n.model n nmos level=1 vto=0.5" ++ oxide ++ "\n.op\n.tran 1n 10n\n.ac dec 1 1e6 1e7\n.noise v(e) vg dec 1 1e6 1e7\n");
+        try testing.expectEqual(null, answers.refusal);
+        // A noise analysis answers twice: its densities and its totals.
+        try testing.expectEqual(5, answers.statuses.len);
+        for (answers.statuses) |status| try testing.expectEqual(.complete, status);
     }
 }
 
