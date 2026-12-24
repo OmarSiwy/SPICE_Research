@@ -18,6 +18,7 @@
 //! - `pub const Range = struct`: elements of a batch's columns.
 //! - `pub const Report = enum`: whether a linearize reports the lanes it moved.
 //! - `pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void`
+//! - `pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run`
 //! - `pub fn accept(batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void`
 
@@ -53,15 +54,14 @@ const Pointers = struct {
     unknown_count: usize,
     first_output: usize,
 
-    /// Fills the scratch for `record`'s batch at `offsets`, each column
+    /// Fills `pointers`, its part of the scratch, for `record`'s batch at `offsets`, each column
     /// starting at element `first`: the point from `plane`, the state from
     /// `state_plane`, and the first `output_count` staging columns.
-    fn fill(record: *const device.abi.Layout, stage: Stage, offsets: Offsets, first: usize, plane: []f64, state_plane: []f64, output_count: u32) Pointers {
+    fn fill(pointers: [][*]f64, record: *const device.abi.Layout, stage: Stage, offsets: Offsets, first: usize, plane: []f64, state_plane: []f64, output_count: u32) Pointers {
         const n: usize = record.unknown_count;
         const first_output = 2 * n + record.field_count + record.state_count;
-        assert(first_output + @max(output_count, record.state_count) <= stage.columns.len);
+        assert(first_output + @max(output_count, record.state_count) <= pointers.len);
         assert(first < @as(usize, offsets.instance_count) * stage.lane_count);
-        const pointers = stage.columns;
         const count = offsets.instance_count;
         for (0..n) |unknown| {
             const at = (offsets.first_unknown + unknown * count) * stage.lane_count + first;
@@ -129,7 +129,7 @@ pub fn evaluate(mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, pool:
         inline else => |model| switch (mode) {
             inline else => |m| runEvaluation(model, m, batch, offsets, stage, whole, columnsOf(model, stage.unknowns, offsets, stage.lane_count, whole), pool, width),
         },
-    } else evaluateLibrary(kind, mode, batch, offsets, stage, whole, pool, width);
+    } else kernel.library.run(pool, &.{evaluationShare(stage.columns, mode, batch, offsets, stage, whole, width)});
 }
 
 /// Evaluates elements `range` (instances times lanes, `instance *
@@ -151,9 +151,35 @@ pub fn linearize(batch: Batch, offsets: Offsets, stage: *Stage, range: Range, re
     if (stage.unlimited) assert(record.limits);
     if (device.handWrittenOf(kind)) |hand| switch (hand) {
         inline else => |model| linearizeBatch(model, batch, offsets, stage, range, report, pool, width),
-    } else if (record.limits) {
-        linearizeLibrary(kind, batch, offsets, stage, range, report, pool, width);
-    } else evaluateLibrary(kind, .linearize, batch, offsets, stage, range, pool, width);
+    } else kernel.library.run(pool, &.{shareOf(stage.columns, batch, offsets, stage, range, report, width)});
+}
+
+/// What `linearize` runs of `range` of the production batch at `offsets`, as
+/// its share of a run over many (`kernel.library.run`), its column pointers
+/// in `scratch`. For a model that limits, per chunk: its library's `limit`
+/// from the iterate and the previous point in `stage.limited` (which then
+/// holds the new point; at a junction start it is the point already), and
+/// its `linearize` there, which carries its `f` back to the iterate along
+/// its `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
+/// hand-written model. Asserts that `scratch` holds `columnsNeeded`.
+pub fn shareOf(scratch: [][*]f64, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, width: exec.Width) kernel.library.Run {
+    const kind = device.kindOf(batch);
+    const record = device.layoutOf(kind);
+    if (!record.limits) return evaluationShare(scratch, .linearize, batch, offsets, stage, range, width);
+    const entries = device.entriesOf(kind);
+    const staged = stage.staged[offsets.batch];
+    const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
+    return .{
+        .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
+        .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
+        .iterate = columns.iterate(),
+        .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
+        .places = if (staged.places.len == 0) null else staged.places.ptr,
+        .card = batch.card.ptr,
+        .count = range.end - range.first,
+        .width = width,
+        .outputs = record.linearize_count,
+    };
 }
 
 /// Writes the cold-start point of the batch at `offsets` into its columns
@@ -193,7 +219,7 @@ pub fn seed(batch: Batch, offsets: Offsets, stage: *Stage) void {
             }
         },
     } else {
-        const columns: Pointers = .fill(record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
+        const columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.limited, stage.state.committed, 0);
         for (0..count) |element| if (stage.junction_lanes[element % lanes]) {
             device.entriesOf(kind).seed(&.{ .inputs = columns.fields(), .outputs = columns.point(), .card = batch.card.ptr, .first = element, .end = element + 1 });
         };
@@ -324,46 +350,23 @@ fn runEvaluation(
     exec.map(K, pool, width, args);
 }
 
-/// Runs one production batch's library evaluation in `mode` over `range`
-/// into its staging cells, a kernel's at `width` elements at a time.
-fn evaluateLibrary(kind: device.Kind, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, pool: *exec.Pool, width: exec.Width) void {
+/// One production batch's library evaluation in `mode` over `range` into its
+/// staging cells, as its share of a run, its column pointers in `scratch`.
+fn evaluationShare(scratch: [][*]f64, mode: Mode, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, width: exec.Width) kernel.library.Run {
+    const kind = device.kindOf(batch);
     const record = device.layoutOf(kind);
     const entries = device.entriesOf(kind);
     const staged = stage.staged[offsets.batch];
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) @intCast(staged.outputs.len) else record.residual_count);
+    const columns: Pointers = .fill(scratch, record, stage.*, offsets, range.first, stage.unknowns, stage.state.committed, if (mode == .linearize) @intCast(staged.outputs.len) else record.residual_count);
     const places = if (mode == .linearize) staged.places else staged.residual_places;
-    kernel.library.run(pool, .{
+    return .{
         .evaluate = .{ .call = if (mode == .linearize) linearization(entries, stage.*) else entries.residual, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .places = if (places.len == 0) null else places.ptr,
         .card = batch.card.ptr,
         .count = range.end - range.first,
         .width = width,
-    }, record.linearize_count);
-}
-
-/// `evaluateLibrary` in `linearize` for a Newton iteration of a model that
-/// limits: per chunk, its library's `limit` from the iterate and the
-/// previous point in `stage.limited` (which then holds the new point; at a
-/// junction start `stage.limited` is the point already), and its
-/// `linearize` there, which carries its `f` back to the iterate along its
-/// `g` (`abi.Chunk.iterate`), as `kernel.limit.Shift` does for a
-/// hand-written model.
-fn linearizeLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, range: Range, report: Report, pool: *exec.Pool, width: exec.Width) void {
-    const record = device.layoutOf(kind);
-    const entries = device.entriesOf(kind);
-    const staged = stage.staged[offsets.batch];
-    assert(record.limits);
-    const columns: Pointers = .fill(record, stage.*, offsets, range.first, stage.limited, stage.state.committed, @intCast(staged.outputs.len));
-    kernel.library.run(pool, .{
-        .limit = if (stage.unlimited) null else .{ .call = entries.limit, .inputs = columns.limitInputs(), .outputs = columns.point() },
-        .evaluate = .{ .call = linearization(entries, stage.*), .inputs = columns.evaluation(), .outputs = columns.outputs() },
-        .iterate = columns.iterate(),
-        .moved = if (report == .moved) flagsOf(stage, range, record.unknown_count) else null,
-        .places = if (staged.places.len == 0) null else staged.places.ptr,
-        .card = batch.card.ptr,
-        .count = range.end - range.first,
-        .width = width,
-    }, record.linearize_count);
+        .outputs = record.linearize_count,
+    };
 }
 
 /// Where the elements of `range` report the lanes they were moved in.
@@ -379,14 +382,15 @@ fn linearization(entries: *const device.abi.Evaluations, stage: Stage) kernel.li
 /// Runs one stateful production batch's library `accept` into the pending state plane.
 fn acceptLibrary(kind: device.Kind, batch: Batch, offsets: Offsets, stage: *Stage, pool: *exec.Pool, width: exec.Width) void {
     const record = device.layoutOf(kind);
-    var columns: Pointers = .fill(record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
+    var columns: Pointers = .fill(stage.columns, record, stage.*, offsets, 0, stage.unknowns, stage.state.committed, 0);
     for (columns.pointers[columns.first_output..][0..record.state_count], 0..) |*column, index| {
         column.* = stage.stateColumn(stage.state.pending, offsets, @intCast(index)).ptr;
     }
-    kernel.library.run(pool, .{
+    kernel.library.run(pool, &.{.{
         .evaluate = .{ .call = device.entriesOf(kind).accept, .inputs = columns.evaluation(), .outputs = columns.outputs() },
         .card = batch.card.ptr,
         .count = @as(usize, offsets.instance_count) * stage.lane_count,
         .width = width,
-    }, record.linearize_count);
+        .outputs = record.linearize_count,
+    }});
 }
