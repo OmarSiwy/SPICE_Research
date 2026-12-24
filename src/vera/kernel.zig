@@ -72,6 +72,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.floating = K.floating;
             record.conductive = coupled(.g);
             record.capacitive = coupled(.c);
+            record.bounding_states = boundingStates();
             record.flows = flows();
             record.seeds = seeds();
             record.word_count = K.constant_count;
@@ -282,6 +283,18 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             var set: u64 = 0;
             for (tables.bits(T.seed_writes)) |unknown| set |= @as(u64, 1) << place[unknown];
             return set;
+        }
+
+        /// Where the old MOS levels keep Meyer's three gate charges (`mos1.va` and its like): all of them or none.
+        fn boundingStates() [3]u8 {
+            var fields: [3]u8 = @splat(abi.no_row);
+            for (&fields, [_][]const u8{ "__held__qmgs", "__held__qmgd", "__held__qmgb" }) |*field, kept| {
+                for (K.latches, 0..) |latch, at| if (std.mem.endsWith(u8, latch, kept)) {
+                    field.* = at;
+                };
+                if (field.* == abi.no_row) return @splat(abi.no_row);
+            }
+            return fields;
         }
 
         /// The reference's entries the model itself has in `plane`, over the kernel's unknowns.

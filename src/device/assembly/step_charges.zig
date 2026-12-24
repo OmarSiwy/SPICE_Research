@@ -59,6 +59,9 @@ pub const Rule = union(enum) {
     nodes_but_return,
     /// Charge sites `first .. first + count` alone.
     sites: struct { first: u8, count: u8 },
+    /// The charges that a kernel's model keeps from point to point in these state fields
+    /// (`abi.Layout.bounding_states`), read from what `accept` writes at the point: see `reads_states`.
+    states: [3]u8,
 };
 
 /// One lane batch's charges. Invariant: `past`'s planes and `history` hold
@@ -76,6 +79,9 @@ pub const StepCharges = struct {
     past: integrate.past.Past,
     /// What the past gives of the rate at the new point.
     history: []f64,
+    /// Whether some come from the pending states, so that `assembly.accept` must have run at a point before
+    /// its charges are read.
+    reads_states: bool,
 
     /// Lists the charges of `circuit` and allocates their past. `layout`
     /// must outlive it. Caller owns it and frees it with `deinit`.
@@ -91,6 +97,10 @@ pub const StepCharges = struct {
             if (batch.instance_count == 0) continue;
             const record = device.layoutOf(device.kindOf(batch));
             switch (ruleOf(device.kindOf(batch))) {
+                .states => |fields| for (fields) |field| {
+                    try columns.append(gpa, .{ .batch = from.index, .cell = offsets.first_state + @as(u32, field) * batch.instance_count, .charge = next, .count = batch.instance_count, .sign = 1, .pending = true });
+                    next += batch.instance_count;
+                },
                 .sites => |range| for (range.first..range.first + range.count) |site| {
                     try list(gpa, &columns, &partials, from, @intCast(site), next, 1);
                     next += batch.instance_count;
@@ -115,6 +125,9 @@ pub const StepCharges = struct {
         errdefer gpa.free(history);
         const scales = try gpa.alloc(f64, @as(usize, next) * lane_count);
         errdefer gpa.free(scales);
+        const reads_states = for (columns.items) |column| {
+            if (column.pending) break true;
+        } else false;
         const listed = try columns.toOwnedSlice(gpa);
         errdefer gpa.free(listed);
         return .{
@@ -125,6 +138,7 @@ pub const StepCharges = struct {
             .scales = scales,
             .past = past,
             .history = history,
+            .reads_states = reads_states,
         };
     }
 
@@ -178,7 +192,7 @@ pub const StepCharges = struct {
         const lanes: usize = stage.lane_count;
         assert(x.len == (@as(usize, circuit.unknown_count) + 1) * lanes);
         assert(out.len == charges.history.len);
-        const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .x = x, .out = out, .lanes = lanes };
+        const reading: Reading = .{ .charges = charges, .circuit = circuit, .cells = stage.cells, .states = stage.state.pending, .x = x, .out = out, .lanes = lanes };
         const count = out.len / lanes;
         switch (width.built()) {
             inline else => |w| pool.run(@intCast(@divCeil(count, reading.stretch())), &reading, struct {
@@ -210,8 +224,8 @@ pub const StepCharges = struct {
 };
 
 /// A whole staging column added into the charges `charge ..`, one an
-/// instance of batch `batch`: the cells from `cell`, negated for `sign` -1.
-const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f64 };
+/// instance of batch `batch`: the cells from `cell`, negated for `sign` -1, or the entries from there of the pending states.
+const Column = struct { batch: u32, cell: u32, charge: u32, count: u32, sign: f64, pending: bool = false };
 
 /// One `StepCharges.read`, as its workers share it: each takes stretches of
 /// the charges and adds all that belongs to one before the next, so the
@@ -220,6 +234,7 @@ const Reading = struct {
     charges: *const StepCharges,
     circuit: *const Circuit,
     cells: []const f64,
+    states: []const f64,
     x: []const f64,
     out: []f64,
     lanes: usize,
@@ -239,7 +254,8 @@ const Reading = struct {
             const from, const to = shared(first, end, column.charge, column.count);
             if (from == to) continue;
             const into = of.out[(column.charge + from) * lanes .. (column.charge + to) * lanes];
-            const inputs: [3][]const f64 = .{ into, of.cells[(column.cell + from) * lanes ..][0..into.len], charges.scales[(column.charge + from) * lanes ..][0..into.len] };
+            const plane = if (column.pending) of.states else of.cells;
+            const inputs: [3][]const f64 = .{ into, plane[(column.cell + from) * lanes ..][0..into.len], charges.scales[(column.charge + from) * lanes ..][0..into.len] };
             const wide_end = into.len / W * W;
             exec.mapRange(AddScaled, W, inputs, .{into}, .{ .sign = column.sign }, 0, wide_end);
             exec.mapRange(AddScaled, 1, inputs, .{into}, .{ .sign = column.sign }, wide_end, into.len);
@@ -296,7 +312,8 @@ const AddScaled = struct {
 /// every other production model, each site for a hand-written one. A
 /// kernel's is its model's: its charges are its nodes' sums already, which
 /// both node rules read. Of a model tested site by site they are the same
-/// charges only where it has one, the diode; asserts so.
+/// charges only where it has one, the diode; the old MOS levels' kernels
+/// give the gate's three apart as states. Asserts that there is no other.
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
@@ -317,6 +334,8 @@ pub fn ruleOf(kind: device.Kind) Rule {
     });
     const rule = named.get(std.mem.span(record.name)) orelse .nodes;
     if (model == kind or rule != .sites) return rule;
+    const kept = device.layoutOf(kind).bounding_states;
+    if (kept[0] != device.abi.no_row) return .{ .states = kept };
     assert(record.site_count == 1);
     return .{ .sites = .{ .first = 0, .count = device.layoutOf(kind).site_count } };
 }

@@ -358,6 +358,8 @@ fn Batch(comptime T: type) type {
         unknowns: Past,
         /// The devices' own charges, which bound the step on ngspice's grid.
         bounding: assembly.StepCharges,
+        /// Whether the pending states are those of the attempt's points, in every lane.
+        pending: bool = false,
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
@@ -419,6 +421,7 @@ fn Batch(comptime T: type) type {
             self.charges = try .init(own, @intCast(n), count);
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
+            self.pending = false;
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
@@ -601,11 +604,18 @@ fn Batch(comptime T: type) type {
             const count = self.lane_count;
             const n: usize = context.system.unknown_count;
             const site = context.site;
-            const measured = probe.begin(site.io);
+            var measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
             if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
+            if (self.bounding.reads_states) {
+                // What the point would leave, which `commit` then need not evaluate again. Its regions are its own.
+                probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, 0);
+                assembly.accept(context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
+                self.pending = true;
+                measured = probe.begin(site.io);
+            }
             self.rate(context);
             self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
@@ -663,6 +673,8 @@ fn Batch(comptime T: type) type {
                 outcome.event = events.locate.decide(theta, passed);
                 if (outcome.event != .cut) continue;
                 self.cutAt(lane);
+                if (self.pending) assembly.accept(context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
+                self.pending = false;
                 self.bounding.cut(context.circuit, &self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
             }
         }
@@ -726,7 +738,8 @@ fn Batch(comptime T: type) type {
             var moved: u64 = 0;
             for (self.results) |result| moved += result.planesMoved();
             probe.end(committed, site.io, site.ledger, site.worker, site.query, .commit_snapshot, moved * context.system.unknown_count * @sizeOf(f64));
-            assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
+            if (self.pending) self.stage.state.settle(self.flags[0]) else assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
+            self.pending = false;
         }
 
         /// Appends each lane flagged accepted in `results` (every lane when

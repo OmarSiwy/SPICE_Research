@@ -476,7 +476,7 @@ module mos2(d, g, s, b);
         // Meyer's capacitances are no derivative of a charge. As ngspice does, each one's charge is added up from
         // the last accepted point by the mean of the capacitance there and here. A variable holds what that point
         // left until it is assigned, and $prev what an argument was there: the sums themselves take no $prev,
-        // which would be a point older. The overlaps are constant, so theirs is C v and needs no memory.
+        // which would be a point older. The overlaps' go in, so that each sum is the charge mos2trun.c tests.
         capgs = chgs;
         capgd = chgd;
         capgb = chgb;
@@ -485,13 +485,13 @@ module mos2(d, g, s, b);
         vgbf = V(g, b);
         // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
         if (started == 0.0) begin
-            qmgs = capgs * vgsf;
-            qmgd = capgd * vgdf;
-            qmgb = capgb * vgbf;
+            qmgs = (capgs + cgsov) * vgsf;
+            qmgd = (capgd + cgdov) * vgdf;
+            qmgb = (capgb + cgbov) * vgbf;
         end else begin
-            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+            qmgs = qmgs + (0.5 * (capgs + $prev(capgs)) + cgsov) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + (0.5 * (capgd + $prev(capgd)) + cgdov) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + (0.5 * (capgb + $prev(capgb)) + cgbov) * (vgbf - $prev(vgbf));
         end
         started = 1.0;
 
@@ -502,9 +502,9 @@ module mos2(d, g, s, b);
         // qbd/qbs join no LTE check: mos2trun.c truncates qgs, qgd, qgb only.
         (* vera_lte = 0 *) I(b, di) <+ type*ddt(qbd);
         (* vera_lte = 0 *) I(b, si) <+ type*ddt(qbs);
-        I(g, si) <+ ddt(qmgs + cgsov * vgsf);
-        I(g, di) <+ ddt(qmgd + cgdov * vgdf);
-        I(g, b) <+ ddt(qmgb + cgbov * vgbf);
+        I(g, si) <+ ddt(qmgs);
+        I(g, di) <+ ddt(qmgd);
+        I(g, b) <+ ddt(qmgb);
         // RD/RS = 0 collapses d' onto d and s' onto s: the branch becomes a
         // 0 V source, not a large stand-in conductance.
         if (gdrain > 0.0) I(d, di) <+ gdrain*V(d, di);
