@@ -1,10 +1,14 @@
 //! Why a lane batch did not run: the closed set of reasons the spine gives,
 //! as a run reports them and a preview foretells them.
-//! Cites: docs/DECISIONS.md V3, TW10; docs/REQUESTS.md request 45.
+//! Cites: docs/DECISIONS.md V3, M6, TW10; docs/REQUESTS.md requests 28, 45, 60.
 //!
 //! Contents:
 //! - `pub const Refusal = union(enum)`: why a lane batch did not run.
+//!     - `pub fn ofCharges(gpa: Allocator, circuit: *const Circuit) Allocator.Error!?Refusal`
 
+const Allocator = @import("std").mem.Allocator;
+const Circuit = @import("core").circuit.Circuit;
+const device = @import("device");
 const plan = @import("plan");
 const Published = @import("solver").integrate.published.Published;
 const Fault = @import("small_signal").changed.Fault;
@@ -23,9 +27,21 @@ pub const Refusal = union(enum) {
     published: Published,
     /// A row asks for the derivative by a device parameter that has none, and why.
     parameter: Fault,
+    /// The analysis reads the devices' charges, and this model of the circuit
+    /// has a gate charge that needs a history the core does not keep (`device.chargeWithoutHistory`).
+    charge: device.Kind,
     /// The circuit's matrix has no zero-free diagonal: it is singular
     /// whatever its values, and no factor exists.
     structurally_singular,
     /// Memory ran out inside the batch.
     out_of_memory,
+
+    /// `.charge` of the first model of `circuit` whose gate charge an analysis
+    /// that reads charges would get wrong, or null. `gpa` holds a card meanwhile.
+    pub fn ofCharges(gpa: Allocator, circuit: *const Circuit) Allocator.Error!?Refusal {
+        for (circuit.batches) |batch| {
+            if (try device.chargeWithoutHistory(gpa, batch)) return .{ .charge = device.kindOf(batch) };
+        }
+        return null;
+    }
 };
