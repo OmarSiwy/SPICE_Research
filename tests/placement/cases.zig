@@ -286,7 +286,7 @@ test "the factor's width and each model's are chosen apart, and a kernel without
 }
 
 test "only a pin leaves the host, a card takes a window of steps behind a held factor, and is tolerance class" {
-    // Oracle: the rules by hand (docs/DECISIONS.md TW11).
+    // Oracle: the rules by hand (docs/DECISIONS.md TW12).
     const held: plan.Overrides = .{ .linear = .held_factor };
     var known = small;
     known.held_entries = 100;

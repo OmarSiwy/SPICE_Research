@@ -4,7 +4,7 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 ### WIN A window of time steps as the card's batch: TAKEN (planned for cards; loop written, never run on one)
 
-**Campaign, 2026-12-22 (batch `card`): reopened and taken for cards.** Its reason, "the sweep cannot be cut", fell: [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-runs-on-a-card-not-yet-a-part-of-the-core). `logic_10k` needs 198 waits at width 32; priced at 23 to 27 ms on an H100 against 7.2 s of ngspice on one EPYC core. Never run on a card.
+**Campaign, 2026-12-22 (batch `card`): reopened and taken for cards.** Its reason, "the sweep cannot be cut", fell: [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-in-the-core). `logic_10k` needs 198 waits at width 32; priced at 23 to 27 ms on an H100 against 7.2 s of ngspice on one EPYC core. Never run on a card.
 
 **Settled 2026-12-22 (check): `closed: argued` for one circuit of 1,000 transistors.** [window 5](../sources/r5/window/REPORT.md#5-cards-question-4), modelled on counted rounds and round 4's stand-in card times: an *infinitely fast* card gives 1.5 to 1.8x over the same window on 16 cores, so the 2x line cannot be met. The sweep is the floor, as argued below, and cannot be cut ([r5w-sweep](04b-parallel-in-time.md#r5w-sweep-shortening-the-sweep-in-time-discarded)). At 200 transistors the card's floor of 27 us alone exceeds the 16 us that 16 cores need. **Reopen** at about 10,000 transistors on an H100 with a straight-line kernel and the sweep overlapped: 1.4 to 1.8x, untested. The window itself moves to the host: [r5w-W](04b-parallel-in-time.md#r5w-w-newton-over-a-window-of-time-steps-taken-building-with-ce-publish). The text below is the state before.
 
@@ -23,7 +23,9 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 
 **Evidence.** [round 2: A8. ParaDiag transient: **verdict changed for H2](../sources/lead/RESEARCH-challengers-v2.md#a8-paradiag-transient-verdict-changed-for-h2-a-conditional-win-still-loses-on-h0-and-h1-superseded-by-b6), [round 2: B6. Time lanes on a chain-bound factor (supersed](../sources/lead/RESEARCH-challengers-v2.md#b6-time-lanes-on-a-chain-bound-factor-supersedes-a8-h2-only), [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios), [PLAN: Step 1. The three that move everything](../sources/lead/PLAN.md#step-1-the-three-that-move-everything); toy: `/home/claude/work/r5/window/window.log`, [window_newton.py](../examples/window_newton.py), [card_window_starts.py](../examples/card_window_starts.py)
 
-### CORE-45 A card path in the device stage: TAKEN (planned, nothing runs)
+### CORE-45 A card path in the device stage: TAKEN (as a window of steps)
+
+**2026-12-24.** Done in another form: what runs on a card is a transient's window of steps, whole, so nothing of a batch comes down between two iterations (docs/DECISIONS.md TW12). A sweep's lanes on a card stay open (ES-JG).
 
 **2026-12-22, campaign, both paths.** OPEN until run A. The stage that this asks for is written as a program of its own, loop.cu: nothing returns to the host but a few words a wait, and on a processor it takes every step of the testbed. That residency is needed is now also priced: evaluation alone is 16 to 18% of the loop, so a card that only evaluated could save no more than that of its own loop. The host's half stands as it is: the CPU has its stage. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 
@@ -42,6 +44,8 @@ Topic: [08-gpu](../08-gpu.md). Two costs changed under these ideas after they we
 **Evidence.** [core gpu: 4. First card placement](../../../research/gpu/REPORT.md#4-first-card-placement), [core gpu: 7. What remains](../../../research/gpu/REPORT.md#7-what-remains), [PLAN: Step 5. Close the gaps to the original architect](../sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan), [r4 gpu: T8. Device-evaluation stand-in (24 stages; see t](../sources/r4/gpu/REPORT.md#t8-device-evaluation-stand-in-24-stages-see-text-microseconds-per-call-and-ratios)
 
 ### CORE-46 Production models on a card: TAKEN (one model measured on two cards)
+
+**2026-12-24.** One kernel has an image in the core, the bench's BSIM4 (`on_card` in `build/shapes.zig`), with limiter and carry in the same launch, 1.31 ns a transistor on an H100 at width 12. Others are a word each in that file; none was tried.
 
 **2026-12-22, campaign, both paths.** Its kill line, over 3 ns an instance at 65,536 on an A100, is passed: 73.6 us with launch and wait, 1.12 ns, and 0 of 76,000 values differ from the host's build (measured, one container a card). Kernels for the CPU are what VerA's fork builds. Left: limiting, gather and sums on a card are written in loop.cu and have run on a processor only (run A). The kernel fills 255 registers and spills 504 to 528 bytes a thread, so R4-K4's census has something to watch.
 
@@ -79,7 +83,7 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 ### ES-G5 Resident Newton loop on the card: TAKEN (planned; loop written, never run on a card)
 
-**Campaign, 2026-12-22 (batch `card`): the loop is written.** `research/campaign/card/kernel/loop.cu` keeps the whole time loop on the card: the host keeps the clock and reads a few numbers a step. It hangs on [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-runs-on-a-card-not-yet-a-part-of-the-core). Never run on a card.
+**Campaign, 2026-12-22 (batch `card`): the loop is written.** `research/campaign/card/kernel/loop.cu` keeps the whole time loop on the card: the host keeps the clock and reads a few numbers a step. It hangs on [cg-couple](08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-in-the-core). Never run on a card.
 
 **What it is.** Keep the whole Newton loop on the card: evaluate, reduce, factor, solve, update, limit, test; read one verdict word a pass.
 
@@ -95,7 +99,9 @@ Against 76 ns that same kernel repays from about 1,800 instances on one core and
 
 **2026-12-23, run on an RTX 3070.** The loop runs, but the host keeps the decisions: one wait an application and two a round. [cg-couple](08b-gpu-factor-and-solve.md) has the times.
 
-### ES-GR CUDA graphs for the launch chain: OPEN: re-judge (closed beside a slow factor)
+### ES-GR CUDA graphs for the launch chain: TAKEN
+
+**2026-12-24.** In the core (`exec.Queue.replay`). On an H100 a launch costs 2.03 us queued and 0.93 in a graph of 140, 1.71 and 0.01 of it the host's.
 
 **2026-12-22, campaign, both paths.** Waits for run C of PRIORITY.md. The old closing was right for its day and is wrong now. It divided by a factor of 6 to 17 ms a call. The card's loop has no such call: 23 rounds of 27 launches and 175 applications of 7 are 6.1 ms of enqueueing at the measured 3.33 us, 29% of the 21.5 ms priced on an H100, if no kernel outlasts the queue behind it; where kernels are longer than that, less. Fusing kernels by hand attacks the same time and needs no graph: with the kept polynomial (r3-product) enqueueing falls to 4.7 ms by itself. Run C times ten small kernels queued, as one graph, and as one kernel. Kill line, set here: under 5% of the loop. Arithmetic: [shares](../../../research/campaign/paths/shares.txt).
 

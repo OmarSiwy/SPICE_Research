@@ -9,7 +9,7 @@
 //! window's rule runs on weights of the slots, a unit vector each, and the
 //! card sums.
 //! Cites: `research/campaign/card/core/README.md`; Saad and Schultz 1986
-//! (GMRES); docs/DECISIONS.md TW11.
+//! (GMRES); docs/DECISIONS.md TW12.
 //!
 //! Contents:
 //! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals`

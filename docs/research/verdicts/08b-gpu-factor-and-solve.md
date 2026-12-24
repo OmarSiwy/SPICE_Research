@@ -2,7 +2,9 @@
 
 Topic: [08-gpu](../08-gpu.md). The host these ideas must beat has moved: thin factors in 6 us and mesh factors in 1.3 to 1.4 ms on one core (PLAN step 4, prototypes), and a barrier of 0.9 us. No card kernel here has run against that host. "Argued here" marks arithmetic on the cited rows.
 
-### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (runs on a card, not yet a part of the core)
+### cg-couple The window solved at once: Krylov over all steps, small blocks as preconditioner: TAKEN (in the core)
+
+**2026-12-24, in the core (docs/DECISIONS.md TW12), and on an H100.** `evaluate=cuda` runs it: every step of the CPU's window on four circuits, at most 5e-6 V apart. Against four cores of this desk an RTX 3070 takes 0.80 and 0.78 of the time on the layouts, 1.45 and 1.23 on `logic_10k` and `sram_10k`; an H100 0.38, 0.34, 0.93 and 0.79 (against its own slower host 0.11 to 0.49). On the H100 363 of 416 ms do not grow with the width: launches, not work, so a larger circuit should cost little more. [Record](../../../research/campaign/card/core/README.md).
 
 **Campaign, 2026-12-22 (batch `card`): new.** The exact Newton system of a window of steps is solved by GMRES over all steps together. The preconditioner is the matrix inside small blocks (nodes joined by channels and resistors, cut at the supply, whose meshes are blocks of their own), each coupled in time and nothing between them. So one application has no levels in space, and its chain of steps is short work for one thread of a card.
 
@@ -387,7 +389,9 @@ Correcting a few rows exactly behind the held solve needs those rows chosen, and
 ### card-lattice Held inverses on a lattice of step lengths: TAKEN for cards
 The first window's steps double, so "a new inverse when none is within a half" made one a step: seven or eight, all wanted before the first round. A step twice as long as its inverse's costs few applications, because where the capacitors rule the held matrix is off by a factor alone. The lattice starts at the longest step, which most steps of a layout have exactly. Ratios of 3 and 6 were tried: 3 makes a fifth inverse, 6 takes 361 applications for 353 on `logic_10k`. Tuned on three circuits; ten others gave every step with it.
 
-### card-ahead Applications launched before the last one was looked at: DISCARDED here, ask again on an H100
+### card-ahead Applications launched before the last one was looked at: DISCARDED
+
+**2026-12-24, on an H100:** 0.996 and 0.998 of the time on the two layouts, against a line of 0.97. Out of the program too.
 Nothing is gained on a card where a wait costs some 6 us and an application 100: what the waits give the wasted applications take. The bytes do not change, since what was launched too much is not read.
 
 ### card-group Smaller groups for the transistor's launch: DISCARDED below 128 threads

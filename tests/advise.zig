@@ -192,7 +192,7 @@ test "another machine's calibration is borrowed and widens every price" {
 }
 
 test "a card is no way to run unless pinned, and a pin a card cannot take is refused before anything runs" {
-    // Oracle: DECISIONS TW11. Two inverters have no held factor, so no card runs them, whatever graphics card this host has.
+    // Oracle: DECISIONS TW12. Two inverters have no held factor, so no card runs them, whatever graphics card this host has.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

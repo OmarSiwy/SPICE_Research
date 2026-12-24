@@ -394,3 +394,10 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 - **Lesson.** The loose stop pays in rounds: a cheaper application was bought with 29% more of them.
 - **What would improve or reopen it.** The `card` batch couples blocks in time and needs 44 rounds and 956 applications at width 32. On 16 cores its blocks have not been priced.
 - **Evidence.** [report](../../../research/campaign/matrix/REPORT.md), `research/testbed/ideas/mx-window.cpp`, `research/campaign/matrix/logs/mx-window.jsonl`.
+
+### held-met A node's inverse by the rows a column meets: DISCARDED
+
+**2026-12-24.** Kept for the card path, which needs a factor for every held inverse, and it gives that path nothing: 1.010, 1.003 and 0.999 of the time on three circuits, the same bytes. So it stays on its branch.
+- **What it is.** Above the parts a node is solved by its triangle's thinned inverse (HF7), made column by column. The making walked every row of the node for every column to find those that are not zero. A bit a row now gives them, ascending.
+- **Reasoning.** A session does not pay it today: the planner solves `tran_post_2k` exactly. But one node holds 10,958 of its 10,990 rows, and there the walk was 67 of the 67 ms; the card's path makes four such inverses a run. The order of the sums does not change, so neither do the bytes.
+- **Evidence (Zen 2, four cores, ALONE, 2026-12-23).** `tran_post_2k`'s whole held inverse 67.3 to 6.8 ms; those of `digital_pll_use`, `caravel_clocking_use` and `logic_10k` as before to the scatter. Whole runs of the eight decks the planner gives the held factor: 0.998 at four workers, 0.999 at one, by geometric mean. Single circuits read up to 1.013 in seven pairs; the four above 1.00 at four workers read 0.995 to 1.002 in 15 to 25.

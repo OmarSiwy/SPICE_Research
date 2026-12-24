@@ -3522,7 +3522,7 @@ ones, `ptxas` per card architecture for SASS beside the PTX, and an oracle
 test per entry. Round 4 measured what it costs (research/gpu/REPORT.md
 section 5); it does not fit this phase's build budget (REQUESTS 46).
 
-**G9. The first path to a card is out: without a pin nothing leaves the host, and a pin to a card is refused.**
+**G9. The first path to a card is out: without a pin nothing leaves the host.** (A pin to a card was refused until TW12, the same day.)
 *24 December 2026.* Out of `src/`: the 31 CUDA entries and `launch.zig`, the
 card's calibration, the machine file's cards, every price and verdict on them
 (rent or buy, the host's ceiling, lane rows), the plan's `factor` backend, the
@@ -3553,8 +3553,8 @@ met it. Results: the same bytes on 13 circuits up to 10,000 transistors at 1
 and 4 workers, the plan's two lines about cards apart. A saved calibration that
 lists a card is not read any more: the program says so, and measuring again takes 21 s.
 What a sweep on a card would bring back is in docs/research, ES-JG.
-Alternative: keep it until the window of steps (`card-core`) replaces it; that path
-uses none of it, and neither does a core without a card.
+Alternative: keep it until the window of steps (TW12) replaces it; that path
+uses none of it, which its build showed.
 
 ## The second review
 
@@ -5252,6 +5252,37 @@ then make a new request in its second run, and the test that fails each request 
 saw two counts. The nodes start on a line now. `tests/window.zig` counts the
 requests of a ladder of 1 to 16 sections at four places. *Not done:* one block of
 known size a lane, which would save the requests as well.
+
+**TW12. A card runs a window's rounds, its steps solved all at once.**
+*24 December 2026.* `evaluate=cuda` gives a transient's window (TW1) to a card, `src/window/card/`: 12 steps
+unless `window` says otherwise, 16 at most. A round assembles every step's system in one launch a kernel and solves
+them together, by GMRES behind held inverses (one a length of step, a factor 4 apart) and each row's own diagonal; a
+solve's launches are recorded once and replayed as a graph. The host decides by the window's own rules
+(`judge.zig`): the verdict, the grid ahead, the guesses, and the balance of a first step from given voltages (C12). It takes
+the start and the matrix without the devices from a window of one lane on the host, so the card has no assembly of its own.
+*What it takes:* one transient on ngspice's grid by the trapezoid, no crossing watched, behind a held factor without
+currents, its sources against ground, under 65,536 unknowns, every transistor on a kernel that has an image:
+today the bench's BSIM4 alone (`on_card` in `build/shapes.zig`). Any other pin is refused by its cause, as is one
+where no card opens. A card that stops midway leaves nothing behind: the host begins again, and `Steps.on_card` says so.
+*Answers* (RTX 3070, against the host's window of the same width, every unknown): the same steps on four circuits, at most
+5.0e-6 V and 2.2e-8 A apart, reltol being 1e-3; the same bytes run after run, and as the kernels give on the host
+(`tests/card_window.zig`, `tests/card_oracle.zig`). Tolerance class.
+*Time*, a session's run after the process's first, four cores of a Ryzen 9 3950X beside it, in turns, ALONE:
+
+| | Transistors | `main` | RTX 3070 | | H100, its own host's CPU | Ratio | H100 over this desk's `main` |
+|---|---|---|---|---|---|---|---|
+| `digital_pll_use` | 4,343 | 1,032 ms | 824 | **0.80** | 395 for 3,466 ms | 0.11 | **0.38** |
+| `caravel_clocking_use` | 4,624 | 1,352 | 1,061 | **0.78** | 460 for 3,716 | 0.12 | **0.34** |
+| `logic_10k` | 10,444 | 144 | 208 | 1.45 | 134 for 308 | 0.44 | 0.93 |
+| `sram_10k` | 10,216 | 183 | 224 | 1.23 | 143 for 296 | 0.49 | 0.79 |
+
+The last column is the one to tell people: the H100's host was 1.8 to 3 times slower than this desk on the same circuits.
+*A process's first run costs more*, 140 to 360 ms here and some 435 on the H100: a driver to start and images to load. So a
+single run of a second gains nothing from this card, and nothing picks one unasked: no price is in the planner yet.
+On the H100 363 of some 416 ms do not grow with the width: the time is launches, not work.
+*Dropped:* launching applications ahead of the look (0.996 and 0.998 on the H100); recording a round's end (nothing);
+the held inverse by the rows a column meets (`held-met`: 1.010, 1.003, 0.999 on the card path).
+`src/` is @@NET@@ lines shorter than before G9 and this together.
 
 **RB8. The awake are collected and dealt, and a sleeper's rows come off one line.**
 Transistors that wake lie together, so blocks of 256 gave one of four workers 1.5 times an equal share of the evaluations. Now one pass

@@ -61,3 +61,7 @@ One H100 with 16 cores and 32 GiB: $0.00147 a second by the higher of Modal's tw
 ## The dry run
 
 `python3 run.py --dry out dry.txt` on the desk's RTX 3070 and Ryzen 9 3950X, from a clean clone of 53456f22, whose image took 8 to 15 minutes to build from empty caches: `dry-3070.txt`. All eight parts went through in under three minutes. Its times are void, for the machine was busy (DISTURBED). An earlier one that ran ALONE, with the same program but for a merge of `main`, read 0.818 on `digital_pll_use`, 0.617 on `caravel_clocking_use`, 1.337 on `logic_10k` and 1.204 on `sram_10k` against four cores: this card would not pass, which is why another is asked. The first run of a process took up to 1.9 s: a new machine compiles the transistor once.
+
+## The run, 24 December 2026
+
+`results/H100.txt`; its verdict and what it means here: `../README.md`, section 9. Two things the script needed on the day: its last image step is a function with `run_function`, since modal 1.6.2 gives 16 cores to no other, and `MODAL_IMAGE_BUILDER_VERSION=2025.06` stands in the environment. The program it ran, `card-window`, left the tree when the path went into the core: to repeat the run, check out 957ad5bb.

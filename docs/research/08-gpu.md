@@ -1,10 +1,10 @@
 # Cards
 
-State: 2026-12-22, `main` at 12c8d9b; what branch `card-core` changed on 2026-12-23 is marked so. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
+State: 2026-12-24. Reasoning per idea: [runtime and evaluation](verdicts/08a-gpu-runtime-and-evaluation.md), [factor and solve](verdicts/08b-gpu-factor-and-solve.md), [placement](verdicts/08c-gpu-placement.md). Index: [ideas.tsv](ideas.tsv).
 
 ## The answer
 
-1. **Whole transients run on a card, outside the core** (2026-12-23, branch `card-core`): the window of steps solved at once, on an RTX 3070, every step the CPU window's. `digital_pll_use` 784 ms against 988 on four cores of ours, `logic_10k` 192 against 160 ([report](../../research/campaign/card/core/README.md)). In `main`, **nothing of a simulation runs on a card today.** The kernels are proven and priced on real cards, but the spine refuses any plan that names one ([core gpu](../../research/gpu/REPORT.md#4-first-card-placement)). It is a required item of the plan again, step 5 ([PLAN](sources/lead/PLAN.md#step-5-close-the-gaps-to-the-original-architecture-plan)).
+1. **A transient's window of steps runs on a card**, whole, with `evaluate=cuda` (docs/DECISIONS.md TW12, [cg-couple](verdicts/08b-gpu-factor-and-solve.md#cg-couple-the-window-solved-at-once-krylov-over-all-steps-small-blocks-as-preconditioner-taken-in-the-core)): every step the CPU window's. Against four cores of a Ryzen 9 3950X an H100 takes 0.38 and 0.34 of the time on two layouts of 4,300 and 4,600 transistors, 0.93 and 0.79 on logic and memory of 10,000; an RTX 3070 0.80, 0.78, 1.45 and 1.23 ([record](../../research/campaign/card/core/README.md)). A process's first run costs up to 0.4 s more. Nothing is chosen for a card yet: it has no price. The first path's 31 kernels, which no simulation reached, are out ([CORE-CUT](verdicts/08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)).
 2. A card pays for one thing: **evaluating very many devices in one launch, with the data staying on the card**. Kernel time is flat up to about 4,096 elements, and copies cost more than 16 host cores spend evaluating.
 3. The batch comes from lanes (sweeps, Monte Carlo, corners) or from 10,000 transistors and more. One small circuit has no batch. A window of time steps gives it one, but the sweep in time is a floor: even an infinitely fast card gains only 1.5 to 1.8x over the same window on 16 cores ([WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one), modelled). **So for one circuit: under about 10,000 transistors, no card.** That holds for a window swept step by step. Solved at once ([cg-couple](verdicts/08b-gpu-factor-and-solve.md)) the sweep is gone, and a layout of 4,343 transistors gains (2026-12-23).
 4. Sparse factors and solves of a single circuit stay on the host. They are chains, and one card thread walks a chain 100 to 170x slower than a core.
@@ -16,11 +16,11 @@ State: 2026-12-22, `main` at 12c8d9b; what branch `card-core` changed on 2026-12
 | Piece | State | Basis |
 |---|---|---|
 | 31 CUDA entries: the hand-written models, limiting, gather, reduce, dense and sparse factor and solve, `y = A x`, the Newton update | out of the core ([CORE-CUT](verdicts/08c-gpu-placement.md#core-cut-the-first-card-path-out-of-the-core-taken)); their bits equalled the host's scalar run on an L4, two A100 models and an H100, release build | measured in core, [core gpu](../../research/gpu/REPORT.md#2-the-bitwise-oracle-on-cards) |
-| Typed launches, columns, card description | out; `src/exec/queue.zig` on `card-core` | [core gpu](../../research/gpu/REPORT.md#7-what-remains) |
+| Typed launches, columns, card description | in another form: `src/exec/queue.zig`, `group.zig` | [core gpu](../../research/gpu/REPORT.md#7-what-remains) |
 | Calibration of a card and three card files | out | measured in core, [core gpu](../../research/gpu/REPORT.md#3-calibration-rows-against-round-4s) |
 | Planner gates and prices | out; placed all 25 bench cases on the host | measured in core, [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
-| **A device stage that runs a batch on a card** | **missing**: `run.unbuilt` returns `not_built` (request 45) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
-| **BSIM4, PSP103 or any production model on a card** | in `main` **missing** (request 46); on `card-core` the bench's BSIM4, bit for bit the library's | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
+| **A device stage that runs a batch on a card** | a transient's window of steps (TW12); lanes of a sweep **missing** (ES-JG) | [core gpu](../../research/gpu/REPORT.md#4-first-card-placement) |
+| **BSIM4, PSP103 or any production model on a card** | the bench's BSIM4, bit for bit the library's; no other (request 46) | [core gpu](../../research/gpu/REPORT.md#5-gpu-model-images-item-5) |
 | A factor with many threads inside a lane | missing; the built one is one thread per lane | [CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres) |
 | Card rows for lane batches | never measured; what a sweep would bring back is written down | [ES-JG](verdicts/08c-gpu-placement.md#es-jg-job-gain-and-lane-rows-in-the-calibration-open) |
 | AMD | images are built; none has ever run | [r3 hardware](sources/r3/hardware/REPORT.md#42-amd-gpus-through-hip) |
@@ -31,7 +31,7 @@ Build in this order. Each step ends with a run on a card.
 
 **1. A bench case that should win.** 8,192 lanes of a 26-transistor BSIM4 circuit, as ESpice ran ([r4 gpu2](sources/r4/gpu2/REPORT.md#5-transient-lanes-and-the-bsim4-lane-kernel)). Today no case could show a working card path to be useful.
 
-**2. The resident device stage** ([CORE-45](verdicts/08a-gpu-runtime-and-evaluation.md#core-45-a-card-path-in-the-device-stage-taken-planned-nothing-runs)).
+**2. The resident device stage** ([CORE-45](verdicts/08a-gpu-runtime-and-evaluation.md#core-45-a-card-path-in-the-device-stage-taken-as-a-window-of-steps)).
 - Columns: one array per field, lanes of an entry adjacent, `v[entry * W + lane]` ([U1](verdicts/08b-gpu-factor-and-solve.md#u1-lanes-of-one-entry-adjacent-taken)).
 - One pass: gather, limit, evaluate, reduce into matrix slots, all queued; one spinning wait. Never block a launch: 31 to 85 us against 7 to 8 (measured on cards, [r4 gpu](sources/r4/gpu/REPORT.md#t1-card-driver-start-launch)).
 - Threads: one per (device, lane), never one per lane walking its devices ([ES-G8](verdicts/08a-gpu-runtime-and-evaluation.md#es-g8-one-thread-per-instance-and-lane-taken-the-evaluation-measured-a-lane-batch-not-run)).
@@ -42,7 +42,7 @@ Build in this order. Each step ends with a run on a card.
 
 **4. Re-calibrate and re-judge** on both new sides, with host rows keyed to the host kernel ([ES-HK](verdicts/08c-gpu-placement.md#es-hk-host-lu-kernel-hash-as-a-key-of-lu-rows-open)).
 
-**5. Only then a card factor**: one launch per level for lanes of a thick matrix ([CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres)), and the graph replay of a pass ([ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-open-re-judge-closed-beside-a-slow-factor)).
+**5. Only then a card factor**: one launch per level for lanes of a thick matrix ([CORE-LEVEL](verdicts/08b-gpu-factor-and-solve.md#core-level-a-card-refactor-scheduled-by-level-or-by-column-discarded-for-blocks-under-gmres)), and the graph replay of a pass ([ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-taken)).
 
 ### Admission rules
 
@@ -89,7 +89,7 @@ Yes, for single circuits. The bench's refusals say so in words: "no model has en
 
 **Answered 2026-12-22** ([window 5](sources/r5/window/REPORT.md#5-cards-question-4)): the sweep cannot be cut, so the third row is closed at 1,000 transistors and worth a test only near 10,000 on an H100 (1.4 to 1.8x, modelled). The estimate before the study: At 64,000 resident elements an A100 evaluates 2.7x and an H100 7.8x faster than 16 cores at 76 ns (argued). A window needs more evaluations: 1.3 to 3.3x at W = 32 to 64 on the lead's toy, 4.9 to 5.5x on [ours](examples/card_window_starts.py). The larger obstacle is the sweep, W solves in a row: about 0.86 ms at W = 64 and 1,000 transistors, against 0.39 ms for all evaluations on 16 cores. So a window alone gives a card at most about 1.4x on the round. **It becomes a card case only with a sweep that is parallel in time, or with several circuits at once.** The study is open ([WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one)).
 
-These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdicts/08a-gpu-runtime-and-evaluation.md#es-g5-resident-newton-loop-on-the-card-taken-planned-loop-written-never-run-on-a-card) (resident loop), [ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-open-re-judge-closed-beside-a-slow-factor) (graphs) and [CORE-COMPACT](verdicts/08a-gpu-runtime-and-evaluation.md#core-compact-launch-only-the-lanes-and-devices-still-working-taken-above-some-25000-to-50000-devices-a-launch). These do not: [ES-FREQ](verdicts/08a-gpu-runtime-and-evaluation.md#es-freq-frequency-lanes-on-the-card-discarded), [ES-2C](verdicts/08c-gpu-placement.md#es-2c-one-lu-split-over-two-cards-discarded), [R2-SHARE](verdicts/08b-gpu-factor-and-solve.md#r2-share-a-shared-factor-makes-a-card-fp64-bound-discarded).
+These verdicts move when the batch grows or evaluation gets cheap: [ES-G5](verdicts/08a-gpu-runtime-and-evaluation.md#es-g5-resident-newton-loop-on-the-card-taken-planned-loop-written-never-run-on-a-card) (resident loop), [ES-GR](verdicts/08a-gpu-runtime-and-evaluation.md#es-gr-cuda-graphs-for-the-launch-chain-taken) (graphs) and [CORE-COMPACT](verdicts/08a-gpu-runtime-and-evaluation.md#core-compact-launch-only-the-lanes-and-devices-still-working-taken-above-some-25000-to-50000-devices-a-launch). These do not: [ES-FREQ](verdicts/08a-gpu-runtime-and-evaluation.md#es-freq-frequency-lanes-on-the-card-discarded), [ES-2C](verdicts/08c-gpu-placement.md#es-2c-one-lu-split-over-two-cards-discarded), [R2-SHARE](verdicts/08b-gpu-factor-and-solve.md#r2-share-a-shared-factor-makes-a-card-fp64-bound-discarded).
 
 ## Closed, and why
 

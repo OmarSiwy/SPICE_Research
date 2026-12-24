@@ -1,6 +1,6 @@
 # The card path in the core: design, line and verdict (23 December 2026)
 
-**The verdict, section 5: all three clauses hold on the RTX 3070.** Built: the kernels in `src/window/card/`, groups and queues in `src/exec/`, the transistor in `src/vera/window.zig`. The tables (`tables.zig`) and the loop of rounds (`loop.zig`) are a program here, `zig build card-window`, not yet a part of the core. Sections 1 to 4 are the design as it was written before any of it.
+**The path is in the core since 24 December 2026: sections 8 and 9, docs/DECISIONS.md TW12.** Sections 5 to 7 are the RTX 3070's verdict on a program outside it (`card-window`, last at da6aabc7), sections 1 to 4 the design as it was written before any of it.
 
 Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimates are called so.** Programs: `graph.cu`, `row.cu` with `row.zig`, `own-diagonal.diff` (on `../first/layout.cu`), option `own=1` of `cg-couple`.
 
@@ -257,3 +257,23 @@ A miss of 1 or 4 keeps it out. A miss of 2 or 3 goes to the lead with its number
 **Part 2, the price.** With this machine calibrated and nothing pinned, over every deck of `decks/` a card can take: whole processes, start-up in. The way the planner picks is at most 1.05 of the better of the two. `logic_10k` stays on the CPU here. A card is not opened to decide.
 
 **Part 3, the size of a circuit.** `layout_100k` on the RTX 3070: whether it fits 8 GB, and its time over four cores'. No line: a question.
+
+## 9. In the core: what held
+
+**Part 1 holds.** Merged on `main` at 79dee983; ALONE on four cores of one group.
+
+| Clause | Asked | Read |
+|---|---|---|
+| Answers | every step; each unknown within 1e-5 | every step of four circuits; at most 5.0e-6 V (`sram_10k`), 2.2e-8 A |
+| Bytes | run to run, and as the host's kernels | the same, twice each on four circuits; a chain of 24 transistors whole against the host's kernels |
+| Time | at most 1.05 of the program outside, 0.85 of `main` | 1.009 and 0.799 over 8 turns (24 runs each) |
+| Size | 850 lines under | @@NET@@ under; the price of part 2 is not in it |
+| Nobody else | the same bytes without a pin | 13 circuits, 1 and 4 workers; the corpus of 1,097 decks: 0 worse |
+
+**The H100** (`paid/results/H100.txt`, the program outside, 957ad5bb). The line asked for its own host's CPU at its best of 4, 8 and 16 workers: 0.114 and 0.124 on the layouts (0.40 asked), 0.436 and 0.485 on the logic and the memory (1.0 asked). **It went in by that line, and the line stands.** But that host was 1.8 to 3 times slower than this desk on the same circuits. **What we tell people is the card against this desk's four cores: 0.38 and 0.34 on the layouts, 0.93 and 0.79 on the other two.** The estimate before the run was 240 to 500 ms for `digital_pll_use`; it took 395.
+
+- A process's first run there took 830 ms, 435 more than its others.
+- 363 of some 416 ms do not grow with the width. A graph takes a launch from 2.0 to 0.9 us.
+- Launching ahead gave 0.996 and 0.998: out.
+
+**This desk's truth for a price** (whole processes, start-up in, medians of 7): `digital_pll_use` 1,048 ms on the CPU and 1,207 with the card, `caravel_clocking_use` 1,379 and 1,474, `digital_pll` 233 and 565, `logic_10k` 165 and 537. The card must save some 400 ms before it wins one run. Its warm time follows the unknowns `n` left in the matrix within some 10% on eight circuits: `0.023 n + rounds (0.71 + 0.35 n / 1000)` ms; `sram_10k` takes 28% more.

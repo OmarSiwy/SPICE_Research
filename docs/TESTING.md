@@ -111,13 +111,15 @@ Gate on the exit code, never on a piped tail.
 | A registered candidate drifting: S4 | brief 4.10's oracle: a closed-form envelope | known gaps, `tests/known_gaps/` | merge (expected failures) |
 | A registered item's declarations drift from the planner's | `plan.Item` and `Item.class`; every item has one file | `tests/registered.zig` | merge |
 | Wrong placement | table-driven cases; purity by types and compile-time evaluation | `tests/placement/` | merge |
-| A circuit placed where this build cannot run it | without a pin every plan stays on the host; a pin to a card is refused by the spine and by an estimate | `tests/placement/cases.zig`, `tests/advise.zig` | merge |
+| A circuit placed where it cannot run | without a pin every plan stays on the host; a pin to a card whose kernels do not know the circuit is refused by the spine and by an estimate | `tests/placement/cases.zig`, `tests/advise.zig` | merge |
 | A non-conforming analysis, technique or device file | it fails to compile with the intended message; a new file is picked up | `build/modules.zon` (`compile_fail`), `tests/registry/pickup.py`, `tests/registry/lists.zig` | merge |
 | An unmet requirement code | a compile error naming the codes; the README matrix reproduced | `tests/compile_fail/requirement_unmet.zig`, `tests/spine.zig` | merge |
 | A missing assertion | death cases: the process aborts on the assertion | `tests/asserts.zig` | merge |
 | The probe costs something when off | zero-sized types and a FOLDED codegen pair | `tests/probe_off.zig`, `tests/codegen.zig` | merge |
 | A result garbled by the output layer | readers written from RFC 4180 and the ngspice manual | `tests/output_round_trip.zig`, `tests/spine.zig` | merge |
-| The build no longer makes a GPU image | the PTX holds the sample kernel's entry | the PTX check in `build.zig` | merge |
+| A kernel missing from the GPU image | the PTX holds every entry of a window's kernels | the PTX check in `build.zig` | merge |
+| A card's kernel differs from the host | the same body run thread by thread on the host, bitwise, one test a kernel on random tables, and a coverage test | `tests/card_oracle.zig` | in `zig build test`, the card half where a CUDA device opens |
+| A card's rounds publish another transient | the host's window of the same width: its steps, every unknown within a hundredth of reltol, from an operating point and from given voltages; whole runs on the card the bytes of the host's kernels; a card that stops leaves the one-step loop's bytes | `tests/card_window.zig` | the same |
 | A known gap closes without anyone noticing, or a document lists stale ones | the gap runner; the table rendered into this file | `tests/known_gaps.zig` | merge |
 | A wrong complex factor or solve | dense Gaussian elimination with partial pivoting in complex arithmetic; the scaled residual against Higham's bound; `std.math.Complex` for each element operation | `src/solver/linear/sparse_lu/root.zig`, `element.zig` | merge |
 | A wrong transposed solve | the scaled residual of `A^T x = b` recomputed from `A`, real and complex | `src/solver/linear/sparse_lu/root.zig` | merge |

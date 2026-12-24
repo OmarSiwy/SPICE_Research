@@ -85,7 +85,7 @@ const window_instances_min = 100;
 /// loop on the same team at 16 real cores on four of eight busy cases. Not
 /// yet run (docs/DECISIONS.md TW9); the pin runs it whatever this says.
 const window_proven = false;
-/// The steps a card iterates together, and the most it can: 12 to 16 are the quickest on an RTX 3070 and an H100 (docs/DECISIONS.md TW11).
+/// The steps a card iterates together, and the most it can: 12 to 16 are the quickest on an RTX 3070 and an H100 (docs/DECISIONS.md TW12).
 const card_window = 12;
 const card_window_max = 16;
 
