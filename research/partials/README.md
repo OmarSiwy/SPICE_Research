@@ -18,3 +18,41 @@ negative on a wide step, where the capacitance never does, so taking the mark ou
 - No deck of the corpus worse.
 - `tests/models.zig` holds the three without a gap in its list, `hfet2`'s drain current apart, whose cause is still to be found.
 A miss of any of these, and the marks stay and the list says why.
+
+*The result: missed, so the marks stay.* `reltol` 1e-3; ngspice is 47 with KLU, on the same circuits.
+
+| Circuit | Steps taken and refused, with the marks | without | Iterations with | without | rms error with, volts | without | ngspice |
+|---|---|---|---|---|---|---|---|
+| `mesa` ring | 516 + 0 | 516 + 0 | 1,953 | 1,825 | 0.0375 | 0.0374 | 0.0375 |
+| `mesa` chain | 524 + 0 | 524 + 0 | 1,229 | 1,206 | 0.0017 | 0.0017 | 0.0017 |
+| `hfet1` chain | 576 + 21 | 528 + 2 | 2,018 | 1,322 | 0.0044 | **0.0139** | 0.0140 |
+| `hfet2` chain | 567 + 17 | 530 + 3 | 1,953 | 1,463 | 0.0082 | **0.0179** | 0.0179 |
+| `hfet2` ring | 599 + 39 | 516 + 0 | 3,910 | 2,397 | 0.0141 | **0.1171** | 0.1163 |
+
+Without the marks Newton takes 26% fewer iterations and the error is ngspice's, within 1%. With them Newton fails now and then, each failure cuts the
+step, and the shorter steps make the smaller error: it is better than ngspice's by luck. The line asked for today's error, so it is missed. The corpus was not run.
+The reference is our own run at `reltol` 1e-6. ngspice's careful run is within 2.5 mV of it on four circuits; on the `hfet2` chain it stops at 1 ns, and at 1e-5 is within 0.7 mV.
+
+## The survey: no other model hides one
+
+`card-slopes` (driver.zig) reads decks and holds each partial of each card to the central difference of its value, at 96 random points, from 0 to 1.2 V and from
+-3 to 3 V, at the point the model remembers and a step away from it. `sweep.py` gives it a sensible card a model and switches every parameter on in turn, with 18 values each.
+
+- The corpus: 1,098 decks, 573 of them refused by the reader. Wrong: the three above, and one BSIM4 card (below).
+- The sweep: 21 models, 42,122 cards that run. Right on every sensible card and with every sensible value but for the three above. What is wrong is wrong with oxides of a metre,
+  1e-9 for a mobility, junction potentials of 1e-12 V and their like, where a value's or a partial's own rounding is what is seen.
+- Marks that leave a slope out (`vera_nodiff`) stand in four files: those three, and nine in `bsim4va`, which 15,520 cards of the sweep hold right.
+
+*What the suite could not see.* It held every partial beside the largest of the model, conductances and capacitances together: a capacitance of 1e-15 F could be anything beside a conductance
+of 1e-3 S. So `hfet1`'s, wrong by twice its size, passed. Each is now held beside its own row and plane. `hfet2`'s drain current leaves the list of gaps: its partial is right. In deep
+subthreshold the file takes `ln(1 + x)` of an `x` near 1e-12, whose value stands still for a microvolt; a wide step shows the slope.
+
+*Not covered.* The models the reader cannot name (HICUM, HiSIM, MEXTRAM, PSP104, JUNCAP200, MVSG, the CMC resistors) were held on their default card alone, by the suite. Pairs of parameters were not tried.
+
+## Two faults of `bsim4va.va` found beside it (request 71)
+
+Both against ngspice 47, `version=4.8.2`, a transistor of 1 um by 0.1 um, by small signal and by a slow ramp of the gate.
+- **CF's default with TOXP given and TOXE not.** TOXE is then TOXP + DTOX, but the file has already taken CF from TOXE's own default. `TOXP=1.5e-9 DTOX=3e-10`: gate capacitance 5.701 fF for 5.724, 0.4% low.
+  With CF written out both programs agree to six digits. ngspice fills CF in after TOXE (`b4temp.c`).
+- **`DVT1=0`.** The subthreshold factor is then some 1e12, and the charges are nonsense in both programs. Where the body is far in reverse ngspice's small signal is a clean 5.25 fF and ours -88 fF; our charge, by the ramp,
+  is right to its rounding. A partial made of terms that large and cancelling is the likely cause, not shown. `device_bsim4_output.sp` of the corpus has such a card.

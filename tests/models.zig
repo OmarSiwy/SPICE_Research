@@ -46,14 +46,11 @@ const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
 /// The most columns one entry call of these tests takes.
 const columns_max = 1024;
 
-/// The models with a partial known to be wrong at some point: the gaps of the
-/// derivative test. `remembered`: at the point it remembers it is exact.
-const known_partials = [_]struct { name: []const u8, remembered: bool }{
-    // Leaves the slope of its capacitances out, as `mesaload.c` does.
-    .{ .name = "mesa", .remembered = true },
-    // The drain's current by the gate, some 1e-15 S beside a shunt of 1e-12 S. Its cause is not known.
-    .{ .name = "hfet2", .remembered = false },
-};
+/// The models with a partial known to be wrong at some point: the gaps of the derivative test. All three leave the slope of their gate's
+/// capacitances out by a mark in the file, as ngspice's C does, and are exact at the point they remember, so an answer and a small signal
+/// are right. With the slope Newton takes a quarter fewer iterations and the steps grow to ngspice's, with ngspice's error, which is up to
+/// eight times today's (research/partials/README.md).
+const known_partials = [_][]const u8{ "hfet1", "hfet2", "mesa" };
 
 /// What a comparison of a point's partials with differences finds.
 const Partials = union(enum) { straddles, right, wrong: struct { output: abi.Output, staged: f64, fine: f64 } };
@@ -180,8 +177,8 @@ fn difference(kind: device.Kind, card: []const f64, in: [columns_max]f64, output
 }
 
 /// Expects every partial of `kind` on `card` to be the slope of its value at 64 random biases, and at the point each
-/// remembers; of a model with a gap `known`, one at least not to be.
-fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_partials[0])) !void {
+/// remembers; of a model with a `gap`, one of the random ones at least not to be.
+fn expectSlopes(kind: device.Kind, card: []const f64, gap: bool) !void {
     // Its own points, whichever models are built beside it.
     var prng: std.Random.DefaultPrng = .init(0x5eed);
     const record = device.layoutOf(kind);
@@ -199,7 +196,7 @@ fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_part
             .wrong => |found| {
                 smooth += 1;
                 wrong += 1;
-                if (known == null) return disagree(kind, "at a random point", found);
+                if (!gap) return disagree(kind, "at a random point", found);
             },
         }
         if (record.state_count == 0) continue;
@@ -208,13 +205,13 @@ fn expectSlopes(kind: device.Kind, card: []const f64, known: ?@TypeOf(known_part
         @memcpy(in[0][inputCount(record) - record.state_count ..][0..record.state_count], accepted[0][0..record.state_count]);
         switch (partialsAt(kind, card, in, &roots)) {
             .straddles, .right => {},
-            .wrong => |found| if (known == null or known.?.remembered) return disagree(kind, "at the point it remembers", found),
+            .wrong => |found| return disagree(kind, "at the point it remembers", found),
         }
     }
     errdefer std.debug.print("{t}: {d} of 64 points away from a boundary, {d} wrong\n", .{ kind, smooth, wrong });
     try testing.expect(3 * smooth >= 2 * 64);
     errdefer std.debug.print("{t}: right at every point, take it out of `known_partials`\n", .{kind});
-    if (known != null) try testing.expect(wrong > 0);
+    if (gap) try testing.expect(wrong > 0);
 }
 
 /// The position among `residual`'s outputs of the value that `output` differentiates.
@@ -320,18 +317,18 @@ test "every production model's derivatives match a central finite difference at 
     // lanes under test. The unknowns the card's collapse merges move
     // together, as the core gathers them from one entry: the difference
     // perturbs each merged set at once and is compared with the sum of the
-    // set's partials. A point where the differences at h
-    // and h / 4 disagree straddles a region boundary of the model; it is
-    // not compared, and at most a third of the points may be such.
+    // set's partials. A partial whose differences at h and h / 4 disagree
+    // straddles a region boundary of the model and is not compared; at most
+    // a third of the points may hold one.
     // A model of `known_partials` must fail at some point, or it is no gap any more.
     const gpa = testing.allocator;
     for (production) |kind| {
-        const known = for (known_partials) |gap| {
-            if (std.mem.eql(u8, gap.name, @tagName(kind))) break gap;
-        } else null;
+        const gap = for (known_partials) |name| {
+            if (std.mem.eql(u8, name, @tagName(kind))) break true;
+        } else false;
         const card = try defaultCard(gpa, kind);
         defer gpa.free(card);
-        try expectSlopes(kind, card, known);
+        try expectSlopes(kind, card, gap);
     }
 }
 
@@ -351,7 +348,7 @@ test "BSIM4's derivatives are its values' slopes under the settings its default 
         const card = try device.prepare(gpa, .bsim4va, cards.bsim4_nch.parameters, said);
         defer gpa.free(card);
         errdefer std.debug.print("with {s} {d}\n", .{ setting[0].name, setting[0].value });
-        try expectSlopes(.bsim4va, card, null);
+        try expectSlopes(.bsim4va, card, false);
     }
 }
 
@@ -377,7 +374,7 @@ test "the old MOS levels' derivatives are their values' slopes with a body effec
         defer gpa.free(said);
         const card = try device.prepare(gpa, kind, said, &.{});
         defer gpa.free(card);
-        expectSlopes(kind, card, null) catch |err| {
+        expectSlopes(kind, card, false) catch |err| {
             if (err == error.OutOfMemory) return err;
             wrong += 1;
         };
