@@ -1818,11 +1818,15 @@ gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
 
-**M13. The ranges `bsim4va.va` declares are not asked of a card.** (To be confirmed by the lead.)
-They are not BSIM4's: `binunit` 0 to 1 where the model has 1 and 2, `ua`, `k3`, `dvt0w`, `lpeb`, `dwg` and `lint` from 0 up. ngspice's C model has none of them and runs cards
-outside; none of the 921 transistor cards of SkyWater's 130 nm process lies within them all, so none loaded. The model file is copied byte for byte and stays so: `build/models.zig` names the models
-whose ranges are not asked (`unranged`), and their cards go through `prepare` without `checkRange`. What the model itself refuses at set-up (`checkCard`) it still refuses, and every other model's ranges are asked.
-*Alternative:* the ranges widened in the file, which is another's, or a warning in place of the refusal, which nobody would read for 921 cards of 921.
+**M13. The ranges in `models/bsim4va.va` are the values Berkeley's C calls fatal; every card is still checked.**
+The port's own ranges were not BSIM4's (`binunit` 0 to 1 where the model has 1 and 2, `ua`, `k3` and `lpeb` from 0 up), and all of the 918 typical BSIM4 cards of SkyWater's 130 nm kit were refused; ngspice runs them. `research/kernels/ranges.py` reads
+`b4check.c` and `b4set.c` of ngspice 47 and writes 487 range lines, a bound where C stops and none where it takes any number; its list is `research/kernels/logs/bsim4va-ranges.txt`. No equation changed. This is the one named exception to M2's copy
+byte for byte: a note at the head of the file, a row in PROVENANCE and one in `models/LICENSES.md`.
+*What it does not refuse.* C tests some values after binning, a range the card's own number. Nine parameters have no bound for that: `pclm`, `dsub`, `drout`, `delta`, which 210 real cards give under C's bound and binning lifts, and `nigc`, `nigbinv`,
+`nigbacc`, `pigcd`, `poxedge`, which C asks only with a gate current. A card whose binned value is fatal there runs here and stops in ngspice. VerA drops a range that names another parameter without a word (request 62), so the file cannot say it today.
+*Alternatives:* the ranges not asked at all, which lets a card pass that Berkeley refuses (refused by the lead); the model's own messages through `--display=record`, which keeps state the kernels do not carry, so no card would have one.
+*Proof.* `tests/models.zig` refuses `toxe = 0` and `xj = 0` and takes `binunit = 2` and `ua < 0`. By value, `research/kernels/values.py`: 24 biases a card, currents, conductances and capacitances against ngspice 47 and 45.2 at `version` 4.8.2; 848 of the 918
+agree, five of 16 V agree one bias at a time with 45.2, and 65 are off through equations of the file (request 63).
 
 ## The model library (production models precompiled)
 
