@@ -5,3 +5,11 @@ together at the step's weight. The one number that gives, G + wC, falls under HF
 capacitance alone gets the pair's mean. Trial 90dafa40: closed twice, at rest and at the weight; what the weight adds goes with the capacitances.
 Counted with `linear=held_factor` pinned and at the defaults, one worker: directions, iterations, factors.
 Line: taken if the directions of a run fall by 10% or more on both sky_1k and sky_10k, and iterations rise on neither. Decks without inner nodes must keep their bytes.
+
+Result, the same day, on 2377adb9 against 90dafa40 (one worker, two repeats, directions of the last):
+deck              defaults: before  apart        held pinned: before  apart       iterations
+sky_1k                      6,763   6,889 +1.9%               16,767  14,654 -12.6%   1,398 / 1,398 (pinned 1,399 / 1,398)
+sky_10k                     4,128   3,916 -5.1%                the same run             349 / 349
+sky_pll_use                30,279  30,189 -0.3%                the same run           3,640 / 3,638
+logic_1k, logic_10k, digital_pll_use: 7,396, 1,627, 26,438 both ways, every byte the same.
+The line is missed on both decks at the defaults: not taken. How a closed transistor's charge enters is not why these cards ask for more directions.

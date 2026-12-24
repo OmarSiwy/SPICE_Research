@@ -476,6 +476,7 @@ held-stall	built: fewer lines than before	the same rule; on a card a factor of a
 replay-inner	built: the judged rule on a closed transistor, a record of 384 bytes and one of 320	the same rule; the record suits a host's cache lines, a card wants its columns
 inner-closed	built: dense elimination of up to five rows a transistor, four side by side	a good fit: no transistor waits for another, and the matrix loses three rows of four
 held-own-g	closed: more directions on three decks of four	the same counts
+held-apart	closed: 5% fewer directions on one deck, 2% more on another	the same counts
 kernel-real-cards	built: four lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes
 replay-inner	open: 50 kept partials a transistor for 18, a block of 36 entries for 16	the same trade; its memory a transistor matters more there
 kernel-real-cards	planned: lines of `build/shapes.zig`, an object a shape in the model library	the card's kernels are made from the same shapes, so it lacks them too
