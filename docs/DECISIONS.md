@@ -4797,9 +4797,8 @@ method or with crossings; beside the step machine or a window over one step it
 is refused (`PinNotApplicable`): the window used to be dropped without a word.
 The planner counts the transistors that replay takes by asking replay
 (`assembly.canReplay`), not by the model's name: a BSIM4 card with nodes
-of its own is evaluated whole. A session that asks the noise of a transient (`tnoise`, TN1) is
-in the list: it is linear about the run's points, and no run with replay was
-compared with a refined one as it reads them. Steps report the evaluations of
+of its own is evaluated whole. The noise of a transient (`tnoise`) was in the
+list until it was judged (TN1). Steps report the evaluations of
 their own lane; a batch of several used to report all of them on each.
 It starts at 500 transistors. Speed would allow 200, the fewest timed; it stays
 because under it the accuracy of the published point was the worry.
@@ -5085,6 +5084,14 @@ interval, so the densities are shared out over the pool, for `noise` and `pnoise
 *It replaces A6's first form* (SS11), which nothing called: `adjoint_noise.variance`,
 the trajectory store it read and their fixtures are out, and `tnoise` is the
 file of registered item 3.
+*Its run may replay* (`research/tnoise_replay/trial.py`, its line committed before its first run).
+Against runs refined to 1 ps and reltol 1e-6, on `logic_1k`, `sram_1k`,
+`sampler_1k` and `ring_1k`, three outputs and four instants each: the standard
+deviation is off by 1.1e-4 in the middle with replay and without, and by 8.8%
+at most with and without: a node of the ring on its edge, where the run's own
+timing decides. Replay moves it by 9e-7 in the middle, by 3.7e-3 at most. The
+line's fourth clause, that replay ran, failed as it was written: it read the
+plan of `tnoise`, not of its transient; the transients' plans were read after.
 *Held* (`tests/tran_noise.zig`). The first run failed every row: the sweep's
 matrices were in farads and `pivtol` is in siemens; they are divided by the
 step now.
