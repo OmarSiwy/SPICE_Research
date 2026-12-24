@@ -151,7 +151,7 @@ pub const Held = group.Kernel("window_held", Call, Pieced, [group.size]f32, grou
         const piece = product.pieces[index];
         own.row = piece.row;
         own.count = piece.count;
-        const from = if (args.index == 0) view.right else view.middle;
+        const from = (if (args.index == 0) view.right else view.middle) + (@as(usize, piece.upper) << 16) * view.lanes;
         var sum: f32 = 0;
         for (piece.from..piece.to) |p| sum = @mulAdd(f32, product.values[p], from[@as(usize, product.others[p]) * view.lanes + own.lane], sum);
         sums[at.thread] = sum;

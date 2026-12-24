@@ -60,10 +60,11 @@ pub const Round = extern struct {
     limited: [lanes_max]u32,
 };
 
-/// Entries `from .. to` of a row of a held product; the first piece of a row knows how many it has, the others 0.
-pub const Piece = extern struct { from: u32, to: u32, row: u32, count: u32 };
+/// Entries `from .. to` of a row of a held product, and the upper half of all their columns; the first piece of a row knows how many it has, the others 0.
+pub const Piece = extern struct { from: u32, to: u32, row: u32, count: u16, upper: u16 };
 
 /// One of the two products of every held inverse, one inverse after another: groups of pieces.
+/// `others` is the lower half of an entry's column.
 pub const Product = extern struct { groups: Global(u32), pieces: Global(Piece), others: Global(u16), values: Global(f32) };
 
 /// Every plane and table.

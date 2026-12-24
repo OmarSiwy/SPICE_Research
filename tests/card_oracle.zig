@@ -164,7 +164,7 @@ fn Side(comptime backend: exec.Backend) type {
                         groups[group] = count;
                     }
                     for (0..own) |k| {
-                        pieces[count] = .{ .from = @intCast(6 * (3 * row + k)), .to = @intCast(6 * (3 * row + k) + 6), .row = @intCast(row), .count = if (k == 0) own else 0 };
+                        pieces[count] = .{ .from = @intCast(6 * (3 * row + k)), .to = @intCast(6 * (3 * row + k) + 6), .row = @intCast(row), .count = if (k == 0) @intCast(own) else 0, .upper = 0 };
                         count += 1;
                     }
                 }
@@ -229,6 +229,62 @@ fn digestOf(view: *const View) u64 {
     inline for (lengths) |of| hash.update(std.mem.sliceAsBytes(@field(view, of[0])[0..of[1]]));
     hash.update(std.mem.asBytes(&view.round[0]));
     return hash.final();
+}
+
+/// Both products of one inverse of 70,000 rows on `backend`: a band 35,000 off either side of the diagonal, and a last
+/// row and column of 2,334, so that rows lie in both halves of the columns and one is cut into every piece it may have.
+fn wideProducts(comptime backend: exec.Backend) !void {
+    const n = 70_000;
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const starts = try arena.allocator().alloc(u32, n + 1);
+    var others: std.ArrayList(u32) = .empty;
+    var values: std.ArrayList(f32) = .empty;
+    const x = try arena.allocator().alloc(f32, n);
+    const want = try arena.allocator().alloc(f32, n);
+    @memset(want, 0);
+    for (x, 0..) |*value, i| value.* = @floatFromInt(1 + i % 7);
+    for (0..n) |i| {
+        starts[i] = @intCast(others.items.len);
+        var j = if (i == n - 1) 0 else i % (n / 2);
+        while (j < n) : (j += if (i == n - 1) 1 else n / 2) {
+            if (i != j and @max(i, j) - @min(i, j) != n / 2 and (@max(i, j) != n - 1 or @min(i, j) % 30 != 0)) continue;
+            try others.append(arena.allocator(), @intCast(j));
+        }
+        if (i % 30 == 0 and i != n - 1 and others.getLast() != n - 1) try others.append(arena.allocator(), n - 1);
+        for (others.items[starts[i]..]) |column| {
+            const value: f32 = @floatFromInt(1 + (i + column) % 5);
+            try values.append(arena.allocator(), value);
+            want[i] += value * x[column];
+        }
+    }
+    starts[n] = @intCast(others.items.len);
+
+    var side: Side(backend) = undefined;
+    try side.queue.init(gpa, 0);
+    defer side.queue.deinit();
+    const view = &side.view;
+    view.unknowns = n;
+    view.lanes = 1;
+    const round = try side.queue.staging(Round, 1);
+    round[0] = std.mem.zeroes(Round);
+    round[0].live = 1;
+    view.round = try side.up(Round, round);
+    const near = try side.queue.staging(f32, n);
+    @memcpy(near, x);
+    view.right = try side.up(f32, near);
+    view.middle = try side.up(f32, near);
+    view.guess = try side.queue.column(f32, n);
+    var shelf: card.inverse.Shelf(Side(backend).Queue) = .{ .gpa = gpa, .queue = &side.queue, .view = view };
+    const pivots = try arena.allocator().alloc(f32, n);
+    @memset(pivots, 1);
+    // The matrix is its own transpose: by columns it is what it is by rows.
+    try shelf.put(&.{ .starts = @splat(starts), .others = @splat(others.items), .values = @splat(values.items) }, pivots);
+    inline for (.{ .{ 1, "guess" }, .{ 0, "middle" } }) |product| {
+        try side.queue.launch(kernels.Held, shelf.groups[1][product[0]], .{ .view = view.*, .index = product[0], .stage = 0, .held = 0, .first = 0 });
+        try expectBits(f32, want, try side.down(f32, @field(view, product[1]), n), product[1]);
+    }
 }
 
 /// Expects the same bits, any NaN for any NaN (docs/DECISIONS.md G2).
@@ -313,6 +369,12 @@ test "window_held" {
     for (0..2) |stage| for (0..2) |up| for (0..inverses) |held| {
         try expectSame(kernels.Held, held_groups, .{ .index = @intCast(up), .stage = @intCast(stage), .held = @intCast(held), .first = @intCast(held * held_groups) });
     };
+}
+test "a held inverse of more rows than 16 bits count" {
+    // Oracle: the definition of a matrix's product. Every number is a small whole one, so no sum rounds.
+    try wideProducts(.cpu);
+    if (!exec.capability(.cuda).available()) return noCard();
+    try wideProducts(.cuda);
 }
 test "window_correct" {
     for (0..2) |stage| try expectSame(kernels.Correct, 2, .{ .index = 2, .stage = @intCast(stage) });
