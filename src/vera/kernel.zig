@@ -144,7 +144,11 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
                     value.* = chunk.inputs[which * n + unknown][element];
                 };
                 const result = V.limit(Bare, modelOf(chunk.card), &V.Instance{}, points[0], points[1], sim);
-                for (chunk.outputs[0..n], K.unknowns) |column, unknown| column[element] = result.x[unknown];
+                for (chunk.outputs[0..n], chunk.inputs[0..n]) |column, given| column[element] = given[element];
+                // Of merged unknowns it moves one: the node behind the drain, not the drain.
+                for (result.x, points[0], place) |moved, value, unknown| {
+                    if (moved != value) chunk.outputs[unknown][element] = moved;
+                }
             }
         }
 

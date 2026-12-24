@@ -256,6 +256,59 @@ test "every kernel agrees with VerA's evaluation of the same card, sums over mer
     }
 }
 
+test "a kernel limits a point where its model does" {
+    // Oracle: the model's own `limit` on the same points, whose merged unknowns stand together and of which it
+    // moves one: a transistor's node behind the drain, not the drain. Within 1e-12 of 10 V.
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(0x11417);
+    var buffer: [64]device.Kind = undefined;
+    for (kernels(&buffer)) |kind| {
+        const model = device.modelOfKernel(kind);
+        const record = device.layoutOf(kind);
+        const whole = device.layoutOf(model);
+        if (!record.limits) continue;
+        const card = try device.example(gpa, kind);
+        defer gpa.free(card);
+        const n: usize = record.unknown_count;
+        const m: usize = whole.unknown_count;
+        var roots: [64]u8 = undefined;
+        const merges = device.mergesOf(model, card, roots[0..m]);
+        var in: Columns = try .init(gpa, 2 * n + record.field_count);
+        defer in.deinit(gpa);
+        for (in.values) |*column| for (column) |*value| {
+            value.* = 10 * (2 * prng.random().float(f64) - 1);
+        };
+        var in_whole: Columns = try .init(gpa, 2 * m + whole.field_count + whole.state_count);
+        defer in_whole.deinit(gpa);
+        for (in_whole.values) |*column| @memset(column, 1);
+        // The kernel's unknowns are the model's own roots, in order.
+        var place: [64]u8 = undefined;
+        var next: u8 = 0;
+        for (merges, 0..) |root, unknown| {
+            place[unknown] = if (root == unknown) next else place[root];
+            next += @intFromBool(root == unknown);
+        }
+        for (0..m) |unknown| {
+            in_whole.values[unknown] = in.values[place[unknown]];
+            in_whole.values[m + unknown] = in.values[n + place[unknown]];
+        }
+        var out: Columns = try .init(gpa, n);
+        defer out.deinit(gpa);
+        out.run(device.entriesOf(kind).limit, card, &in, 4, 0, count);
+        var out_whole: Columns = try .init(gpa, m);
+        defer out_whole.deinit(gpa);
+        out_whole.run(device.entriesOf(model).limit, card, &in_whole, 1, 0, count);
+        for (0..count) |element| for (0..n) |unknown| {
+            var want = in.values[unknown][element];
+            for (0..m) |member| {
+                if (place[member] == unknown and out_whole.values[member][element] != in_whole.values[member][element]) want = out_whole.values[member][element];
+            }
+            errdefer std.debug.print("{t}, unknown {d}, element {d}\n", .{ kind, unknown, element });
+            try testing.expectApproxEqAbs(want, out.values[unknown][element], 1e-11);
+        };
+    }
+}
+
 test "no kernel gives anything but numbers at 5,000 points, half of them full of ties" {
     // Oracle: the devices' own: a current, a charge and their partials exist
     // at every finite voltage. An arm no point takes there is computed all
