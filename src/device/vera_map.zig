@@ -31,6 +31,7 @@
 //! - `pub const names`: their names, in `device.Kind` order.
 //! - `pub fn entries(index: u16) *const abi.Evaluations`: the library's evaluation entries of one of them.
 //! - `pub fn baseOf(index: u16) u16`: the model a kernel serves cards of, or the model itself.
+//! - `pub fn hasKernels(index: u16) bool`: whether its model has kernels.
 //! - `pub fn served(index: u16, card: []const f64) u16`: what evaluates a prepared card.
 //! - `pub fn cardWords(index: u16) usize`: the words of a prepared card.
 //! - `pub fn layout(index: u16) *const abi.Layout`: what the model declares.
@@ -132,6 +133,12 @@ pub fn baseOf(index: u16) u16 {
     // A build may have no kernel, and an empty table is not indexed.
     if (kernels.len == 0 or index < model_count) return index;
     return kernels[index - model_count].model;
+}
+
+/// Whether the build makes kernels of the model production model `index` is, or serves.
+pub fn hasKernels(index: u16) bool {
+    for (kernels) |kernel| if (kernel.model == baseOf(index)) return true;
+    return false;
 }
 
 /// The words of a prepared card of model `index`: the library's own, one

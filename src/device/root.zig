@@ -20,7 +20,7 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `chargeWithoutHistory`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
+//!   `productionCard`, `kindOf`, `chargeWithoutHistory`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
