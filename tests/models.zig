@@ -711,6 +711,57 @@ test "at a step's end a rejected lane keeps its device state bit for bit, and an
     try testing.expect(moved >= 1);
 }
 
+test "below threshold the gate's AC current is Meyer's capacitance, split between drain and source" {
+    // Oracle: the closed form of `DEVqmeyer` in weak inversion, by ESpice's deck
+    // `mos2_mos3_meyer_weak_inversion`: with cb = vgst Cox / (1.5 phi) + Cox / 3,
+    // Cgd = 2 cb (1 - v^2 / (2 v - vds)^2) and Cgs = 2 cb (1 - (v - vds)^2 / (2 v - vds)^2) at
+    // ngspice's von = 0.7861055 V and v = vdsat = 0.1068236 V (level 2), 0.1271265 V (level 3),
+    // which ngspice 44.2 and 45 meet to 1e-4. The drain or the source moves, the gate is held.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    const card_values = [_]device.Parameter{ .{ .name = "vto", .value = 0.62249 }, .{ .name = "gamma", .value = 0.639243 }, .{ .name = "phi", .value = 0.31 }, .{ .name = "tox", .value = 225e-10 }, .{ .name = "nsub", .value = 1.066e16 }, .{ .name = "nfs", .value = 4.55168e12 } };
+    const width = 5e-6;
+    const length = 1.25e-6;
+    const vds = 0.01;
+    for (production) |kind| {
+        const saturation: f64 = if (std.mem.eql(u8, @tagName(kind), "mos2")) 0.1068236 else if (std.mem.eql(u8, @tagName(kind), "mos3")) 0.1271265 else continue;
+        const oxide = 3.9 * 8.854214871e-12 / 225e-10 * width * length;
+        const base = (0.68 - 0.7861055) * oxide / (1.5 * 0.31) + oxide / 3.0;
+        const far = 2 * saturation - vds;
+        const capacitances = [2]f64{ 2 * base * (1 - saturation * saturation / (far * far)), 2 * base * (1 - (saturation - vds) * (saturation - vds) / (far * far)) };
+        const card = try device.prepare(gpa, kind, &card_values, &.{ .{ .name = "w", .value = width }, .{ .name = "l", .value = length } });
+        defer gpa.free(card);
+        var b: Builder = try .init(gpa, .{ .nodes = 3, .name_bytes = 3, .voltage_sources = 3, .batches = 1 });
+        const drain = b.node("d");
+        const gate = b.node("g");
+        const source = b.node("s");
+        b.voltageSource(drain, ground, vds);
+        b.voltageSource(source, ground, 0);
+        b.voltageSource(gate, ground, 0.68);
+        const transistor = try device.productionCard(&b, kind, card, 1);
+        try transistor.instance(&b, &.{ drain, gate, source, ground }, &.{});
+        var circuit = try b.finish();
+        defer circuit.deinit();
+        for (capacitances, 0..) |capacitance, driven| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            var ledger: probe.Ledger = try .init(gpa, 1, 2);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+                .circuit = &circuit,
+                .queries = &.{.{ .analysis = run.tagOf("ac"), .params = 0 }},
+                .parameters = .{ .op = &.{.{}}, .ac = &.{.{ .source = .from(@intCast(driven)), .sweep = .{ .points = 1, .start = 1e6, .stop = 1e6 } }} },
+                .machine = &machine,
+            });
+            // The frequency, then every unknown, real and imaginary: the gate's branch current is the last.
+            const point = report.results[0].data[0 .. 2 * report.results[0].varnames.len];
+            errdefer std.debug.print("{t}, driven at terminal {d}\n", .{ kind, driven });
+            try testing.expectApproxEqRel(2 * std.math.pi * 1e6 * capacitance, point[point.len - 1], 1e-4);
+        }
+    }
+}
+
 test "a BSIM4 common-source amplifier's AC response is ngspice's own BSIM4's within the fixture's tolerance" {
     // Oracle: ngspice 47's own C BSIM4 on the round-4 card, the deck of
     // `fixtures/ngspice_ac.py`: the output phasor at 26 frequencies from
