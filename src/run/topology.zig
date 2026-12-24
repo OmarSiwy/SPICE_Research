@@ -178,7 +178,15 @@ pub const Topology = struct {
         const technique = techniques.Module(.charge_flux_mna);
         // The factor's matrix: without the nodes that ideal sources fix, where the whole session allows it (AS1).
         var fixed = try admission.fixedNodes(gpa, session.circuit, session.overrides, session.contract, session.queries);
-        var begun = try technique.begin(gpa, session.circuit, layout, .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) });
+        const wanted: technique.Wanted = .{ .charges = !static, .reduced = fixed == .taken_out, .laying = admission.layingOf(session.queries), .blocks = admission.blocksOf(session.overrides, session.contract, session.queries) };
+        if (fixed == .taken_out and admission.mayClose(session.circuit, session.overrides, session.queries, session.parameters)) try layout.closeInner(session.circuit);
+        var begun = try technique.begin(gpa, session.circuit, layout, wanted);
+        if (begun.split == null and layout.inner.len > 0) {
+            // No source's node leaves, so the matrix stays whole, and the devices open.
+            begun.deinit(gpa);
+            layout.inner = &.{};
+            begun = try technique.begin(gpa, session.circuit, layout, wanted);
+        }
         // The order needs the pattern alone, and the assembly's tables nothing of the order.
         var halves: Halves = .{ .gpa = gpa, .circuit = session.circuit, .layout = layout, .begun = &begun, .pattern = begun.factored() };
         pool.run(2, &halves, Halves.half);

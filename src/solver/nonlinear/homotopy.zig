@@ -53,23 +53,22 @@ pub const Targets = struct {
 
     /// Finds the diagonal slot of every row `voltage` marks, in the plane
     /// the load writes: `pattern`'s own slots or, with `entry_of`, the
-    /// entry it gives each (`linear.reduction`). `source_rows`
+    /// entry it gives each (`linear.reduction`): a row without one, an inner node its device has solved for, is not loaded. `source_rows`
     /// is borrowed and must outlive the result. Caller owns the result and
     /// must `deinit` it with `gpa`.
     /// Asserts one flag per unknown of the pattern.
     pub fn init(gpa: Allocator, pattern: core.pattern.Pattern, entry_of: ?[]const u32, voltage: []const bool, source_rows: []const u32) Allocator.Error!Targets {
         assert(voltage.len == pattern.unknownCount());
         var count: u32 = 0;
-        for (voltage, 0..) |is_voltage, row| count += @intFromBool(is_voltage and diagonalSlot(pattern, @intCast(row)) != null);
+        for (voltage, 0..) |is_voltage, row| count += @intFromBool(is_voltage and entryOf(pattern, entry_of, @intCast(row)) != null);
         const node_rows = try gpa.alloc(u32, count);
         errdefer gpa.free(node_rows);
         const node_slots = try gpa.alloc(u32, count);
         var next: u32 = 0;
         for (voltage, 0..) |is_voltage, row| {
             if (!is_voltage) continue;
-            const slot = diagonalSlot(pattern, @intCast(row)) orelse continue;
+            node_slots[next] = entryOf(pattern, entry_of, @intCast(row)) orelse continue;
             node_rows[next] = @intCast(row);
-            node_slots[next] = if (entry_of) |entries| entries[slot] else slot;
             next += 1;
         }
         assert(next == count);
@@ -211,4 +210,13 @@ pub fn load(targets: Targets, holds: Holds, ladder: *const Ladder, planes: Plane
         scaled += @intFromBool(s != 1);
     }
     return 2 * targets.node_rows.len * stepping + targets.source_rows.len * scaled + 2 * held;
+}
+
+// ---- private ----
+
+/// The entry of row `row`'s diagonal: its slot, or what `entry_of` gives it; null where it has none.
+fn entryOf(pattern: core.pattern.Pattern, entry_of: ?[]const u32, row: u32) ?u32 {
+    const slot = diagonalSlot(pattern, row) orelse return null;
+    const entry = if (entry_of) |entries| entries[slot] else slot;
+    return if (entry == std.math.maxInt(u32)) null else entry;
 }

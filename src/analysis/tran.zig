@@ -547,7 +547,7 @@ fn Batch(comptime T: type) type {
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width) else 0;
+                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive(), .devices = self.stage.padded() }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 

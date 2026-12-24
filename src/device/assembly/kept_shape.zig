@@ -9,6 +9,7 @@
 //!     - `pub const absent`: the place of an output the card makes zero.
 //!     - `pub fn of(batch: Batch) ?Shape`
 //!     - `pub fn sourceOf(shape: Shape, row: usize, column: usize, charges: bool) ?Source`
+//!     - `pub fn rowOf(record: *const device.abi.Layout, site: u8) ?u8`
 //! - `pub const Source = struct`: a staged partial and which of its places an entry of the transistor's block is.
 
 const std = @import("std");
@@ -77,14 +78,8 @@ pub const Shape = struct {
         return null;
     }
 
-    // ---- private ----
-
-    fn directionOf(shape: Shape, unknown: u8) ?usize {
-        return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
-    }
-
     /// The one row the charge of `site` is stamped into and returned to the reference from, or null.
-    fn rowOf(record: *const device.abi.Layout, site: u8) ?u8 {
+    pub fn rowOf(record: *const device.abi.Layout, site: u8) ?u8 {
         var into: ?u8 = null;
         var returned = false;
         for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
@@ -98,6 +93,12 @@ pub const Shape = struct {
             }
         }
         return if (returned) into else null;
+    }
+
+    // ---- private ----
+
+    fn directionOf(shape: Shape, unknown: u8) ?usize {
+        return std.mem.findScalar(u8, shape.unknown[0..directions], unknown);
     }
 };
 

@@ -15,6 +15,9 @@
 //! less `dx_s` times the held columns. A source at its value has
 //! `dx_s = 0`, exactly, and its column is not read.
 //!
+//! Devices may have solved for inner nodes of their own in what they give the
+//! matrix (`Own`): those leave it too, with nothing but the way their step comes back.
+//!
 //! The matrix is one plane in the reduction's numbering (`from` names each
 //! entry's slot of the whole pattern): the remaining pattern's slots first,
 //! so the factor reads the plane as it lies; then the held rows, source by
@@ -24,15 +27,17 @@
 //!
 //! Contents:
 //! - `pub const Reduction = struct`: one pattern's.
-//!     - `pub fn init(gpa: Allocator, whole: Pattern, sources: []const Held) Allocator.Error!Reduction`
+//!     - `pub fn init(gpa: Allocator, whole: Pattern, sources: []const Held, own: []const Own) Allocator.Error!Reduction`
 //!     - `pub fn deinit(reduction: *Reduction) void`
 //!     - `pub fn entryCount(reduction: *const Reduction) u32`
 //!     - `pub fn columnOf(reduction: *const Reduction, source: usize) [2]u32`
 //!     - `pub fn enter(reduction: *const Reduction, jacobian: []const f64, rhs: []const f64, inner: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn leave(reduction: *const Reduction, jacobian: []const f64, inner: []f64, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
+//!     - `pub fn giveOwn(reduction: *const Reduction, devices: []const f64, x: []f64, pool: *exec.Pool, width: exec.Width) void`
 //!     - `pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool`
 //!     - `pub fn leaveStep(reduction: *const Reduction, jacobian: []const f64, residual: []const f64, x: []f64) void`
 //! - `pub const Held = struct`: one source against ground.
+//! - `pub const Own = struct`: the inner nodes of one batch of devices.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -51,9 +56,24 @@ pub const Held = struct {
     negative: bool,
 };
 
-/// The reduction of one pattern. Immutable; every slice lives in `arena`.
+/// The inner nodes of one batch of devices, for which each device has solved
+/// already. Their step lies along the terminals' in the devices' plane from
+/// cell `first_cell` on, a column of instances each: per node what it is where the
+/// terminals stand, then per node one for each terminal against the last, all negated.
+pub const Own = struct {
+    /// The whole system's unknown of the first instance's first node: a column of instances a node.
+    first_node: u32,
+    node_count: u8,
+    instance_count: u32,
+    /// Per terminal, the unknown of each instance, the unknown count for ground. Borrowed.
+    terminals: [4][]const u32,
+    first_cell: u32,
+};
+
+/// The reduction of one pattern. Immutable; every slice lives in `arena`, but for what `own` borrows.
 pub const Reduction = struct {
     arena: std.heap.ArenaAllocator,
+    own: []const Own,
     /// Unknowns of the whole system.
     whole_count: u32,
     sources: []const Held,
@@ -77,7 +97,7 @@ pub const Reduction = struct {
     /// Splits `whole`. Allocates the result into its own arena, with
     /// scratch from `gpa`. Caller owns it and must `deinit` it. Asserts
     /// that no node or branch is held twice and that something remains.
-    pub fn init(gpa: Allocator, whole: Pattern, sources: []const Held) Allocator.Error!Reduction {
+    pub fn init(gpa: Allocator, whole: Pattern, sources: []const Held, own: []const Own) Allocator.Error!Reduction {
         const n = whole.unknownCount();
         assert(sources.len >= 1);
         assert(2 * sources.len < n);
@@ -98,7 +118,14 @@ pub const Reduction = struct {
             number[source.branch] = none;
         }
         for (sources) |source| number[source.node] = none;
-        const unknowns = try memory.alloc(u32, n - 2 * sources.len);
+        var inner: usize = 0;
+        for (own) |batch| {
+            const count = @as(usize, batch.node_count) * batch.instance_count;
+            @memset(number[batch.first_node..][0..count], none);
+            @memset(held_by[batch.first_node..][0..count], solved);
+            inner += count;
+        }
+        const unknowns = try memory.alloc(u32, n - 2 * sources.len - inner);
         var next: u32 = 0;
         for (number, 0..) |*named, unknown| {
             if (named.* == none) continue;
@@ -122,7 +149,7 @@ pub const Reduction = struct {
                 .inside => inside += 1,
                 .row => row_starts[held_by[row] + 1] += 1,
                 .column => column_starts[held_by[column] + 1] += 1,
-                .incidence => {},
+                .incidence, .own => {},
             }
         };
         row_starts[0] = inside;
@@ -169,7 +196,7 @@ pub const Reduction = struct {
                         cursor.* += 1;
                         break :held cursor.* - 1;
                     },
-                    .incidence => continue,
+                    .incidence, .own => continue,
                 };
                 from[entry] = @intCast(slot);
                 entry_of[slot] = entry;
@@ -181,9 +208,11 @@ pub const Reduction = struct {
         assert(pattern.unknownCount() == unknowns.len);
         const stretches = try stretchesOf(memory, unknowns);
         const kept = try memory.dupe(Held, sources);
+        const kept_own = try memory.dupe(Own, own);
         // Last: the arena is copied into the result, so nothing may allocate after it.
         return .{
             .arena = arena,
+            .own = kept_own,
             .whole_count = n,
             .sources = kept,
             .pattern = pattern,
@@ -253,6 +282,17 @@ pub const Reduction = struct {
         }.group);
     }
 
+    /// The steps of the devices' own nodes into `x`, which holds the whole
+    /// step but for them, from `devices`, the plane the assembly read the
+    /// devices' entries from: along the terminals' steps. Allocates nothing.
+    pub fn giveOwn(reduction: *const Reduction, devices: []const f64, x: []f64, pool: *exec.Pool, width: exec.Width) void {
+        if (reduction.own.len == 0) return;
+        const giving: Giving = .{ .reduction = reduction, .devices = devices, .x = x, .lanes = @divExact(x.len, reduction.whole_count), .width = width };
+        var parts: usize = 0;
+        for (reduction.own) |own| parts += @divCeil(own.instance_count * giving.lanes, Giving.part_len);
+        pool.run(@intCast(parts), &giving, Giving.part);
+    }
+
     /// Whether a source moves its node in the one lane `rhs` is of: only then does `enter` change a row.
     pub fn anyMoves(reduction: *const Reduction, rhs: []const f64) bool {
         assert(rhs.len == reduction.whole_count);
@@ -290,6 +330,63 @@ pub const Reduction = struct {
 
 /// No entry of the reduction's plane, or no unknown of the remaining system.
 const none = std.math.maxInt(u32);
+
+/// In `held_by`, an inner node of a device.
+const solved = none - 1;
+
+/// The way back of the devices' own nodes, 256 elements a part.
+const Giving = struct {
+    reduction: *const Reduction,
+    devices: []const f64,
+    x: []f64,
+    lanes: usize,
+    width: exec.Width,
+
+    const part_len = 256;
+
+    fn part(giving: *const Giving, index: u32, _: u32) void {
+        var left: usize = index;
+        const own = for (giving.reduction.own) |*own| {
+            const parts = @divCeil(own.instance_count * giving.lanes, part_len);
+            if (left < parts) break own;
+            left -= parts;
+        } else unreachable;
+        const end = @min((left + 1) * part_len, own.instance_count * giving.lanes);
+        switch (giving.width.built()) {
+            inline else => |width| giving.range(comptime width.lanes(), own, left * part_len, end),
+        }
+    }
+
+    fn range(giving: *const Giving, comptime W: usize, own: *const Own, from: usize, end: usize) void {
+        var element = from;
+        while (element + W <= end) : (element += W) giving.give(core.lanes.Lanes(f64, W), own, element);
+        while (element < end) : (element += 1) giving.give(core.lanes.Lanes(f64, 1), own, element);
+    }
+
+    inline fn give(giving: *const Giving, comptime F: type, own: *const Own, element: usize) void {
+        const count = own.instance_count * giving.lanes;
+        const cells = giving.devices[own.first_cell * giving.lanes + element ..];
+        const base = giving.moved(F, own.terminals[3], element);
+        var along: [3]F.V = undefined;
+        inline for (&along, own.terminals[0..3]) |*step, terminal| step.* = giving.moved(F, terminal, element) - base;
+        const nodes: usize = own.node_count;
+        for (0..nodes) |node| {
+            var step = base - F.load(cells, node * count);
+            inline for (along, 0..) |by, terminal| step -= F.load(cells, (nodes + 3 * node + terminal) * count) * by;
+            F.store(giving.x, own.first_node * giving.lanes + node * count + element, step);
+        }
+    }
+
+    /// The step of a terminal of elements `element ..`; ground has none.
+    inline fn moved(giving: *const Giving, comptime F: type, terminal: []const u32, element: usize) F.V {
+        var values: [F.width]f64 = undefined;
+        inline for (&values, element..) |*value, at| {
+            const unknown = terminal[at / giving.lanes];
+            value.* = if (unknown == giving.reduction.whole_count) 0 else giving.x[laneIndex(unknown, at % giving.lanes, giving.lanes)];
+        }
+        return F.load(&values, 0);
+    }
+};
 
 /// Remaining unknowns `inner ..` that are the whole system's `whole ..`, `count` of them.
 const Stretch = struct { whole: u32, inner: u32, count: u32 };
@@ -363,7 +460,7 @@ const Context = struct {
 };
 
 /// Where a slot of the whole pattern goes.
-const Kind = enum { inside, row, column, incidence };
+const Kind = enum { inside, row, column, incidence, own };
 
 // ---- private ----
 
@@ -371,6 +468,7 @@ const Kind = enum { inside, row, column, incidence };
 /// that remain, `held_by` the source of each held node; an unknown in
 /// neither is a held source's branch.
 fn kindOf(number: []const u32, held_by: []const u32, row: usize, column: usize) Kind {
+    if (held_by[row] == solved or held_by[column] == solved) return .own;
     const row_held = held_by[row] != none;
     const column_held = held_by[column] != none;
     const branch = (number[row] == none and !row_held) or (number[column] == none and !column_held);
@@ -455,7 +553,7 @@ test "the reduced step is the whole system's, held nodes and branch currents inc
         };
         var whole = try core.pattern.build(gpa, n, rows.items, columns.items);
         defer whole.deinit(gpa);
-        var reduction: Reduction = try .init(gpa, whole.pattern, sources[0..held]);
+        var reduction: Reduction = try .init(gpa, whole.pattern, sources[0..held], &.{});
         defer reduction.deinit();
         const m = reduction.unknowns.len;
         try testing.expectEqual(n - 2 * held, m);
@@ -523,7 +621,7 @@ test "a lane whose source stands keeps its right-hand side's bits beside one who
     const columns = [_]core.UnknownId{ .from(0), .from(0), .from(1), .from(1), .from(2), .from(0) };
     var whole = try core.pattern.build(gpa, 3, &rows, &columns);
     defer whole.deinit(gpa);
-    var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 2, .negative = false }});
+    var reduction: Reduction = try .init(gpa, whole.pattern, &.{.{ .node = 0, .branch = 2, .negative = false }}, &.{});
     defer reduction.deinit();
     const plane = try gpa.alloc(f64, reduction.entryCount() * 2);
     defer gpa.free(plane);

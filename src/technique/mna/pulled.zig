@@ -12,8 +12,8 @@
 //!     - `pub fn columnOf(tables: *const Tables, k: usize) grouping.Order`
 //!     - `pub fn scattered(tables: *const Tables) bool`
 //! - `pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: PullMap, capacitance_slots: []const u32) Allocator.Error!Jacobian`
-//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries) Allocator.Error!Jacobian`
-//! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error![2]PullMap`
+//! - `pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries, with_blocks: bool) Allocator.Error!Jacobian`
+//! - `pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, with_blocks: bool) Allocator.Error![2]PullMap`
 //! - `pub fn matrixTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, from: []const u32, cuts: []const u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count: u32, zero: u32, laying: Laying) Allocator.Error!Table`
 //! - `pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, zero: u32, laying: Laying) Allocator.Error!Table`
@@ -122,8 +122,8 @@ pub fn jacobianOf(memory: Allocator, gpa: Allocator, g_pull: PullMap, c_pull: Pu
 /// What the matrix's table of a stage that replays is built from: as `jacobianOf`, but
 /// an instance that has a block (`assembly.Blocked`) gives a slot its one
 /// entry there, `G + w C` already, in the conductance's segment, and no
-/// partial in either. `slots` holds the slot of each of the devices' `entries` in a pattern of `slot_count`. In `memory`, scratch in `gpa`.
-pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries) Allocator.Error!Jacobian {
+/// partial in either; and so has one closed over its inner nodes (`assembly.Inner`), all that `with_blocks` false leaves. `slots` holds the slot of each of the devices' `entries` in a pattern of `slot_count`. In `memory`, scratch in `gpa`.
+pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, slot_count: u32, slots: []const u32, entries: *const Entries, with_blocks: bool) Allocator.Error!Jacobian {
     var conductances: Making = try .init(gpa, gpa, slot_count);
     defer conductances.deinit(gpa);
     defer gpa.free(conductances.starts);
@@ -137,7 +137,16 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, lay
         }
         for (circuit.batches, layout.blocked_of, 0..) |batch, place, at| {
             if (batch.plane != .iteration) continue;
-            if (place == assembly.Layout.unblocked) {
+            if (innerOf(layout, at)) |inner| {
+                for (0..inner.terminals.len) |row| for (0..inner.terminals.len) |line| {
+                    const own = entries.closedColumn(at, row, line, slots);
+                    if (pass == .count) conductances.count(own, 1) else for (own, 0..) |slot, instance| {
+                        conductances.give(slot, .{ .cell = @intCast(inner.cell(row, line, @intCast(instance))) });
+                    }
+                };
+                continue;
+            }
+            if (!with_blocks or place == assembly.Layout.unblocked) {
                 for ([2]*Making{ &conductances, &capacitances }, [2]device.abi.Plane{ .g, .c }) |making, plane| {
                     if (pass == .count) entries.countFrom(making, at, plane, slots) else entries.fillFrom(making, layout, at, plane, slots);
                 }
@@ -158,18 +167,27 @@ pub fn blockedOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, lay
     return jacobianOf(memory, gpa, conductances.made(), capacitances.made(), every);
 }
 
-/// The rows' terms where the transistors' row entries stand (`Blocked.rowCell`):
+/// The rows' terms where the transistors' row entries stand (`Blocked.rowCell`, `Inner.rowCell`):
 /// those and the other devices' currents, then the other devices' charges,
-/// over the unknowns. The maps live in `memory`, scratch in `gpa`.
-pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout) Allocator.Error![2]PullMap {
+/// over the unknowns; the blocks' only `with_blocks`. The maps live in `memory`, scratch in `gpa`.
+pub fn blockedRowsOf(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, with_blocks: bool) Allocator.Error![2]PullMap {
     var maps: [2]PullMap = undefined;
+    // The batches whose rows are entries already.
+    const left_out = try gpa.alloc(bool, circuit.batches.len);
+    defer gpa.free(left_out);
+    for (left_out, layout.blocked_of, 0..) |*out, place, at| out.* = innerOf(layout, at) != null or (with_blocks and place != assembly.Layout.unblocked);
     for (&maps, [2]device.abi.Plane{ .f, .q }) |*map, plane| {
         var making: Making = try .init(memory, gpa, circuit.unknown_count);
         defer making.deinit(gpa);
         inline for ([_]contributions.Pass{ .count, .fill }) |pass| {
             if (pass == .fill) try making.counted(memory);
-            making.addRows(pass, circuit, layout, plane, .iteration, layout.blocked_of);
-            if (plane == .f) for (layout.blocked) |*blocked| for (blocked.shape.unknown, 0..) |unknown, row| {
+            making.addRows(pass, circuit, layout, plane, .iteration, left_out);
+            if (plane == .f) for (layout.inner) |*inner| for (inner.terminals, 0..) |unknown, row| for (0..inner.instance_count) |at| {
+                const into = circuit.batches[inner.batch].unknownOf(unknown, @intCast(at));
+                if (into == .none) continue;
+                if (pass == .count) making.count(&.{into.index()}, 1) else making.give(into.index(), .{ .cell = @intCast(inner.rowCell(row, @intCast(at))) });
+            };
+            if (plane == .f and with_blocks) for (layout.blocked) |*blocked| for (blocked.shape.unknown, 0..) |unknown, row| {
                 if (!blocked.hasRow(row)) continue;
                 for (0..blocked.instance_count) |at| {
                     const instance: u32 = @intCast(at);
@@ -218,6 +236,12 @@ pub fn segmentOf(map: PullMap, slot: usize) []const Term {
 }
 
 // ---- private ----
+
+/// The inner nodes that the instances of batch `batch` are closed over, or null.
+fn innerOf(layout: assembly.Layout, batch: usize) ?*const assembly.Inner {
+    if (layout.inner.len == 0 or layout.inner_of[batch] == assembly.Layout.unblocked) return null;
+    return &layout.inner[layout.inner_of[batch]];
+}
 
 /// The numbers below `count`, from `gpa`.
 fn counted(gpa: Allocator, count: u32) Allocator.Error![]u32 {

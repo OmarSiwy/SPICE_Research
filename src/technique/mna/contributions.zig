@@ -18,6 +18,7 @@
 //!     - `pub fn pull(entries: *const Entries, memory: Allocator, starts_in: Allocator, gpa: Allocator, layout: assembly.Layout, circuit: *const Circuit, plane: Plane, kind: ValuePlane, slots: []const u32, slot_count: u32) Allocator.Error!PullMap`
 //!     - `pub fn fillFrom(entries: *const Entries, making: *Making, layout: assembly.Layout, batch: usize, plane: Plane, slots: []const u32) void`
 //!     - `pub fn countFrom(entries: *const Entries, making: *Making, batch: usize, plane: Plane, slots: []const u32) void`
+//!     - `pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32`
 //!     - `pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32`
 //! - `pub fn rowPull(memory: Allocator, gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane) Allocator.Error!PullMap`
 //! - `pub const Making = struct`: a pull map in the making, counted first and then filled.
@@ -27,7 +28,7 @@
 //!     - `pub fn counted(making: *Making, memory: Allocator) Allocator.Error!void`
 //!     - `pub inline fn give(making: *Making, slot: u32, term: Term) void`
 //!     - `pub fn made(making: *const Making) PullMap`
-//!     - `pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const u32) void`
+//!     - `pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const bool) void`
 //! - `pub const Pass = enum`: whether a map is counted or filled.
 
 const std = @import("std");
@@ -101,12 +102,11 @@ pub const Making = struct {
     }
 
     /// Every place of the outputs of `plane`, `f` or `q`, of the batches of
-    /// `kind`, over the unknowns; without the batches that `left_out`, one a
-    /// batch, names with anything but `Layout.unblocked`.
-    pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const u32) void {
+    /// `kind`, over the unknowns; without the batches that `left_out`, one a batch, says.
+    pub fn addRows(making: *Making, comptime pass: Pass, circuit: *const Circuit, layout: assembly.Layout, plane: Plane, kind: ValuePlane, left_out: ?[]const bool) void {
         for (circuit.batches, layout.staged, layout.offsets, 0..) |batch, staged, offsets, at| {
             if (batch.plane != kind) continue;
-            if (left_out) |blocked_of| if (blocked_of[at] != assembly.Layout.unblocked) continue;
+            if (left_out) |out| if (out[at]) continue;
             const record = device.layoutOf(device.kindOf(batch));
             for (staged.outputs, 0..) |output, index| {
                 if (output.plane != plane) continue;
@@ -155,7 +155,7 @@ pub const Entries = struct {
             for (pairs_of) |*pairs| pairs.deinit(gpa);
             gpa.free(pairs_of);
         }
-        for (circuit.batches, layout.staged, stencils, pairs_of) |batch, staged, *stencil, *pairs| {
+        for (circuit.batches, layout.staged, stencils, pairs_of, 0..) |batch, staged, *stencil, *pairs, batch_index| {
             const record = device.layoutOf(device.kindOf(batch));
             const starts = try memory.alloc(u32, staged.outputs.len + 1);
             starts[0] = 0;
@@ -180,7 +180,22 @@ pub const Entries = struct {
                     hits.items[at][@intFromBool(output.plane == .c)] += 1;
                 }
             }
-            stencil.* = .{ .first = device_count, .instance_count = batch.instance_count, .place_starts = starts, .places = places, .hits = hits.items };
+            // The block of an instance closed over its inner nodes joins every terminal to every other.
+            var closed: [closed_max][closed_max]u16 = undefined;
+            if (layout.inner.len > 0 and layout.inner_of[batch_index] != assembly.Layout.unblocked) {
+                const terminals = &layout.inner[layout.inner_of[batch_index]].terminals;
+                for (terminals, closed[0..terminals.len]) |row, *line| for (terminals, line[0..terminals.len]) |across, *place| {
+                    const pair = [2]u8{ row, across };
+                    place.* = for (pairs.items, 0..) |known, at| {
+                        if (std.meta.eql(known, pair)) break @intCast(at);
+                    } else new: {
+                        try pairs.append(gpa, pair);
+                        try hits.append(memory, .{ 0, 0 });
+                        break :new @intCast(pairs.items.len - 1);
+                    };
+                };
+            }
+            stencil.* = .{ .first = device_count, .instance_count = batch.instance_count, .place_starts = starts, .places = places, .hits = hits.items, .closed = closed };
             device_count += @intCast(pairs.items.len * batch.instance_count);
         }
         const conductance_count = linear(circuit, .g, null, 0);
@@ -266,6 +281,13 @@ pub const Entries = struct {
         }
     }
 
+    /// The slots, among `slots`, of the entry in row `row` and
+    /// column `line` of the terminals of batch `batch`, closed over its inner nodes, one an instance.
+    pub fn closedColumn(entries: *const Entries, batch: usize, row: usize, line: usize, slots: []const u32) []const u32 {
+        const stencil = &entries.stencils[batch];
+        return slots[stencil.first + @as(usize, stencil.closed[row][line]) * stencil.instance_count ..][0..stencil.instance_count];
+    }
+
     /// The slots, among `slots`, of the entry that place `source.place` of
     /// staged output `source.output` of batch `batch` stamps, one an instance.
     pub fn column(entries: *const Entries, batch: usize, source: assembly.Source, slots: []const u32) []const u32 {
@@ -285,7 +307,12 @@ const Stencil = struct {
     places: []const Placed,
     /// Per pair and plane, `G` then `C`, how many places of one instance stamp it.
     hits: []const [2]u16,
+    /// Of a batch closed over its inner nodes, the pair of each two terminals.
+    closed: [closed_max][closed_max]u16,
 };
+
+/// The terminals of a batch that is closed over its inner nodes.
+const closed_max = 4;
 
 /// A place of an output: the pair of its batch it stamps, and whether negated.
 const Placed = struct { pair: u16, minus: bool };

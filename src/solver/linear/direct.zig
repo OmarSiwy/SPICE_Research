@@ -90,6 +90,7 @@ pub const Numeric = struct {
     /// also where the member keeps an older one's factor.
     inner: []f64 = &.{},
     entries: []const f64 = &.{},
+    devices: []const f64 = &.{},
 
     /// Allocates the factors of `lane_count` lanes on `symbolic`. Caller
     /// owns the result and must `deinit` it with `gpa`.
@@ -181,6 +182,7 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
     if (symbolic.split) |split| {
         assert(values.jacobian.len >= split.from.len * @as(usize, numeric.lane_count));
         numeric.entries = values.jacobian;
+        numeric.devices = values.devices;
         read.jacobian = values.jacobian[0 .. @as(usize, split.pattern.slotCount()) * numeric.lane_count];
         read.unknowns = split.unknowns;
     }
@@ -202,7 +204,10 @@ pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: Values, accuracy: c
 pub fn step(symbolic: Symbolic, numeric: *Numeric, residual: []const f64, x: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!void {
     assert(residual.len == x.len);
     if (symbolic.split) |split| if (numeric.member == .sparse_lu and numeric.lane_count == 1 and !split.anyMoves(residual)) {
-        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) return split.leaveStep(numeric.entries, residual, x);
+        if (numeric.member.sparse_lu.solveStep(symbolic.member.sparse_lu, residual, split.unknowns, x, pool)) {
+            split.leaveStep(numeric.entries, residual, x);
+            return split.giveOwn(numeric.devices, x, pool, width);
+        }
     };
     for (x, residual) |*entry, right| entry.* = -right;
     return solve(symbolic, numeric, x, gpa, pool, width);
@@ -222,7 +227,10 @@ pub fn solve(symbolic: Symbolic, numeric: *Numeric, rhs: []f64, gpa: Allocator, 
         .torn_krylov => |*member| try torn_krylov.solve(symbolic.member.torn_krylov.symbolic, member, right, gpa, pool, width),
         .held_factor => |*member| try held.solve(symbolic.member.held_factor, member, right, gpa, pool, width),
     }
-    if (symbolic.split) |split| split.leave(numeric.entries, right, rhs, pool, width);
+    if (symbolic.split) |split| {
+        split.leave(numeric.entries, right, rhs, pool, width);
+        split.giveOwn(numeric.devices, rhs, pool, width);
+    }
 }
 
 // ---- tests ----

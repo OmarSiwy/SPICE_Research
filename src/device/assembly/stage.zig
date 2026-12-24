@@ -12,6 +12,7 @@
 //! - `pub const Layout = struct`: the offsets of every batch and the gather tape.
 //!     - `pub const unblocked`: a batch without blocks.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Layout`
+//!     - `pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void`
 //!     - `pub fn dropBlocks(layout: *Layout) void`
 //!     - `pub fn deinit(layout: *Layout, gpa: Allocator) void`
 //!     - `pub fn widthOf(layout: Layout, index: usize, call: exec.Width) exec.Width`
@@ -46,6 +47,7 @@ const Staged = staged_file.Staged;
 const Kept = @import("replay.zig").Kept;
 const blocks = @import("blocks.zig");
 const Blocked = blocks.Blocked;
+const Inner = @import("inner.zig").Inner;
 const Shape = @import("kept_shape.zig").Shape;
 const staging = device.staging;
 const Circuit = core.circuit.Circuit;
@@ -78,6 +80,11 @@ pub const Layout = struct {
     blocked_of: []const u32,
     /// The entries of all blocks together.
     block_cell_count: u32,
+    /// The batches whose inner nodes leave the matrix inside each instance (`inner.zig`), none
+    /// unless asked for (`closeInner`), and per batch its place there, or `unblocked`; in `arena`.
+    inner: []const Inner = &.{},
+    inner_of: []const u32 = &.{},
+    inner_cell_count: u32 = 0,
     /// The SIMD width each batch is evaluated at, in batch order, where a
     /// plan gives them; empty, and every batch takes the width of the call.
     /// The cells do not depend on it.
@@ -172,11 +179,40 @@ pub const Layout = struct {
         };
     }
 
+    /// Has every batch whose kernel has inner nodes closed over them, for a
+    /// session whose assemblies all read the matrix without them: its stages
+    /// then hold their entries, past the blocks. The layout's own batches are `circuit`'s.
+    pub fn closeInner(layout: *Layout, circuit: *const Circuit) Allocator.Error!void {
+        const memory = layout.arena.allocator();
+        const inner_of = try memory.alloc(u32, circuit.batches.len);
+        @memset(inner_of, unblocked);
+        var inner: std.ArrayList(Inner) = .empty;
+        const first = layout.cell_count + 1 + layout.block_cell_count;
+        var count: u32 = 0;
+        for (circuit.batches, layout.offsets, inner_of, 0..) |batch, row, *place, index| {
+            const own = try Inner.of(memory, batch, @intCast(index), row.first_cell, first + count) orelse continue;
+            place.* = @intCast(inner.items.len);
+            try inner.append(memory, own);
+            count += own.columnCount() * batch.instance_count;
+            assert(first + count <= staging.cell_max);
+        }
+        layout.inner = inner.items;
+        layout.inner_of = inner_of;
+        layout.inner_cell_count = count;
+    }
+
+    /// Cells of a stage past the staged ones and the one that holds zero: the
+    /// blocks where it replays, and what lies past them.
+    fn past(layout: Layout, replays: bool) usize {
+        return if (layout.inner.len > 0) layout.block_cell_count + layout.inner_cell_count else if (replays) layout.block_cell_count else 0;
+    }
+
     /// Leaves the transistors' blocks out, for a session whose assemblies
     /// read none: its stages then hold no plane for them.
     pub fn dropBlocks(layout: *Layout) void {
         layout.blocked = &.{};
-        layout.block_cell_count = 0;
+        // The entries of inner nodes are numbered past the blocks: then their place stays.
+        if (layout.inner.len == 0) layout.block_cell_count = 0;
     }
 
     /// Frees the layout with the `gpa` it was built from.
@@ -223,6 +259,8 @@ pub const Stage = struct {
     /// The layout's `blocked`, which outlives the stage, and each lane's weight in the
     /// blocks, a NaN where they do not stand.
     blocked: []const Blocked,
+    /// The layout's `inner`, which outlives the stage.
+    inner: []const Inner,
     block_weights: []f64,
     /// Each lane's weight in the next assembly, as far as `expect` was told; a NaN where not, and no block is formed.
     expected_weights: []f64,
@@ -277,7 +315,7 @@ pub const Stage = struct {
         errdefer gpa.free(unknowns);
         const fields = try gpa.alloc(f64, @as(usize, layout.field_count) * lane_count);
         errdefer gpa.free(fields);
-        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + if (bypass == .budget) layout.block_cell_count else 0) * lane_count);
+        const every_cell = try gpa.alloc(f64, (@as(usize, layout.cell_count) + 1 + layout.past(bypass == .budget)) * lane_count);
         errdefer gpa.free(every_cell);
         const cells = every_cell[0 .. @as(usize, layout.cell_count) * lane_count];
         @memset(every_cell[cells.len..][0..lane_count], 0);
@@ -308,7 +346,7 @@ pub const Stage = struct {
             .none, .budget => null,
             .bit_equal => try .init(gpa, circuit, layout, lane_count),
         };
-        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
+        var stage: Stage = .{ .lane_count = lane_count, .staged = layout.staged, .unknowns = unknowns, .fields = fields, .cells = cells, .pulled = every_cell, .blocked = layout.blocked, .inner = layout.inner, .block_weights = block_weights, .expected_weights = expected_weights, .limited = limited, .state = state, .columns = columns, .junction_lanes = junction_lanes, .moved_lanes = moved_lanes, .bypass = remembered };
         for (circuit.batches, layout.offsets) |batch, row| {
             const record = device.layoutOf(device.kindOf(batch));
             for (record.state_defaults[0..record.state_count], 0..) |default, index| {

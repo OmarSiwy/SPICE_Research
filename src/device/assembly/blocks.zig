@@ -30,6 +30,7 @@
 //!     - `pub fn rowCell(blocked: Blocked, row: usize, instance: u32) u32`
 //!     - `pub fn cell(blocked: Blocked, row: usize, column: usize, instance: u32) u32`
 //! - `pub inline fn of(comptime F: type, g: [directions][directions]F.V, c: [directions][directions]F.V, weight: F.V) [rows][rows]F.V`
+//! - `pub inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V`
 //! - `pub fn formRange(stage: *const Stage, blocked: *const Blocked, from: usize, end: usize, weights: []const f64, width: exec.Width) void`
 //! - `pub fn formLines(stage: *const Stage, blocked: *const Blocked, zero: *const [2][directions][]const f64, from: usize, end: usize, weights: []const f64) void`
 //! - `pub inline fn along(comptime F: type, line: [directions]F.V, slopes: [directions][directions]F.V, volts: [directions]F.V) [rows]F.V`
@@ -174,6 +175,14 @@ pub inline fn along(comptime F: type, line: [directions]F.V, slopes: [directions
     return entries;
 }
 
+/// The weights of the lanes of elements `first ..`, an element an instance in one lane.
+pub inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V {
+    if (weights.len == 1) return F.splat(weights[0]);
+    var values: [F.width]f64 = undefined;
+    inline for (&values, 0..) |*value, k| value.* = weights[(first + k) % weights.len];
+    return F.load(&values, 0);
+}
+
 // ---- private ----
 
 /// `formRange` at width `W`.
@@ -234,12 +243,4 @@ inline fn oneAlong(comptime W: usize, block: *const [directions][directions][*]c
         inline for (0..directions) |k| slopes[r][k] = F.load(block[r][k][0 .. element + W], element);
     }
     inline for (into, along(F, line, slopes, volts)) |target, entry| if (target) |column| F.store(column[0 .. element + W], element, entry);
-}
-
-/// The weights of the lanes of elements `first ..`, an element an instance in one lane.
-inline fn laneWeights(comptime F: type, weights: []const f64, first: usize) F.V {
-    if (weights.len == 1) return F.splat(weights[0]);
-    var values: [F.width]f64 = undefined;
-    inline for (&values, 0..) |*value, k| value.* = weights[(first + k) % weights.len];
-    return F.load(&values, 0);
 }
