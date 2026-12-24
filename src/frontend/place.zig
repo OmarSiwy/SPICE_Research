@@ -93,124 +93,6 @@ pub const Built = struct {
     parted: bool,
 };
 
-/// Builds the circuit of an elaborator that has run. The caller owns the
-/// circuit and must `deinit` it. Errors: `Refused` where a value or a node is
-/// none the engine takes, `OutOfMemory`.
-pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
-    const arena = elaborator.arena;
-    const variants = elaborator.variants.items;
-    const order = elaborator.order.items;
-    const notes = elaborator.evaluator.notes;
-    const files = &elaborator.outline.files;
-    const extents = try gpa.alloc(Extent, variants.len);
-    defer gpa.free(extents);
-    @memset(extents, .{});
-    const globals = try arena.alloc(NodeId, elaborator.outline.globals.items.len);
-    const touched = try gpa.alloc(bool, globals.len);
-    defer gpa.free(touched);
-    @memset(touched, false);
-    for (order) |row| extents[row] = try measure(arena, &variants[row], extents, touched, files);
-
-    // How often each body is placed, and so how many elements each card and each table takes.
-    const top = order[order.len - 1];
-    extents[top].times = 1;
-    const counts = try gpa.alloc(u64, elaborator.cards.rows.items.len);
-    defer gpa.free(counts);
-    @memset(counts, 0);
-    var sizes: Sizes = .{};
-    for (0..order.len) |back| {
-        const row = order[order.len - 1 - back];
-        const variant = &variants[row];
-        const times = extents[row].times;
-        for (variant.template.of('x').tail) |tail| extents[variant.calls[tail]].times += times;
-        for (elaborate.device_letters) |letter| {
-            for (variant.template.of(letter).tail) |tail| counts[variant.devices[letter - 'a'][tail].card] += times;
-        }
-        // A current source is a voltage source and what it drives.
-        sizes.sources += times * variant.currents.len;
-        for (variant.drivers) |driver| counts[driver.card] += times;
-        for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
-        for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
-    }
-    var name_bytes = extents[top].bytes;
-    var node_count = extents[top].nodes;
-    for (touched) |is| {
-        node_count += @intFromBool(is);
-        name_bytes += if (is) global_bytes else 0;
-    }
-    var batches: u64 = @intFromBool(sizes.coils > 0);
-    for (counts) |count| batches += @intFromBool(count > 0);
-    if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
-
-    var builder: Builder = try .init(gpa, .{
-        .nodes = try fit(node_count),
-        .name_bytes = try fit(name_bytes),
-        .voltage_sources = try fit(sizes.sources),
-        .waveform_values = try fit(sizes.waveforms),
-        .resistors = try fit(sizes.resistors + if (elaborator.settings.shunt > 0) node_count else 0),
-        .capacitors = try fit(sizes.capacitors + if (elaborator.settings.shunt_farads > 0) node_count else 0),
-        .batches = @intCast(batches),
-    });
-    errdefer builder.deinit();
-    const cards = try gpa.alloc(engine.ProductionCard, counts.len);
-    defer gpa.free(cards);
-    for (elaborator.cards.rows.items, counts, cards) |*card, count, *made| {
-        if (count > 0) made.* = try engine.productionCard(&builder, card.model.kind.?, card.words, try fit(count));
-    }
-    var placer: Placer = .{
-        .arena = arena,
-        .elaborator = elaborator,
-        .extents = extents,
-        .builder = &builder,
-        .cards = cards,
-        .coil = if (sizes.coils > 0) try engine.card(&builder, .lrs, .{}, try fit(sizes.coils)) else null,
-        .globals = globals,
-        .touched = touched,
-    };
-    const kept = elaborator.kept;
-    try placer.sources.ensureTotalCapacity(kept, @intCast(sizes.sources));
-    try placer.signals.ensureTotalCapacity(kept, @intCast(sizes.sources));
-    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 1);
-    defer gpa.free(placer.lists);
-    @memset(placer.lists, .empty);
-    try placer.put(top, 0);
-    const settings = &elaborator.settings;
-    for (0..builder.node_count) |node| {
-        if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
-        if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
-        if (settings.shunt_farads > 0) builder.capacitor(.from(node), core.circuit.ground, settings.shunt_farads);
-    }
-    try notes.settled();
-    var circuit = try builder.finish();
-    errdefer circuit.deinit();
-    // The one value of the options a prepared card holds. The cards are this
-    // circuit's own copies, and nothing has read them yet.
-    if (elaborator.settings.gmin != 1e-12) for (circuit.batches) |batch| {
-        if (engine.productionOf(engine.kindOf(batch)) == null) continue;
-        engine.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
-            return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "a device refuses gmin={e}: {t}", .{ elaborator.settings.gmin, err });
-    };
-    // The batches as they were opened: every card an element uses, then the coils.
-    const devices = try kept.alloc([]const []const u8, circuit.batches.len);
-    var opened: usize = 0;
-    for (placer.lists, 0..) |list, card| {
-        const is = if (card < counts.len) counts[card] > 0 else sizes.coils > 0;
-        if (is) devices[opened] = list.items;
-        opened += @intFromBool(is);
-    }
-    assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .names = .{
-        .sources = placer.sources.items,
-        .resistors = placer.resistors.items,
-        .grounded = placer.grounded.items,
-        .coupling = placer.coupling.items,
-        .devices = devices,
-    } };
-}
-
-// ---- private ----
-
 /// What placing a variant once takes, all it calls included.
 const Extent = struct {
     times: u64 = 0,
@@ -226,66 +108,6 @@ const Extent = struct {
 };
 
 const Sizes = struct { resistors: u64 = 0, capacitors: u64 = 0, coils: u64 = 0, sources: u64 = 0, waveforms: u64 = 0 };
-
-/// `count` as the engine numbers things.
-fn fit(count: u64) error{OutOfMemory}!u32 {
-    return std.math.cast(u32, count) orelse error.OutOfMemory;
-}
-
-/// The extent of `variant`, those of the variants it calls being known.
-fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, touched: []bool, files: *const Files) Allocator.Error!Extent {
-    const template = variant.template;
-    const calls = template.of('x');
-    const named = template.named.len;
-    const ports = try arena.alloc(bool, portsOf(variant));
-    @memset(ports, false);
-    // With no call every node a card names is touched by it.
-    const own = try arena.alloc(u32, if (calls.place.len == 0) 0 else named);
-    @memset(own, 0);
-    var marks: Marks = .{ .own = own, .ports = ports, .globals = touched };
-    for (template.letters, 'a'..) |rows, letter| {
-        const count = templates.references(@intCast(letter));
-        if (count == 0) continue;
-        for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
-    }
-    var extent: Extent = .{};
-    for (calls.node, calls.tail) |first, tail| {
-        const called = &extents[variant.calls[tail]];
-        for (called.ports, template.nodes[first..][0..called.ports.len]) |inside, node| if (inside) marks.touch(node);
-    }
-    for (calls.place, calls.tail) |place, tail| {
-        const called = &extents[variant.calls[tail]];
-        extent.nodes += called.nodes;
-        extent.bytes += called.bytes + called.nodes * (files.wordAt(place).len + 1);
-    }
-    for (own) |*rank| {
-        const is = rank.* != 0;
-        rank.* = if (is) extent.own else outlines.none;
-        extent.own += @intFromBool(is);
-    }
-    if (own.len == 0) extent.own = @intCast(named);
-    for (0..named) |node| {
-        if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
-    }
-    // A node of the reader's own for each current source and each current followed.
-    const inner = template.of('i').place.len + template.of('f').place.len + template.of('h').place.len;
-    for ("ifh") |letter| for (template.of(letter).place) |place| {
-        extent.bytes += files.wordAt(place).len + 1;
-    };
-    extent.nodes += extent.own + inner;
-    extent.ranks = own;
-    extent.ports = ports;
-    return extent;
-}
-
-/// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
-fn portsOf(variant: *const Variant) usize {
-    var count: usize = 0;
-    for (variant.template.nodes) |node| {
-        if (node & (templates.global_bit | templates.port_bit) == templates.port_bit) count = @max(count, (node & ~templates.port_bit) + 1);
-    }
-    return count;
-}
 
 const Marks = struct {
     own: []u32,
@@ -530,5 +352,184 @@ const Nodes = struct {
 
 /// The most bytes of a global node's name.
 const global_bytes = 16;
+
 /// The least resistance, as ngspice reads one.
 const ohms_min = 1e-12;
+
+/// Builds the circuit of an elaborator that has run. The caller owns the
+/// circuit and must `deinit` it. Errors: `Refused` where a value or a node is
+/// none the engine takes, `OutOfMemory`.
+pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
+    const arena = elaborator.arena;
+    const variants = elaborator.variants.items;
+    const order = elaborator.order.items;
+    const notes = elaborator.evaluator.notes;
+    const files = &elaborator.outline.files;
+    const extents = try gpa.alloc(Extent, variants.len);
+    defer gpa.free(extents);
+    @memset(extents, .{});
+    const globals = try arena.alloc(NodeId, elaborator.outline.globals.items.len);
+    const touched = try gpa.alloc(bool, globals.len);
+    defer gpa.free(touched);
+    @memset(touched, false);
+    for (order) |row| extents[row] = try measure(arena, &variants[row], extents, touched, files);
+
+    // How often each body is placed, and so how many elements each card and each table takes.
+    const top = order[order.len - 1];
+    extents[top].times = 1;
+    const counts = try gpa.alloc(u64, elaborator.cards.rows.items.len);
+    defer gpa.free(counts);
+    @memset(counts, 0);
+    var sizes: Sizes = .{};
+    for (0..order.len) |back| {
+        const row = order[order.len - 1 - back];
+        const variant = &variants[row];
+        const times = extents[row].times;
+        for (variant.template.of('x').tail) |tail| extents[variant.calls[tail]].times += times;
+        for (elaborate.device_letters) |letter| {
+            for (variant.template.of(letter).tail) |tail| counts[variant.devices[letter - 'a'][tail].card] += times;
+        }
+        // A current source is a voltage source and what it drives.
+        sizes.sources += times * variant.currents.len;
+        for (variant.drivers) |driver| counts[driver.card] += times;
+        for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
+        for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
+        for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
+    }
+    var name_bytes = extents[top].bytes;
+    var node_count = extents[top].nodes;
+    for (touched) |is| {
+        node_count += @intFromBool(is);
+        name_bytes += if (is) global_bytes else 0;
+    }
+    var batches: u64 = @intFromBool(sizes.coils > 0);
+    for (counts) |count| batches += @intFromBool(count > 0);
+    if (batches > std.math.maxInt(u16)) return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "{d} different device cards: the engine takes {d}", .{ batches, std.math.maxInt(u16) });
+
+    var builder: Builder = try .init(gpa, .{
+        .nodes = try fit(node_count),
+        .name_bytes = try fit(name_bytes),
+        .voltage_sources = try fit(sizes.sources),
+        .waveform_values = try fit(sizes.waveforms),
+        .resistors = try fit(sizes.resistors + if (elaborator.settings.shunt > 0) node_count else 0),
+        .capacitors = try fit(sizes.capacitors + if (elaborator.settings.shunt_farads > 0) node_count else 0),
+        .batches = @intCast(batches),
+    });
+    errdefer builder.deinit();
+    const cards = try gpa.alloc(engine.ProductionCard, counts.len);
+    defer gpa.free(cards);
+    for (elaborator.cards.rows.items, counts, cards) |*card, count, *made| {
+        if (count > 0) made.* = try engine.productionCard(&builder, card.model.kind.?, card.words, try fit(count));
+    }
+    var placer: Placer = .{
+        .arena = arena,
+        .elaborator = elaborator,
+        .extents = extents,
+        .builder = &builder,
+        .cards = cards,
+        .coil = if (sizes.coils > 0) try engine.card(&builder, .lrs, .{}, try fit(sizes.coils)) else null,
+        .globals = globals,
+        .touched = touched,
+    };
+    const kept = elaborator.kept;
+    try placer.sources.ensureTotalCapacity(kept, @intCast(sizes.sources));
+    try placer.signals.ensureTotalCapacity(kept, @intCast(sizes.sources));
+    placer.lists = try gpa.alloc(std.ArrayList([]const u8), counts.len + 1);
+    defer gpa.free(placer.lists);
+    @memset(placer.lists, .empty);
+    try placer.put(top, 0);
+    const settings = &elaborator.settings;
+    for (0..builder.node_count) |node| {
+        if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
+        if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
+        if (settings.shunt_farads > 0) builder.capacitor(.from(node), core.circuit.ground, settings.shunt_farads);
+    }
+    try notes.settled();
+    var circuit = try builder.finish();
+    errdefer circuit.deinit();
+    // The one value of the options a prepared card holds. The cards are this
+    // circuit's own copies, and nothing has read them yet.
+    if (elaborator.settings.gmin != 1e-12) for (circuit.batches) |batch| {
+        if (engine.productionOf(engine.kindOf(batch)) == null) continue;
+        engine.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
+            return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "a device refuses gmin={e}: {t}", .{ elaborator.settings.gmin, err });
+    };
+    // The batches as they were opened: every card an element uses, then the coils.
+    const devices = try kept.alloc([]const []const u8, circuit.batches.len);
+    var opened: usize = 0;
+    for (placer.lists, 0..) |list, card| {
+        const is = if (card < counts.len) counts[card] > 0 else sizes.coils > 0;
+        if (is) devices[opened] = list.items;
+        opened += @intFromBool(is);
+    }
+    assert(opened == devices.len);
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .names = .{
+        .sources = placer.sources.items,
+        .resistors = placer.resistors.items,
+        .grounded = placer.grounded.items,
+        .coupling = placer.coupling.items,
+        .devices = devices,
+    } };
+}
+
+// ---- private ----
+
+/// `count` as the engine numbers things.
+fn fit(count: u64) error{OutOfMemory}!u32 {
+    return std.math.cast(u32, count) orelse error.OutOfMemory;
+}
+
+/// The extent of `variant`, those of the variants it calls being known.
+fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, touched: []bool, files: *const Files) Allocator.Error!Extent {
+    const template = variant.template;
+    const calls = template.of('x');
+    const named = template.named.len;
+    const ports = try arena.alloc(bool, portsOf(variant));
+    @memset(ports, false);
+    // With no call every node a card names is touched by it.
+    const own = try arena.alloc(u32, if (calls.place.len == 0) 0 else named);
+    @memset(own, 0);
+    var marks: Marks = .{ .own = own, .ports = ports, .globals = touched };
+    for (template.letters, 'a'..) |rows, letter| {
+        const count = templates.references(@intCast(letter));
+        if (count == 0) continue;
+        for (rows.node) |first| for (template.nodes[first..][0..count]) |node| marks.touch(node);
+    }
+    var extent: Extent = .{};
+    for (calls.node, calls.tail) |first, tail| {
+        const called = &extents[variant.calls[tail]];
+        for (called.ports, template.nodes[first..][0..called.ports.len]) |inside, node| if (inside) marks.touch(node);
+    }
+    for (calls.place, calls.tail) |place, tail| {
+        const called = &extents[variant.calls[tail]];
+        extent.nodes += called.nodes;
+        extent.bytes += called.bytes + called.nodes * (files.wordAt(place).len + 1);
+    }
+    for (own) |*rank| {
+        const is = rank.* != 0;
+        rank.* = if (is) extent.own else outlines.none;
+        extent.own += @intFromBool(is);
+    }
+    if (own.len == 0) extent.own = @intCast(named);
+    for (0..named) |node| {
+        if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
+    }
+    // A node of the reader's own for each current source and each current followed.
+    const inner = template.of('i').place.len + template.of('f').place.len + template.of('h').place.len;
+    for ("ifh") |letter| for (template.of(letter).place) |place| {
+        extent.bytes += files.wordAt(place).len + 1;
+    };
+    extent.nodes += extent.own + inner;
+    extent.ranks = own;
+    extent.ports = ports;
+    return extent;
+}
+
+/// The nodes the card of the body of `variant` lists: the greatest its elements name, one more.
+fn portsOf(variant: *const Variant) usize {
+    var count: usize = 0;
+    for (variant.template.nodes) |node| {
+        if (node & (templates.global_bit | templates.port_bit) == templates.port_bit) count = @max(count, (node & ~templates.port_bit) + 1);
+    }
+    return count;
+}

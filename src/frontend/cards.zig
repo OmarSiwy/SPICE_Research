@@ -304,8 +304,6 @@ pub const Cards = struct {
     }
 };
 
-// ---- private ----
-
 /// The lengths and widths of one bin, least and most, in metres.
 const Limits = struct { length: [2]f64, width: [2]f64 };
 
@@ -324,6 +322,8 @@ const Task = struct {
         };
     }
 };
+
+// ---- private ----
 
 fn refuse(evaluator: *Evaluator, code: @import("notes.zig").Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);

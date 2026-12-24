@@ -7,6 +7,9 @@
 //! assertion.
 //! Cites: docs/FRONTEND.md section 7. The larger checks, whole corpora and
 //! ngspice's own answers, are `research/frontend/`.
+//!
+//! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
 
 const std = @import("std");
 const testing = std.testing;
@@ -21,8 +24,6 @@ const run = @import("run");
 const Circuit = core.circuit.Circuit;
 
 const machine: plan.machine.Machine = .{ .host = .{ .name = "fixture" } };
-
-// ---- private ----
 
 /// A deck read and built on `workers` workers; what was said is printed when the test fails.
 const Read = struct {
@@ -50,6 +51,54 @@ const Read = struct {
 
 /// Whether a deck that is refused says why: off in the tests that refuse many.
 var tells = true;
+
+/// Pins nothing.
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
+
+/// A deck of one of everything this build runs, for the tests that damage it.
+const everything =
+    \\one of everything
+    \\.param wide=2 vdd={1+0.5}
+    \\.func half(x) {x/2}
+    \\.global rail
+    \\.option reltol=1e-4 scale=1
+    \\.model nch nmos (level=1 vto=0.5
+    \\+ kp=1m)
+    \\.model pch.1 pmos level=1 vto=-0.5 kp=1m
+    \\.model dio d is=1e-14 rs=1
+    \\.subckt inv in out w=1 m2=2
+    \\mn out in 0 0 nch w={w} l='half(2)'
+    \\mp out in rail rail pch.1 w={w*m2} l=1
+    \\.ends
+    \\vrail rail 0 {vdd}
+    \\vin in 0 dc 0 ac 1 pulse(0 1.5 1n 1n 1n 5n 20n)
+    \\x1 in mid inv w={wide}
+    \\x2 mid out inv
+    \\.if (wide > 1)
+    \\cload out 0 1p ic=0
+    \\.else
+    \\cload out 0 zzz
+    \\.endif
+    \\d1 0 out dio 2
+    \\l1 out far 1n
+    \\rfar far 0 1k tc1=1m ; load
+    \\.nodeset v(mid)=1.5 v(out)=0
+    \\.op
+    \\.dc vin 0 1.5 0.5
+    \\.ac dec 2 1k 1meg
+    \\.tran 1n 5n 1n
+    \\.dc temp 27 27 1
+    \\.step param wide list 2 3
+    \\.save v(out) i(vin)
+    \\.meas tran t trig v(in) val=0.5 rise=1 targ v(out) val='vdd/2' cross=last
+    \\.meas ac g find vdb(out) at=1k
+    \\.meas tran p param='t*2'
+    \\.end
+;
+
+// ---- private ----
 
 /// Every table of two circuits, bit for bit.
 fn expectSame(one: *const Circuit, two: *const Circuit) !void {
@@ -137,11 +186,6 @@ fn writeBoth(arena: Allocator, source: std.Random, deck: *std.ArrayList(u8), dum
     try dump.appendSlice(arena, elements.items);
 }
 
-/// Pins nothing.
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
-
 /// Everything the deck `text` asks for, run on one worker; in `arena`.
 fn answer(arena: Allocator, text: []const u8) !frontend.Simulated {
     const gpa = testing.allocator;
@@ -175,47 +219,6 @@ fn buildAll(gpa: Allocator, deck: *frontend.Deck, pool: *exec.Pool, notes: *fron
     }
     _ = try deck.measures(arena.allocator(), notes);
 }
-
-/// A deck of one of everything this build runs, for the tests that damage it.
-const everything =
-    \\one of everything
-    \\.param wide=2 vdd={1+0.5}
-    \\.func half(x) {x/2}
-    \\.global rail
-    \\.option reltol=1e-4 scale=1
-    \\.model nch nmos (level=1 vto=0.5
-    \\+ kp=1m)
-    \\.model pch.1 pmos level=1 vto=-0.5 kp=1m
-    \\.model dio d is=1e-14 rs=1
-    \\.subckt inv in out w=1 m2=2
-    \\mn out in 0 0 nch w={w} l='half(2)'
-    \\mp out in rail rail pch.1 w={w*m2} l=1
-    \\.ends
-    \\vrail rail 0 {vdd}
-    \\vin in 0 dc 0 ac 1 pulse(0 1.5 1n 1n 1n 5n 20n)
-    \\x1 in mid inv w={wide}
-    \\x2 mid out inv
-    \\.if (wide > 1)
-    \\cload out 0 1p ic=0
-    \\.else
-    \\cload out 0 zzz
-    \\.endif
-    \\d1 0 out dio 2
-    \\l1 out far 1n
-    \\rfar far 0 1k tc1=1m ; load
-    \\.nodeset v(mid)=1.5 v(out)=0
-    \\.op
-    \\.dc vin 0 1.5 0.5
-    \\.ac dec 2 1k 1meg
-    \\.tran 1n 5n 1n
-    \\.dc temp 27 27 1
-    \\.step param wide list 2 3
-    \\.save v(out) i(vin)
-    \\.meas tran t trig v(in) val=0.5 rise=1 targ v(out) val='vdd/2' cross=last
-    \\.meas ac g find vdb(out) at=1k
-    \\.meas tran p param='t*2'
-    \\.end
-;
 
 // ---- tests ----
 

@@ -121,9 +121,8 @@ pub const Answers = struct {
     }
 };
 
-// ---- private ----
-
 const Status = @typeInfo(@FieldType(run.Report, "statuses")).pointer.child;
+
 const noise_plot = "Noise Spectral Density Curves";
 
 const Row = struct {
@@ -152,6 +151,11 @@ const Row = struct {
         return if (a.step != b.step) a.step < b.step else a.control < b.control;
     }
 };
+
+/// A name of a `.save` card as a column, and where it stands.
+const Saved = struct { column: []const u8, place: @import("cursor.zig").Place };
+
+// ---- private ----
 
 /// The doubles of one value of a result.
 fn width(result: Result) usize {
@@ -251,9 +255,6 @@ fn totals(arena: Allocator, spectrum: Result) Allocator.Error!?Result {
     }
     return .{ .plotname = "Integrated Noise", .varnames = names, .is_complex = false, .npoints = 1, .data = data };
 }
-
-/// A name of a `.save` card as a column, and where it stands.
-const Saved = struct { column: []const u8, place: @import("cursor.zig").Place };
 
 /// What the `.save` cards name; empty where they name nothing or `all`.
 fn savedNames(evaluator: *Evaluator, arena: Allocator) Error![]const Saved {

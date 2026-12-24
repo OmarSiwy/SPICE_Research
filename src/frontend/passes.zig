@@ -33,6 +33,7 @@ const Error = Notes.Error;
 /// A value in another's place: a parameter's, the temperature, or that of a
 /// source, a resistor, a capacitor or a coil of the deck's own body.
 pub const Override = struct { target: Target, name: Key, value: f64 };
+
 pub const Target = enum { parameter, temperature, element };
 
 /// Which cards of a pass are asked: all, or those at rest and the transients
@@ -78,6 +79,12 @@ pub const Sweep = struct {
         };
     }
 };
+
+/// The most runs one deck asks for.
+const passes_max = 100_000;
+
+/// What a `.step` card moves, and through which values.
+const Told = struct { target: Target, name: Key, spelled: []const u8, values: []const f64 };
 
 /// Reads the `.dc` card `control`: `name start stop step [name start stop step]`.
 pub fn sweepOf(evaluator: *Evaluator, control: Control) Error!Sweep {
@@ -135,12 +142,6 @@ pub fn list(evaluator: *Evaluator) Error![]const Pass {
 }
 
 // ---- private ----
-
-/// The most runs one deck asks for.
-const passes_max = 100_000;
-
-/// What a `.step` card moves, and through which values.
-const Told = struct { target: Target, name: Key, spelled: []const u8, values: []const f64 };
 
 /// What a name of a sweep or a step is.
 fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target {

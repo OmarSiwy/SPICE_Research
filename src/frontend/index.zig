@@ -49,6 +49,63 @@ pub const Words = struct {
     }
 };
 
+const Half = @Vector(32, u8);
+
+/// 64 bytes, answering questions of all of them as one mask.
+const Block = struct {
+    low: Half,
+    high: Half,
+
+    fn read(text: [*]const u8) Block {
+        return .{ .low = text[0..32].*, .high = text[32..64].* };
+    }
+
+    inline fn equal(block: Block, byte: u8) u64 {
+        const wanted: Half = @splat(byte);
+        return join(block.low == wanted, block.high == wanted);
+    }
+
+    /// Every byte up to the space is a blank, the newline too.
+    inline fn blank(block: Block) u64 {
+        const space: Half = @splat(' ');
+        return join(block.low <= space, block.high <= space);
+    }
+
+    inline fn join(low: @Vector(32, bool), high: @Vector(32, bool)) u64 {
+        return @as(u64, @as(u32, @bitCast(low))) | @as(u64, @as(u32, @bitCast(high))) << 32;
+    }
+};
+
+/// Which quote is open, kept from mark to mark of one line so that a line
+/// of many marks is read once.
+const Quotes = struct {
+    line: u32 = std.math.maxInt(u32),
+    read_to: u32 = 0,
+    open: u8 = 0,
+
+    /// The bits of `marks` that no quote encloses, `line` being where the
+    /// line that crosses into the block at `at` opened.
+    fn outside(quotes: *Quotes, text: [*]const u8, at: u32, line: u32, newline: u64, marks: u64) u64 {
+        var kept: u64 = 0;
+        var left = marks;
+        while (left != 0) : (left &= left - 1) {
+            const mark = left & (~left +% 1);
+            const place = at + @ctz(left);
+            const above = newline & (mark - 1);
+            const opened = if (above != 0) at + 64 - @clz(above) else line;
+            if (opened != quotes.line) quotes.* = .{ .line = opened, .read_to = opened };
+            for (text[quotes.read_to..place]) |byte| {
+                if (quotes.open == 0) {
+                    if (byte == '\'' or byte == '"') quotes.open = byte;
+                } else if (byte == quotes.open) quotes.open = 0;
+            }
+            quotes.read_to = place;
+            kept |= if (quotes.open == 0) mark else 0;
+        }
+        return kept;
+    }
+};
+
 /// Finds the words and cards of `text[from..to]` and cuts `words` to them.
 /// `from` must open a line, and the line at `to` must open a card, so that
 /// no card crosses out. Offsets are from the start of `text`.
@@ -126,33 +183,6 @@ pub fn find(text: [*]const u8, from: u32, to: u32, words: *Words) void {
 
 // ---- private ----
 
-const Half = @Vector(32, u8);
-
-/// 64 bytes, answering questions of all of them as one mask.
-const Block = struct {
-    low: Half,
-    high: Half,
-
-    fn read(text: [*]const u8) Block {
-        return .{ .low = text[0..32].*, .high = text[32..64].* };
-    }
-
-    inline fn equal(block: Block, byte: u8) u64 {
-        const wanted: Half = @splat(byte);
-        return join(block.low == wanted, block.high == wanted);
-    }
-
-    /// Every byte up to the space is a blank, the newline too.
-    inline fn blank(block: Block) u64 {
-        const space: Half = @splat(' ');
-        return join(block.low <= space, block.high <= space);
-    }
-
-    inline fn join(low: @Vector(32, bool), high: @Vector(32, bool)) u64 {
-        return @as(u64, @as(u32, @bitCast(low))) | @as(u64, @as(u32, @bitCast(high))) << 32;
-    }
-};
-
 /// The sum of two masks and its carry, as the next block takes it.
 inline fn overflow(a: u64, b: u64) struct { u64, u64 } {
     const sum, const carry = @addWithOverflow(a, b);
@@ -174,36 +204,6 @@ inline fn store(out: []u32, count: usize, mask: u64, at: u32) usize {
     }
     return stop;
 }
-
-/// Which quote is open, kept from mark to mark of one line so that a line
-/// of many marks is read once.
-const Quotes = struct {
-    line: u32 = std.math.maxInt(u32),
-    read_to: u32 = 0,
-    open: u8 = 0,
-
-    /// The bits of `marks` that no quote encloses, `line` being where the
-    /// line that crosses into the block at `at` opened.
-    fn outside(quotes: *Quotes, text: [*]const u8, at: u32, line: u32, newline: u64, marks: u64) u64 {
-        var kept: u64 = 0;
-        var left = marks;
-        while (left != 0) : (left &= left - 1) {
-            const mark = left & (~left +% 1);
-            const place = at + @ctz(left);
-            const above = newline & (mark - 1);
-            const opened = if (above != 0) at + 64 - @clz(above) else line;
-            if (opened != quotes.line) quotes.* = .{ .line = opened, .read_to = opened };
-            for (text[quotes.read_to..place]) |byte| {
-                if (quotes.open == 0) {
-                    if (byte == '\'' or byte == '"') quotes.open = byte;
-                } else if (byte == quotes.open) quotes.open = 0;
-            }
-            quotes.read_to = place;
-            kept |= if (quotes.open == 0) mark else 0;
-        }
-        return kept;
-    }
-};
 
 // ---- tests ----
 

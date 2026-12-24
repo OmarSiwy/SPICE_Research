@@ -4,6 +4,7 @@
 //! plots to a file. docs/frontend/ teaches the language.
 //!
 //! Contents:
+//! - `Chosen.prepare(chosen: Chosen, session: *run.Session) void`: gives each session the planner's choices.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");

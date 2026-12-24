@@ -25,6 +25,40 @@ const Error = Notes.Error;
 /// noise is asked for.
 pub const Surroundings = struct { temperature: f64, nominal: f64, starts: bool, named: bool };
 
+const Key = enum { r, resistance, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
+
+/// What the card says beside a value.
+const Given = struct {
+    length: ?f64 = null,
+    width: ?f64 = null,
+    first: ?f64 = null,
+    second: ?f64 = null,
+    parallel: f64 = 1,
+    scale: f64 = 1,
+    /// How much warmer than the circuit it is, or, before that, its own temperature.
+    warmer: ?f64 = null,
+    own: ?f64 = null,
+
+    /// The value `model` gives an element of this size; null where it gives none.
+    fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
+        if (letter == 'l') return worthOf(model, &.{ "ind", "inductance" });
+        const width = (given.width orelse worthOf(model, &.{ "defw", "w" }) orelse 10e-6);
+        const narrowed = worthOf(model, &.{ "narrow", "dw" }) orelse 0;
+        const shortened = worthOf(model, &.{ "short", "dlr" }) orelse 0;
+        if (letter == 'r') {
+            const length = given.length orelse worthOf(model, &.{"l"}) orelse 10e-6;
+            const sheet = worthOf(model, &.{"rsh"}) orelse 0;
+            if (length * width * sheet > 0) return (length - 2 * shortened) / (width - 2 * narrowed) * sheet;
+            return worthOf(model, &.{ "r", "res" });
+        }
+        if (worthOf(model, &.{"cap"})) |whole| return whole;
+        const length = (given.length orelse worthOf(model, &.{ "defl", "l" }) orelse 0) - shortened;
+        const by_area = worthOf(model, &.{ "cj", "cox" }) orelse return null;
+        const by_edge = worthOf(model, &.{ "cjsw", "capsw" }) orelse 0;
+        return by_area * (width - narrowed) * length + by_edge * 2 * (length + width - narrowed);
+    }
+};
+
 /// The value of the R, C or L (`letter`) at `place`, in ohms, farads or
 /// henries: `value|model [key=value ...]` after its two nodes.
 pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64 {
@@ -95,40 +129,6 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
 }
 
 // ---- private ----
-
-const Key = enum { r, resistance, c, cap, capacitance, inductance, l, w, tc, tc1, tc2, tce, m, scale, temp, dtemp, ic, noisy, noise, bv_max, nt, ac };
-
-/// What the card says beside a value.
-const Given = struct {
-    length: ?f64 = null,
-    width: ?f64 = null,
-    first: ?f64 = null,
-    second: ?f64 = null,
-    parallel: f64 = 1,
-    scale: f64 = 1,
-    /// How much warmer than the circuit it is, or, before that, its own temperature.
-    warmer: ?f64 = null,
-    own: ?f64 = null,
-
-    /// The value `model` gives an element of this size; null where it gives none.
-    fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
-        if (letter == 'l') return worthOf(model, &.{ "ind", "inductance" });
-        const width = (given.width orelse worthOf(model, &.{ "defw", "w" }) orelse 10e-6);
-        const narrowed = worthOf(model, &.{ "narrow", "dw" }) orelse 0;
-        const shortened = worthOf(model, &.{ "short", "dlr" }) orelse 0;
-        if (letter == 'r') {
-            const length = given.length orelse worthOf(model, &.{"l"}) orelse 10e-6;
-            const sheet = worthOf(model, &.{"rsh"}) orelse 0;
-            if (length * width * sheet > 0) return (length - 2 * shortened) / (width - 2 * narrowed) * sheet;
-            return worthOf(model, &.{ "r", "res" });
-        }
-        if (worthOf(model, &.{"cap"})) |whole| return whole;
-        const length = (given.length orelse worthOf(model, &.{ "defl", "l" }) orelse 0) - shortened;
-        const by_area = worthOf(model, &.{ "cj", "cox" }) orelse return null;
-        const by_edge = worthOf(model, &.{ "cjsw", "capsw" }) orelse 0;
-        return by_area * (width - narrowed) * length + by_edge * 2 * (length + width - narrowed);
-    }
-};
 
 /// What `model` gives the parameter of any of these names; null for none, or no model.
 fn worthOf(model: ?*const Model, spellings: []const []const u8) ?f64 {

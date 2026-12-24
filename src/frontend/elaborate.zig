@@ -504,10 +504,9 @@ pub const Elaborator = struct {
     }
 };
 
-// ---- private ----
-
 /// The most calls inside each other.
 const depth_max = 64;
+
 /// The most elements of one unknown letter named.
 const faults_max = 3;
 

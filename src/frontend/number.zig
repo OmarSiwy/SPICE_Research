@@ -9,6 +9,22 @@
 
 const std = @import("std");
 
+/// An exponent past which every value is zero or infinite.
+const exponent_max: i32 = 100_000;
+
+/// The largest power of ten kept: C's `pow` is infinite from 309 and zero below -323.
+const power_max = 330;
+
+/// C's `pow(10, k)` for `k` from `-power_max`. glibc's is the nearest double
+/// but for two powers, one unit above it (checked against it by the tests).
+const powers: [2 * power_max + 1]f64 = table: {
+    @setEvalBranchQuota(4_000_000);
+    var list: [2 * power_max + 1]f64 = undefined;
+    for (&list, 0..) |*power, k| power.* = std.fmt.parseFloat(f64, std.fmt.comptimePrint("1e{d}", .{@as(i32, k) - power_max})) catch unreachable;
+    for ([_]usize{ 23, 210 }) |k| list[k + power_max] = std.math.nextAfter(f64, list[k + power_max], std.math.inf(f64));
+    break :table list;
+};
+
 /// The number at `text[at.*]`, `at` moved past it and past the letters that
 /// follow it (`10pF`); null, `at` where it was, when no number is there. The
 /// text must end in a byte that is no letter and no digit.
@@ -64,21 +80,6 @@ pub fn read(text: [*]const u8, at: *u32) ?f64 {
 }
 
 // ---- private ----
-
-/// An exponent past which every value is zero or infinite.
-const exponent_max: i32 = 100_000;
-/// The largest power of ten kept: C's `pow` is infinite from 309 and zero below -323.
-const power_max = 330;
-
-/// C's `pow(10, k)` for `k` from `-power_max`. glibc's is the nearest double
-/// but for two powers, one unit above it (checked against it by the tests).
-const powers: [2 * power_max + 1]f64 = table: {
-    @setEvalBranchQuota(4_000_000);
-    var list: [2 * power_max + 1]f64 = undefined;
-    for (&list, 0..) |*power, k| power.* = std.fmt.parseFloat(f64, std.fmt.comptimePrint("1e{d}", .{@as(i32, k) - power_max})) catch unreachable;
-    for ([_]usize{ 23, 210 }) |k| list[k + power_max] = std.math.nextAfter(f64, list[k + power_max], std.math.inf(f64));
-    break :table list;
-};
 
 fn digit(byte: u8) bool {
     return byte -% '0' < 10;

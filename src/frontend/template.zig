@@ -36,8 +36,10 @@ const Place = cursors.Place;
 
 /// The reference node, as every body numbers it.
 pub const ground: u32 = std.math.maxInt(u32);
+
 /// Set in the number of a `.global` node, whose row the rest is.
 pub const global_bit: u32 = 1 << 31;
+
 /// Set in the number of a node the body's own card lists, whose rank there the rest is.
 pub const port_bit: u32 = 1 << 30;
 
@@ -78,82 +80,6 @@ pub const Template = struct {
     }
 };
 
-/// The nodes a card of `letter` names, where the letter fixes them: for Q
-/// the substrate counted; none for X and for a letter that names no element.
-pub fn references(letter: u8) u32 {
-    return switch (letter) {
-        'r', 'c', 'l', 'v', 'i', 'd', 'b', 'f', 'h', 'w' => 2,
-        'j', 'z', 'u' => 3,
-        'm', 'q', 'e', 'g', 's', 't', 'o', 'y' => 4,
-        else => 0,
-    };
-}
-
-/// Whether `name`, where a linear controlled source names its third node, opens another form of it.
-pub fn isForm(name: Key) bool {
-    return forms.has(names.spelled(&name));
-}
-
-/// Reads the cards of `scope`. The template lives in `arena`; what is not
-/// kept is asked of `scratch`. Errors: `Refused`, once every stretch was read, and `OutOfMemory`.
-pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32) Notes.Error!Template {
-    const stretches = outline.scopes.items[scope].stretches.items;
-    const tallies = try scratch.alloc(Tally, stretches.len);
-    defer scratch.free(tallies);
-    var reader: Reader = .{ .outline = outline, .scope = scope, .stretches = stretches, .tallies = tallies };
-    pool.run(@intCast(stretches.len), &reader, Reader.count);
-
-    // Where each stretch's rows and nodes go: the sum of those before it.
-    var total: Tally = .{};
-    for (tallies) |*tally| {
-        const own = tally.*;
-        tally.* = total;
-        for (&total.cards, own.cards) |*sum, cards| sum.* += cards;
-        total.nodes += own.nodes;
-    }
-    assert(total.nodes < port_bit);
-    var tail_count: usize = 0;
-    for (total.cards[0..26], 'a'..) |cards, letter| tail_count += if (hasValue(@intCast(letter))) 0 else cards;
-    reader.references = try scratch.alloc(Key, total.nodes);
-    defer scratch.free(reader.references);
-    reader.named = try scratch.alloc(Place, total.nodes);
-    defer scratch.free(reader.named);
-    const tail_keys = try scratch.alloc(Key, tail_count);
-    defer scratch.free(tail_keys);
-    var next_tail: usize = 0;
-    for (&reader.letters, &reader.tails, total.cards[0..26], 'a'..) |*rows, *tails, cards, letter| {
-        rows.place = try arena.alloc(Place, cards);
-        rows.node = try arena.alloc(u32, cards);
-        if (hasValue(@intCast(letter)) or letter == 'x') rows.value = try arena.alloc(f64, cards);
-        if (hasValue(@intCast(letter))) continue;
-        tails.* = tail_keys[next_tail..][0..cards];
-        next_tail += cards;
-    }
-    assert(next_tail == tail_count);
-    pool.run(@intCast(stretches.len), &reader, Reader.fill);
-    try reader.tellFaults(notes);
-    for (tallies) |tally| for (&reader.letters, 0..) |*rows, letter| {
-        rows.has_text = rows.has_text or tally.texts >> @intCast(letter) & 1 != 0;
-    };
-
-    for (&reader.letters, &reader.tails) |*rows, tails| if (tails.len != 0) {
-        rows.tail = try arena.alloc(u32, tails.len);
-        rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
-    };
-    var fixed: std.ArrayList(Fixed) = .empty;
-    defer fixed.deinit(scratch);
-    for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });
-    for (outline.globals.items, 0..) |name, row| try fixed.append(scratch, .{ name, global_bit | @as(u32, @intCast(row)) });
-    for (outline.scopes.items[scope].ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
-    const nodes = try arena.alloc(u32, total.nodes);
-    const first = try rank(arena, scratch, fixed.items, reader.references, nodes);
-    const named = try arena.alloc(Place, first.len);
-    for (named, first) |*place, reference| place.* = reader.named[reference];
-    return .{ .scope = scope, .letters = reader.letters, .nodes = nodes, .named = named };
-}
-
-// ---- private ----
-
 /// A name and the number it has whatever its rank.
 const Fixed = struct { Key, u32 };
 
@@ -161,18 +87,10 @@ const ground_key = names.of("0");
 
 /// The words that open a controlled source's other forms, where a linear one names its third node.
 const forms: std.StaticStringMap(void) = .initComptime(.{
-    .{"value"},   .{"vol"},       .{"cur"},  .{"poly"}, .{"table"}, .{"laplace"}, .{"pole"}, .{"delay"}, .{"pwl"},
-    .{"freq"},    .{"vcr"},       .{"vccap"}, .{"opamp"}, .{"npwl"}, .{"ppwl"},   .{"and"},  .{"nand"},  .{"or"},
-    .{"nor"},     .{"transformer"}, .{"vcvs"}, .{"vccs"},
+    .{"value"}, .{"vol"},         .{"cur"},   .{"poly"},  .{"table"}, .{"laplace"}, .{"pole"}, .{"delay"}, .{"pwl"},
+    .{"freq"},  .{"vcr"},         .{"vccap"}, .{"opamp"}, .{"npwl"},  .{"ppwl"},    .{"and"},  .{"nand"},  .{"or"},
+    .{"nor"},   .{"transformer"}, .{"vcvs"},  .{"vccs"},
 });
-
-/// Whether a card of `letter` is, at its plainest, two nodes and a number.
-fn hasValue(letter: u8) bool {
-    return switch (letter) {
-        'r', 'c', 'l', 'v', 'i' => true,
-        else => false,
-    };
-}
 
 /// What one stretch holds; after the sums, where its rows begin.
 const Tally = struct {
@@ -287,6 +205,90 @@ const Reader = struct {
         return false;
     }
 };
+
+/// The nodes a card of `letter` names, where the letter fixes them: for Q
+/// the substrate counted; none for X and for a letter that names no element.
+pub fn references(letter: u8) u32 {
+    return switch (letter) {
+        'r', 'c', 'l', 'v', 'i', 'd', 'b', 'f', 'h', 'w' => 2,
+        'j', 'z', 'u' => 3,
+        'm', 'q', 'e', 'g', 's', 't', 'o', 'y' => 4,
+        else => 0,
+    };
+}
+
+/// Whether `name`, where a linear controlled source names its third node, opens another form of it.
+pub fn isForm(name: Key) bool {
+    return forms.has(names.spelled(&name));
+}
+
+/// Reads the cards of `scope`. The template lives in `arena`; what is not
+/// kept is asked of `scratch`. Errors: `Refused`, once every stretch was read, and `OutOfMemory`.
+pub fn read(arena: Allocator, scratch: Allocator, outline: *const Outline, pool: *exec.Pool, notes: *Notes, scope: u32) Notes.Error!Template {
+    const stretches = outline.scopes.items[scope].stretches.items;
+    const tallies = try scratch.alloc(Tally, stretches.len);
+    defer scratch.free(tallies);
+    var reader: Reader = .{ .outline = outline, .scope = scope, .stretches = stretches, .tallies = tallies };
+    pool.run(@intCast(stretches.len), &reader, Reader.count);
+
+    // Where each stretch's rows and nodes go: the sum of those before it.
+    var total: Tally = .{};
+    for (tallies) |*tally| {
+        const own = tally.*;
+        tally.* = total;
+        for (&total.cards, own.cards) |*sum, cards| sum.* += cards;
+        total.nodes += own.nodes;
+    }
+    assert(total.nodes < port_bit);
+    var tail_count: usize = 0;
+    for (total.cards[0..26], 'a'..) |cards, letter| tail_count += if (hasValue(@intCast(letter))) 0 else cards;
+    reader.references = try scratch.alloc(Key, total.nodes);
+    defer scratch.free(reader.references);
+    reader.named = try scratch.alloc(Place, total.nodes);
+    defer scratch.free(reader.named);
+    const tail_keys = try scratch.alloc(Key, tail_count);
+    defer scratch.free(tail_keys);
+    var next_tail: usize = 0;
+    for (&reader.letters, &reader.tails, total.cards[0..26], 'a'..) |*rows, *tails, cards, letter| {
+        rows.place = try arena.alloc(Place, cards);
+        rows.node = try arena.alloc(u32, cards);
+        if (hasValue(@intCast(letter)) or letter == 'x') rows.value = try arena.alloc(f64, cards);
+        if (hasValue(@intCast(letter))) continue;
+        tails.* = tail_keys[next_tail..][0..cards];
+        next_tail += cards;
+    }
+    assert(next_tail == tail_count);
+    pool.run(@intCast(stretches.len), &reader, Reader.fill);
+    try reader.tellFaults(notes);
+    for (tallies) |tally| for (&reader.letters, 0..) |*rows, letter| {
+        rows.has_text = rows.has_text or tally.texts >> @intCast(letter) & 1 != 0;
+    };
+
+    for (&reader.letters, &reader.tails) |*rows, tails| if (tails.len != 0) {
+        rows.tail = try arena.alloc(u32, tails.len);
+        rows.first = try rank(arena, scratch, &.{}, tails, rows.tail);
+    };
+    var fixed: std.ArrayList(Fixed) = .empty;
+    defer fixed.deinit(scratch);
+    for ([_][]const u8{ "0", "gnd", "ground" }) |name| try fixed.append(scratch, .{ names.of(name), ground });
+    for (outline.globals.items, 0..) |name, row| try fixed.append(scratch, .{ name, global_bit | @as(u32, @intCast(row)) });
+    for (outline.scopes.items[scope].ports, 0..) |name, port| try fixed.append(scratch, .{ name, port_bit | @as(u32, @intCast(port)) });
+    const nodes = try arena.alloc(u32, total.nodes);
+    const first = try rank(arena, scratch, fixed.items, reader.references, nodes);
+    const named = try arena.alloc(Place, first.len);
+    for (named, first) |*place, reference| place.* = reader.named[reference];
+    return .{ .scope = scope, .letters = reader.letters, .nodes = nodes, .named = named };
+}
+
+// ---- private ----
+
+/// Whether a card of `letter` is, at its plainest, two nodes and a number.
+fn hasValue(letter: u8) bool {
+    return switch (letter) {
+        'r', 'c', 'l', 'v', 'i' => true,
+        else => false,
+    };
+}
 
 /// The nodes of a call: its words between its own name and the last one
 /// before its parameters, which is the subcircuit's.

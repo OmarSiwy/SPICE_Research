@@ -26,35 +26,6 @@ const Allocator = std.mem.Allocator;
 /// is no name.
 pub const Key = u128;
 
-/// The key of `text[start..end]`, folded to small letters.
-/// Asserts a byte or more, and reads up to sixteen bytes past `start`.
-pub inline fn key(text: [*]const u8, start: u32, end: u32) Key {
-    assert(start < end);
-    const length = end - start;
-    if (length > short_max) return hashed(text[start..end]);
-    return @bitCast(folded(text[start..][0..16].*) & @as(Bytes, ones[16 - length ..][0..16].*));
-}
-
-/// The key of `name`, whatever follows it in memory.
-pub fn of(name: []const u8) Key {
-    assert(name.len > 0);
-    if (name.len > short_max) return hashed(name);
-    var bytes: [16]u8 = @splat(0);
-    @memcpy(bytes[0..name.len], name);
-    return @bitCast(folded(bytes));
-}
-
-/// Whether `name` is its own spelling.
-pub fn isShort(name: Key) bool {
-    return name >> 120 == 0;
-}
-
-/// The bytes of a short name, in small letters; none for a long one.
-pub fn spelled(name: *const Key) []const u8 {
-    if (!isShort(name.*)) return "";
-    return std.mem.sliceTo(std.mem.asBytes(name), 0);
-}
-
 /// Names ranked by first appearance in an open table.
 pub const Ranks = struct {
     slots: []Key,
@@ -119,8 +90,6 @@ pub const Ranks = struct {
     }
 };
 
-// ---- private ----
-
 const Bytes = @Vector(16, u8);
 
 /// The longest name that is its own key.
@@ -128,6 +97,37 @@ const short_max = 15;
 
 /// Sixteen ones, then sixteen zeros: a mask of any length at an offset.
 const ones: [32]u8 = @as([16]u8, @splat(0xff)) ++ @as([16]u8, @splat(0));
+
+/// The key of `text[start..end]`, folded to small letters.
+/// Asserts a byte or more, and reads up to sixteen bytes past `start`.
+pub inline fn key(text: [*]const u8, start: u32, end: u32) Key {
+    assert(start < end);
+    const length = end - start;
+    if (length > short_max) return hashed(text[start..end]);
+    return @bitCast(folded(text[start..][0..16].*) & @as(Bytes, ones[16 - length ..][0..16].*));
+}
+
+/// The key of `name`, whatever follows it in memory.
+pub fn of(name: []const u8) Key {
+    assert(name.len > 0);
+    if (name.len > short_max) return hashed(name);
+    var bytes: [16]u8 = @splat(0);
+    @memcpy(bytes[0..name.len], name);
+    return @bitCast(folded(bytes));
+}
+
+/// Whether `name` is its own spelling.
+pub fn isShort(name: Key) bool {
+    return name >> 120 == 0;
+}
+
+/// The bytes of a short name, in small letters; none for a long one.
+pub fn spelled(name: *const Key) []const u8 {
+    if (!isShort(name.*)) return "";
+    return std.mem.sliceTo(std.mem.asBytes(name), 0);
+}
+
+// ---- private ----
 
 inline fn folded(bytes: Bytes) Bytes {
     const capital = (bytes -% @as(Bytes, @splat('A'))) < @as(Bytes, @splat(26));

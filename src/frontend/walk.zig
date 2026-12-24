@@ -24,57 +24,42 @@ const Key = names.Key;
 const Outline = outlines.Outline;
 const Error = Notes.Error;
 
-/// Fills `outline` from file `main` of its files, whose first line is the
-/// title. Errors: `Refused`, once the whole deck was read, `OutOfMemory`.
-pub fn walk(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
-    assert(outline.scopes.items.len == 0);
-    const file = outline.files.rows.items[main];
-    const title_end: u32 = @intCast(std.mem.findScalar(u8, file.text[0 .. file.bytes + 1], '\n').?);
-    outline.title = std.mem.trim(u8, file.text[0..title_end], " \t\r");
-    try outline.scopes.append(arena, .{ .up = outlines.none, .place = .{ .at = 0, .file = main } });
-    var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes };
-    try walker.file(main, 0, title_end);
-    if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
-    try notes.settled();
-}
-
-// ---- private ----
-
 /// The most files inside each other.
 const depth_max = 32;
 
 /// What a dot card does, by its keyword.
 const Card = enum { subcircuit, ends, parameter, function, model, include, library, end_library, when, otherwise_when, otherwise, end_when, global, control, silent, unsupported };
+
 const Meaning = union(enum) { structure: Card, ask: outlines.Control.Kind };
 
 const meanings: std.StaticStringMap(Meaning) = .initComptime(.{
-    .{ ".subckt", Meaning{ .structure = .subcircuit } },    .{ ".macro", Meaning{ .structure = .subcircuit } },
-    .{ ".ends", Meaning{ .structure = .ends } },            .{ ".eom", Meaning{ .structure = .ends } },
-    .{ ".param", Meaning{ .structure = .parameter } },      .{ ".params", Meaning{ .structure = .parameter } },
-    .{ ".parameter", Meaning{ .structure = .parameter } },  .{ ".parameters", Meaning{ .structure = .parameter } },
-    .{ ".csparam", Meaning{ .structure = .silent } },       .{ ".func", Meaning{ .structure = .function } },
-    .{ ".model", Meaning{ .structure = .model } },          .{ ".global", Meaning{ .structure = .global } },
-    .{ ".include", Meaning{ .structure = .include } },      .{ ".inc", Meaning{ .structure = .include } },
-    .{ ".incl", Meaning{ .structure = .include } },         .{ ".lib", Meaning{ .structure = .library } },
-    .{ ".endl", Meaning{ .structure = .end_library } },     .{ ".if", Meaning{ .structure = .when } },
+    .{ ".subckt", Meaning{ .structure = .subcircuit } },     .{ ".macro", Meaning{ .structure = .subcircuit } },
+    .{ ".ends", Meaning{ .structure = .ends } },             .{ ".eom", Meaning{ .structure = .ends } },
+    .{ ".param", Meaning{ .structure = .parameter } },       .{ ".params", Meaning{ .structure = .parameter } },
+    .{ ".parameter", Meaning{ .structure = .parameter } },   .{ ".parameters", Meaning{ .structure = .parameter } },
+    .{ ".csparam", Meaning{ .structure = .silent } },        .{ ".func", Meaning{ .structure = .function } },
+    .{ ".model", Meaning{ .structure = .model } },           .{ ".global", Meaning{ .structure = .global } },
+    .{ ".include", Meaning{ .structure = .include } },       .{ ".inc", Meaning{ .structure = .include } },
+    .{ ".incl", Meaning{ .structure = .include } },          .{ ".lib", Meaning{ .structure = .library } },
+    .{ ".endl", Meaning{ .structure = .end_library } },      .{ ".if", Meaning{ .structure = .when } },
     .{ ".elseif", Meaning{ .structure = .otherwise_when } }, .{ ".else", Meaning{ .structure = .otherwise } },
-    .{ ".endif", Meaning{ .structure = .end_when } },       .{ ".control", Meaning{ .structure = .control } },
-    .{ ".end", Meaning{ .structure = .silent } },           .{ ".title", Meaning{ .structure = .silent } },
-    .{ ".print", Meaning{ .structure = .silent } },         .{ ".plot", Meaning{ .structure = .silent } },
-    .{ ".probe", Meaning{ .structure = .silent } },         .{ ".graph", Meaning{ .structure = .silent } },
-    .{ ".width", Meaning{ .structure = .silent } },         .{ ".protect", Meaning{ .structure = .silent } },
-    .{ ".unprotect", Meaning{ .structure = .silent } },     .{ ".prot", Meaning{ .structure = .silent } },
-    .{ ".unprot", Meaning{ .structure = .silent } },        .{ ".option", Meaning{ .ask = .option } },
-    .{ ".options", Meaning{ .ask = .option } },             .{ ".opt", Meaning{ .ask = .option } },
-    .{ ".opts", Meaning{ .ask = .option } },                .{ ".temp", Meaning{ .ask = .temperature } },
-    .{ ".temperature", Meaning{ .ask = .temperature } },    .{ ".ic", Meaning{ .ask = .initial } },
-    .{ ".dcvolt", Meaning{ .ask = .initial } },             .{ ".nodeset", Meaning{ .ask = .nodeset } },
-    .{ ".step", Meaning{ .ask = .step } },                  .{ ".save", Meaning{ .ask = .save } },                  .{ ".meas", Meaning{ .ask = .measure } },
-    .{ ".measure", Meaning{ .ask = .measure } },            .{ ".op", Meaning{ .ask = .op } },
-    .{ ".dc", Meaning{ .ask = .dc } },                      .{ ".ac", Meaning{ .ask = .ac } },
-    .{ ".tran", Meaning{ .ask = .tran } },                  .{ ".noise", Meaning{ .ask = .noise } },
-    .{ ".tf", Meaning{ .ask = .tf } },                      .{ ".sens", Meaning{ .ask = .sens } },
-    .{ ".pz", Meaning{ .ask = .pz } },
+    .{ ".endif", Meaning{ .structure = .end_when } },        .{ ".control", Meaning{ .structure = .control } },
+    .{ ".end", Meaning{ .structure = .silent } },            .{ ".title", Meaning{ .structure = .silent } },
+    .{ ".print", Meaning{ .structure = .silent } },          .{ ".plot", Meaning{ .structure = .silent } },
+    .{ ".probe", Meaning{ .structure = .silent } },          .{ ".graph", Meaning{ .structure = .silent } },
+    .{ ".width", Meaning{ .structure = .silent } },          .{ ".protect", Meaning{ .structure = .silent } },
+    .{ ".unprotect", Meaning{ .structure = .silent } },      .{ ".prot", Meaning{ .structure = .silent } },
+    .{ ".unprot", Meaning{ .structure = .silent } },         .{ ".option", Meaning{ .ask = .option } },
+    .{ ".options", Meaning{ .ask = .option } },              .{ ".opt", Meaning{ .ask = .option } },
+    .{ ".opts", Meaning{ .ask = .option } },                 .{ ".temp", Meaning{ .ask = .temperature } },
+    .{ ".temperature", Meaning{ .ask = .temperature } },     .{ ".ic", Meaning{ .ask = .initial } },
+    .{ ".dcvolt", Meaning{ .ask = .initial } },              .{ ".nodeset", Meaning{ .ask = .nodeset } },
+    .{ ".step", Meaning{ .ask = .step } },                   .{ ".save", Meaning{ .ask = .save } },
+    .{ ".meas", Meaning{ .ask = .measure } },                .{ ".measure", Meaning{ .ask = .measure } },
+    .{ ".op", Meaning{ .ask = .op } },                       .{ ".dc", Meaning{ .ask = .dc } },
+    .{ ".ac", Meaning{ .ask = .ac } },                       .{ ".tran", Meaning{ .ask = .tran } },
+    .{ ".noise", Meaning{ .ask = .noise } },                 .{ ".tf", Meaning{ .ask = .tf } },
+    .{ ".sens", Meaning{ .ask = .sens } },                   .{ ".pz", Meaning{ .ask = .pz } },
 });
 
 /// One `.if` still open: whether its branch at hand is read, and whether one was.
@@ -356,6 +341,20 @@ const Walker = struct {
         return walker.notes.refuse(&walker.outline.files, code, place, format, arguments);
     }
 };
+
+/// Fills `outline` from file `main` of its files, whose first line is the
+/// title. Errors: `Refused`, once the whole deck was read, `OutOfMemory`.
+pub fn walk(outline: *Outline, arena: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, main: u32) Error!void {
+    assert(outline.scopes.items.len == 0);
+    const file = outline.files.rows.items[main];
+    const title_end: u32 = @intCast(std.mem.findScalar(u8, file.text[0 .. file.bytes + 1], '\n').?);
+    outline.title = std.mem.trim(u8, file.text[0..title_end], " \t\r");
+    try outline.scopes.append(arena, .{ .up = outlines.none, .place = .{ .at = 0, .file = main } });
+    var walker: Walker = .{ .outline = outline, .arena = arena, .io = io, .pool = pool, .notes = notes };
+    try walker.file(main, 0, title_end);
+    if (walker.scope != 0) try notes.fault(&outline.files, .structure, outline.scopes.items[walker.scope].place, "this subcircuit has no .ends", .{});
+    try notes.settled();
+}
 
 // ---- tests ----
 

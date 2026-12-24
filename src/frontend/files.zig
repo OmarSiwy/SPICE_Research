@@ -103,8 +103,6 @@ pub const Files = struct {
     }
 };
 
-// ---- private ----
-
 /// The bytes of a piece, about: with its words it stays within 512 KB of cache.
 const piece_bytes: u32 = 1 << 18;
 
@@ -118,6 +116,8 @@ const Task = struct {
         index.find(task.text, row.from, row.to, &row.words);
     }
 };
+
+// ---- private ----
 
 /// Where the piece from `from` ends: the first line past its size that opens a card.
 fn cut(text: [*]const u8, from: u32, bytes: u32) u32 {

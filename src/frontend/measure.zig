@@ -27,37 +27,13 @@ const Error = Notes.Error;
 /// What a measurement is over, as the output layer numbers analyses.
 pub const Analysis = @FieldType(Measure, "analysis");
 
-/// The analysis whose measurements `result` answers, by the name of its plot; null for none.
-pub fn analysisOf(result: core.Result) ?Analysis {
-    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc } }) |known| {
-        if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
-    }
-    return null;
-}
-
-/// Every `.meas` card, in the deck's order, in `arena`.
-pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
-    var reader: Reader = .{ .evaluator = evaluator, .arena = arena };
-    for (evaluator.outline.controls.items) |control| if (control.kind == .measure) {
-        var cursor = evaluator.outline.files.at(control.rest);
-        const read = reader.card(control, &cursor) catch |err| switch (err) {
-            error.Refused => continue, // it is in the notes, and the next card may have more to say
-            error.OutOfMemory => return err,
-        };
-        try reader.measures.append(arena, read);
-    };
-    return reader.measures.items;
-}
-
-// ---- private ----
-
 const analyses: std.StaticStringMap(Analysis) = .initComptime(.{ .{ "tran", .tran }, .{ "ac", .ac }, .{ "dc", .dc } });
 
 const functions: std.StaticStringMap(core.MeasureFunc) = .initComptime(.{
-    .{ "trig", .trig_targ }, .{ "delay", .trig_targ }, .{ "find", .find },         .{ "when", .when },
-    .{ "avg", .avg },        .{ "min", .min },         .{ "max", .max },           .{ "min_at", .min_at },
-    .{ "max_at", .max_at },  .{ "pp", .pp },           .{ "rms", .rms },           .{ "integ", .integ },
-    .{ "integral", .integ }, .{ "deriv", .deriv },     .{ "derivative", .deriv },  .{ "param", .param },
+    .{ "trig", .trig_targ }, .{ "delay", .trig_targ }, .{ "find", .find },        .{ "when", .when },
+    .{ "avg", .avg },        .{ "min", .min },         .{ "max", .max },          .{ "min_at", .min_at },
+    .{ "max_at", .max_at },  .{ "pp", .pp },           .{ "rms", .rms },          .{ "integ", .integ },
+    .{ "integral", .integ }, .{ "deriv", .deriv },     .{ "derivative", .deriv }, .{ "param", .param },
 });
 
 /// How tightly the operations of a `param` bind.
@@ -268,3 +244,25 @@ const Reader = struct {
         return reader.evaluator.notes.refuse(&reader.evaluator.outline.files, .form, place, format, arguments);
     }
 };
+
+/// The analysis whose measurements `result` answers, by the name of its plot; null for none.
+pub fn analysisOf(result: core.Result) ?Analysis {
+    for ([_]struct { []const u8, Analysis }{ .{ "Transient Analysis", .tran }, .{ "AC Analysis", .ac }, .{ "DC transfer characteristic", .dc } }) |known| {
+        if (std.mem.startsWith(u8, result.plotname, known[0])) return known[1];
+    }
+    return null;
+}
+
+/// Every `.meas` card, in the deck's order, in `arena`.
+pub fn list(evaluator: *Evaluator, arena: Allocator) Error![]const Measure {
+    var reader: Reader = .{ .evaluator = evaluator, .arena = arena };
+    for (evaluator.outline.controls.items) |control| if (control.kind == .measure) {
+        var cursor = evaluator.outline.files.at(control.rest);
+        const read = reader.card(control, &cursor) catch |err| switch (err) {
+            error.Refused => continue, // it is in the notes, and the next card may have more to say
+            error.OutOfMemory => return err,
+        };
+        try reader.measures.append(arena, read);
+    };
+    return reader.measures.items;
+}

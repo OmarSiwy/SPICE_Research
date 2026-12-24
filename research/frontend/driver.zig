@@ -8,6 +8,7 @@
 //! prints its status, and every value of an operating point; <raw> is ngspice's binary raw file.
 //!
 //! Contents:
+//! - `Unpinned.prepare(_: Unpinned, _: *run.Session) void`: leaves every choice to the planner.
 //! - `pub fn main(init: std.process.Init) !void`
 
 const std = @import("std");
@@ -18,6 +19,11 @@ const frontend = @import("frontend");
 const bottleneck = @import("bottleneck");
 const run = @import("run");
 const Circuit = core.circuit.Circuit;
+
+/// Nothing to pin: the planner chooses.
+const Unpinned = struct {
+    pub fn prepare(_: Unpinned, _: *run.Session) void {}
+};
 
 pub fn main(init: std.process.Init) !void {
     // The allocator every worker may ask, as a front end would take it.
@@ -119,11 +125,6 @@ fn same(out: *std.Io.Writer, table: []const u8, one: anytype, two: @TypeOf(one))
     try out.print("DIFFER: {s}: {d} rows and {d}\n", .{ table, one.len, two.len });
     return error.Differ;
 }
-
-/// Nothing to pin: the planner chooses.
-const Unpinned = struct {
-    pub fn prepare(_: Unpinned, _: *run.Session) void {}
-};
 
 fn simulate(init: std.process.Init, gpa: std.mem.Allocator, out: *std.Io.Writer, pool: *exec.Pool, deck: *frontend.Deck, notes: *frontend.Notes, raw: ?[]const u8) !void {
     const arena = init.arena.allocator();

@@ -36,6 +36,8 @@ pub const Source = struct {
     parallel: f64 = 1,
 };
 
+const Keyword = enum { dc, ac, m, pulse, sin, sine, pwl, td, r, exp, sffm, am, trnoise, trrandom, external, pat, distof1, distof2, portnum, z0 };
+
 /// Reads the words after a source's nodes. The corners of a `pwl` live in the
 /// evaluator's arena. `clock` is null in a deck without a transient, whose
 /// sources stay at their value at rest.
@@ -83,8 +85,6 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
 }
 
 // ---- private ----
-
-const Keyword = enum { dc, ac, m, pulse, sin, sine, pwl, td, r, exp, sffm, am, trnoise, trrandom, external, pat, distof1, distof2, portnum, z0 };
 
 fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);

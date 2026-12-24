@@ -12,7 +12,7 @@
 //! - `pub const Function = struct`, `pub const Model = struct`
 //! - `pub const Bins = struct`: the models one name may mean.
 //! - `pub const Scope = struct`: the deck's body or a subcircuit's.
-//! - `pub const Control = struct`: a dot card the later stages read.
+//! - `pub const Control = struct`, `Control.Kind = enum`: a dot card the later stages read.
 //! - `pub const Outline = struct`
 //!     - `pub fn subcircuit(outline: *const Outline, scope: u32, name: Key) ?u32`
 

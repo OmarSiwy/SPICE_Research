@@ -24,6 +24,52 @@ const device = @import("device");
 /// of its carriers, and the model itself where the type names one.
 pub const Type = struct { letter: u8, polarity: f64 = 1, name: ?[]const u8 = null };
 
+const types: std.StaticStringMap(Type) = .initComptime(.{
+    .{ "nmos", Type{ .letter = 'm' } },                            .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
+    .{ "vdmos", Type{ .letter = 'm', .name = "vdmos" } },          .{ "npn", Type{ .letter = 'q' } },
+    .{ "pnp", Type{ .letter = 'q', .polarity = -1 } },             .{ "d", Type{ .letter = 'd' } },
+    .{ "njf", Type{ .letter = 'j' } },                             .{ "pjf", Type{ .letter = 'j', .polarity = -1 } },
+    .{ "nmf", Type{ .letter = 'z' } },                             .{ "pmf", Type{ .letter = 'z', .polarity = -1 } },
+    .{ "nhfet", Type{ .letter = 'z' } },                           .{ "phfet", Type{ .letter = 'z', .polarity = -1 } },
+    .{ "r", Type{ .letter = 'r' } },                               .{ "res", Type{ .letter = 'r' } },
+    .{ "c", Type{ .letter = 'c' } },                               .{ "cap", Type{ .letter = 'c' } },
+    .{ "l", Type{ .letter = 'l' } },                               .{ "ind", Type{ .letter = 'l' } },
+    // The names a deck written for OSDI loads its models under.
+    .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },      .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
+    .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },      .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
+    .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },      .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },
+    .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },      .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },
+    .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } }, .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },
+    .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },       .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
+});
+
+const levels = [_]struct { u8, f64, []const u8 }{
+    .{ 'm', 1, "mos1" },        .{ 'm', 2, "mos2" },        .{ 'm', 3, "mos3" },        .{ 'm', 4, "bsim1" },
+    .{ 'm', 5, "bsim2" },       .{ 'm', 6, "mos6" },        .{ 'm', 8, "bsim3" },       .{ 'm', 9, "mos9" },
+    .{ 'm', 10, "bsimsoi_va" }, .{ 'm', 14, "bsim4va" },    .{ 'm', 49, "bsim3" },      .{ 'm', 54, "bsim4va" },
+    .{ 'm', 55, "b3soifd" },    .{ 'm', 56, "b3soidd" },    .{ 'm', 58, "bsimsoi_va" }, .{ 'm', 68, "hisim2_va" },
+    .{ 'm', 72, "bsimcmg" },    .{ 'm', 73, "hisimhv_va" }, .{ 'm', 76, "l_utsoi" },    .{ 'm', 77, "bsimbulk" },
+    .{ 'm', 78, "bsimimg" },    .{ 'm', 1040, "psp103" },   .{ 'q', 1, "gummel_poon" }, .{ 'q', 2, "gummel_poon" },
+    .{ 'q', 4, "vbic13_4t" },   .{ 'q', 9, "vbic13_4t" },   .{ 'q', 6, "mextram" },     .{ 'q', 8, "hicumL2_va" },
+    .{ 'd', 1, "diode" },       .{ 'd', 3, "diode" },       .{ 'd', 6, "juncap200" },   .{ 'j', 1, "jfet" },
+    .{ 'j', 2, "jfet2" },       .{ 'z', 1, "mes" },         .{ 'z', 2, "mesa" },        .{ 'z', 3, "mesa" },
+    .{ 'z', 4, "mesa" },        .{ 'z', 5, "hfet1" },       .{ 'z', 6, "hfet2" },
+};
+
+/// Per model `written=read`, from the parameter tables of ngspice 47
+/// (`spicelib/devices/*/`, two names with one number, where the engine's
+/// source has one of them); `*` is any model, asked last.
+const synonyms = [_][2][]const u8{
+    .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
+    .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
+    .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
+    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu" },
+    .{ "bsim3", "vtho=vth0" },
+    .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
+    .{ "*", "vt0=vto" },
+};
+
 /// The type `word`, in any case, names; null for one no card here takes.
 pub fn typeOf(word: []const u8) ?Type {
     var buffer: [16]u8 = undefined;
@@ -93,54 +139,6 @@ pub fn isShaped(name: []const u8) bool {
     for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc" }) |model| if (std.mem.eql(u8, model, name)) return true;
     return false;
 }
-
-// ---- private ----
-
-const types: std.StaticStringMap(Type) = .initComptime(.{
-    .{ "nmos", Type{ .letter = 'm' } },                          .{ "pmos", Type{ .letter = 'm', .polarity = -1 } },
-    .{ "vdmos", Type{ .letter = 'm', .name = "vdmos" } },        .{ "npn", Type{ .letter = 'q' } },
-    .{ "pnp", Type{ .letter = 'q', .polarity = -1 } },           .{ "d", Type{ .letter = 'd' } },
-    .{ "njf", Type{ .letter = 'j' } },                           .{ "pjf", Type{ .letter = 'j', .polarity = -1 } },
-    .{ "nmf", Type{ .letter = 'z' } },                           .{ "pmf", Type{ .letter = 'z', .polarity = -1 } },
-    .{ "nhfet", Type{ .letter = 'z' } },                         .{ "phfet", Type{ .letter = 'z', .polarity = -1 } },
-    .{ "r", Type{ .letter = 'r' } },                             .{ "res", Type{ .letter = 'r' } },
-    .{ "c", Type{ .letter = 'c' } },                             .{ "cap", Type{ .letter = 'c' } },
-    .{ "l", Type{ .letter = 'l' } },                             .{ "ind", Type{ .letter = 'l' } },
-    // The names a deck written for OSDI loads its models under.
-    .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },    .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
-    .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },    .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
-    .{ "bsim4va", Type{ .letter = 'm', .name = "bsim4va" } },    .{ "juncap200", Type{ .letter = 'd', .name = "juncap200" } },
-    .{ "l_utsoi", Type{ .letter = 'm', .name = "l_utsoi" } },    .{ "diode_cmc", Type{ .letter = 'd', .name = "diode_cmc" } },
-    .{ "hicuml2va", Type{ .letter = 'q', .name = "hicumL2_va" } }, .{ "hicuml0va", Type{ .letter = 'q', .name = "hicumL0" } },
-    .{ "bjt505", Type{ .letter = 'q', .name = "mextram" } },     .{ "bjt505_va", Type{ .letter = 'q', .name = "mextram" } },
-});
-
-const levels = [_]struct { u8, f64, []const u8 }{
-    .{ 'm', 1, "mos1" },       .{ 'm', 2, "mos2" },         .{ 'm', 3, "mos3" },        .{ 'm', 4, "bsim1" },
-    .{ 'm', 5, "bsim2" },      .{ 'm', 6, "mos6" },         .{ 'm', 8, "bsim3" },       .{ 'm', 9, "mos9" },
-    .{ 'm', 10, "bsimsoi_va" }, .{ 'm', 14, "bsim4va" },    .{ 'm', 49, "bsim3" },      .{ 'm', 54, "bsim4va" },
-    .{ 'm', 55, "b3soifd" },   .{ 'm', 56, "b3soidd" },     .{ 'm', 58, "bsimsoi_va" }, .{ 'm', 68, "hisim2_va" },
-    .{ 'm', 72, "bsimcmg" },   .{ 'm', 73, "hisimhv_va" },  .{ 'm', 76, "l_utsoi" },    .{ 'm', 77, "bsimbulk" },
-    .{ 'm', 78, "bsimimg" },   .{ 'm', 1040, "psp103" },    .{ 'q', 1, "gummel_poon" }, .{ 'q', 2, "gummel_poon" },
-    .{ 'q', 4, "vbic13_4t" },  .{ 'q', 9, "vbic13_4t" },    .{ 'q', 6, "mextram" },     .{ 'q', 8, "hicumL2_va" },
-    .{ 'd', 1, "diode" },      .{ 'd', 3, "diode" },        .{ 'd', 6, "juncap200" },   .{ 'j', 1, "jfet" },
-    .{ 'j', 2, "jfet2" },      .{ 'z', 1, "mes" },          .{ 'z', 2, "mesa" },        .{ 'z', 3, "mesa" },
-    .{ 'z', 4, "mesa" },       .{ 'z', 5, "hfet1" },        .{ 'z', 6, "hfet2" },
-};
-
-/// Per model `written=read`, from the parameter tables of ngspice 47
-/// (`spicelib/devices/*/`, two names with one number, where the engine's
-/// source has one of them); `*` is any model, asked last.
-const synonyms = [_][2][]const u8{
-    .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
-    .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
-    .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
-    .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
-    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu" },
-    .{ "bsim3", "vtho=vth0" },
-    .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
-    .{ "*", "vt0=vto" },
-};
 
 // ---- tests ----
 

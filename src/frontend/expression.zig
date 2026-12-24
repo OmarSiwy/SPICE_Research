@@ -38,9 +38,6 @@ const Key = names.Key;
 const Outline = outlines.Outline;
 const Error = Notes.Error;
 
-/// C's, as ngspice calls it: Zig's own is off by more in the last place.
-extern "c" fn pow(x: f64, y: f64) f64;
-
 /// How far a parameter of a frame is. `withheld` ones differ from call to
 /// call, and whoever asks for one asks too early.
 pub const State = enum(u8) { unread, reading, known, withheld };
@@ -297,11 +294,13 @@ pub const Evaluator = struct {
     }
 };
 
-// ---- private ----
+/// C's, as ngspice calls it: Zig's own is off by more in the last place.
+extern "c" fn pow(x: f64, y: f64) f64;
 
 /// The most expressions inside each other, parameters that name each other
 /// counted: each takes about a kilobyte of stack.
 const depth_max = 500;
+
 /// The most arguments of a call.
 const arguments_max = 16;
 
@@ -347,67 +346,6 @@ const Operator = enum {
         };
     }
 };
-
-/// The operator at the cursor, which moves past the blanks before it and,
-/// for `**`, past its first star; it stays where it is where there is none.
-/// In a bare expression one that a blank parts from what is before it and
-/// not from what follows opens a new value.
-fn operatorAt(from: *Cursor, closed: bool) Operator {
-    var copy = from.*;
-    const cursor = &copy;
-    const parted = cursor.text[cursor.at] <= ' ';
-    const byte = cursor.peek();
-    const next = if (byte == 0) 0 else cursor.text[cursor.at + 1];
-    const operator: Operator = switch (byte) {
-        '^' => .power,
-        '*' => if (next == '*') .power else .times,
-        '/' => .over,
-        '%' => .remainder,
-        '\\' => .whole,
-        '+' => .plus,
-        '-' => .minus,
-        '=' => if (next == '=') .equal else .none,
-        '!' => if (next == '=') .unequal else .none,
-        '<' => if (next == '=') .at_most else if (next == '>') .unequal else .less,
-        '>' => if (next == '=') .at_least else .greater,
-        '&' => if (next == '&') .both else .none,
-        '|' => if (next == '|') .either else .none,
-        '?' => .question,
-        else => .none,
-    };
-    const starred = byte == '*' and operator == .power;
-    const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
-    // Only a sign can open a value.
-    if (operator == .none or (!closed and parted and after > ' ' and (operator == .plus or operator == .minus))) return .none;
-    cursor.at += @intFromBool(starred);
-    from.* = copy;
-    return operator;
-}
-
-fn apply(operator: Operator, x: f64, y: f64) f64 {
-    return switch (operator) {
-        .power => pow(@abs(x), y),
-        .times => x * y,
-        .over => x / y,
-        .remainder => x - y * @trunc(x / y),
-        .whole => @trunc(@abs(x / y)),
-        .plus => x + y,
-        .minus => x - y,
-        .equal => truth(x == y),
-        .unequal => truth(x != y),
-        .less => truth(x < y),
-        .greater => truth(x > y),
-        .at_most => truth(x <= y),
-        .at_least => truth(x >= y),
-        .both => truth(x != 0 and y != 0),
-        .either => truth(x != 0 or y != 0),
-        .question, .none => unreachable,
-    };
-}
-
-fn truth(holds: bool) f64 {
-    return @floatFromInt(@intFromBool(holds));
-}
 
 /// ngspice's functions. The last six draw at random there; here they give
 /// their nominal value, their first argument.
@@ -497,6 +435,69 @@ const Builtin = enum {
     }
 };
 
+// ---- private ----
+
+/// The operator at the cursor, which moves past the blanks before it and,
+/// for `**`, past its first star; it stays where it is where there is none.
+/// In a bare expression one that a blank parts from what is before it and
+/// not from what follows opens a new value.
+fn operatorAt(from: *Cursor, closed: bool) Operator {
+    var copy = from.*;
+    const cursor = &copy;
+    const parted = cursor.text[cursor.at] <= ' ';
+    const byte = cursor.peek();
+    const next = if (byte == 0) 0 else cursor.text[cursor.at + 1];
+    const operator: Operator = switch (byte) {
+        '^' => .power,
+        '*' => if (next == '*') .power else .times,
+        '/' => .over,
+        '%' => .remainder,
+        '\\' => .whole,
+        '+' => .plus,
+        '-' => .minus,
+        '=' => if (next == '=') .equal else .none,
+        '!' => if (next == '=') .unequal else .none,
+        '<' => if (next == '=') .at_most else if (next == '>') .unequal else .less,
+        '>' => if (next == '=') .at_least else .greater,
+        '&' => if (next == '&') .both else .none,
+        '|' => if (next == '|') .either else .none,
+        '?' => .question,
+        else => .none,
+    };
+    const starred = byte == '*' and operator == .power;
+    const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
+    // Only a sign can open a value.
+    if (operator == .none or (!closed and parted and after > ' ' and (operator == .plus or operator == .minus))) return .none;
+    cursor.at += @intFromBool(starred);
+    from.* = copy;
+    return operator;
+}
+
+fn apply(operator: Operator, x: f64, y: f64) f64 {
+    return switch (operator) {
+        .power => pow(@abs(x), y),
+        .times => x * y,
+        .over => x / y,
+        .remainder => x - y * @trunc(x / y),
+        .whole => @trunc(@abs(x / y)),
+        .plus => x + y,
+        .minus => x - y,
+        .equal => truth(x == y),
+        .unequal => truth(x != y),
+        .less => truth(x < y),
+        .greater => truth(x > y),
+        .at_most => truth(x <= y),
+        .at_least => truth(x >= y),
+        .both => truth(x != 0 and y != 0),
+        .either => truth(x != 0 or y != 0),
+        .question, .none => unreachable,
+    };
+}
+
+fn truth(holds: bool) f64 {
+    return @floatFromInt(@intFromBool(holds));
+}
+
 fn builtin(name: Key) ?Builtin {
     return std.meta.stringToEnum(Builtin, names.spelled(&name));
 }
@@ -553,18 +554,18 @@ test "expressions bind and round as ngspice's formula does" {
     // Oracle: each value worked by hand from `xpressn.c`; those that surprise were also
     // printed by ngspice 47 (`research/frontend/expressions.py`).
     const cases = [_]struct { []const u8, f64 }{
-        .{ "{1+2*3}", 7 },                .{ "{(1+2)*3}", 9 },            .{ "'2^3^2'", 64 },
-        .{ "{-2^2}", -4 },                .{ "{2*-3}", -6 },              .{ "{2**3}", 8 },
-        .{ "{(-2)^3}", 8 },               .{ "{pow(-2,3)}", -8 },         .{ "{pwr(-2,3)}", 8 },
-        .{ "{7%4}", 3 },                  .{ "{-7\\2}", -3 },             .{ "{1k+1}", 1001 },
-        .{ "{1 ? 2 : 3}", 2 },            .{ "{0 ? 1 : 0 ? 2 : 3}", 3 },  .{ "{1<2 && 2<1 || 1}", 1 },
-        .{ "{!0+1}", 2 },                 .{ "{max(1,2)-min(1,2)}", 1 },  .{ "{ternary_fcn(1,5,6)}", 5 },
-        .{ "{nint(2.5)+nint(3.5)}", 6 },  .{ "{int(-1.7)}", -1 },         .{ "{sgn(-3)}", -1 },
-        .{ "{agauss(5,1,3)}", 5 },        .{ "2*k", 6 },                  .{ "k*2", 6 },
-        .{ "k * 2", 6 },                  .{ "{k == 3}", 1 },             .{ "{k != 3}", 0 },
-        .{ "{twice(k)+later}", 13 },      .{ "{twice(twice(1))}", 4 },    .{ "{temper}", 27 },
-        .{ "{sum(1, 2)}", 3 },            .{ "{1.5meg/1k}", 1500 },       .{ "{ln(exp(2))}", 2 },
-        .{ "{1 +\n+ 2}", 3 },             .{ "{sqrt(16)*(2 > 1)}", 4 },   .{ "1u", 1e-6 },
+        .{ "{1+2*3}", 7 },               .{ "{(1+2)*3}", 9 },           .{ "'2^3^2'", 64 },
+        .{ "{-2^2}", -4 },               .{ "{2*-3}", -6 },             .{ "{2**3}", 8 },
+        .{ "{(-2)^3}", 8 },              .{ "{pow(-2,3)}", -8 },        .{ "{pwr(-2,3)}", 8 },
+        .{ "{7%4}", 3 },                 .{ "{-7\\2}", -3 },            .{ "{1k+1}", 1001 },
+        .{ "{1 ? 2 : 3}", 2 },           .{ "{0 ? 1 : 0 ? 2 : 3}", 3 }, .{ "{1<2 && 2<1 || 1}", 1 },
+        .{ "{!0+1}", 2 },                .{ "{max(1,2)-min(1,2)}", 1 }, .{ "{ternary_fcn(1,5,6)}", 5 },
+        .{ "{nint(2.5)+nint(3.5)}", 6 }, .{ "{int(-1.7)}", -1 },        .{ "{sgn(-3)}", -1 },
+        .{ "{agauss(5,1,3)}", 5 },       .{ "2*k", 6 },                 .{ "k*2", 6 },
+        .{ "k * 2", 6 },                 .{ "{k == 3}", 1 },            .{ "{k != 3}", 0 },
+        .{ "{twice(k)+later}", 13 },     .{ "{twice(twice(1))}", 4 },   .{ "{temper}", 27 },
+        .{ "{sum(1, 2)}", 3 },           .{ "{1.5meg/1k}", 1500 },      .{ "{ln(exp(2))}", 2 },
+        .{ "{1 +\n+ 2}", 3 },            .{ "{sqrt(16)*(2 > 1)}", 4 },  .{ "1u", 1e-6 },
     };
     for (cases) |case| {
         const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n.param x=", case[0], " y=1\n.param k = 3\n.func twice(a) {2*a}\n.param sum(a,b)='a+b'\n.param later={k+4}\n" });
@@ -594,9 +595,8 @@ test "bare values part where a blank stands before a sign and none after it" {
 test "what cannot be evaluated is refused with its place" {
     // Oracle: by hand; ngspice stops at each of these too.
     const cases = [_]struct { []const u8, @import("notes.zig").Code }{
-        .{ "{1+}", .expression },   .{ "{(1+2}", .expression }, .{ "{1 2}", .expression }, .{ "{nobody}", .unknown },
-        .{ "{x+1}", .expression },  .{ "{f(1)}", .unknown },    .{ "{sin(1,2)}", .expression },
-        .{ "{1 ? 2}", .expression },
+        .{ "{1+}", .expression },  .{ "{(1+2}", .expression }, .{ "{1 2}", .expression },      .{ "{nobody}", .unknown },
+        .{ "{x+1}", .expression }, .{ "{f(1)}", .unknown },    .{ "{sin(1,2)}", .expression }, .{ "{1 ? 2}", .expression },
     };
     for (cases) |case| {
         const body = try std.mem.concat(testing.allocator, u8, &.{ "t\n\n.param x=", case[0], "\n" });

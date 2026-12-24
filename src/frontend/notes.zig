@@ -113,7 +113,5 @@ pub const Notes = struct {
     }
 };
 
-// ---- private ----
-
 /// The most notes of a kind kept: a deck of a million wrong cards says it twenty times.
 const kept_max = 20;

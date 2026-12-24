@@ -52,12 +52,12 @@ const session = @import("session.zig");
 const walk = @import("walk.zig").walk;
 const Files = @import("files.zig").Files;
 const Template = @import("template.zig").Template;
-
 pub const Notes = @import("notes.zig").Notes;
 pub const Note = @import("notes.zig").Note;
 pub const Code = @import("notes.zig").Code;
-pub const Pass = passes_module.Pass;
 pub const Answers = @import("answers.zig").Answers;
+
+pub const Pass = passes_module.Pass;
 
 /// `Refused`, and the notes say why; or no memory.
 pub const Error = Notes.Error;
