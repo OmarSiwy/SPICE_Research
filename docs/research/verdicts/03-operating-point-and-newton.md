@@ -350,10 +350,13 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Why it is needed.** Newton's test reads the last step, relative to the voltages. One junction with volts across it carries 1e20 A; beside its conductance the resistors fall under the matrix's last digit, all nodes run off together, and the step is small because it is noise. ngspice has the same test and is kept out of there by its cold junctions; our starts are our own.
 - **Measured.** From 20,000 random starts of a trigger of two EM1 transistors 932 ended `complete` at up to 1e16 V, with the check none, and the longest climb is as long as before. 1.006 to 1.028 of an operating point's instructions, 1.02 to 1.05 of a sweep's.
 - **Two looks.** The residual of the last iteration is there for nothing and settles nearly every circuit. Rings, a multiplexer and a few points of the bipolar sweeps fail it by up to 950 times and balance at the point itself, one Newton step on; without that second look a ring takes an iteration more and moves its bytes.
-- **What it cost.** Its line asked that every right answer keep its bytes. 21 of our decks and 65 of 66 coverage decks do; `logic_10k_mos1` takes one iteration more over 3.3 pA.
+- **The margin.** Right points miss up to 3.3 of SPICE's tolerances, false ones 956 or more of a possible 1,000; the limit is `1 / sqrt(reltol)`, 32. 164 decks keep every byte with it, and an operating point takes 1.00 to 1.03 of the time. Held to one tolerance, as first built, it cost `logic_10k_mos1` an iteration over 3.3 pA.
+- **What it cost, held to one tolerance.** Its line asked that every right answer keep its bytes. 21 of our decks and 65 of 66 coverage decks do; `logic_10k_mos1` takes one iteration more over 3.3 pA.
 - **Beside it.** ESpice's gate allows 10 times the diagonal times its voltage tolerance: at 330 kV and 1e19 S that is no gate. ngspice 47's test of each device's own current ([NG-Currents](13-against-ngspice.md#ng-currents-newton-goes-on-until-every-devices-own-current-has-settled-open)) would see this point too, by argument, but costs in every iteration and does not see a wrong matrix.
 - **On a card.** One reduction over the rows, once an operating point.
-- **Open.** A transient from voltages the caller gives. **Where:** `src/operating_point/balance.zig`.
+- **Shooting and harmonic balance.** Needed there as well: without it 68 of 1,543 periodic states of the trigger, from random guesses, are nonsense called converged.
+- **The start beside it.** What an unsettled component of the wave order hands over stays as it was: each other form costs more iterations (DECISIONS C12).
+- **Open.** A transient from voltages the caller gives. **Where:** `src/solver/nonlinear/balance.zig`.
 ### rv-linear First solve of a step without an evaluation: OPEN
 
 - **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.
