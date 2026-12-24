@@ -8,7 +8,7 @@
 //! Which charges a model tests is its `Rule`: ngspice's own BSIM4 tests the
 //! charge at each of its nodes but the source, which holds what the others
 //! lack; a model it runs through OSDI tests every node that holds a charge;
-//! its diode, its MOS1 and the linear elements test a charge site alone.
+//! its diode, its MOS1, 2, 3, 6 and 9 and the linear elements test a charge site alone.
 //! Nodes a card merges are one node.
 //!
 //! The values come a column at a time: a batch's charge is a signed sum of
@@ -302,12 +302,17 @@ pub fn ruleOf(kind: device.Kind) Rule {
     const record = device.layoutOf(model);
     const each: Rule = .{ .sites = .{ .first = 0, .count = record.site_count } };
     if (device.handWrittenOf(kind) != null) return each;
+    const gates: Rule = .{ .sites = .{ .first = 2, .count = 3 } };
     const named = std.StaticStringMap(Rule).initComptime(.{
         .{ "bsim3", Rule.nodes_but_return },
         .{ "bsim4va", Rule.nodes_but_return },
-        // `mos1.va` declares its junction charges first and `vera_lte = 0`
-        // on them and on its frozen copies; `mos1trun.c` tests qgs, qgd, qgb.
-        .{ "mos1", Rule{ .sites = .{ .first = 2, .count = 3 } } },
+        // The five with Meyer's gate charge declare their junction charges first, `vera_lte = 0`
+        // on them; `mos1trun.c`, `mos2trun.c` and their like test qgs, qgd, qgb.
+        .{ "mos1", gates },
+        .{ "mos2", gates },
+        .{ "mos3", gates },
+        .{ "mos6", gates },
+        .{ "mos9", gates },
         .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
     });
     const rule = named.get(std.mem.span(record.name)) orelse .nodes;
@@ -344,13 +349,18 @@ fn rootOf(batch: core.circuit.Batch, unknown: usize) usize {
     return if (batch.merges.len == 0) unknown else batch.merges[unknown];
 }
 
-/// The node the most charge sites return to.
+/// The node the most charge sites return to: a MOS model's source. A kernel whose source stands behind a resistance
+/// writes no return, for the charge there is a site of its own: the source is the one node that the reference reaches.
 fn returnNode(batch: core.circuit.Batch, record: *const device.abi.Layout) usize {
     var returns: [64]u8 = @splat(0);
     for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
         if (stamp.minus) returns[rootOf(batch, stamp.row)] += 1;
     }
-    return std.mem.findMax(u8, returns[0..record.unknown_count]);
+    const most = std.mem.findMax(u8, returns[0..record.unknown_count]);
+    if (returns[most] > 0 or record.reference == device.abi.no_row) return most;
+    const reached = record.conductive.rows & ~(@as(u64, 1) << @intCast(record.reference));
+    assert(@popCount(reached) == 1);
+    return @ctz(reached);
 }
 
 // ---- tests ----
@@ -370,15 +380,23 @@ test "each model lists ngspice's charges, and a capacitor and a coil theirs" {
     try testing.expectEqual(Rule.nodes_but_return, ruleOf(.bsim4va));
 
     // `mos1trun.c` tests qgs, qgd and qgb: `mos1.va`'s third to fifth charges, each from the
-    // gate (unknown 1); `diotrunc.c` one charge; PSP103 has no built-in, so every node.
-    const mos1 = device.layoutOf(.mos1);
-    const range = ruleOf(.mos1).sites;
-    for (range.first..range.first + range.count) |site| {
-        for (mos1.q_stamps[0..mos1.q_stamp_count]) |stamp| {
-            if (stamp.site == site and !stamp.minus) try testing.expectEqual(@as(u8, 1), stamp.row);
+    // gate (unknown 1), and so do `mos2trun.c`, 3, 6 and 9 of models that are in the build;
+    // `diotrunc.c` one charge; PSP103 has no built-in, so every node.
+    var meyer: u32 = 0;
+    for (std.enums.values(device.Kind)) |kind| {
+        if (!std.mem.startsWith(u8, @tagName(kind), "mos") or @tagName(kind).len != 4) continue;
+        meyer += 1;
+        const mos = device.layoutOf(kind);
+        const range = ruleOf(kind).sites;
+        try testing.expectEqual(@as(u8, 3), range.count);
+        try testing.expectEqual(mos.site_count, range.first + range.count);
+        for (range.first..range.first + range.count) |site| {
+            for (mos.q_stamps[0..mos.q_stamp_count]) |stamp| {
+                if (stamp.site == site and !stamp.minus) try testing.expectEqual(@as(u8, 1), stamp.row);
+            }
         }
     }
-    try testing.expectEqual(@as(u8, 3), range.count);
+    try testing.expect(meyer >= 1);
     try testing.expectEqual(@as(u8, 1), ruleOf(.diode).sites.count);
     try testing.expectEqual(Rule.nodes, ruleOf(.psp103));
 

@@ -12,7 +12,9 @@
 //! - `pub const hidden`: marks a node the deck does not have.
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
+//!     - `pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 }`
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
+//! - `pub const Turn = struct`: where a device turns.
 //! - `pub fn build(gpa: Allocator, elaborator: *const Elaborator) Notes.Error!Built`
 
 const std = @import("std");
@@ -79,6 +81,20 @@ pub const Names = struct {
         if (batch >= all.devices.len or instance >= all.devices[batch].len) return null;
         return .{ .name = all.devices[batch][instance], .part = parts.rest() };
     }
+
+    /// The batch and the instance of the device its deck calls `name`, in
+    /// small letters: `x1.m1`, or `m.x1.m1` as ngspice has it. Null for no
+    /// device. It reads every name: for the few a deck asks after.
+    pub fn find(all: *const Names, name: []const u8) ?struct { u32, u32 } {
+        const leaf = if (std.mem.findScalarLast(u8, name, '.')) |point| point + 1 else 0;
+        // Only a call's name goes before a point, and that starts with an 'x'.
+        const lettered = leaf > 2 and name[1] == '.' and name[0] != 'x' and leaf < name.len and name[0] == name[leaf];
+        const plain = if (lettered) name[2..] else name;
+        for (all.devices, 0..) |batch, row| for (batch, 0..) |known, instance| {
+            if (std.mem.eql(u8, known, plain)) return .{ @intCast(row), @intCast(instance) };
+        };
+        return null;
+    }
 };
 
 /// The circuit, and what the deck calls its parts. The lists and names live
@@ -91,7 +107,13 @@ pub const Built = struct {
     /// Whether a source stands elsewhere at rest than where its shape starts,
     /// so that the analyses at rest need a circuit of their own.
     parted: bool,
+    /// Where its switches turn.
+    turns: []const Turn,
 };
+
+/// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
+/// transient without an operating point starts the node at.
+pub const Turn = struct { node: NodeId, volts: f64, band: f64 = 0, start: f64 = 0 };
 
 /// What placing a variant once takes, all it calls included.
 const Extent = struct {
@@ -148,6 +170,7 @@ const Placer = struct {
     /// Per card the names of its elements, and last the coils'.
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
+    turns: std.ArrayList(Turn) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -165,8 +188,12 @@ const Placer = struct {
         const nodes: Nodes = .{ .placer = placer, .template = template, .ranks = extent.ranks, .first = first, .base = base };
 
         const resistors = template.of('r');
-        for (resistors.node, variant.values[0], resistors.place) |at, ohms, place| {
+        for (resistors.node, variant.values[0], resistors.place, 0..) |at, ohms, place, which| {
             const a, const b = nodes.pair(at);
+            if (variant.quiet.len > 0 and variant.quiet[which].card != outlines.none) {
+                try placer.device(variant.quiet[which], &.{ a, b, a, b }, place, false);
+                continue;
+            }
             if (a == b) continue; // no current ever flows in it
             // ngspice takes a smaller one for this.
             const least = if (@abs(ohms) < ohms_min) ohms_min else ohms;
@@ -232,14 +259,14 @@ const Placer = struct {
                 continue;
             }
             // Whoever follows this source's current stands in line behind it.
-            for ("fh") |letter| {
+            for ("fhw") |letter| {
                 const followers = variant.template.of(letter);
                 for (followers.tail, followers.place, followers.node) |tail, there, first| {
                     const placed = variant.devices[letter - 'a'][tail];
                     if (placed.sensed != row) continue;
                     const felt = try placer.own(there);
                     const a, const b = nodes.pair(first);
-                    try placer.device(placed, &.{ a, b, felt, minus }, there, letter == 'h');
+                    if (letter == 'w') try placer.putSwitch(placed, .{ a, b }, .{ felt, minus }, there) else try placer.device(placed, &.{ a, b, felt, minus }, there, letter == 'h');
                     minus = felt;
                 }
             }
@@ -292,8 +319,26 @@ const Placer = struct {
             const count = engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
             var terminals: [4]NodeId = undefined;
             for (terminals[0..count], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
-            try placer.device(placed, terminals[0..count], place, letter == 'e');
+            if (letter == 's') try placer.putSwitch(placed, terminals[0..2].*, terminals[2..4].*, place) else try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
+    }
+
+    /// A switch between `ends`, and the source of gain 1 that makes one node of its control: what is between two nodes
+    /// (`sense`), or the current of an ammeter there. A transient ends a step where that node turns the switch.
+    // ponytail: two unknowns a switch; a watched difference of two nodes in the core if a deck ever has thousands.
+    fn putSwitch(placer: *Placer, placed: elaborate.Placed, ends: [2]NodeId, sense: [2]NodeId, place: Place) Error!void {
+        const ground = core.circuit.ground;
+        const control = try placer.own(place);
+        try placer.device(.{ .card = placed.lead, .parallel = 1 }, &.{ control, ground, sense[0], sense[1] }, place, true);
+        try placer.device(placed, &.{ ends[0], ends[1], control, ground }, place, false);
+        const card = placer.elaborator.cards.rows.items[placed.card];
+        const middle = card.model.worth("vt") orelse 0;
+        const half = card.model.worth("vh") orelse 0;
+        // ngspice starts a switch from a control of 0 there, and a W that is ON closed whatever its control.
+        const start = if (card.geometry.len > 0 and std.mem.eql(u8, card.geometry[0].name, "ic")) middle else 0;
+        try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + @abs(half), .band = @max(0, 2 * half), .start = start });
+        // A band that turns the switch on entry does so from below as well.
+        if (half < 0) try placer.turns.append(placer.elaborator.kept, .{ .node = control, .volts = middle + half, .start = start });
     }
 
     /// One element of a card; `named`: a result names a current of it.
@@ -387,11 +432,18 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         const times = extents[row].times;
         for (variant.template.of('x').tail) |tail| extents[variant.calls[tail]].times += times;
         for (elaborate.device_letters) |letter| {
-            for (variant.template.of(letter).tail) |tail| counts[variant.devices[letter - 'a'][tail].card] += times;
+            for (variant.template.of(letter).tail) |tail| {
+                const placed = variant.devices[letter - 'a'][tail];
+                counts[placed.card] += times;
+                if (placed.lead != outlines.none) counts[placed.lead] += times;
+            }
         }
         // A current source is a voltage source and what it drives.
         sizes.sources += times * variant.currents.len;
         for (variant.drivers) |driver| counts[driver.card] += times;
+        for (variant.quiet) |quiet| if (quiet.card != outlines.none) {
+            counts[quiet.card] += times;
+        };
         for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
         for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
         for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
@@ -456,7 +508,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         opened += @intFromBool(is);
     }
     assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .grounded = placer.grounded.items,
@@ -509,11 +561,12 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
     for (0..named) |node| {
         if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
     }
-    // A node of the reader's own for each current source and each current followed.
-    const inner = template.of('i').place.len + template.of('f').place.len + template.of('h').place.len;
-    for ("ifh") |letter| for (template.of(letter).place) |place| {
-        extent.bytes += files.wordAt(place).len + 1;
-    };
+    // A node of the reader's own for each current source, each current followed and each switch's control.
+    var inner: usize = 0;
+    for ("ifhwws") |letter| {
+        inner += template.of(letter).place.len;
+        for (template.of(letter).place) |place| extent.bytes += files.wordAt(place).len + 1;
+    }
     extent.nodes += extent.own + inner;
     extent.ranks = own;
     extent.ports = ports;

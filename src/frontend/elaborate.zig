@@ -69,7 +69,7 @@ pub const Settings = struct {
     moves: bool = false,
     /// Whether an analysis is a noise.
     noise: bool = false,
-    /// Whether an analysis names every element: a sensitivity, a noise.
+    /// Whether the elements need their names: for a sensitivity, a noise, or a `.save` of what is inside one.
     names: bool = false,
     /// What this pass puts in another value's place.
     overrides: []const passes.Override = &.{},
@@ -78,8 +78,9 @@ pub const Settings = struct {
 };
 
 /// A card and how many devices stand side by side in each of its elements;
-/// for F and H the row, in the same body, of the voltage source whose current they follow.
-pub const Placed = struct { card: u32, parallel: f64, sensed: u32 = outlines.none };
+/// for F, H and W the row, in the same body, of the voltage source whose current they follow;
+/// for S and W the card of the source of gain 1 whose node is their control.
+pub const Placed = struct { card: u32, parallel: f64, sensed: u32 = outlines.none, lead: u32 = outlines.none };
 
 /// A body called with one set of values. Rows are its template's.
 pub const Variant = struct {
@@ -94,6 +95,10 @@ pub const Variant = struct {
     next: u32 = outlines.none,
     /// Ohms, farads and henries of R, C and L.
     values: [3][]const f64 = @splat(&.{}),
+    /// Per resistor the card that carries its current where it makes no noise
+    /// in a deck that asks for one, `none` for the others; empty where no
+    /// resistor is such.
+    quiet: []const Placed = &.{},
     sources: []const source.Source = &.{},
     /// The current sources, and per row the card that drives its current.
     currents: []const source.Source = &.{},
@@ -106,7 +111,7 @@ pub const Variant = struct {
 
 /// The letters whose elements are cards of the engine's models. A current
 /// source is one too, driven by a voltage source of its own (`place.zig`).
-pub const device_letters = "mqdjzegfh";
+pub const device_letters = "mqdjzegfhsw";
 
 /// Evaluates bodies, the deck's own first.
 pub const Elaborator = struct {
@@ -190,11 +195,13 @@ pub const Elaborator = struct {
         evaluator.outside = .empty;
 
         var made: Variant = .{ .template = template, .frame = frame, .caller = caller };
-        for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel);
+        var quiet: std.ArrayList(u32) = .empty;
+        for ("rcl", &made.values) |letter, *values| values.* = try elaborator.passives(template.of(letter), letter, parallel, &quiet);
         made.sources = try elaborator.sourcesOf(template.of('v'));
         made.currents = try elaborator.sourcesOf(template.of('i'));
         made.drivers = try elaborator.driversOf(template.of('i'), made.currents, parallel);
         if (caller == null) for (elaborator.settings.overrides) |override| if (override.target == .element) try elaborator.put(&made, override);
+        if (elaborator.settings.noise and quiet.items.len > 0) made.quiet = try elaborator.quieted(template.of('r'), made.values[0], quiet.items);
         for (device_letters) |letter| made.devices[letter - 'a'] = try elaborator.devicesOf(template, letter, parallel, &made.bound);
         made.calls = try elaborator.callsOf(template, parallel);
         for (template.letters, 'a'..) |rows, letter| {
@@ -240,23 +247,38 @@ pub const Elaborator = struct {
     }
 
     /// The values of R, C or L: the template's own column where every one is a plain number.
-    fn passives(elaborator: *Elaborator, rows: *const templates.Rows, letter: u8, parallel: f64) Error![]const f64 {
+    /// `quiet` gets the rows of those that make no noise.
+    fn passives(elaborator: *Elaborator, rows: *const templates.Rows, letter: u8, parallel: f64, quiet: *std.ArrayList(u32)) Error![]const f64 {
         if (!rows.has_text and parallel == 1) return rows.value;
         const values = try elaborator.arena.dupe(f64, rows.value);
-        for (values, rows.place) |*value, place| {
-            if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
+        for (values, rows.place, 0..) |*value, place, row| {
+            if (std.math.isNan(value.*)) if (passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
                 .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
-                .named = elaborator.settings.names,
-            }) catch |err| switch (err) {
-                error.Refused => 1, // it is in the notes, and the next card may have more to say
+            })) |read| {
+                value.* = read.amount;
+                if (read.quiet) try quiet.append(elaborator.arena, @intCast(row));
+            } else |err| switch (err) {
+                error.Refused => value.* = 1, // it is in the notes, and the next card may have more to say
                 error.OutOfMemory => return err,
             };
             value.* = if (letter == 'c') value.* * parallel else value.* / parallel;
         }
         return values;
+    }
+
+    /// A conductance of the engine's has its thermal noise, a source that
+    /// follows its own two nodes the same current and none.
+    fn quieted(elaborator: *Elaborator, rows: *const templates.Rows, ohms: []const f64, quiet: []const u32) Error![]const Placed {
+        const made = try elaborator.arena.alloc(Placed, ohms.len);
+        @memset(made, .{ .card = outlines.none, .parallel = 1 });
+        for (quiet) |row| {
+            // Placing a resistor of another value says what is wrong with it.
+            if (ohms[row] > 0 and std.math.isFinite(ohms[row])) made[row].card = try elaborator.linear('g', 1 / ohms[row], rows.place[row], rows.place[row]);
+        }
+        return made;
     }
 
     fn sourcesOf(elaborator: *Elaborator, rows: *const templates.Rows) Error![]const source.Source {
@@ -280,7 +302,7 @@ pub const Elaborator = struct {
         const made = try elaborator.arena.alloc(Placed, rows.first.len);
         for (made, rows.first) |*into, row| {
             const place = rows.place[row];
-            const read = if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(letter, place, parallel, bound);
+            const read = if (std.mem.findScalar(u8, "egfh", letter) != null) elaborator.controlledAt(template, letter, place, parallel) else elaborator.deviceAt(template, letter, place, parallel, bound);
             into.* = read catch |err| switch (err) {
                 error.Refused => .{ .card = 0, .parallel = 1 },
                 error.OutOfMemory => return err,
@@ -289,12 +311,13 @@ pub const Elaborator = struct {
         return made;
     }
 
-    /// `model [area] [off] [key=value ...]` after the nodes of the element at `place`.
-    fn deviceAt(elaborator: *Elaborator, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
+    /// `model [area] [on|off] [key=value ...]` after the nodes of the element at `place`.
+    fn deviceAt(elaborator: *Elaborator, template: *const Template, letter: u8, place: Place, parallel: f64, bound: *bool) Error!Placed {
         const evaluator = &elaborator.evaluator;
         var cursor = elaborator.outline.files.at(place);
         _ = cursor.name();
-        for (0..3) |_| _ = cursor.nodeName();
+        for (0..2) |_| _ = cursor.nodeName();
+        const third = cursor.nodeName();
         // A bipolar transistor may leave its substrate out, and a power transistor has none.
         const before = cursor;
         const fourth = cursor.nodeName();
@@ -325,11 +348,19 @@ pub const Elaborator = struct {
         var own: ?f64 = null;
         var warmer: f64 = 0;
         var by_finger = elaborator.settings.by_finger;
+        const switched = letter == 's' or letter == 'w';
         var placed: Placed = .{ .card = 0, .parallel = 1 };
+        if (letter == 'w') placed.sensed = try elaborator.followed(template, third, place);
+        if (switched) placed.lead = try elaborator.linear(if (letter == 's') 'e' else 'h', 1, place, place);
         while (cursor.item()) |item| {
             if (item.key == 0) {
                 if (std.ascii.isAlphabetic(cursor.peek())) {
                     const word = cursor.word();
+                    // A switch starts on inside its band: an S from an operating point, a W without one (`swload.c`, `cswload.c`).
+                    if (switched and std.ascii.eqlIgnoreCase(word, "on")) {
+                        if ((letter == 'w') == elaborator.settings.starts) try geometry.append(elaborator.arena, .{ .name = "ic", .value = 1 });
+                        continue;
+                    }
                     // It starts Newton's iteration elsewhere and is no part of the answer.
                     if (std.ascii.eqlIgnoreCase(word, "off")) continue;
                     return elaborator.refuse(.form, item.place, "'{s}' after a model's name: more nodes than this element has here, or a value without its name", .{word});
@@ -402,9 +433,9 @@ pub const Elaborator = struct {
             if (value[1] != value[2]) try geometry.append(elaborator.arena, .{ .name = value[0], .value = value[1] });
         }
         const layout = device.layoutOf(kind);
-        if (settings.moves and layout.site_count == 0) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
+        if (settings.moves and layout.site_count == 0 and !switched) return elaborator.refuse(.unsupported, named, "{t} has no charges here, so it runs in .op, .dc, .tf and .sens only", .{kind});
         const terminals = layout.terminal_count;
-        if (terminals != nodes and !(letter == 'q' and terminals == 4)) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
+        if (terminals != nodes and !(letter == 'q' and terminals == 4) and !switched) return elaborator.refuse(.unsupported, named, "{t} has {d} nodes and this element names {d}", .{ kind, terminals, nodes });
         const together = placed.parallel * parallel;
         const counts = together != 1 and try elaborator.cards.countsItself(elaborator.gpa, model);
         if (counts) try geometry.append(elaborator.arena, .{ .name = "m", .value = together });
@@ -427,10 +458,7 @@ pub const Elaborator = struct {
             _ = cursor.nodeName();
             while (cursor.take(')')) {}
         } else {
-            // ponytail: one source after the other; a table by name if a body ever has thousands of both.
-            placed.sensed = for (template.of('v').place, 0..) |source_place, row| {
-                if (names.of(elaborator.outline.files.wordAt(source_place)) == third) break @intCast(row);
-            } else return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&third)});
+            placed.sensed = try elaborator.followed(template, third, place);
         }
         _ = cursor.peek();
         const at = cursor.place();
@@ -444,6 +472,15 @@ pub const Elaborator = struct {
         const drives_current = letter == 'g' or letter == 'f';
         placed.card = try elaborator.linear(letter, gain * if (drives_current) parallel else 1, at, place);
         return placed;
+    }
+
+    /// The row of the body's voltage source `called`, whose current the element at `place` follows.
+    fn followed(elaborator: *Elaborator, template: *const Template, called: names.Key, place: Place) Error!u32 {
+        // ponytail: one source after the other; a table by name if a body ever has thousands of both.
+        for (template.of('v').place, 0..) |source_place, row| {
+            if (names.of(elaborator.outline.files.wordAt(source_place)) == called) return @intCast(row);
+        }
+        return elaborator.refuse(.unknown, place, "no voltage source of this body is called '{s}'", .{names.spelled(&called)});
     }
 
     /// The card of a linear controlled source of `gain`, written at `at` of the element at `place`.

@@ -38,9 +38,13 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
     .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p },
+    .{ .name = "bsim4va_sky130_n_ends", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n_ends },
+    .{ .name = "bsim4va_sky130_p_ends", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p_ends },
     .{ .name = "bsim4va_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ends },
     .{ .name = "bsim4va_sky130_n_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p },
+    .{ .name = "bsim4va_sky130_n_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n_ends },
+    .{ .name = "bsim4va_sky130_p_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p_ends },
     .{ .name = "bsim4va_bench_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bench },
     .{ .name = "bsim4va_bare_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &bare },
     .{ .name = "bsim4va_ptm45_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ptm45 },
@@ -81,9 +85,10 @@ const bare = [_]Shape.Card{
 /// SkyWater's 130 nm process, the kit's own cards: a body network (`rbodymod`), so three nodes inside, a depleted gate;
 /// the p card also leaks at its drain (`agidl`). `tnoimod = 0`: at 1 the model keeps a drain and a source node for the
 /// channel's noise, which ngspice makes only where a noise analysis is asked for, and so should who builds the circuit.
-const sky130_n = [_]Shape.Card{.{ .path = "models/cards/sky130_nfet_01v8.zon", .parameters = mos("1e-6", "0.15e-6", junctions("0.265e-12", "2.53e-6") ++ no_squares) }};
-const sky130_p = [_]Shape.Card{.{ .path = "models/cards/sky130_pfet_01v8.zon", .parameters = mos("2e-6", "0.15e-6", junctions("0.53e-12", "4.53e-6") ++ no_squares) }};
-const no_squares = " .{ .name = \"nrd\", .value = 0 }, .{ .name = \"nrs\", .value = 0 }, .{ .name = \"tnoimod\", .value = 0 },";
+const sky130_n = [_]Shape.Card{.{ .path = "models/cards/sky130_nfet_01v8.zon", .parameters = mos("1e-6", "0.15e-6", junctions("0.265e-12", "2.53e-6") ++ squares("0")) }};
+const sky130_p = [_]Shape.Card{.{ .path = "models/cards/sky130_pfet_01v8.zon", .parameters = mos("2e-6", "0.15e-6", junctions("0.53e-12", "4.53e-6") ++ squares("0")) }};
+const sky130_n_ends = [_]Shape.Card{.{ .path = "models/cards/sky130_nfet_01v8.zon", .parameters = mos("1e-6", "0.15e-6", junctions("0.29e-12", "2.58e-6") ++ squares("0.29")) }};
+const sky130_p_ends = [_]Shape.Card{.{ .path = "models/cards/sky130_pfet_01v8.zon", .parameters = mos("2e-6", "0.15e-6", junctions("0.58e-12", "4.58e-6") ++ squares("0.145")) }};
 /// PTM 45 nm HP: gate leakage, gate and body resistance, junctions.
 const ptm45 = [_]Shape.Card{
     .{ .path = "models/cards/ptm45hp_nmos.zon", .parameters = mos("0.1e-6", "45e-9", junctions("0.0105e-12", "0.41e-6")) },
@@ -213,4 +218,9 @@ fn junctions(comptime area: []const u8, comptime perimeter: []const u8) []const 
     inline for (.{ "ad", "as" }) |name| text = text ++ ".{ .name = \"" ++ name ++ "\", .value = " ++ area ++ " }, ";
     inline for (.{ "pd", "ps" }) |name| text = text ++ ".{ .name = \"" ++ name ++ "\", .value = " ++ perimeter ++ " }, ";
     return text;
+}
+
+/// `count` squares of diffusion at either end and no noise asked for, as ZON text.
+fn squares(comptime count: []const u8) []const u8 {
+    return " .{ .name = \"nrd\", .value = " ++ count ++ " }, .{ .name = \"nrs\", .value = " ++ count ++ " }, .{ .name = \"tnoimod\", .value = 0 },";
 }
