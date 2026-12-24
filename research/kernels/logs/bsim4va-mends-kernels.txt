@@ -1,0 +1,29 @@
+The kernels at 5,000 points of their own (`tests/model_kernels.zig`, half of them ties), the bits of every output hashed, widths 1 and 4:
+main b87849d5, the branch before the four mends of bsim4va.va's equations (80175212) and after them (d8ed0b22). 24 December 2026.
+
+bsim4va_bench width 1            8fd5ba033b54fecb, 19 outputs               main the same; before the same
+bsim4va_bench width 4            8fd5ba033b54fecb, 19 outputs               main the same; before the same
+bsim4va_bare width 1             e6d9dea3b82a80c2, 19 outputs               main the same; before the same
+bsim4va_bare width 4             e6d9dea3b82a80c2, 19 outputs               main the same; before the same
+bsim4va_ptm45 width 1            a9e8ab049a87a95c, 52 outputs               main the same; before the same
+bsim4va_ptm45 width 4            a9e8ab049a87a95c, 52 outputs               main the same; before the same
+bsim4va_sky130_n width 1         56d403fa3486a6f9, 44 outputs               not on main;   before the same
+bsim4va_sky130_n width 4         56d403fa3486a6f9, 44 outputs               not on main;   before the same
+bsim4va_sky130_p width 1         ab5eb0e5d9c10b55, 44 outputs               not on main;   before the same
+bsim4va_sky130_p width 4         ab5eb0e5d9c10b55, 44 outputs               not on main;   before the same
+bsim4va_ends_flags width 1       4b958623cb2adc4a, 42 outputs               main the same; before the same
+bsim4va_ends_flags width 4       4b958623cb2adc4a, 42 outputs               main the same; before the same
+bsim4va_sky130_n_flags width 1   a0aca8e70790033a, 45 outputs               not on main;   before the same
+bsim4va_sky130_n_flags width 4   a0aca8e70790033a, 45 outputs               not on main;   before the same
+bsim4va_sky130_p_flags width 1   6815b71c9e931336, 45 outputs               not on main;   before the same
+bsim4va_sky130_p_flags width 4   6815b71c9e931336, 45 outputs               not on main;   before the same
+bsim4va_bench_flags width 1      409ad5874d8086f2, 20 outputs               main the same; before the same
+bsim4va_bench_flags width 4      409ad5874d8086f2, 20 outputs               main the same; before the same
+bsim4va_bare_flags width 1       897234dbdfc90221, 20 outputs               main the same; before the same
+bsim4va_bare_flags width 4       897234dbdfc90221, 20 outputs               main the same; before the same
+bsim4va_ptm45_flags width 1      f5f09e161e40b1fc, 52 outputs               main the same; before the same
+bsim4va_ptm45_flags width 4      f5f09e161e40b1fc, 52 outputs               main the same; before the same
+psp103_n width 1                 b6f7339c441ec2c8, 33 outputs               main the same; before the same
+psp103_n width 4                 b6f7339c441ec2c8, 33 outputs               main the same; before the same
+psp103_p width 1                 d2c44f54fd021c48, 33 outputs               main the same; before the same
+psp103_p width 4                 d2c44f54fd021c48, 33 outputs               main the same; before the same

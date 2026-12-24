@@ -1,0 +1,10 @@
+vtl: dId/dVb of two radio n cards against the slope of each program's own current, by central differences. 24 December 2026, bsim4va.va without `vera_nodiff` on the velocity limit's factor.
+
+rf_nfet_01v8_lvt_b bM02__model.6 (1.8, 1.8, -0.9)
+   here          dId/dVb 1.039575e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-6.0e-04', '-1.5e-04', '-3.8e-05']
+   ngspice 47    dId/dVb 1.031587e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-8.3e-03', '-7.8e-03', '-7.7e-03']
+   ngspice 45.2  dId/dVb 1.031587e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-8.3e-03', '-7.8e-03', '-7.7e-03']
+rf_nfet_01v8_b bM04__model.6 (1.8, 1.8, -0.9)
+   here          dId/dVb 5.927827e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-1.1e-04', '-2.8e-05', '-7.0e-06']
+   ngspice 47    dId/dVb 5.916829e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-2.0e-03', '-1.9e-03', '-1.9e-03']
+   ngspice 45.2  dId/dVb 5.916829e-05, over the slope of its own current less one at 20, 10 and 5 mV: ['-2.0e-03', '-1.9e-03', '-1.9e-03']
