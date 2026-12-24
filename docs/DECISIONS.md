@@ -2494,12 +2494,30 @@ held out, looked at once, at the end. By region on one core, f54401ce: evaluatio
 - A deck without a diode keeps its bytes.
 - Objects and the programs that write them take at most 15 s more, by the build's own times.
 - A shape that gains nothing on the decks it serves does not go in.
+*In,* five shapes, the model file as it is: plain, with a transit time, bare, with a breakdown, with both. The two with a breakdown stand at 2 V on their first card, or no point of
+the suite would cross it. One core, 25 pairs, against the same tree without them, VK14 alone and with VK15:
+
+| | VK14, three shapes | with VK15, five | asked |
+|---|---|---|---|
+| `charge_pump` | 0.77 | 0.77 | 0.85 |
+| `linear_supply` | 0.91 | 0.80 | 0.92 |
+| `load_switch` | 0.99 (no shape) | 0.97 | 1.00 |
+| `lc_vco`, `opamp_macromodel` | 0.96, 0.91 | 0.92, 0.93 | 1.00 |
+| `buck_converter`, held out | **1.04** | 0.96 (three shapes) | 1.00 |
+
+- *Missed by VK14 alone:* the held-out deck. One diode was no faster in a kernel than in VerA's path; so the two shapes with a breakdown, of which each deck has one, were left out, and
+  taken once VK15 stood (0.98 on `linear_supply`, 0.97 on `load_switch`).
+- 5,260 points a shape: at most 7.9e-14 of the plane's largest from VerA's. Steps and iterations within 0.8%, worst on the held-out deck. The 147 decks without a diode keep their bytes. About 10 s of compiling.
 
 **VK15. A kernel's last element alone runs at width 1. (The line below was committed before its code, 24 December 2026.)**
 A chunk's rest goes to the least width that holds it, but never under 2: one element is copied into a pair, and the pair is read back as vectors from single stores.
 So a circuit with one device of a card pays that at every evaluation. Pinned to `w1` for a look, `colpitts.tran` (one bipolar) takes 0.85 of its time and to `w2` 1.00. The body at width 1 is
 compiled already. *The line,* by pairs on one core against VK14's kernels: `colpitts.tran` at most 0.90, no row of a circuit with a kernel above 1.00, `logic_1k` and `ecl_chain_1k`, whose tails are
 one chunk's of hundreds, included; every deck keeps its bytes; the library compiles in the same time to 3 s. The held-out `buck_converter`, 1.04 under VK14, is looked at once, at the end.
+*The first form missed it:* letting the rest go down to width 1 as it goes down to 2 gave `colpitts` 0.88 and both Schmitt sweeps 1.04, two transistors whose own path had not changed; why was not looked into.
+*In, the second form:* a chunk of one element is run at width 1, the code for the rest as it was. `colpitts.tran` 0.86, `vreg` and `bandgap.dc` 0.89, `linear_supply` 0.90, `lc_vco` 0.96, the Schmitt sweeps 0.99,
+`logic_1k` 1.00, `ecl_chain_1k` 1.00; two rows read 1.004, `opamp_macromodel` and `charge_pump`, which never have a chunk of one, where a program against itself reads 0.997 to 0.999. All 157 decks keep their bytes.
+A lone element after whole vectors (5 of a card) still goes as a pair.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 

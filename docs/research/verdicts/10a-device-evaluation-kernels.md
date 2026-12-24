@@ -315,6 +315,23 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Fewer entries in the same launches; not timed.
 - **Evidence.** [DECISIONS VK13](../../DECISIONS.md).
 
+### kernel-diode Kernels for the junction diode: TAKEN
+
+- **What it is.** Five shapes; the generator took the model as it stands.
+- **Measured.** `charge_pump` (11 of one card) 0.77, `linear_supply` (5 of two) 0.80, one or two diodes among other devices 0.92 to 0.98; within 7.9e-14 of VerA's own at 5,260 points a shape.
+- **What went wrong on the way.** One diode gained nothing, so two shapes were left out and a held-out deck came out 4% slower. The cause was no property of the diode: see `kernel-one`, after which both went in.
+- **Lesson.** Points within a supply's range do not reach a 10 V breakdown: a card of the suite has to bring the arm to the points.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK14](../../DECISIONS.md).
+
+### kernel-one A chunk of one element at width 1: TAKEN
+
+- **What it is.** A kernel runs whole vectors and fills the last with copies. For one device that is a pair, written as single values and read back as a vector, which waits until the stores have left the store buffer (that this is the cause is inferred from `w2` gaining nothing and `w1` 15%, not counted).
+- **Measured.** 0.86 to 0.90 where a card has one device; the same bytes on 157 decks. So a small circuit of many cards gains most.
+- **Tried first and not taken:** the same choice for a lone element behind whole vectors. It slowed two transistors by 4%, whose path is another; not understood.
+- **On a card.** Does not apply.
+- **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
+
 ### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
