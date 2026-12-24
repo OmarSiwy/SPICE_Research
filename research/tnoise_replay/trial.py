@@ -3,6 +3,7 @@
 
     trial.py run     every (circuit, node, instant) three ways, into $OUT/answers.tsv; resumed where it stopped
     trial.py judge   the line below, each clause with its number
+    trial.py plans   clause 4 over again, from the transient's own plan (see RESULT)
 
 `tnoise` is linear about the published points. Replay publishes points that are off by its budget, so its noise is off by
 what those points move it. Three runs an instant, all by the timing driver: the run as the planner has it now (every
@@ -17,6 +18,10 @@ THE LINE, committed before the first run. With x = |sigma/sigma_refined - 1|:
   3. no instant has x above 0.02 with replay where the evaluated run has it below 0.01;
   4. replay did run: the plan says `bypass budget` for every row of its column.
 All five: the bar goes. Any miss: it stays, with the number.
+
+RESULT (written after). 0 to 3 hold; 4 fails as `judge` reads it, for it reads the wrong plan: the driver prints the plan
+of the session's query, which is `tnoise`, and that has no transistor to replay. `plans` runs the same decks with the same
+pin and asks the transient alone, whose plan the driver does print.
 """
 import os
 import statistics
@@ -88,5 +93,21 @@ def judge():
     print(f"4. bypass {ran}: {ran == {'budget'}}")
 
 
+def plans():
+    done, said = known(), set()
+    for name in NODES:
+        for instant in INSTANTS:
+            d = compare.CASES[name]()
+            d.analysis = ("tran", 10e-12, instant)
+            text, answers = os.path.join(OUT, "plan.txt"), os.path.join(OUT, "plan.out")
+            with open(text, "w") as file:
+                file.write(d.core_text())
+            subprocess.run([DRIVER, text, answers, "workers=8", "repeats=1", "bypass=budget"], check=True, capture_output=True)
+            said.add(next(line.split()[1] for line in open(answers) if line.startswith("bypass ")))
+    keys = sorted({key[:3] for key in done})
+    apart = [abs(float(done[(*key, "replay")][0]) / float(done[(*key, "evaluated")][0]) - 1) for key in keys]
+    print(f"4. the transients' plans say {said}: {said == {'budget'}}; sigma differs from the evaluated run's at {sum(v > 0 for v in apart)} of {len(keys)}, by {statistics.median(apart):.1e} in the middle and {max(apart):.1e} at most")
+
+
 if __name__ == "__main__":
-    {"run": run, "judge": judge}[sys.argv[1]]()
+    {"run": run, "judge": judge, "plans": plans}[sys.argv[1]]()
