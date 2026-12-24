@@ -7,10 +7,10 @@ pfet_01v8_lvt__tt          48 cards,   48 compared,    0 off
 pfet_g5v0d10v5__tt         88 cards,   88 compared,    0 off
 special_nfet_01v8__tt       2 cards,    2 compared,    0 off
 special_pfet_01v8_hvt__tt    1 cards,    1 compared,    0 off
-esd_nfet_01v8               3 cards,    3 compared,    3 off; conductance by 3.9e-04; capacitance by 3.8e-05
-    sky130_fd_pr__esd_nfet_01v8__model.1 w=4.03e-05 l=1.65e-07: conductance 3.89e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-    sky130_fd_pr__esd_nfet_01v8__model.0 w=2.03e-05 l=1.65e-07: conductance 3.63e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-    sky130_fd_pr__esd_nfet_01v8__model.2 w=5.4e-06 l=1.8e-07: conductance 2.33e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+esd_nfet_01v8               3 cards,    3 compared,    3 off; conductance by 4.2e-04; capacitance by 2.5e-05
+    sky130_fd_pr__esd_nfet_01v8__model.1 w=4.03e-05 l=1.65e-07: conductance 4.17e-04 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.0 w=2.03e-05 l=1.65e-07: conductance 2.96e-04 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.2 w=5.4e-06 l=1.8e-07: conductance 1.54e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
 esd_nfet_05v0_nvt           3 cards,    3 compared,    0 off
 esd_nfet_g5v0d10v5         11 cards,   11 compared,    0 off
 esd_pfet_g5v0d10v5          8 cards,    8 compared,    0 off
@@ -21,14 +21,14 @@ nfet_g5v0d16v0              5 cards,    5 compared,    2 off; current by 9.9e-04
     sky130_fd_pr__nfet_g5v0d16v0__model_base.3 w=2e-05 l=2.22e-06: current 5.62e-08 of itself at bias (1.8, 1.0, -0.9), entry d by b
 pfet_01v8_mvt               2 cards,    2 compared,    0 off
 pfet_g5v0d16v0              2 cards,    2 compared,    0 off
-rf_nfet_01v8_b             18 cards,   18 compared,   18 off; conductance by 3.3e-04; capacitance by 9.7e-04
-    sky130_fd_pr__rf_nfet_01v8_bM04__model.0 w=1.65e-06 l=1.5e-07: capacitance 9.69e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-    sky130_fd_pr__rf_nfet_01v8_bM04__model.3 w=3.01e-06 l=1.5e-07: capacitance 4.51e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-    sky130_fd_pr__rf_nfet_01v8_bM02__model.0 w=1.65e-06 l=1.5e-07: conductance 3.34e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-rf_nfet_01v8_lvt_b         18 cards,   18 compared,   18 off; conductance by 5.0e-04; capacitance by 5.7e-04
-    sky130_fd_pr__rf_nfet_01v8_lvt_bM02__model.6 w=5.05e-06 l=1.5e-07: conductance 5.03e-04 of itself at bias (1.8, 1.8, -0.9), entry d by b
-    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.0 w=1.65e-06 l=1.5e-07: capacitance 5.66e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
-    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.3 w=3.01e-06 l=1.5e-07: capacitance 4.18e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+rf_nfet_01v8_b             18 cards,   18 compared,   18 off; conductance by 1.9e-03; capacitance by 5.1e-04
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.6 w=5.05e-06 l=1.5e-07: conductance 1.86e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.3 w=3.01e-06 l=1.5e-07: conductance 1.74e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_bM02__model.6 w=5.05e-06 l=1.5e-07: conductance 1.35e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+rf_nfet_01v8_lvt_b         18 cards,   18 compared,   18 off; conductance by 7.7e-03; capacitance by 3.6e-04
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM02__model.6 w=5.05e-06 l=1.5e-07: conductance 7.74e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.6 w=5.05e-06 l=1.5e-07: conductance 5.63e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.3 w=3.01e-06 l=1.5e-07: conductance 2.08e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
 rf_nfet_g5v0d10v5_b         8 cards,    8 compared,    0 off
 rf_pfet_01v8_b             18 cards,   18 compared,    0 off
 special_nfet_pass_lvt       1 cards,    1 compared,    0 off
