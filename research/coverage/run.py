@@ -398,14 +398,18 @@ def least(side, tags=None):
     return min(ran, key=lambda pair: pair[1]["seconds"], default=None)
 
 
+NAMED = {"budget": "replay", "held_factor": "held", "independent_sets": "thin", "nested_dissection": "dissected", "torn_krylov": "torn"}
+
+
 def paths(r):
-    """What ran, from the driver's own report."""
+    """What ran, from the driver's own report: the models, then the methods, `exact` where none but the reference path did."""
     plan = {line.split()[0]: line.split()[1] for line in r.get("plan") or []}
-    out = [f"{e['instances']} {e['model']} {e['path']}" for e in r.get("evaluations") or []]
-    out += [plan[k] for k in ("integrator", "bypass", "linear", "ordering") if plan.get(k) not in (None, "none", "trapezoid_gear2", "sparse_lu", "minimum_degree")]
-    out += [w for w in (r.get("krylov") or "").split() if w.startswith("held") and not w.endswith("=0")]
-    out += ["ladder: " + " ".join(w for w in line.split() if not w.endswith("=0")) for line in r.get("continuation") or [] if not line.startswith("plain")]
-    return "; ".join(out)
+    if not plan:
+        return ""
+    ran = [NAMED.get(plan[k], plan[k]) for k in ("integrator", "bypass", "linear", "ordering") if plan.get(k) not in (None, "none", "trapezoid_gear2", "sparse_lu", "minimum_degree")]
+    rungs = {line.split()[0] for line in r.get("continuation") or []} - {"null", "plain"}
+    models = " + ".join(f"{e['instances']} {e['model']}{'' if e['path'] == 'kernel' else ' (' + e['path'] + ')'}" for e in r.get("evaluations") or [])
+    return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
 
 
 def table():
