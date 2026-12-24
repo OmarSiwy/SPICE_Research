@@ -83,7 +83,7 @@ No setting that stretches is met on every tuning circuit, so by the rule above t
 - **What is left.** Third order on ngspice's own steps, the last row: 0.51 of A's rms error (0.30 to 0.90), 0.55 of the worst, 0.92 of the evaluations. It has no line and its time was not measured, so it is a finding and not a proposal.
 - **Not measured:** the oscillators' period and swing, the time, the `v_`, `w_` and use decks at any of these settings. The `v_` and `w_` circuits were since run with A alone, for SC13.
 
-# On ngspice's own steps (24 December 2026)
+# On ngspice's own steps (23 December 2026)
 
 What the tuning left over, by the lead's wish judged by itself: `third=3`, no stretch, everything else ngspice's grid with two equal steps before a corner. First three questions, by argument and one cheap run each; what would close the idea is written before the runs.
 
@@ -92,3 +92,33 @@ What the tuning left over, by the lead's wish judged by itself: `third=3`, no st
 3. **Why is there a gain on the steps that corners cut short?** The rule falls back to the trapezoid where a step has doubled, since its weights allow half the stiffness there. Read by `only=1` and `only=2` (third order in the shorter steps alone, in the longest alone) and `soft=0` (no trapezoid in the first step behind a corner). Closes it if the gain is `soft`'s: then that alone is the idea, without a third order.
 
 The circuits are the nineteen of the tuning, spent already, and for 1 a resonator of its own (`tank.py`), so that `w_tank` stays unseen.
+
+## Answers (23 December): closed by the first question, no line written, nothing judged
+
+**1. It feeds an oscillation, and that closes it** ([log](logs/own-steps-oscillation.txt)). `t_tank` is a resonator of 24 transistors and four resistors that loses 0.17% of its swing a cycle, at 56 steps a cycle, 21 cycles:
+
+| | Period off | Swing off, mean | Swing off, last cycle | Error, rms |
+|---|---|---|---|---|
+| Candidate A | 1.0e-3 | 0.08% | 0.07% | 0.72 mV |
+| `third=3` | 2.3e-5 | 1.94% | 3.35% | 0.26 of A's |
+
+- The period is 45 times nearer and the waveform four times, but the swing is what the condition above names, and it is 46 times further off in the last cycle. With replay off the digits are the same.
+- It grows by 0.16% a cycle, four times what the rule feeds a lossless pair of transistors by the formula (0.036%). The resistors keep the trapezoid: a loss through a wire and the transistors that give it back are weighed differently, by a term of second order in the step. By numbers a wire with 0.4 of the resonance's admittance gives 0.17%. That this is the cause in `t_tank` is likely and not shown.
+- With a coil the same: the trapezoid keeps a limiting oscillator's swing to 4e-5, third order in its transistors moves it by 0.26% at 40 steps a cycle and 1.0% at 20. The period does not gain, for the coil's own error decides it. So refusing the rule where there is a coil is needed and would be enough there; it does not cover `t_tank`.
+- No cure within the idea: of the formulas from past points only a symmetric one keeps a lossless swing, and the trapezoid is the one of those that also bears losses.
+
+**2. Replay does nothing to it** ([log](logs/own-steps-replay-and-origin.txt)). The gain is 0.505 of A's rms error with replay and with every transistor evaluated, on no circuit more than 0.001 apart, though replay leaves out 57 to 71% of the evaluations (three circuits looked at).
+
+**3. The gain is the order's, and I was wrong about the fallback.** On the steps that corners cut short 99.0 to 100% of the transistors are on third order, and on the longest as many: where a step has doubled the bound halves, but such a step is short and its stiffness small. So the second of the four ways in the research record does not happen on these circuits.
+
+| Third order | rms error over A's, geometric mean |
+|---|---|
+| in every step | 0.505 |
+| in the shorter steps alone | 0.716 |
+| in the longest alone | 0.923 |
+| in every step, `soft=0` | 0.561 |
+| nowhere, `soft` alone | 0.993 |
+
+Logic and SRAM gain in the shorter steps, four fifths and two fifths of theirs; meshes in both. On `ring_100` either alone has more error than A, 1.39 and 1.36, and both together 0.58, so parts of A's error cancel there. On `u_feedback_chain` all of the gain is `soft`'s.
+
+**What would reopen it:** a use where a swing that is 0.1% a cycle off does no harm, with the loops that ring found beforehand and left on the trapezoid. Time was not measured.

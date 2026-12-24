@@ -49,12 +49,30 @@ def limited(steps, w, quality, periods):
     return float(np.hypot(late[:, 0], late[:, 1]).mean()), float(2 * math.pi * h * (len(late) - 1) / abs(angle[-1] - angle[0]))
 
 
+def resonator(new, ohms=6400.):
+    """Two pairs of nets that drive each other round. On each net an inverter back on itself holds the pair's middle, and one from its
+    partner gives back what the three take; the resistor sets what is left of the loss. A step through 2 fF sets it ringing."""
+    d = new.compare.Description()
+    d.vdc("vdd", "vdd", "0", 1.8)
+    d.vpulse("vkick", "kick", "0", 0.0, 0.5, 0.2e-9, 50e-12, 50e-12, 90e-9, 200e-9)
+    for gate, out in (("x", "yn"), ("xn", "y"), ("y", "x"), ("yn", "xn")):
+        d.inverter(gate, out)
+    for n, partner in (("x", "xn"), ("xn", "x"), ("y", "yn"), ("yn", "y")):
+        d.inverter(n, n + "o"); d.r(n + "o", n, ohms); d.inverter(partner, n)
+        d.c(n, "0", 16e-15)
+    d.c("kick", "x", 2e-15)
+    return new.tran(d, ("tran", 10e-12, 12e-9))
+
+
 def main():
     print("growth of a lossless swing in one period: steps, the trapezoid, third order")
     for steps in (20, 40, 80):
         for what, given in (("transistors alone, a gyrator", (0, 0, 0, False)), ("a coil, no transistor current", (0, 0)),
                             ("a coil, a pair gives what the loss 0.1 takes", (.1, 0, .1)), ("a coil, a tenth of its current through a transistor", (0, -.1))):
             print(f"  {steps:3d}  {what:52s} {growth(steps, TRAPEZOID, *given):.7f}  {growth(steps, THIRD, *given):.7f}")
+    print("the same at 56 steps, transistors alone, a wire takes so much of the admittance and transistors give it back")
+    for wire in (0, .1, .2, .4, .8):
+        print(f"  {wire:.1f}  {growth(56, TRAPEZOID, wire, 0, wire, False):.7f}  {growth(56, THIRD, wire, 0, wire, False):.7f}")
     print("a coil's oscillator that limits: steps, quality, swing and period, the trapezoid and third order; the last line of each is 1280 steps")
     for quality in (10, 100, 1000):
         for steps in (20, 40, 80, 1280):
@@ -68,13 +86,8 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     if sys.argv[1:] == ["make"]:
         import new
-        d = new.compare.Description()
-        d.vdc("vdd", "vdd", "0", 1.1)
-        d.vpulse("vkick", "kick", "0", 0.0, 0.25, 0.5e-9, 50e-12, 50e-12, 90e-9, 200e-9)
-        d.inverter("x", "y"); d.inverter("y", "z"); d.inverter("z", "z"); d.inverter("z", "x")
-        d.c("x", "0", 45e-15); d.c("y", "0", 30e-15); d.c("kick", "x", 6e-15)
         shared = new.cases.describe
-        new.cases.describe = lambda name: new.tran(d, ("tran", 10e-12, 12e-9)) if name == "t_tank" else shared(name)
+        new.cases.describe = lambda name: resonator(new) if name == "t_tank" else shared(name)
         new.cases.RECORD = os.path.join(new.cases.DATA, "t_tank.json")
         new.cases.make("t_tank", False, {})
     else:

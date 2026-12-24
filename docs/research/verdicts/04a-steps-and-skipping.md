@@ -354,13 +354,23 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 - **Four ways it can fail in the core that the testbed does not show.**
   1. *Replay.* The rule needs a transistor's current at the last two accepted points. A resting one has only its kept linear model, so replay's error enters three times, and longer steps wake more transistors: time falls less than the steps.
-  2. *Corners.* 38 to 45% of the steps of the short logic and layout decks double. At a doubled step the rule is stable to half the stiffness only, and many transistors fall back to the trapezoid.
+  2. *Corners.* 38 to 45% of the steps of the short logic and layout decks double. At a doubled step the rule is stable to half the stiffness only, and many transistors fall back to the trapezoid. *Measured on 23 December: they do not. 99.0 to 100% take third order on the nineteen tuning circuits, since the steps that double are short.*
   3. *Blocks.* A kept block of a transistor is formed for one weight a step (GA4). Here each transistor has its own weight on its conductances, and it moves with the step.
   4. *Oscillators.* The rule feeds a lossless oscillation, 1.0010 a period at 40 steps. The testbed has no inductor; the core must keep ngspice's steps where a circuit has one, and say so.
 - **Why it is out.** The rule committed before the tuning asked for one setting that stretches the longest step and is met on all nineteen tuning circuits, by 60 pairs against candidate A. None is: 0.83 of the steps with the fewest circuits over (five): `mesh_600`, `u_wired_mesh`, `tran_chain_100` (worst error along lines, 9 to 16%), `u_logic_wires` (23%) and `u_feedback_chain` (68%). The judged run was not started, and the four ways above were never reached.
 - **Not the baseline's doing.** Candidate A takes two equal steps before a corner since the same day (NG-Equal). Over the A before that `u_feedback_chain` still reads 1.63 (one run).
-- **What is left.** The same rule on ngspice's own steps: 0.51 of the rms error and 0.92 of the evaluations on the mean of the nineteen, over on `ring_100`'s worst error (1.034). Time not measured.
+- **What is left.** The same rule on ngspice's own steps: r7-third-own, below.
 - **Best number.** 0.119 to 0.014 mV rms on `digital_pll_use` (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
+
+### r7-third-own Third order from the last three currents on ngspice's own steps: DISCARDED
+
+- **What it is.** r7-third without its longer steps: ngspice's grid, a transistor's current through a parabola. For less error at the same steps.
+- **What it gives.** 0.505 of candidate A's rms error on the mean of nineteen circuits, 0.92 of its evaluations. The same with replay and without. It is the order that gives it: 0.716 from the steps that corners cut short, 0.923 from the longest, 0.993 from the trapezoid behind a corner alone.
+- **Why it is out.** A condition written before the runs: a resonator of transistors must keep its swing as well as with A. `t_tank`, 0.17% loss a cycle, 56 steps a cycle: after 21 cycles the swing is 3.35% off, 0.07% with A. The period is 45 times nearer (2.3e-5 for 1.0e-3). With a coil a limiting oscillator's swing moves by 0.26% at 40 steps a cycle, and its period gains nothing.
+- **Reasoning.** Of the formulas from past points only symmetric ones keep a lossless swing, and of those the trapezoid also bears losses. Mixing makes it worse here: wires keep the trapezoid, and a loss in a wire is no longer balanced by the transistors that give it back.
+- **Lesson.** Nineteen circuits at half the error did not show it, for none of them rings freely with little loss. *Do:* put a resonator among the first circuits of any new formula.
+- **On a card.** The same rule and the same fault.
+- **Best number.** 0.505 of the rms error (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
 
 ### c-volts The step held by its error in volts: DISCARDED
 
