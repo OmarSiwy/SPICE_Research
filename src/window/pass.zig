@@ -132,7 +132,7 @@ fn judge(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: s
 /// Whether the first step from given voltages balances its currents at the
 /// lane's iterate (DECISIONS C12): the devices are limited from those
 /// voltages there, and no solve made them.
-fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
+pub fn balanced(window: anytype, context: anytype, lane: anytype, turn: *const Turn) bool {
     const n: usize = context.system.unknown_count;
     const residual = window.room[0..n];
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, residual);

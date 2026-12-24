@@ -39,7 +39,8 @@
 //! - `pub const Totals = struct`: what the time loop did.
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
-//! - `pub const card = struct`: `kernels`, `view`, and the rules `guess`, `regrid`, `Trajectory`, `Step`, `band`, for the loop of rounds in `research/campaign/card/core/`.
+//! - `pub var card_on_host`: in a test build, a card's rounds on the host.
+//! - `pub const card`: the kernels of a card, what they read, and `admits`: whether they know a circuit.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -80,6 +81,9 @@ pub const lanes_max = 64;
 /// round overwrites gives them different bytes. Needs a worker a lane.
 pub var late_ready = false;
 
+/// In a test build, a window on the host runs a card's rounds, its kernels thread by thread.
+pub var card_on_host = false;
+
 /// The transient a window solves.
 pub const Problem = struct {
     lane: clock.Lane,
@@ -103,6 +107,8 @@ pub const Problem = struct {
 pub const Refusal = enum {
     /// A device's evaluation reads the state it committed at the step before.
     device_state,
+    /// The card did not open, ran out of memory or stopped.
+    card,
 };
 
 /// What the time loop did.
@@ -127,15 +133,12 @@ pub const Totals = struct {
 /// published then).
 pub const Outcome = union(enum) { ran: Totals, refused: Refusal };
 
-/// The card's kernels and the window's rules its loop of rounds runs on.
+/// The window's side of a card (`run` with a `backend`).
 pub const card = struct {
     pub const kernels = @import("card/kernels.zig");
     pub const view = @import("card/view.zig");
-    pub const guess = grid;
-    pub const regrid = grading.regrid;
-    pub const Trajectory = @import("sweep.zig").Trajectory;
-    pub const Step = Turn;
-    pub const band = bandOf;
+    pub const admits = loop.admits;
+    const loop = @import("card/loop.zig");
 };
 
 /// How far a stamp may move with the state a device committed before the
@@ -159,7 +162,8 @@ const rounds_max = std.math.maxInt(u32) - 1;
 /// there, `done` false. Every byte of the result depends on the circuit,
 /// the problem and `lanes` alone. Allocates its lanes once and frees them
 /// before it returns; a waveform's growth and a fresh pivoted factor are
-/// the only allocations inside the loop. Errors: `OutOfMemory`.
+/// the only allocations inside the loop. With `context.backend` a card the
+/// rounds are its (`card/loop.zig`), and the steps the same. Errors: `OutOfMemory`.
 /// Asserts ngspice's grid and between 1 and `lanes_max` lanes.
 pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome {
     const n: usize = context.system.unknown_count;
@@ -189,19 +193,35 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
         .site = site,
         .held = problem.held,
         .held_volts = problem.held_volts,
-    }, .{ .lane = problem.lane, .breakpoints = breakpoints[0..starts[1]] }, &problem, waveform);
+    }, .{ .lane = problem.lane, .breakpoints = breakpoints[0..starts[1]] }, if (context.backend == .cpu and !card_on_host) problem.lanes else 1, &problem, waveform);
     defer window.deinit();
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, problem.lanes);
 
     if (!try window.start(problem.start)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
-    context.pool.run(window.owners, &window, Window(T).own);
+    switch (context.backend) {
+        .cpu => if (builtin.is_test and card_on_host) return onCard(.cpu, &window, context.pool, problem.lanes, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
+        inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, problem.start, last),
+    }
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;
     @memcpy(last, window.last.updated[0..n]);
     return .{ .ran = window.totals() };
 }
 
 // ---- private ----
+
+/// The rounds of `window`, started, on a card; its points where they were if it stopped.
+fn onCard(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64, last: []f64) Outcome {
+    const points = &window.waveform.points;
+    const had = points.items.len;
+    const totals = card.loop.run(backend, window, team, lanes, start) catch {
+        points.shrinkRetainingCapacity(had - start.len - 1);
+        return .{ .refused = .card };
+    };
+    @memcpy(last, points.items[points.items.len - last.len ..]);
+    const end = totals.end;
+    return .{ .ran = .{ .done = end.status == .done, .accepted = end.accepted, .rejected = end.rejected, .rounds = totals.rounds, .iterations = totals.iterations, .moves = totals.moves, .events = end.events } };
+}
 
 /// What every lane runs on: the transient's own context, but for a pool of
 /// one worker, since a lane is one worker's.
@@ -280,7 +300,7 @@ fn Window(comptime T: type) type {
 
         /// Allocates the lanes, each by its owner. Errors: `OutOfMemory`,
         /// with nothing left allocated.
-        fn init(window: *Self, gpa: Allocator, team: *exec.Pool, context: Context(T), track: grid.Track, problem: *const Problem, waveform: *registry.analysis.Waveform) Allocator.Error!void {
+        fn init(window: *Self, gpa: Allocator, team: *exec.Pool, context: Context(T), track: grid.Track, lane_count: u32, problem: *const Problem, waveform: *registry.analysis.Waveform) Allocator.Error!void {
             const n: usize = context.system.unknown_count;
             window.* = undefined;
             window.gpa = gpa;
@@ -289,7 +309,7 @@ fn Window(comptime T: type) type {
             window.track = track;
             window.published = problem.published;
             window.waveform = waveform;
-            window.owners = @min(problem.lanes, team.workerCount());
+            window.owners = @min(lane_count, team.workerCount());
             window.finished = .{};
             window.rounds = 0;
             window.out_of_memory = .init(false);
@@ -303,9 +323,9 @@ fn Window(comptime T: type) type {
             window.room = try gpa.alloc(f64, if (problem.given) n + solver.nonlinear.balance.roomOf(context) else 0);
             errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
-            window.lanes = try gpa.alloc(Lane, problem.lanes);
+            window.lanes = try gpa.alloc(Lane, lane_count);
             errdefer gpa.free(window.lanes);
-            const made = try gpa.alloc(bool, problem.lanes);
+            const made = try gpa.alloc(bool, lane_count);
             defer gpa.free(made);
             const Making = struct { window: *Self, made: []bool };
             const making: Making = .{ .window = window, .made = made };

@@ -24,10 +24,7 @@ pub fn unbuilt(placed: plan.Plan) ?plan.Field {
     switch (placed.what.bypass) { .none, .bit_equal, .budget => {} }
     switch (placed.what.estimator) { .none, .independent, .multilevel => {} }
     switch (placed.what.sweep) { .none, .cold, .warm => {} }
-    switch (placed.where.evaluate) {
-        .cpu => {},
-        .cuda, .hip => return .evaluate,
-    }
+    switch (placed.where.evaluate) { .cpu, .cuda, .hip => {} }
     switch (placed.where.solve_form) { .replay, .inverted_blocks, .inverse_products => {} }
     return null;
 }

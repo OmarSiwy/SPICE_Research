@@ -183,6 +183,8 @@ pub const Features = struct {
     /// The entries both sweeps of a held factor read, once a trial made one
     /// (`run.admission.heldEntries`); null where this matrix takes none.
     held_entries: ?u64 = null,
+    /// Whether a card's kernels know the whole query (`window.card.admits`): a transient, its grid, method and circuit.
+    on_card: bool = false,
     /// Whether the symbolic step took the nodes that ideal sources fix out
     /// of the matrix, or why not (`run.admission.fixedNodes`).
     fixed_nodes: FixedNodes = .none,

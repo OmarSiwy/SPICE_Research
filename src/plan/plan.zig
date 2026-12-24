@@ -98,7 +98,7 @@ pub const Combination = struct {
 pub const Placement = struct {
     unknowns: Unknowns = .whole,
     ordering: Ordering,
-    /// Where the query runs. A card only by a pin, which this build refuses to run.
+    /// Where the query runs: a card's part is the rounds of a window (`src/window/card/`).
     evaluate: exec.Backend,
     solve_form: SolveForm,
     /// The float type of a preconditioner's factor; `.double` when the linear solver has none.
@@ -172,8 +172,10 @@ pub const Reason = enum(u8) {
     replay_not_judged,
     /// The circuit is hinted linear, where few harmonics carry the response.
     hint_linear,
-    /// This build runs nothing on a graphics card, whatever the machine has.
-    card_not_built,
+    /// A graphics card could run it, and runs what it is pinned to.
+    card_by_pin,
+    /// A graphics card's kernels do not know its devices, its sources or what it asks.
+    card_does_not_know,
     /// The scaled condition number keeps a single-precision preconditioner's error below one.
     condition_guard,
     /// Each point of a sweep starts from the one before it, as ngspice's sweep does.
@@ -209,7 +211,8 @@ pub const Reason = enum(u8) {
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
             .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",
             .hint_linear => "the circuit is hinted linear",
-            .card_not_built => "this build runs nothing on a graphics card",
+            .card_by_pin => "a graphics card only where pinned",
+            .card_does_not_know => "a graphics card has no kernels for it",
             .condition_guard => "the scaled condition number admits single precision",
             .previous_point => "each point starts from the one before, as ngspice's sweep",
             .rows_alike => "the thin factor's rows repeat enough to run in lanes",

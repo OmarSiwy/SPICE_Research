@@ -7,8 +7,54 @@
 
 const std = @import("std");
 const testing = std.testing;
+const core = @import("core");
 const exec = @import("exec");
+const plan = @import("plan");
+const probe = @import("probe");
+const registry = @import("registry");
+const run = @import("run");
+const circuits = @import("circuits");
+const cards = @import("bench_cards");
+const device = @import("device");
+const windowed = @import("window");
+const tran = @import("analyses").Module(.tran);
 const group = exec.group;
+
+/// Drain and source areas: with them the bench's BSIM4 gets the kernel that has an image for a card.
+const junctions = [_]device.Parameter{ .{ .name = "ad", .value = 1e-13 }, .{ .name = "as", .value = 1e-13 }, .{ .name = "pd", .value = 1.3e-6 }, .{ .name = "ps", .value = 1.3e-6 } };
+/// Inverters behind a pulse train: edges, limits, steps cut by their bounds.
+const shape: circuits.CmosChain = .{ .stages = 12, .pulse = true, .n = cards.bsim4_nch.parameters ++ junctions, .p = cards.bsim4_pch.parameters ++ junctions };
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+/// What the CPU's window is given of a card's plan.
+const as_a_card: plan.Overrides = .{ .linear = .held_factor, .bypass = .none, .window = 12 };
+
+const Ran = struct { data: []const f64, steps: registry.analysis.Steps };
+
+/// `params` on `circuit` under `pins`, its waveform in `arena`; from the operating point where `params` says so.
+fn ranWith(arena: std.mem.Allocator, circuit: *const core.circuit.Circuit, params: tran.Params, pins: plan.Overrides, workers: u32) !Ran {
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, workers);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, workers, 2);
+    defer ledger.deinit(gpa);
+    const report = try run.run(gpa, arena, testing.io, &pool, &ledger, .{
+        .circuit = circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
+        .machine = &machine,
+        .overrides = pins,
+    });
+    try testing.expectEqual(null, report.refusals[0]);
+    try testing.expectEqual(.complete, report.statuses[0]);
+    return .{ .data = report.results[0].data, .steps = report.steps[0] };
+}
+
+/// The chain from its operating point, or from voltages given: every node at rest at zero but the supply.
+fn paramsOf(given: ?[]const f64) tran.Params {
+    var params: tran.Params = .{ .end = 1.2e-9, .print_step = 20e-12 };
+    if (given) |start| params.start = .{ .initial = start };
+    return params;
+}
 
 /// Sums each run of 16 elements up to its own place, by doubling.
 const RunningSum = struct {
@@ -106,4 +152,54 @@ test "a queue on the host copies and runs what it is asked, in order" {
     try queue.wait();
     queue.forget(&record);
     for (near) |value| try testing.expectEqual(@as(f64, 4), value);
+}
+
+test "a card's rounds take the steps of the host's window, and every unknown stands where it has it" {
+    // Oracle: the host's own window of the same width, whose every step passes ngspice's test (`tests/window.zig`):
+    // the same steps, their times but for the rounding of the bounds they come from, its values within a hundredth of reltol. From an operating point, and from
+    // given voltages, whose first step must balance its currents. The bytes are the same on one worker and on three.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const start = try memory.alloc(f64, circuit.unknown_count);
+    @memset(start, 0);
+    var moves: u32 = 0;
+    for ([_]?[]const f64{ null, start }) |given| {
+        const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        windowed.card_on_host = true;
+        defer windowed.card_on_host = false;
+        const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
+        try testing.expect(want.steps.accepted > 50);
+        moves += got.steps.moves;
+        try testing.expectEqual(want.steps.accepted, got.steps.accepted);
+        try testing.expectEqual(want.steps.rejected, got.steps.rejected);
+        try testing.expect(got.steps.rounds < want.steps.rounds * 5 / 4);
+        const row = circuit.unknown_count + 1;
+        for (want.data, got.data, 0..) |a, b, at| {
+            if (at % row == 0) try testing.expectApproxEqRel(a, b, 1e-9) else try testing.expectApproxEqAbs(a, b, 1e-5 * @max(@abs(a), 1));
+        }
+        const wide = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 3);
+        try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(got.data), std.mem.sliceAsBytes(wide.data));
+    }
+    // Some step was moved in time while under iteration.
+    try testing.expect(moves > 0);
+}
+
+test "a card has the bytes of its kernels on the host" {
+    // Oracle: the host's run of the same rounds, bitwise. Where no CUDA device opens the pin is refused by its cause.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    const on_card: plan.Overrides = .{ .linear = .held_factor, .evaluate = .cuda };
+    if (!exec.capability(.cuda).available()) return testing.expectError(error.TestExpectedEqual, ranWith(memory, &circuit, paramsOf(null), on_card, 1));
+    const got = try ranWith(memory, &circuit, paramsOf(null), on_card, 1);
+    windowed.card_on_host = true;
+    defer windowed.card_on_host = false;
+    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    try testing.expectEqual(want.steps, got.steps);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
 }

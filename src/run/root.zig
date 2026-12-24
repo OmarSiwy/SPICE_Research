@@ -51,6 +51,7 @@ const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
 const admission = @import("admission.zig");
+const windowed = @import("window");
 const Topology = @import("topology.zig").Topology;
 const unbuilt = @import("unbuilt.zig").unbuilt;
 const names = @import("names.zig").names;
@@ -308,6 +309,7 @@ const Spine = struct {
                     .rows_in_lanes = topology.lanes != null,
                     .lane_operations = if (topology.lanes) |*laid| laid.counts.operations else 0,
                     .held_entries = if (topology.held) |*held| held.entries else null,
+                    .on_card = A.family == .transient and view.population == 1 and replay_bar == .none and cardKnows(spine.session.circuit, topology),
                     .fixed_nodes = topology.fixed_nodes,
                     .chooses_start = chooses_start,
                     .replay_bar = replay_bar,
@@ -348,6 +350,7 @@ const Spine = struct {
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
                 if (unbuilt(placed)) |field| return .{ .not_built = field };
+                if (placed.where.evaluate != .cpu and !exec.capability(placed.where.evaluate).available()) return .{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } };
                 if (placed.what.linear == .dense_lu and unmet(A, dense_lu.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .torn_krylov and unmet(A, torn_krylov.provides)) return .{ .not_built = .linear };
                 if (placed.what.linear == .held_factor and unmet(A, solver.linear.held.provides)) return .{ .not_built = .linear };
@@ -394,6 +397,7 @@ const Spine = struct {
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
+                if (@hasField(@TypeOf(context), "backend")) context.backend = placed.where.evaluate;
                 // A periodic steady state runs the solver the plan names.
                 if (@hasField(@TypeOf(context), "steady")) context.steady = switch (placed.what.steady) {
                     .none => unreachable, // a periodic plan always names one
@@ -659,6 +663,13 @@ fn request(requests: *sched.Requests, session: Session, query: core.Query) core.
 fn tagByName(name: []const u8) u16 {
     for (std.enums.values(analyses.Tag)) |tag| if (std.mem.eql(u8, @tagName(tag), name)) return @backingInt(tag);
     unreachable;
+}
+
+/// Whether a card's kernels know the circuit as the session split it.
+fn cardKnows(circuit: *const Circuit, topology: *const Topology) bool {
+    const structure = if (topology.held) |*of| of else return false;
+    const split = if (topology.system.reduced) |*reduced| &reduced.split else return false;
+    return structure.currents == null and windowed.card.admits(circuit, &structure.structure, split);
 }
 
 /// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.

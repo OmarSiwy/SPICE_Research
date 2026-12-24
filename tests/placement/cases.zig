@@ -285,17 +285,29 @@ test "the factor's width and each model's are chosen apart, and a kernel without
     try testing.expectEqual(exec.Width.w1, both_pinned.where.model_width);
 }
 
-test "only a pin leaves the host, and a card is tolerance class" {
-    // Oracle: the rule itself. The machine file says nothing of a card.
-    const sweep = lanesOf(.transient, 8_192);
-    const placed = try plan.place(&machines.laptop, &sweep, .{}, .{});
+test "only a pin leaves the host, a card takes a window of steps behind a held factor, and is tolerance class" {
+    // Oracle: the rules by hand (docs/DECISIONS.md TW11).
+    const held: plan.Overrides = .{ .linear = .held_factor };
+    var known = small;
+    known.held_entries = 100;
+    const strange = try plan.place(&machines.laptop, &known, .{}, held);
+    try testing.expectEqual(plan.Reason.card_does_not_know, strange.reasonOf(.evaluate));
+    try expectRefused(.evaluate, error.PinNotApplicable, &machines.laptop, &known, .{}, .{ .linear = .held_factor, .evaluate = .cuda });
+    known.on_card = true;
+    const placed = try plan.place(&machines.laptop, &known, .{}, held);
     try testing.expectEqual(exec.Backend.cpu, placed.where.evaluate);
-    try testing.expectEqual(plan.Reason.card_not_built, placed.reasonOf(.evaluate));
-    const pinned = try plan.place(&machines.laptop, &sweep, .{}, .{ .evaluate = .cuda });
+    try testing.expectEqual(plan.Reason.card_by_pin, placed.reasonOf(.evaluate));
+    try testing.expectEqual(1, placed.where.window);
+    const pinned = try plan.place(&machines.laptop, &known, .{}, .{ .linear = .held_factor, .evaluate = .cuda });
     try testing.expectEqual(exec.Backend.cuda, pinned.where.evaluate);
+    try testing.expectEqual(12, pinned.where.window);
+    try testing.expectEqual(plan.Bypass.none, pinned.what.bypass);
+    try testing.expectEqual(6, (try plan.place(&machines.laptop, &known, .{}, .{ .linear = .held_factor, .evaluate = .cuda, .window = 6 })).where.window);
+    try expectRefused(.window, error.PinUnavailable, &machines.laptop, &known, .{}, .{ .linear = .held_factor, .evaluate = .cuda, .window = 17 });
+    try expectRefused(.evaluate, error.PinNotApplicable, &machines.laptop, &known, .{}, .{ .linear = .sparse_lu, .evaluate = .cuda });
     try testing.expectEqual(plan.Class.tolerance, pinned.classOf(.evaluate));
     try testing.expectEqual(plan.Reason.pinned, pinned.reasonOf(.evaluate));
-    try expectRefused(.evaluate, error.PinForbidden, &machines.laptop, &sweep, .reference, .{ .evaluate = .cuda });
+    try expectRefused(.evaluate, error.PinForbidden, &machines.laptop, &known, .reference, .{ .evaluate = .cuda });
 }
 
 test "the reference setting keeps the incumbent with exact levers; the default takes every proven item" {

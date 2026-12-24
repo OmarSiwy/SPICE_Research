@@ -83,7 +83,7 @@ pub fn print(answer: *const Answer, known: Known, writer: *std.Io.Writer) std.Io
         if (next.unpriced().count() == 0) try writer.print(", {f}\n", .{said(next.seconds.middle)}) else try writer.writeAll(", no price\n");
         if (next.standing != .runs) try writer.print("  {s}\n", .{next.standing.text()});
     }
-    if (best.queries[0].plan.reasonOf(.evaluate) == .card_not_built) try writer.writeAll("This build runs nothing on a graphics card\n");
+    if (best.queries[0].plan.reasonOf(.evaluate) == .card_by_pin) try writer.writeAll("On a graphics card with evaluate=cuda\n");
 
     try writer.writeAll("\nRests on\n");
     try printBasis(best, known, writer);
@@ -142,10 +142,12 @@ fn said(seconds: f64) Duration {
     return .{ .seconds = seconds };
 }
 
-/// `the CPU, 2 threads`, and how many steps at once.
+/// `the CPU, 2 threads` or `the card (cuda)`, and how many steps at once.
 fn printWhere(option: *const Option, writer: *std.Io.Writer) std.Io.Writer.Error!void {
     const window = option.queries[0].plan.where.window;
     if (window > 1) try writer.print("{d} steps at once on ", .{window});
+    const backend = option.queries[0].plan.where.evaluate;
+    if (backend != .cpu) return writer.print("the card ({t})", .{backend});
     try writer.print("the CPU, {d} thread{s}", .{ option.threads, if (option.threads == 1) "" else "s" });
 }
 

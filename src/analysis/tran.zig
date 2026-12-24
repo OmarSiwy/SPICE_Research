@@ -185,6 +185,8 @@ pub fn Context(comptime T: type) type {
         /// Consecutive steps iterated together, each on a worker of its own
         /// (`window`); 1 solves one step at a time.
         window: u32 = 1,
+        /// Where such a window's rounds run.
+        backend: exec.Backend = .cpu,
     };
 }
 
@@ -210,7 +212,7 @@ pub fn run(
     const n: usize = context.system.unknown_count;
     assert(outcome.waveforms.len == outcome.converged.len);
     assert(outcome.steps.len == outcome.converged.len);
-    if (context.window > 1 and try runWindow(T, gpa, context, lanes, table, outcome)) return;
+    if ((context.window > 1 or context.backend != .cpu) and try runWindow(T, gpa, context, lanes, table, outcome)) return;
 
     const gathered = probe.begin(site.io);
     var batch: Batch(T) = try .init(gpa, context, lanes, table);
@@ -256,7 +258,6 @@ pub fn run(
 /// else to the loop, having written nothing. Writes what
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
-    assert(context.window > 1);
     if (lanes.count() != 1 or context.bypass != .none) return false;
     const row = table[lanes.parameterRow(0)];
     if (row.grid != .ngspice) return false;

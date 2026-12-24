@@ -235,7 +235,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
     // Oracle: the lines written by hand from the plan's rules: charge/flux MNA and Newton
     // are the reference path; sparse LU with replay is too, exact class, since a circuit
     // with no linear parasitics does not admit the torn-Krylov solver;
-    // no circuit runs on a card; no measured row sets the width or the threads, so the build's defaults stand; no row prices the devices, and
+    // a card's kernels know transients alone; no measured row sets the width or the threads, so the build's defaults stand; no row prices the devices, and
     // the plan says that a default does.
     const gpa = testing.allocator;
     var circuit = try shared_example.build(gpa, .reference);
@@ -254,7 +254,7 @@ test "the plan printed for the slice names technique, solvers, backend, lane wid
         "nonlinear      newton_limiting              exact      the reference path\n",
         "linear         sparse_lu                    exact      the features do not admit the alternative\n",
         "initialiser    continuation                 exact      the features do not admit the alternative\n",
-        "evaluate       cpu                          exact      this build runs nothing on a graphics card\n",
+        "evaluate       cpu                          exact      a graphics card has no kernels for it\n",
         "threads        1                            exact      no measured row; the build's default\n",
         " ms  a model without a row, at a default an output\n",
         "exact      the binding model has no row; a fallback price and the build's default\n",

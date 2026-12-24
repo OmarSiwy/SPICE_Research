@@ -191,33 +191,28 @@ test "another machine's calibration is borrowed and widens every price" {
     try testing.expectApproxEqRel(measured.high / 1.3 * 3, borrowed.high, 1e-12);
 }
 
-test "no way to run is a card's, the answer says so in words, and a pin to one is refused before anything runs" {
-    // Oracle: `run.unbuilt`, which has no body for a card: whatever graphics card this host has,
-    // an answer names none as an option, and a pinned one is the refusal a run gives too.
+test "a card is no way to run unless pinned, and a pin a card cannot take is refused before anything runs" {
+    // Oracle: DECISIONS TW11. Two inverters have no held factor, so no card runs them, whatever graphics card this host has.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var circuit = try chain(2);
     defer circuit.deinit();
     const calibration = try calibrationOf(arena.allocator(), &circuit);
-    const known: advise.Known = .{ .calibration = &calibration, .hardware = hardware };
-    var session = operatingPoint(&circuit, &calibration.machine);
-    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
+    var session = transient(&circuit, &calibration.machine);
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
     for (answer.options) |option| for (option.queries) |told| try testing.expectEqual(exec.Backend.cpu, told.plan.where.evaluate);
-    var text: std.Io.Writer.Allocating = .init(gpa);
-    defer text.deinit();
-    try advise.print(&answer, known, &text.writer);
-    try testing.expect(std.mem.find(u8, text.written(), "This build runs nothing on a graphics card\n") != null);
 
     session.overrides.evaluate = .cuda;
-    const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, known);
-    try testing.expectEqual(run.Refusal{ .not_built = .evaluate }, pinned.refusal.?);
+    const refusal: run.Refusal = .{ .pin = .{ .field = .evaluate, .cause = error.PinNotApplicable } };
+    const pinned = try advise.ask(gpa, arena.allocator(), testing.io, session, .{ .calibration = &calibration, .hardware = hardware });
+    try testing.expectEqual(refusal, pinned.refusal.?);
     var pool: exec.Pool = try .init(gpa, testing.io, 1);
     defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 1);
+    var ledger: probe.Ledger = try .init(gpa, 1, 2);
     defer ledger.deinit(gpa);
     const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, session);
-    try testing.expectEqual(run.Refusal{ .not_built = .evaluate }, report.refusals[0].?);
+    try testing.expectEqual(refusal, report.refusals[0].?);
 }
 
 test "a pin the session cannot have is the answer's refusal, not a time" {

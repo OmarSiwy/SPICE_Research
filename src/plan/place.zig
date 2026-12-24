@@ -10,8 +10,7 @@
 //! placement. A wrong price therefore costs time and never changes which
 //! combination runs.
 //!
-//! Nothing prices work on a card: only a pin places it there, and
-//! `run.unbuilt` refuses to run it.
+//! Nothing prices work on a card: only a pin places it there.
 //! Cites: build brief 4.9 and decisions 6.1, 6.3 and 6.12; ESpice
 //! `docs/perf_research/08-placement.md` (Rule 1, the cost model, rent or
 //! buy), `src/analysis/price.zig` and `lu_price.zig` on `development`;
@@ -86,6 +85,9 @@ const window_instances_min = 100;
 /// loop on the same team at 16 real cores on four of eight busy cases. Not
 /// yet run (docs/DECISIONS.md TW9); the pin runs it whatever this says.
 const window_proven = false;
+/// The steps a card iterates together, and the most it can: 12 to 16 are the quickest on an RTX 3070 and an H100 (docs/DECISIONS.md TW11).
+const card_window = 12;
+const card_window_max = 16;
 
 /// Plans one query, or one lane batch as a whole.
 /// Returns an error for a pin the plan cannot honour; `refusal` names it.
@@ -272,8 +274,20 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
         .{ .value = measured.count, .reason = if (measured.measured) .measured_row else .unmeasured_default };
     set(&located, .threads, thread_choice);
 
+    // A card has the bits of the host's window, whose steps start elsewhere; it runs behind a held factor alone.
+    at.* = .evaluate;
+    const pinned_backend = overrides.evaluate orelse .cpu;
+    const on_card = pinned_backend != .cpu;
+    if (on_card and !contract.allows(.tolerance)) return error.PinForbidden;
+    if (on_card and (!features.on_card or what.linear != .held_factor)) return error.PinNotApplicable;
+    set(&located, .evaluate, Choice(exec.Backend){ .value = pinned_backend, .class = if (on_card) .tolerance else .exact, .reason = if (overrides.evaluate != null) .pinned else if (features.on_card) .card_by_pin else .card_does_not_know });
+
     at.* = .window;
-    set(&located, .window, try window(host, features, contract, overrides.window));
+    if (on_card and (overrides.window orelse 1) > card_window_max) return error.PinUnavailable;
+    set(&located, .window, if (on_card and overrides.window == null)
+        Choice(u32){ .value = card_window, .class = .tolerance, .reason = .pinned }
+    else
+        try window(host, features, contract, overrides.window));
 
     at.* = .lane_width;
     const width_choice: Choice(exec.Width) = if (overrides.lane_width) |pin|
@@ -293,13 +307,6 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
     else
         .{ .value = width_choice.value, .reason = .not_applicable };
     set(&located, .model_width, model_choice);
-
-    at.* = .evaluate;
-    const backend = overrides.evaluate orelse .cpu;
-    // No kernel of a card was held against the host's here, so a card is tolerance class.
-    const backend_class: Class = if (backend == .cpu) .exact else .tolerance;
-    if (!contract.allows(backend_class)) return error.PinForbidden;
-    set(&located, .evaluate, Choice(exec.Backend){ .value = backend, .class = backend_class, .reason = if (overrides.evaluate == null) .card_not_built else .pinned });
 
     at.* = .solve_form;
     const form_choice: Choice(planning.SolveForm) = if (overrides.solve_form) |pin| blk: {
@@ -345,7 +352,7 @@ fn locate(at: *Field, what: planning.Combination, machine: *const Machine, probl
 /// refused and the planner does not choose it. Where it steps back so, and nothing takes its place, the reason says it.
 fn bypassOf(features: *const Features, contract: Contract, overrides: Overrides) Error!Choice(planning.Bypass) {
     const pin = overrides.bypass;
-    const applies = features.family == .transient and (overrides.window orelse 1) == 1;
+    const applies = features.family == .transient and (overrides.window orelse 1) == 1 and (overrides.evaluate orelse .cpu) == .cpu;
     if (pin == .budget and !applies) return error.PinNotApplicable;
     const replay = try registeredOr(planning.Bypass, pin, .none, .budget, .replay_budget, features, contract);
     if (pin == .budget or (pin == null and applies and replay.value == .budget)) return replay;
@@ -494,7 +501,7 @@ test "place with nothing known keeps the incumbent on one host thread" {
         .threads = 1,
         .window = 1,
     }, plan.where);
-    try std.testing.expectEqual(Reason.card_not_built, plan.reasonOf(.evaluate));
+    try std.testing.expectEqual(Reason.card_does_not_know, plan.reasonOf(.evaluate));
     try std.testing.expectEqual(Reason.unmeasured_default, plan.reasonOf(.threads));
     for (plan.classes) |class| try std.testing.expectEqual(Class.exact, class);
     // Nothing but the diodes has a price, and the plan says that it is a default.
