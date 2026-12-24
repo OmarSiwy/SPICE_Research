@@ -8,6 +8,8 @@ bring (`user`), what was made to fill a cell (`built`). `python3 -I cells.py` pr
 **The holdout.** Of the 26 user circuits we wrote or fetched first, nine: those whose names hash lowest (sha256), drawn
 before any was made. Of MCNC's 37, twelve by the same rule, drawn before the core ran any. They are run once for the first
 table and then not looked at while anybody tunes. Each cell only they would fill has an open sibling.
+`vreg` and `gilbert_mixer` were used for the bipolars' kernels and are open from 24 December 2026 on. Two circuits with bipolars take their places,
+in `unseen.py`, picked outside this collection by a helper who tunes nothing; who tunes does not read that file.
 
 **A circuit stays in** whatever comes out of it: refused, failed, slower than ngspice. Those are the point.
 

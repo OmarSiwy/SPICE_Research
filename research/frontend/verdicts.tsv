@@ -57,13 +57,13 @@ pass	ac/lane_tail_9.sp
 pass	ac/lin_zero_hz.sp	
 refused	ac/ltra_ac_lossless_limit.sp	the engine has no 'O' element
 refused	ac/ltra_ac_lossy_telegrapher.sp	the engine has no 'O' element
-failed	ac/mos2_mos3_meyer_weak_inversion.sp	AC Analysis: NOT COMPLETE (failed), 0 points
+pass	ac/mos2_mos3_meyer_weak_inversion.sp	
 refused	ac/no_ac_drive.sp	no source has a small signal ('ac 1')
 pass	ac/notch_tank.sp	
 pass	ac/passive_model_temp.sp	
 pass	ac/passive_tempco_t27.sp	
 pass	ac/passive_tempco_t75.sp	
-wrong	ac/rc_dec_3_10_730.sp	AC Analysis: row 1 is not at frequency=23.586558182407
+pass	ac/rc_dec_3_10_730.sp	
 pass	ac/rc_dec_4_100_100.sp	
 pass	ac/rc_dec_4_10_10000.sp	
 pass	ac/rc_highpass.sp	
@@ -84,8 +84,8 @@ pass	ac/two_drive_cancellation.sp
 pass	ac/two_drive_quadrature.sp	
 pass	ac/unbuffered_rc_ladder.sp	
 pass	ac/vccs_transimpedance.sp	
-wrong	ac/vdmos_body_diode.sp	AC Analysis: i(vdr)[0] = -1.4295111e-12-4.38753103e-06j, not [-7.142614277810821e-10, -3.791005172576852e-06]
-wrong	ac/vdmos_gate_caps.sp	AC Analysis: i(vgd0)[0] = 0, not [0.0, 0.0006079844877067204]
+pass	ac/vdmos_body_diode.sp	
+pass	ac/vdmos_gate_caps.sp	
 pass	aliases/acphasenoise.sp	'.acphasenoise' is no card this reader knows
 pass	aliases/envlp.sp	'.envlp' is no card this reader knows
 pass	aliases/hbosc.sp	'.hbosc' is no card this reader knows
@@ -226,7 +226,7 @@ pass	dc/param_sweep.sp
 pass	dc/resistor_sweep.sp	
 pass	dc/second_voltage_source.sp	
 pass	dc/single_point.sp	
-wrong	dc/vdmos_quasi_saturation.sp	DC transfer characteristic: i(ve)[0] = -0.520280706, not -0.9696531376771755
+pass	dc/vdmos_quasi_saturation.sp	
 pass	dc/zero_crossing.sp	
 refused	dcmatch/divider_0_1000.sp	'.dcmatch' is no card this reader knows
 refused	dcmatch/divider_10_1000.sp	'.dcmatch' is no card this reader knows
@@ -448,19 +448,19 @@ wrong	hspice/tran_segments.sp	Transient Analysis: v(out)[0] = nan, not 0.1812692
 refused	hspice/value_modifier.sp	a controlled source by 'value' is not built, only a linear one
 refused	hspice/vec_stim.sp	'.vec' is no card this reader knows
 refused	hspice/vec_stim_ngspice.sp	'.vec' is no card this reader knows
-refused	hspice/w_coupled_cpl.sp	the engine has no 'W' element
-refused	hspice/w_coupled_cpl_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_element.sp	the engine has no 'W' element
-refused	hspice/w_element_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_lossless_delay.sp	the engine has no 'W' element
-refused	hspice/w_lossless_delay_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_settle.sp	the engine has no 'W' element
-refused	hspice/w_settle_ngspice.sp	the engine has no 'W' element
-refused	hspice/w_txl.sp	the engine has no 'W' element
-refused	hspice/w_txl_ngspice.sp	the engine has no 'W' element
+refused	hspice/w_coupled_cpl.sp	no voltage source of this body is called '0'
+refused	hspice/w_coupled_cpl_ngspice.sp	no voltage source of this body is called '0'
+refused	hspice/w_element.sp	no voltage source of this body is called 'b'
+refused	hspice/w_element_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_lossless_delay.sp	no voltage source of this body is called 'b'
+refused	hspice/w_lossless_delay_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_settle.sp	no voltage source of this body is called 'b'
+refused	hspice/w_settle_ngspice.sp	no voltage source of this body is called 'b'
+refused	hspice/w_txl.sp	no voltage source of this body is called 'b'
+refused	hspice/w_txl_ngspice.sp	no voltage source of this body is called 'b'
 pass	invalid/ac_negative_frequency.sp	a sweep of 10 points from -1e0 to 1e2
 pass	invalid/ac_zero_density.sp	a sweep of 0 points from 1e0 to 1e2
-pass	invalid/bench_topology_floating_node.sp	
+wrong	invalid/bench_topology_floating_node.sp	accepted, and it must be refused
 pass	invalid/cccs_word_on_e_refused.sp	
 pass	invalid/contradictory_voltage_loop.sp	
 pass	invalid/contradictory_voltage_sources.sp	
@@ -502,11 +502,11 @@ pass	invalid/tran_zero_step.sp	a transient's step and end are positive
 pass	invalid/unknown_instance_parameter.sp	'ww' is no parameter of mos1
 pass	invalid/unresolved_parameter.sp	no parameter is called 'rv'
 pass	invalid/veriloga_systf_value_refused.sp	'.hdl' is no card this reader knows
-failed	layout/capacitive_divider_tran.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	layout/capacitive_divider_tran.sp	
 pass	layout/coupled_ac.sp	
 pass	layout/fanout_tran.sp	
 pass	layout/mesh_op.sp	
-failed	layout/metal_island_tran.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	layout/metal_island_tran.sp	
 refused	matex/dc.sp	'.matex' is no card this reader knows
 refused	matex/linear_ramp.sp	'.matex' is no card this reader knows
 refused	matex/purely_algebraic.sp	'.matex' is no card this reader knows
@@ -543,7 +543,7 @@ refused	multi_analysis/device_vbic_ce_amp.sp	the input is a voltage: '.pz in 0 o
 refused	multi_analysis/ltra_rc_ac.sp	the engine has no 'O' element
 refused	noise/balanced_temp_0.sp	noise at 0 degrees is not built, only at 27
 refused	noise/balanced_temp_125.sp	noise at 125 degrees is not built, only at 27
-wrong	noise/balanced_temp_27.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.87817546e-09, not 2.8788949176724e-09
+pass	noise/balanced_temp_27.sp	
 refused	noise/balanced_temp_minus40.sp	noise at -40 degrees is not built, only at 27
 refused	noise/behavioural_resistor_noiseless.sp	no parameter is called 'out'
 refused	noise/behavioural_resistor_noisy.sp	no parameter is called 'out'
@@ -551,34 +551,34 @@ pass	noise/bench_noise_amp_noise.sp
 pass	noise/bench_noise_bjt_flicker.sp	
 pass	noise/clamped_output.sp	
 wrong	noise/contributions.sp	Noise Spectral Density Curves: no column onoise_d1
-wrong	noise/current_source_input.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.07035478e-09, not 4.0713722372192895e-09
-wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176273539, not 0.00017556026944509664
-refused	noise/device_bsim4_noise_ad_body_bias.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_multiplicity3.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_n_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_n_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_near_zero_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_near_zero_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_nf4.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_p_forward.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_p_reverse.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_tnoimod0.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity_lc_explicit.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-refused	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 1.83575194e-09, not 2.0209009628190556e-09
-refused	noise/device_bsim4_noise_tnoimod1.sp	bsim4va refuses this element's card: OutOfRange, RDSWMIN=1e2
-wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640466, not 0.00012623758615883267
-wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125204693, not 0.00012926517230443
+pass	noise/current_source_input.sp	
+wrong	noise/device_bsim4_noise.sp	Integrated Noise: v(onoise_total)[0] = 0.000176274959, not 0.00017556026944509664; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_body_bias.sp	Integrated Noise: v(onoise_total)[0] = 0.000171157046, not 0.00017048339592032688; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_multiplicity3.sp	Integrated Noise: v(onoise_total)[0] = 9.16733008e-05, not 9.13703006421664e-05; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_n_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000166515607, not 0.00016589552407159924; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_n_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000166515607, not 0.00016589552407159926; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_near_zero_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000153294743, not 0.00015284522375163973; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_near_zero_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000153294743, not 0.00015284522375163975; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_nf4.sp	Integrated Noise: v(onoise_total)[0] = 0.000171808462, not 0.00017124674074042026; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_p_forward.sp	Integrated Noise: v(onoise_total)[0] = 0.000261219946, not 0.0002560063979521954; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_p_reverse.sp	Integrated Noise: v(onoise_total)[0] = 0.000261219946, not 0.0002560063972683341; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_tnoimod0.sp	Integrated Noise: v(onoise_total)[0] = 0.000175117768, not 0.0001744619820390171; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity_lc_explicit.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.33271269e-08, not 3.3638561492285394e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_ad_velocity_lc_zero.sp	Noise Spectral Density Curves: inoise_spectrum[0] = 3.34099177e-08, not 3.372213279713735e-08; kept: ngspice's conductances hold a factor of VTL's limit fixed; ours are the slopes of its current; and ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_rsh_nrd.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 2.02090098e-09, not 2.0209009628190556e-09
+wrong	noise/device_bsim4_noise_tnoimod1.sp	Integrated Noise: v(onoise_total)[0] = 0.000169482565, not 0.0001689558344698984; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_bsim4_noise_triode.sp	Integrated Noise: v(onoise_total)[0] = 0.00012640469, not 0.00012623758615883267; kept: ngspice's total at 3 points a decade; at 1,000 it is ours
+wrong	noise/device_vbic_noise_scale.sp	Integrated Noise: v(inoise_total)[0] = 0.000125230514, not 0.00012926517230443; kept: ngspice's total at 25 points a decade; at 1,000 it is ours
 refused	noise/differential_balanced.sp	an output between two nodes is not built
 refused	noise/differential_unbalanced.sp	an output between two nodes is not built
 refused	noise/diode_self_heating_noise.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
-wrong	noise/isrc_input_total.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.07035478e-09, not 4.071371529487329e-09
+pass	noise/isrc_input_total.sp	
 refused	noise/jfet_channel.sp	a resistor without noise is not built
 refused	noise/ngspice_mos1_cs.sp	an output between two nodes is not built
-failed	noise/ngspice_mos2_cs.sp	Noise Spectral Density Curves: NOT COMPLETE (failed), 0 points
+pass	noise/ngspice_mos2_cs.sp	
 refused	noise/ngspice_mos3_cs.sp	an output between two nodes is not built
-failed	noise/ngspice_mos3_mos9_channel.sp	Noise Spectral Density Curves: NOT COMPLETE (failed), 0 points
+pass	noise/ngspice_mos3_mos9_channel.sp	
 refused	noise/ngspice_vdmos_cs.sp	an output between two nodes is not built
 refused	noise/ngspice_vdmos_theta.sp	an output between two nodes is not built
 refused	noise/noise_table_card_knots.sp	'.hdl' is no card this reader knows
@@ -590,13 +590,13 @@ refused	noise/noise_va_coeff.sp	'.hdl' is no card this reader knows
 refused	noise/noise_va_correlated.sp	'.hdl' is no card this reader knows
 refused	noise/noise_va_ground.sp	'.hdl' is no card this reader knows
 refused	noise/noise_va_vbranch.sp	'.hdl' is no card this reader knows
-wrong	noise/rc_1e-06.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.06234393e-09, not 4.0633593878552e-09
-wrong	noise/rc_1e-09.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 4.07035477e-09, not 4.0713722291827e-09
-wrong	noise/single_frequency.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 3.52503064e-09, not 3.5259117856946e-09
+pass	noise/rc_1e-06.sp	
+pass	noise/rc_1e-09.sp	
+wrong	noise/single_frequency.sp	no plot 'Integrated Noise'
 refused	noise/source_portnum_z0.sp	a source with an impedance of its own is not built
 refused	noise/unequal_temp_0.sp	noise at 0 degrees is not built, only at 27
 refused	noise/unequal_temp_125.sp	noise at 125 degrees is not built, only at 27
-wrong	noise/unequal_temp_27.sp	Noise Spectral Density Curves: onoise_spectrum[0] = 3.52503064e-09, not 3.5259117856946e-09
+pass	noise/unequal_temp_27.sp	
 refused	noise/unequal_temp_minus40.sp	noise at -40 degrees is not built, only at 27
 pass	op/balanced_bridge.sp	
 pass	op/bench_adversarial_near_singular.sp	
@@ -609,7 +609,7 @@ pass	op/bench_ensemble_corner_pathological.sp
 pass	op/bench_medium_resistor_mesh.sp	
 pass	op/bench_mosfet_nand2.sp	
 pass	op/bjt_instance_area.sp	
-wrong	op/bsim4_rsh_nrd.sp	Operating Point: i(vda1)[0] = -0.000252459943, not -0.00020897166857469698
+pass	op/bsim4_rsh_nrd.sp	
 refused	op/bsource_brace_expr.sp	a controlled source by 'value' is not built, only a linear one
 refused	op/bsource_ln_zero_start.sp	the engine has no 'B' element
 pass	op/capacitor_open_dc.sp	
@@ -636,7 +636,7 @@ pass	op/device_mesfet.sp
 pass	op/device_vbic.sp	
 pass	op/device_vdmos.sp	
 pass	op/device_vdmos_pchan.sp	
-wrong	op/device_vdmos_pchan_temp.sp	Operating Point: i(vd2)[0] = 1.28570502, not 1.9206210813378806
+pass	op/device_vdmos_pchan_temp.sp	
 pass	op/divider_balanced.sp	
 pass	op/divider_default.sp	
 pass	op/expr_power_ngspice.sp	
@@ -667,21 +667,21 @@ pass	op/resistor_model_geometry.sp
 refused	op/resistor_negative_ngspice.sp	-2e3 ohms: the engine takes a positive resistance
 pass	op/save_forms.sp	
 pass	op/series_sources.sp	
-refused	op/sky130_opvars.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
+refused	op/sky130_opvars.sp	Operating Point: no column @m.xn.msky130_fd_pr__nfet_01v8[id]
 refused	op/source_portnum_z0.sp	a source with an impedance of its own is not built
-refused	op/switch_s_none.sp	the engine has no 'S' element
-refused	op/switch_s_off.sp	the engine has no 'S' element
-refused	op/switch_s_on.sp	the engine has no 'S' element
-refused	op/switch_w_none.sp	the engine has no 'W' element
-refused	op/switch_w_off.sp	the engine has no 'W' element
-refused	op/switch_w_on.sp	the engine has no 'W' element
+pass	op/switch_s_none.sp	
+pass	op/switch_s_off.sp	
+pass	op/switch_s_on.sp	
+pass	op/switch_w_none.sp	
+pass	op/switch_w_off.sp	
+pass	op/switch_w_on.sp	
 pass	op/tiny_output.sp	
 pass	op/tiny_resistors.sp	
 pass	op/two_sources_each_kind.sp	
 pass	op/unequal_nondecimal.sp	
 pass	op/vccs_sign.sp	
 pass	op/vcvs_negative_gain.sp	
-wrong	op/vdmos_breakdown_m.sp	Operating Point: i(vdd)[0] = -2.09368956e-05, not -4.187387123473496e-05
+pass	op/vdmos_breakdown_m.sp	
 pass	op/vdmos_model_m.sp	
 pass	op/vdmos_pchan_saturation.sp	
 pass	op/zero_supply.sp	
@@ -804,26 +804,26 @@ pass	reference/mos_saturation.sp
 pass	reference/mos_threshold.sp	
 pass	reference/rlc_underdamped_step.sp	
 pass	reference/stiff_two_time_constants.sp	
-refused	reference/voltage_switch_hysteresis.sp	the engine has no 'S' element
+pass	reference/voltage_switch_hysteresis.sp	
 refused	regression/asrc_tc_1.sp	the engine has no 'B' element
 refused	regression/asrc_tc_2.sp	no function is called 'v'
-refused	regression/bjt_card_tempco.sp	gummel_poon has no 'tbf1' here, which ngspice's model has: its answer would be another's
+wrong	regression/bjt_card_tempco.sp	AC Analysis: i(vc1)[0] = -0.0828897007+0.000133708739j, not [-0.08262671638216418, 0.0001328753927276707]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bjt_card_vje.sp	
-refused	regression/bjt_instance_dtemp.sp	gummel_poon has no 'tbf1' here, which ngspice's model has: its answer would be another's
-wrong	regression/bjt_rbb_irb_ac.sp	AC Analysis: i(vc)[0] = -1.41352016, not [-1.2645794529034027, 0.0]
-wrong	regression/bjt_rbb_rbm_ac.sp	AC Analysis: i(vc)[0] = -0.254023144, not [-0.22355577391270687, 0.0]
+pass	regression/bjt_instance_dtemp.sp	
+wrong	regression/bjt_rbb_irb_ac.sp	AC Analysis: i(vc)[0] = -1.41352016, not [-1.2645794529034027, 0.0]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
+wrong	regression/bjt_rbb_rbm_ac.sp	AC Analysis: i(vc)[0] = -0.254023144, not [-0.22355577391270687, 0.0]; kept: ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve
 pass	regression/bsim4_tnoimod1.sp	
 pass	regression/card_tnom_degc.sp	
 pass	regression/diode_card_vb.sp	
 refused	regression/diode_self_heating.sp	'dmod1' after a model's name: more nodes than this element has here, or a value without its name
 refused	regression/diode_self_heating_ac.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
-refused	regression/diode_tunnelling.sp	diode has no 'jtun' here, which ngspice's model has: its answer would be another's
-refused	regression/diode_tunnelling_temp_ac.sp	diode has no 'jtun' here, which ngspice's model has: its answer would be another's
+pass	regression/diode_tunnelling.sp	
+pass	regression/diode_tunnelling_temp_ac.sp	
 pass	regression/jfet_inverse_mode.sp	
 pass	regression/mos1_bulk_forward_series_r.sp	
 pass	regression/options_tnom.sp	
-refused	regression/ota_buffer_large_step.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
-refused	regression/ota_buffer_large_step_0p88.sp	bsim4va refuses this element's card: OutOfRange, binunit=2e0
+pass	regression/ota_buffer_large_step.sp	
+pass	regression/ota_buffer_large_step_0p88.sp	
 pass	regression/sensed_vsource_ac.sp	
 pass	regression/sensed_vsource_dc_sweep.sp	
 pass	regression/sensed_vsource_tran.sp	
@@ -876,7 +876,7 @@ refused	stb/one_pole_1e-06.sp	'.stb' is no card this reader knows
 refused	stb/one_pole_1e-09.sp	'.stb' is no card this reader knows
 pass	stress/scaling_divider_chain.sp	
 pass	stress/scaling_inverter_chain_256.sp	
-wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000272644441, not 0.00015013899302444
+wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000248634708, not 0.00015013899302444
 pass	stress/scaling_parallel_inverters_100.sp	
 pass	stress/scaling_parallel_inverters_2000.sp	
 pass	stress/scaling_rc_ladder_100k.sp	
@@ -896,7 +896,7 @@ pass	syntax/ngspice_expressions.sp
 refused	syntax/ngspice_lines.sp	no element's name opens with '1'
 refused	syntax/ngspice_mod_idiv.sp	ngspice reads the number before this alone: put the expression in braces
 pass	syntax/ngspice_syntax.sp	
-failed	syntax/subckt_params.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	syntax/subckt_params.sp	
 pass	temp/fine.sp	
 pass	temp/nominal.sp	
 pass	temp/resistor_model_tc.sp	
@@ -938,8 +938,8 @@ pass	tran/bench_ensemble_opamp_mc.sp
 pass	tran/bench_ensemble_pvt_corners.sp	
 pass	tran/bench_medium_rc_ladder_50.sp	
 pass	tran/bench_mosfet_nmos_cs.sp	
-failed	tran/bench_ngspice_mosamp.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
-wrong	tran/bench_ngspice_mosmem.sp	Transient Analysis: v(6)[54] = -0.0169051421, not -0.016988098102666
+pass	tran/bench_ngspice_mosamp.sp	
+wrong	tran/bench_ngspice_mosmem.sp	Transient Analysis: v(6)[54] = -0.0169053973, not -0.016988098102666
 pass	tran/bench_ngspice_rc.sp	
 pass	tran/bench_ngspice_schmitt.sp	
 pass	tran/bench_power_buck_open.sp	
@@ -964,7 +964,7 @@ refused	tran/cpl_tran_odd_mode.sp	the engine has no 'P' element
 refused	tran/cpl_tran_sine_past_2048.sp	the engine has no 'P' element
 pass	tran/dc_only.sp	
 refused	tran/device_coupled_tlines.sp	the engine has no 'P' element
-refused	tran/device_cswitch.sp	the engine has no 'W' element
+pass	tran/device_cswitch.sp	
 wrong	tran/device_hfet_inverter.sp	Transient Analysis: v(3)[89] = 0.678749347, not 0.68138021588851
 pass	tran/device_ic_no_uic.sp	
 refused	tran/device_ic_uic.sp	an element's 'ic' under 'uic' is not built: give its nodes with .ic
@@ -974,15 +974,15 @@ refused	tran/device_lossy_tline.sp	the engine has no 'O' element
 refused	tran/device_mesa_oscillator.sp	the engine has no 'B' element
 refused	tran/device_mesa_oscillator_fast.sp	the engine has no 'B' element
 pass	tran/device_mos1_large_signal.sp	
-failed	tran/device_mos6_inverter.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
-failed	tran/device_mos6_simpleinv.sp	Transient Analysis: NOT COMPLETE (failed), 0 points
-refused	tran/device_switch.sp	the engine has no 'S' element
-refused	tran/device_switch_hysteresis.sp	the engine has no 'S' element
+wrong	tran/device_mos6_inverter.sp	Transient Analysis: v(13)[54] = 0.89439617, not 0.89166217040845
+pass	tran/device_mos6_simpleinv.sp	
+pass	tran/device_switch.sp	
+pass	tran/device_switch_hysteresis.sp	
 refused	tran/device_tline.sp	the engine has no 'T' element
 refused	tran/device_urc.sp	the engine has no 'U' element
 pass	tran/device_vsource.sp	
 refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
-failed	tran/equal_current_sources.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
 refused	tran/gear_maxord6_ngspice.sp	an order of 6 is not built: a transient runs at order two
@@ -990,7 +990,7 @@ pass	tran/ic_large.sp
 pass	tran/ic_negative.sp	
 refused	tran/ic_no_uic_op.sp	an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built
 pass	tran/ic_small.sp	
-failed	tran/island_series_short.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	tran/island_series_short.sp	
 refused	tran/jitter_sffm.sp	no measurement is called 'jitter'
 pass	tran/lc_energy_gear.sp	
 pass	tran/lc_energy_trap.sp	
@@ -1037,7 +1037,7 @@ pass	tran/source_t0_sin.sp
 refused	tran/source_t0_trnoise.sp	the engine has no 'trnoise' source
 refused	tran/source_t0_trrandom.sp	the engine has no 'trrandom' source
 refused	tran/spectre_skipdc_euler.sp	the deck asks for no analysis (.op, .dc, .ac, .tran, ...; a control block is not run)
-refused	tran/switch_w_on_uic.sp	the engine has no 'S' element
+pass	tran/switch_w_on_uic.sp	
 refused	tran/trap_maxord1_ngspice.sp	an order of 1 is not built: a transient runs at order two
 refused	tran/trap_xmu_damping.sp	a damped trapezoid is not built
 unjudged	tran/tstart_tmax_ngspice.sp	axis_bounds
@@ -1050,7 +1050,7 @@ refused	tran/txl_tran_mismatched_load.sp	the engine has no 'Y' element
 refused	tran/txl_tran_sine_past_2048.sp	the engine has no 'Y' element
 refused	tran/txl_wide_batch_1000.sp	the engine has no 'Y' element
 wrong	tran/uic_t0_row.sp	Transient Analysis: i(v1)[0] = 0, not -0.002
-wrong	tran/vdmos_gate_charge.sp	Transient Analysis: v(g1)[11] = -9.895, not -9.999749907417916
+pass	tran/vdmos_gate_charge.sp	
 refused	tran/zero_abstol_vntol.sp	'abstol' is out of its range
 refused	tran/zero_vntol_chgtol.sp	'vntol' is out of its range
 refused	tran_noise/hspice_samples.sp	'.trannoise' is no card this reader knows

@@ -1,0 +1,35 @@
+nfet_01v8__tt             180 cards,  180 compared,    0 off
+nfet_01v8_lvt__tt          88 cards,   88 compared,    0 off
+nfet_g5v0d10v5__tt         88 cards,   88 compared,    0 off
+pfet_01v8__tt             108 cards,  108 compared,    0 off
+pfet_01v8_hvt__tt         198 cards,  198 compared,    0 off
+pfet_01v8_lvt__tt          48 cards,   48 compared,    0 off
+pfet_g5v0d10v5__tt         88 cards,   88 compared,    0 off
+special_nfet_01v8__tt       2 cards,    2 compared,    0 off
+special_pfet_01v8_hvt__tt    1 cards,    1 compared,    0 off
+esd_nfet_01v8               3 cards,    3 compared,    3 off; conductance by 4.2e-04; capacitance by 2.5e-05
+    sky130_fd_pr__esd_nfet_01v8__model.1 w=4.03e-05 l=1.65e-07: conductance 4.16e-04 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.0 w=2.03e-05 l=1.65e-07: conductance 2.95e-04 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__esd_nfet_01v8__model.2 w=5.4e-06 l=1.8e-07: conductance 1.53e-04 of itself at bias (-0.6, 1.0, 0.0), entry d by b
+esd_nfet_05v0_nvt           3 cards,    3 compared,    0 off
+esd_nfet_g5v0d10v5         11 cards,   11 compared,    0 off
+esd_pfet_g5v0d10v5          8 cards,    8 compared,    0 off
+nfet_03v3_nvt               9 cards,    9 compared,    0 off
+nfet_05v0_nvt              11 cards,   11 compared,    0 off
+nfet_g5v0d16v0              5 cards,    3 compared,    1 off; current by 4.3e-01 
+    2 x ngspice: Error: Transient op failed, timestep too small
+    sky130_fd_pr__nfet_g5v0d16v0__model_base.0 w=2e-05 l=7e-07: current 4.28e-01 of itself at bias (1.8, 0.0, -0.9), entry b by g
+pfet_01v8_mvt               2 cards,    2 compared,    0 off
+pfet_g5v0d16v0              2 cards,    2 compared,    0 off
+rf_nfet_01v8_b             18 cards,   18 compared,   18 off; conductance by 1.9e-03; capacitance by 5.1e-04
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.6 w=5.05e-06 l=1.5e-07: conductance 1.86e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_bM04__model.3 w=3.01e-06 l=1.5e-07: conductance 1.73e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_bM02__model.6 w=5.05e-06 l=1.5e-07: conductance 1.35e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+rf_nfet_01v8_lvt_b         18 cards,   18 compared,   18 off; conductance by 7.7e-03; capacitance by 3.6e-04
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM02__model.6 w=5.05e-06 l=1.5e-07: conductance 7.73e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.6 w=5.05e-06 l=1.5e-07: conductance 5.62e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+    sky130_fd_pr__rf_nfet_01v8_lvt_bM04__model.3 w=3.01e-06 l=1.5e-07: conductance 2.07e-03 of itself at bias (1.8, 1.8, -0.9), entry d by b
+rf_nfet_g5v0d10v5_b         8 cards,    8 compared,    0 off
+rf_pfet_01v8_b             18 cards,   18 compared,    0 off
+special_nfet_pass_lvt       1 cards,    1 compared,    0 off
+{'cards': 918, 'compared': 916, 'off': 40}

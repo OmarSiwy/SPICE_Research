@@ -108,7 +108,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **Evidence.** [r5 evaluation, 2. Candidates](../sources/r5/evaluation/REPORT.md#2-candidates); code on branch `vera`: `build/shapes.zig`, the `_flags` shapes.
 - **Best number.** 107 ns (prototype). **Where:** PLAN 1A; branch `vera`.
 
-**2026-12-22, campaign (machine).** Take. Serves all 798 bins of SkyWater's 130 nm library (count). Built, and enough for that library: see r5-eval-K6. *Corrected 2026-12-23:* the count was of the cards' flag sets, one, and not of the built kernels, none of which has that set ([kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-open)). [report](../../../research/campaign/machine/REPORT.md)
+**2026-12-22, campaign (machine).** Take. Serves all 798 bins of SkyWater's 130 nm library (count). Built, and enough for that library: see r5-eval-K6. *Corrected 2026-12-23:* the count was of the cards' flag sets, one, and not of the built kernels, none of which has that set ([kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-taken)). [report](../../../research/campaign/machine/REPORT.md)
 
 ### r5-eval-every Fold every card value: DISCARDED
 
@@ -286,7 +286,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **What would improve or reopen it.** Divides taken out of the longest chain, or two packs of transistors interleaved in one body; neither was tried, and 16 vector registers speak against the second on AVX2.
 - **Evidence.** `research/audit/hw.py`.
 
-### kernel-real-cards Kernels for the cards of a real process: OPEN
+### kernel-real-cards Kernels for the cards of a real process: TAKEN
 
 - **What it is.** Every shape built here is of the bench's cards or of PTM 45 nm HP. A user brings a foundry's.
 - **Asked of the core, card by card** (`research/kernels/which.py`, SkyWater's 130 nm process, typical corner, 921 transistor cards of 25 types). First: none of them loads. `models/bsim4va.va` declares ranges that a foundry's cards do not keep, `binunit` 0 to 1 for a start, and VerA refuses a card outside one ([request 57](../../REQUESTS.md)). ngspice 47 runs them. Then, with the ranges taken out of a throwaway copy of the model: none gets a kernel.
@@ -294,10 +294,56 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **The coverage circuits.** Every BSIM4 card in the 65 decks that could be written has a kernel, 22 circuits the bench's and `logic_1k_resistive` its own: they all carry our bench card. PSP103 (VK7), the bipolars, MOS1, JFET, VDMOS, SOI, diodes and controlled sources have none.
 - **Lesson.** "Serves all bins" was a count of the cards' flags and stood in the index for a day as a count of what the core does. Ask the core.
 - **What it would take.** The ranges first. Then flags-only shapes, estimated at three: a 1.8 V n, a 5 V n and a p. With their inner nodes such cards need HF12 for the held factor, which they have.
+- **Built, 2026-12-24.** The model refuses what Berkeley's C calls fatal and nothing else (M14), and every card loads. Two flags-only shapes, an n and a p of 1.8 V, take 635 of the 921 cards at `tnoimod = 0`; two more that fold zeros and ones take 159 of those and 5% off a run. With the n of 5 V it would be 723: three shapes do not reach nine tenths, as the line asked, but the types the standard cells use are served.
+- **By value** (`research/kernels/values.py`, logs `sky130-values-47.txt` and `sky130-values-45.2.txt`): the kit has 924 typical cards, 6 of them BSIM3. Of the 918, at 24 biases each, 848 agreed at once with ngspice 47 and 45.2 in current, conductance and capacitance. The rest found four wrong equations in the model file, mended since (DECISIONS M14); now 874 agree, 39 with `vtl` are up to 0.77% off in one conductance, where ngspice's is not the slope of its own current and ours is, and 5 of the 16 V n agree with 45.2 one bias at a time. (The message of commit 8e4752b4 says 72 off; it was 70.)
+- **Against ngspice 47** (log `sky130-against-ngspice.txt`), its fastest solver over the core, with the kit's cards and with ours: `logic_1k` 4.67 and 7.55 at one core, 5.28 and 5.90 at four; `logic_10k` 17.5 and 41.3 at one, 33.1 and 68.1 at four.
+- **`tnoimod`.** At 1, as the kit has it, the model file keeps a drain and a source node for the channel's noise, five nodes inside in place of three; ngspice makes them only for a noise analysis. Who builds the circuit sets 0 where none is asked for. Closed inside the transistor with the rest and with kernels of their own they still cost 1.32 and 1.37 at one core and 1.23 and 1.41 at four (`logic_1k`, `logic_10k`; log `noise-nodes.txt`), where 1.03 was the line: the core is to drop them itself, not built yet.
+- **Lesson.** ngspice 47 reads `ngate=1e+23` as a hair above 1e23, takes it for a number per cubic metre and makes it 1e17; `1.0e+23`, the kit's spelling, it reads as written. A deck written by a program moved five inverters by 0.8 mV at the same points and iterations, which counts alone had passed. Compare volts.
 
-### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
+### kernel-bipolar Kernels for the Gummel-Poon bipolar: TAKEN
+
+- **What it is.** Eight more shapes of `build/shapes.zig`. The generator had refused the model with "its reference terminal is tied to ground", whichever terminal it was measured from.
+- **What stood in the way.** The excess-phase filter's two nodes were measured from ground; a kernel knows differences from one reference and no ground. Measured from the substrate they are the same filter: each of its nodes balances alone, so it sends nothing into the substrate. Tying the unused nodes to the emitter, the collector or a node inside did not help, only what the filter itself is measured from. Then one condition asked a voltage before the card.
+- **Shapes split where a card fixes a whole exponent or an arm:** `mjs` 0 or given, `ikf`, the leakages, `tf`, each resistance. The generator names the first difference it meets, so two cards of one shape must agree in all of these.
+- **Measured.** 365 to 49 ns an evaluation on 1,002 transistors of one card, 73 on 148 of two, 103 on 14, 156 to 278 where one or two transistors fill one lane of four. So a small circuit of ten cards keeps about a third of the gain a large one has.
+- **Missed.** The same steps, on one oscillator, and iterations within 1%, on one sweep and one operating point, all three by rounding (moving a card's value by 1e-14 moves them as far without a kernel); the library's compile time, by 3 s of 30; the 1.5 times ngspice I expected (1.0).
+- **Lesson.** A fact about every kernel ("kernels are made of gated models alone") was written as a shortcut in the wave order's admission; the first other kernel made it false, and bipolar sweeps five times slower. Look for what the code concludes from a thing being there.
+- **Not clean.** `vreg` and `gilbert_mixer` are held-out circuits, and the line and two shapes were made with them in view.
+- **Lesson.** A kernel's other cost is what the core stores for it: see `reference-entries`, without which two of five times were missed.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK12](../../DECISIONS.md).
+
+### reference-entries The reference's row and column only where the model has them: TAKEN
+
+- **What it is.** A kernel stages nothing for its reference (VK3) and the core restored every entry of its row and column as minus the sum of the others'. For BSIM4 without inner nodes all of those exist. For a bipolar measured from its emitter, which stands behind a resistance, only the inner emitter's row and the emitter's own do; the rest were zeros, stored, added and eliminated.
+- **How.** The model's own patterns say which exist, two masks a plane in the layout record; one test where an output is placed.
+- **Measured.** 0.78 to 0.87 of the time on bipolar decks beyond what the kernel gave, 0.97 on BSIM4 with resistive ends.
+- **On a card.** Fewer entries in the same launches; not timed.
+- **Evidence.** [DECISIONS VK13](../../DECISIONS.md).
+
+### kernel-diode Kernels for the junction diode: TAKEN
+
+- **What it is.** Five shapes; the generator took the model as it stands.
+- **Measured.** `charge_pump` (11 of one card) 0.77, `linear_supply` (5 of two) 0.80, one or two diodes among other devices 0.92 to 0.98; within 7.9e-14 of VerA's own at 5,260 points a shape.
+- **What went wrong on the way.** One diode gained nothing, so two shapes were left out and a held-out deck came out 4% slower. The cause was no property of the diode: see `kernel-one`, after which both went in.
+- **Lesson.** Points within a supply's range do not reach a 10 V breakdown: a card of the suite has to bring the arm to the points.
+- **On a card.** The same shapes; not timed.
+- **Evidence.** [DECISIONS VK14](../../DECISIONS.md).
+
+### kernel-one A chunk of one element at width 1: TAKEN
+
+- **What it is.** A kernel runs whole vectors and fills the last with copies. For one device that is a pair, written as single values and read back as a vector, which waits until the stores have left the store buffer (that this is the cause is inferred from `w2` gaining nothing and `w1` 15%, not counted).
+- **Measured.** 0.86 to 0.90 where a card has one device; the same bytes on 157 decks. So a small circuit of many cards gains most.
+- **Tried first and not taken:** the same choice for a lone element behind whole vectors. It slowed two transistors by 4%, whose path is another; not understood.
+- **On a card.** Does not apply.
+- **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
+
+### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
 - **What it takes.** Written out under [held-internal](06c-linear-solver-reuse-solve-sweeps.md#held-internal-a-devices-internal-nodes-in-the-held-matrix-taken): five directions as a second value of the shape in `budget.zig`, `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig`, 50 kept partials for 18, a block of 36 entries for 16, and the settings judged again on unseen circuits. The proof stands.
 - **Price.** At best 17% of a run of `logic_10k` with such cards, once they have a kernel (estimated).
-- **Not now**, the lead's word of 2026-12-23. Most cards of a real process keep three nodes inside (`rbodymod=1`), the radio types up to seven, so it is worth asking again with [kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-open).
+- **Not now**, the lead's word of 2026-12-23. Most cards of a real process keep three nodes inside (`rbodymod=1`), the radio types up to seven, so it is worth asking again with [kernel-real-cards](#kernel-real-cards-kernels-for-the-cards-of-a-real-process-taken).
+- **Taken otherwise, 2026-12-24.** Once a transistor's inner nodes are solved for inside it ([inner-closed](06c-linear-solver-reuse-solve-sweeps.md#inner-closed-a-transistors-inner-nodes-taken-out-of-the-matrix-inside-it-taken)) its terminals show three directions and four rows, and the rule reads those as it was judged. What the inner nodes do beside following, one number a step, counts as a move (DECISIONS DN3).
+- **The other way was built first.** Six directions and seven rows: 1,398 iterations for 1,398, but 384 bytes learnt a transistor for 96 and 397 ns beside an evaluation for 204. Dropped.
+- **Measured.** The error of evaluating every transistor to six digits on two decks with SkyWater's cards; 17% and 41% of the transistors evaluated.

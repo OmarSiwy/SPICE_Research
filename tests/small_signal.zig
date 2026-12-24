@@ -563,9 +563,9 @@ test "output noise at v_o is the collection's at 1 and 13.9 kHz, source by sourc
 }
 
 test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tends to kT/C" {
-    // Oracles: Johnson-Nyquist, 4 k T R volts squared per hertz across a resistor at
-    // 300 K with k = 1.380649e-23 J/K (SI, exact), for the RT model and for a linear
-    // resistor; and the integral of 4kTR / (1 + (2 pi f R C)^2) from f1 to f2 in closed
+    // Oracles: Johnson-Nyquist, 4 k T R volts squared per hertz across a resistor with
+    // k = 1.380649e-23 J/K (SI, exact), for the RT model at its 300 K and for a linear
+    // resistor at SPICE's 27 degrees; and the integral of 4kTR / (1 + (2 pi f R C)^2) from f1 to f2 in closed
     // form, (2 k T / (pi C)) (atan(2 pi f2 R C) - atan(2 pi f1 R C)), against the running
     // trapezoid at 200 points per decade (its error about 1e-5 of the integral).
     const gpa = testing.allocator;
@@ -574,7 +574,6 @@ test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tend
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const kT = 1.380649e-23 * 300.0;
     const queries = [_]core.Query{.{ .analysis = run.tagOf("noise"), .params = 0 }};
     for ([_]bool{ false, true }) |linear| {
         var circuit = try resistorCircuit(gpa, 1e3, linear, 0);
@@ -582,9 +581,10 @@ test "a resistor's noise is 4kTR at low frequency, an RC's integrated noise tend
         const rows = [_]noise.Params{.{ .output = .from(0), .sweep = .{ .scale = .decade, .points = 1, .start = 1, .stop = 1 } }};
         const report = try session(gpa, arena, &pool, &circuit, &queries, .{ .op = &.{.{}}, .noise = &rows }, .{});
         const result = report.results[0];
-        try testing.expectApproxEqRel(4 * kT * 1e3, result.data[1] * result.data[1], 1e-14);
+        try testing.expectApproxEqRel(4 * 1.380649e-23 * @as(f64, if (linear) 300.15 else 300) * 1e3, result.data[1] * result.data[1], 1e-14);
         try testing.expect(std.math.isNan(result.data[2]));
     }
+    const kT = 1.380649e-23 * 300.0;
     var circuit = try resistorCircuit(gpa, 1e3, false, 1e-9);
     defer circuit.deinit();
     const rows = [_]noise.Params{.{ .output = .from(0), .sweep = .{ .scale = .decade, .points = 200, .start = 1, .stop = 1e9 } }};

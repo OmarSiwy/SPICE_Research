@@ -17,11 +17,13 @@
 //!     - `pub fn string(cursor: *Cursor) []const u8`
 //!     - `pub fn item(cursor: *Cursor) ?Item`
 //!     - `pub fn skipValue(cursor: *Cursor) void`
+//!     - `pub fn plainNumber(cursor: Cursor) ?f64`
 //!     - `pub fn place(cursor: Cursor) Place`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const names = @import("names.zig");
+const number = @import("number.zig");
 const Key = names.Key;
 
 /// Byte `at` of the text of file `file`.
@@ -147,6 +149,15 @@ pub const Cursor = struct {
                 }
             },
         };
+    }
+
+    /// The number at the cursor where the value is that and no more; null for one to compute.
+    pub fn plainNumber(cursor: Cursor) ?f64 {
+        var at = cursor.at;
+        const value = number.read(cursor.text, &at) orelse return null;
+        var after = cursor;
+        after.at = at;
+        return if (std.mem.findScalar(u8, "+-*/^%<>=!&|?:", after.peek()) == null) value else null;
     }
 
     /// Where the cursor stands.

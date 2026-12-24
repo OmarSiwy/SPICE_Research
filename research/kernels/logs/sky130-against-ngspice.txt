@@ -1,0 +1,21 @@
+The core against ngspice 47 on two circuits, each with our bench's cards and with SkyWater's 130 nm ones (`version` 4.8.2). 24 December 2026.
+Build 2377adb9, every setting at its default; Ryzen 9 3950X, cores of one L3. ngspice with KLU and with Sparse 1.3, serial and, at four cores, OpenMP with four
+threads: the faster of them all is named. Three rounds in turns, medians; one that took over twice the fastest ran once (*). ngspice's `Total analysis time`
+against the core's circuit build and run: neither reads the deck nor writes answers in it. "it" is Newton's iterations.
+
+logic_1k 1 core(s): core 165.3 ms (1180 it); fastest ngspice KLU serial 1249 ms (1179 it): 7.55 times; KLU serial 1249, Sparse serial 1391
+ALONE on 4-7 (others: 31% of a core)
+sky_1k 1 core(s): core 429.1 ms (1398 it); fastest ngspice KLU serial 2005 ms (1399 it): 4.67 times; KLU serial 2005, Sparse serial 2245
+ALONE on 4-7 (others: 4% of a core)
+logic_10k 1 core(s): core 329.9 ms (297 it); fastest ngspice KLU serial 13631 ms (298 it): 41.31 times; KLU serial 13631, Sparse serial 79431*
+ALONE on 4-7 (others: 18% of a core)
+sky_10k 1 core(s): core 938.0 ms (349 it); fastest ngspice KLU serial 16450 ms (351 it): 17.54 times; KLU serial 16450, Sparse serial 128441*
+ALONE on 4-7 (others: 9% of a core)
+logic_1k 4 core(s): core 94.2 ms (1180 it); fastest ngspice KLU OpenMP 556 ms (1179 it): 5.90 times; KLU serial 1288*, KLU OpenMP 556, Sparse serial 1397*, Sparse OpenMP 724
+ALONE on 4-7 (others: 5% of a core)
+sky_1k 4 core(s): core 205.9 ms (1398 it); fastest ngspice KLU OpenMP 1086 ms (1399 it): 5.28 times; KLU serial 2051, KLU OpenMP 1086, Sparse serial 2268*, Sparse OpenMP 1370
+ALONE on 4-7 (others: 6% of a core)
+logic_10k 4 core(s): core 170.4 ms (297 it); fastest ngspice KLU OpenMP 11599 ms (298 it): 68.07 times; KLU serial 13473, KLU OpenMP 11599, Sparse serial 73290*, Sparse OpenMP 76276*
+ALONE on 4-7 (others: 18% of a core)
+sky_10k 4 core(s): core 444.7 ms (349 it); fastest ngspice KLU OpenMP 14733 ms (351 it): 33.13 times; KLU serial 16085, KLU OpenMP 14733, Sparse serial 160745*, Sparse OpenMP 144705*
+ALONE on 4-7 (others: 58% of a core)

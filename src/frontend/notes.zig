@@ -41,6 +41,8 @@ pub const Code = enum {
     card,
     /// Something read and set aside.
     ignored,
+    /// Something the circuit leaves open, and how it was closed.
+    unsettled,
 };
 
 /// One thing said.

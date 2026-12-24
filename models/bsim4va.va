@@ -17,7 +17,7 @@ gidlMod GISL:agisl, bgisl, cgisl, egisl, rgisl, kgisl, and fgisl
 
 Limitations:
 PNlim, Fetlim: added by ESPice (b4ld.c vgs/vds/vbs-vbd limiting, see "Get voltages"); the rbodyMod, rgateMod and rdsMod limits are not ported
-noise:lintnoi, tnoic, rnoic not required to support
+noise:tnoic, rnoic not required to support
 .option scale, scalem not applied to this VA model
 
 Extra model parameters:
@@ -46,6 +46,22 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 // markers) and adapted where commented, by Omar El-Sawy, University of
 // Waterloo. The model and its Verilog-A source are the work of the authors
 // credited above and remain under their terms.
+
+// Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
+// - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
+// - mulu0, which was not here: the mobility times it, after stress and the well's edge (b4temp.c; ngspice 47 alone forgets those two);
+// - cf where the card has none is worked out from the oxide as toxp or eot leave it (b4temp.c), not before they are read;
+// - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
+// - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
+// - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
+// - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed;
+// - vtl: the source's velocity limit is differentiated whole, where b4ld.c holds a factor of it fixed;
+// - lintnoi, which was not here: the channel of the flicker noise is Leff - 2 lintnoi (b4noi.c), but under the threshold's term;
+// - the fatal tests are b4check.c's: phin is not one, fprout, pdits and pditsl are asked whatever paramchk says, those of a gate
+//   current only where there is one; Fatal_Flag is an operating-point variable, by which the host refuses the card.
+// And in the ranges of its parameters, which were tighter than BSIM4 (binunit 0 to 1, ua, k3 and lpeb from 0 up) and refused every
+// transistor card of SkyWater's 130 nm process: C has none, so none is left but where this file cannot do what C does (tnoimod 2) or
+// needs it to be computed at all (l, w, nf, tnom, type). Written by research/kernels/ranges.py.
 
 // [flatten] annex D `include "disciplines.vams" — supplied by FastVAF
 // [flatten] annex D `include "constants.vams" — supplied by FastVAF
@@ -116,7 +132,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
  * for multi-fingers and various GEO and RGEO options.
  */
 `define BSIM4NumFingerDiff(nf, minSD, nuIntD, nuEndD, nuIntS, nuEndS) \
-    if ((nf%2) != 0) begin \
+    if (floor(nf / 2.0) * 2.0 != floor(nf)) begin \
         nuEndD = 1.0; \
         nuEndS = 1.0; \
         nuIntD = 2.0 * max((nf - 1.0) / 2.0, 0.0); \
@@ -565,258 +581,258 @@ module bsim4va(d, g, s, b);
     `MPIcc( type           ,1              ,""            ,-1          ,1           ,"NMOS=1 PMOS=-1" )
     `IPRoz( l              ,10u            ,"m"                                     ,"Length" )
     `IPRoz( w              ,10u            ,"m"                                     ,"Total width including fingers" )
-    `IPIco( nf             ,1              ,""            ,1           ,inf         ,"Number of fingers" )
-    `IPRcz( nrs            ,1.0            ,""                                      ,"Number of squares in source" )
-    `IPRcz( nrd            ,1.0            ,""                                      ,"Number of squares in drain" )
-    `IPRcz( as             ,0.0            ,""                                      ,"Source to Substrate Junction Area" )
-    `IPRcz( ad             ,0.0            ,""                                      ,"Drain to Substrate Junction Area" )
-    `IPRcz( ps             ,0.0            ,""                                      ,"Source to Substrate Junction Perimeter" )
-    `IPRcz( pd             ,0.0            ,""                                      ,"Drain to Substrate Junction Perimeter" )
-    `IPIcc( rgeomod        ,0              ,""            ,0           ,8           ,"Geometry-dependent source/drain resistance,  0: RSH-based, 1: Holistic" )
-    `IPIcc( minsd          ,0              ,""            ,0           ,1           ,"Minimize either D or S" )
-    `IPIcc( off            ,0              ,""            ,0           ,1           ,"Device is initially off" )
-    `MPIcc( trnqsmod       ,0              ,""            ,0           ,1           ,"Transient NQS model selector" )
-    `MPIcc( acnqsmod       ,0              ,""            ,0           ,1           ,"AC NQS model selector" )
-    `MPIcc( rgatemod       ,0              ,""            ,0           ,3           ,"Gate resistance model selector" )
-    `MPIcc( rbodymod       ,0              ,""            ,0           ,2           ,"Distributed body R model" )
-    `MPIcc( geomod         ,0              ,""            ,0           ,10          ,"Geo dependent parasitics model" )
-    `MPIcc( capmod         ,2              ,""            ,0           ,2           ,"Capacitance model selector" )
-    `MPIcc( diomod         ,1              ,""            ,0           ,1           ,"Diode IV model selector" )
-    `MPIcc( rdsmod         ,0              ,""            ,0           ,1           ,"Bias-dep S/D resistance model" )
+    `IPRco( nf             ,1              ,""            ,1           ,inf         ,"Number of fingers" )
+    `IPRnb( nrs            ,1.0            ,""                                      ,"Number of squares in source" )
+    `IPRnb( nrd            ,1.0            ,""                                      ,"Number of squares in drain" )
+    `IPRnb( as             ,0.0            ,""                                      ,"Source to Substrate Junction Area" )
+    `IPRnb( ad             ,0.0            ,""                                      ,"Drain to Substrate Junction Area" )
+    `IPRnb( ps             ,0.0            ,""                                      ,"Source to Substrate Junction Perimeter" )
+    `IPRnb( pd             ,0.0            ,""                                      ,"Drain to Substrate Junction Perimeter" )
+    `IPInb( rgeomod        ,0              ,""            ,"Geometry-dependent source/drain resistance,  0: RSH-based, 1: Holistic" )
+    `IPInb( minsd          ,0              ,""            ,"Minimize either D or S" )
+    `IPInb( off            ,0              ,""            ,"Device is initially off" )
+    `MPInb( trnqsmod       ,0              ,""            ,"Transient NQS model selector" )
+    `MPInb( acnqsmod       ,0              ,""            ,"AC NQS model selector" )
+    `MPInb( rgatemod       ,0              ,""            ,"Gate resistance model selector" )
+    `MPInb( rbodymod       ,0              ,""            ,"Distributed body R model" )
+    `MPInb( geomod         ,0              ,""            ,"Geo dependent parasitics model" )
+    `MPInb( capmod         ,2              ,""            ,"Capacitance model selector" )
+    `MPInb( diomod         ,1              ,""            ,"Diode IV model selector" )
+    `MPInb( rdsmod         ,0              ,""            ,"Bias-dep S/D resistance model" )
     `MPIcc( level          ,54             ,""            ,0           ,100         ,"Ignored, for Spice compatibility" )
-    `MPIcc( mobmod         ,0              ,""            ,0           ,1           ,"Mobility model selector" )
-    `MPIcc( tempmod        ,0              ,""            ,0           ,1           ,"Temperature model" )
-    `MPIcc( permod         ,1              ,""            ,0           ,1           ,"Pd and Ps model selector" )
-    `MPIcc( fnoimod        ,1              ,""            ,0           ,1           ,"Flicker noise model selector" )
+    `MPInb( mobmod         ,0              ,""            ,"Mobility model selector" )
+    `MPInb( tempmod        ,0              ,""            ,"Temperature model" )
+    `MPInb( permod         ,1              ,""            ,"Pd and Ps model selector" )
+    `MPInb( fnoimod        ,1              ,""            ,"Flicker noise model selector" )
     `MPIcc( tnoimod        ,0              ,""            ,0           ,1           ,"Thermal noise model selector" )
-    `MPIcc( igcmod         ,0              ,""            ,0           ,1           ,"Gate-to-channel Ig model select" )
-    `MPIcc( igbmod         ,0              ,""            ,0           ,1           ,"Gate-to-body Ig model selector" )
-    `MPIcc( paramchk       ,1              ,""            ,0           ,1           ,"Model parameter checking" )
-    `MPIcc( binunit        ,1              ,""            ,0           ,1           ,"Bin unit selector" )
+    `MPInb( igcmod         ,0              ,""            ,"Gate-to-channel Ig model select" )
+    `MPInb( igbmod         ,0              ,""            ,"Gate-to-body Ig model selector" )
+    `MPInb( paramchk       ,1              ,""            ,"Model parameter checking" )
+    `MPInb( binunit        ,1              ,""            ,"Bin unit selector" )
 
-    `MPRcc( version ,4.8              ,""            ,0.0           ,5.0         ,"Parameter for model version")
-    `MPRoc( toxe  ,3.0e-9              ,"m"         ,0.0           ,1.0e-6      ,"Electrical gate oxide")
-    `MPRcc( toxp  ,3.0e-9              ,"m"         ,0.0           ,1.0e-6      ,"Physical gate oxide thickness")
-    `MPRcc( toxm  ,3.0e-9              ,"m"            ,0.0           ,1.0e-6      ,"tox at which parameters are extracted")
-    `MPRoc( toxref  ,3.0e-9              ,"m"            ,0.0           ,1.0          ,"Target tox value")
-    `MPRcc( dtox  ,0.0              ,"m"            ,0.0           ,1.0            ,"Defined as (toxe - toxp)")
-    `MPRcc( epsrox  ,3.9              ,""            ,0.0           ,6.0          ,"Rel dielectric constant gate oxide")
-    `MPRcc( cdsc  ,2.4e-4              ,"F/m2"            ,0.0           ,1.0            ,"Drain/Source and channel coupling cap")
-    `MPRcc( cdscb  ,0.0              ,"F/(Vm2)"            ,0.0           ,1.0           ,"Body-bias dependence of cdsc")
-    `MPRcc( cdscd  ,0.0              ,"F/(Vm2)"            ,0.0           ,1.0           ,"Drain-bias dependence of cdsc")
-    `MPRcc( cit  ,0.0              ,"F/m2"            ,0.0           ,1.0             ,"Interface state capacitance")
-    `MPRcc( nfactor  ,1.0              ,""            ,0.0           ,5.0         ,"Subthreshold swing Coefficient")
-    `MPRcc( xj  ,1.5e-7              ,"m"            ,0.0           ,1.0              ,"Junction depth")
-    `MPRcc( vsat  ,8.0e4              ,"m/s"            ,0.0           ,1.0e8            ,"Saturation velocity at tnom")
-    `MPRcc( at  ,3.3e4              ,""            ,0.0           ,1.0e8              ,"Temperature coefficient of vsat")
-    `MPRcc( a0  ,1.0              ,""            ,0.0           ,10.0              ,"Non-uniform depletion width effect coeff")
-    `MPRcc( ags  ,0.0              ,"1/V"            ,0.0           ,1.0             ,"Gate bias coeff of Abulk.")
-    `MPRcc( a1  ,0.0              ,"1/V"            ,0.0           ,1.0              ,"Non-saturation effect coeff")
-    `MPRcc( a2  ,1.0              ,""            ,0.0           ,10.0              ,"Non-saturation effect coeff")
-    `MPRcc( keta  ,-0.047              ,"1/V"            ,-1.0           ,1.0            ,"Body-bias coeff of non-u deplet width")
-    `MPRcc( nsub  ,6.0e16              ,"cm-3"            ,0.0           ,1.0e19            ,"Substrate doping concentration")
-    `MPRcc( ndep  ,1.7e17              ,"cm-3"            ,0.0           ,1.0e20            ,"Channel doping conc at the depl edge")
-    `MPRcc( nsd  ,1.0e20              ,"cm-3"            ,0.0           ,1.0e30             ,"S/D doping concentration")
-    `MPRcc( phin  ,0.0              ,"V"            ,0.0           ,1.0            ,"Adjusting parameter for surface potential")
-    `MPRcc( ngate  ,0.0             ,"cm-3"            ,0.0           ,1.0e24           ,"Poly-gate doping concentration")
-    `MPRcc( gamma1  ,0.0              ,""            ,0.0           ,1.0          ,"Vth body coeff")
-    `MPRcc( gamma2  ,0.0              ,""            ,0.0           ,1.0          ,"Vth body coeff")
-    `MPRcc( vbx  ,0.0              ,"V"            ,0.0           ,1.0             ,"Vth transition body Voltage")
-    `MPRcc( vbm  ,-3.0              ,"V"            ,-10.0           ,10.0             ,"Maximum body voltage")
-    `MPRcc( xt  ,1.55e-7             ,"m"            ,0.0           ,1.0              ,"Doping depth")
-    `MPRcc( k1  ,0.5              ,"V-1/2"            ,0.0           ,5.0              ,"Bulk effect coeff 1")
-    `MPRcc( kt1  ,-0.11              ,""            ,-1.0           ,1.0             ,"Temperature coeff of Vth")
-    `MPRcc( kt1l  ,0.0              ,""            ,0.0           ,1.0            ,"Temperature coeff of Vth")
-    `MPRcc( kt2  ,0.022             ,""            ,-1.0           ,1.0             ,"Body-coeff of kt1")
-    `MPRcc( k2  ,0.0              ,""            ,-1.0           ,1.0              ,"Bulk effect coeff 2")
-    `MPRcc( k3  ,80.0              ,""            ,0.0           ,1000.0           ,"Narrow width effect coeff")
-    `MPRcc( k3b  ,0.0              ,"1/V"            ,0.0           ,1.0             ,"Body effect coeff of k3")
-    `MPRcc( w0  ,2.5e-6              ,"m"            ,0.0           ,1.0              ,"Narrow width effect parameter")
-    `MPRcc( dvtp0  ,0.0              ,"m"            ,0.0           ,1.0           ,"1st parm for Vth shift due to pocket")
-    `MPRcc( dvtp1  ,0.0              ,""            ,0.0           ,1.0           ,"2nd parm for Vth shift due to pocket")
-    `MPRcc( lpe0  ,1.74e-7          ,"m"            ,0.0           ,1.0            ,"Eq. length of pocket region at zero bias")
-    `MPRcc( lpeb  ,0.0              ,"m"            ,0.0           ,1.0            ,"Eq. length accounting for body")
-    `MPRcc( dvt0  ,2.2              ,""            ,0.0           ,10.0            ,"Short channel effect coeff. 0")
-    `MPRcc( dvt1  ,0.53              ,""            ,0.0           ,3.0            ,"Short channel effect coeff. 1")
-    `MPRcc( dvt2  ,-0.032           ,""            ,-1.0           ,1.0            ,"Short channel effect coeff. 2")
-    `MPRcc( dvt0w  ,0.0              ,""            ,0.0           ,1.0           ,"Narrow Width coeff. 0")
-    `MPRcc( dvt1w  ,5.3e6              ,""            ,0.0           ,1e9           ,"Narrow Width effect coeff. 1")
-    `MPRcc( dvt2w  ,-0.032              ,""            ,-1.0           ,1.0           ,"Narrow Width effect coeff. 2")
-    `MPRcc( drout  ,0.56              ,""            ,0.0           ,1.0           ,"DIBL coeff of output resistance")
-    `MPRcc( dsub  ,0.56              ,""            ,0.0           ,10.0            ,"DIBL coeff in the subthreshold region")
-    `MPRcc( vth0  ,0.7              ,"V"            ,-3.0           ,3.0            ,"Threshold voltage")
-    `MPRcc( ua  ,1e-9              ,""            ,0.0           ,1.0              ,"Linear gate dependence of mobility")
-    `MPRcc( ua1  ,1.0e-9              ,""            ,0.0           ,1.0             ,"Temperature coeff of ua")
-    `MPRcc( ub  ,1e-19              ,""            ,0.0           ,1.0              ,"Quadratic gate dependence of mobility")
-    `MPRcc( ub1  ,-1.0e-18             ,""            ,-1.0           ,1.0             ,"Temperature coeff of ub")
-    `MPRcc( uc  ,-0.0465              ,""            ,-1.0           ,1.0              ,"Body-bias dependence of mobility")
-    `MPRcc( uc1  ,0.056            ,""            ,-1.0           ,1.0             ,"Temperature coeff of uc")
-    `MPRcc( u0  ,0.067              ,"m^2/((Vs)"            ,0.0           ,1.0              ,"Low-field mobility at Tnom")
-    `MPRcc( eu  ,1.67              ,""            ,0.0           ,10.0              ,"Mobility exponent")
-    `MPRcc( ute  ,-1.5             ,""            ,-3.0           ,3.0             ,"Temperature coeff of mobility")
-    `MPRcc( voff  ,-0.08              ,"V"            ,-1.0           ,1.0            ,"Threshold voltage offset")
-    `MPRcc( minv  ,0.0              ,""            ,0.0           ,1.0            ,"Fitting parm for moderate inv in Vgsteff")
-    `MPRcc( voffl  ,0.0              ,""            ,0.0           ,1.0           ,"Length dependence parm for Vth offset")
+    `MPRnb( version ,4.8              ,""            ,"Parameter for model version")
+    `MPRnb( toxe  ,3.0e-9              ,"m"         ,"Electrical gate oxide")
+    `MPRnb( toxp  ,3.0e-9              ,"m"         ,"Physical gate oxide thickness")
+    `MPRnb( toxm  ,3.0e-9              ,"m"            ,"tox at which parameters are extracted")
+    `MPRnb( toxref  ,3.0e-9              ,"m"            ,"Target tox value")
+    `MPRnb( dtox  ,0.0              ,"m"            ,"Defined as (toxe - toxp)")
+    `MPRnb( epsrox  ,3.9              ,""            ,"Rel dielectric constant gate oxide")
+    `MPRnb( cdsc  ,2.4e-4              ,"F/m2"            ,"Drain/Source and channel coupling cap")
+    `MPRnb( cdscb  ,0.0              ,"F/(Vm2)"            ,"Body-bias dependence of cdsc")
+    `MPRnb( cdscd  ,0.0              ,"F/(Vm2)"            ,"Drain-bias dependence of cdsc")
+    `MPRnb( cit  ,0.0              ,"F/m2"            ,"Interface state capacitance")
+    `MPRnb( nfactor  ,1.0              ,""            ,"Subthreshold swing Coefficient")
+    `MPRnb( xj  ,1.5e-7              ,"m"            ,"Junction depth")
+    `MPRnb( vsat  ,8.0e4              ,"m/s"            ,"Saturation velocity at tnom")
+    `MPRnb( at  ,3.3e4              ,""            ,"Temperature coefficient of vsat")
+    `MPRnb( a0  ,1.0              ,""            ,"Non-uniform depletion width effect coeff")
+    `MPRnb( ags  ,0.0              ,"1/V"            ,"Gate bias coeff of Abulk.")
+    `MPRnb( a1  ,0.0              ,"1/V"            ,"Non-saturation effect coeff")
+    `MPRnb( a2  ,1.0              ,""            ,"Non-saturation effect coeff")
+    `MPRnb( keta  ,-0.047              ,"1/V"            ,"Body-bias coeff of non-u deplet width")
+    `MPRnb( nsub  ,6.0e16              ,"cm-3"            ,"Substrate doping concentration")
+    `MPRnb( ndep  ,1.7e17              ,"cm-3"            ,"Channel doping conc at the depl edge")
+    `MPRnb( nsd  ,1.0e20              ,"cm-3"            ,"S/D doping concentration")
+    `MPRnb( phin  ,0.0              ,"V"            ,"Adjusting parameter for surface potential")
+    `MPRnb( ngate  ,0.0             ,"cm-3"            ,"Poly-gate doping concentration")
+    `MPRnb( gamma1  ,0.0              ,""            ,"Vth body coeff")
+    `MPRnb( gamma2  ,0.0              ,""            ,"Vth body coeff")
+    `MPRnb( vbx  ,0.0              ,"V"            ,"Vth transition body Voltage")
+    `MPRnb( vbm  ,-3.0              ,"V"            ,"Maximum body voltage")
+    `MPRnb( xt  ,1.55e-7             ,"m"            ,"Doping depth")
+    `MPRnb( k1  ,0.5              ,"V-1/2"            ,"Bulk effect coeff 1")
+    `MPRnb( kt1  ,-0.11              ,""            ,"Temperature coeff of Vth")
+    `MPRnb( kt1l  ,0.0              ,""            ,"Temperature coeff of Vth")
+    `MPRnb( kt2  ,0.022             ,""            ,"Body-coeff of kt1")
+    `MPRnb( k2  ,0.0              ,""            ,"Bulk effect coeff 2")
+    `MPRnb( k3  ,80.0              ,""            ,"Narrow width effect coeff")
+    `MPRnb( k3b  ,0.0              ,"1/V"            ,"Body effect coeff of k3")
+    `MPRnb( w0  ,2.5e-6              ,"m"            ,"Narrow width effect parameter")
+    `MPRnb( dvtp0  ,0.0              ,"m"            ,"1st parm for Vth shift due to pocket")
+    `MPRnb( dvtp1  ,0.0              ,""            ,"2nd parm for Vth shift due to pocket")
+    `MPRnb( lpe0  ,1.74e-7          ,"m"            ,"Eq. length of pocket region at zero bias")
+    `MPRnb( lpeb  ,0.0              ,"m"            ,"Eq. length accounting for body")
+    `MPRnb( dvt0  ,2.2              ,""            ,"Short channel effect coeff. 0")
+    `MPRnb( dvt1  ,0.53              ,""            ,"Short channel effect coeff. 1")
+    `MPRnb( dvt2  ,-0.032           ,""            ,"Short channel effect coeff. 2")
+    `MPRnb( dvt0w  ,0.0              ,""            ,"Narrow Width coeff. 0")
+    `MPRnb( dvt1w  ,5.3e6              ,""            ,"Narrow Width effect coeff. 1")
+    `MPRnb( dvt2w  ,-0.032              ,""            ,"Narrow Width effect coeff. 2")
+    `MPRnb( drout  ,0.56              ,""            ,"DIBL coeff of output resistance")
+    `MPRnb( dsub  ,0.56              ,""            ,"DIBL coeff in the subthreshold region")
+    `MPRnb( vth0  ,0.7              ,"V"            ,"Threshold voltage")
+    `MPRnb( ua  ,1e-9              ,""            ,"Linear gate dependence of mobility")
+    `MPRnb( ua1  ,1.0e-9              ,""            ,"Temperature coeff of ua")
+    `MPRnb( ub  ,1e-19              ,""            ,"Quadratic gate dependence of mobility")
+    `MPRnb( ub1  ,-1.0e-18             ,""            ,"Temperature coeff of ub")
+    `MPRnb( uc  ,-0.0465              ,""            ,"Body-bias dependence of mobility")
+    `MPRnb( uc1  ,0.056            ,""            ,"Temperature coeff of uc")
+    `MPRnb( u0  ,0.067              ,"m^2/((Vs)"            ,"Low-field mobility at Tnom")
+    `MPRnb( eu  ,1.67              ,""            ,"Mobility exponent")
+    `MPRnb( ute  ,-1.5             ,""            ,"Temperature coeff of mobility")
+    `MPRnb( voff  ,-0.08              ,"V"            ,"Threshold voltage offset")
+    `MPRnb( minv  ,0.0              ,""            ,"Fitting parm for moderate inv in Vgsteff")
+    `MPRnb( voffl  ,0.0              ,""            ,"Length dependence parm for Vth offset")
     `MPRcc( tnom  ,$simparam("tnom") ,"C"            ,-200.0           ,300.0            ,"Parameter measurement temperature")
-    `MPRcc( cgso  ,0.0              ,"F"            ,0.0           ,1.0            ,"Gate-source overlap capacitance per width")
-    `MPRcc( cgdo  ,0.0              ,"F"            ,0.0           ,1.0            ,"Gate-drain overlap capacitance per width")
-    `MPRcc( cgbo  ,0.0              ,"F"            ,0.0           ,1.0            ,"Gate-bulk overlap capacitance per length")
-    `MPRcc( xpart  ,0.0              ,""            ,0.0           ,1.0           ,"Channel charge partitioning")
-    `MPRcc( delta  ,0.01              ,"V"            ,0.0           ,1.0           ,"Effective Vds parameter")
-    `MPRcc( rsh  ,0.0              ,"Ohm"            ,0.0           ,1.0e3             ,"Source-drain sheet resistance")
-    `MPRcc( rdsw  ,200.0              ,"Ohm"            ,0.0           ,1.0e4            ,"Source-drain resistance per width")
-    `MPRcc( rdswmin  ,0.0              ,"Ohm"            ,0.0           ,1.0         ,"Source-drain res per width at high Vg")
-    `MPRcc( rsw  ,100.0              ,"Ohm"            ,0.0           ,1.0e4             ,"Source resistance per width")
-    `MPRcc( rdw  ,100.0              ,"Ohm"            ,0.0           ,1.0e4             ,"Drain resistance per width")
-    `MPRcc( rdwmin  ,0.0              ,"Ohm"            ,0.0           ,1.0          ,"Drain res per width at high Vg")
-    `MPRcc( rswmin  ,0.0              ,"Ohm"            ,0.0           ,1.0          ,"Source res per width at high Vg")
-    `MPRcc( prwg  ,1.0              ,"1/V"            ,0.0           ,10.0            ,"Gate-bias effect on parasitic resistance")
-    `MPRcc( prwb  ,0.0              ,"V-1/2"            ,0.0           ,1.0            ,"Body-effect on parasitic resistance")
-    `MPRcc( prt  ,0.0              ,""            ,0.0           ,1.0             ,"Temperature coeff of parasitic resistance")
-    `MPRcc( eta0  ,0.08              ,""            ,0.0           ,1.0            ,"Subthreshold region DIBL coeff")
-    `MPRcc( etab  ,-0.07              ,"1/V"            ,-1.0           ,1.0            ,"Subthreshold region DIBL coeff")
-    `MPRcc( pclm  ,1.3              ,""            ,0.0           ,10.0            ,"Channel length modulation Coefficient")
-    `MPRcc( pdiblc1  ,0.39              ,""            ,0.0           ,1.0         ,"Drain-induced barrier lowering coeff")
-    `MPRcc( pdiblc2  ,0.0086            ,""            ,0.0           ,1.0         ,"Drain-induced barrier lowering coeff")
-    `MPRcc( pdiblcb  ,0.0              ,"1/V"            ,-1.0           ,1.0         ,"Body-eff on drain-ind barrier lowering")
-    `MPRcc( fprout  ,0.0              ,""            ,0.0           ,1.0          ,"Rout degradation coeff for pocket dev")
-    `MPRcc( pdits  ,0.0              ,""            ,0.0           ,1.0           ,"Coefficient for drain-induced Vth shifts")
-    `MPRcc( pditsl  ,0.0              ,"1/m"            ,0.0           ,1.0e8          ,"L dep of drain-induced Vth shifts")
-    `MPRcc( pditsd  ,0.0              ,"1/V"            ,0.0           ,1.0          ,"Vds dep of drain-induced Vth shifts")
-    `MPRcc( pscbe1  ,4.24e8              ,"V/m"            ,0.0           ,1.0e10          ,"Substrate current body-effect coeff")
-    `MPRcc( pscbe2  ,1.0e-5              ,"m/V"            ,0.0           ,1.0          ,"Substrate current body-effect coeff")
-    `MPRcc( pvag  ,0.0              ,""            ,0.0           ,1.0            ,"Gate dep of output resistance parameter")
-    `MPRcc( jss  ,1.0e-4              ,""            ,0.0           ,1.0             ,"Bottom S jun rev sat current density")
-    `MPRcc( jsws  ,0.0              ,""            ,0.0           ,1.0            ,"Iso edge sidewall S junc rev sat current")
-    `MPRcc( jswgs  ,0.0              ,""            ,0.0           ,1.0           ,"Gate edge S jun rev sat current density")
-    `MPRcc( pbs  ,1.0              ,"V"            ,0.0           ,3.0             ,"Source junction built-in potential")
-    `MPRoc( njs  ,1.0              ,""            ,0.0           ,10.0             ,"Source junction emission coeff")
-    `MPRcc( xtis  ,3.0              ,""            ,0.0           ,10.0            ,"Source junction current temperature exp")
-    `MPRcc( mjs  ,0.5              ,""            ,0.0           ,1.0             ,"Source bottom junction cap grading coeff")
-    `MPRcc( pbsws  ,1.0              ,"V"            ,0.0           ,3.0           ,"Source sidewall jun cap built in pot")
-    `MPRcc( mjsws  ,0.33              ,""            ,0.0           ,1.0           ,"Source sidewall jun cap grading coeff")
-    `MPRcc( pbswgs  ,1.0              ,""            ,0.0           ,3.0          ,"S (g side) swall jun cap built in")
-    `MPRcc( mjswgs  ,0.33              ,""            ,0.0           ,1.0          ,"S (g side) swall jun cap grading coeff")
-    `MPRcc( cjs  ,5.0e-4              ,"F"            ,0.0           ,1.0             ,"S bottom jun capacitance per unit area")
-    `MPRcc( cjsws  ,5.0e-10              ,"F"            ,0.0           ,1.0           ,"S sidewall jun cap per unit periphery")
-    `MPRcc( cjswgs  ,5.0e-10              ,"F"            ,0.0           ,1.0          ,"S (g side) swall jun cap per unit")
-    `MPRcc( jsd  ,1.0e-4            ,""            ,0.0           ,1.0             ,"Bottom D jun rev sat current density")
-    `MPRcc( jswd  ,0.0              ,""            ,0.0           ,1.0            ,"Iso edge swall drain jun rev sat current")
-    `MPRcc( jswgd  ,0.0              ,""            ,0.0           ,1.0           ,"Gate edge d jun rev sat current density")
-    `MPRcc( pbd  ,1.0              ,"V"            ,0.0           ,3.0             ,"Drain junction built-in potential")
-    `MPRcc( njd  ,0.0              ,""            ,0.0           ,1.0             ,"Drain junction emission coeff")
-    `MPRcc( xtid  ,0.0              ,""            ,0.0           ,10.0            ,"D junction current temperature exponent")
-    `MPRcc( mjd  ,0.5              ,""            ,0.0           ,1.0             ,"Drain bottom junc cap grading coeff")
-    `MPRcc( pbswd  ,1.0              ,"V"            ,0.0           ,3.0           ,"Drain swall jun cap built in potential")
-    `MPRcc( mjswd  ,0.33              ,""            ,0.0           ,1.0           ,"Drain swall jun cap grading coeff")
-    `MPRcc( pbswgd  ,1.0              ,"V"            ,0.0           ,3.0          ,"Drain (g side) swall jun cap built in")
-    `MPRcc( mjswgd  ,0.33              ,""            ,0.0           ,1.0          ,"D (g side) swall jun cap grading coeff")
-    `MPRcc( cjd  ,5.0e-4              ,""            ,0.0           ,1.0             ,"D bottom jun capacitance per unit area")
-    `MPRcc( cjswd  ,5.0e-10              ,""            ,0.0           ,1.0           ,"Drain swall jun cap per unit periphery")
-    `MPRcc( cjswgd  ,5.0e-10              ,""            ,0.0           ,1.0          ,"Drain (g side) swall jun cap per unit")
-    `MPRcc( vfbcv  ,-1.0              ,"V"            ,-3.0           ,3.0           ,"Flat Band Voltage parm for capmod=0")
-    `MPRcc( vfb  ,-1.0              ,"V"            ,-3.0           ,3.0             ,"Flat Band Voltage")
-    `MPRcc( tpb  ,0.0              ,""            ,0.0           ,1.0             ,"Temperature coeff of pb")
-    `MPRcc( tcj  ,0.0              ,""            ,0.0           ,1.0             ,"Temperature coeff of cj")
-    `MPRcc( tpbsw  ,0.0              ,""            ,0.0           ,1.0           ,"Temperature coeff of pbsw")
-    `MPRcc( tcjsw  ,0.0              ,""            ,0.0           ,1.0           ,"Temperature coeff of cjsw")
-    `MPRcc( tpbswg  ,0.0              ,""            ,0.0           ,1.0          ,"Temperature coeff of pbswg")
-    `MPRcc( tcjswg  ,0.0              ,""            ,0.0           ,1.0          ,"Temperature coeff of cjswg")
-    `MPRcc( acde  ,1.0              ,"m/V"            ,0.0           ,1.0            ,"Exp coeff for finite charge thickness")
-    `MPRcc( moin  ,15.0              ,""            ,0.0           ,100.0            ,"Coeff for gate-bias dep surf potential")
-    `MPRcc( noff  ,1.0              ,""            ,0.0           ,3.0            ,"C-V turn-on/off parameter")
-    `MPRcc( voffcv  ,0.0              ,"V"            ,-1.0           ,1.0          ,"C-V lateral-shift parameter")
-    `MPRcc( dmcg  ,0.0              ,"m"            ,0.0           ,1.0            ,"Distance of Mid-Contact to Gate edge")
-    `MPRcc( dmci  ,0.0              ,"m"            ,0.0           ,1.0            ,"Distance of Mid-Contact to Isolation")
-    `MPRcc( dmdg  ,0.0              ,"m"            ,0.0           ,1.0            ,"Distance of Mid-Diffusion to Gate edge")
-    `MPRcc( dmcgt  ,0.0              ,"m"            ,0.0           ,1.0           ,"Dist of Mid-Contact to Gate edge in Test")
-    `MPRcc( xgw  ,0.0              ,"m"            ,0.0           ,1.0             ,"Dist from gate contact center to dev edge")
-    `MPRcc( xgl  ,0.0              ,"m"            ,0.0           ,1.0             ,"Variation in Ldrawn")
-    `MPRcc( rshg  ,0.1              ,"Ohm"            ,0.0           ,100.0            ,"Gate sheet resistance")
-    `MPRoc( ngcon  ,1.0              ,""            ,0.0           ,1.0e4           ,"Number of gate contacts")
-    `MPRcc( xrcrg1  ,12.0              ,""            ,0.0           ,100.0          ,"1st fitting parm the bias-dependent Rg")
-    `MPRcc( xrcrg2  ,1.0              ,""            ,0.0           ,10.0          ,"2nd fitting parm the bias-dependent Rg")
-    `MPRcc( lint  ,0.0              ,"m"            ,0.0           ,1.0            ,"Length reduction parameter")
-    `MPRcc( ll  ,0.0              ,"m"            ,0.0           ,1.0              ,"Length reduction parameter")
-    `MPRcc( llc  ,0.0              ,"m"            ,0.0           ,1.0             ,"Length reduction parameter for CV")
-    `MPRcc( lln  ,1.0              ,"m"            ,0.0           ,10.0             ,"Length reduction parameter")
-    `MPRcc( lw  ,0.0              ,"m"            ,0.0           ,1.0              ,"Length reduction parameter")
-    `MPRcc( lwc  ,0.0              ,"m"            ,0.0           ,1.0             ,"Length reduction parameter for CV")
-    `MPRcc( lwn  ,0.0              ,"m"            ,0.0           ,1.0             ,"Length reduction parameter")
-    `MPRcc( lwl  ,0.0              ,"m"            ,0.0           ,1.0             ,"Length reduction parameter")
-    `MPRcc( lwlc  ,0.0              ,"m"            ,0.0           ,1.0            ,"Length reduction parameter for CV")
-    `MPRcc( lmin  ,0.0              ,"m"            ,0.0           ,1.0            ,"Minimum length for the model")
-    `MPRcc( lmax  ,1.0              ,"m"            ,0.0           ,10.0            ,"Maximum length for the model")
-    `MPRcc( wr  ,1.0              ,""            ,0.0           ,10.0              ,"Width dependence of rds")
-    `MPRcc( wint  ,0.0              ,"m"            ,0.0           ,1.0            ,"Width reduction parameter")
-    `MPRcc( dwg  ,0.0              ,""            ,0.0           ,1.0             ,"Width reduction parameter")
-    `MPRcc( dwb  ,0.0              ,""            ,0.0           ,1.0             ,"Width reduction parameter")
-    `MPRcc( wl  ,0.0              ,"m"            ,0.0           ,1.0              ,"Width reduction parameter")
-    `MPRcc( wlc  ,1.0              ,"m"            ,0.0           ,10.0             ,"Width reduction parameter for CV")
-    `MPRcc( wln  ,1.0              ,"m"            ,0.0           ,10.0             ,"Width reduction parameter")
-    `MPRcc( ww  ,0.0              ,"m"            ,0.0           ,1.0              ,"Width reduction parameter")
-    `MPRcc( wwc  ,0.0              ,"m"            ,0.0           ,1.0             ,"Width reduction parameter for CV")
-    `MPRcc( wwn  ,1.0              ,"m"            ,0.0           ,10.0             ,"Width reduction parameter")
-    `MPRcc( wwl  ,0.0              ,"m"            ,0.0           ,1.0             ,"Width reduction parameter")
-    `MPRcc( wwlc  ,0.0              ,"m"            ,0.0           ,1.0            ,"Width reduction parameter for CV")
-    `MPRcc( wmin  ,0.0              ,"m"            ,0.0           ,1.0            ,"Minimum width for the model")
-    `MPRcc( wmax  ,1.0              ,"m"            ,0.0           ,10.0            ,"Maximum width for the model")
-    `MPRcc( b0  ,0.0              ,"m"            ,-1.0           ,1.0              ,"Abulk narrow width parameter")
-    `MPRcc( b1  ,0.0              ,"m"            ,0.0           ,1.0              ,"Abulk narrow width parameter")
-    `MPRcc( cgsl  ,0.0              ,"F"            ,0.0           ,1.0            ,"New C-V model parameter")
-    `MPRcc( cgdl  ,0.0              ,"F"            ,0.0           ,1.0            ,"New C-V model parameter")
-    `MPRcc( ckappas  ,0.6              ,"V"            ,0.0           ,3.0         ,"S/G overlap C-V parameter")
-    `MPRcc( ckappad  ,0.6              ,"V"            ,0.0           ,3.0         ,"D/G overlap C-V parameter")
-    `MPRcc( cf  ,0.0              ,"F"            ,0.0           ,1.0              ,"Fringe capacitance parameter")
-    `MPRcc( clc  ,1.0e-7              ,"F"            ,0.0           ,1.0             ,"Vdsat parameter for C-V model")
-    `MPRcc( cle  ,0.6              ,"F"            ,0.0           ,2.0             ,"Vdsat parameter for C-V model")
-    `MPRcc( dwc  ,0.0              ,"m"            ,0.0           ,1.0             ,"Delta W for C-V model")
-    `MPRcc( dlc  ,0.0              ,"m"            ,0.0           ,1.0             ,"Delta L for C-V model")
-    `MPRcc( xw  ,0.0              ,"m"            ,-1.0           ,1.0              ,"W offset for chan width due to mask/etch")
-    `MPRcc( xl  ,0.0              ,"m"            ,-1.0           ,1.0              ,"L offset for chan length due to mask/etch")
-    `MPRcc( dlcig  ,0.0              ,"m"            ,0.0           ,1.0           ,"Delta L for Igs model")
-    `MPRcc( dlcigd  ,0.0              ,"m"            ,0.0           ,1.0          ,"Delta L for Igd model")
-    `MPRcc( dwj  ,0.0              ,""            ,0.0           ,1.0             ,"Delta W for S/D junctions")
-    `MPRcc( alpha0  ,0.0              ,"m/V"            ,0.0           ,1.0          ,"substrate current model parameter")
-    `MPRcc( alpha1  ,0.0              ,"1/V"            ,0.0           ,1.0          ,"substrate current model parameter")
-    `MPRcc( beta0  ,0.0              ,"1/V"            ,0.0           ,100.0           ,"substrate current model parameter")
-    `MPRcc( agidl  ,0.0              ,"mS"            ,0.0           ,1.0           ,"Pre-exponential constant for GIDL")
-    `MPRcc( bgidl  ,2.3e9              ,"V/m"            ,0.0           ,1.0e10           ,"Exponential constant for GIDL")
-    `MPRcc( cgidl  ,0.5              ,"V3"            ,0.0           ,1.0           ,"Parm for body-bias dependence of GIDL")
-    `MPRcc( egidl  ,0.8              ,"V"            ,0.0           ,1.0           ,"Fitting parameter for Bandbending")
-    `MPRcc( aigc  ,1.36e-2              ,""            ,0.0           ,1.0            ,"Parameter for Igc")
-    `MPRcc( bigc  ,1.71e-3              ,""            ,0.0           ,1.0            ,"Parameter for Igc")
-    `MPRcc( cigc  ,0.075              ,""            ,0.0           ,1.0            ,"Parameter for Igc")
-    `MPRcc( aigsd  ,0.0              ,""            ,0.0           ,1.0           ,"Parameter for Igs d")
-    `MPRcc( bigsd  ,0.0              ,""            ,0.0           ,1.0           ,"Parameter for Igs d")
-    `MPRcc( cigsd  ,0.0              ,""            ,0.0           ,1.0           ,"Parameter for Igs d")
-    `MPRcc( aigbacc  ,9.49e-4              ,""            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( bigbacc  ,1.71e-3              ,""            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( cigbacc  ,0.075              ,"1/V"            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( aigbinv  ,1.11e-2              ,""            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( bigbinv  ,9.49e-4              ,""            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( cigbinv  ,0.006              ,"1/V"            ,0.0           ,1.0         ,"Parameter for Igb")
-    `MPRcc( nigc  ,1.0              ,""            ,0.0           ,3.0            ,"Parameter for Igc slope")
-    `MPRcc( nigbinv  ,3.0              ,""            ,0.0           ,5.0         ,"Parameter for Igbinv slope")
-    `MPRcc( nigbacc  ,1.0              ,""            ,0.0           ,3.0         ,"Parameter for Igbacc slope")
-    `MPRcc( ntox  ,1.0              ,""            ,0.0           ,3.0            ,"Exponent for Tox ratio")
-    `MPRcc( eigbinv  ,1.1              ,"V"            ,0.0           ,3.0         ,"Parm for the Si bandgap for Igbinv")
-    `MPRcc( pigcd  ,1.0              ,""            ,0.0           ,3.0           ,"Parameter for Igc partition")
-    `MPRcc( poxedge  ,1.0              ,""            ,0.0           ,3.0         ,"Factor for the gate edge Tox")
-    `MPRcc( ijthsfwd  ,0.1              ,"A"            ,0.0           ,1.0        ,"Forw S diode forw limiting current")
-    `MPRcc( ijthdfwd  ,0.1              ,"A"            ,0.0           ,1.0        ,"Forw D diode forward limiting current")
-    `MPRcc( ijthsrev  ,0.1              ,"A"            ,0.0           ,1.0        ,"Rev S diode forward limiting current")
-    `MPRcc( ijthdrev  ,0.1              ,"A"            ,0.0           ,1.0        ,"Rev D diode forward limiting current")
-    `MPRcc( xjbvs  ,1.0              ,""            ,0.0           ,100.0           ,"Fitting parm for S diode brkdown current")
-    `MPRcc( xjbvd  ,1.0              ,""            ,0.0           ,100.0           ,"Fitting parm for D diode brkdwn current")
-    `MPRcc( bvs  ,10.0              ,"V"            ,0.0           ,500.0             ,"Source diode breakdown voltage")
-    `MPRcc( bvd  ,10.0              ,"V"            ,0.0           ,500.0             ,"Drain diode breakdown voltage")
-    `MPRcc( gbmin  ,1.0e-12          ,""            ,0.0           ,1.0           ,"Minimum body conductance")
-    `MPRcc( rbdb  ,50.0              ,"Ohm"            ,0.0           ,1000.0            ,"Resistance between bNode and dbNode")
-    `MPRcc( rbpb  ,50.0              ,"Ohm"            ,0.0           ,1000.0            ,"Resistance between bNodePrime and bNode")
-    `MPRcc( rbsb  ,50.0              ,"Ohm"            ,0.0           ,1000.0            ,"Resistance between bNode and sbNode")
-    `MPRcc( rbps  ,50.0              ,"Ohm"            ,0.0           ,1000.0            ,"Resistance between bNodePrime and sbNode")
-    `MPRcc( rbpd  ,50.0              ,"Ohm"            ,0.0           ,1000.0            ,"Resistance between bNodePrime and bNode")
+    `MPRnb( cgso  ,0.0              ,"F"            ,"Gate-source overlap capacitance per width")
+    `MPRnb( cgdo  ,0.0              ,"F"            ,"Gate-drain overlap capacitance per width")
+    `MPRnb( cgbo  ,0.0              ,"F"            ,"Gate-bulk overlap capacitance per length")
+    `MPRnb( xpart  ,0.0              ,""            ,"Channel charge partitioning")
+    `MPRnb( delta  ,0.01              ,"V"            ,"Effective Vds parameter")
+    `MPRnb( rsh  ,0.0              ,"Ohm"            ,"Source-drain sheet resistance")
+    `MPRnb( rdsw  ,200.0              ,"Ohm"            ,"Source-drain resistance per width")
+    `MPRnb( rdswmin  ,0.0              ,"Ohm"            ,"Source-drain res per width at high Vg")
+    `MPRnb( rsw  ,100.0              ,"Ohm"            ,"Source resistance per width")
+    `MPRnb( rdw  ,100.0              ,"Ohm"            ,"Drain resistance per width")
+    `MPRnb( rdwmin  ,0.0              ,"Ohm"            ,"Drain res per width at high Vg")
+    `MPRnb( rswmin  ,0.0              ,"Ohm"            ,"Source res per width at high Vg")
+    `MPRnb( prwg  ,1.0              ,"1/V"            ,"Gate-bias effect on parasitic resistance")
+    `MPRnb( prwb  ,0.0              ,"V-1/2"            ,"Body-effect on parasitic resistance")
+    `MPRnb( prt  ,0.0              ,""            ,"Temperature coeff of parasitic resistance")
+    `MPRnb( eta0  ,0.08              ,""            ,"Subthreshold region DIBL coeff")
+    `MPRnb( etab  ,-0.07              ,"1/V"            ,"Subthreshold region DIBL coeff")
+    `MPRnb( pclm  ,1.3              ,""            ,"Channel length modulation Coefficient")
+    `MPRnb( pdiblc1  ,0.39              ,""            ,"Drain-induced barrier lowering coeff")
+    `MPRnb( pdiblc2  ,0.0086            ,""            ,"Drain-induced barrier lowering coeff")
+    `MPRnb( pdiblcb  ,0.0              ,"1/V"            ,"Body-eff on drain-ind barrier lowering")
+    `MPRnb( fprout  ,0.0              ,""            ,"Rout degradation coeff for pocket dev")
+    `MPRnb( pdits  ,0.0              ,""            ,"Coefficient for drain-induced Vth shifts")
+    `MPRnb( pditsl  ,0.0              ,"1/m"            ,"L dep of drain-induced Vth shifts")
+    `MPRnb( pditsd  ,0.0              ,"1/V"            ,"Vds dep of drain-induced Vth shifts")
+    `MPRnb( pscbe1  ,4.24e8              ,"V/m"            ,"Substrate current body-effect coeff")
+    `MPRnb( pscbe2  ,1.0e-5              ,"m/V"            ,"Substrate current body-effect coeff")
+    `MPRnb( pvag  ,0.0              ,""            ,"Gate dep of output resistance parameter")
+    `MPRnb( jss  ,1.0e-4              ,""            ,"Bottom S jun rev sat current density")
+    `MPRnb( jsws  ,0.0              ,""            ,"Iso edge sidewall S junc rev sat current")
+    `MPRnb( jswgs  ,0.0              ,""            ,"Gate edge S jun rev sat current density")
+    `MPRnb( pbs  ,1.0              ,"V"            ,"Source junction built-in potential")
+    `MPRnb( njs  ,1.0              ,""            ,"Source junction emission coeff")
+    `MPRnb( xtis  ,3.0              ,""            ,"Source junction current temperature exp")
+    `MPRnb( mjs  ,0.5              ,""            ,"Source bottom junction cap grading coeff")
+    `MPRnb( pbsws  ,1.0              ,"V"            ,"Source sidewall jun cap built in pot")
+    `MPRnb( mjsws  ,0.33              ,""            ,"Source sidewall jun cap grading coeff")
+    `MPRnb( pbswgs  ,1.0              ,""            ,"S (g side) swall jun cap built in")
+    `MPRnb( mjswgs  ,0.33              ,""            ,"S (g side) swall jun cap grading coeff")
+    `MPRnb( cjs  ,5.0e-4              ,"F"            ,"S bottom jun capacitance per unit area")
+    `MPRnb( cjsws  ,5.0e-10              ,"F"            ,"S sidewall jun cap per unit periphery")
+    `MPRnb( cjswgs  ,5.0e-10              ,"F"            ,"S (g side) swall jun cap per unit")
+    `MPRnb( jsd  ,1.0e-4            ,""            ,"Bottom D jun rev sat current density")
+    `MPRnb( jswd  ,0.0              ,""            ,"Iso edge swall drain jun rev sat current")
+    `MPRnb( jswgd  ,0.0              ,""            ,"Gate edge d jun rev sat current density")
+    `MPRnb( pbd  ,1.0              ,"V"            ,"Drain junction built-in potential")
+    `MPRnb( njd  ,0.0              ,""            ,"Drain junction emission coeff")
+    `MPRnb( xtid  ,0.0              ,""            ,"D junction current temperature exponent")
+    `MPRnb( mjd  ,0.5              ,""            ,"Drain bottom junc cap grading coeff")
+    `MPRnb( pbswd  ,1.0              ,"V"            ,"Drain swall jun cap built in potential")
+    `MPRnb( mjswd  ,0.33              ,""            ,"Drain swall jun cap grading coeff")
+    `MPRnb( pbswgd  ,1.0              ,"V"            ,"Drain (g side) swall jun cap built in")
+    `MPRnb( mjswgd  ,0.33              ,""            ,"D (g side) swall jun cap grading coeff")
+    `MPRnb( cjd  ,5.0e-4              ,""            ,"D bottom jun capacitance per unit area")
+    `MPRnb( cjswd  ,5.0e-10              ,""            ,"Drain swall jun cap per unit periphery")
+    `MPRnb( cjswgd  ,5.0e-10              ,""            ,"Drain (g side) swall jun cap per unit")
+    `MPRnb( vfbcv  ,-1.0              ,"V"            ,"Flat Band Voltage parm for capmod=0")
+    `MPRnb( vfb  ,-1.0              ,"V"            ,"Flat Band Voltage")
+    `MPRnb( tpb  ,0.0              ,""            ,"Temperature coeff of pb")
+    `MPRnb( tcj  ,0.0              ,""            ,"Temperature coeff of cj")
+    `MPRnb( tpbsw  ,0.0              ,""            ,"Temperature coeff of pbsw")
+    `MPRnb( tcjsw  ,0.0              ,""            ,"Temperature coeff of cjsw")
+    `MPRnb( tpbswg  ,0.0              ,""            ,"Temperature coeff of pbswg")
+    `MPRnb( tcjswg  ,0.0              ,""            ,"Temperature coeff of cjswg")
+    `MPRnb( acde  ,1.0              ,"m/V"            ,"Exp coeff for finite charge thickness")
+    `MPRnb( moin  ,15.0              ,""            ,"Coeff for gate-bias dep surf potential")
+    `MPRnb( noff  ,1.0              ,""            ,"C-V turn-on/off parameter")
+    `MPRnb( voffcv  ,0.0              ,"V"            ,"C-V lateral-shift parameter")
+    `MPRnb( dmcg  ,0.0              ,"m"            ,"Distance of Mid-Contact to Gate edge")
+    `MPRnb( dmci  ,0.0              ,"m"            ,"Distance of Mid-Contact to Isolation")
+    `MPRnb( dmdg  ,0.0              ,"m"            ,"Distance of Mid-Diffusion to Gate edge")
+    `MPRnb( dmcgt  ,0.0              ,"m"            ,"Dist of Mid-Contact to Gate edge in Test")
+    `MPRnb( xgw  ,0.0              ,"m"            ,"Dist from gate contact center to dev edge")
+    `MPRnb( xgl  ,0.0              ,"m"            ,"Variation in Ldrawn")
+    `MPRnb( rshg  ,0.1              ,"Ohm"            ,"Gate sheet resistance")
+    `MPRnb( ngcon  ,1.0              ,""            ,"Number of gate contacts")
+    `MPRnb( xrcrg1  ,12.0              ,""            ,"1st fitting parm the bias-dependent Rg")
+    `MPRnb( xrcrg2  ,1.0              ,""            ,"2nd fitting parm the bias-dependent Rg")
+    `MPRnb( lint  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( ll  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( llc  ,0.0              ,"m"            ,"Length reduction parameter for CV")
+    `MPRnb( lln  ,1.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( lw  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( lwc  ,0.0              ,"m"            ,"Length reduction parameter for CV")
+    `MPRnb( lwn  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( lwl  ,0.0              ,"m"            ,"Length reduction parameter")
+    `MPRnb( lwlc  ,0.0              ,"m"            ,"Length reduction parameter for CV")
+    `MPRnb( lmin  ,0.0              ,"m"            ,"Minimum length for the model")
+    `MPRnb( lmax  ,1.0              ,"m"            ,"Maximum length for the model")
+    `MPRnb( wr  ,1.0              ,""            ,"Width dependence of rds")
+    `MPRnb( wint  ,0.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( dwg  ,0.0              ,""            ,"Width reduction parameter")
+    `MPRnb( dwb  ,0.0              ,""            ,"Width reduction parameter")
+    `MPRnb( wl  ,0.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( wlc  ,1.0              ,"m"            ,"Width reduction parameter for CV")
+    `MPRnb( wln  ,1.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( ww  ,0.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( wwc  ,0.0              ,"m"            ,"Width reduction parameter for CV")
+    `MPRnb( wwn  ,1.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( wwl  ,0.0              ,"m"            ,"Width reduction parameter")
+    `MPRnb( wwlc  ,0.0              ,"m"            ,"Width reduction parameter for CV")
+    `MPRnb( wmin  ,0.0              ,"m"            ,"Minimum width for the model")
+    `MPRnb( wmax  ,1.0              ,"m"            ,"Maximum width for the model")
+    `MPRnb( b0  ,0.0              ,"m"            ,"Abulk narrow width parameter")
+    `MPRnb( b1  ,0.0              ,"m"            ,"Abulk narrow width parameter")
+    `MPRnb( cgsl  ,0.0              ,"F"            ,"New C-V model parameter")
+    `MPRnb( cgdl  ,0.0              ,"F"            ,"New C-V model parameter")
+    `MPRnb( ckappas  ,0.6              ,"V"            ,"S/G overlap C-V parameter")
+    `MPRnb( ckappad  ,0.6              ,"V"            ,"D/G overlap C-V parameter")
+    `MPRnb( cf  ,0.0              ,"F"            ,"Fringe capacitance parameter")
+    `MPRnb( clc  ,1.0e-7              ,"F"            ,"Vdsat parameter for C-V model")
+    `MPRnb( cle  ,0.6              ,"F"            ,"Vdsat parameter for C-V model")
+    `MPRnb( dwc  ,0.0              ,"m"            ,"Delta W for C-V model")
+    `MPRnb( dlc  ,0.0              ,"m"            ,"Delta L for C-V model")
+    `MPRnb( xw  ,0.0              ,"m"            ,"W offset for chan width due to mask/etch")
+    `MPRnb( xl  ,0.0              ,"m"            ,"L offset for chan length due to mask/etch")
+    `MPRnb( dlcig  ,0.0              ,"m"            ,"Delta L for Igs model")
+    `MPRnb( dlcigd  ,0.0              ,"m"            ,"Delta L for Igd model")
+    `MPRnb( dwj  ,0.0              ,""            ,"Delta W for S/D junctions")
+    `MPRnb( alpha0  ,0.0              ,"m/V"            ,"substrate current model parameter")
+    `MPRnb( alpha1  ,0.0              ,"1/V"            ,"substrate current model parameter")
+    `MPRnb( beta0  ,0.0              ,"1/V"            ,"substrate current model parameter")
+    `MPRnb( agidl  ,0.0              ,"mS"            ,"Pre-exponential constant for GIDL")
+    `MPRnb( bgidl  ,2.3e9              ,"V/m"            ,"Exponential constant for GIDL")
+    `MPRnb( cgidl  ,0.5              ,"V3"            ,"Parm for body-bias dependence of GIDL")
+    `MPRnb( egidl  ,0.8              ,"V"            ,"Fitting parameter for Bandbending")
+    `MPRnb( aigc  ,1.36e-2              ,""            ,"Parameter for Igc")
+    `MPRnb( bigc  ,1.71e-3              ,""            ,"Parameter for Igc")
+    `MPRnb( cigc  ,0.075              ,""            ,"Parameter for Igc")
+    `MPRnb( aigsd  ,0.0              ,""            ,"Parameter for Igs d")
+    `MPRnb( bigsd  ,0.0              ,""            ,"Parameter for Igs d")
+    `MPRnb( cigsd  ,0.0              ,""            ,"Parameter for Igs d")
+    `MPRnb( aigbacc  ,9.49e-4              ,""            ,"Parameter for Igb")
+    `MPRnb( bigbacc  ,1.71e-3              ,""            ,"Parameter for Igb")
+    `MPRnb( cigbacc  ,0.075              ,"1/V"            ,"Parameter for Igb")
+    `MPRnb( aigbinv  ,1.11e-2              ,""            ,"Parameter for Igb")
+    `MPRnb( bigbinv  ,9.49e-4              ,""            ,"Parameter for Igb")
+    `MPRnb( cigbinv  ,0.006              ,"1/V"            ,"Parameter for Igb")
+    `MPRnb( nigc  ,1.0              ,""            ,"Parameter for Igc slope")
+    `MPRnb( nigbinv  ,3.0              ,""            ,"Parameter for Igbinv slope")
+    `MPRnb( nigbacc  ,1.0              ,""            ,"Parameter for Igbacc slope")
+    `MPRnb( ntox  ,1.0              ,""            ,"Exponent for Tox ratio")
+    `MPRnb( eigbinv  ,1.1              ,"V"            ,"Parm for the Si bandgap for Igbinv")
+    `MPRnb( pigcd  ,1.0              ,""            ,"Parameter for Igc partition")
+    `MPRnb( poxedge  ,1.0              ,""            ,"Factor for the gate edge Tox")
+    `MPRnb( ijthsfwd  ,0.1              ,"A"            ,"Forw S diode forw limiting current")
+    `MPRnb( ijthdfwd  ,0.1              ,"A"            ,"Forw D diode forward limiting current")
+    `MPRnb( ijthsrev  ,0.1              ,"A"            ,"Rev S diode forward limiting current")
+    `MPRnb( ijthdrev  ,0.1              ,"A"            ,"Rev D diode forward limiting current")
+    `MPRnb( xjbvs  ,1.0              ,""            ,"Fitting parm for S diode brkdown current")
+    `MPRnb( xjbvd  ,1.0              ,""            ,"Fitting parm for D diode brkdwn current")
+    `MPRnb( bvs  ,10.0              ,"V"            ,"Source diode breakdown voltage")
+    `MPRnb( bvd  ,10.0              ,"V"            ,"Drain diode breakdown voltage")
+    `MPRnb( gbmin  ,1.0e-12          ,""            ,"Minimum body conductance")
+    `MPRnb( rbdb  ,50.0              ,"Ohm"            ,"Resistance between bNode and dbNode")
+    `MPRnb( rbpb  ,50.0              ,"Ohm"            ,"Resistance between bNodePrime and bNode")
+    `MPRnb( rbsb  ,50.0              ,"Ohm"            ,"Resistance between bNode and sbNode")
+    `MPRnb( rbps  ,50.0              ,"Ohm"            ,"Resistance between bNodePrime and sbNode")
+    `MPRnb( rbpd  ,50.0              ,"Ohm"            ,"Resistance between bNodePrime and bNode")
     `MPRnb( lcdsc  ,0.0              ,""                                           ,"Length dependence of cdsc")
     `MPRnb( lcdscb  ,0.0              ,""                                          ,"Length dependence of cdscb")
     `MPRnb( lcdscd  ,0.0              ,""                                          ,"Length dependence of cdscd")
@@ -1177,298 +1193,300 @@ module bsim4va(d, g, s, b);
     `MPRnb( pxrcrg1  ,0.0              ,""                                         ,"Cross-term dependence of xrcrg1")
     `MPRnb( pxrcrg2  ,0.0              ,""                                         ,"Cross-term dependence of xrcrg2")
     `MPRnb( peu  ,0.0              ,""                                             ,"Cross-term dependence of eu")
-    `MPRcc( noia  ,6.25e41              ,""            ,0.0           ,1.0e60            ,"Flicker noise parameter")
-    `MPRcc( noib  ,3.125e26              ,""            ,0.0           ,1.0e40            ,"Flicker noise parameter")
+    `MPRnb( noia  ,6.25e41              ,""            ,"Flicker noise parameter")
+    `MPRnb( noib  ,3.125e26              ,""            ,"Flicker noise parameter")
     // ngspice b4set.c defaults NOIC to 8.75e9, the oracle; the upstream VA had
     // 8.75 within [0, 100] (#80).
-    `MPRco( noic  ,8.75e9            ,""            ,0.0           ,inf              ,"Flicker noise parameter")
-    `MPRcc( tnoia  ,1.5              ,""            ,0.0           ,10.0           ,"Thermal noise parameter")
-    `MPRcc( tnoib  ,3.5              ,""            ,0.0           ,10.0           ,"Thermal noise parameter")
-    `MPRcc( tnoic  ,0.0              ,""            ,0.0           ,1.0           ,"Thermal noise parameter")
-    `MPRcc( ntnoi  ,1.0              ,""            ,0.0           ,10.0           ,"Thermal noise parameter")
-    `MPRcc( em  ,4.1e7              ,""            ,0.0           ,1.0e12              ,"Flicker noise parameter")
-    `MPRcc( ef  ,1.0              ,""            ,0.0           ,10.0              ,"Flicker noise frequency exponent")
-    `MPRcc( af  ,1.0              ,""            ,0.0           ,10.0              ,"Flicker noise exponent")
-    `MPRcc( kf  ,0.0              ,""            ,0.0           ,1.0              ,"Flicker noise coeff")
+    `MPRnb( noic  ,8.75e9            ,""            ,"Flicker noise parameter")
+    `MPRnb( lintnoi  ,0.0              ,"m"            ,"Offset of the channel length for the flicker noise")
+    `MPRnb( tnoia  ,1.5              ,""            ,"Thermal noise parameter")
+    `MPRnb( tnoib  ,3.5              ,""            ,"Thermal noise parameter")
+    `MPRnb( tnoic  ,0.0              ,""            ,"Thermal noise parameter")
+    `MPRnb( ntnoi  ,1.0              ,""            ,"Thermal noise parameter")
+    `MPRnb( em  ,4.1e7              ,""            ,"Flicker noise parameter")
+    `MPRnb( ef  ,1.0              ,""            ,"Flicker noise frequency exponent")
+    `MPRnb( af  ,1.0              ,""            ,"Flicker noise exponent")
+    `MPRnb( kf  ,0.0              ,""            ,"Flicker noise coeff")
 
     //  BSIM4.3
 
     `IPRnb( sa           ,0.0            ,"m"                                     ,"Distance between OD edge to Poly" )
     `IPRnb( sb           ,0.0            ,"m"                                     ,"Distance between OD edge to Poly (other side)" )
     `IPRnb( sd           ,0.0            ,"m"                                     ,"Distance between neighboring fingers" )
-    `MPRoc( saref  ,1e-6              ,"m"            ,0.0           ,1.0           ,"Reference distance between OD and edge to poly of one side")
-    `MPRoc( sbref  ,1e-6              ,"m"            ,0.0           ,1.0           ,"Reference distance between OD and edge to poly of the other side")
-    `MPRcc( wlod  ,0.0              ,"m"            ,0.0           ,1.0            ,"Width parameter for stress effect")
-    `MPRcc( ku0  ,0.0              ,"m"            ,-1.0           ,1.0             ,"Mobility degradation/enhancement coefficient for stress effect")
-    `MPRcc( kvsat  ,0.0              ,"m"            ,0.0           ,1.0           ,"Saturation velocity degradation/enhancement parameter for stress effect")
-    `MPRcc( tku0  ,0.0              ,""            ,0.0           ,1.0            ,"Temperature coefficient of KU0")
+    `MPRnb( saref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of one side")
+    `MPRnb( sbref  ,1e-6              ,"m"            ,"Reference distance between OD and edge to poly of the other side")
+    `MPRnb( wlod  ,0.0              ,"m"            ,"Width parameter for stress effect")
+    `MPRnb( ku0  ,0.0              ,"m"            ,"Mobility degradation/enhancement coefficient for stress effect")
+    `MPRnb( kvsat  ,0.0              ,"m"            ,"Saturation velocity degradation/enhancement parameter for stress effect")
+    `MPRnb( tku0  ,0.0              ,""            ,"Temperature coefficient of KU0")
     `MPRnb( lku0  ,0.0              ,""                                           ,"Length dependence of ku0")
     `MPRnb( wku0  ,0.0              ,""                                           ,"Width dependence of ku0")
     `MPRnb( pku0  ,0.0              ,""                                           ,"Cross-term dependence of ku0")
-    `MPRcc( llodku0  ,0.0              ,""            ,0.0           ,10.0         ,"Length parameter for u0 stress effect")
-    `MPRcc( wlodku0  ,0.0              ,""            ,0.0           ,10.0         ,"Width parameter for u0 stress effect")
-    `MPRcc( kvth0  ,0.0              ,"Vm"            ,-1.0           ,1.0           ,"Threshold shift parameter for stress effect")
+    `MPRnb( llodku0  ,0.0              ,""            ,"Length parameter for u0 stress effect")
+    `MPRnb( wlodku0  ,0.0              ,""            ,"Width parameter for u0 stress effect")
+    `MPRnb( kvth0  ,0.0              ,"Vm"            ,"Threshold shift parameter for stress effect")
     `MPRnb( lkvth0  ,0.0              ,""                                         ,"Length dependence of kvth0")
     `MPRnb( wkvth0  ,0.0              ,""                                         ,"Width dependence of kvth0")
     `MPRnb( pkvth0  ,0.0              ,""                                        ,"Cross-term dependence of kvth0")
-    `MPRcc( llodvth  ,0.0              ,""            ,0.0           ,1.0         ,"Length parameter for Vth stress effect")
-    `MPRcc( wlodvth  ,0.0              ,""            ,0.0           ,1.0         ,"Width parameter for Vth stress effect")
-    `MPRcc( stk2  ,0.0              ,"m"            ,0.0           ,1.0            ,"K2 shift factor related to Vth0 change")
-    `MPRoc( lodk2  ,1.0              ,""            ,0.0           ,10.0           ,"K2 shift modification factor for stress effect")
-    `MPRcc( steta0  ,0.0              ,"m"            ,0.0           ,1.0          ,"eta0 shift factor related to Vth0 change")
-    `MPRoc( lodeta0  ,1.0              ,""            ,0.0           ,10.0         ,"eta0 shift modification factor for stress effect")
-    `MPRcc( xn  ,3.0              ,""            ,0.0           ,10.0              ,"Velocity back scattering")
+    `MPRnb( llodvth  ,0.0              ,""            ,"Length parameter for Vth stress effect")
+    `MPRnb( wlodvth  ,0.0              ,""            ,"Width parameter for Vth stress effect")
+    `MPRnb( stk2  ,0.0              ,"m"            ,"K2 shift factor related to Vth0 change")
+    `MPRnb( lodk2  ,1.0              ,""            ,"K2 shift modification factor for stress effect")
+    `MPRnb( steta0  ,0.0              ,"m"            ,"eta0 shift factor related to Vth0 change")
+    `MPRnb( lodeta0  ,1.0              ,""            ,"eta0 shift modification factor for stress effect")
+    `MPRnb( xn  ,3.0              ,""            ,"Velocity back scattering")
     `MPRnb( lxn  ,0.0              ,""                                            ,"Length dependence of velocity back scattering")
     `MPRnb( wxn  ,0.0              ,""                                            ,"Width dependence of velocity back scattering")
     `MPRnb( pxn  ,0.0              ,""                                            ,"Cross-term dependence of velocity back scattering")
-    `MPRcc( lambda  ,0.0              ,""            ,0.0           ,1.0          ,"Velocity overshoot coefficient")
+    `MPRnb( lambda  ,0.0              ,""            ,"Velocity overshoot coefficient")
     `MPRnb( llambda  ,0.0              ,""                                        ,"Length dependence of velocity overshoot coefficient")
     `MPRnb( wlambda  ,0.0              ,""                                        ,"Width dependence of velocity overshoot coefficient")
     `MPRnb( plambda  ,0.0              ,""                                        ,"Cross-term dependence of velocity overshoot coefficient")
-    `MPRcc( rnoia  ,0.577              ,""            ,0.0           ,1.0           ,"Thermal noise coefficient")
-    `MPRcc( rnoib  ,0.5164              ,""            ,0.0           ,1.0           ,"Thermal noise coefficient")
-    `MPRcc( rnoic  ,0.395              ,""            ,0.0           ,1.0           ,"Thermal noise coefficient")
-    `MPRcc( vtl  ,2.05e5              ,"m/s"            ,0.0           ,1.0e7             ,"Thermal velocity")
+    `MPRnb( rnoia  ,0.577              ,""            ,"Thermal noise coefficient")
+    `MPRnb( rnoib  ,0.5164              ,""            ,"Thermal noise coefficient")
+    `MPRnb( rnoic  ,0.395              ,""            ,"Thermal noise coefficient")
+    `MPRnb( vtl  ,2.05e5              ,"m/s"            ,"Thermal velocity")
     `MPRnb( lvtl  ,0.0              ,""                                           ,"Length dependence of thermal velocity")
     `MPRnb( wvtl  ,0.0              ,""                                           ,"Width dependence of thermal velocity")
     `MPRnb( pvtl  ,0.0              ,""                                           ,"Cross-term dependence of thermal velocity")
     // ngspice 45 b4set.c: default back-scattering length; used only with explicit VTL.
-    `MPRcc( lc  ,5.0e-9           ,"m"            ,0.0           ,1.0              ,"Velocity back scattering coefficient")
+    `MPRnb( lc  ,5.0e-9           ,"m"            ,"Velocity back scattering coefficient")
 
     // New model BSIM4 version > 4.3
-    `IPRcc( sc  ,0.0              ,"m"            ,0.0           ,1.0     ,"")
-    `MPRcc( tvoffcv  ,0.0              ,""            ,0.0           ,1.0        ,"")
+    `IPRnb( sc  ,0.0              ,"m"            ,"")
+    `MPRnb( tvoffcv  ,0.0              ,""            ,"")
     `MPRnb( wtvoffcv  ,0.0              ,""                                      ,"")
     `MPRnb( ltvoffcv  ,0.0              ,""                                      ,"")
     `MPRnb( ptvoffcv  ,0.0              ,""                                      ,"")
-    `MPRcc( teta0  ,0.0              ,""            ,0.0           ,1.0      ,"")
+    `MPRnb( teta0  ,0.0              ,""            ,"")
     `MPRnb( wteta0  ,0.0              ,""                                    ,"")
     `MPRnb( lteta0  ,0.0              ,""                                    ,"")
     `MPRnb( pteta0  ,0.0              ,""                                    ,"")
-    `MPRcc( rbpdl  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( rbpdnf  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( voffcvl  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( tnfactor  ,0.0              ,""            ,0.0           ,1.0   ,"")
+    `MPRnb( rbpdl  ,0.0              ,""            ,"")
+    `MPRnb( rbpdnf  ,0.0              ,""            ,"")
+    `MPRnb( voffcvl  ,0.0              ,""            ,"")
+    `MPRnb( tnfactor  ,0.0              ,""            ,"")
     `MPRnb( wtnfactor  ,0.0              ,""                                 ,"")
     `MPRnb( ltnfactor  ,0.0              ,""                                 ,"")
     `MPRnb( ptnfactor  ,0.0              ,""                                 ,"")
-    `MPRcc( minvcv  ,0.0              ,""            ,0.0           ,10.0     ,"")
+    `MPRnb( minvcv  ,0.0              ,""            ,"")
     `MPRnb( wminvcv  ,0.0              ,""                                   ,"")
     `MPRnb( lminvcv  ,0.0              ,""                                   ,"")
     `MPRnb( pminvcv  ,0.0              ,""                                   ,"")
-    `MPRcc( tvfbsdoff  ,0.0              ,""            ,0.0           ,1.0  ,"")
+    `MPRnb( tvfbsdoff  ,0.0              ,""            ,"")
     `MPRnb( wtvfbsdoff  ,0.0              ,""                                ,"")
     `MPRnb( ltvfbsdoff  ,0.0              ,""                                ,"")
     `MPRnb( ptvfbsdoff  ,0.0              ,""                                ,"")
 
-    `MPIcc( gidlmod ,0              ,""            ,0             ,1          ,"")
-    `MPRcc( aigs  ,1.36e-2              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( waigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( laigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( paigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( bigs  ,1.71e-3              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( wbigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( lbigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( pbigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( cigs  ,0.075              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( wcigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( lcigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( pcigs  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( aigd  ,1.36e-2              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( waigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( laigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( paigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( bigd  ,1.71e-3              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( wbigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( lbigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( pbigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( cigd  ,0.075              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( wcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( lcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( pcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `IPRcc( delvto  ,0.0             ,"V"            ,0.0           ,1.0     ,"")
-    `MPRcc( ados  ,1.0              ,""            ,0.0           ,10.0       ,"")
-    `MPRcc( bdos  ,1.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( agisl  ,0.0              ,"mS"            ,0.0           ,1.0      ,"")
-    `MPRcc( wagisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lagisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pagisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( bgisl  ,2.3e9             ,"V/m"            ,0.0           ,1.0e10      ,"")
-    `MPRcc( wbgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lbgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pbgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( cgisl  ,0.5              ,"V3"            ,0.0           ,1.0      ,"")
-    `MPRcc( wcgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lcgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pcgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( egisl  ,0.8              ,"V"            ,-1.0           ,10.0      ,"")
-    `MPRcc( wegisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( legisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pegisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rgisl  ,1.0              ,""            ,0.0           ,10.0      ,"")
-    `MPRcc( wrgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lrgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( prgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( kgisl  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( wkgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lkgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pkgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( fgisl  ,1.0              ,"V"            ,0.0           ,10.0      ,"")
-    `MPRcc( wfgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lfgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pfgisl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rgidl  ,1.0              ,""            ,0.0           ,10.0      ,"")
-    `MPRcc( wrgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lrgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( prgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( kgidl  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( wkgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lkgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pkgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( fgidl  ,1.0              ,""            ,0.0           ,10.0      ,"")
-    `MPRcc( wfgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lfgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pfgidl  ,0.0              ,""            ,0.0           ,1.0     ,"")
+    `MPInb( gidlmod ,0              ,""            ,"")
+    `MPRnb( aigs  ,1.36e-2              ,""            ,"")
+    `MPRnb( waigs  ,0.0              ,""            ,"")
+    `MPRnb( laigs  ,0.0              ,""            ,"")
+    `MPRnb( paigs  ,0.0              ,""            ,"")
+    `MPRnb( bigs  ,1.71e-3              ,""            ,"")
+    `MPRnb( wbigs  ,0.0              ,""            ,"")
+    `MPRnb( lbigs  ,0.0              ,""            ,"")
+    `MPRnb( pbigs  ,0.0              ,""            ,"")
+    `MPRnb( cigs  ,0.075              ,""            ,"")
+    `MPRnb( wcigs  ,0.0              ,""            ,"")
+    `MPRnb( lcigs  ,0.0              ,""            ,"")
+    `MPRnb( pcigs  ,0.0              ,""            ,"")
+    `MPRnb( aigd  ,1.36e-2              ,""            ,"")
+    `MPRnb( waigd  ,0.0              ,""            ,"")
+    `MPRnb( laigd  ,0.0              ,""            ,"")
+    `MPRnb( paigd  ,0.0              ,""            ,"")
+    `MPRnb( bigd  ,1.71e-3              ,""            ,"")
+    `MPRnb( wbigd  ,0.0              ,""            ,"")
+    `MPRnb( lbigd  ,0.0              ,""            ,"")
+    `MPRnb( pbigd  ,0.0              ,""            ,"")
+    `MPRnb( cigd  ,0.075              ,""            ,"")
+    `MPRnb( wcigd  ,0.0              ,""            ,"")
+    `MPRnb( lcigd  ,0.0              ,""            ,"")
+    `MPRnb( pcigd  ,0.0              ,""            ,"")
+    `IPRnb( delvto  ,0.0             ,"V"            ,"")   // changed here, 24 December 2026: of either sign, as b4par.c takes it; it was 0 to 1
+    `IPRnb( mulu0   ,1.0             ,""             ,"Low field mobility multiplier" )
+    `MPRnb( ados  ,1.0              ,""            ,"")
+    `MPRnb( bdos  ,1.0              ,""            ,"")
+    `MPRnb( agisl  ,0.0              ,"mS"            ,"")
+    `MPRnb( wagisl  ,0.0              ,""            ,"")
+    `MPRnb( lagisl  ,0.0              ,""            ,"")
+    `MPRnb( pagisl  ,0.0              ,""            ,"")
+    `MPRnb( bgisl  ,2.3e9             ,"V/m"            ,"")
+    `MPRnb( wbgisl  ,0.0              ,""            ,"")
+    `MPRnb( lbgisl  ,0.0              ,""            ,"")
+    `MPRnb( pbgisl  ,0.0              ,""            ,"")
+    `MPRnb( cgisl  ,0.5              ,"V3"            ,"")
+    `MPRnb( wcgisl  ,0.0              ,""            ,"")
+    `MPRnb( lcgisl  ,0.0              ,""            ,"")
+    `MPRnb( pcgisl  ,0.0              ,""            ,"")
+    `MPRnb( egisl  ,0.8              ,"V"            ,"")
+    `MPRnb( wegisl  ,0.0              ,""            ,"")
+    `MPRnb( legisl  ,0.0              ,""            ,"")
+    `MPRnb( pegisl  ,0.0              ,""            ,"")
+    `MPRnb( rgisl  ,1.0              ,""            ,"")
+    `MPRnb( wrgisl  ,0.0              ,""            ,"")
+    `MPRnb( lrgisl  ,0.0              ,""            ,"")
+    `MPRnb( prgisl  ,0.0              ,""            ,"")
+    `MPRnb( kgisl  ,0.0              ,""            ,"")
+    `MPRnb( wkgisl  ,0.0              ,""            ,"")
+    `MPRnb( lkgisl  ,0.0              ,""            ,"")
+    `MPRnb( pkgisl  ,0.0              ,""            ,"")
+    `MPRnb( fgisl  ,1.0              ,"V"            ,"")
+    `MPRnb( wfgisl  ,0.0              ,""            ,"")
+    `MPRnb( lfgisl  ,0.0              ,""            ,"")
+    `MPRnb( pfgisl  ,0.0              ,""            ,"")
+    `MPRnb( rgidl  ,1.0              ,""            ,"")
+    `MPRnb( wrgidl  ,0.0              ,""            ,"")
+    `MPRnb( lrgidl  ,0.0              ,""            ,"")
+    `MPRnb( prgidl  ,0.0              ,""            ,"")
+    `MPRnb( kgidl  ,0.0              ,""            ,"")
+    `MPRnb( wkgidl  ,0.0              ,""            ,"")
+    `MPRnb( lkgidl  ,0.0              ,""            ,"")
+    `MPRnb( pkgidl  ,0.0              ,""            ,"")
+    `MPRnb( fgidl  ,1.0              ,""            ,"")
+    `MPRnb( wfgidl  ,0.0              ,""            ,"")
+    `MPRnb( lfgidl  ,0.0              ,""            ,"")
+    `MPRnb( pfgidl  ,0.0              ,""            ,"")
 
     // BSIM4.8 manual and ngspice b4set.c:103 default cvchargeMod to 0 (noff/voffcv VgsteffCV); upstream VA had 1.
-    `MPIcc( cvchargemod ,0              ,""            ,0             ,1          ,"")
-    `MPRcc( ud  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( wud  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( lud  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( pud  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( ud1  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( wud1  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( lud1  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( pud1  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( up  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( wup  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( lup  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( pup  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( lp  ,1e-8              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( wlp  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( llp  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( plp  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( ucs  ,1.67              ,""            ,0.0           ,10.0        ,"")
-    `MPRcc( wucs  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( lucs  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( pucs  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( ucste  ,-4.775e-3             ,""            ,-1.0           ,1.0      ,"")
-    `MPRcc( wucste  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lucste  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pucste  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( kvth0we  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( wkvth0we  ,0.0              ,""            ,-1.0           ,1.0   ,"")
-    `MPRcc( lkvth0we  ,0.0              ,""            ,-1.0           ,1.0   ,"")
-    `MPRcc( pkvth0we  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( k2we  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( wk2we  ,0.0              ,""            ,-1.0           ,1.0      ,"")
-    `MPRcc( lk2we  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( pk2we  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( ku0we  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( wku0we  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( lku0we  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( pku0we  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( vfbsdoff  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( wvfbsdoff  ,0.0              ,""            ,0.0           ,1.0  ,"")
-    `MPRcc( lvfbsdoff  ,0.0              ,""            ,0.0           ,1.0  ,"")
-    `MPRcc( pvfbsdoff  ,0.0              ,""            ,0.0           ,1.0  ,"")
-    `MPRcc( tvoff  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( wtvoff  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( ltvoff  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( ptvoff  ,0.0              ,""            ,0.0           ,1.0     ,"")
+    `MPInb( cvchargemod ,0              ,""            ,"")
+    `MPRnb( ud  ,0.0              ,""            ,"")
+    `MPRnb( wud  ,0.0              ,""            ,"")
+    `MPRnb( lud  ,0.0              ,""            ,"")
+    `MPRnb( pud  ,0.0              ,""            ,"")
+    `MPRnb( ud1  ,0.0              ,""            ,"")
+    `MPRnb( wud1  ,0.0              ,""            ,"")
+    `MPRnb( lud1  ,0.0              ,""            ,"")
+    `MPRnb( pud1  ,0.0              ,""            ,"")
+    `MPRnb( up  ,0.0              ,""            ,"")
+    `MPRnb( wup  ,0.0              ,""            ,"")
+    `MPRnb( lup  ,0.0              ,""            ,"")
+    `MPRnb( pup  ,0.0              ,""            ,"")
+    `MPRnb( lp  ,1e-8              ,""            ,"")
+    `MPRnb( wlp  ,0.0              ,""            ,"")
+    `MPRnb( llp  ,0.0              ,""            ,"")
+    `MPRnb( plp  ,0.0              ,""            ,"")
+    `MPRnb( ucs  ,1.67              ,""            ,"")
+    `MPRnb( wucs  ,0.0              ,""            ,"")
+    `MPRnb( lucs  ,0.0              ,""            ,"")
+    `MPRnb( pucs  ,0.0              ,""            ,"")
+    `MPRnb( ucste  ,-4.775e-3             ,""            ,"")
+    `MPRnb( wucste  ,0.0              ,""            ,"")
+    `MPRnb( lucste  ,0.0              ,""            ,"")
+    `MPRnb( pucste  ,0.0              ,""            ,"")
+    `MPRnb( kvth0we  ,0.0              ,""            ,"")
+    `MPRnb( wkvth0we  ,0.0              ,""            ,"")
+    `MPRnb( lkvth0we  ,0.0              ,""            ,"")
+    `MPRnb( pkvth0we  ,0.0              ,""            ,"")
+    `MPRnb( k2we  ,0.0              ,""            ,"")
+    `MPRnb( wk2we  ,0.0              ,""            ,"")
+    `MPRnb( lk2we  ,0.0              ,""            ,"")
+    `MPRnb( pk2we  ,0.0              ,""            ,"")
+    `MPRnb( ku0we  ,0.0              ,""            ,"")
+    `MPRnb( wku0we  ,0.0              ,""            ,"")
+    `MPRnb( lku0we  ,0.0              ,""            ,"")
+    `MPRnb( pku0we  ,0.0              ,""            ,"")
+    `MPRnb( vfbsdoff  ,0.0              ,""            ,"")
+    `MPRnb( wvfbsdoff  ,0.0              ,""            ,"")
+    `MPRnb( lvfbsdoff  ,0.0              ,""            ,"")
+    `MPRnb( pvfbsdoff  ,0.0              ,""            ,"")
+    `MPRnb( tvoff  ,0.0              ,""            ,"")
+    `MPRnb( wtvoff  ,0.0              ,""            ,"")
+    `MPRnb( ltvoff  ,0.0              ,""            ,"")
+    `MPRnb( ptvoff  ,0.0              ,""            ,"")
 
-    `MPIcc( wpemod ,0              ,""            ,0             ,1          ,"")
-    `IPRcc( sca  ,0.0              ,""            ,0.0           ,5.0        ,"")
-    `IPRcc( scb  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `IPRcc( scc  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( web  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRcc( wec  ,0.0              ,""            ,0.0           ,1.0        ,"")
-    `MPRoc( scref  ,1e-6              ,"m"            ,0.0           ,1.0      ,"")
-    `MPRcc( rbps0  ,50.0              ,""            ,0.0           ,1000.0      ,"")
-    `MPRcc( rbpsl  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( rbpsw  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( rbpsnf  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rbpd0  ,50.0              ,""            ,0.0           ,1000.0      ,"")
-    `MPRcc( rbpdw  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( rbpbx0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbpbxl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rbpbxw  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rbpbxnf  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbpby0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbpbyl  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rbpbyw  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( rbpbynf  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbsbx0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbsby0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbdbx0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbdby0  ,100.0              ,""            ,0.0           ,1000.0     ,"")
-    `MPRcc( rbsdbxl  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbsdbxw  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbsdbxnf  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( rbsdbyl  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbsdbyw  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( rbsdbynf  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( jtss  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( jtssws  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( jtsswgs  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( jtweff  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRoc( njts  ,20.0              ,""            ,0.0           ,100.0       ,"")
-    `MPRoc( njtssw  ,20.0              ,""            ,0.0           ,100.0     ,"")
-    `MPRoc( njtsswg  ,20.0              ,""            ,0.0           ,100.0    ,"")
-    `MPRcc( xtss  ,0.02              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( xtssws  ,0.02              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( xtsswgs  ,0.02              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( vtss  ,10.0              ,""            ,0.0           ,100.0       ,"")
-    `MPRcc( vtssws  ,10.0              ,""            ,0.0           ,100.0     ,"")
-    `MPRcc( vtsswgs  ,10.0              ,""            ,0.0           ,100.0    ,"")
-    `MPRcc( tnjts  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `MPRcc( tnjtssw  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( tnjtsswg  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( jtsd  ,0.0              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( jtsswd  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( jtsswgd  ,0.0              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( njtsd  ,20.0              ,""            ,0.0           ,100.0      ,"")
-    `MPRcc( njtsswd  ,20.0              ,""            ,0.0           ,100.0    ,"")
-    `MPRcc( njtsswgd  ,20.0              ,""            ,0.0           ,100.0   ,"")
-    `MPRcc( xtsd  ,0.02              ,""            ,0.0           ,1.0       ,"")
-    `MPRcc( xtsswd  ,0.02              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( xtsswgd  ,0.02              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( vtsd  ,10.0              ,""            ,0.0           ,100.0       ,"")
-    `MPRcc( vtsswd  ,10.0              ,""            ,0.0           ,100.0     ,"")
-    `MPRcc( vtsswgd  ,10.0              ,""            ,0.0           ,100.0    ,"")
-    `MPRcc( tnjtsd  ,0.0              ,""            ,0.0           ,1.0     ,"")
-    `MPRcc( tnjtsswd  ,0.0              ,""            ,0.0           ,1.0   ,"")
-    `MPRcc( tnjtsswgd  ,0.0              ,""            ,0.0           ,1.0  ,"")
-    `MPRoc( epsrsub  ,11.7              ,""            ,0.0           ,100.0    ,"")
-    `MPRcc( phig  ,0.0              ,""            ,0.0           ,10.0       ,"")
-    `MPRcc( easub  ,4.05              ,"eV"            ,0.0           ,10.0      ,"")
+    `MPInb( wpemod ,0              ,""            ,"")
+    `IPRnb( sca  ,0.0              ,""            ,"")
+    `IPRnb( scb  ,0.0              ,""            ,"")
+    `IPRnb( scc  ,0.0              ,""            ,"")
+    `MPRnb( web  ,0.0              ,""            ,"")
+    `MPRnb( wec  ,0.0              ,""            ,"")
+    `MPRnb( scref  ,1e-6              ,"m"            ,"")
+    `MPRnb( rbps0  ,50.0              ,""            ,"")
+    `MPRnb( rbpsl  ,0.0              ,""            ,"")
+    `MPRnb( rbpsw  ,0.0              ,""            ,"")
+    `MPRnb( rbpsnf  ,0.0              ,""            ,"")
+    `MPRnb( rbpd0  ,50.0              ,""            ,"")
+    `MPRnb( rbpdw  ,0.0              ,""            ,"")
+    `MPRnb( rbpbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbpbxl  ,0.0              ,""            ,"")
+    `MPRnb( rbpbxw  ,0.0              ,""            ,"")
+    `MPRnb( rbpbxnf  ,0.0              ,""            ,"")
+    `MPRnb( rbpby0  ,100.0              ,""            ,"")
+    `MPRnb( rbpbyl  ,0.0              ,""            ,"")
+    `MPRnb( rbpbyw  ,0.0              ,""            ,"")
+    `MPRnb( rbpbynf  ,0.0              ,""            ,"")
+    `MPRnb( rbsbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbsby0  ,100.0              ,""            ,"")
+    `MPRnb( rbdbx0  ,100.0              ,""            ,"")
+    `MPRnb( rbdby0  ,100.0              ,""            ,"")
+    `MPRnb( rbsdbxl  ,0.0              ,""            ,"")
+    `MPRnb( rbsdbxw  ,0.0              ,""            ,"")
+    `MPRnb( rbsdbxnf  ,0.0              ,""            ,"")
+    `MPRnb( rbsdbyl  ,0.0              ,""            ,"")
+    `MPRnb( rbsdbyw  ,0.0              ,""            ,"")
+    `MPRnb( rbsdbynf  ,0.0              ,""            ,"")
+    `MPRnb( jtss  ,0.0              ,""            ,"")
+    `MPRnb( jtssws  ,0.0              ,""            ,"")
+    `MPRnb( jtsswgs  ,0.0              ,""            ,"")
+    `MPRnb( jtweff  ,0.0              ,""            ,"")
+    `MPRnb( njts  ,20.0              ,""            ,"")
+    `MPRnb( njtssw  ,20.0              ,""            ,"")
+    `MPRnb( njtsswg  ,20.0              ,""            ,"")
+    `MPRnb( xtss  ,0.02              ,""            ,"")
+    `MPRnb( xtssws  ,0.02              ,""            ,"")
+    `MPRnb( xtsswgs  ,0.02              ,""            ,"")
+    `MPRnb( vtss  ,10.0              ,""            ,"")
+    `MPRnb( vtssws  ,10.0              ,""            ,"")
+    `MPRnb( vtsswgs  ,10.0              ,""            ,"")
+    `MPRnb( tnjts  ,0.0              ,""            ,"")
+    `MPRnb( tnjtssw  ,0.0              ,""            ,"")
+    `MPRnb( tnjtsswg  ,0.0              ,""            ,"")
+    `MPRnb( jtsd  ,0.0              ,""            ,"")
+    `MPRnb( jtsswd  ,0.0              ,""            ,"")
+    `MPRnb( jtsswgd  ,0.0              ,""            ,"")
+    `MPRnb( njtsd  ,20.0              ,""            ,"")
+    `MPRnb( njtsswd  ,20.0              ,""            ,"")
+    `MPRnb( njtsswgd  ,20.0              ,""            ,"")
+    `MPRnb( xtsd  ,0.02              ,""            ,"")
+    `MPRnb( xtsswd  ,0.02              ,""            ,"")
+    `MPRnb( xtsswgd  ,0.02              ,""            ,"")
+    `MPRnb( vtsd  ,10.0              ,""            ,"")
+    `MPRnb( vtsswd  ,10.0              ,""            ,"")
+    `MPRnb( vtsswgd  ,10.0              ,""            ,"")
+    `MPRnb( tnjtsd  ,0.0              ,""            ,"")
+    `MPRnb( tnjtsswd  ,0.0              ,""            ,"")
+    `MPRnb( tnjtsswgd  ,0.0              ,""            ,"")
+    `MPRnb( epsrsub  ,11.7              ,""            ,"")
+    `MPRnb( phig  ,0.0              ,""            ,"")
+    `MPRnb( easub  ,4.05              ,"eV"            ,"")
 
-    `MPIcc( mtrlcompatmod  ,0             ,""            ,0            ,1    ,"")
-    `MPIcc( mtrlmod        ,0             ,""            ,0            ,1    ,"")
+    `MPInb( mtrlcompatmod  ,0             ,""            ,"")
+    `MPInb( mtrlmod        ,0             ,""            ,"")
 
-    `MPRcc( tempeot  ,27.0              ,"C"            ,0.0           ,300.0    ,"")
-    `MPRoc( leffeot  ,1e-6              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( weffeot  ,10e-6              ,""            ,0.0           ,1.0    ,"")
-    `MPRcc( vddeot  ,1.5              ,"V"            ,-10.0           ,10.0     ,"")
-    `MPRcc( eot  ,1.5e-9              ,""            ,0.0           ,1.0e-6  ,"")
-    `MPRcc( epsrgate  ,11.7              ,""            ,0.0           ,30.0   ,"")
-    `MPRcc( ni0sub  ,1.45e10              ,"cm-3"            ,0.0           ,1.0e20     ,"")
-    `MPRcc( bg0sub  ,1.16              ,"eV"            ,0.0           ,10.0     ,"")
-    `MPRcc( tbgasub  ,7.02e-4              ,"ev/K"            ,0.0           ,1.0    ,"")
-    `MPRcc( tbgbsub  ,1108.0              ,"K"            ,0.0           ,1.0e6    ,"")
-    `MPRcc( dvtp2  ,0.0              ,""            ,0.0           ,1.0      ,"")
+    `MPRnb( tempeot  ,27.0              ,"C"            ,"")
+    `MPRnb( leffeot  ,1e-6              ,""            ,"")
+    `MPRnb( weffeot  ,10e-6              ,""            ,"")
+    `MPRnb( vddeot  ,1.5              ,"V"            ,"")
+    `MPRnb( eot  ,1.5e-9              ,""            ,"")
+    `MPRnb( epsrgate  ,11.7              ,""            ,"")
+    `MPRnb( ni0sub  ,1.45e10              ,"cm-3"            ,"")
+    `MPRnb( bg0sub  ,1.16              ,"eV"            ,"")
+    `MPRnb( tbgasub  ,7.02e-4              ,"ev/K"            ,"")
+    `MPRnb( tbgbsub  ,1108.0              ,"K"            ,"")
+    `MPRnb( dvtp2  ,0.0              ,""            ,"")
     `MPRnb( wdvtp2  ,0.0              ,""                                    ,"")
     `MPRnb( ldvtp2  ,0.0              ,""                                    ,"")
     `MPRnb( pdvtp2  ,0.0              ,""                                    ,"")
-    `MPRcc( dvtp3  ,0.0              ,""            ,0.0           ,1.0      ,"")
+    `MPRnb( dvtp3  ,0.0              ,""            ,"")
     `MPRnb( wdvtp3  ,0.0              ,""                                    ,"")
     `MPRnb( ldvtp3  ,0.0              ,""                                    ,"")
     `MPRnb( pdvtp3  ,0.0              ,""                                    ,"")
-    `MPRcc( dvtp4  ,0.0              ,""            ,0.0           ,1.0      ,"")
+    `MPRnb( dvtp4  ,0.0              ,""            ,"")
     `MPRnb( wdvtp4  ,0.0              ,""                                    ,"")
     `MPRnb( ldvtp4  ,0.0              ,""                                    ,"")
     `MPRnb( pdvtp4  ,0.0              ,""                                    ,"")
-    `MPRcc( dvtp5  ,0.0              ,""            ,0.0           ,1.0      ,"")
+    `MPRnb( dvtp5  ,0.0              ,""            ,"")
     `MPRnb( wdvtp5  ,0.0              ,""                                    ,"")
     `MPRnb( ldvtp5  ,0.0              ,""                                    ,"")
     `MPRnb( pdvtp5  ,0.0              ,""                                    ,"")
@@ -1484,7 +1502,7 @@ module bsim4va(d, g, s, b);
     real BSIM4grgeltd, BSIM4Pseff, BSIM4Pdeff, BSIM4Aseff, BSIM4Adeff;
     real BSIM4l, BSIM4w, BSIM4drainArea, BSIM4sourceArea;
     real BSIM4drainPerimeter, BSIM4sourcePerimeter;
-    integer BSIM4drainSquares, BSIM4sourceSquares;
+    real BSIM4drainSquares, BSIM4sourceSquares; // double in bsim4def.h: a wide finger has a fraction of a square
     real BSIM4sourceConductance, BSIM4drainConductance, BSIM4rbdb, BSIM4rbsb;
     real BSIM4rbpb, BSIM4rbps, BSIM4rbpd;// BSIM4icVDS, BSIM4icVGS, BSIM4icVBS;
     real BSIM4qinv, BSIM4cbd, BSIM4cbs, BSIM4gbd, BSIM4gbs;
@@ -1492,8 +1510,10 @@ module bsim4va(d, g, s, b);
     real BSIM4qbs, BSIM4qbd;
     //    real BSIM4qchqs;
 
-    integer BSIM4nf, BSIM4mode, BSIM4trnqsMod, BSIM4acnqsMod;
+    real    BSIM4nf; // double in bsim4def.h, its parity by its whole part (b4geo.c)
+    integer BSIM4mode, BSIM4trnqsMod, BSIM4acnqsMod;
     integer BSIM4rbodyMod, BSIM4rgateMod, BSIM4geoMod, BSIM4rgeoMod;
+    integer BSIM4sourceNode, BSIM4drainNode;
     integer BSIM4capMod, BSIM4dioMod, BSIM4rdsMod, BSIM4paramChk, BSIM4fnoiMod;
     integer BSIM4tnoiMod, BSIM4igcMod, BSIM4igbMod, BSIM4binUnit, BSIM4min;
 
@@ -1564,6 +1584,7 @@ module bsim4va(d, g, s, b);
     real BSIM4pditsl, BSIM4toxref, BSIM4ijthdfwd, BSIM4ijthsfwd, BSIM4ijthdrev;
     real BSIM4ijthsrev, BSIM4xjbvd, BSIM4xjbvs, BSIM4bvd, BSIM4bvs, BSIM4gbmin;
     //real BSIM4noia, BSIM4noib, BSIM4noic,
+    real BSIM4lintnoi;
     real BSIM4tnoia, BSIM4tnoib, BSIM4ntnoi;
 
     /* CV model and Parasitics */
@@ -1782,7 +1803,7 @@ module bsim4va(d, g, s, b);
     real dumPs, dumPd, dumAs, dumAd, PowWeffWr;
     real Nvtms, Nvtmd;
     real Rs, Rd;
-    real vgs_eff, vgd_eff;
+    real vgs_eff, vgd_eff, vgs_poly, vgd_poly;
     real vses, vdes;
     real vges, vgms, vgmd;
     real vgmb, qgmb, qgmid;
@@ -1830,7 +1851,8 @@ module bsim4va(d, g, s, b);
     real Vgst2Vtm, VdsatCV, Leff, Weff, AbulkCV;
     real qgdo, qgso;
     real Qac0, Qsub0, Igisl;
-    real Fatal_Flag, Issi, Iddi;
+    (* desc = "Not zero where the parameters checked are fatal" *) real Fatal_Flag;
+    real Issi, Iddi;
     real vtfbphi2eot, phieot, TempRatioeot, Vtm0eot, Vtmeot,vbieot;
 
     real flickerNoiseContrib, thermalNoiseContrib;
@@ -2074,6 +2096,8 @@ module bsim4va(d, g, s, b);
             BSIM4capMod = capmod;
             BSIM4dioMod = diomod;
             BSIM4rdsMod = rdsmod;
+            BSIM4sourceNode = rsh > 0.0 && ($param_given(nrs) ? nrs > 0.0 : rgeomod != 0);
+            BSIM4drainNode = rsh > 0.0 && ($param_given(nrd) ? nrd > 0.0 : rgeomod != 0);
             BSIM4fnoiMod = fnoimod;
             BSIM4tnoiMod = tnoimod;
             BSIM4igcMod = igcmod;
@@ -2232,6 +2256,7 @@ module bsim4va(d, g, s, b);
             BSIM4oxideTrapDensityA = noia;
             BSIM4oxideTrapDensityB = noib;
             BSIM4oxideTrapDensityC = noic;
+            BSIM4lintnoi = lintnoi;
             BSIM4tnoia = tnoia;
             BSIM4tnoib = tnoib;
             BSIM4tnoic = tnoic;
@@ -3139,10 +3164,6 @@ module bsim4va(d, g, s, b);
 
 
 
-            if (!$param_given(cf))
-                BSIM4cf = 2.0 * BSIM4epsrox * `EPS0 / `M_PI
-               * ln(1.0 + 0.4e-6 / BSIM4toxe);
-
             if (!$param_given(cjd))
                 BSIM4DunitAreaJctCap = BSIM4SunitAreaJctCap;
             if (!$param_given(cjswd))
@@ -3526,6 +3547,10 @@ module bsim4va(d, g, s, b);
                 toxel = BSIM4toxe;
                 epssubl = `EPSSI;
             end
+
+            if (!$param_given(cf))
+                BSIM4cf = 2.0 * epsroxl * `EPS0 / `M_PI
+               * ln(1.0 + 0.4e-6 / toxel);
 
             BSIM4coxe = epsroxl * `EPS0 / toxel;
             if (BSIM4mtrlmod == 0 || BSIM4mtrlcompatmod != 0)
@@ -4993,6 +5018,9 @@ module bsim4va(d, g, s, b);
             here_BSIM4vth0 = here_BSIM4vth0 + BSIM4delvto;
             here_BSIM4vfb = BSIM4vfb + BSIM4type * BSIM4delvto;
 
+            /* low field mobility multiplier */
+            here_BSIM4u0temp = here_BSIM4u0temp * mulu0;
+
             /* Instance variables calculation  */
             T3 = BSIM4type * here_BSIM4vth0
                - here_BSIM4vfb - BSIM4phi;
@@ -5553,6 +5581,7 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) You've selected both Rg and charge deficit NQS; select one only.\n");
             end
 
+            Fatal_Flag = 0;
             if (BSIM4toxe <= 0.0) begin
                 $strobe("Fatal: Toxe = %g is not positive.\n", BSIM4toxe);
                 Fatal_Flag = 1;
@@ -5563,6 +5592,10 @@ module bsim4va(d, g, s, b);
             end
             if (BSIM4eot <= 0.0) begin
                 $strobe("Fatal: EOT = %g is not positive.\n", BSIM4eot);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4tempeot <= 0.0) begin
+                $strobe("Fatal: TEMPEOT = %g is not positive.\n", BSIM4tempeot);
                 Fatal_Flag = 1;
             end
             if (BSIM4epsrgate < 0.0)
@@ -5601,15 +5634,15 @@ module bsim4va(d, g, s, b);
                 $strobe("Fatal: Lpe0 = %g is less than -Leff.\n", BSIM4lpe0);
                 Fatal_Flag = 1;
             end
+            if (BSIM4lintnoi > BSIM4leff / 2) begin
+                $strobe("Fatal: Lintnoi = %g is too large - Leff for noise is negative.\n", BSIM4lintnoi);
+                Fatal_Flag = 1;
+            end
             if (BSIM4lpeb < -BSIM4leff) begin
                 $strobe("Fatal: Lpeb = %g is less than -Leff.\n", BSIM4lpeb);
                 Fatal_Flag = 1;
             end
 
-            if (BSIM4phin < -0.4) begin
-                $strobe("Fatal: Phin = %g is less than -0.4.\n", BSIM4phin);
-                Fatal_Flag = 1;
-            end
             if (BSIM4ndep <= 0.0) begin
                 $strobe("Fatal: Ndep = %g is not positive.\n", BSIM4ndep);
                 Fatal_Flag = 1;
@@ -5788,6 +5821,52 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Acde = %g is too large.\n", BSIM4acde);
             end
 
+            /* b4check.c asks these whatever paramChk says, a gate current's only where there is one */
+            if (BSIM4fprout < 0.0)
+            begin
+                $strobe("Fatal: fprout = %g is negative.\n", BSIM4fprout);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4pdits < 0.0)
+            begin
+                $strobe("Fatal: pdits = %g is negative.\n", BSIM4pdits);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4pditsl < 0.0)
+            begin
+                $strobe("Fatal: pditsl = %g is negative.\n", BSIM4pditsl);
+                Fatal_Flag = 1;
+            end
+            if (BSIM4igbMod != 0) begin
+                if (BSIM4nigbinv <= 0.0)
+                begin
+                    $strobe("Fatal: nigbinv = %g is non-positive.\n", BSIM4nigbinv);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4nigbacc <= 0.0)
+                begin
+                    $strobe("Fatal: nigbacc = %g is non-positive.\n", BSIM4nigbacc);
+                    Fatal_Flag = 1;
+                end
+            end
+            if (BSIM4igcMod != 0) begin
+                if (BSIM4nigc <= 0.0)
+                begin
+                    $strobe("Fatal: nigc = %g is non-positive.\n", BSIM4nigc);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4poxedge <= 0.0)
+                begin
+                    $strobe("Fatal: poxedge = %g is non-positive.\n", BSIM4poxedge);
+                    Fatal_Flag = 1;
+                end
+                if (BSIM4pigcd <= 0.0)
+                begin
+                    $strobe("Fatal: pigcd = %g is non-positive.\n", BSIM4pigcd);
+                    Fatal_Flag = 1;
+                end
+            end
+
             if (BSIM4paramChk ==1) begin
 
                 /* Check L and W parameters */
@@ -5889,21 +5968,6 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Vsat at current temperature = %g may be too small.\n", BSIM4vsattemp);
                 end
 
-                if (BSIM4fprout < 0.0)
-                begin
-                    $strobe("Fatal: fprout = %g is negative.\n", BSIM4fprout);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pdits < 0.0)
-                begin
-                    $strobe("Fatal: pdits = %g is negative.\n", BSIM4pdits);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pditsl < 0.0)
-                begin
-                    $strobe("Fatal: pditsl = %g is negative.\n", BSIM4pditsl);
-                    Fatal_Flag = 1;
-                end
 
                 if (BSIM4pdibl1 < 0.0)
                 begin
@@ -5914,31 +5978,6 @@ module bsim4va(d, g, s, b);
                     $strobe("Warning: (instance X*) Pdibl2 = %g is negative.\n", BSIM4pdibl2);
                 end
 
-                if (BSIM4nigbinv <= 0.0)
-                begin
-                    $strobe("Fatal: nigbinv = %g is non-positive.\n", BSIM4nigbinv);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4nigbacc <= 0.0)
-                begin
-                    $strobe("Fatal: nigbacc = %g is non-positive.\n", BSIM4nigbacc);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4nigc <= 0.0)
-                begin
-                    $strobe("Fatal: nigc = %g is non-positive.\n", BSIM4nigc);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4poxedge <= 0.0)
-                begin
-                    $strobe("Fatal: poxedge = %g is non-positive.\n", BSIM4poxedge);
-                    Fatal_Flag = 1;
-                end
-                if (BSIM4pigcd <= 0.0)
-                begin
-                    $strobe("Fatal: pigcd = %g is non-positive.\n", BSIM4pigcd);
-                    Fatal_Flag = 1;
-                end
 
                 /* Check stress effect parameters */
                 if ((BSIM4sa > 0.0) && (BSIM4sb > 0.0) &&
@@ -6847,6 +6886,8 @@ module bsim4va(d, g, s, b);
         `BSIM4polyDepletion(T0, BSIM4ngate,T1, BSIM4coxe, vgs, vgs_eff, dvgs_eff_dvg)
 
         `BSIM4polyDepletion(T0, BSIM4ngate,T1, BSIM4coxe, vgd, vgd_eff, dvgd_eff_dvg)
+        vgs_poly = vgs_eff; // for GIDL and GISL: the resistances by bias take both names for their own
+        vgd_poly = vgd_eff;
 
         if (BSIM4mode > 0)
             Vgs_eff = vgs_eff;
@@ -8027,11 +8068,10 @@ module bsim4va(d, g, s, b);
         /* Source End Velocity Limit  */
         // VA: Needs better FPE protection...
         if (($param_given(vtl)) && (BSIM4vtl > 0.0)) begin
-            // b4ld.c's source-velocity conductances hold this coefficient
-            // fixed: dvs = G*T11 - cdrain*T11/Vgsteff*dVgsteff.
-            // Differentiating CoxeffWovL here instead changes AC gain (and
-            // input-referred noise) under strong source-velocity limiting.
-            (* vera_nodiff *) T12 = 1.0 / Leff / CoxeffWovL;
+            // b4ld.c holds this coefficient fixed in its conductances. Here
+            // they are the slopes of the current, so under strong limiting the
+            // AC gain is not ngspice's (0.9% at VTL = 1e4, DECISIONS M14).
+            T12 = 1.0 / Leff / CoxeffWovL;
             T11 = T12 / Vgsteff;
             vs = cdrain * T11;
             T0 = 2 * `MM;
@@ -8170,6 +8210,8 @@ module bsim4va(d, g, s, b);
             T0 = BSIM4epsrsub * toxel / epsroxl;
 
         /* Calculate GIDL current */
+        vgs_eff = vgs_poly;
+        vgd_eff = vgd_poly;
         if (BSIM4gidlMod==0) begin
             if (BSIM4mtrlmod ==0)
                 T1 = (vds - vgs_eff - BSIM4egidl ) / T0;
@@ -9577,8 +9619,22 @@ module bsim4va(d, g, s, b);
             I(br_i_d_di) <+ Iddi;
         end
         else begin
-            V(br_v_s_si) <+ 0.0;
-            V(br_v_d_di) <+ 0.0;
+            // rdsMod = 0: b4ld.c stamps the diffusion conductances alone
+            // between the terminal and its internal node (gspr, gdpr), and
+            // b4set.c makes that node only for RSH > 0 with NRS (NRD) > 0
+            // given, or with RGEOMOD != 0 and none given. Decided at set-up:
+            // VerA has no kernel where eval reads a bare parameter, and no
+            // collapse where the short hangs on a computed real.
+            // ponytail: an RGEOMOD geometry of zero resistance keeps the
+            // node with b4temp.c's 1e3 S (1 mOhm) where b4set.c makes none.
+            if (BSIM4sourceNode != 0)
+                I(br_i_s_si) <+ V(s,si) * BSIM4sourceConductance;
+            else
+                V(br_v_s_si) <+ 0.0;
+            if (BSIM4drainNode != 0)
+                I(br_i_d_di) <+ V(d,di) * BSIM4drainConductance;
+            else
+                V(br_v_d_di) <+ 0.0;
         end
 
         case (BSIM4rgateMod)
@@ -9592,7 +9648,7 @@ module bsim4va(d, g, s, b);
             end
             2: begin // Variable resistance
                 V(g,gm)   <+ 0.0;
-                I(gm,gi)  <+ V(gm,gi) * (BSIM4gcrg + BSIM4grgeltd);
+                I(gm,gi)  <+ V(gm,gi) * BSIM4gcrg; // grgeltd in series is in it already
             end
             3: begin // 2 internal gate nodes, TODO check `gcgmgmb needs?
                 if (verbose == 1) begin
@@ -9640,6 +9696,8 @@ module bsim4va(d, g, s, b);
 
         I(sbulk,si) <+ BSIM4type * ddt(BSIM4qbs);
         I(dbulk,di) <+ BSIM4type * ddt(BSIM4qbd);
+        if (rgatemod == 3) // the parameter: VerA takes ddt under no variable
+            I(gm,si) <+ BSIM4type * ddt(qgmid);
 
         if (verbose == 1) begin
             $strobe("qgate=%g\n", qgate);
@@ -9789,7 +9847,7 @@ module bsim4va(d, g, s, b);
                         DelClm = 0.0;
                 end
                 T1 = 1.6021766208e-19 * 1.6021766208e-19 * 1.38064852e-23 * abs(cdrain) * T * ueff;
-                T2 = 1.0e10 * here_Abulk * BSIM4coxe * Leff * Leff;
+                T2 = 1.0e10 * here_Abulk * BSIM4coxe * (Leff - 2.0 * BSIM4lintnoi) * (Leff - 2.0 * BSIM4lintnoi);
                 N0 = BSIM4coxe * here_Vgsteff / 1.6021766208e-19;
                 Nl = BSIM4coxe * here_Vgsteff *
                 (1.0 - AbovVgst2Vtm * here_Vdseff) / 1.6021766208e-19;
@@ -9799,7 +9857,7 @@ module bsim4va(d, g, s, b);
                 T5 = BSIM4oxideTrapDensityC * 0.5 * (N0 * N0 - Nl * Nl);
                 T6 = 1.38064852e-23 * T * cdrain * cdrain;
                 // b4noi.c: pParam weff * nf, not the bias-dependent Weff.
-                T7 = 1.0e10 * Leff * Leff * BSIM4weff * BSIM4nf;
+                T7 = 1.0e10 * (Leff - 2.0 * BSIM4lintnoi) * (Leff - 2.0 * BSIM4lintnoi) * BSIM4weff * BSIM4nf;
                 T8 = BSIM4oxideTrapDensityA + BSIM4oxideTrapDensityB * Nl +
                 BSIM4oxideTrapDensityC * Nl * Nl;
                 T9 = (Nl + BSIM4nstar) * (Nl + BSIM4nstar);

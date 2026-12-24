@@ -18,6 +18,7 @@
 //! - `pub fn lanesOf(gpa: Allocator, pattern: Pattern, incumbent: sparse_lu.Counts, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query, workers: u32) sparse_lu.Error!?LanePlan`
 //! - `pub fn lanesMayPay(unknowns: u32, incumbent: sparse_lu.Counts) bool`, `pub fn lanesPay(unknowns: u32, incumbent: sparse_lu.Counts, operations: u64) bool`
 //! - `pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) Allocator.Error!plan.FixedNodes`
+//! - `pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool`
 //! - `pub fn readsNoCharge(queries: []const core.Query) bool`
 //! - `pub fn dissectedOf(gpa: Allocator, linear: bool, pattern: Pattern, incumbent: *const sparse_lu.Symbolic, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) sparse_lu.Error!?sparse_lu.Symbolic`
 //! - `pub fn expectedRefactors(queries: []const core.Query) u64`
@@ -28,6 +29,7 @@
 //! - `pub fn mayHold(circuit: *const Circuit, overrides: plan.Overrides, contract: plan.Contract, queries: []const core.Query) bool`
 //! - `pub fn holdingMayPay(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts) bool`
 //! - `pub fn holdsWhateverOrder(linear: bool, pattern: Pattern, incumbent: sparse_lu.Counts, lanes: ?sparse_lu.row_lanes.Counts, entries: u64, overrides: plan.Overrides, queries: []const core.Query) bool`
+//! - `pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price`
 //! - `pub fn heldEntries(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, structure: *solver.linear.held.Structure, currents: ?*const solver.linear.held.taken.Taken, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?u64`
 //! - `pub const Trial = struct`: what N2's trial solve measured.
 //! - `pub fn trial(gpa: Allocator, circuit: *const Circuit, layout: assembly.Layout, system: *const Technique.System, torn: *const torn_krylov.Symbolic, accuracy: core.Accuracy, pool: *exec.Pool, site: assembly.Site) Allocator.Error!?Trial`
@@ -116,6 +118,21 @@ pub fn fixedNodes(gpa: Allocator, circuit: *const Circuit, overrides: plan.Overr
         if (blocks.count() != 0) return .mesh_may_tear;
     }
     return .taken_out;
+}
+
+/// Whether every assembly of the session may read the devices closed over
+/// their inner nodes (DECISIONS DN1): operating points and
+/// transients, but not a sweep, whose points each may start from a system with those nodes, nor a window of steps,
+/// whose matrix stands before a step's past is known, nor a transient that checks a crossing, by the
+/// residual of every node.
+pub fn mayClose(overrides: plan.Overrides, queries: []const core.Query, parameters: anytype) bool {
+    if ((overrides.window orelse 1) != 1 or overrides.linear == .torn_krylov) return false;
+    for (queries) |query| switch (@as(analyses.Tag, @fromBackingInt(query.analysis))) {
+        .op => {},
+        .tran => if (parameters.tran[query.params].crossings.len != 0) return false,
+        else => return false,
+    };
+    return true;
 }
 
 /// Whether every query reads no charge, as its analysis's file declares
@@ -328,6 +345,12 @@ pub fn holdsWhateverOrder(linear: bool, pattern: Pattern, incumbent: sparse_lu.C
         inline else => |tag| if (analyses.Module(tag).family != .transient) return false,
     };
     return overrides.linear == .held_factor or plan.holding.paysWhateverOrder(&holdingFeatures(linear, pattern, incumbent, lanes, entries));
+}
+
+/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
+pub fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
+    const price = plan.holding.price(problem);
+    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
 }
 
 /// The entries of a held factor of this circuit: the devices linearised at

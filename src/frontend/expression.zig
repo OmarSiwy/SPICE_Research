@@ -39,8 +39,9 @@ const Outline = outlines.Outline;
 const Error = Notes.Error;
 
 /// How far a parameter of a frame is. `withheld` ones differ from call to
-/// call, and whoever asks for one asks too early.
-pub const State = enum(u8) { unread, reading, known, withheld };
+/// call, and whoever asks for one asks too early. An `absent` one is not
+/// there yet for the values its body is called with: they mean the caller's.
+pub const State = enum(u8) { unread, reading, known, withheld, absent };
 
 /// A name and what it is worth.
 pub const Argument = struct { name: Key, value: f64 };
@@ -95,8 +96,10 @@ pub const Evaluator = struct {
             else => return evaluator.formula(cursor, false),
         };
         cursor.at += 1;
+        // ngspice drops the double quotes inside braces; decks write them around all of it.
+        const quoted = close == '}' and cursor.take('"');
         const result = try evaluator.formula(cursor, true);
-        if (!cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
+        if ((quoted and !cursor.take('"')) or !cursor.take(close)) return evaluator.refuse(place, "the expression has no closing {c}, or something in it that is no operator", .{close});
         return result;
     }
 
@@ -107,11 +110,11 @@ pub const Evaluator = struct {
         while (at) |frame| : (at = frame.up) {
             for (frame.arguments) |argument| if (argument.name == name) return argument.value;
             const row = if (frame.scope == outlines.none) null else evaluator.outline.scopes.items[frame.scope].parameters.getIndex(name);
-            if (row) |found| {
+            if (row) |found| if (frame.states[found] != .absent) {
                 const result = try evaluator.settle(frame, found, place);
                 if (out) try evaluator.outside.append(evaluator.arena, .{ .name = name, .value = result });
                 return result;
-            }
+            };
             out = out or frame == evaluator.watched;
         }
         if (name == comptime names.of("temper")) return evaluator.temperature;
@@ -152,6 +155,7 @@ pub const Evaluator = struct {
             .withheld => return evaluator.refuse(place, "'{s}' differs from call to call of its subcircuit, and is asked for before any", .{evaluator.spelled(place)}),
             .reading => return evaluator.refuse(place, "'{s}' is defined by itself", .{evaluator.spelled(place)}),
             .unread => {},
+            .absent => unreachable, // `parameter` passed it by
         }
         frame.states[row] = .reading;
         const caller = evaluator.enter(frame);
@@ -235,6 +239,10 @@ pub const Evaluator = struct {
         const name = names.key(cursor.text, start, cursor.at);
         if (cursor.text[cursor.at] != '(' and (cursor.peek() != '(' or !isFunction(evaluator, name))) return evaluator.parameter(name, place);
         assert(cursor.take('('));
+        const followed = [_]Key{ comptime names.of("v"), comptime names.of("i") };
+        if (std.mem.findScalar(Key, &followed, name) != null and evaluator.function(name) == null) {
+            return evaluator.notes.refuse(&evaluator.outline.files, .unsupported, place, "a value that follows a voltage or a current of the circuit is not built", .{});
+        }
         var arguments: [arguments_max]f64 = undefined;
         var count: usize = 0;
         while (!cursor.take(')')) {
