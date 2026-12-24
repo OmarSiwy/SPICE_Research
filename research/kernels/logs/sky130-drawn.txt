@@ -7,7 +7,6 @@ drawn_10k 1 core(s): core 1567.8 ms (340 it); fastest ngspice KLU serial 30965 m
 ALONE on 4-7 (others: 58% of a core)
 drawn_1k 4 core(s): core 278.5 ms (1397 it); fastest ngspice KLU OpenMP 1362 ms (1396 it): 4.89 times; KLU serial 2423, KLU OpenMP 1362
 ALONE on 4-7 (others: 46% of a core)
-ALONE on 4-7 (others: 43% of a core)
 drawn_1k 4 core(s): core 278.1 ms (1397 it); fastest ngspice KLU OpenMP 1357 ms (1396 it): 4.88 times; KLU serial 2484, KLU OpenMP 1357
 ALONE on 4-7 (others: 39% of a core)
 
