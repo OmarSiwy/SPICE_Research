@@ -4741,6 +4741,24 @@ the torn solver was charged a whole factor, 25 times what it took on
 control and convergence as a device's node, 4 times too much on
 `tran_post_2k`. The calibration now runs the chain with wires too.
 
+**FC14. A replayed run is priced by how many of its transistors are awake. (The line below was committed before the code, 24 December 2026.)**
+*What is wrong.* On 75 transients of `research/kinds`, one and four threads, nothing logged, `calibrate` as it comes: 39% of 150 tellings
+within 1.5 times. Without replay the median is 0.79 and 0.66 of the time taken, with replay 0.44 and 0.44, 0.08 at the worst: too short.
+(The first count, 2.1 times too long, was made with `size=quick`, whose chain of 20 transistors never replays and is stretched to 10,000.)
+*Why.* The rounds are told well; the prices are not. From 500 transistors on the reference chain replays too, and 98% of it sleeps: an
+edge runs through it, two transistors at a time. So evaluation is priced at a fifth of what circuits take that are 12% to 61% awake, while
+the three chains of the set are told to 2%. Neither the plan nor the price knew the share.
+*The rule.* The reference runs each size that replays twice, with replay off (all awake) and on (its own share). A stage's price at a share
+lies on the line between the two. The share is the log's; on a first day it is assumed: 0.005 to 0.6, middle 0.3, the least, median and most of `kinds`.
+*The line.* "Unseen" are the transients of the coverage list that `circuit-core` reads, are not held out, and are no circuit of `kinds`.
+1. Unseen, one and four threads, nothing logged, the ordinary calibration of this machine, the machine quiet: the middle within 1.5 times
+of the median of three runs in at least 9 of 10. `kinds` is reported beside it, and not judged: the rule was made with it in view.
+2. The time inside the range in at least 9 of 10, the median range no wider than today's on the same runs.
+3. The operating points, sweeps and AC runs of `research/forecast/accept.py`: as many inside their range as today.
+4. The ordinary calibration at most 40 s on four cores (33 today). `size=full` ends within 5 minutes, or goes.
+5. `circuit-spice` says before a run told to last over 2 s how long it will take, at no more than 1% of that run, and nothing is measured on a short one.
+6. At most 90 code lines more in `src/` and `tools/`, tests aside.
+
 ## A session's memory between its runs (the plan's step 2)
 
 **KM1. The caller keeps the memory: `run.Memory` is an allocator given to `run.run`, settled between runs.**

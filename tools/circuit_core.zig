@@ -238,6 +238,10 @@ fn runJson(pick: *const advise.Option, session: run.Session, report: *const run.
         .taken_seconds = seconds,
         .threads = pick.threads,
         .rounds = took,
+        .evaluated = ledger.totals(.from(0), .evaluate).items,
+        .devices = forecast.sizeOf(.evaluate, &pick.queries[0].planned.features),
+        .unknowns = pick.queries[0].planned.features.unknowns,
+        .plan = pick.queries[0].plan.what,
         .stages = advise.stagesOf(one, took, ledger, .from(0)),
     }, .{ .whitespace = .indent_2 }, writer);
     try writer.writeByte('\n');
