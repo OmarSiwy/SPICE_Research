@@ -25,7 +25,7 @@ const help =
     \\  run; nothing is simulated
     \\circuit-core run <dump> [out=<file.csv>] [pins]
     \\  runs it that way, and logs the time it took
-    \\circuit-core calibrate [size=full|quick]
+    \\circuit-core calibrate
     \\  measures this machine once; estimates rest on it
     \\
     \\Pins choose for the planner: threads=1,
@@ -64,7 +64,6 @@ const Arguments = struct {
     json: bool = false,
     out: ?[]const u8 = null,
     store: ?[]const u8 = null,
-    size: []const u8 = "everyday",
     commit: []const u8 = "unknown",
     driver: ?[]const u8 = null,
     oracle_passed: bool = false,
@@ -130,8 +129,6 @@ fn sort(arena: Allocator, words: []const [:0]const u8) !Arguments {
             arguments.out = path;
         } else if (valueOf(word, "store=")) |path| {
             arguments.store = path;
-        } else if (valueOf(word, "size=")) |size| {
-            arguments.size = size;
         } else if (valueOf(word, "commit=")) |commit| {
             arguments.commit = commit;
         } else if (valueOf(word, "driver=")) |driver| {
@@ -158,14 +155,7 @@ fn storeOf(init: std.process.Init) !?[]const u8 {
 fn calibrate(init: std.process.Init, arguments: Arguments, store: []const u8, writer: *std.Io.Writer) !void {
     const io = init.io;
     const arena = init.arena.allocator();
-    var sizes = if (std.mem.eql(u8, arguments.size, "everyday"))
-        advise.calibration.everyday
-    else if (std.mem.eql(u8, arguments.size, "full"))
-        advise.calibration.full
-    else if (std.mem.eql(u8, arguments.size, "quick"))
-        advise.calibration.quick
-    else
-        return error.InvalidArgument;
+    var sizes = advise.calibration.everyday;
     sizes.machine.tool = try arena.print("circuit-core calibrate, commit {s}", .{arguments.commit});
     sizes.machine.record = .{ .driver = arguments.driver, .oracle_passed = arguments.oracle_passed };
     try writer.writeAll("Measuring this machine. Leave it idle.\n");
