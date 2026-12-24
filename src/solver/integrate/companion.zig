@@ -99,20 +99,19 @@ pub fn rate(pool: *exec.Pool, width: exec.Width, weights: []const f64, charges: 
 /// The part of `dq/dt` at a step's new point that its past gives, entry by
 /// entry and lane by lane: `sum_k weights[k][lane] planes[k]`, the past
 /// points and rate an attempt reads with each lane's own weights (on the
-/// last accepted point, the one before it, the rate there and a stage
-/// point). Read once per attempt; the attempt's Newton iterations add
+/// last accepted point, the one before it and the rate there). Read once per attempt; the attempt's Newton iterations add
 /// `current q`. Allocates nothing. Asserts planes of one length and one
 /// weight of each kind per lane.
-pub fn history(pool: *exec.Pool, width: exec.Width, weights: [4][]const f64, planes: [4][]const f64, out: []f64) void {
+pub fn history(pool: *exec.Pool, width: exec.Width, weights: [3][]const f64, planes: [3][]const f64, out: []f64) void {
     const lane_count: u32 = @intCast(weights[0].len);
     for (weights) |column| assert(column.len == lane_count);
     for (planes) |plane| assert(plane.len == out.len);
     assert(out.len % lane_count == 0);
-    const Context = struct { weights: [4][]const f64, planes: [4][]const f64, out: []f64 };
+    const Context = struct { weights: [3][]const f64, planes: [3][]const f64, out: []f64 };
     const context: Context = .{ .weights = weights, .planes = planes, .out = out };
     elements.run(pool, width, lane_count, out.len / lane_count, &context, struct {
         fn pass(comptime G: type, shared: *const Context, lane: usize, first: usize, end: usize) void {
-            var weight: [4]G.F.V = undefined;
+            var weight: [3]G.F.V = undefined;
             for (&weight, shared.weights) |*w, column| w.* = G.perLane(column, lane);
             var entry = first;
             while (entry < end) : (entry += G.step) {
@@ -186,8 +185,7 @@ test "the history is the weighted sum of the past, lane by lane" {
     const old = [4]f64{ 1, 2, 3, 4 };
     const older = [4]f64{ 0.5, 1, 1.5, 2 };
     const slopes = [4]f64{ 10, 20, 30, 40 };
-    const stage = [4]f64{ 100, 200, 300, 400 };
     var out: [4]f64 = undefined;
-    history(&pool, .w2, .{ &.{ -2, -4 }, &.{ 0, 1 }, &.{ -1, 0 }, &.{ 0, 0.5 } }, .{ &old, &older, &slopes, &stage }, &out);
-    try testing.expectEqualSlices(f64, &.{ -2 - 10, -8 + 1 + 100, -6 - 30, -16 + 2 + 200 }, &out);
+    history(&pool, .w2, .{ &.{ -2, -4 }, &.{ 0, 1 }, &.{ -1, 0 } }, .{ &old, &older, &slopes }, &out);
+    try testing.expectEqualSlices(f64, &.{ -2 - 10, -8 + 1, -6 - 30, -16 + 2 }, &out);
 }

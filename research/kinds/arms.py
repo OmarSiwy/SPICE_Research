@@ -3,6 +3,7 @@
 
     python3 arms.py nodes                          decks and fine references of the circuits with nodes of their own (`n_...`)
     python3 arms.py errors <out.jsonl> [name ...]  the runs; circuits already in <out.jsonl> are passed over. $ARMS=C,D runs those alone
+    python3 arms.py care <out.jsonl> [name ...]    arm A once with eight times the care, for the judge's test of the references
     python3 arms.py admits [name ...]              which arm runs at all, without an error read or printed
 
 $TESTBED_DATA holds the testbed's cases, $COVERAGE the coverage decks and references, $DRIVER the core, $NGSPICE ngspice 47.
@@ -34,8 +35,8 @@ TABLE = list(csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter=
 DEFAULTS = {"reltol": 1e-3, "vntol": 1e-6, "abstol": 1e-12, "chgtol": 1e-14}
 A = ("bypass=none", "published=linearised", "linear=sparse_lu")
 ARMS = {"A": A, "B": ("bypass=none", "published=updated", "linear=sparse_lu"), "C": ("bypass=budget", "published=updated", "linear=sparse_lu"),
-        "D": ("bypass=budget", "published=updated", "linear=held_factor"), "default": ()}
-PAIRS, JOBS, SLOW, LIMIT = 60, 12, 5.0, 300
+        "D": ("bypass=budget", "published=updated", "linear=held_factor"), "default": (), "care": A}
+PAIRS, JOBS, SLOW, LIMIT, CARE = 60, 12, 5.0, 300, 8
 SCALES = [.999 + .002 * k / (PAIRS - 1) for k in range(PAIRS)]
 
 
@@ -55,6 +56,14 @@ def resistive(d):
         return rendered
     d.core_text, d.ngspice_deck = with_nodes(d.core_text), with_nodes(d.ngspice_deck)
     return d
+
+
+def careful(core):
+    """The deck with its longest step at ngspice's own over the root of `CARE`."""
+    tran = re.search(r"^tran .*$", core, re.M)[0]
+    word, step, end, *own = tran.split()
+    longest = float(own[0]) if own else min(float(step), float(end) / 50)
+    return core.replace(tran, f"{word} {step} {end} {longest / CARE ** .5!r}", 1)
 
 
 shared = cases.describe
@@ -129,7 +138,7 @@ def one(job):
     """One run of one arm: its errors and counts, or why there are none."""
     name, arm, scale = job
     c, row = circuit_of(name), {"circuit": name, "arm": arm, "scale": round(scale, 8)}
-    moved = {k: f"{v * scale:.12g}" for k, v in DEFAULTS.items()}
+    moved = {k: f"{v * scale / (CARE if arm == 'care' else 1):.12g}" for k, v in DEFAULTS.items()}
     with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
         began = time.perf_counter()
         if arm == "47":
@@ -154,7 +163,7 @@ def one(job):
             row["counts"] = [int(float(re.search(k + r" =\s*([-+0-9.eE]+)", said)[1])) for k in ("Accepted timepoints", "Rejected timepoints", "Transient iterations")]
         else:
             deck, answers = os.path.join(work, "deck"), os.path.join(work, "answers")
-            open(deck, "w").write(c.core)
+            open(deck, "w").write(careful(c.core) if arm == "care" else c.core)
             done = subprocess.run([DRIVER, deck, answers, "workers=1", "repeats=1", *(f"accuracy.{k}={v}" for k, v in moved.items()), *ARMS[arm]], capture_output=True, text=True, timeout=LIMIT)
             row["seconds"] = round(time.perf_counter() - began, 3)
             if done.returncode or not os.path.exists(answers):
@@ -179,18 +188,22 @@ def main():
         return
     with multiprocessing.Pool(JOBS) as pool:
         if what == "admits":
-            jobs = [(n, a, 1.) for n in sys.argv[2:] or names for a in (*ARMS, "47")]
+            jobs = [(n, a, 1.) for n in sys.argv[2:] or names for a in (*ARMS, "47") if a != "care"]
             for r in pool.imap(one, jobs, 1):
                 print(f"{r['circuit']:22} {r['arm']:8} {r['seconds']:7.2f} s  {r.get('refused') or r['counts']} {r.get('plan', '')}", flush=True)
             return
         out = sys.argv[2]
+        if what == "care":
+            with open(out, "a") as file:
+                file.write("".join(json.dumps(r) + "\n" for r in pool.imap(one, [(n, "care", 1.) for n in sys.argv[3:] or names], 1)))
+            return
         had = {json.loads(line)["circuit"] for line in open(out)} if os.path.exists(out) else set()
         for name in sys.argv[3:] or names:
             if name in had:
                 continue
             some = os.environ.get("ARMS")
             first = one((name, "47", 1.)) if not some else None
-            arms = some.split(",") if some else [*ARMS, *(["47"] if first["seconds"] < SLOW and "refused" not in first else [])]
+            arms = some.split(",") if some else [*(a for a in ARMS if a != "care"), *(["47"] if first["seconds"] < SLOW and "refused" not in first else [])]
             rows = pool.map(one, [(name, a, s) for s in SCALES for a in arms], 1)
             with open(out, "a") as file:
                 file.write("".join(json.dumps(r) + "\n" for r in [*rows, *([{**first, "arm": "47 once"}] if first else [])]))

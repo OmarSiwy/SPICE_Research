@@ -55,8 +55,10 @@ const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
 const published = solver.integrate.published;
-const gamma = solver.integrate.step_machine.gamma;
 const waveform = core.circuit.waveform;
+
+/// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
+const gamma: f64 = 2.0 - std.math.sqrt2;
 
 /// The share of `w (q_g - q_0)` that stands for the old rate in Gear-2's
 /// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own

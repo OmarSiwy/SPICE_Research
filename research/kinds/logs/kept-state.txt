@@ -1,0 +1,7 @@
+logic_1k_flipflop  holds: same steps True, the outputs switch [1] times, arms at most 0.168 uV apart
+logic_1k           MISSES: same steps True, the outputs switch [4, 0] times, arms at most 0.302 uV apart, without dividers 0.301
+ring_1k            holds: same steps True, the outputs switch [1, 1] times, arms at most 0.035 uV apart, without dividers 0.035
+sram_1k            MISSES: same steps False, the outputs switch [0, 0] times, arms at most 0.087 uV apart, without dividers 0.087
+sampler_1k         MISSES: same steps True, the outputs switch [2, 0] times, arms at most 0.164 uV apart, without dividers 0.181
+tran_post_2k       holds: same steps True, the outputs switch [1, 1] times, arms at most 0.001 uV apart, without dividers 0.000
+digital_pll        MISSES: same steps True, the outputs switch [0, 0] times, arms at most 0.277 uV apart, without dividers 0.297

@@ -70,7 +70,9 @@
 - **What would improve or reopen it.** B5 still bounds per node, by design; nobody has compared it on busy circuits.
 - **Evidence.** Both simulators' bounds logged side by side. Best number: 25 rejected steps became ngspice's 5 on a busy case (PLAN step 0). [DECISIONS SC1](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0), [DECISIONS SC2](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/device/assembly/step_charges.zig`.
 
-### D-T10 TR-BDF2 with events and defect audit (B5): OPEN: re-judge
+### D-T10 TR-BDF2 with events and defect audit (B5): DISCARDED
+
+**2026-12-23, judged again and taken out (DECISIONS SC15).**
 
 **2026-12-23, judged on kinds of circuit (falls as a default).** With an idle divider in every deck, so that the plan takes it: 1.58 times the trapezoid's iterations at equal rms error on the mean of 48 families, logic 1.81, wires 1.99, rings 1.38, layouts 1.44; at defaults 0.34 of the error for 2.66 times the iterations. Time not measured. Card: the same, more dependent solves for the same error. [report](../../../research/kinds/README.md).
 

@@ -75,7 +75,7 @@ fn update(window: anytype, context: anytype, lane: anytype, turn: *Turn) sweep.M
     const past = turn.past;
     const dx = lane.dx[0..n];
     const solved = probe.begin(site.io);
-    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].carried, past[1].carried, past[0].rate, past[0].carried }, lane.history);
+    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].carried, past[1].carried, past[0].rate }, lane.history);
     sweep.rightSide(context.pool, context.width, lane.planes.residual, turn.weights.current, lane.planes.charge, lane.history, dx);
     var moved: sweep.Moved = .{ .within = false, .near = false, .finite = false };
     if (!lane.singular) {
@@ -146,7 +146,7 @@ fn settle(window: anytype, context: anytype, lane: anytype, turn: *Turn, moved: 
         window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
     }
     const past = turn.past;
-    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate, past[0].device_charge }, lane.device_history);
+    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].device_charge, past[1].device_charge, past[0].device_rate }, lane.device_history);
     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.device_charge, lane.device_history, point.device_rate);
 }
 
