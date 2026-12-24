@@ -100,10 +100,16 @@ def ngspice(d, stem, binary="ng", seconds=600, **how):
         file.write(d.ngspice_text(out, osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1], **how))
     program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else f"{ORACLE}/{binary}/bin/ngspice"
     try:
-        done = subprocess.run([program, "-b", stem + ".cir"], capture_output=True, text=True, timeout=seconds, cwd=os.path.dirname(stem))
+        # To a file of at most 400 MB, for a run full of NaN prints a line for each until it is stopped.
+        with open(stem + ".log", "w") as told:
+            subprocess.run([program, "-b", stem + ".cir"], stdout=told, stderr=subprocess.STDOUT, timeout=seconds, cwd=os.path.dirname(stem), preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (400 << 20, 400 << 20)))
     except subprocess.TimeoutExpired:
-        return None, [], f"stopped after {seconds} s"
-    log = done.stdout + done.stderr
+        os.remove(stem + ".log")
+        return None, [], f"stopped after {seconds:.0f} s"
+    with open(stem + ".log", errors="replace") as told:
+        told.seek(max(0, os.path.getsize(stem + ".log") - (1 << 20)))
+        log = told.read()
+    os.remove(stem + ".log")
     spent = re.search(r"^Total analysis time \(seconds\) = (\S+)", log, re.M)
     rows = [[float(v) for v in line.split()] for line in open(out).read().splitlines()[1:]] if os.path.exists(out) else []
     return float(spent[1]) if spent else None, rows, log
