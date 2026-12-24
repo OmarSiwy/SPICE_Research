@@ -11,7 +11,8 @@ the engine, which runs none, is given the block's `dc` and `op` lines as cards. 
 Per device one line: the verdict; the furthest any sampled current is from ngspice's, over the curve's largest current
 and over itself where it is above a millionth of that; the number the kit's script takes from the curves, of both; and
 the number the kit has on record. Verdicts: `same`, every current within `NEAR` of the curve's largest and the number
-within `NEAR`; `off`; `refused` and why; `failed` (the engine stopped); `ngspice` (it gave no answer in its time); `neither`.
+within `NEAR`; `kit`, the number is the kit's record to its last digit, which today's ngspice is not (it writes the
+stress on a transistor's mobility over with `mulu0`, `b4temp.c`, since a release after the kit); `off`; `refused` and why; `failed` (the engine stopped); `ngspice` (it gave no answer in its time); `neither`.
 The kit's files are data: its lists and sizes are read out of its script's text, which is never run.
 """
 import ast
@@ -30,12 +31,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from corpus import plots_of  # noqa: E402
 
 NEAR = 1e-3
-# Seconds ngspice has for a bench: it needs 3 to 7, and never ends on the diodes.
-LIMIT = 60
+# Seconds ngspice has for a bench: it needs 3 to 7, and never ends on most diodes at this accuracy.
+LIMIT = 30
 # From the best verdict to the worst.
-WORTH = {"same": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
+WORTH = {"same": 3, "kit": 3, "ngspice": 2, "neither": 2, "refused": 1, "failed": 1, "off": 0}
 # `wnflag`: what the kit's `spinit` has ngspice do by `ngbehavior=hsa`, said to both.
 TIGHT = ".option reltol=1e-6 abstol=1e-15 vntol=1e-9 wnflag=1\n"
+# What ngspice is asked where it finds no way at the accuracy above: its own.
+LOOSE = ".option wnflag=1\n"
 # What the name of a device begins with, and its bench: `do_for_device`'s order.
 KINDS = [
     ("ind", "inductor_test"), ("cap_mim", "mimcap_test"), ("cap", "capval_test"), ("model__parasitic__cap", "cap2termval_test"),
@@ -135,12 +138,16 @@ def theirs_of(ngspice, folder, deck, runs):
     if not took.exists() or asked.read_text() != deck:
         for old in folder.iterdir():
             old.unlink()
-        asked.write_text(deck)
         began = time.monotonic()
-        try:
-            subprocess.run([ngspice, "-D", "ngbehavior=hsa", "-b", asked.name], capture_output=True, cwd=folder, timeout=LIMIT)
-        except subprocess.TimeoutExpired:
-            pass  # what it wrote before is judged
+        for text in (deck, deck.replace(TIGHT, LOOSE)):
+            (folder / "run.sp").write_text(text)
+            try:
+                subprocess.run([ngspice, "-D", "ngbehavior=hsa", "-b", "run.sp"], capture_output=True, cwd=folder, timeout=LIMIT)
+                break
+            except subprocess.TimeoutExpired:
+                for part in folder.glob("run*.raw"):
+                    part.unlink()
+        asked.write_text(deck)
         took.write_text(f"{time.monotonic() - began:.2f}")
     files = [folder / f"run{k}.raw" for k in range(runs)]
     return [plots_of(file.read_bytes())[0] if file.exists() else None for file in files], took.read_text()
@@ -162,7 +169,7 @@ def judge(spice, ngspice, kit, kept, device):
             why = next((line for line in told.stderr.splitlines() if "refused" in line), told.stderr.strip()[-200:])
             return "refused" if answered else "neither", kind, why.replace(f"{kit.library.parent}/", ""), times
         if not answered:
-            return "ngspice", kind, f"no answer in {LIMIT} s", times
+            return "ngspice", kind, f"no answer in {LIMIT} s, twice", times
         ours = plots_of((folder / "mine.raw").read_bytes())
         if [len(p[2]) for p in ours] != [len(p[2]) for p in known]:
             return "failed", kind, f"{[len(p[2]) for p in ours]} points, ngspice {[len(p[2]) for p in known]}", times
@@ -178,7 +185,8 @@ def judge(spice, ngspice, kit, kept, device):
                     far, own = max(far, one), max(own, two)
         got, want = number(kind, ours), number(kind, known)
         same = far <= NEAR and abs(got - want) <= NEAR * abs(want)
-        return "same" if same else "off", kind, f"{far:.1e}\t{own:.1e}\t{got:.6e}\t{want:.6e}\t{kit.recorded.get(device, '-')}", times
+        recorded = f"{got:.6e}" == kit.recorded.get(device)
+        return "same" if same else "kit" if recorded else "off", kind, f"{far:.1e}\t{own:.1e}\t{got:.6e}\t{want:.6e}\t{kit.recorded.get(device, '-')}", times
 
 
 def main():

@@ -255,6 +255,7 @@ pub const Elaborator = struct {
             if (std.math.isNan(value.*)) value.* = passive.read(&elaborator.evaluator, &elaborator.cards, letter, place, .{
                 .temperature = elaborator.settings.temperature,
                 .nominal = elaborator.settings.nominal,
+                .scale = elaborator.settings.scale,
                 .starts = elaborator.settings.starts,
                 .named = elaborator.settings.names,
             }) catch |err| switch (err) {

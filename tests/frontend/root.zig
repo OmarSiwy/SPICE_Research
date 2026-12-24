@@ -372,6 +372,32 @@ test "a transistor's bin is chosen by its whole width, by a finger's where the d
     }
 }
 
+test "a resistor and a capacitor given by their size have ngspice's value, and their models no word unheard" {
+    // Oracle: ngspice 47's `print @r1[resistance] @r2[resistance] @c1[capacitance] @c2[capacitance]` on this deck: the
+    // scale is for the element's own size, not for what its model narrows it by or gives where it has none.
+    const deck =
+        \\sizes
+        \\.option scale=1e-6
+        \\.model mr r rsh=100 narrow=0.05u short=0.1u tc1=1m tref=30
+        \\.model mc c cj=1m cjsw=1n narrow=0.05u short=0.1u
+        \\.model md c cj=1m defw=2u
+        \\v1 a 0 1
+        \\r1 a b mr l=10 w=1
+        \\r2 b 0 mr l=10
+        \\c1 b 0 mc l=10 w=5
+        \\c2 b 0 md l=1000
+        \\.op
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    const circuit = &read.job.built.circuit;
+    for ([_]f64{ 1.088888888889e3, 9.898989898990e1 }, circuit.resistors.siemens) |ohms, siemens| try testing.expectApproxEqRel(ohms, 1 / siemens, 1e-11);
+    for ([_]f64{ 7.8705e-14, 2e-12 }, circuit.grounded_capacitors.farads) |wanted, farads| try testing.expectApproxEqRel(wanted, farads, 1e-11);
+    try testing.expectEqual(@as(usize, 1), read.notes.rows.items.len);
+    try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
@@ -534,6 +560,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
