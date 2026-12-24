@@ -1,0 +1,7 @@
+held-apart: the conductance and the capacitance of a closed transistor apart in the held matrix. Written before any count, 24 December 2026.
+
+Today (`src/technique/mna/passive.zig`) a transistor closed over its inner nodes enters with its own capacitances and its batch's mean conductances, closed
+together at the step's weight. The one number that gives, G + wC, falls under HF2's rule for a conductance, the smaller of a pair's two directions, where a
+capacitance alone gets the pair's mean. Trial 90dafa40: closed twice, at rest and at the weight; what the weight adds goes with the capacitances.
+Counted with `linear=held_factor` pinned and at the defaults, one worker: directions, iterations, factors.
+Line: taken if the directions of a run fall by 10% or more on both sky_1k and sky_10k, and iterations rise on neither. Decks without inner nodes must keep their bytes.
