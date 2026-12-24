@@ -180,7 +180,7 @@ const Walker = struct {
             .parameter => {
                 while (cursor.item()) |item| {
                     if (item.key != 0) {
-                        try scope.parameters.put(arena, item.key, .{ .place = cursor.place(), .offered = false });
+                        try scope.parameters.put(arena, item.key, cursor.place());
                         cursor.skipValue();
                     } else try walker.functionOf(cursor);
                 }
@@ -216,7 +216,7 @@ const Walker = struct {
         var ports: std.ArrayList(Key) = .empty;
         while (cursor.item()) |item| {
             if (item.key != 0) {
-                try scope.parameters.put(arena, item.key, .{ .place = cursor.place(), .offered = true });
+                try scope.parameters.put(arena, item.key, cursor.place());
                 cursor.skipValue();
             } else {
                 const port = cursor.name();

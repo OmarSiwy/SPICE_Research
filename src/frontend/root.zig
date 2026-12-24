@@ -24,6 +24,7 @@
 //! - `pub const Job = struct`: a circuit to run and what to ask of it.
 //!     - `pub fn deinit(job: *Job) void`
 //!     - `pub fn rename(job: *const Job, arena: Allocator, results: []core.Result) Allocator.Error!void`
+//!     - `pub fn write(job: *const Job, gpa: Allocator, io: std.Io, results: []const core.Result, destination: output.Selection) output.Session.Error!void`
 //! - `pub fn read(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8) (Error || Files.Error)!Deck`
 //! - `pub fn readText(gpa: Allocator, io: std.Io, pool: *exec.Pool, notes: *Notes, path: []const u8, text: []const u8) Error!Deck`
 
@@ -32,6 +33,7 @@ const Allocator = std.mem.Allocator;
 const core = @import("core");
 const exec = @import("exec");
 const plan = @import("plan");
+const output = @import("output");
 const run = @import("run");
 const elaborate = @import("elaborate.zig");
 const expression = @import("expression.zig");
@@ -146,6 +148,16 @@ pub const Job = struct {
             }
             result.varnames = columns;
         }
+    }
+
+    /// Writes `results`, renamed, under the deck's title, as `run.run` writes
+    /// those of a session that names a destination, which knows no names but
+    /// the core's.
+    pub fn write(job: *const Job, gpa: Allocator, io: std.Io, results: []const core.Result, destination: output.Selection) output.Session.Error!void {
+        var writer: output.Session = try .init(gpa, destination);
+        defer writer.deinit();
+        for (results) |result| try writer.publish(io, .{ .title = job.session.title, .result = result });
+        try writer.finish(io);
     }
 };
 

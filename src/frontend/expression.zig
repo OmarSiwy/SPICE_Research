@@ -149,7 +149,7 @@ pub const Evaluator = struct {
         frame.states[row] = .reading;
         const caller = evaluator.enter(frame);
         defer evaluator.leave(caller);
-        var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row].place);
+        var cursor = evaluator.outline.files.at(evaluator.outline.scopes.items[frame.scope].parameters.values()[row]);
         frame.values[row] = try evaluator.value(&cursor);
         frame.states[row] = .known;
         return frame.values[row];

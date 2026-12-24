@@ -9,7 +9,7 @@
 //! Contents:
 //! - `pub const none: u32`: no row.
 //! - `pub const Stretch = struct`: element cards that follow each other.
-//! - `pub const Parameter = struct`, `pub const Function = struct`, `pub const Model = struct`
+//! - `pub const Function = struct`, `pub const Model = struct`
 //! - `pub const Bins = struct`: the models one name may mean.
 //! - `pub const Scope = struct`: the deck's body or a subcircuit's.
 //! - `pub const Control = struct`: a dot card the later stages read.
@@ -28,10 +28,6 @@ pub const none = std.math.maxInt(u32);
 /// Cards `first .. last` of a piece, all of them elements.
 pub const Stretch = struct { piece: u32, first: u32, last: u32 };
 
-/// Where a parameter's value stands, and whether a subcircuit's own card
-/// gives it, so that a call may give another.
-pub const Parameter = struct { place: Place, offered: bool };
-
 /// A `.func`: its arguments and where its body stands.
 pub const Function = struct { arguments: []const Key, body: Place };
 
@@ -49,7 +45,10 @@ pub const Scope = struct {
     place: Place,
     ports: []const Key = &.{},
     stretches: std.ArrayList(Stretch) = .empty,
-    parameters: std.AutoArrayHashMapUnmanaged(Key, Parameter) = .empty,
+    /// Where each parameter's value stands. A call may give any of them another,
+    /// whether the subcircuit's own card defines it or a `.param` inside: ngspice
+    /// makes the two one (`frontend/inpcom.c`, `inp_add_params_to_subckt`).
+    parameters: std.AutoArrayHashMapUnmanaged(Key, Place) = .empty,
     functions: std.AutoHashMapUnmanaged(Key, Function) = .empty,
     models: std.AutoHashMapUnmanaged(Key, Bins) = .empty,
     subcircuits: std.AutoHashMapUnmanaged(Key, u32) = .empty,

@@ -97,6 +97,7 @@
         .{ .name = "assembly-driver", .path = "research/assembly/driver.zig" },
         .{ .name = "factor-driver", .path = "research/factor/driver.zig" },
         .{ .name = "lanes-driver", .path = "research/factor/lanes.zig" },
+        .{ .name = "frontend-driver", .path = "research/frontend/driver.zig" },
         .{ .name = "ordering-driver", .path = "research/ordering/driver.zig" },
         .{ .name = "espice-driver", .path = "research/espice/ours.zig" },
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },

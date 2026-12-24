@@ -124,7 +124,7 @@ pub const Elaborator = struct {
         frame.* = try .init(elaborator.arena, elaborator.outline, scope, caller, .unread);
         const parameters = &elaborator.outline.scopes.items[scope].parameters;
         for (given) |argument| {
-            // `call` below named those the body does not offer.
+            // `callAt` left out those the body does not define.
             const row = parameters.getIndex(argument.name).?;
             frame.values[row] = argument.value;
             frame.states[row] = .known;
@@ -409,15 +409,14 @@ pub const Elaborator = struct {
                 if (cursor.name() == comptime names.of("params:")) continue;
                 return elaborator.refuse(.form, item.place, "a value without its name", .{});
             }
-            const offered = body.parameters.get(item.key);
-            if (offered == null or !offered.?.offered) {
-                if (offered == null and item.key == comptime names.of("m")) {
+            if (!body.parameters.contains(item.key)) {
+                if (item.key == comptime names.of("m")) {
                     const value = try evaluator.value(&cursor);
                     if (!(value > 0)) return elaborator.refuse(.value, item.place, "m={e} calls side by side", .{value});
                     together *= value;
                     continue;
                 }
-                try evaluator.notes.warn(files, .ignored, item.place, "the subcircuit offers no '{s}': left out, as ngspice does", .{names.spelled(&item.key)});
+                try evaluator.notes.warn(files, .ignored, item.place, "the subcircuit has no parameter '{s}': left out, as ngspice does", .{names.spelled(&item.key)});
                 cursor.skipValue();
                 continue;
             }

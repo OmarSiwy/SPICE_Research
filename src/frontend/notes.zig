@@ -105,13 +105,11 @@ pub const Notes = struct {
     fn append(notes: *Notes, files: *const Files, code: Code, refused: bool, rank: u32, place: Place, comptime format: []const u8, arguments: anytype) Allocator.Error!void {
         if (rank > kept_max) return;
         const arena = notes.arena.allocator();
-        try notes.rows.append(arena, .{
-            .code = code,
-            .refused = refused,
-            .path = try arena.dupe(u8, files.rows.items[place.file].path),
-            .line = files.line(place),
-            .text = try arena.print(format, arguments),
-        });
+        const text = try arena.print(format, arguments);
+        const line = files.line(place);
+        // A model that a hundred transistors name is wrong once.
+        for (notes.rows.items) |note| if (note.line == line and std.mem.eql(u8, note.text, text)) return;
+        try notes.rows.append(arena, .{ .code = code, .refused = refused, .path = try arena.dupe(u8, files.rows.items[place.file].path), .line = line, .text = text });
     }
 };
 
