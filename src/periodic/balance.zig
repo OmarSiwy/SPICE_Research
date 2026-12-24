@@ -333,8 +333,10 @@ pub fn Balance(comptime T: type) type {
         /// Whether `step` passes SPICE's test on every sample.
         /// Whether every row balances at every sample, the charges' rates counted (DECISIONS C12), by the last residual.
         fn balanced(balance: *const Self, gpa: Allocator, context: anytype) Allocator.Error!bool {
+            const room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            defer gpa.free(room);
             for (0..balance.sample_count) |sample| {
-                if (try solver.nonlinear.balance.missing(gpa, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.rhs }, sample) != null) return false;
+                if (solver.nonlinear.balance.missing(room, context, .{ .lanes = balance.sample_count, .x = balance.x, .planes = &balance.planes, .cells = balance.stage.cells, .residual = balance.rhs }, sample) != null) return false;
             }
             return true;
         }

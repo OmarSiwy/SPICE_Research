@@ -2230,11 +2230,9 @@ cause was the limit on followed regions, not the products.)
   example's 61-point sweep the cold path falls from 554 iterations to 452
   and the warm one from 247 to 241, so warm is still cheaper but no longer
   by half (`tests/small_signal.zig`).
-- *Open: the grain.* A chunk is 8,192 outputs, now 424 transistors and some
-  38 us where it was 57 and 51 us, so 1,000 transistors in two batches are
-  4 chunks at most. The work a chunk holds hardly moved; what 16 workers
-  need is chunks sized by the barrier they pay, which is plan item 1B and
-  has to be measured on real cores. Not started.
+- *The grain: closed by KR9.* A chunk was 8,192 outputs, with a kernel 424
+  transistors and some 38 us where it had been 57 and 51 us, so 1,000
+  transistors in two batches were 4 chunks at most.
 - *Open: a wave of one n and one p transistor* costs two calls of a kernel
   at width 1; one call at width 2 would do.
 - *Which other shapes real cards need.* A card outside the built shapes runs
@@ -2539,6 +2537,14 @@ kept the helpers where the caller had been when the pool was made, and the calle
 Where nobody follows (one L3, or an affinity) eight stays too: here free four beat free eight by 9% on the small decks, but no host with eight cores on one L3 was at hand.
 *Dropped:* evaluation on eight workers and the rest on the four that follow. The clock of each region had promised 4 to 5% at 10,000 transistors and on layouts; built, it is slower than the plain four on all seven decks read to 10,000 (six of them in a disturbed
 batch) and slower than KR7's eight at 30,000 (with sixteen evaluating it won one deck, `tran_chain_100k`, 0.94), I think because the assembly then reads what another L3 wrote. *On a card* it says nothing: there is no team there.
+
+**KR9. The production models' evaluation is one pool run over all their batches, cut by cost at whole vectors.**
+Before, every batch was a run of its own cut at 8,192 outputs, 424 transistors, so that without replay the evaluation of 1,000 transistors in four cards, 0.74 of the run, stood on one worker however many there were. Now `kernel.library.run`
+lays the vectors of all batches one behind the other, a vector's price its model's outputs, and cuts them into as many pieces as there are workers, or into fewer where a piece would hold less than 24 outputs of a whole vector (BSIM4 has 19: two workers share from three vectors on).
+*Against F6* the cut follows the worker count. F6 fears for bodies that are not exact per lane; a library's element has the same bits at every width and beside any other (VK1), so no byte depends on the cut. Hand-written models, a cold start and bit-equal bypass keep a run a batch.
+*Its line* and every number: [REPORT.md](../research/multicore/REPORT.md#one-evaluation-shared-out-over-all-cards-24-december-2026) (Ryzen 9 3950X, one L3, whole runs over 4631fcd9). At four workers about 100 transistors take 0.56 of the time, 1,000 without replay 0.46, other models 0.55, twenty circuits of 2 to 100 transistors 0.83; at one worker 0.995 to 1.002.
+*Two misses*: 0.459 where the line asked for 0.45, and `mesh_600` 0.704 where it asked for 0.65, which its evaluation's share of the run (0.32 at one worker) does not allow. The 102 circuits keep their bytes at 1 to 16 workers. 77 lines and 38 of tests.
+*Not covered*: other hosts; on a Xeon 6975P-C a second worker cost 7 to 12% on 1,000 transistors without replay (KR6). *On a card* nothing changes: a launch takes a whole batch.
 
 ## Depth: ordering, supernodes, solve forms, the factor cache (plan phase 4a)
 
@@ -4005,6 +4011,27 @@ Nobody chose it otherwise. *Who still needed it:* the window, the forecast, the 
 *Measured:* `logic_1k_flipflop`, 1,000 transistors and one divider, 0.186 of its time at one worker and at four (nine turns, Zen 2; 5,231 iterations to 1,180). Every other circuit of the 102 has the same bytes, at one worker and at four, and takes 0.991 and 0.992 of the time (seven decks, eleven pairs).
 *Replay came back beside a digital block a day later* (RB9): RB5 had a bar of its own for a model that keeps state. That deck is then at 0.117 and 0.069 of its old time.
 *If it is wanted again:* the last commit with it is 89c3445a, and its index rows say what it must win.
+
+**SC16. A step of a circuit without a device is one solve, once its factor has been confirmed. (The line below was committed before any code and any run, 23 December 2026.)**
+Newton's rule never accepts a first iteration, so each step of a linear circuit is solved twice, the second time only to find that nothing moves (ES-C3). A transient whose circuit has no device batch will run that second iteration on the first attempt with a new factor, where it tests the factor, and accept the first solve of every later attempt with the same one. A run that publishes the updated point keeps both, since its point is moved by the second.
+*The line.*
+- Every published byte (times and unknowns) and the accepted and rejected steps equal those of `main` 6c8c5d54, on: VACASK's `rc`; the coverage decks `rc`, `ladder_20` and `rlc`; a line of 1,000 resistors and capacitors, a net of 30 by 30 with inductors, and a line whose values spread over twelve decades, each driven by pulses; each on one worker and on four, with ngspice's steps and with TR-BDF2 where it is admitted.
+- Decks with devices (`latch`, `ring_100`, `sram_100`): the same bytes and the same iterations.
+- `rc` over a million steps on one core at least 1.2 times faster by pairs; no deck of the list slower.
+One byte that differs and the idea dies.
+
+*The result: met, and built.* 24 December 2026 (`research/rivals/once.py`). Against `main` 6c8c5d54 the same bytes and the same steps in all 50 runs (`logs/once.txt`): ten decks, each on one worker, on four, with TR-BDF2, with Gear 2, and publishing the updated point. Merged with `main` 106e4978 (SC14, and SC15 without TR-BDF2) and compared with it again: 40 of 40 (`logs/once-main.txt`). The times are of that second comparison (`logs/once-times.txt`); against 6c8c5d54 `rc` gave 1.35.
+| Deck, one core, alone, medians of 7 pairs | Before | After | |
+|---|---|---|---|
+| `rc`, a million steps | 925 ms | 708 ms | 1.31 times (1.14 to 1.44); 2,012,030 iterations to 1,013,582 |
+| a line of 1,000 sections | 8.97 | 7.44 | 1.21 |
+| a line spread over twelve decades | 3.16 | 2.60 | 1.22 |
+| `ladder_20` | 0.237 | 0.188 | 1.26 |
+| a net of 900 nodes with inductors | 27.9 | 27.5 | untouched: 1.01 |
+
+ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
+*How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
+*What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

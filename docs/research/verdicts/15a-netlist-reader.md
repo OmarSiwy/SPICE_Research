@@ -59,3 +59,19 @@ Measured on the Ryzen 9 3950X. "Prototype" is `research/frontend/prototype.zig`,
 - **What would improve or reopen it.** A power grid of 100,000 current sources: a table of them in `Circuit`, right-hand side only.
 - **Best number.** 50 more decks of ESpice's corpus pass, 369 before it and 419 after (counted). **Where:** `src/frontend/place.zig`.
 - **On a card.** The same rows on a card; a table is the better answer there too.
+
+## The decisions, and where each comes from
+
+Their text is in [DECISIONS](../../DECISIONS.md).
+
+| Decision | What it settles | Its idea here |
+|---|---|---|
+| NL1 | ngspice's language and its arithmetic to the bit; what cannot run is refused by name, file and line | nl-masks reads the words |
+| NL2 | a deck's circuit is its dump's, bit for bit, so the reader slows no solve | none: a rule of the tests |
+| NL3 | a body is read once and evaluated once per different call | nl-direct |
+| NL4 | what the core lacks is made of what it has, where that is exact | nl-compose |
+| NL5 | where ngspice's rule surprises, ours says so | none: a rule of the language |
+| NL6 | the four linear controlled sources are in the default build, 3.3 s of one core, once | nl-compose needs them |
+| NL7 | a ledger holds `run.rows_per_query` rows a query | none: a write past the end, found by a release build |
+| NL8 | temperature, `$tnom` and `$gmin` are values of a card, by name | none: it kept the library's interface as it was |
+| NL9 | nothing is answered without a word: a parameter the model lacks is refused | none: a rule of the language |

@@ -132,13 +132,15 @@ test "a point that does not balance names its row and the current that is missin
     const context = bench.context();
     var batch = try bench.cold();
     defer batch.deinit(gpa);
+    const room = try gpa.alloc(f64, balance.roomOf(context));
+    defer gpa.free(room);
     const point = .{ .lanes = 1, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual };
-    try testing.expectEqual(@as(?balance.Missing, null), try balance.missing(gpa, context, point, 0));
+    try testing.expectEqual(@as(?balance.Missing, null), balance.missing(room, context, point, 0));
     const base = 6;
     batch.x[base] = 0.88;
     assembly.linearize(.iteration, &bench.circuit, context.layout, &batch.stage, batch.x, &bench.pool, .w1, context.site);
     technique.assemble(context.system, batch.stage, &batch.planes, batch.x[0..bench.circuit.unknown_count], &bench.pool, .w1, context.site);
-    const missing = (try balance.missing(gpa, context, point, 0)).?;
+    const missing = (balance.missing(room, context, point, 0)).?;
     try testing.expectEqual(@as(u32, base), missing.unknown);
     try testing.expectApproxEqAbs(-1e-4, missing.amount, 1e-10);
 }
