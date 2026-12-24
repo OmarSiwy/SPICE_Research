@@ -97,7 +97,7 @@ module mos1(d, g, s, b);
     real vonp, sarg, sarg0, vbx0, von, vgst, vdsat, bp, id, ibs, ibd, qbs, qbd;
     real vdsp, vddif, vddif1, vddif2, cgsp, cgsh, cgdh, cgbh, chgs, chgd;
     real capgs, capgd, capgb;
-    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction diode (both junctions, same law). The exponent is
     // tangent-continued above 80*vtx: pnjlim keeps Newton iterates below it,
@@ -404,9 +404,17 @@ module mos1(d, g, s, b);
         vgsf = V(g, si);
         vgdf = V(g, di);
         vgbf = V(g, b);
-        qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-        qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-        qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
+        end else begin
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ type * mode * id;

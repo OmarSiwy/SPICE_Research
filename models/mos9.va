@@ -115,7 +115,7 @@ module mos9(d, g, s, b);
     real vgsc, vgst, onfg, us, vdsc, vdsat, vdse, cdo, fdrain, id;
     real cdsat, gdsat, emax, delxl, clfact, gmch, qbd, qbs;
     real vgstm, vdsatm, cgsh, cgdh, cgbh, chgs, chgd, capgs, capgd, capgb;
-    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction current, mos9load.c:416-435 form: forward exponential
     // tangent-continued above 80*vth (a flat clamp would zero the restoring
@@ -455,9 +455,17 @@ module mos9(d, g, s, b);
         vgsf = V(g, si);
         vgdf = V(g, di);
         vgbf = V(g, b);
-        qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-        qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-        qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
+        end else begin
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ type * mode * id;

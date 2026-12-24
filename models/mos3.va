@@ -116,7 +116,7 @@ module mos3(d, g, s, b);
     real gdsat, emax, delxl, clfact, gmch, sid, alphan, fln, wn, ln_;
     real ibs, ibd, qbs, qbd;
     real vgst, vdsp, cgsh, cgdh, cgbh, chgs, chgd, capgs, capgd, capgb;
-    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf;
+    real qmgs, qmgd, qmgb, vgsf, vgdf, vgbf, started;
 
     // Bulk junction current: MOS3's reverse branch is the (3Vt/(v*e))^3 form
     // (mos3load.c), not MOS1's flat -Isat. The forward exp is tangent-continued
@@ -499,9 +499,17 @@ module mos3(d, g, s, b);
         vgsf = V(g, si);
         vgdf = V(g, di);
         vgbf = V(g, b);
-        qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
-        qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
-        qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        // At the first accepted point, the start, a charge is C v: its size counts in the step's error bound.
+        if (started == 0.0) begin
+            qmgs = capgs * vgsf;
+            qmgd = capgd * vgdf;
+            qmgb = capgb * vgbf;
+        end else begin
+            qmgs = qmgs + 0.5 * (capgs + $prev(capgs)) * (vgsf - $prev(vgsf));
+            qmgd = qmgd + 0.5 * (capgd + $prev(capgd)) * (vgdf - $prev(vgdf));
+            qmgb = qmgb + 0.5 * (capgb + $prev(capgb)) * (vgbf - $prev(vgbf));
+        end
+        started = 1.0;
 
         // ============ contributions =======================================
         I(di, si) <+ type * m * mode * id;
