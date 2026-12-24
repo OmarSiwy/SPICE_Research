@@ -140,6 +140,7 @@ pub const Deck = struct {
         // A pass without a transient has its sources at rest.
         if (pass.part == .resting or pass.control != outlines.none) asked.settings.clock = null;
         elaborator.settings = asked.settings;
+        elaborator.cards.noise = asked.settings.noise;
         elaborator.evaluator.temperature = asked.settings.temperature;
         try elaborator.run();
         defer elaborator.cards.release(gpa);

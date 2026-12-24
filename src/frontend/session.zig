@@ -421,6 +421,7 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
     switch (control.kind) {
         .op, .dc, .ac, .noise, .tf, .sens, .pz => {
             rests.* = true;
+            asked.settings.noise = asked.settings.noise or control.kind == .noise;
             asked.settings.names = asked.settings.names or control.kind == .noise or control.kind == .sens;
             asked.settings.moves = asked.settings.moves or control.kind == .ac or control.kind == .noise or control.kind == .pz;
         },
