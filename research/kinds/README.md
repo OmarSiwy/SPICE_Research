@@ -70,3 +70,19 @@ On 77 BSIM4 circuits 66 are within 2% of ngspice 47's rms error. Mean over famil
 3. **`gm6`, level 2 too, is 9 times further off** in its transient, at the same currents at rest. The cause was not looked for.
 
 The first judge passed over every circuit that ngspice ran only once, and with them `pll_1k`; the numbers of verdicts 1 to 4 were not touched by it.
+
+# Verdict 5: TR-BDF2 where a circuit holds a digital block (T10, T11)
+
+The plan takes the step machine for every transient with a digital share above zero, however small. Its ground (T11): 1.4 to 3.3 times fewer steps than the trapezoid at matched accuracy for 0.6 to 1.3 times the iterations, on two trains of slow pulses. Judged here: is it the better default on circuits of many kinds?
+
+## Line, committed before its runs
+
+**Decks.** Every circuit of `circuits.tsv` that runs, with one divider more (`toggle`), on two nodes of its own and with a clock that never moves. It draws no current and moves no waveform, so the references stay right; the plan sees a digital block and takes TR-BDF2 by itself. Arm S is that default. Arm T is the same deck with `integrator=trapezoid_gear2`.
+
+**Runs.** Seven levels of care, the four tolerances at 8, 4, 2, 1, 1/2, 1/4 and 1/8 of their defaults and the longest step at ngspice's times the root of that; at each level three runs, 0.1% apart, averaged.
+
+**Work** is Newton iterations, those of rejected steps included: each is an evaluation and a solve. **Work at equal error**: S's iterations at level 1 over T's at S's rms error, read off T's curve by a line in logarithms; where S's error lies outside T's curve the nearest end is taken and the circuit marked. Families, kinds and floor as above.
+
+**The verdict falls** if the mean of work at equal error over all families is over 1.00, or if at level 1 any circuit has over 1.10 of T's rms error for more iterations than T's.
+
+**Seen before the line:** `logic_1k_flipflop`, a logic of 1,000 transistors with one divider, took 639 steps, 483 rejections and 5,343 iterations by default; `logic_1k` without it takes 422, 0 and 1,180. It has no reference and is not judged.
