@@ -48,3 +48,32 @@ The operations are counted (the pull's in a throwaway build); their price is min
 
 The same bytes on the 102 circuits of `research/kinds` at one worker and four. No more lines in `src/` than before, tests aside. One miss and it does not merge as it stands.
 **Not covered:** the models' evaluation, the start, dc sweeps, and circuits of MOS 1, 2, 3, 6 and 9, whose time analyses are refused until Meyer's charge is right.
+
+## Result (24 December 2026, 32393971 over f6e2545e; [line.txt](logs/line.txt))
+
+| Decks | The line | 1 worker | 4 workers |
+|---|---|---|---|
+| Twelve of 1 to 14 transistors | mean 0.88, none over 1.00 | **0.872**, worst 0.938 (`mcnc_rca`) | not asked |
+| `colpitts`, `load_switch` | 0.82 | 0.818, 0.788 | |
+| About 100 transistors | 1.005, none over 1.02 | 0.972 | 0.942 and 0.940 |
+| 1,000 without replay | the same | 0.982 | 0.973 |
+| The 15 decks as they come | the same | 0.976, 0.979 and 0.994 by group, worst 1.005 | 0.979, 0.984 and 0.984, worst 1.004 |
+
+The old program against itself reads 0.999 to 1.001. *About 100 transistors at four workers* read 1.024 in a first batch of 13 runs, `mesh_100` 1.150; twice 24 runs with the old program entered twice read 0.942 and 0.940, no deck over 0.986. A deck there spreads by 0.8 to 1.2 from run to run, so I take the first for scatter; all three are in the log. The same bytes on every deck that could be compared: 97 of the 102 circuits of `research/kinds` and 115 of 144 coverage decks; the others are refused or give no rows in either program. Six lines fewer in `src/` than before, tests aside.
+It holds, `colpitts` by 0.002.
+
+**What paid, in the order it was tried** (mean of the twelve, each on top of the last):
+
+| Step | Mean |
+|---|---|
+| Groups of the pull filled up by repeating a member | 1.001: **not kept**. The lists one by one were not the cost; I had guessed that from the count of destinations |
+| The pull reads its context through a copy of its own | 0.993 |
+| The evaluation's shares kept between iterations, the `Stage` by pointer, the limiter's remainder only where a point moved, no division for an uncut batch | 0.918 |
+| The pull compiled for one lane by itself | 0.902 |
+| One lane's ordinary factor solves a step where it lies: no negation, copy in, copy out | 0.880 |
+| One form for destinations summed one at a time (48 lines less) | 0.884 |
+| The limiter's seed as one gather, the products' test at compile time | 0.877 |
+
+**Lessons.** A slice read through a pointer is loaded again after every value stored, since the compiler must take the two for the same memory: copy the context into a local first. A count that is nearly always one is worth its own instance. And the count of instructions by function says more than the time by line.
+
+**What is left.** By the ratio `load_switch` takes some 1,280 ns an iteration, about 850 beside the models, where the arithmetic needs 130. Beside the models no function but the pull, the factor and the time loop is over 50. The next step is another shape, not another frame, and is not proposed here: a small circuit's iteration as one straight list of operations.
