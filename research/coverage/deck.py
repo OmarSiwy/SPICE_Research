@@ -301,7 +301,7 @@ def of(description, title):
         d.c(a, b, farads)
     for name, *ends in description.transistors:
         d.x(compare.card_of(name), *ends, m=description.multiplier, **compare.GEOMETRY[name])
-    d.analysis, d.watch, d.nodesets = tuple(description.analysis), list(description.watch or []), list(description.nodesets)
+    d.analysis, d.watch, d.nodesets = tuple(description.analysis), list(description.watch or d.nodes[:: max(1, len(d.nodes) // 24)][:24]), list(description.nodesets)
     return d
 
 
