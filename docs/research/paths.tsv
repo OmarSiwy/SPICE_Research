@@ -160,6 +160,7 @@ ng-bypass	closed, measured: its verdict	closed: it moves waveforms by 1.6 to 3.3
 C12-balance	taken, built: once an operating point, free where the last residual already balances	taken with the loop: one reduction over the rows, once an operating point
 NG-Currents	open: no BSIM4 deck where it asks for anything	open: one more reduction an iteration, over devices, in a launch that is there already
 NG-Equal	taken, measured: 0.84 of the error for 1.003 of the time, worse on some rings	taken with it: the step is chosen by the host's rule, and as many launches follow
+NG-FirstPrint	taken, measured: pll_1k's error 31.6 times ngspice's to 1.000	taken with it: the host chooses the step
 NG-Par	closed, measured: 7.66x on 8 cores on logic_10k, but the memo leaves 36 of 10,444 devices to solve	closed, priced: a wave is a dependent launch, 29 us: 24 waves are 0.7 ms on logic_10k and 5,000 are 0.15 s on a chain, against 0.02 ms of host work after the memo
 NG-ParNg	closed, measured: its verdict	closed, priced: 46% skipped saves at most 7 to 8% of the loop, and 43% more iterations are 43% more dependent rounds
 NG-Restart	counted: 1.43x fewer iterations on logic_1k, 0.72x on wires (c-corner); worse on 7 of 8 cases with an estimate (c-through)	counted in a window: 173 rounds for 218 at W = 8, at 1.3x ngspice's error
@@ -440,6 +441,7 @@ lin-compressed	closed by bound: the held factor is in f32 already (D-K18), an en
 D-P10	cannot exist: the calibration times a kernel on this very processor in a second	closed as written, measured: a count of operations fitted on one card misses the other by 1.95x, line 1.5. A count of bytes, spilled registers included, hits both without a fit: 0.42 against 0.441 ns on an H100, 0.78 against 0.754 on an A100
 r5-jump	closed, measured: with two teams of 4 on 4 processors a barrier takes 11 to 13 us with the clock's jump, 7 to 10 by yielding after 2 us, 3.2 to 4.0 by sleeping after 2 us, 190 to 960 by spinning on	cannot exist: a card's threads are not taken away
 r5-eval-PSP	taken, waits for VerA: 180 ns a transistor against 1,440 (measured in the core), under its line of 250; 178 of 5,000 points give a derivative that is not a number, cause found, request 48	taken with it: the same kernel is what a card compiles (CORE-46); not compiled for one yet
+rv-mosfet	closed, argued: no start of ours fails, so there is nothing for another rung to do	closed, argued: the same circuits, whose operating points are found on the host
 zen-loads	taken, measured on Zen 2	does not apply: a card's load is indexed already
 short-index	taken, measured on Zen 2	taken in the design, argued: a third fewer bytes an entry in f32, where bandwidth binds; not timed
 rb-dealt	taken, measured	closed, argued: on a card every transistor of a window is evaluated, which costs less than choosing

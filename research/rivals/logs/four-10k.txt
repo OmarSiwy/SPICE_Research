@@ -1,0 +1,19 @@
+ring_10k          VACASK      5.339 s,   36.9 times the core; 161 points; worst 3.47 mV, rms 0.602 mV
+ring_10k          Xyce        5.160 s,   35.6 times the core; 127 points; worst 3.52 mV, rms 0.333 mV
+ring_10k          core        0.145 s,    1.0 times the core; 114 points; worst 4.69 mV, rms 0.478 mV
+ring_10k          ngspice     4.033 s,   27.8 times the core; 114 points; worst 4.63 mV, rms 0.495 mV
+    VACASK process 4.958 s; steps, rejected, iterations [160, 2, 540]
+    Xyce process 7.424 s; steps, failed, Jacobians, residuals [127, 1, 304, 433]
+sram_10k          VACASK      4.573 s,   22.5 times the core; 166 points; worst 5.32 mV, rms 0.190 mV
+sram_10k          Xyce        6.297 s,   31.0 times the core; 165 points; worst 17.58 mV, rms 0.587 mV
+sram_10k          core        0.203 s,    1.0 times the core; 141 points; worst 20.23 mV, rms 0.560 mV
+sram_10k          ngspice     4.897 s,   24.1 times the core; 141 points; worst 20.23 mV, rms 0.560 mV
+    VACASK process 5.148 s; steps, rejected, iterations [165, 7, 479]
+    Xyce process 9.065 s; steps, failed, Jacobians, residuals [165, 1, 320, 487]
+logic_10k         VACASK     21.575 s,  131.8 times the core; 188 points; worst 1.86 mV, rms 0.104 mV
+logic_10k         Xyce       15.068 s,   92.0 times the core; 138 points; worst 1.45 mV, rms 0.070 mV
+logic_10k         core        0.164 s,    1.0 times the core; 106 points; worst 1.10 mV, rms 0.061 mV
+logic_10k         ngspice    14.877 s,   90.9 times the core; 107 points; worst 1.10 mV, rms 0.061 mV
+    VACASK process 20.819 s; steps, rejected, iterations [187, 14, 723]
+    Xyce process 17.943 s; steps, failed, Jacobians, residuals [138, 0, 372, 511]
+ALONE on 4-7 (others: 23% of a core)

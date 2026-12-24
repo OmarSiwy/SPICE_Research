@@ -1,0 +1,33 @@
+# verdicts 1 to 4 without the same four circuits: 719563d0, then arms C and D at becf724b
+== 1. published point: B over A
+rms   mean over 49 families 1.0103 +- 0.0011  FALLS; over 1.1 on 4 of 83 circuits
+worst mean over 49 families 1.0104 +- 0.0014  FALLS; over 1.1 on 2 of 83 circuits
+== 2. replay: C over B
+rms   mean over 49 families 0.9993 +- 0.0007  stands; over 1.1 on 0 of 83 circuits
+worst mean over 49 families 0.9997 +- 0.0008  stands; over 1.1 on 0 of 83 circuits
+== 3. held factor: D over C
+rms   mean over 44 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 76 circuits
+worst mean over 44 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 76 circuits
+== 4. held factor, circuits with nodes of their own: D over C
+rms   mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+worst mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+== the paper's: default over 47: default over 47
+rms   mean over 49 families 1.1307 +- 0.0012  FALLS; over 1.1 on 3 of 83 circuits
+worst mean over 49 families 1.0803 +- 0.0011  FALLS; over 1.1 on 3 of 83 circuits
+== beside it: A over 47: A over 47
+rms   mean over 49 families 1.1267 +- 0.0012  FALLS; over 1.1 on 2 of 83 circuits
+worst mean over 49 families 1.0812 +- 0.0011  FALLS; over 1.1 on 3 of 83 circuits
+== beside it: D over A: D over A
+rms   mean over 44 families 1.0126 +- 0.0001  FALLS; over 1.1 on 4 of 76 circuits
+worst mean over 44 families 1.0130 +- 0.0000  FALLS; over 1.1 on 2 of 76 circuits
+== 1. published point: B over A
+== 2. replay: C over B
+== 3. held factor: D over C
+rms   mean over 48 families 0.9978 +- 0.0007  stands; over 1.1 on 0 of 82 circuits
+worst mean over 48 families 0.9970 +- 0.0008  stands; over 1.1 on 0 of 82 circuits
+== 4. held factor, circuits with nodes of their own: D over C
+rms   mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+worst mean over 6 families 1.0000 +- 0.0000  stands; over 1.1 on 0 of 6 circuits
+== the paper's: default over 47: default over 47
+== beside it: A over 47: A over 47
+== beside it: D over A: D over A
