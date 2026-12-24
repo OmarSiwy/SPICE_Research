@@ -229,7 +229,7 @@ fn sample(transient: Result, output: Output, from: f64, span: f64, values: []f64
 
 /// `CKTfour`: the table of harmonics, and the distortion in percent.
 fn harmonicsOf(arena: Allocator, card: *const Card, name: []const u8, values: []const f64) Allocator.Error!struct { Result, f64 } {
-    const varnames = [_][]const u8{ "harmonic", "frequency", "magnitude", "phase", "normalized_magnitude", "normalized_phase" };
+    const varnames = [_][]const u8{ "harmonic", "frequency", "magnitude", "phase_deg", "normalized_magnitude", "normalized_phase_deg" };
     const rows = card.harmonics + 1;
     const data = try arena.alloc(f64, rows * varnames.len);
     var distortion: f64 = 0;

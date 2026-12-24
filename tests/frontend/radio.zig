@@ -165,7 +165,7 @@ test "the harmonics of the last period, and their distortion" {
             try expectNear(.init(1e3 * @as(f64, @floatFromInt(harmonic)), 0), try at(table, "frequency", harmonic), 1e-9);
         }
         // The last period begins at 1.5 ms, half a period in: both sines run backwards.
-        try expectNear(.init(180, 0), .init(@abs((try at(table, "phase", 1)).re), 0), 0.01);
+        try expectNear(.init(180, 0), .init(@abs((try at(table, "phase_deg", 1)).re), 0), 0.01);
         try expectNear(.init(0.1, 0), try at(table, "normalized_magnitude", 3), 1e-5);
     }
     const distortion = told.results[3];
@@ -194,6 +194,14 @@ test "a spectrum through a window, its largest bin one or its own size" {
         try testing.expectEqual(129, told.results[1].npoints);
         try expectNear(.init(250 * @as(f64, @floatFromInt(case[1])), 0), try at(told.results[1], "frequency", case[1]), 1e-9);
         try expectNear(case[2], try at(told.results[1], "v(a)", case[1]), 5e-5);
+    }
+    // What does not move stands in the zero bin at its own size, through any window, and ten bins off there is none of
+    // it: a triangle, the widest of them, leaks into odd bins alone.
+    for ([_][]const u8{ "rect", "bart", "hann", "hamm", "black", "harris", "kaiser" }) |window| {
+        errdefer std.debug.print("{s}\n", .{window});
+        const told = try answer(arena.allocator(), try arena.allocator().print("rest\nv1 a 0 0.3\nr1 a 0 1k\n.tran 10u 1m\n.fft v(a) np=64 format=unorm window={s}\n", .{window}));
+        try expectNear(.init(0.3, 0), try at(told.results[1], "v(a)", 0), 1e-9);
+        try expectNear(.init(0, 0), try at(told.results[1], "v(a)", 10), 1e-3);
     }
 }
 

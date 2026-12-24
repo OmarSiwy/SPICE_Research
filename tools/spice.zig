@@ -156,6 +156,15 @@ fn answer(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, argument
         try writer.print("\n{s}: ", .{result.plotname});
         if (ended != .complete) try writer.print("NOT COMPLETE ({t}), ", .{ended});
         try writer.print("{d} point{s}\n", .{ result.npoints, plural(result.npoints) });
+        // A table of harmonics is read as it is, as ngspice prints it.
+        if (std.mem.startsWith(u8, result.plotname, "Fourier Analysis")) {
+            for (result.varnames) |name| try writer.print("  {s:<21}", .{name});
+            for (result.data, 0..) |value, at| {
+                if (at % result.varnames.len == 0) try writer.writeByte('\n');
+                try writer.print("  {e:<21.6}", .{value});
+            }
+            try writer.writeByte('\n');
+        }
         if (result.npoints != 1 or result.varnames.len > printed_max) continue;
         for (result.varnames, 0..) |name, at| {
             if (result.is_complex) {
