@@ -173,3 +173,11 @@
 - **Evidence.** [PLAN step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r5 check, 1.](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Added 2026-12-22 by the check: no row, verdict or topic held it.
 
 **2026-12-22, campaign (machine).** Take. Each independent check so far found a wrong answer its author had not: wrong voltages on shuffled numbers, NaN into a current, replay's sign rule. Today again: this batch found by reading the plan that the 8-wide kernel runs 4 wide. After the architecture is chosen, before the paper. [report](../../../research/campaign/machine/REPORT.md)
+
+### rob-all-models Every model in the gate: TAKEN
+
+- **What it is.** The model tests run on every model that builds whenever a model or what compiles it changes.
+- **Reasoning.** The default build has four models, and a user has fifty. Quarles names wrong partials as a main cause of non-convergence in SPICE, and they cost a second to find.
+- **Measured.** Of 55 kinds, 49 are right on 256 points each; `mos2`, `mos3`, `mos9`, `mesa`, `hfet2` and `l_utsoi` are not.
+- **What would improve or reopen it.** Default cards hide effects: `mos1` and `mos6` have the fault of `mos2` and pass.
+- **Evidence.** [15 robustness](../15-robustness.md).
