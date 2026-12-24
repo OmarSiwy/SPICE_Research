@@ -48,6 +48,8 @@
         .{ .name = "circuits", .path = "src/bench/circuits/root.zig", .imports = .{ "core", "device" } },
         // The bench's cards, one module so that every case reads the same files.
         .{ .name = "bench_cards", .path = "bench/cards/root.zig", .imports = .{"circuits"}, .tested = false },
+        // SkyWater's own cards, for tests.
+        .{ .name = "model_cards", .path = "models/cards/root.zig", .imports = .{"circuits"}, .tested = false },
         .{ .name = "cases", .glob = "bench", .contract = "case", .linked = "analyses", .imports = .{ "core", "probe", "registry", "analyses", "circuits", "bench_cards" } },
 
         // The scheduler and the planner take plain data in and give plain data
@@ -177,6 +179,8 @@
         .{ .path = "continuation.zig", .probe = .both },
         // The straight-line kernels of the build's card shapes, against their width-1 selves and VerA's evaluation.
         .{ .path = "model_kernels.zig" },
+        // A transistor's inner nodes taken out inside it, on SkyWater's own cards, against the matrix that has them.
+        .{ .path = "inner_nodes.zig" },
         // The production models through the mapping file: cards, contract claims, operating points against ngspice.
         .{ .path = "models.zig" },
         .{ .path = "bypass/stage.zig", .probe = .in },

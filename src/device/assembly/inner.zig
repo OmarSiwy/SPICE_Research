@@ -8,7 +8,8 @@
 //! With `J = G + w C` and `r = f + w q + history` over the terminals `o`,
 //! against the reference, and the inner nodes `i`, which touch nothing else:
 //! the block is `J_oo - J_oi J_ii^-1 J_io`, the rows `r_o - J_oi J_ii^-1
-//! r_i`, and the inner step `-J_ii^-1 r_i - J_ii^-1 J_io dx_o`. The system
+//! r_i`, and the inner step `-J_ii^-1 r_i - J_ii^-1 J_io dx_o`. The reference's row
+//! is minus the others' sum plus the inner nodes' past, which no terminal returns. The system
 //! Newton solves is the same, so the inner nodes stay unknowns of
 //! everything but the matrix. Gauss and Jordan's elimination without a
 //! choice of pivot: an inner node holds on to its device by resistances, which rule its diagonal.
@@ -41,10 +42,6 @@ const rows = blocks.rows;
 
 /// The most inner nodes of a device that is closed: BSIM4's drain, source and three of its body.
 pub const nodes_max = 5;
-/// Terminals against the reference, then inner nodes.
-const sides_max = directions + nodes_max;
-/// Elements a worker takes at a time.
-const part_len = 256;
 
 /// The inner nodes of one batch, and where its outputs enter its block:
 /// sides 0 to 2 are its terminals but the reference, ascending, then its inner nodes.
@@ -134,29 +131,15 @@ pub const Inner = struct {
     }
 };
 
+/// Terminals against the reference, then inner nodes.
+const sides_max = directions + nodes_max;
+/// Elements a worker takes at a time.
+const part_len = 256;
+
 /// A staged partial and the entry of the block it adds to.
 const Partial = struct { row: u8, column: u8, output: u8 };
 
-/// Closes every element of `inner`: reads the staged `cells`, writes the
-/// entries into `out`, the plane that the entries are numbered in, both of
-/// `lane_count` adjacent lanes; `weights` a lane's of `dq/dt` and `history`
-/// its past, one value an unknown and lane, or neither at rest. Allocates
-/// nothing. The bytes depend neither on `width` nor on the workers.
-pub fn close(inner: []const Inner, cells: []const f64, out: []f64, lane_count: u32, weights: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void {
-    assert(weights.len == 0 or weights.len == lane_count);
-    if (inner.len == 0) return;
-    var parts: u32 = 0;
-    for (inner) |own| parts += partsOf(own, lane_count);
-    const pass: Pass = .{ .inner = inner, .cells = cells, .out = out, .lane_count = lane_count, .weights = weights, .history = history, .width = width };
-    pool.run(parts, &pass, Pass.part);
-}
-
-// ---- private ----
-
-fn partsOf(inner: Inner, lane_count: u32) u32 {
-    return @divCeil(inner.instance_count * lane_count, part_len);
-}
-
+/// One closing, cut into parts of elements.
 const Pass = struct {
     inner: []const Inner,
     cells: []const f64,
@@ -203,11 +186,14 @@ const Pass = struct {
             block[partial.row][partial.column] += if (at < own.conductance_count) value else weight * value;
         }
         var right: [sides]F.V = undefined;
+        var past = F.splat(0);
         for (&right, own.current[0..sides], own.charge[0..sides], 0..) |*entry, current, charge, side| {
             entry.* = if (current == Shape.absent) F.splat(0) else F.load(staged, current * count);
             if (charge != Shape.absent) entry.* += weight * F.load(staged, charge * count);
             if (side >= directions and pass.history.len != 0) {
-                entry.* += F.load(pass.history, (@as(usize, own.first_node) + (side - directions) * own.instance_count) * lanes + element);
+                const before = F.load(pass.history, (@as(usize, own.first_node) + (side - directions) * own.instance_count) * lanes + element);
+                entry.* += before;
+                past += before;
             }
         }
         // Each inner row over its pivot, and out of every other row.
@@ -234,13 +220,33 @@ const Pass = struct {
         inline for (0..rows) |column| closed[directions][column] = -((closed[0][column] + closed[1][column]) + closed[2][column]);
         inline for (0..rows) |row| inline for (0..rows) |column| F.store(into, (rows * row + column) * count, closed[row][column]);
         inline for (0..directions) |row| F.store(into, (rows * rows + row) * count, right[row]);
-        F.store(into, (rows * rows + directions) * count, -((right[0] + right[1]) + right[2]));
+        F.store(into, (rows * rows + directions) * count, past - ((right[0] + right[1]) + right[2]));
         inline for (0..nodes) |node| {
             F.store(into, (rows * rows + rows + node) * count, right[directions + node]);
             inline for (0..directions) |column| F.store(into, (rows * rows + rows + nodes + directions * node + column) * count, block[directions + node][column]);
         }
     }
 };
+
+/// Closes every element of `inner`: reads the staged `cells`, writes the
+/// entries into `out`, the plane that the entries are numbered in, both of
+/// `lane_count` adjacent lanes; `weights` a lane's of `dq/dt` and `history`
+/// its past, one value an unknown and lane, or neither at rest. Allocates
+/// nothing. The bytes depend neither on `width` nor on the workers.
+pub fn close(inner: []const Inner, cells: []const f64, out: []f64, lane_count: u32, weights: []const f64, history: []const f64, pool: *exec.Pool, width: exec.Width) void {
+    assert(weights.len == 0 or weights.len == lane_count);
+    if (inner.len == 0) return;
+    var parts: u32 = 0;
+    for (inner) |own| parts += partsOf(own, lane_count);
+    const pass: Pass = .{ .inner = inner, .cells = cells, .out = out, .lane_count = lane_count, .weights = weights, .history = history, .width = width };
+    pool.run(parts, &pass, Pass.part);
+}
+
+// ---- private ----
+
+fn partsOf(inner: Inner, lane_count: u32) u32 {
+    return @divCeil(inner.instance_count * lane_count, part_len);
+}
 
 // ---- tests ----
 
@@ -318,7 +324,19 @@ test "a closed device's block, rows and inner step are those of its whole system
             for (got, 0..) |moved, column| step -= out[(rows * rows + rows + nodes + directions * node + column) * count + element] * moved;
             try testing.expectApproxEqAbs(want[directions + node], step, 1e-12);
         }
-        // The reference's row and column are minus the others' sums.
+        // The reference's row: its share of the whole system's right-hand side at the whole one's solution.
+        var into_reference: f64 = 0;
+        for (0..sides) |row| {
+            into_reference -= cells[row * count + element] + weight * cells[(sides + row) * count + element];
+            for (0..sides) |column| {
+                const at = 2 * sides + sides * row + column;
+                into_reference -= (cells[at * count + element] + weight * cells[(at + sides * sides) * count + element]) * want[column];
+            }
+        }
+        var closed_reference = out[(rows * rows + directions) * count + element];
+        for (want[0..directions], 0..) |moved, column| closed_reference += out[(rows * directions + column) * count + element] * moved;
+        try testing.expectApproxEqAbs(into_reference, closed_reference, 1e-11);
+        // The block's reference row and column are minus the others' sums.
         for (0..rows) |line| {
             var sums: [2]f64 = @splat(0);
             for (0..rows) |other| {
