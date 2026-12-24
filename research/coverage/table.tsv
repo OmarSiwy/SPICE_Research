@@ -1,54 +1,74 @@
 circuit	analysis	set	held out	transistors	unknowns	ngspice 1	by	ngspice 4	by	core 1	core 4	gain 1	gain 4	ngspice steps	core steps	ngspice error	core error	ran	said	stood in
-op_chain_100	op	have		100	54	0.00231	Sparse	0.00121	Sparse, 4	0.00036	0.00036	6.43	3.36			7.9e-15	4.4e-16	exact; 100 bsim4va		
-op_chain_1k	op	have		1000	504	0.0744	KLU	0.0342	KLU, 4	0.00131	0.00127	56.8	26.9			2.2e-16	4.4e-16	exact; 1000 bsim4va		
-op_chain_10k	op	have		10000	5004	6.32	Sparse	4.21	KLU, 4	0.0114	0.00805	556	524			2.2e-16	4.4e-16	exact; 10000 bsim4va		
-tran_chain_100	tran	have		100	54	0.0584	Sparse	0.0241	Sparse, 4	0.0119	0.0118	4.9	2.04	232	231	0.0016	0.0018	thin; 100 bsim4va		
-tran_chain_1k	tran	have		1000	504	0.628	KLU	0.248	KLU, 4	0.0253	0.0193	24.8	12.8	232	231	0.0016	0.0018	replay, thin; 1000 bsim4va		
-tran_chain_10k	tran	have		10000	5004	15.8	KLU	9.71	KLU, 4	0.226	0.0938	70.1	103	232	231	0.0016	0.0018	replay, thin; 10000 bsim4va		
-tran_post_200	tran	have		200	1094	0.135	Sparse	0.0758	Sparse, 4	0.0301	0.0298	4.48	2.54	232	231	0.00085	0.00094	thin; 200 bsim4va		
-tran_post_200_shuffled	tran	have		200	1094	0.138	Sparse	0.0786	Sparse, 4	0.0322	0.0316	4.28	2.49	232	231	0.00085	0.00094	thin; 200 bsim4va		
-tran_post_2k	tran	have		2000	10994	2.98	KLU	2.04	KLU, 4	0.166	0.0787	18	25.9	232	231	0.00085	0.00095	replay, thin; 2000 bsim4va		
-dc_sweep_64	dc	have		100	54	0.0207	Sparse	0.00811	Sparse, 4	0.00294	0.00119	7.05	6.84			1.9e-05	4.2e-07	thin; 100 bsim4va		
-dc_sweep_1024	dc	have		100	54	0.195	Sparse	0.0745	Sparse, 4	0.0303	0.00834	6.43	8.94			1e-05	3.3e-07	thin; 100 bsim4va		
-ac_cs_1001	ac	have		1	5	0.00136	Sparse	0.00136	Sparse	0.000345	0.000242	3.93	5.59			9.8e-17	1.9e-13	exact; 1 bsim4va		
-ac_amp_100	ac	have		100	104	0.0168	Sparse	0.0168	Sparse	0.0036	0.00144	4.67	11.7			2.4e-16	2.5e-13	exact; 100 bsim4va		
-op_mesh_1k	op	have		1152	3940	0.21	KLU	0.204	KLU, 4	0.0111	0.00994	19	20.5					torn; 1152 bsim4va		
-op_mesh_1k_shuffled	op	have		1152	3940	0.298	KLU	0.292	KLU, 4	0.0169	0.0156	17.7	18.7					torn; 1152 bsim4va		
-mesh_16	tran	have		32	76	0.0124	KLU	0.00759	KLU, 4	0.00392	0.00384	3.16	1.98	120	119			held; 32 bsim4va		
-mesh_16_stiff	tran	have		32	76	0.0124	KLU	0.0078	KLU, 4	0.00386	0.00383	3.21	2.03	120	119			held; 32 bsim4va		
-mesh_100	tran	have		128	420	0.0745	KLU	0.0564	KLU, 4	0.0166	0.0162	4.49	3.49	120	119			held; 128 bsim4va		
-mesh_600	tran	have		648	2200	1.17	KLU	1.04	KLU, 4	0.0846	0.0501	13.8	20.8	120	119			replay, held; 648 bsim4va		
-ring_100	tran	have		92	50	0.0523	KLU	0.022	KLU, 4	0.0103	0.0102	5.08	2.15	214	213	0.00068	0.0012	thin; 92 bsim4va		
-ring_1k	tran	have		972	490	0.545	KLU	0.221	KLU, 4	0.0577	0.0311	9.46	7.11	214	213	0.00068	0.0012	replay, thin; 972 bsim4va		
-ring_10k	tran	have		10044	5026	7.5	KLU	4.52	KLU, 4	0.32	0.112	23.4	40.2	114	113	0.0026	0.0025	replay, thin; 10044 bsim4va		
-logic_100	tran	have		98	67	0.11	Sparse	0.0464	Sparse, 4	0.0243	0.0243	4.55	1.91	423	419			thin; 98 bsim4va		
-logic_1k	tran	have		1046	541	1.32	KLU	0.566	KLU, 4	0.168	0.0949	7.86	5.96	423	416			replay, held; 1046 bsim4va		
-logic_10k	tran	have		10444	5240	17.8	KLU	14	KLU, 4	0.346	0.157	51.5	89.1	107	101			replay, held; 10444 bsim4va		
-logic_100_m4	tran	have		98	67	0.111	Sparse	0.0453	Sparse, 4	0.0242	0.0242	4.58	1.87	423	419			thin; 98 bsim4va		
-logic_100_t50	tran	have		98	67	0.0904	Sparse	0.0375	Sparse, 4	0.0211	0.0211	4.28	1.78	339	337	0.014	0.018	thin; 98 bsim4va		
-logic_1k_t50	tran	have		1046	541	1.09	KLU	0.468	KLU, 4	0.15	0.084	7.27	5.57	341	341	0.022	0.0075	replay, held; 1046 bsim4va		
-logic_100_rc	tran	have		98	127	0.116	Sparse	0.0509	Sparse, 4	0.0266	0.0266	4.37	1.92	423	419	0.0055	0.011	thin; 98 bsim4va		
-logic_1k_rc	tran	have		1046	1219	1.42	KLU	0.648	KLU, 4	0.208	0.125	6.83	5.19	423	416	0.0057	0.0072	replay, held; 1046 bsim4va		
-sram_100	tran	have		92	44	0.032	Sparse	0.0135	Sparse, 4	0.00792	0.00792	4.04	1.7	141	140			thin; 92 bsim4va		
-sram_1k	tran	have		1032	366	0.36	KLU	0.148	KLU, 4	0.0565	0.0295	6.38	5.02	141	141			replay, thin; 1032 bsim4va		
-sram_10k	tran	have		10216	3454	8.38	KLU	5.39	KLU, 4	0.598	0.204	14	26.4	141	141			replay, held; 10216 bsim4va		
-sampler_100	tran	have		104	66	0.0673	Sparse	0.028	Sparse, 4	0.0146	0.0146	4.61	1.92	259	258	0.005	0.0067	thin; 104 bsim4va		
-sampler_1k	tran	have		962	528	0.648	KLU	0.26	KLU, 4	0.113	0.0516	5.73	5.04	259	258	0.0037	0.0053	replay, thin; 962 bsim4va		
-sampler_10k	tran	have		9620	5190	8.62	KLU	5.56	KLU, 4	0.525	0.175	16.4	31.7	129	128	0.0034	0.0051	replay, thin; 9620 bsim4va		
-sampler_100_t50	tran	have		104	66	0.0389	Sparse	0.016	Sparse, 4	0.00924	0.00896	4.2	1.78	127	125	0.0083	0.0096	thin; 104 bsim4va		
-sampler_1k_t50	tran	have		962	528	0.377	KLU	0.153	KLU, 4	0.077	0.0339	4.9	4.51	127	125	0.0053	0.0063	replay, thin; 962 bsim4va		
-opamp_open	tran	have		7	12	0.00697	Sparse	0.0044	Sparse, 4	0.0039	0.0039	1.79	1.13	420	419	0.00039	0.0003	exact; 7 bsim4va		
-opamp_loop	tran	have		7	11	0.00772	Sparse	0.00481	Sparse, 4	0.00408	0.00403	1.89	1.19	420	419	0.00036	0.00037	exact; 7 bsim4va		
-chain_analog	tran	have		16	12	0.0151	Sparse	0.00736	Sparse, 4	0.00373	0.00373	4.06	1.98	420	419	0.008	0.008	exact; 16 bsim4va		
-latch	tran	have		12	16	0.011	Sparse	0.00588	Sparse, 4	0.00319	0.00319	3.43	1.84	414	413	0.002	0.0022	exact; 12 bsim4va		
-crossing	tran	have		6	17	0.00809	Sparse	0.00564	Sparse, 4	0.00413	0.00411	1.96	1.37	512	511	0.00025	0.00044	exact; 6 bsim4va		
-crowd	tran	have		840	427	0.732	Sparse	0.294	Sparse, 4	0.0665	0.0386	11	7.61	344	343	0.0014	0.00042	replay, thin; 840 bsim4va		
-snap	tran	have		12	10	0.00526	Sparse	0.00287	Sparse, 4	0.00193	0.0019	2.72	1.51	173	172	0.0025	0.0024	exact; 12 bsim4va		
-sleeper	tran	have		16	12	0.0188	Sparse	0.00926	Sparse, 4	0.00494	0.00494	3.81	1.87	547	543	0.00056	0.00049	exact; 16 bsim4va		
-pulse_train	tran	have		2	6	0.00421	Sparse	0.00421	Sparse	0.00385	0.00382	1.09	1.1	476	463	0.012	0.013	exact; 2 bsim4va		
-v_ring_0v6	tran	have		228	124	0.495	KLU	0.203	KLU, 4	0.0921	0.0921	5.38	2.2	832	831	0.00017	0.0002	thin; 228 bsim4va		
-rc	tran	have		0	3	0.000293	Sparse	0.000279	Sparse, 4	0.000159	0.000144	1.85	1.94	120	119	0.00069	0.00069	exact; 		
-ladder_20	tran	have		0	22	0.000601	Sparse	0.000595	Sparse, 4	0.000279	0.000279	2.16	2.14	120	119	0.00063	0.00066	exact; 		
-rlc	tran	have		0	5	0.000375	Sparse	0.000355	Sparse, 4	0.000197	0.000197	1.91	1.81	123	124	0.0049	0.0049	exact; 1 lrs (hand_written)		
-one_transistor	tran	have		1	6	0.000598	Sparse	0.000598	Sparse	0.000532	0.000532	1.13	1.13	120	119	0.0037	0.0041	exact; 1 bsim4va		
-digital_pll	tran	have		4343	4163	16.3	KLU	13.8	KLU, 4					165		0.0053			core: cancelled	
+op_chain_100	op	have		100	54	0.00295	Sparse	0.00166	Sparse, 4	0.000401	0.000394	7.35	4.2			7.9e-15	4.4e-16	exact; 100 bsim4va		
+op_chain_1k	op	have		1000	504	0.0913	KLU	0.0398	KLU, 4	0.00129	0.00129	70.6	30.8			2.2e-16	4.4e-16	exact; 1000 bsim4va		
+op_chain_10k	op	have		10000	5004	5.09	KLU	3.19	KLU, 4	0.0115	0.0081	444	394			2.5e-24	4.4e-16	exact; 10000 bsim4va		
+tran_chain_100	tran	have		100	54	0.0584	Sparse	0.0241	Sparse, 4	0.0121	0.0119	4.83	2.02	232	231	0.0016	0.0016	thin; 100 bsim4va		
+tran_chain_1k	tran	have		1000	504	0.636	KLU	0.267	KLU, 4	0.0257	0.0181	24.7	14.7	232	231	0.0016	0.0016	replay, thin; 1000 bsim4va		
+tran_chain_10k	tran	have		10000	5004	18.4	KLU	11	KLU, 4	0.226	0.0959	81.3	115	232	231	0.0016	0.0016	replay, thin; 10000 bsim4va		
+tran_post_200	tran	have		200	1094	0.135	Sparse	0.0807	Sparse, 4	0.0302	0.0302	4.47	2.67	232	231	0.00085	0.00085	thin; 200 bsim4va		
+tran_post_200_shuffled	tran	have		200	1094	0.138	Sparse	0.0798	Sparse, 4	0.0315	0.0308	4.37	2.59	232	231	0.00085	0.00085	thin; 200 bsim4va		
+tran_post_2k	tran	have		2000	10994	3.11	KLU	2.22	KLU, 4	0.164	0.0746	18.9	29.8	232	231	0.00085	0.00085	replay, thin; 2000 bsim4va		
+dc_sweep_64	dc	have		100	54	0.0201	Sparse	0.0081	Sparse, 4	0.00297	0.00122	6.77	6.63			1.9e-05	4.2e-07	thin; 100 bsim4va		
+dc_sweep_1024	dc	have		100	54	0.189	Sparse	0.0718	Sparse, 4	0.0304	0.00838	6.22	8.57			1e-05	3.3e-07	thin; 100 bsim4va		
+ac_cs_1001	ac	have		1	5	0.00131	Sparse	0.00131	Sparse	0.000313	0.000275	4.19	4.76			9.8e-17	1.9e-13	exact; 1 bsim4va		
+ac_amp_100	ac	have		100	104	0.0164	Sparse	0.0164	Sparse	0.00365	0.00148	4.49	11.1			2.4e-16	2.5e-13	exact; 100 bsim4va		
+op_mesh_1k	op	have		1152	3940	0.213	KLU	0.204	KLU, 4	0.0111	0.0101	19.2	20.1					torn; 1152 bsim4va		
+op_mesh_1k_shuffled	op	have		1152	3940	0.292	KLU	0.288	KLU, 4	0.0168	0.0156	17.4	18.5					torn; 1152 bsim4va		
+mesh_16	tran	have		32	76	0.0123	KLU	0.00748	KLU, 4	0.00421	0.00396	2.92	1.89	120	119			held; 32 bsim4va		
+mesh_16_stiff	tran	have		32	76	0.0123	KLU	0.0075	KLU, 4	0.00409	0.00389	3	1.93	120	119			held; 32 bsim4va		
+mesh_100	tran	have		128	420	0.0743	KLU	0.0548	KLU, 4	0.0168	0.0165	4.42	3.32	120	119			held; 128 bsim4va		
+mesh_600	tran	have		648	2200	1.21	KLU	1.03	KLU, 4	0.0861	0.052	14.1	19.8	120	119			replay, held; 648 bsim4va		
+ring_100	tran	have		92	50	0.0523	KLU	0.0223	KLU, 4	0.0115	0.0115	4.55	1.94	214	213	0.00068	0.00068	thin; 92 bsim4va		
+ring_1k	tran	have		972	490	0.553	KLU	0.227	KLU, 4	0.0596	0.0321	9.28	7.07	214	213	0.00068	0.00069	replay, thin; 972 bsim4va		
+ring_10k	tran	have		10044	5026	5.96	KLU	3.42	KLU, 4	0.316	0.106	18.9	32.4	114	113	0.0026	0.0027	replay, thin; 10044 bsim4va		
+logic_100	tran	have		98	67	0.11	Sparse	0.0585	KLU, 4	0.0242	0.0242	4.53	2.42	423	422			thin; 98 bsim4va		
+logic_1k	tran	have		1046	541	1.31	KLU	0.557	KLU, 4	0.169	0.097	7.75	5.74	423	422			replay, held; 1046 bsim4va		
+logic_10k	tran	have		10444	5240	16.8	KLU	13.3	KLU, 4	0.357	0.172	47.1	77.5	107	105			replay, held; 10444 bsim4va		
+logic_100_m4	tran	have		98	67	0.112	KLU	0.0467	Sparse, 4	0.0247	0.0247	4.54	1.89	423	422			thin; 98 bsim4va		
+logic_100_t50	tran	have		98	67	0.0912	Sparse	0.0396	KLU, 4	0.0202	0.0201	4.52	1.97	339	338	0.014	0.014	thin; 98 bsim4va		
+logic_1k_t50	tran	have		1046	541	1.11	KLU	0.465	KLU, 4	0.148	0.0833	7.51	5.58	341	340	0.022	0.0059	replay, held; 1046 bsim4va		
+logic_100_rc	tran	have		98	127	0.117	Sparse	0.0514	Sparse, 4	0.0269	0.0269	4.34	1.91	423	422	0.0055	0.0055	thin; 98 bsim4va		
+logic_1k_rc	tran	have		1046	1219	1.44	KLU	0.667	KLU, 4	0.211	0.126	6.81	5.3	423	422	0.0057	0.0048	replay, held; 1046 bsim4va		
+sram_100	tran	have		92	44	0.0323	Sparse	0.0136	Sparse, 4	0.00781	0.00773	4.13	1.75	141	140			thin; 92 bsim4va		
+sram_1k	tran	have		1032	366	0.366	KLU	0.156	KLU, 4	0.057	0.03	6.42	5.2	141	140			replay, thin; 1032 bsim4va		
+sram_10k	tran	have		10216	3454	6.32	KLU	4.32	KLU, 4	0.568	0.201	11.1	21.5	141	140			replay, held; 10216 bsim4va		
+sampler_100	tran	have		104	66	0.0678	Sparse	0.0284	Sparse, 4	0.0153	0.0148	4.44	1.92	259	258	0.005	0.005	thin; 104 bsim4va		
+sampler_1k	tran	have		962	528	0.666	KLU	0.276	KLU, 4	0.115	0.0551	5.78	5.02	259	258	0.0037	0.0037	replay, thin; 962 bsim4va		
+sampler_10k	tran	have		9620	5190	8.34	KLU	5.86	KLU, 4	0.513	0.18	16.3	32.5	129	128	0.0034	0.0034	replay, thin; 9620 bsim4va		
+sampler_100_t50	tran	have		104	66	0.0403	Sparse	0.0168	Sparse, 4	0.00901	0.00901	4.47	1.86	127	126	0.0083	0.0083	thin; 104 bsim4va		
+sampler_1k_t50	tran	have		962	528	0.385	KLU	0.165	KLU, 4	0.0769	0.0364	5.01	4.52	127	126	0.0053	0.0052	replay, thin; 962 bsim4va		
+opamp_open	tran	have		7	12	0.00708	Sparse	0.00457	Sparse, 4	0.00421	0.00419	1.68	1.09	420	419	0.00039	0.00039	exact; 7 bsim4va		
+opamp_loop	tran	have		7	11	0.00785	Sparse	0.00504	Sparse, 4	0.00416	0.00416	1.89	1.21	420	419	0.00036	0.00036	exact; 7 bsim4va		
+chain_analog	tran	have		16	12	0.0154	Sparse	0.00753	Sparse, 4	0.00409	0.00385	3.77	1.95	420	419	0.008	0.008	exact; 16 bsim4va		
+latch	tran	have		12	16	0.0113	Sparse	0.00614	Sparse, 4	0.00341	0.0034	3.31	1.81	414	413	0.002	0.002	exact; 12 bsim4va		
+crossing	tran	have		6	17	0.00812	Sparse	0.00587	Sparse, 4	0.00442	0.00428	1.84	1.37	512	511	0.00025	0.00025	exact; 6 bsim4va		
+crowd	tran	have		840	427	0.75	Sparse	0.305	KLU, 4	0.0672	0.0401	11.2	7.61	344	343	0.0014	0.0004	replay, thin; 840 bsim4va		
+snap	tran	have		12	10	0.00542	Sparse	0.00302	KLU, 4	0.00195	0.00195	2.77	1.55	173	172	0.0025	0.0025	exact; 12 bsim4va		
+sleeper	tran	have		16	12	0.0191	Sparse	0.00964	Sparse, 4	0.00488	0.00486	3.92	1.98	547	546	0.00056	0.00056	exact; 16 bsim4va		
+pulse_train	tran	have		2	6	0.00427	Sparse	0.00427	Sparse	0.00373	0.00373	1.15	1.15	476	475	0.012	0.012	exact; 2 bsim4va		
+v_ring_0v6	tran	have		228	124	0.504	KLU	0.21	KLU, 4	0.0931	0.0931	5.41	2.26	832	831	0.00017	0.00017	thin; 228 bsim4va		
+rc	tran	have		0	3	0.000293	Sparse	0.000285	Sparse, 4	0.000161	0.000159	1.82	1.8	120	119	0.00069	0.00069	exact; 		
+ladder_20	tran	have		0	22	0.000587	Sparse	0.000581	Sparse, 4	0.000278	0.000278	2.11	2.09	120	119	0.00063	0.00063	exact; 		
+rlc	tran	have		0	5	0.000382	Sparse	0.000371	Sparse, 4	0.00021	0.00021	1.82	1.77	123	122	0.0049	0.0049	exact; 1 lrs (hand_written)		
+one_transistor	tran	have		1	6	0.000593	Sparse	0.000593	Sparse	0.000542	0.000542	1.09	1.09	120	119	0.0037	0.0037	exact; 1 bsim4va		
+digital_pll	tran	have		4343	4163	16.6	KLU	13.5	KLU, 4					165		0.0053			core: cancelled	
+digital_pll_use	tran	have		4343	4163														core: cancelled; ngspice: stopped after 400 s	
+caravel_clocking	tran	have		4624	5166	15.6	KLU	12	KLU, 4					165		0.0084			core: cancelled	
+caravel_clocking_use	tran	have		4624	5166	59.8	KLU	51.5	KLU, 4					1398		0.0016			core: cancelled	
+ldo_load_step	ac	user		7	13	0.000402	Sparse	0.000402	Sparse	0.000331	0.000331	1.21	1.21			9.9e-14	5.3e-05	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time
+ldo_load_step	noise	user		7	13	0.00112	Sparse	0.00111	Sparse, 4	0.000248	0.000248	4.51	4.48			0	8.3e-05	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time
+ldo_load_step	op	user		7	13	0.000105	Sparse	0.000105	Sparse	0.000172	0.000172	0.609	0.609			1.4e-13	3.9e-06	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time
+ldo_load_step	tran	user		7	13	0.01	Sparse	0.01	Sparse, 4	0.0175	0.0175	0.573	0.573	2020	2019	0.0015	0.0016	exact; 7 mos1 (vera) + 1 vccs (vera)		a current source in time
+bandgap	dc	user		5	13	0.00103	Sparse	0.00103	Sparse	0.00838	0.00332	0.123	0.312			9.6e-06	0.02	exact; 2 gummel_poon (vera) + 3 mos1 (vera)		
+bandgap	tran	user		5	13	0.00512	Sparse	0.00512	Sparse	0.00826	0.00826	0.619	0.619	1017	1016	6.8e-05	0.019	exact; 2 gummel_poon (vera) + 3 mos1 (vera)		
+opamp_two_stage	ac	user		8	10	0.00235	Sparse	0.00165	Sparse, 4	0.000405	0.000405	5.81	4.08			1.1e-14	1.1e-12	exact; 8 bsim4va		
+opamp_two_stage	noise	user		8	10	0.00404	Sparse	0.00404	Sparse	0.0005	0.0005	8.08	8.08			7.1e-16	1e-06	exact; 8 bsim4va		
+opamp_two_stage	op	user		8	10	0.00199	Sparse	0.0013	Sparse, 4	0.000375	0.000375	5.3	3.47			2.6e-15	1.2e-15	exact; 8 bsim4va		
+opamp_two_stage	tran	user		8	10	0.0383	Sparse	0.0222	Sparse, 4	0.0248	0.0243	1.54	0.912	2008	2007	8.8e-05	8.8e-05	exact; 8 bsim4va		
+lc_vco	tran	user		5	15	0.0276	Sparse	0.0235	Sparse, 4	0.0183	0.0183	1.51	1.28	2012	2013	0.55	0.55	exact; 2 lrs (hand_written) + 2 diode (vera) + 3 bsim4va		
+pll_with_loop	tran	user	holdout	113	76	9.02	Sparse	3.58	KLU, 4	2.22	2.22	4.07	1.62	21330	21350	0.33	0.46	thin; 113 bsim4va		
+buck_converter	tran	user	holdout	2	15	0.131	Sparse	0.131	Sparse	0.091	0.0909	1.44	1.44	14360	13876	0.081	0.039	exact; 1 lrs (hand_written) + 1 diode (vera) + 1 vdmos (vera)		
+gilbert_mixer	noise	user	holdout	6	37	0.0011	Sparse	0.0011	Sparse	0.000405	0.000389	2.73	2.84			3e-07	2.5e-05	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)		
+gilbert_mixer	tran	user	holdout	6	37	0.0421	Sparse	0.0421	Sparse	0.0628	0.0628	0.671	0.671	4008	4007	0.00063	0.0096	exact; 2 lrs (hand_written) + 6 gummel_poon (vera)		
+sense_amp_column	op	user		12360	4782	7.82	KLU	7.59	KLU, 4	0.0329	0.0172	238	442			5.6e-15	3.5e-14	exact; 12360 bsim4va		
+sense_amp_column	tran	user		12360	4782	17.4	KLU	13.4	KLU, 4	0.432	0.175	40.2	76.6	226	225	0.002	0.002	replay, thin; 12360 bsim4va		

@@ -399,7 +399,9 @@ def timed():
             mark = others()
             record = {**old, **ours(d, os.path.join("/dev/shm", f"coverage.{name}.{word}"), word)} if old else once(name, word, d)
             share = others(mark)
-            if share >= 0.6:
+            if share >= 0.6 and time.time() - mark[0] > 600:
+                record["others"] = share  # too long to take until it is alone: kept, and said so
+            elif share >= 0.6:
                 print(f"{name}.{word}: void, others took {share:.0%} of a core", flush=True)
                 continue
             waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
@@ -447,6 +449,7 @@ def table():
             mine, wide = core.get("1"), least(core)
             first = r["core"]["1"]
             said = [] if mine else ["core: " + first["status"]]
+            said += [f"others took {r['others']:.0%} of a core meanwhile"] if "others" in r else []
             said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
             gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
             error = lambda e: show(e[1], 2) if e else ""
