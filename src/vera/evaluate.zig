@@ -209,6 +209,8 @@ pub fn Evaluation(comptime V: type) type {
         /// along its conductances, each row's terms in ascending column
         /// order after its own current (`kernel.limit.Shift`'s arithmetic).
         fn carry(row: *[T.outputs.len]f64, x: *const [n]f64, iterate: [*]const [*]const f64, element: usize) void {
+            // Every output looks for its row's current: PSP103 with self-heating asks more of the compiler than its default.
+            @setEvalBranchQuota(100_000);
             inline for (T.outputs, 0..) |output, index| {
                 if (comptime output.plane != .g) continue;
                 const at = comptime for (T.outputs[0..T.row_count], 0..) |current, position| {
