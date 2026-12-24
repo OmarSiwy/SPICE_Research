@@ -107,7 +107,8 @@ pub const Start = union(enum) {
     /// solved first; it must be the circuit with the same source override.
     operating_point: u32,
     /// At these unknowns, one per unknown of the circuit, at rest: ngspice's
-    /// `uic` with every unknown given. The caller owns them for the run.
+    /// `uic` with every unknown given. A transistor whose inner nodes are all given as zero
+    /// has them where they rest with its terminals as given, where the run solves for them inside it. The caller owns them for the run.
     initial: []const f64,
 };
 
@@ -461,6 +462,9 @@ fn Batch(comptime T: type) type {
                 const values = startOf(n, lanes, lane, table[lanes.parameterRow(lane)], outcome);
                 for (values, 0..) |value, unknown| self.x[laneIndex(unknown, lane, count)] = value;
             }
+            // A start given by its nodes does not say where a transistor's own are.
+            const given = for (0..count) |lane| (if (table[lanes.parameterRow(lane)].start == .initial) break true) else false;
+            if (given) assembly.settleInner(context.circuit, context.layout, &self.stage, self.x, self.dx, context.pool, context.width, site);
             for (0..count) |lane| self.watch.settle(lane, self.x);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             // The start point is accepted: device state is committed there before its charges are read.
@@ -504,7 +508,8 @@ fn Batch(comptime T: type) type {
             const assembled = probe.begin(site.io);
             const read: [4][]const f64 = .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] };
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
-            if (self.interpolates(context)) integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
+            // The unknowns' rates are the dense output's alone: read where a crossing is watched, or B5 audits its steps.
+            if (self.watch.sides.len > 0 or context.integrator == .step_machine) integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
 
             try self.solve(gpa, context);
@@ -585,17 +590,12 @@ fn Batch(comptime T: type) type {
             probe.end(measured, site.io, site.ledger, site.worker, site.query, .step_control, count);
         }
 
-        /// Whether some step's dense output is read, which alone takes the unknowns' rates: where a crossing is watched, or B5 audits its steps.
-        fn interpolates(self: *const Self, context: Context(T)) bool {
-            return self.watch.sides.len > 0 or context.integrator == .step_machine;
-        }
-
         /// The rates of the new point's charges and unknowns and, for the
         /// bound of a step, the devices' own charges and theirs: B5 bounds a
         /// step by its stages' rates on the rows, ngspice's grid by the devices'.
         fn rate(self: *Self, context: Context(T)) void {
             self.charges.rate(self.weights[0], self.history[0], context.pool, context.width);
-            if (self.interpolates(context)) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
+            if (self.watch.sides.len > 0 or context.integrator == .step_machine) self.unknowns.rate(self.weights[0], self.history[1], context.pool, context.width);
             if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
         }
 

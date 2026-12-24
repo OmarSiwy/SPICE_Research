@@ -239,3 +239,24 @@ test "replay on transistors closed over their inner nodes stays within ngspice's
     try testing.expect(!std.mem.eql(u8, std.mem.sliceAsBytes(every.results[1].data), std.mem.sliceAsBytes(replayed.results[1].data)));
     try testing.expectEqualSlices(u64, @ptrCast(replayed.results[1].data), @ptrCast(crew.results[1].data));
 }
+
+test "a start given by its nodes alone puts the inner nodes where they rest" {
+    // Oracle: the operating point the nodes are taken from, which has the inner nodes too. The run given all of it and
+    // the run given the nodes with zeros for the rest take the same steps to the same answers.
+    const gpa = testing.allocator;
+    var circuit = try chain(gpa, 5);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var tight: [2]run.Report = undefined;
+    const point = try solve(arena.allocator(), &circuit, op_and_tran[0..1], .{ .end = 1, .print_step = 1 }, .{}, 1);
+    const given = try arena.allocator().dupe(f64, point.results[0].data[0..circuit.unknown_count]);
+    for (&tight, [2]bool{ false, true }) |*report, nodes_alone| {
+        const start = try arena.allocator().dupe(f64, given);
+        if (nodes_alone) @memset(start[circuit.batches[0].internal(0, 0).index()..], 0);
+        report.* = try solve(arena.allocator(), &circuit, op_and_tran[1..2], .{ .end = 1e-9, .print_step = 20e-12, .start = .{ .initial = start } }, .{}, 1);
+        try testing.expectEqual(.complete, report.statuses[0]);
+    }
+    try testing.expectEqual(tight[0].steps[0].accepted, tight[1].steps[0].accepted);
+    try expectNear(tight[0].results[0], tight[1].results[0], 1e-3);
+}
