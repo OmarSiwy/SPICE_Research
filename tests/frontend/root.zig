@@ -486,7 +486,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\n.op 1n\n", .unsupported, 3 },
         .{ "t\nv1 a 0 1\nr1 a 0 10 %3\n.op\n", .expression, 3 },
         .{ "t\nv1 a 0 1 ac 1\n.ac dec 1 1 10 sweep x 1 2 1\n", .unsupported, 3 },
-        .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d jtun=1u\n.op\n", .unsupported, 4 },
+        .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});

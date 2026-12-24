@@ -32,6 +32,7 @@ module mos3(d, g, s, b);
     // ---- channel (level 3) ---------------------------------------------
     parameter integer tpg      = 1 from [-1:1];            // gate: +1 opp, -1 same, 0 aluminium
     parameter real    vto    = 0.0;                      // zero-bias threshold [V]
+    aliasparam vt0 = vto;                    // ngspice mos3.c:115 IOPR spelling
     parameter real    kp     = 2.07189e-5 from (0:inf);  // transconductance [A/V^2]
     parameter real    gamma  = 0.0 from [0:inf);         // body effect [sqrt(V)]
     parameter real    phi    = 0.6 from (0:inf);         // surface potential [V]

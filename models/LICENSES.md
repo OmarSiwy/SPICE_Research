@@ -40,7 +40,8 @@ copies of `discipline.h` are not kept. `build.zig` lists the files in
 
 `gummel_poon`, `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, `vbic13_4t` and `bsim4va` differ from the release they came from: defaults and
 parameter ranges, 24 December 2026, by ngspice's C code. The change stands at the head of each file, in `bsim4va` beside the parameter.
-`vdmos`, `mos1` and `diode` were changed on 23 December for their noise. Their licences are the ones above.
+`vdmos`, `mos1` and `diode` were changed on 23 December for their noise. Thirty files are ESpice's of 14 November 2026 (`docs/PROVENANCE.md`).
+Their licences are the ones above.
 
 ## Read before redistributing
 

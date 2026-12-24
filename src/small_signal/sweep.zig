@@ -18,7 +18,14 @@ const std = @import("std");
 const assert = std.debug.assert;
 
 /// How a sweep's points are spread over its band.
-pub const Scale = enum(u8) { linear, decade, octave };
+pub const Scale = enum(u8) {
+    linear,
+    decade,
+    octave,
+    /// The whole steps of `decade` spread over a band of a decade or more, so that the last point is `stop`: `.ac dec` of ngspice
+    /// since release 47 (`acan.c`), and of no other analysis there. Below a decade it is `decade`.
+    decade_to_stop,
+};
 
 /// One frequency sweep.
 pub const Sweep = struct {
@@ -27,7 +34,7 @@ pub const Sweep = struct {
     points: u32,
     /// The first frequency, in hertz.
     start: f64,
-    /// The last frequency, in hertz; a log sweep ends at the last point not past it.
+    /// The last frequency, in hertz; a log sweep ends at the last point not past it, `decade_to_stop` on it.
     stop: f64,
 
     /// Whether the sweep describes points: a positive count, a band that
@@ -46,7 +53,7 @@ pub const Sweep = struct {
         assert(sweep.valid());
         const steps: f64 = switch (sweep.scale) {
             .linear => return sweep.points,
-            .decade => @log10(sweep.stop / sweep.start),
+            .decade, .decade_to_stop => @log10(sweep.stop / sweep.start),
             .octave => @log2(sweep.stop / sweep.start),
         } * @as(f64, @floatFromInt(sweep.points));
         const total = @floor(steps + 1e-6) + 1;
@@ -65,6 +72,11 @@ pub const Sweep = struct {
             .linear => if (sweep.points == 1) sweep.start else sweep.start + (sweep.stop - sweep.start) * at / (per - 1),
             .decade => sweep.start * std.math.pow(f64, 10, at / per),
             .octave => sweep.start * std.math.pow(f64, 2, at / per),
+            .decade_to_stop => stretched: {
+                const decades = @log10(sweep.stop / sweep.start);
+                const steps: f64 = @floatFromInt(sweep.count() - 1);
+                break :stretched sweep.start * std.math.pow(f64, 10, at / if (decades < 1) per else steps / decades);
+            },
         };
     }
 };
@@ -89,6 +101,13 @@ test "a sweep's count and frequencies are ngspice's points" {
     for (0..5) |index| try testing.expectEqual(@as(f64, @floatFromInt(index * 250)), linear.frequency(@intCast(index)));
     const single: Sweep = .{ .scale = .linear, .points = 1, .start = 13.5e3, .stop = 13.5e3 };
     try testing.expectEqual(@as(f64, 13.5e3), single.frequency(0));
+    // `dec 3 10 730` in ngspice 47: five steps to 730 Hz, the first to 23.586558182407; under a decade the steps stay whole.
+    const stretched: Sweep = .{ .scale = .decade_to_stop, .points = 3, .start = 10, .stop = 730 };
+    try testing.expectEqual(@as(u32, 6), stretched.count());
+    try testing.expectApproxEqRel(@as(f64, 23.586558182407), stretched.frequency(1), 1e-13);
+    try testing.expectApproxEqRel(@as(f64, 730), stretched.frequency(5), 1e-14);
+    const short: Sweep = .{ .scale = .decade_to_stop, .points = 10, .start = 10, .stop = 95 };
+    try testing.expectEqual((Sweep{ .scale = .decade, .points = 10, .start = 10, .stop = 95 }).frequency(9), short.frequency(9));
     try testing.expect(!(Sweep{ .scale = .decade, .points = 10, .start = 0, .stop = 1 }).valid());
     try testing.expect(!(Sweep{ .scale = .linear, .points = 3, .start = 2, .stop = 1 }).valid());
 }
