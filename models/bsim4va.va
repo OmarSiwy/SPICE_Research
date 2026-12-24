@@ -1286,7 +1286,7 @@ module bsim4va(d, g, s, b);
     `MPRcc( wcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
     `MPRcc( lcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
     `MPRcc( pcigd  ,0.0              ,""            ,0.0           ,1.0      ,"")
-    `IPRcc( delvto  ,0.0             ,"V"            ,0.0           ,1.0     ,"")
+    `IPRnb( delvto  ,0.0             ,"V"            ,"")   // changed here, 24 December 2026: of either sign, as b4par.c takes it; it was 0 to 1
     `MPRcc( ados  ,1.0              ,""            ,0.0           ,10.0       ,"")
     `MPRcc( bdos  ,1.0              ,""            ,0.0           ,1.0       ,"")
     `MPRcc( agisl  ,0.0              ,"mS"            ,0.0           ,1.0      ,"")

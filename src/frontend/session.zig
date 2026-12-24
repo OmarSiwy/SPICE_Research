@@ -96,7 +96,8 @@ const Asker = struct {
                 asker.asks.items[asker.asks.items.len - 1].scale = try asker.scaleOf(sweep);
             },
             .ac => {
-                const sweep = try asker.sweepOf(control, cursor);
+                var sweep = try asker.sweepOf(control, cursor);
+                if (sweep.scale == .decade) sweep.scale = .decade_to_stop;
                 const before = asker.ac.items.len;
                 // Small signals add: each source is asked alone, and `Answers` turns and sums them.
                 for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {

@@ -240,7 +240,9 @@ pub const Cards = struct {
     /// Whether devices side by side are a parameter of this model's card: its
     /// `gmin` is then one, as ngspice's is, however many devices there are.
     pub fn countsItself(cards: *Cards, gpa: Allocator, model: *const Model) Allocator.Error!bool {
-        return !models.isShaped(@tagName(model.kind.?)) and try cards.has(gpa, model.kind.?, "m");
+        // On a power MOS card `m` is its diode's grading (`mj` here); the model's own `m` still counts.
+        const name = @tagName(model.kind.?);
+        return (std.mem.eql(u8, name, "vdmos") or !models.isShaped(name)) and try cards.has(gpa, model.kind.?, "m");
     }
 
     // ---- private ----

@@ -1593,8 +1593,8 @@ a time, and a test with eigenvalues hidden by a similarity caught it.
 Device sources are the contract's `noise_generators` and `noise` at the
 operating point; the five models declare thermal (RT, LRS's `rs`,
 SQL's channel) and shot (EM1's two junctions). Linear resistors add
-`4kT/R` at 300 K (`temperature_kelvin`: the circuit has no temperature;
-the models' cards default to 300 K). A row holds the output and
+`4kT/R` at 27 degrees, 300.15 K (`temperature_kelvin`: the circuit has no temperature;
+it was 300 K until 24 December 2026, 0.025% under every noise deck of ngspice's). A row holds the output and
 input-referred densities, their running trapezoid integrals from the first
 frequency (the last row's are the totals) and each source's contribution.
 Which production model has which: docs/ARCHITECTURE.md 18.1.
@@ -1831,6 +1831,40 @@ suite itself runs in seconds, so no `test-models` step was needed and the
 gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
+
+**M13. A model file is mended where it differs from the C it was written from.** (In.)
+`models/` came as copies, and a copy that is wrong is wrong for every user: the coverage table
+(research/coverage) found that what a card leaves out was often filled in by a rule of the file's own. ngspice's C is the oracle;
+the file says at its head what was changed and when. *Mended on 24 December 2026:*
+`gummel_poon`, AREAB and AREAC are AREA where not given (they were 1, so a bipolar of area 8 had an eighth of its base-collector
+charge), a pnp without SUBS is lateral, a lateral one's substrate diode points the other way, and the base-collector transport current scales
+with its own junction's area; `mos2`, one square of RSH where NRD and NRS are not given (it was none: `ab_integ` ended 2.3
+swings off); `mos6`, none there (it was one: ngspice makes the inner node before it fills in the square); `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, MJ and MJSW past 1, FC
+of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm where not given and never under
+0.01 (RBP was a milliohm, whose noise ngspice puts across RE: five times the output's above 1 GHz), and a pnp is one
+(the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
+*Then 30 files as ESpice has them since.* Its `dev/performance` (1e55e062) had mended 32 of them after our copy, the
+bipolar's four faults above among them, found there on their own. Merged three ways, what we had changed kept: the bipolar's
+`tlev`, `tlevc` and 46 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
+breakdown and Miller charge, instance temperatures, second names. 16 of the corpus' decks went from wrong or refused to right, none back,
+and `bjt_card_tempco` from refused to wrong, which is kept (below).
+*Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
+asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
+*Time* against the files before, one core, 9 pairs, 10 decks: diodes, power MOS, JFET, VBIC and BSIM4 0.98 to 1.02; Gummel-Poon 1.02 to 1.11.
+*A model's currents and charges are its definition, and ngspice's C is their oracle; its partials are the slopes of those.* So where ngspice
+leaves a slope out, its AC is no oracle. With IRB or RBM, or a temperature coefficient of RB alone, ngspice stamps the
+bipolar's base resistance as fixed: its gain is `-1.2646` where its own DC curve has the slope `-1.4135`. ESpice's file froze it too
+(`vera_nodiff`), "under which process kits were fitted"; here it is free again, held by a test against the curve, and three decks of the corpus
+stay `wrong` with that reason. *Frozen partials that stay*, all in our first copy too: MOS1 to 3, 6 and 9, both HFETs and MESA hide `dC/dV` of
+their capacitances and the predictor's voltages, nothing at AC; BSIM4 hides second derivatives of what noise and `cgg` read. *Two do break
+the rule and are open:* MOS1's body slope with the body forward (at 0.3 V the AC has 1.69e-4 S, the curve 1.33e-4) and BSIM4 with VTL (1.2%).
+*Not mended, for ngspice is the one that is off:* `noise/device_vbic_noise_scale` and `noise/device_bsim4_noise`. The densities agree to 1e-5; the
+totals differ by the rule between two points. With 1,000 a decade both programs meet at our number: input total 1.2522e-4, ours at 25 a decade
+1.2523, ngspice's 1.2926, for it takes the last point's gain for both ends; BSIM4's output at 3 a decade 0.18% off here, 0.58% there.
+*Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+ngspice (MOS1 to 3 at rest alone while Meyer's charge is refused, M6), by a VBIC deck in `tests/device_noise.zig`, and by the corpus of netlists. Both skip a model that is not in the build, so `-Dmodels=all`
+runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
+so bipolars with an area are judged by its head (5314f238).
 
 ## The model library (production models precompiled)
 
@@ -4067,6 +4101,37 @@ One byte that differs and the idea dies.
 ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
 *How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
 *What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
+
+**SC17. Bipolars, JFETs, MESFETs, VBIC and the power MOS bound the step by the charges ngspice's own models test.** (Missed, and taken out. The line below was committed before any code, 24 December 2026.)
+They have no row in `ruleOf`, so the sum at every node is tested, OSDI's rule, where ngspice tests each charge of the device apart (`bjttrunc.c`, `jfettrun.c`, `jfet2trun.c`, `mestrunc.c`, `mesatrunc.c`, `hfettrunc.c`, `hfet2trunc.c`, `vbictrunc.c`, `vdmostrun.c`). A sum hides the charge that moves behind the larger one that does not.
+MOS levels 2, 3, 6 and 9 took steps up to 1.29 times longer after an edge until they got theirs (DECISIONS M6).
+| Model | Sites, of | ngspice tests |
+|---|---|---|
+| `gummel_poon` | 2 to 6, of 7 | qbe, qbc, qbx, qsub (one site of two stands for it, by where the substrate sits); not the two of the excess phase |
+| `jfet`, `mes`, `mesa`, `hfet1`, `hfet2` | 0 and 1 | qgs, qgd |
+| `jfet2` | 3 and 4, of 6 | qgs, qgd; not its three relaxations |
+| `vbic13_4t` | all 11 | its eight charges, the heat's and the two of the excess phase |
+| `vdmos` | all 3 | its diode's, qgs, qgd |
+*The line*, on the nine circuits of the coverage set that hold one, are not held out and run on this main (`bandgap` waits for `meyer-charge`), today's code against the new, oracle the careful run of ngspice 47:
+- The rms error's geometric mean is at most 1.02 of today's. A circuit above 1.15 of its own is taken again over eight phases, and those decide.
+- With Newton converged (`reltol=1e-6 trtol=7000`) our accepted times stay with ngspice 47's at least as long as today's on each of the nine, longer on at least two.
+- At most 1.10 of today's accepted steps in all.
+- At most 15 code lines, decks without these models keep their bytes.
+BSIM1 and BSIM2 stay as they are: no circuit here holds one.
+
+*The result: missed, the rows are out, and the sum at a node stays these devices' test.* The rows do what they say: our accepted times stay with ngspice's for 147 points instead of 68 on `colpitts`, 29 instead of 13 on `ecl_chain_1k`, no shorter on any, and there are 1.6% fewer steps in all. But they bring ngspice's error with its steps:
+| rms, core at one worker | today, the sum | the rows | ngspice 47 as it comes |
+|---|---|---|---|
+| `colpitts` | 0.527 | 0.542 | 0.547 |
+| `ecl_chain_1k` | 0.112 | 0.128 | 0.134 |
+| `linear_supply` | 0.00080 | 0.00066 | 0.00064 |
+| `load_switch` | 2.0e-5 | 4.4e-5 | 1.3e-4 |
+| `mcnc_latch` | 0.0013 | 0.0015 | 0.0059 |
+| `jfet_preamp`, `mcnc_opampal`, `mcnc_rca`, `schmitecl` | | the same to 0.4% | |
+Geometric mean 1.10 of today's where 1.02 was allowed. No accident of one grid: over eight phases of the pulses `load_switch` is at 1.45 of today's, `mcnc_latch` at 1.13 and `ecl_chain_1k` at 1.14, higher in 23 of 24 pairs.
+For these devices the sum is the stricter test, and one or two steps in a hundred buy a tenth off the error. With MOS levels 2, 3, 6 and 9 it was the looser one (M6), so neither rule is right for every model: a row is judged by pairs, not taken from `*trunc.c` because it stands there.
+What parts the grids now is not the charges: a step of ours lands on a sine's delay, which ngspice's does not (`mcnc_rca`, `mcnc_opampal`), and a retry of Newton's (`mcnc_latch`).
+Not judged: `bandgap`, refused on this main for the gate charge of its level-1 transistors; VBIC, the MESFETs and `jfet2`, which no circuit here that is not held out has in a transient.
 
 ## Operating-point starts and sweeps (round 5, plan step 3)
 

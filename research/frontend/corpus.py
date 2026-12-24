@@ -199,6 +199,11 @@ def verdict(spice, deck):
 # An answer that is off is worse than none, and none is worse than the right one.
 WORTH = {"pass": 2, "refused": 1, "failed": 1, "unjudged": 1, "wrong": 0, "crashed": 0}
 
+# Decks where ngspice is the one that is off, and why (docs/DECISIONS.md M13): their verdict stays `wrong` and says so.
+SLOPE = "ngspice's AC leaves out the base resistance's own slope; ours is the slope of its DC curve"
+OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": SLOPE, "regression/bjt_card_tempco.sp": SLOPE,
+        "noise/device_vbic_noise_scale.sp": "ngspice's total at 25 points a decade; at 1,000 it is ours", "noise/device_bsim4_noise.sp": "ngspice's total at 3 points a decade; at 1,000 it is ours"}
+
 
 def main():
     if len(sys.argv) < 3:
@@ -213,7 +218,7 @@ def main():
     decks = [d for d in decks if not parts or any(p in d for p in parts)]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         verdicts = list(pool.map(lambda deck: verdict(spice, os.path.join(root, deck)), decks))
-    lines = [f"{state}\t{deck}\t{why}" for deck, (state, why) in zip(decks, verdicts)]
+    lines = [f"{state}\t{deck}\t{why}" + (f"; kept: {OURS[deck]}" if state == "wrong" and deck in OURS else "") for deck, (state, why) in zip(decks, verdicts)]
     if "out" in told:
         open(told["out"], "w").write("\n".join(lines) + "\n")
     worse = [f"worse: {deck}, {known[deck]} before, is not in the corpus" for deck in known if not parts and deck not in decks]
