@@ -1238,6 +1238,20 @@ needs either rung, so the suite sets the limits low: BSIM4 inverters and a chain
 that way stand within 1e-14 V of ngspice's points on the devices' own gmin and
 on the settling both. A node between two capacitors fails.
 
+**C12. An operating point is accepted only where its currents balance.** (The line, written before the code.)
+A 5 V Schmitt trigger of two bipolars came back `complete` at -330 kV
+(48a28319): a junction of 2e21 S beside resistors of 1 mS, all nodes moving
+together by 1.1 V where the row test allowed 330 V, and 5.7e17 A missing at
+one node. The check: where the solve that would end a climb has converged,
+every row's residual is held against `reltol` times the currents that meet
+there plus a floor, by the residual the iteration has; where that fails, once
+more by an evaluation at the published point. A lane that fails has not
+converged: it iterates on within its limit, then takes the next rung, and
+names the row and what is missing. Its line: (1) the false points of that deck
+are refused, seen red first; (2) every deck of ours and every open coverage
+circuit whose answer was right keeps its bytes and its iteration counts; (3)
+an operating point costs at most one evaluation more, and a transient's step nothing.
+
 ## The transient loop and B5 (plan phase 2)
 
 **T1. A source's waveform is circuit data; its value at t = 0 is the operating point's.**
