@@ -1,0 +1,152 @@
+//! Suite: a device whose card leaves out what users leave out, or holds a
+//! value past the textbook's range that ngspice takes. At two dozen biases a
+//! card the current of every terminal at rest and at 1 MHz, against ngspice
+//! 47: at rest a wrong default of a resistance shows, at 1 MHz one of a
+//! charge. A card whose model is not in the build is left out; `-Dmodels=all`
+//! compares them all.
+//! Cites: `fixtures/ngspice_defaults.py` through `fixtures/ngspice_defaults.zon`.
+//!
+//! Contents: tests, and the helpers only they use.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const exec = @import("exec");
+const probe = @import("probe");
+const device = @import("device");
+const sched = @import("sched");
+const plan = @import("plan");
+const run = @import("run");
+const ac = @import("analyses").Module(.ac);
+const Circuit = core.circuit.Circuit;
+const NodeId = core.circuit.NodeId;
+const ground = core.circuit.ground;
+const bench_cards = @import("fixtures/models/circuits.zig").cards;
+const fixture: Fixture = @import("fixtures/ngspice_defaults.zon");
+
+/// The fixture: per bias every terminal's volts and its current, at rest and as a phasor.
+const Fixture = struct { hertz: f64, cards: []const Card };
+const Card = struct { name: []const u8, model: []const u8, polarity: f64, parameters: []const device.Parameter, points: []const Point };
+const Point = struct { volts: []const f64, rest: []const f64, by_second: []const f64, by_first: []const f64 };
+
+/// How far a current may be from ngspice's, of the largest of its bias. What
+/// is left is 3.2e-4 in one row: 3e-11 S between VBIC's collector and emitter.
+const line = 5e-4;
+
+/// Under this a current is a leakage by `gmin` or rounding, in amperes.
+const least = 1e-13;
+
+/// Newton solved as the fixture's was.
+const solved: core.Accuracy = .{ .reltol = 1e-9, .abstol = 1e-18, .vntol = 1e-12, .itl1 = 1000 };
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+// ---- private ----
+
+/// One device a bias, each terminal on a source of its own that hangs, for the first two, on the small signal's.
+fn build(gpa: Allocator, card: Card, kind: device.Kind) !Circuit {
+    const base: []const device.Parameter = if (kind != .bsim4va) &.{} else if (card.polarity > 0) bench_cards.bsim4_nch.parameters else bench_cards.bsim4_pch.parameters;
+    const prepared = try device.prepare(gpa, kind, base, card.parameters);
+    defer gpa.free(prepared);
+    const copies: u32 = @intCast(card.points.len);
+    const terminals: u32 = @intCast(card.points[0].volts.len);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2 + copies * terminals, .name_bytes = 8 * (2 + copies * terminals), .voltage_sources = 2 + copies * terminals, .batches = 1 });
+    errdefer b.deinit();
+    const first = b.node("first");
+    const second = b.node("second");
+    b.voltageSource(first, ground, 0);
+    b.voltageSource(second, ground, 0);
+    const batch = try device.productionCard(&b, kind, prepared, copies);
+    for (card.points, 0..) |point, copy| {
+        var ends: [4]NodeId = undefined;
+        for (point.volts, ends[0..terminals], 0..) |volts, *end, terminal| {
+            var label: [8]u8 = undefined;
+            end.* = b.node(try std.fmt.bufPrint(&label, "n{d}_{d}", .{ copy, terminal }));
+            b.voltageSource(end.*, switch (terminal) {
+                0 => first,
+                1 => second,
+                else => ground,
+            }, volts);
+        }
+        try batch.instance(&b, ends[0..terminals], &.{});
+    }
+    return b.finish();
+}
+
+/// Expects the currents of `result`, `parts` numbers each, to be `wanted`'s; prints each bias that is off. Returns how many are.
+fn compare(card: Card, what: []const u8, result: core.Result, comptime wanted: []const u8, parts: usize) !u32 {
+    const terminals = card.points[0].volts.len;
+    const start = for (result.varnames, 0..) |name, index| {
+        if (std.mem.eql(u8, name, "i(v2)")) break index;
+    } else return error.NoCurrent;
+    var off: u32 = 0;
+    for (card.points, 0..) |point, copy| {
+        const theirs = @field(point, wanted);
+        const ours = result.data[(start + copy * terminals) * parts ..][0 .. terminals * parts];
+        try testing.expectEqual(theirs.len, ours.len);
+        var largest: f64 = 0;
+        var worst: f64 = 0;
+        for (theirs, ours, 0..) |a, b, index| {
+            // ngspice's slopes of level 3 are not its current's own (`mos3load.c` holds vdsat still): its charges alone are compared.
+            if (parts == 2 and index % 2 == 0 and std.mem.eql(u8, card.model, "mos3")) continue;
+            largest = @max(largest, @abs(a));
+            worst = @max(worst, @abs(a - b));
+        }
+        if (worst <= line * largest + least) continue;
+        off += 1;
+        if (off <= 2) std.debug.print("{s} {s} at {any} V:\n  ngspice {any}\n  core    {any}\n", .{ card.name, what, point.volts, theirs, ours });
+    }
+    return off;
+}
+
+fn check(gpa: Allocator, card: Card, kind: device.Kind) !u32 {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var circuit = try build(gpa, card, kind);
+    defer circuit.deinit();
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var ledger: probe.Ledger = try .init(gpa, 1, 3);
+    defer ledger.deinit(gpa);
+    const one: @FieldType(ac.Params, "sweep") = .{ .scale = .linear, .points = 1, .start = fixture.hertz, .stop = fixture.hertz };
+    const queries = [_]core.Query{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 0 }, .{ .analysis = run.tagOf("ac"), .params = 1 } };
+    const responds = card.points[0].by_first.len > 0;
+    const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+        .circuit = &circuit,
+        .queries = queries[0..if (responds) 3 else 1],
+        .parameters = .{ .op = &.{.{}}, .ac = &.{ .{ .source = .from(1), .sweep = one }, .{ .source = .from(0), .sweep = one } } },
+        .accuracy = solved,
+        .machine = &machine,
+    });
+    for (report.statuses) |status| try testing.expectEqual(sched.Status.complete, status);
+    var off = try compare(card, "at rest", report.results[0], "rest", 1);
+    if (responds) {
+        off += try compare(card, "by its second terminal", report.results[1], "by_second", 2);
+        off += try compare(card, "by its first terminal", report.results[2], "by_first", 2);
+    }
+    return off;
+}
+
+// ---- tests ----
+
+test "a card that leaves things out draws what it draws in ngspice, at rest and at 1 MHz" {
+    // Oracle: ngspice 47's own C models, solved (the fixture).
+    const gpa = testing.allocator;
+    var compared: u32 = 0;
+    var failures: u32 = 0;
+    for (fixture.cards) |card| {
+        const kind = std.meta.stringToEnum(device.Kind, card.model) orelse continue;
+        compared += 1;
+        const off = check(gpa, card, kind) catch |failed| failed: {
+            std.debug.print("{s}: {t}\n", .{ card.name, failed });
+            break :failed 1;
+        };
+        // Every card speaks, not the first that fails alone.
+        if (off > 0) std.debug.print("{s}: {d} rows off, of {d} biases\n", .{ card.name, off, card.points.len });
+        failures += @intFromBool(off > 0);
+    }
+    if (compared == 0) return error.SkipZigTest;
+    try testing.expectEqual(0, failures);
+}

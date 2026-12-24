@@ -7,6 +7,7 @@
 // capacitances. Not the Philips MOS Model 9.
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos9temp.c takes them.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -38,6 +39,7 @@ module mos9(d, g, s, b);
     // ---- channel (modified level 3), ngspice names/defaults/units ---------
     parameter integer tpg    = 1 from [-1:1];            // gate type: +1 opposite, -1 same, 0 Al
     parameter real    vto    = 0.0;                      // zero-bias threshold (0: from wkfngs) [V]
+    aliasparam vt0 = vto;                    // ngspice mos9.c:116 IOPR spelling
     parameter real    delvto = 0.0;                      // threshold shift [V]
     aliasparam delvt0 = delvto;
     parameter real    nss    = 0.0 from [0:inf);         // surface state density [cm^-2]
@@ -52,7 +54,7 @@ module mos9(d, g, s, b);
     parameter real    delta  = 0.0 from [0:inf);         // narrow-width factor
     parameter real    nfs    = 0.0 from [0:inf);         // fast surface state density [cm^-2]
     parameter real    xj     = 0.0 from [0:inf);         // junction depth [m]
-    parameter real    ld     = 0.0 from [0:inf);         // lateral diffusion [m]
+    parameter real    ld     = 0.0;         // lateral diffusion [m]
     parameter real    tox    = 1.0e-7 from (0:inf);      // oxide thickness [m]
     parameter real    nsub   = 0.0 from [0:inf);         // substrate doping [cm^-3]
     parameter real    vmax   = 0.0 from [0:inf);         // max drift velocity (0: off) [m/s]
@@ -70,9 +72,9 @@ module mos9(d, g, s, b);
     parameter real    cj     = 0.0 from [0:inf);         // bottom junction cap [F/m^2]
     parameter real    cjsw   = 0.0 from [0:inf);         // sidewall junction cap [F/m]
     parameter real    pb     = 0.8 from (0:inf);         // bulk junction potential [V]
-    parameter real    mj     = 0.5 from (0:1);           // bottom grading
-    parameter real    mjsw   = 0.33 from (0:1);          // sidewall grading
-    parameter real    fc     = 0.5 from (0:1);           // forward-bias cap coefficient
+    parameter real    mj     = 0.5 from [0:inf) exclude 1.0;           // bottom grading
+    parameter real    mjsw   = 0.33 from [0:inf) exclude 1.0;          // sidewall grading
+    parameter real    fc     = 0.5 from [0:1);           // forward-bias cap coefficient
 
     // ---- gate overlap capacitance -----------------------------------------
     parameter real    cgso   = 0.0 from [0:inf);         // gate-source overlap [F/m]

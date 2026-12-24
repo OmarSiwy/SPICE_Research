@@ -6,6 +6,8 @@
 // on the mos1 chassis (mos1temp.c, mos1noi.c).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos6temp.c takes them;
+// RSH without NRD or NRS is no resistance, as in ngspice, not one square's.
 //
 // Changed in circuit-core on 24 December 2026, not VerA's or ESpice's bytes any more: docs/PROVENANCE.md.
 //
@@ -29,6 +31,7 @@ module mos6(d, g, s, b);
 
     // ---- channel (Sakurai-Newton), ngspice MOS6 names/defaults -------------
     parameter real    vto   = 0.0;                      // zero-bias threshold [V]
+    aliasparam vt0 = vto;                    // ngspice mos6.c:116 IOPR spelling
     // KV = 0 is legal in ngspice (vdsat collapses to 0 => always the saturation
     // expression); mos6set.c range-checks nothing but PHI > 0.
     parameter real    kv      = 2.0 from [0:inf);   // Vdsat coefficient [V^(1-nv)]
@@ -52,8 +55,8 @@ module mos6(d, g, s, b);
     parameter real    rd  = 0.0 from [0:inf);  // drain resistance, 0 => d' collapses onto d [ohm]
     parameter real    rs  = 0.0 from [0:inf);  // source resistance [ohm]
     parameter real    rsh = 0.0 from [0:inf);  // sheet resistance [ohm/square]
-    parameter real    nrd = 1.0 from [0:inf);  // drain squares (0/absent => 1 square)
-    parameter real    nrs = 1.0 from [0:inf);  // source squares
+    parameter real    nrd = 0.0 from [0:inf);  // drain squares; none where not given
+    parameter real    nrs = 0.0 from [0:inf);  // source squares
 
     // ---- bulk junctions ---------------------------------------------------
     parameter real    is   = 1e-14 from [0:inf);  // saturation current [A]
@@ -65,9 +68,9 @@ module mos6(d, g, s, b);
     parameter real    cjsw = 0.0 from [0:inf);    // sidewall cap [F/m]
     // MJ/MJSW = 0 is legal (constant sarg); only 1.0 must go, qdep / f4 divide
     // by (1 - m).
-    parameter real    mj   = 0.5 from [0:1);      // bottom grading
-    parameter real    mjsw = 0.5 from [0:1);      // sidewall grading
-    parameter real    fc   = 0.5 from (0:1);      // forward-bias cap coefficient
+    parameter real    mj   = 0.5 from [0:inf) exclude 1.0;      // bottom grading
+    parameter real    mjsw = 0.5 from [0:inf) exclude 1.0;      // sidewall grading
+    parameter real    fc   = 0.5 from [0:1);      // forward-bias cap coefficient
     parameter real    gmin = 1e-12 from [0:inf);  // junction conductance floor [S]
 
     // ---- gate overlap capacitance, oxide, geometry, temperature -------------
@@ -75,7 +78,7 @@ module mos6(d, g, s, b);
     parameter real    cgso = 0.0 from [0:inf);                         // gate-source overlap [F/m]
     parameter real    cgdo = 0.0 from [0:inf);                         // gate-drain overlap [F/m]
     parameter real    cgbo = 0.0 from [0:inf);                         // gate-bulk overlap [F/m]
-    parameter real    ld   = 0.0 from [0:inf);                         // lateral diffusion [m]
+    parameter real    ld   = 0.0;                         // lateral diffusion [m]
     parameter real    tnom = $simparam("tnom");     // nominal temperature [degC]
     parameter real    temp   = 27.0;                 // instance temperature, overrides $temperature [degC]
     parameter real    dtemp  = 0.0;                  // instance offset from $temperature [K]
@@ -100,7 +103,7 @@ module mos6(d, g, s, b);
     real tk, vt, eg, fact1, fact2, arg1, argt, pbfact1, pbfactt;
     real phio, phit, sqphi, vbit, pbo, pbt, gmaold, gmanew, capf, capfsw, ist;
     real leff, weff, cox, coxn, isats, isatd, czbs, czbd, czbssw, czbdsw;
-    real betac, lam0, sqd, sqs, gdrain, gsource;
+    real betac, lam0, gdrain, gsource;
     // bias-dependent
     real vcrits, vcritd, vgs, vds, vbs, vbd, vgd, ibs, ibd;
     real mode, vgsx, vbx, vdsx, sbody, vonp, von, vgst, lvgon, vdsat, vdsatm;
@@ -269,16 +272,14 @@ module mos6(d, g, s, b);
         else lam0 = lambda;
 
         // ============ series resistance ===================================
-        // RD/RS, else RSH*squares, else node collapse. Squares default to 1
-        // whenever RSH is given (mos6temp.c:294-327), so `.model ... RSH=20`
-        // alone still produces the series resistance.
-        if (nrd > 0.0) sqd = nrd; else sqd = 1.0;
-        if (nrs > 0.0) sqs = nrs; else sqs = 1.0;
+        // RD/RS, else RSH*squares, else node collapse. mos6set.c:150 makes the
+        // inner node only where the squares are given: mos6temp.c:294 fills in
+        // one square after that, on a node that is not there.
         if (rd > 0.0) gdrain = m / rd;
-        else if (rsh > 0.0) gdrain = m / (rsh * sqd);
+        else if (rsh > 0.0 && nrd > 0.0) gdrain = m / (rsh * nrd);
         else gdrain = 0.0;
         if (rs > 0.0) gsource = m / rs;
-        else if (rsh > 0.0) gsource = m / (rsh * sqs);
+        else if (rsh > 0.0 && nrs > 0.0) gsource = m / (rsh * nrs);
         else gsource = 0.0;
 
         // ============ bias and limiting (mos6load.c) ======================

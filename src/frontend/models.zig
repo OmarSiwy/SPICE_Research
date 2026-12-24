@@ -69,7 +69,7 @@ const synonyms = [_][2][]const u8{
     .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
     .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
     .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
-    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu" },
+    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu m=mj" },
     .{ "bsim3", "vtho=vth0" },
     .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
     .{ "*", "vt0=vto" },
@@ -79,10 +79,9 @@ const synonyms = [_][2][]const u8{
 /// `research/frontend/missing.py` finds them. Left out here are names that do
 /// nothing without another of them, and self-heating's, which is off.
 const missing = [_][2][]const u8{
-    .{ "diode", "ikp jtun jtunsw rsw ttt1 ttt2 vp" },
-    .{ "gummel_poon", "ctc cte cts ibc ibe rco tbf1 tbf2 tbr1 tbr2 tirb1 tirb2 tis1 tis2 tisc1 tisc2 tise1 tise2 tiss1 tiss2 titf1 titf2 tlev tlevc tmjc1 tmjc2 tmje1 tmje2" },
-    .{ "gummel_poon", "tmjs1 tmjs2 tnc1 tnc2 tne1 tne2 tnf1 tnf2 tnr1 tnr2 tns1 tns2 ttf1 ttf2 ttr1 ttr2 tvaf1 tvaf2 tvar1 tvar2 tvjc tvje tvjs" },
-    .{ "vbic13_4t", "dtemp selft" },
+    .{ "diode", "ikp rsw ttt1 ttt2 vp" },
+    .{ "gummel_poon", "ibc ibe rco" },
+    .{ "vbic13_4t", "selft" },
     .{ "hfet1", "delf fgds kappa rf ri" },
     .{ "mos6", "nvth" },
     .{ "vdmos", "vp" },
@@ -142,15 +141,11 @@ pub fn isMissing(model: []const u8, written: []const u8) bool {
     return false;
 }
 
-/// Turns a card's values into the units its engine model reads: a bipolar
-/// transistor's `tnom` into kelvin; the mobility of a BSIM4 card in square
-/// centimetres into square metres, its dependences on length and width with
-/// it. ngspice does so to the mobility at hand, which is above one exactly
+/// Turns a card's values into the units its engine model reads: the mobility
+/// of a BSIM4 card in square centimetres into square metres, its dependences
+/// on length and width with it. ngspice does so to the mobility at hand, which is above one exactly
 /// where the card's is.
 pub fn inUnits(name: []const u8, parameters: []device.Parameter) void {
-    if (std.mem.eql(u8, name, "gummel_poon")) for (parameters) |*parameter| {
-        if (std.ascii.eqlIgnoreCase(parameter.name, "tnom")) parameter.value += 273.15;
-    };
     if (!std.mem.eql(u8, name, "bsim4va")) return;
     const mobilities = [_][]const u8{ "u0", "lu0", "wu0", "pu0" };
     var last: f64 = 0;
@@ -165,7 +160,7 @@ pub fn inUnits(name: []const u8, parameters: []device.Parameter) void {
 /// a drain's knee; in every other model it counts devices side by side, which
 /// ngspice reads of an element alone.
 pub fn isShaped(name: []const u8) bool {
-    for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc" }) |model| if (std.mem.eql(u8, model, name)) return true;
+    for ([_][]const u8{ "diode", "mesa", "hfet1", "hfet2", "juncap200", "diode_cmc", "vdmos" }) |model| if (std.mem.eql(u8, model, name)) return true;
     return false;
 }
 
@@ -185,9 +180,11 @@ test "types and levels name ngspice's models" {
 
 test "a second spelling is the parameter ngspice gives the same number" {
     // Oracle: ngspice 47 `dio.c`, `bjt.c` and `mos1.c`, by hand: `vb` is a breakdown in one and an Early voltage in the other.
-    try testing.expect(isMissing("gummel_poon", "TNF1") and isMissing("gummel_poon", "tbf2") and !isMissing("diode", "is"));
+    try testing.expect(isMissing("gummel_poon", "IBC") and isMissing("diode", "rsw") and !isMissing("diode", "is"));
     try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
     try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
+    // `vdmos.c:121`: a card's `m` is the body diode's grading.
+    try testing.expectEqualStrings("mj", synonymOf("vdmos", "m").?);
     try testing.expectEqualStrings("vto", synonymOf("mos1", "VT0").?);
     try testing.expectEqual(@as(?[]const u8, null), synonymOf("mos1", "vb"));
 }
