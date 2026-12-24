@@ -254,3 +254,13 @@
 - **Lesson.** A 37-fold difference stood in the bench text ("ngspice settles the same chain in 8 iterations") through seven phases. It was a remark and not an item.
 - **What would improve or reopen it.** Being merged. Then rerun the starts table: ladder with junction start against the wave start on every busy case.
 - **Evidence.** Ngspice settles a 200-stage MOS1 chain in 8 iterations this way where the core took 298. Best number: 8 against 298 (measured, both simulators). [DECISIONS L8](../../DECISIONS.md#the-slice), [BENCH, 4.4](../../BENCH.md#44-the-cold-operating-point-of-a-deep-chain-climbs-the-ladder). Code: branch `vera`; PLAN interface rule.
+
+### ST12-seams A sweep's segments joined only where both sides of a seam agree: TAKEN
+
+- **What it is.** ESpice cuts a sweep as we do, but each segment past the first also solves the last points of the one before, and a seam whose two solves are not one solution sends the whole sweep back to run in order. Ours solves one point more a segment, and runs again only the segments behind a seam that parts.
+- **Why it is needed.** Where a circuit has two solutions, the way there picks one. A cold start picks none: from the wave order it lands on the unstable solution between them, which balances its currents, so no other check of ours sees it.
+- **Measured.** Off ngspice 47's own sweep before: 83 of 401 points of `schmitt_sweep` each way, 1,222 of 2,001 of `schmitfast` by up to 5 V. After: none. Sweeps without hysteresis keep every byte.
+- **The price.** 1.23 of the time on 64 points in 16 segments, 1.05 to 1.07 on 1,024.
+- **Lesson.** `schmitfast` was called complete for as long as it was in our tables; it was found by comparing values, not states.
+- **Improve or reopen.** Longer segments on short sweeps.
+- **Where:** `src/analysis/dc.zig`.

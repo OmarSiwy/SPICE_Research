@@ -47,6 +47,9 @@ pub const CmosChain = struct {
     pulse: bool = false,
     /// RC segments of the wire into every stage after the first; 0 connects the stages directly.
     segments: u32 = 0,
+    /// Toggle flip-flops in a row, the first clocked by the input: a model
+    /// that keeps state beside the transistors, which it does not touch.
+    dividers: u32 = 0,
     /// The pull-down's card, 0.4 um by 0.1 um as the decks size it.
     n: []const device.Parameter,
     /// The pull-up's card, 0.8 um by 0.1 um.
@@ -54,14 +57,15 @@ pub const CmosChain = struct {
 };
 
 /// Builds the chain from production model `kind`. Nodes: `vdd`, `in`, then
-/// each stage's output (`o<stage>`) and its wire (`w<stage>_<segment>`).
+/// each stage's output (`o<stage>`) and its wire (`w<stage>_<segment>`),
+/// then each divider's output (`d<divider>`).
 /// Caller owns the circuit and must `deinit` it.
 /// Asserts that the chain has a stage and that both cards are the model's:
 /// a bench card that the model refuses is a bug in the bench.
 pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.Error!Circuit {
     assert(shape.stages >= 1);
     const wired = (shape.stages - 1) * shape.segments;
-    const nodes = 2 + shape.stages + wired;
+    const nodes = 2 + shape.stages + wired + shape.dividers;
     var builder: core.circuit.Builder = try .init(gpa, .{
         .nodes = nodes,
         .name_bytes = nodes * cells.name_bytes_max,
@@ -69,7 +73,7 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
         .waveform_values = if (shape.pulse) 7 else 0,
         .resistors = wired,
         .capacitors = wired,
-        .batches = 2,
+        .batches = 2 + @as(u16, @intFromBool(shape.dividers > 0)),
     });
     errdefer builder.deinit();
     const pull_down = try prepared(gpa, kind, shape.n, &.{ .{ .name = "w", .value = 0.4e-6 }, .{ .name = "l", .value = 0.1e-6 } });
@@ -93,6 +97,15 @@ pub fn cmosChain(gpa: Allocator, kind: device.Kind, shape: CmosChain) Allocator.
         ups.instance(&builder, &.{ output, gate, vdd, vdd }, &.{}) catch unreachable;
         drive = output;
     }
+    if (shape.dividers > 0) {
+        const divider = try device.card(&builder, .toggle, .{ .threshold = supply_volts / 2, .high = supply_volts, .capacitance = 1e-14 }, shape.dividers);
+        var clock = input;
+        for (0..shape.dividers) |index| {
+            const output = builder.node(names.of("d", @intCast(index)));
+            divider.instance(&builder, .{ clock, output }, .{});
+            clock = output;
+        }
+    }
     const circuit = try builder.finish();
     assert(circuit.nodeCount() == nodes);
     return circuit;
@@ -112,9 +125,10 @@ pub fn pulseInput(builder: *core.circuit.Builder, input: core.circuit.NodeId) vo
 /// branch currents 0. The order is `cmosChain`'s: the nodes in creation
 /// order (`vdd`, `in`, `o0`, then per stage its wire and its output), then
 /// the two branches. Caller owns the slice.
-/// Asserts the shape `cmosChain` asserts.
+/// Asserts the shape `cmosChain` asserts, without dividers.
 pub fn cmosLow(gpa: Allocator, shape: CmosChain) Allocator.Error![]f64 {
     assert(shape.stages >= 1);
+    assert(shape.dividers == 0);
     const values = try gpa.alloc(f64, 2 + shape.stages + (shape.stages - 1) * shape.segments + 2);
     values[0] = supply_volts;
     values[1] = 0;
