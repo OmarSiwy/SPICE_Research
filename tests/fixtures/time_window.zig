@@ -147,7 +147,7 @@ const System = struct {
         const bench = system.bench;
         const context = bench.context(system.circuit);
         system.evaluate(x);
-        technique.assembleTransient(&bench.system, system.stage, &system.planes, x[0..dx.len], .{ .weights = weight, .jacobian_step = system.jacobian_step, .history = history }, &bench.pool, .w4, context.site);
+        technique.assembleTransient(&bench.system, &system.stage, &system.planes, x[0..dx.len], .{ .weights = weight, .jacobian_step = system.jacobian_step, .history = history }, &bench.pool, .w4, context.site);
         _ = try solver.linear.direct.factor(context.linear, &system.numeric, .{ .jacobian = system.planes.jacobian, .jacobian_step = system.jacobian_step, .weights = weight }, .{}, gpa, &bench.pool, .w4);
         for (dx, system.planes.residual) |*entry, residual| entry.* = -residual;
         try solver.linear.direct.solve(context.linear, &system.numeric, dx, gpa, &bench.pool, .w4);
@@ -166,7 +166,7 @@ const rounding_volts = 1e-9;
 
 /// The lane of a transient that takes ngspice's grid.
 pub fn laneOf(params: tran.Params) clock.Lane {
-    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method };
+    return .{ .end = params.end, .print_step = params.print_step, .grid = .of(solver.integrate.policy.stepMax(params.step_max, params.print_step, params.end)), .kind = .ngspice, .method = params.method, .corner = params.corner() };
 }
 
 /// Solves the grid of `data` (time, then the unknowns) again, every step to
@@ -191,15 +191,15 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
     const history = try own.alloc(f64, n);
     const lane = laneOf(params);
     var starts: [2]u32 = undefined;
-    const breakpoints = try events.breakpoints.gather(own, circuit, &.{.{ .end = lane.end, .merge = lane.grid.merge }}, &starts);
+    const breakpoints = try events.breakpoints.gather(own, circuit, &.{.{ .end = lane.end, .merge = lane.grid.merge, .corner = lane.corner }}, &starts);
 
     x[n] = 0;
     @memcpy(x[0..n], data[1..][0..n]);
     system.evaluate(x);
-    technique.charges(&bench.system, system.stage, &system.planes, x[0..n], dx, pool, .w4);
+    technique.charges(&bench.system, &system.stage, &system.planes, x[0..n], dx, pool, .w4);
     rows.start(dx);
     exact.start(dx);
-    bounding.start(circuit, system.stage, x, pool, .w4);
+    bounding.start(circuit, &system.stage, x, pool, .w4);
 
     var grid: clock.State = .init(lane, breakpoints[0]);
     var found: Certificate = .{ .cut = 0, .added = 0 };
@@ -219,7 +219,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
             attempt.target = at;
         }
         const weight = [1]f64{weights.current};
-        const columns: [4][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope}, &.{0} };
+        const columns: [3][]const f64 = .{ &.{weights.previous}, &.{weights.before}, &.{weights.slope} };
         system.standAt(at, &weight);
 
         solver.integrate.companion.history(pool, .w4, columns, rows.reads(), history);
@@ -229,9 +229,9 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
         state.limited[0] = false;
         newton.accept(&state, x[0..n], dx, bench.system.voltage, .of(.{}), pool, .w4);
         if (checks == .each_step) try testing.expectEqual(newton.Verdict.converged, state.verdicts[0]);
-        technique.charges(&bench.system, system.stage, &system.planes, x[0..n], rows.at[0], pool, .w4);
+        technique.charges(&bench.system, &system.stage, &system.planes, x[0..n], rows.at[0], pool, .w4);
         rows.rate(&weight, history, pool, .w4);
-        bounding.measure(circuit, system.stage, x, columns, &weight, pool, .w4);
+        bounding.measure(circuit, &system.stage, x, columns, &weight, pool, .w4);
         var bound: [2][1]f64 = undefined;
         for (&bound, [_]u8{ attempt.order, 2 }) |*out, order| solver.integrate.policy.bounds(lane.method, &.{order}, .{
             .charges = .{ bounding.past.at[0], bounding.past.at[1], bounding.past.at[2], bounding.past.at[3] },
@@ -257,7 +257,7 @@ pub fn certify(gpa: Allocator, io: std.Io, circuit: *const Circuit, params: tran
             least = @min(least, furthest);
             for (x[0..n], dx) |*value, step| value.* += step;
         } else return error.StepDidNotConverge;
-        technique.charges(&bench.system, system.stage, &system.planes, x[0..n], exact.at[0], pool, .w4);
+        technique.charges(&bench.system, &system.stage, &system.planes, x[0..n], exact.at[0], pool, .w4);
         exact.rate(&weight, history, pool, .w4);
         exact.accept(&.{true});
         var squares: f64 = 0;

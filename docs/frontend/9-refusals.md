@@ -1,0 +1,57 @@
+# 9. When a deck is refused
+
+The reader never leaves something out in silence. What it cannot run it refuses, with the file, the line and the reason, and what it sets aside it names in a warning:
+
+```text
+amp.sp:14: refused: no .model is called this
+amp.sp:22: warning: option 'seed' is not read
+```
+
+It goes on after a fault, so one run tells you of all of them. `circuit-spice` then ends with 2.
+
+| It says | Usually |
+|---|---|
+| no .model is called this | a typing mistake, or the `.lib` that defines it is missing |
+| no .subckt is called this | the same; or the call lists a parameter without its `=` |
+| this call names 4 nodes and its subcircuit 5 | a node forgotten on the `X` card |
+| no parameter is called 'x' | defined in another subcircuit, or misspelled |
+| this build has no model 'gummel_poon' | build with `-Dmodels=all`, or name it |
+| 'x' of an R is not read; 'x' is no parameter of mos1 | a key this element does not have |
+| an .if of this file has no .endif in it | they must stand in one file |
+| diode has no 'jtun' here, which ngspice's model has | the build's model does less than ngspice's, and its answer would be another's; a parameter ngspice does not know either is only named in a warning |
+| bsim3 has no charges here | this build's BSIM3 is for `.op`, `.dc`, `.tf` and `.sens` |
+| what stands from here on this card is not read | more words than the card takes: HSPICE's `sweep`, a time after `.op` |
+| more nodes than this element has here | a missing model name, or a blank inside an expression without braces |
+
+If the first element is missing, it stood on the first line, which is the title.
+
+`NOT COMPLETE` is not a refusal: the deck was read and the analysis gave up. Mostly no operating point was found. Look for a node that only capacitors or current sources hold, two voltage sources in parallel, or a feedback loop that needs a `.nodeset`.
+Where the engine would not run the analysis at all, the last line says why: `refused: the gate charge of mos2 ...` is a MOS level 1 (with `tox`), 2, 3, 6 or 9 in time, in small signal or in noise, which are not right yet; `.op` and `.dc` are.
+
+## Not built
+
+| Not built | Instead |
+|---|---|
+| `B`, and `E` or `G` with `value=`, `table`, `poly`, `laplace` | linear `E`, `G`, `F`, `H`; Verilog-A models, built into the engine |
+| `K`, coupled coils | none |
+| `S`, `W`, switches | a transistor with a large `w` |
+| `T`, `O`, `U`, `P`, `Y`, lines | a ladder of L and C |
+| `sffm`, `am`, `trnoise` sources; `pwl` that repeats; `pulse` with a count | `pwl` |
+| a source with an impedance (`portnum`, `z0`), `.sp` | a resistor |
+| `.ic` without `uic` | `uic`, or `.nodeset` |
+| `ic=` on an element, under `uic` | `.ic` with its nodes |
+| noise away from 27 degrees, or of each element apart | none yet |
+| a negative resistance | `G` with its own nodes as control |
+| `.pss`, `.pac`, `.pnoise`, `.trannoise`, `.four`, `.fft`, `.disto`, `.hb`, `.mc` and other cards of ESpice | none yet |
+| `.control` blocks | the cards of the deck; the block is set aside with a warning |
+| Verilog-A at run time (`.hdl`, `.va` files) | build the model in |
+
+## Where this differs from ngspice
+
+- `m=` on a call multiplies the `m=` of the elements inside. ngspice replaces it.
+- `.option scale` applies to a BSIM4 transistor's `sa`, `sb` and `sd` as to its other lengths. ngspice does so for cards of `version` 4.5 and below, and not above, where `sa=0.28` is then 28 centimetres.
+- Every BSIM4 card runs by the equations of version 4.8. On SkyWater's cards, which say 4.5, that is at most 0.4% of the current.
+- `.step` is ESpice's; ngspice has no such card.
+- Statistical functions give their nominal value.
+- `.end` does not end the deck: cards after it are read, as in ngspice.
+- Results named `i(...)` exist for V, L, E and H. ngspice's `@m1[id]`, a quantity inside a device, does not: a `.save` that names one says so and gives the rest.

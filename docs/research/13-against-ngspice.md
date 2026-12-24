@@ -2,6 +2,9 @@
 
 ## The answer
 
+- **Which ngspice:** 47 since 23 December 2026 (DECISIONS SC13, NG-Equal). Figures before that are against 45.2 and say so. Whether 47 is as fast has not been timed.
+- **A fault of 47, not ours:** BSIM4 with `ku0` set and `sa`, `sb` given. One transistor at 1.0 and 0.8 V, `sa=sb=0.15u`: the core 27.90563 uA, ngspice 45.2 27.90563, ngspice 47 17.05133; without `sa` and `sb` all three 35.25633. Mended upstream after 47 (51741af74). Judge such a card by 45.2. The deck: [stress.py](../../research/vs-ngspice/stress.py), its answers [stress.txt](../../research/vs-ngspice/logs/release-47/stress.txt).
+- **By category, 24 December 2026** (becf724b against 47, one core, [table](../../research/coverage/table.tsv)): with BSIM4 5.2 times ngspice's speed in the middle of 79 rows, none lost; with every other model 0.94 over 56 rows, 31 lost. **Every other figure on this page holds for one category, CMOS blocks in one BSIM4 card family.** [NG-Coverage](verdicts/13-against-ngspice.md#ng-coverage-circuits-of-every-category-against-ngspice-taken)
 - **Target:** 3x stock ngspice 45.2, OpenMP on, same core count, every case, same answers ([PLAN, The build plan](sources/lead/PLAN.md#the-build-plan-3x-stock-ngspice-on-every-case)).
 - **Last full table on real cores** (32-core EPYC, 2026-12-21, core 8e39dfe): 3x or more on 2 of 13 cases against OpenMP ngspice at its best count, 5 against serial ngspice ([multicore, Summary](../../research/multicore/REPORT.md#summary)).
 - **Since then on `main`**, one worker, shared 2-core host: mesh operating point 0.27x to 4.4x, AC amplifier 0.73x to 3.2x, sweeps 0.10 to 0.21x to about 0.5x. The transients of 100 to 1,000 transistors have not moved: 0.5 to 0.8x.

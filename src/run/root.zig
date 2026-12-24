@@ -26,6 +26,8 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
+//! - `pub const rows_per_query`: how many rows a ledger holds for each query.
+//! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
 //! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
@@ -45,6 +47,7 @@ const registry = @import("registry");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const sched = @import("sched");
+const operating_point = @import("operating_point");
 const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
@@ -62,6 +65,7 @@ const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
+pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
 pub const Refusal = @import("refusal.zig").Refusal;
 pub const Planned = @import("planning.zig").Planned;
@@ -108,6 +112,13 @@ pub const Report = struct {
     /// ngspice warns of a small pivot; null for none. The matrix had digits
     /// all the same, or the query would have failed (DECISIONS K26).
     small_pivots: []?core.UnknownId,
+    /// The current that kept the session's transients from a held factor its matrix is
+    /// large enough for: it cannot be taken out of it (DECISIONS HF13), and `writeCurrent` names its element. Null for none.
+    held_refused: ?core.UnknownId,
+    /// The nodes no DC current reaches, ascending, where a query's operating
+    /// point needed them: they stand where their charge puts them, having
+    /// started without any, or nowhere, and the query failed (DECISIONS C13).
+    adrift: []const core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -130,6 +141,10 @@ pub const Report = struct {
 /// `Session.accuracy` outside its range (`core.accuracy.invalidOption`
 /// names it).
 pub const Error = Allocator.Error || sched.Error || output.Session.Error || error{InvalidAccuracy};
+
+/// The rows a run records at most for each query of its session, itself and
+/// what it stands on: a ledger given to `run` holds this many a query.
+pub const rows_per_query: u32 = 1 + registry.analysis.Prerequisites.max;
 
 /// The analyses of the registry, counted.
 const analysis_count = std.enums.values(analyses.Tag).len;
@@ -231,7 +246,7 @@ const Spine = struct {
         const slots = topology.system.conductance.pattern.slotCount();
         probe.end(scope, spine.io, spine.ledger, worker, .from(0), .symbolic, slots);
         const trying: assembly.Site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = .from(0) };
-        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, whole_pool orelse &spine.solo[worker], trying) catch blk: {
+        if (topology.held) |*held| held.entries = admission.heldEntries(spine.gpa, spine.session.circuit, topology.layout, &topology.system, &held.structure, if (held.currents) |*taken| taken else null, whole_pool orelse &spine.solo[worker], trying) catch blk: {
             spine.out_of_memory = true;
             break :blk null;
         };
@@ -288,7 +303,7 @@ const Spine = struct {
                 const replay_bar: plan.ReplayBar = if (@hasField(A.Params, "published")) for (rows) |row| {
                     const bar = features.replayBarOf(row);
                     if (bar != .none) break bar;
-                } else if (spine.session.parameters.tnoise.len != 0) .noise_read else .none else .none;
+                } else .none else .none;
                 const problem = features.of(spine.session.circuit, topology.factored(), topology.sparse.counts, if (topology.dissected) |*dissected| dissected.counts else null, topology.trial, .{
                     .family = @field(plan.Family, @tagName(A.family)),
                     .newton_iterations = A.iterations_estimate,
@@ -322,13 +337,18 @@ const Spine = struct {
                 layout.widths = widths;
                 if (@hasField(A.Params, "published")) for (view.lanes) |lane| {
                     const asked = rows[spine.row_queries[lane.index()].params].published;
-                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.integrator == .step_machine, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
+                    spine.published[lane.index()] = publishing.publishedBy(asked, placed.where.window, placed.what.bypass == .budget) orelse return .{ .published = asked.? };
                 };
                 // A derivative by a parameter that cannot move is refused by name.
                 if (@hasField(A.Params, "devices")) for (view.lanes) |lane| {
                     const fault = small_signal.changed.faultOf(spine.gpa, spine.session.circuit, rows[spine.row_queries[lane.index()].params].devices) catch return .out_of_memory;
                     if (fault) |found| return .{ .parameter = found };
                 };
+                // So is an answer off a charge the core gets wrong. A sensitivity reads charges in its alternating rows alone.
+                const charged = if (@hasField(A.Params, "alternating")) for (view.lanes) |lane| {
+                    if (rows[spine.row_queries[lane.index()].params].alternating != null) break true;
+                } else false else comptime A.requires.contains(.fq_split);
+                if (charged) if (Refusal.ofCharges(spine.gpa, spine.session.circuit) catch return .out_of_memory) |why| return why;
                 // Ifs up: a plan that names a body this spine does not run, or
                 // a linear solver without the codes the analysis needs, is
                 // refused; then the plan picks the linear solver.
@@ -356,7 +376,7 @@ const Spine = struct {
                     .dense_lu => .{ .dense_lu = &topology.dense.? },
                     .torn_krylov => .{ .torn_krylov = .{ .symbolic = &topology.torn.?, .precision = placed.where.preconditioner } },
                     // A pinned one holds whatever it costs; a chosen one leaves a length of step that comes out dearer.
-                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else heldPrice(&problem) } },
+                    .held_factor => .{ .held_factor = .{ .structure = &topology.held.?.structure, .taken = if (topology.held.?.currents) |*taken| taken else null, .exact = exact, .price = if (placed.reasonOf(.linear) == .pinned) null else admission.heldPrice(&problem) } },
                 };
                 assert(placed.what.technique == .charge_flux_mna);
                 // The caller's pool is the most a run may use; the plan says how much of it this batch wakes.
@@ -377,11 +397,6 @@ const Spine = struct {
                     .pool = &team,
                     .width = placed.where.lane_width,
                     .site = .{ .io = spine.io, .ledger = spine.ledger, .worker = worker, .query = first },
-                };
-                // An analysis that steps in time runs the integrator the plan names.
-                if (@hasField(@TypeOf(context), "integrator")) context.integrator = switch (placed.what.integrator) {
-                    .none => unreachable, // a transient's plan always names one
-                    inline else => |integrator| @field(@FieldType(@TypeOf(context), "integrator"), @tagName(integrator)),
                 };
                 if (@hasField(@TypeOf(context), "window")) context.window = placed.where.window;
                 // A periodic steady state runs the solver the plan names.
@@ -505,7 +520,7 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
 
     const scheduled = probe.begin(io);
     var requests: sched.Requests = try .init(gpa, .{
-        .queries_max = @intCast(query_count * (1 + registry.analysis.Prerequisites.max)),
+        .queries_max = @intCast(query_count * rows_per_query),
         .edges_max = @intCast(query_count * registry.analysis.Prerequisites.max),
     });
     defer requests.deinit(gpa);
@@ -575,6 +590,8 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .steps = try arena.alloc(registry.analysis.Steps, query_count),
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
+        .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
+        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| (if (record.adrift) break true) else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
@@ -650,12 +667,6 @@ fn tagByName(name: []const u8) u16 {
     unreachable;
 }
 
-/// The held factor's prices of the matrix `problem` counts, as the solver takes them to choose for a length of step.
-fn heldPrice(problem: *const plan.Features) solver.linear.held.Price {
-    const price = plan.holding.price(problem);
-    return .{ .exact = price.exact, .sweep_entry = price.sweep_entry, .matrix_entry = price.matrix_entry, .vector_entry = plan.holding.vector_entry_alone };
-}
-
 /// Whether analysis `A` on its default technique needs a code that the
 /// linear solver providing `provides` lacks.
 fn unmet(comptime A: type, provides: core.requirements.Set) bool {
@@ -691,7 +702,7 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 // ---- tests ----
 
 test {
+    _ = @import("memory.zig");
     _ = admission;
-    _ = Memory;
     _ = @import("evaluations.zig");
 }

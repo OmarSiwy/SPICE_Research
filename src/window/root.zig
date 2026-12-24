@@ -87,6 +87,8 @@ pub const Problem = struct {
     held_volts: f64,
     /// The start point, one value an unknown; the caller owns it for the run.
     start: []const f64,
+    /// Whether the caller gave the start, and no operating point stands behind it.
+    given: bool = false,
     /// Levels whose crossing by a node is an event of the run (`integrate.watch`).
     crossings: []const integrate.watch.Crossing,
     /// Consecutive steps iterated together.
@@ -157,7 +159,7 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
     assert(last.len == n);
     const site = context.site;
     const making = probe.begin(site.io);
-    const edges: events.breakpoints.Run = .{ .end = problem.lane.end, .merge = problem.lane.grid.merge, .held = problem.held };
+    const edges: events.breakpoints.Run = .{ .end = problem.lane.end, .merge = problem.lane.grid.merge, .held = problem.held, .corner = problem.lane.corner };
     var starts: [2]u32 = undefined;
     const breakpoints = try events.breakpoints.gather(gpa, context.circuit, &.{edges}, &starts);
     defer gpa.free(breakpoints);
@@ -241,6 +243,9 @@ fn Window(comptime T: type) type {
         origin_point: Point,
         /// Each unknown's `vntol` or `abstol`.
         floors: []f64,
+        /// Where the start is given: the first step's residual, then the
+        /// scratch its balance works in; else empty.
+        room: []f64,
         /// The volts a guess is held to (`enter.zig`).
         band: [2]f64,
         /// The devices' charges, one list for every lane.
@@ -283,6 +288,8 @@ fn Window(comptime T: type) type {
             window.floors = try gpa.alloc(f64, n);
             errdefer gpa.free(window.floors);
             for (window.floors, context.system.voltage) |*floor, is_voltage| floor.* = if (is_voltage) context.accuracy.vntol else context.accuracy.abstol;
+            window.room = try gpa.alloc(f64, if (problem.given) n + solver.nonlinear.balance.roomOf(context) else 0);
+            errdefer gpa.free(window.room);
             window.band = bandOf(&context.circuit.voltage_sources, problem.held_volts);
             window.lanes = try gpa.alloc(Lane, problem.lanes);
             errdefer gpa.free(window.lanes);
@@ -314,6 +321,7 @@ fn Window(comptime T: type) type {
             const gpa = window.gpa;
             for (window.lanes) |*lane| lane.deinit(gpa);
             gpa.free(window.lanes);
+            gpa.free(window.room);
             gpa.free(window.floors);
             window.watch.deinit(gpa);
             window.charges.deinit(gpa);
@@ -331,9 +339,9 @@ fn Window(comptime T: type) type {
             @memcpy(point.x[0..n], values);
             assembly.seedLimits(context.circuit, context.layout, &lane.stage, point.x, context.pool);
             if (try window.readsState(lane, point.x)) return false;
-            T.charges(context.system, lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
+            T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
             @memcpy(point.carried, point.charge);
-            window.charges.start(context.circuit, lane.stage, point.x, context.pool, context.width);
+            window.charges.start(context.circuit, &lane.stage, point.x, context.pool, context.width);
             @memcpy(point.device_charge, window.charges.past.at[1]);
             window.watch.settle(0, point.x[0..n]);
             @memcpy(point.updated, point.x);

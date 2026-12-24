@@ -121,7 +121,7 @@ fn time(init: std.process.Init, name: []const u8, circuit: *const Circuit, layou
         var repeats: u32 = 0;
         const started: std.Io.Timestamp = .now(init.io, .awake);
         const spent = while (true) {
-            technique.assembleTransient(system, stage, &planes, x, companion, &pool, width, site);
+            technique.assembleTransient(system, &stage, &planes, x, companion, &pool, width, site);
             std.mem.doNotOptimizeAway(planes.jacobian.ptr);
             repeats += 1;
             const ns = started.durationTo(.now(init.io, .awake)).nanoseconds;
@@ -212,14 +212,14 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
     for (x[0..n]) |*value| value.* = random.random().float(f64);
     x[n] = 0;
     const width = exec.width_suggested;
-    charges.start(circuit, stage, x, &pool, width);
+    charges.start(circuit, &stage, x, &pool, width);
     const past = &charges.past;
     for ([_][]f64{ past.at[2], past.at[3] }) |plane| for (plane) |*value| {
         value.* *= 1 + 1e-9 * random.random().float(f64);
     };
     const step = [1]f64{1e-12};
     const weights = [1]f64{2e12};
-    const read: [4][]const f64 = .{ &.{-2e12}, &.{0}, &.{-1}, &.{0} };
+    const read: [3][]const f64 = .{ &.{-2e12}, &.{0}, &.{-1} };
     var bound: [1]f64 = undefined;
     const Pass = enum { seed_limits, row_charges, read, history, rate, bounds };
     var figures: [6][rounds_max]f64 = undefined;
@@ -229,8 +229,8 @@ fn timePasses(init: std.process.Init, name: []const u8, circuit: *const Circuit,
         const spent = while (true) {
             switch (pass) {
                 .seed_limits => assembly.seedLimits(circuit, layout, &stage, x, &pool),
-                .row_charges => technique.charges(system, stage, &planes, x[0..n], memory[n + 1 ..], &pool, width),
-                .read => charges.read(circuit, stage, x, past.at[0], &pool, width),
+                .row_charges => technique.charges(system, &stage, &planes, x[0..n], memory[n + 1 ..], &pool, width),
+                .read => charges.read(circuit, &stage, x, past.at[0], &pool, width),
                 .history => solver.integrate.companion.history(&pool, width, read, past.reads(), charges.history),
                 .rate => past.rate(&weights, charges.history, &pool, width),
                 .bounds => solver.integrate.policy.bounds(.trapezoid, &.{2}, .{ .charges = .{ past.at[0], past.at[1], past.at[2], past.at[3] }, .rates = .{ past.rates[0], past.rates[1] }, .steps = .{ &step, &step, &step }, .lane_count = 1 }, .{}, &bound, &pool, width),

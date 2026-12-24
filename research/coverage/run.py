@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Runs the circuits of circuits.tsv. Usage: python3 -I research/coverage/run.py <what> [<name>...]
+tags     holds what circuits.tsv says of devices, sources, coils and size against the deck itself
+decks    writes every deck, ngspice's (.cir) and the core's (.txt), into $COVERAGE/decks
+reader   ngspice on a fetched netlist as it came against ngspice on our rendering of it: the check of fetched.py
+fine     ngspice at its most careful, once a deck, for the errors: $COVERAGE/fine; beside other work
+time     ngspice (Sparse and KLU, serial and OpenMP) and the core on one core and on four, into $COVERAGE/results; inside
+         `timed.sh`, resumed where it stopped, no longer than nine minutes a call
+table    the results as research/coverage/TABLE.md and logs/table.tsv
+working  runs ngspice once on each and says what its nodes do: a circuit that does not do its work measures nothing
+$COVERAGE is /home/omare/Documents/Projects/Ongoing/spice-work/coverage by default, $NGSPICE the serial build of the oracle."""
+import bisect
+import collections
+import csv
+import glob
+import gzip
+import hashlib
+import json
+import math
+import os
+import re
+import resource
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "vs-ngspice")]
+import blocks  # noqa: E402
+import compare  # noqa: E402
+import deck  # noqa: E402
+import fetched  # noqa: E402
+import unseen  # noqa: E402
+import user  # noqa: E402
+
+ROOT = os.environ.get("COVERAGE", "/home/omare/Documents/Projects/Ongoing/spice-work/coverage")
+ORACLE = os.environ.get("ORACLE", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/r4/oracle")
+CIRCUITS = list(csv.DictReader(open(os.path.join(HERE, "circuits.tsv")), delimiter="\t"))
+OSDI = {"psp103": os.path.join(ROOT, "osdi", "psp103.osdi"), "bsimcmg": "/nix/store/w0z7nrbnj1f04qkk9kkig8r1s6ibfjaz-bsimcmg-osdi/bsimcmg.osdi"}
+def layout_100k():
+    d = deck.of_text(os.path.join(ROOT, "layout", "cases", "RAM128.txt"), "RAM128, its supply up and everything else at rest")
+    d.starts, d.analysis = [("vdd", 1.2)], ("tran", 10e-12, 0.3e-9)
+    return d
+
+
+FETCHED = {"layout_100k": layout_100k, "power_grid_ibm": fetched.power_grid("ibmpg6"), "power_grid_ibm_tran": fetched.power_grid("ibmpg2t")}
+# What a circuit is asked beside the analysis its function sets, by a short word for the file's name.
+MORE = {
+    "ldo_load_step": {"op": ("op",), "ac": ("ac", "vref", 20, 10.0, 1e8), "noise": ("noise", "vref", 10, 10.0, 1e6)},
+    "bandgap": {"dc": ("dc", "vdd", 0.0, 5.0, 0.02)},
+    "opamp_two_stage": {"op": ("op",), "ac": ("ac", "vin", 20, 1e3, 1e10), "noise": ("noise", "vin", 10, 1e3, 1e9)},
+    "sense_amp_column": {"op": ("op",)},
+    "jfet_preamp": {"op": ("op",), "ac": ("ac", "vin", 20, 1.0, 1e7), "noise": ("noise", "vin", 10, 10.0, 1e5)},
+    "active_filter": {"ac": ("ac", "vin", 50, 10.0, 1e6)},
+    "gilbert_mixer": {"noise": ("noise", "vrf", 10, 1e6, 1e10)},
+    "lna_sige": {"op": ("op",), "noise": ("noise", "vin", 20, 1e8, 1e11)},
+    "filter_bank_1k": {"op": ("op",), "ac": ("ac", "vin0", 20, 1e3, 1e10), "noise": ("noise", "vin0", 10, 1e3, 1e9)},
+    "opamp_macromodel": {"op": ("op",), "ac": ("ac", "vin", 20, 1.0, 1e8)},
+    "ecl_chain_1k": {"op": ("op",)}, "soi_ring": {"op": ("op",)}, "schmitt_sweep": {"down": ("dc", "vin", 4.0, 0.0, -0.01)}, "adder_monte_carlo": {"op": ("op",)}, "colpitts": {"op": ("op",)},
+    "opamp_741": {"ac": ("ac", "vin", 20, 1.0, 1e7)},
+}
+
+# The testbed's cases as research/testbed/cases.py and campaign/matrix write them.
+CASES = os.environ.get("TESTBED_DATA", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/testbed-data") + "/cases"
+
+
+def decks(name):
+    """(word, Deck) per analysis of a circuit, its own first; none if it is not written yet."""
+    row = next((c for c in CIRCUITS if c["name"] == name), {"source": "", "set": ""})
+    make = fetched.circuitsim90(name) if row["source"].startswith("CircuitSim90") else FETCHED.get(name) or getattr(blocks, name, None) or getattr(user, name, None) or getattr(unseen, name, None)
+    if row["set"] == "have":
+        make = lambda: deck.of(compare.CASES[name](), name) if name in compare.CASES else deck.of_text(os.path.join(CASES, name + ".txt"), name)
+    if make is None:
+        return
+    d = make()
+    d.bring_inside()
+    yield d.analysis[0], d
+    for word, analysis in MORE.get(name, {}).items():
+        d = make()
+        d.bring_inside()
+        d.analysis = analysis
+        if analysis[0] in ("op", "ac", "noise"):
+            d.starts = []
+        yield word, d
+
+
+# The oracle is built without OSDI: a deck with a model of that kind runs on the packaged release 45, one thread.
+OSDI_NGSPICE = os.environ.get("OSDI_NGSPICE", "/nix/store/mclawsglbgvysxshnl8rx09d1k7ld8bn-ngspice-45/bin/ngspice")
+
+
+def names():
+    return sys.argv[2:] or [c["name"] for c in CIRCUITS]
+
+
+def ngspice(d, stem, binary="ng", seconds=600, **how):
+    """One process: (seconds of its analysis, rows of numbers, log)."""
+    out = stem + ".data"
+    if os.path.exists(out):
+        os.remove(out)
+    with open(stem + ".cir", "w") as file:
+        file.write(d.ngspice_text(out, osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1], **how))
+    program = OSDI_NGSPICE if any(k in OSDI for k, _ in d.models.values()) else f"{ORACLE}/{binary}/bin/ngspice"
+    try:
+        # To a file of at most 400 MB, for a run full of NaN prints a line for each until it is stopped.
+        with open(stem + ".log", "w") as told:
+            subprocess.run([program, "-b", stem + ".cir"], stdout=told, stderr=subprocess.STDOUT, timeout=seconds, cwd=os.path.dirname(stem), preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (400 << 20, 400 << 20)))
+    except subprocess.TimeoutExpired:
+        os.remove(stem + ".log")
+        return None, [], f"stopped after {seconds:.0f} s"
+    with open(stem + ".log", errors="replace") as told:
+        told.seek(max(0, os.path.getsize(stem + ".log") - (1 << 20)))
+        log = told.read()
+    os.remove(stem + ".log")
+    spent = re.search(r"^Total analysis time \(seconds\) = (\S+)", log, re.M)
+    rows = [[float(v) for v in line.split()] for line in open(out).read().splitlines()[1:]] if os.path.exists(out) else []
+    return float(spent[1]) if spent else None, rows, log
+
+
+def steps_of(log):
+    found = [re.search(rf"^{word} = (\d+)", log, re.M) for word in ("Accepted timepoints", "Rejected timepoints", "Transient iterations")]
+    return [int(m[1]) if m else 0 for m in found]
+
+
+FAMILY = {"bsim4va": "bsim4", "mos1": "mos_old", "mos2": "mos_old", "mos3": "mos_old", "psp103": "mos_new", "b3soidd": "soi", "b3soifd": "soi", "gummel_poon": "bipolar",
+          "vbic13_4t": "bipolar", "diode": "diode", "jfet": "jfet", "vdmos": "power_mos", "asmhemt": "gan", "bsimcmg": "finfet"}
+ELEMENT = {"l": "inductor", "k": "coupled", "e": "controlled", "g": "controlled", "b": "behavioural", "i": "current_source", "line": "line", "switch": "switch", "toggle": "digital"}
+
+
+def seen_in(d):
+    """What the deck itself says of the axes that a deck can tell."""
+    kinds = {kind for kind, _, _ in d.items}
+    cells = {"device=" + FAMILY[d.models[values[0]][0]] for kind, _, values in d.items if kind == "x"} | {"device=" + ELEMENT[k] for k in kinds if k in ELEMENT}
+    shapes = {values[1][0] for kind, _, values in d.items if kind in "vi"}
+    cells |= {"drive=" + {"sin": "sine", "exp": "pulse"}.get(s, s) for s in shapes if s != "dc"}
+    cells |= {"unknowns=inductor_current"} if "l" in kinds else set()
+    cells |= {"unknowns=controlled_branch"} if "e" in kinds else set()
+    many = d.transistors() if d.transistors() * 5 >= len(d.nodes) else len(d.nodes)
+    return cells | {"size=" + next((word for word, least in (("1M", 5e5), ("100k", 5e4), ("10k", 5e3), ("1k", 500), ("100", 50)) if many >= least), "10")}
+
+
+def tags():
+    for name in names():
+        _, d = next(iter(decks(name) or ()), (None, None))
+        row = next((c for c in CIRCUITS if c["name"] == name), None)
+        if d is None or row is None:
+            continue
+        said, seen = set(row["is"].split()), seen_in(d)
+        judged = {cell for cell in said if cell.split("=")[0] in ("device", "size") or cell in ("drive=pulse", "drive=sine", "drive=pwl", "unknowns=inductor_current", "unknowns=controlled_branch")}
+        if judged != seen:
+            print(f"{name}: said and not there {sorted(judged - seen)}, there and not said {sorted(seen - judged)}")
+
+
+def reader():
+    for name in names():
+        d, stem = fetched.circuitsim90(name)(), os.path.join(ROOT, "try", name)
+        original, dropped = [], False
+        for line in open(os.path.join(fetched.ROOT, "circuitsim90", name + ".cir"), errors="replace").read().splitlines():
+            if not line.lstrip().startswith("+"):
+                dropped = re.match(r"\s*\.(print|plot|probe|width|tran|dc|options?|temp|end\s*$)", line, re.I)
+            if not dropped:
+                original.append(line)
+        text = d.ngspice_text(stem + ".original")
+        with open(stem + ".original.cir", "w") as file:
+            file.write("\n".join(original) + "\n" + text[text.index(".control"):])
+        done = subprocess.run([f"{ORACLE}/ng/bin/ngspice", "-b", stem + ".original.cir"], capture_output=True, text=True, cwd=os.path.dirname(stem))
+        if not os.path.exists(stem + ".original"):
+            print(f"{name}: ngspice does not run the original:", *[line for line in (done.stdout + done.stderr).splitlines() if "rror" in line][:2], flush=True)
+            continue
+        spent, rows, _ = ngspice(d, stem)
+        theirs = [[float(v) for v in line.split()] for line in open(stem + ".original").read().splitlines()[1:]]
+        # On the line between our points, but where a node moves fast (a volt in 1% of the run) and a point's place decides.
+        apart, columns, times = 0.0, list(zip(*rows)), [row[0] for row in rows]
+        for k in range(1, len(rows[0])):
+            for t, value in ((row[0], row[k]) for row in theirs):
+                at = min(max(bisect.bisect_left(times, t), 1), len(times) - 1)
+                a, b = columns[k][at - 1], columns[k][at]
+                if abs(b - a) < 0.05:
+                    apart = max(apart, abs(value - (a + (b - a) * (t - times[at - 1]) / ((times[at] - times[at - 1]) or 1))))
+        print(f"{name}: {len(theirs)} points, {len(rows)} of ours, at most {apart:.2g} apart, {spent} s", flush=True)
+
+
+LIMIT = 400  # seconds a process may take
+MEMORY = "/dev/shm/coverage-timed"  # decks and answers of the timed runs, off the disk
+DRIVER = os.environ.get("DRIVER", "/home/omare/Documents/Projects/Ongoing/spice-work/claude/work/bin/coverage/bin/vs-driver")
+
+
+def cap_of(d):
+    """ngspice's own longest step for a transient: the least of the print step and a fiftieth of the run, or the deck's."""
+    _, step, end, *own = d.analysis
+    return own[0] if own else min(step, end / 50)
+
+
+def whole(d, rows):
+    """Whether the rows reach the end of what was asked."""
+    return bool(rows) and (d.analysis[0] != "tran" or rows[-1][0] > 0.999 * d.analysis[2])
+
+
+# From the most careful to the least; a run that stops on its way (at a corner of a source, with tolerances this tight) goes to the next.
+CAREFUL = ("reltol=1e-5 vntol=1e-8 abstol=1e-14 chgtol=1e-16 trtol=1", "reltol=1e-5 vntol=1e-7 trtol=1", "reltol=1e-4 vntol=1e-7 trtol=1", "trtol=1", "")
+
+
+def careful(d, stem):
+    """ngspice at the first of CAREFUL that reaches the end, in time steps of at most a tenth of its own longest: its KLU, then
+    Sparse, for KLU does no noise and stops on a coil that starts at zero. The options come back as a fourth."""
+    short = {"step_max": cap_of(d) / 10} if d.analysis[0] == "tran" else {}
+    best = (None, [], "", "")
+    for options in CAREFUL:
+        for solver in ("klu", "") if d.analysis[0] != "noise" else ("",):
+            done = (*ngspice(d, stem, seconds=1500, options=options, solver=solver, **short), f"{options} {solver}".strip())
+            if whole(d, done[1]):
+                return done
+            best = max(best, done, key=lambda run: len(run[1]))
+            if done[0] is None:  # too large for that: ngspice as it comes, in a third of its longest step
+                rough = "trtol=1"
+                return (*ngspice(d, stem, seconds=3000, options=rough, solver="klu", **({"step_max": cap_of(d) / 3} if short else {})), rough + " klu, a third")
+    return best
+
+
+def fine():
+    folder = os.path.join(ROOT, "fine")
+    os.makedirs(folder, exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            stem = os.path.join(folder, f"{name}.{word}")
+            if os.path.exists(stem + ".json"):
+                continue
+            try:
+                spent, rows, log, how = careful(d, stem)
+            except deck.Unsupported as error:
+                continue
+            with open(stem + ".json", "w") as file:
+                json.dump({"seconds": spent, "rows": rows, "options": how, "whole": whole(d, rows), "said": "" if rows else log[-600:]}, file)
+            for end in (".cir", ".data"):
+                if os.path.exists(stem + end):
+                    os.remove(stem + end)
+            print(f"{name}.{word}: {spent} s, {len(rows)} rows, whole {whole(d, rows)}, {how}", flush=True)
+
+
+def core(text, stem, workers, repeats, pins=()):
+    """The timing driver on fresh copies, as ab.py does: its own report, or why there is none."""
+    program, answers = stem + ".driver", stem + f".{workers}.out"
+    shutil.copy(DRIVER, program)
+    with open(stem + ".txt", "w") as file:
+        file.write(text)
+    if os.path.exists(answers):
+        os.remove(answers)
+    os.sched_setaffinity(0, cores(workers))
+    try:
+        done = subprocess.run([program, stem + ".txt", answers, f"workers={workers}", f"repeats={repeats}", *pins], capture_output=True, text=True, timeout=LIMIT)
+    except subprocess.TimeoutExpired:
+        return {"status": f"over {LIMIT} s", "rows": []}
+    finally:
+        os.remove(program)
+    if done.returncode or not os.path.exists(answers):
+        return {"status": "stopped: " + " ".join((done.stderr or f"exit code {done.returncode}").split("\n")[0].split())[:160], "rows": []}
+    with open(answers) as file:
+        out = compare.parse_core(file.read())
+    os.remove(answers)
+    return out
+
+
+def cores(count):
+    """The first `count` of the cores `timed.sh` gave."""
+    first = int(os.environ["CPUS"].split("-")[0])
+    return set(range(first, first + count))
+
+
+def apart(kind, rows, truth):
+    """How far `rows` are from the careful run: the most and the root mean square, over each node's own swing, the worst node's.
+    A transient is read at 400 even times on the line between points; a sweep and an operating point row by row."""
+    if not rows or not truth or kind == "tran" and (len(rows) < 2 or rows[-1][0] < 0.999 * truth[-1][0]):  # a run that stopped has none
+        return None
+    worst = [0.0, 0.0]
+    columns, fine_columns = list(zip(*rows)), list(zip(*truth))
+    times = [truth[0][0] + (truth[-1][0] - truth[0][0]) * (k + 0.5) / 400 for k in range(400)] if kind == "tran" else None
+    if times is None and len(rows) != len(truth):
+        return None
+    for k in range(1, min(len(columns), len(fine_columns))):  # the core's reader watches the first 64
+        a, b = (at(columns, k, times), at(fine_columns, k, times)) if times else (columns[k], fine_columns[k])
+        swing = max(max(fine_columns[k]) - min(fine_columns[k]), 1e-3 if kind != "noise" else max(fine_columns[k]))
+        if kind == "op":
+            swing = 1.0  # volts
+        off = [abs(x - y) / swing for x, y in zip(a, b)]
+        worst = [max(worst[0], max(off)), max(worst[1], math.sqrt(sum(v * v for v in off) / len(off)))]
+    return worst
+
+
+def at(columns, k, times):
+    out, j, t = [], 0, columns[0]
+    for when in times:
+        while j < len(t) - 2 and t[j + 1] < when:
+            j += 1
+        span = t[j + 1] - t[j]
+        out.append(columns[k][j] + (columns[k][j + 1] - columns[k][j]) * ((when - t[j]) / span if span else 1))
+    return out
+
+
+def rows_of_core(d, out):
+    """The core's rows in the order of the watch list, as ngspice's file has them."""
+    named = out.get("columns")
+    if not named or not out["rows"]:
+        return []
+    if d.analysis[0] == "noise":
+        return [[row[0], row[1]] for row in out["rows"]]
+    parts = 2 if out.get("complex") else 1
+    if d.analysis[0] == "op":
+        places = [named.index(f"v({n})") for n in d.watch]
+        return [[0.0] + [row[k] for k in places] for row in out["rows"]]
+    places = [named.index(f"v({n})") for n in d.watch]
+    return [[row[0]] + [row[parts * k + p] for k in places for p in range(parts)] for row in out["rows"]]
+
+
+def once(name, word, d):
+    stem = os.path.join(MEMORY, f"{name}.{word}")
+    record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": rivals(d, stem)}
+    record |= ours(d, stem, word)
+    for end in (".cir", ".data", ".txt"):
+        if os.path.exists(stem + end):
+            os.remove(stem + end)
+    return record
+
+
+def rivals(d, stem):
+    """ngspice's four ways of solving, by name."""
+    ran = {}
+    variants = (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4))
+    for tag, solver, binary, threads in variants if len(d.nodes) < 2000 else [variants[k] for k in (1, 3, 0, 2)]:
+        taken = [r["seconds"] for r in ran.values() if r["seconds"]]
+        if len(ran) >= 2 and not taken:
+            break  # neither of the likely fastest ended in LIMIT
+        try:
+            os.sched_setaffinity(0, cores(threads or 1))
+            runs, spent = [], 1.0
+            for _ in range(3):
+                spent, rows, log = ngspice(d, stem, binary=binary, solver=solver, threads=threads, seconds=min([LIMIT, *(1.1 * t + 5 for t in taken)]))  # the fastest is wanted
+                runs.append(spent)
+                if spent is None or spent > 5 or taken and spent > 2 * min(taken):
+                    break
+        except deck.Unsupported as error:
+            ran = {"refused": {"seconds": None, "said": str(error)}}
+            break
+        said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
+        ran[tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if solver == ("" if len(d.nodes) < 2000 else "klu") and not threads else []}
+    return ran
+
+
+def driver():
+    """The driver by its bytes, so that a row says which core it timed."""
+    with open(DRIVER, "rb") as file:
+        return hashlib.sha256(file.read()).hexdigest()[:12]
+
+
+def ours(d, stem, word):
+    """The core on one core and on four."""
+    with open(DRIVER + ".commit") as file:
+        record = {"driver": driver(), "commit": file.read().strip(), "core": {}, "stood in": []}
+    try:
+        text = d.core_text()
+        if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
+            d.watch = d.watch[:64]
+        record["stood in"] = d.stood_in
+        pins = [f"noise={d.watch[0]}"] if word == "noise" else []
+        for workers in (1, 4):
+            out = core(text, stem, workers, 1, pins)
+            if out.get("run_ns", [1e18])[0] < 3e9:
+                out = core(text, stem, workers, 5, pins)
+            rows = rows_of_core(d, out)
+            record["core"][str(workers)] = {"status": out["status"], "seconds": (min(out["run_ns"]) + out["build_ns"]) / 1e9 if "run_ns" in out else None, "steps": out.get("steps"), "unknowns": out.get("unknowns"),
+                                            "krylov": out.get("krylov"), "continuation": out.get("continuation"), "evaluations": out.get("evaluations"), "plan": out.get("plan"), "rows": rows}
+            if out["status"].startswith("over"):
+                break
+    except deck.Unsupported as error:
+        record["core"] = {"1": {"status": f"no way in: {error}", "seconds": None}}
+    return record
+
+
+def truth_of(name, word):
+    path = os.path.join(ROOT, "fine", f"{name}.{word}.json")
+    return json.load(open(path))["rows"] if os.path.exists(path) else []
+
+
+def others(before=None):
+    """What others did on our cores and their siblings, as `timed.sh` counts it: a mark, then the share of one core since it."""
+    ours_ = cores(4) | {c + 16 for c in cores(4)}
+    busy = sum(sum(int(line.split()[k]) for k in (1, 2, 3, 6, 7)) for line in open("/proc/stat") if re.match(r"cpu\d", line) and int(line.split()[0][3:]) in ours_) / os.sysconf("SC_CLK_TCK")
+    own = sum(getattr(resource.getrusage(who), field) for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN) for field in ("ru_utime", "ru_stime"))
+    mark = (time.time(), busy - own)
+    return mark if before is None else (mark[1] - before[1]) / (mark[0] - before[0])
+
+
+def timed():
+    folder, began = os.path.join(ROOT, "results"), time.time()
+    os.makedirs(folder, exist_ok=True)
+    os.makedirs(MEMORY, exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            path = os.path.join(folder, f"{name}.{word}.json")
+            old = json.load(open(path)) if os.path.exists(path) else None
+            if old and old.get("driver") == driver():
+                continue
+            if time.time() - began > 300:
+                print("more to do", flush=True)
+                return
+            for _ in range(60):  # until a quiet second, or a minute has gone
+                mark = others()
+                time.sleep(1)
+                if others(mark) < 0.3:
+                    break
+            mark = others()
+            record = {**old, **ours(d, os.path.join(MEMORY, f"{name}.{word}"), word)} if old else once(name, word, d)
+            share = others(mark)
+            if share >= 0.6 and time.time() - mark[0] > 600:
+                record["others"] = share  # too long to take until it is alone: kept, and said so
+            elif share >= 0.6:
+                print(f"{name}.{word}: void, others took {share:.0%} of a core", flush=True)
+                continue
+            waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
+            if old:
+                waves["ngspice"] = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))["ngspice"]
+            with gzip.open(path[:-4] + "waves.gz", "wt", compresslevel=1) as file:
+                json.dump(waves, file)
+            with open(path, "w") as file:
+                json.dump(record, file, indent=1)
+            fast = lambda side: (least(side) or ("", {"seconds": None}))[1]["seconds"]
+            print(f"{name}.{word}: ngspice {fast(record['ngspice'])}, core {fast(record['core'])} ({record['core'].get('1', {}).get('status')})", flush=True)
+    print("all done", flush=True)
+
+
+def least(side, tags=None):
+    """(tag, record) of the fastest whole run among `tags`, or None."""
+    ran = [(tag, r) for tag, r in side.items() if (tags is None or tag in tags) and r["seconds"] and r.get("whole", True)]
+    return min(ran, key=lambda pair: pair[1]["seconds"], default=None)
+
+
+NAMED = {"budget": "replay", "held_factor": "held", "independent_sets": "thin", "nested_dissection": "dissected", "torn_krylov": "torn"}
+
+
+def paths(r):
+    """What ran, from the driver's own report: the models, then the methods, `exact` where none but the reference path did."""
+    plan = {line.split()[0]: line.split()[1] for line in r.get("plan") or []}
+    if not plan:
+        return ""
+    ran = [NAMED.get(plan[k], plan[k]) for k in ("integrator", "bypass", "linear", "ordering") if plan.get(k) not in (None, "none", "trapezoid_gear2", "sparse_lu", "minimum_degree")]
+    rungs = {line.split()[0] for line in r.get("continuation") or []} - {"null", "plain"}
+    models = " + ".join(f"{e['instances']} {e['model']}{'' if e['path'] == 'kernel' else ' (' + e['path'] + ')'}" for e in r.get("evaluations") or [])
+    return f"{', '.join(ran) or 'exact'}{'; by ' + ', '.join(sorted(rungs)) if rungs else ''}; {models}"
+
+
+def verdict(r, one, mine, theirs, ours_):
+    """The row in a word. `complete` counts for nothing here: an answer over 0.5% off and over twice as far as ngspice's is wrong."""
+    first = r["core"]["1"]["status"]
+    if first.startswith("no way in"):
+        return "refused"
+    if not mine:
+        return "stops" if one else "both stop"
+    if ours_ and ours_[1] > 5e-3 and ours_[1] > 2 * (theirs[1] if theirs else 0):
+        return "wrong"
+    return "slower" if one and one[1]["seconds"] < mine["seconds"] else ""
+
+
+def table():
+    """research/coverage/table.tsv from $COVERAGE/results: a row an analysis, seconds and errors to three digits. An error is the
+    root mean square distance from a careful ngspice run over the node's own swing there, the worst watched node's."""
+    show = lambda v, digits=3: "" if v is None else f"{v:.{digits}g}"
+    out = ["circuit\tanalysis\tset\theld out\ttransistors\tunknowns\tngspice 1\tby\tngspice 4\tby\tcore 1\tcore 4\tgain 1\tgain 4\tngspice steps\tcore steps\tngspice error\tcore error\tverdict\tran\tsaid\tstood in\tcore at"]
+    ends = collections.Counter()
+    for c in CIRCUITS:
+        for path in sorted(glob.glob(os.path.join(ROOT, "results", c["name"] + ".*.json"))):
+            r, word = json.load(open(path)), os.path.basename(path).split(".")[1]
+            waves, truth = json.load(gzip.open(path[:-4] + "waves.gz", "rt")), truth_of(c["name"], word)
+            one, four = least(r["ngspice"], ("Sparse", "KLU")), least(r["ngspice"])
+            core = {k: v for k, v in r["core"].items() if v["status"] == "complete"}
+            mine, wide = core.get("1"), least(core)
+            first = r["core"]["1"]
+            said = [] if mine else ["core: " + first["status"]]
+            said += [f"others took {r['others']:.0%} of a core meanwhile"] if "others" in r else []
+            said += [] if one else ["ngspice: " + (next((v["said"] for v in r["ngspice"].values() if v["said"]), "") or "stops")]
+            gain = lambda theirs, ours: show(theirs[1]["seconds"] / ours["seconds"]) if theirs and ours else ""
+            error = lambda e: show(e[1], 2) if e else ""
+            theirs, ours_ = apart(word, waves["ngspice"].get("Sparse") or waves["ngspice"].get("KLU"), truth), apart(word, waves["core"]["1"], truth)
+            word_ = verdict(r, one, mine, theirs, ours_)
+            ends[word_] += 1
+            out.append("\t".join(map(str, (c["name"], word, c["set"], c["held out"], r["transistors"], first.get("unknowns") or "", show(one and one[1]["seconds"]), one[0] if one else "", show(four and four[1]["seconds"]),
+                       four[0] if four else "", show(mine and mine["seconds"]), show(wide and wide[1]["seconds"]), gain(one, mine), gain(four, wide and wide[1]), one[1]["steps"][0] or "" if one else "", (first.get("steps") or {}).get("accepted") or "",
+                       error(theirs), error(ours_), word_, paths(first), "; ".join(said), "; ".join(r["stood in"]), r.get("commit", "becf724b")))))
+    out.append(f"# wrong and called complete: {ends['wrong']}; stops where ngspice finishes: {ends['stops']}; refused: {ends['refused']}; slower on one core: {ends['slower']}; both stop: {ends['both stop']}; rows: {sum(ends.values())}")
+    print(out[-1])
+    with open(os.path.join(HERE, "table.tsv"), "w") as file:
+        file.write("\n".join(out) + "\n")
+
+
+def working():
+    os.makedirs(os.path.join(ROOT, "try"), exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            try:
+                began = time.time()
+                spent, rows, log = ngspice(d, os.path.join(ROOT, "try", f"{name}.{word}"))
+            except deck.Unsupported as error:
+                print(f"{name}.{word}: ngspice cannot: {error}", flush=True)
+                continue
+            said = [line.strip() for line in log.splitlines() if re.search(r"error|singular|too small|no convergence|failed|aborted|unrecognized|unknown", line, re.I)]
+            print(f"{name}.{word}: {'no time' if spent is None else f'{spent:.3f} s'} (wall {time.time() - began:.1f}), rows {len(rows)}, steps {steps_of(log)} {'; '.join(dict.fromkeys(said))[:200]}", flush=True)
+            for k, node in enumerate(d.watch[:4] if rows else []):
+                column = [row[k + 1] for row in rows if len(row) > k + 1]
+                if column:
+                    print(f"    {node:8} from {min(column):.4g} to {max(column):.4g}, last {column[-1]:.6g}", flush=True)
+
+
+def write():
+    folder = os.path.join(ROOT, "decks")
+    os.makedirs(folder, exist_ok=True)
+    for name in names():
+        for word, d in decks(name) or ():
+            stem = os.path.join(folder, f"{name}.{word}")
+            for end, text in ((".cir", lambda: d.ngspice_text(name + ".data", osdi=[OSDI[k] for k, _ in d.models.values() if k in OSDI][:1])), (".txt", d.core_text)):
+                try:
+                    with open(stem + end, "w") as file:
+                        file.write(text())
+                except deck.Unsupported as error:
+                    os.remove(stem + end)
+                    print(f"{name}.{word}{end}: {error}")
+
+
+if __name__ == "__main__":
+    {"tags": tags, "decks": write, "reader": reader, "working": working, "fine": fine, "time": timed, "table": table}[sys.argv[1]]()

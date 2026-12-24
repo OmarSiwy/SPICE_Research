@@ -21,7 +21,9 @@ Everything the project has researched, in one place: what the best simulator sho
 | Layout, cache, prefetching, threads, allocators, the five properties | [11 CPU architecture](11-cpu-architecture.md) |
 | Planner, machine file, scheduler, bench, oracles | [12 planner, scheduler and tests](12-planner-scheduler-and-tests.md) |
 | How fast are we against ngspice, and what is each number worth? | [13 against ngspice](13-against-ngspice.md) |
+| Which circuits do we lose, get wrong or refuse? | [the coverage table](../../research/coverage/table.tsv), [read with](verdicts/13-against-ngspice.md#ng-coverage-circuits-of-every-category-against-ngspice-taken) |
 | What did ESpice do faster? | [the race](verdicts/13b-espice-race.md) |
+| Why does a circuit stop, or come out wrong, and how do we keep it from happening? | [15 robustness](15-robustness.md) |
 | Papers and patents, and our rule for each | [14 references and patents](14-references-and-patents.md) |
 
 **Asked often, answered in one line**
@@ -33,7 +35,7 @@ Everything the project has researched, in one place: what the best simulator sho
 | When a card for one circuit? | Not below about 10,000 transistors. Above, only for evaluation with the data staying on the card, and nothing runs there yet | [08](08-gpu.md#the-answer), [WIN](verdicts/08a-gpu-runtime-and-evaluation.md#win-a-window-of-time-steps-as-the-cards-batch-taken-planned-for-cards-loop-written-never-run-on-one) |
 | What about prefetching? | One stream of a dozen paid (x0.93 of a run). Lay data out so that nothing needs it. What the hardware fetches for nothing is unmeasured | [pl-prefetch](verdicts/11b-cpu-memory.md#pl-prefetch-prefetching-the-whole-question-taken-one-stream) |
 | What attacks the matrix on real layouts? | TICER, one device-free factor (Y5c), a stale factor, threads on wide fronts, block low-rank | [07, Open](07-large-and-post-layout.md#open) |
-| May the planner choose B5 and N2 by itself? | Yes, both, since 5d61a87 | [r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-taken), [N2](verdicts/07-large-and-post-layout.md#n2-torn-krylov-with-coupling-capacitors-lumped-in-the-preconditioner-registered-item-5-taken) |
+| May the planner choose B5 and N2 by itself? | N2 yes, since 5d61a87. B5 was taken out on 23 December (SC15) | [r2-B5](verdicts/04a-steps-and-skipping.md#r2-b5-step-machine-tr-bdf2-chosen-by-cost-discarded), [N2](verdicts/07-large-and-post-layout.md#n2-torn-krylov-with-coupling-capacitors-lumped-in-the-preconditioner-registered-item-5-taken) |
 
 ## By factor of the cost
 

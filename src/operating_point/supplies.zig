@@ -1,12 +1,14 @@
 //! The supply nets of an operating point, as P4's pass tears them: a
-//! circuit's sources and resistors in; out, the nodes a source holds, each
+//! circuit's sources, resistors and coils in; out, the nodes a source holds, each
 //! with the voltage of the source nearest to it by resistance, so that a
 //! resistive supply mesh no longer ties every stage on it to every other.
 //! A node a source ties to ground through sources alone is rigid: its
 //! voltage is exact. Every other node a rigid one reaches through resistors
 //! is a candidate, at the value of the nearest (Dijkstra, a resistor's cost
 //! its resistance; ground is a rigid node like the rest, so a load to
-//! ground ends there). `release` then frees the candidates their net does
+//! ground ends there). A coil is a wire at rest: the nodes coils join are
+//! one node here, by its source's name where one of them is rigid, and the
+//! coils' rows, not their own, give the others' voltage. `release` then frees the candidates their net does
 //! not hold: a node stays held while its conductance to neighbours held at
 //! the same rigid node outweighs everything else on its row, a load, a
 //! resistor to another net, a device's partials at a probe point. A node
@@ -17,11 +19,12 @@
 //! where a net holds several); Dijkstra, Numerische Mathematik 1, 1959.
 //!
 //! Contents:
+//! - `pub const Coil = struct`: a coil of the circuit and its end that stands for the nodes it joins.
 //! - `pub const Supplies = struct`: which nodes a source holds, and through what.
 //!     - `pub fn init(gpa: Allocator, circuit: *const Circuit) Allocator.Error!Supplies`
 //!     - `pub fn deinit(supplies: *Supplies, gpa: Allocator) void`
 //!     - `pub fn holds(supplies: Supplies, unknown: usize) bool`
-//!     - `pub fn torn(supplies: Supplies, unknown: usize) bool`
+//!     - `pub fn torn(supplies: Supplies, unknown: usize) bool`, `pub fn severed(supplies: Supplies, unknown: usize) bool`
 //!     - `pub fn write(supplies: Supplies, circuit: *const Circuit, volts: []const f64, lanes: usize, x: []f64) void`
 //!     - `pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64) void`
 
@@ -29,11 +32,15 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const take = core.take;
 const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 const Pattern = core.pattern.Pattern;
 const ground = core.circuit.ground;
+
+/// A coil: its current's unknown, and the node that stands for those it joins; `none` where it joins none that others do not.
+pub const Coil = struct { current: u32, node: u32 };
 
 /// Which nodes a source holds. Nodes are numbered as unknowns, ground last
 /// (`nodeCount()`). Owned by the caller of `init`.
@@ -46,6 +53,10 @@ pub const Supplies = struct {
     rigid: []u32,
     /// Per rigid node of `rigid` after ground, the source that ties it to an earlier one.
     tied_by: []u32,
+    /// Per node, the one that stands for all that coils join it to; itself without a coil.
+    joined: []u32,
+    /// Every coil, by its current.
+    coils: []Coil,
     /// Node `n`'s resistors are `edge_starts[n] .. edge_starts[n + 1]` of the two arrays after it.
     edge_starts: []u32,
     edge_nodes: []u32,
@@ -63,8 +74,10 @@ pub const Supplies = struct {
         const nodes: usize = circuit.nodeCount() + 1;
         const resistors = circuit.resistors;
         const edges = 2 * resistors.siemens.len;
-        const memory = try gpa.alloc(u32, 5 * nodes + 1 + edges);
+        const memory = try gpa.alloc(u32, 6 * nodes + 1 + edges);
         errdefer gpa.free(memory);
+        const coils = try coilsOf(gpa, circuit);
+        errdefer gpa.free(coils);
         const edge_siemens = try gpa.alloc(f64, edges);
         errdefer gpa.free(edge_siemens);
         const magnitudes = try gpa.alloc(f64, nodes);
@@ -77,6 +90,8 @@ pub const Supplies = struct {
             .origin = take(&rest, nodes),
             .rigid = take(&rest, nodes),
             .tied_by = take(&rest, nodes),
+            .joined = take(&rest, nodes),
+            .coils = coils,
             .edge_starts = take(&rest, nodes + 1),
             .edge_nodes = take(&rest, edges),
             .pending = take(&rest, nodes),
@@ -85,9 +100,11 @@ pub const Supplies = struct {
             .balances = balances,
         };
         assert(rest.len == 0);
-        supplies.link(circuit);
         supplies.tie(circuit);
+        supplies.join(circuit);
+        supplies.link(circuit);
         try supplies.reach(gpa);
+        supplies.share();
         return supplies;
     }
 
@@ -95,6 +112,7 @@ pub const Supplies = struct {
     pub fn deinit(supplies: *Supplies, gpa: Allocator) void {
         assert(supplies.origin.len == supplies.magnitudes.len);
         gpa.free(supplies.memory);
+        gpa.free(supplies.coils);
         gpa.free(supplies.edge_siemens);
         gpa.free(supplies.magnitudes);
         gpa.free(supplies.balances);
@@ -108,10 +126,16 @@ pub const Supplies = struct {
         return unknown < supplies.origin.len - 1 and supplies.origin[unknown] != none;
     }
 
-    /// Whether `unknown` is a node held through resistors: its voltage is
-    /// its nearest source's, and its own equation is not solved.
+    /// Whether `unknown` is a node held through resistors or coils: its
+    /// voltage is its nearest source's.
     pub fn torn(supplies: Supplies, unknown: usize) bool {
         return supplies.holds(unknown) and supplies.origin[unknown] != unknown;
+    }
+
+    /// Whether `unknown` is a torn node whose own equation is not solved.
+    /// Those a coil holds keep theirs: it gives the coil's current.
+    pub fn severed(supplies: Supplies, unknown: usize) bool {
+        return supplies.torn(unknown) and supplies.joined[unknown] == unknown;
     }
 
     /// Writes the voltage of every held node into `x` (one entry per
@@ -147,22 +171,31 @@ pub const Supplies = struct {
     /// so a node stays while four times its conductance to neighbours of its
     /// own origin exceeds its row's sum of magnitudes. The entry at ground,
     /// which no column holds, is what the others leave: a row sums to zero
-    /// over every node. Asserts the size of `jacobian`.
+    /// over every node. Nodes that coils join go or stay as one, their rows
+    /// together and the coils' currents left out. Asserts the size of `jacobian`.
     pub fn release(supplies: *Supplies, pattern: Pattern, jacobian: []const f64) void {
         assert(jacobian.len == pattern.slotCount());
         const last = supplies.origin.len - 1;
         @memset(supplies.magnitudes, 0);
         @memset(supplies.balances, 0);
-        for (pattern.row_of, jacobian) |row, value| {
-            if (row.index() >= last) continue;
-            supplies.magnitudes[row.index()] += @abs(value);
-            supplies.balances[row.index()] += value;
+        var coils = supplies.coils;
+        for (0..pattern.unknownCount()) |column| {
+            if (coils.len > 0 and coils[0].current == column) {
+                coils = coils[1..];
+                continue;
+            }
+            for (pattern.column_starts[column]..pattern.column_starts[column + 1]) |slot| {
+                const row = pattern.row_of[slot].index();
+                if (row >= last) continue;
+                supplies.magnitudes[supplies.joined[row]] += @abs(jacobian[slot]);
+                supplies.balances[supplies.joined[row]] += jacobian[slot];
+            }
         }
         // A node is looked at once, then again each time a neighbour of its
         // net is freed; it is listed at most once at a time.
         var count: usize = 0;
         for (0..last) |node| {
-            if (!supplies.torn(node) or supplies.outweighs(node)) continue;
+            if (!supplies.severed(node) or supplies.outweighs(node)) continue;
             supplies.origin[node] = none;
             supplies.pending[count] = @intCast(node);
             count += 1;
@@ -178,20 +211,58 @@ pub const Supplies = struct {
             }
             assert(count <= last);
         }
+        supplies.share();
     }
 
-    /// Whether the conductance of torn node `node` to neighbours of its own
-    /// origin outweighs the rest of its row.
+    /// Whether the conductance of torn node `node`, one that stands for itself, to neighbours of its own
+    /// origin outweighs the rest of its row, the resistors among the nodes it stands for left out.
     fn outweighs(supplies: Supplies, node: usize) bool {
         var same: f64 = 0;
+        var within: f64 = 0;
         const edges = [2]usize{ supplies.edge_starts[node], supplies.edge_starts[node + 1] };
         for (supplies.edge_nodes[edges[0]..edges[1]], supplies.edge_siemens[edges[0]..edges[1]]) |neighbour, siemens| {
-            same += if (supplies.origin[neighbour] == supplies.origin[node]) siemens else 0;
+            if (neighbour == node) within += siemens else if (supplies.origin[neighbour] == supplies.origin[node]) same += siemens;
         }
-        return 4 * same > supplies.magnitudes[node] + @abs(supplies.balances[node]);
+        return 4 * same > supplies.magnitudes[node] - 2 * within + @abs(supplies.balances[node]);
     }
 
-    /// The resistors by node: a counting sort of the table, both ways.
+    /// Gives every node the origin of the one that stands for it.
+    fn share(supplies: *Supplies) void {
+        for (supplies.joined, supplies.origin) |first, *origin| origin.* = supplies.origin[first];
+    }
+
+    /// Joins the ends of every coil: a rigid node stands for its group, else the lowest. A coil between two
+    /// rigid nodes, or two of one group already, joins nothing.
+    fn join(supplies: *Supplies, circuit: *const Circuit) void {
+        const joined = supplies.joined;
+        for (joined, 0..) |*first, node| first.* = @intCast(node);
+        var next: usize = 0;
+        for (circuit.batches) |batch| if (isCoil(batch)) for (batch.terminal(0), batch.terminal(1)) |p, n| {
+            const coil = &supplies.coils[next];
+            next += 1;
+            const ends = [2]u32{ supplies.standing(nodeIndex(p, joined.len - 1)), supplies.standing(nodeIndex(n, joined.len - 1)) };
+            const rigid = [2]bool{ supplies.origin[ends[0]] != none, supplies.origin[ends[1]] != none };
+            if (ends[0] == ends[1] or (rigid[0] and rigid[1])) continue;
+            const kept = @intFromBool(if (rigid[0] == rigid[1]) ends[1] < ends[0] else rigid[1]);
+            joined[ends[1 - @as(usize, kept)]] = ends[kept];
+            coil.node = ends[kept];
+        };
+        assert(next == supplies.coils.len);
+        for (0..joined.len) |node| joined[node] = supplies.standing(@intCast(node));
+        for (supplies.coils) |*coil| coil.node = if (coil.node == none) none else joined[coil.node];
+    }
+
+    /// The node that stands for `node` so far; halves the way there.
+    fn standing(supplies: *Supplies, node: u32) u32 {
+        var at = node;
+        while (supplies.joined[at] != at) {
+            supplies.joined[at] = supplies.joined[supplies.joined[at]];
+            at = supplies.joined[at];
+        }
+        return at;
+    }
+
+    /// The resistors by the nodes their ends stand for: a counting sort of the table, both ways.
     fn link(supplies: *Supplies, circuit: *const Circuit) void {
         const resistors = circuit.resistors;
         const last = supplies.origin.len - 1;
@@ -199,13 +270,13 @@ pub const Supplies = struct {
         const fill = supplies.pending;
         @memset(starts, 0);
         for ([_][]const core.circuit.NodeId{ resistors.a, resistors.b }) |ends| {
-            for (ends) |end| starts[nodeIndex(end, last) + 1] += 1;
+            for (ends) |end| starts[supplies.joined[nodeIndex(end, last)] + 1] += 1;
         }
         for (1..starts.len) |node| starts[node] += starts[node - 1];
         assert(starts[last + 1] == supplies.edge_nodes.len);
         @memcpy(fill, starts[0 .. last + 1]);
         for (resistors.a, resistors.b, resistors.siemens) |a, b, siemens| {
-            const ends = [2]u32{ nodeIndex(a, last), nodeIndex(b, last) };
+            const ends = [2]u32{ supplies.joined[nodeIndex(a, last)], supplies.joined[nodeIndex(b, last)] };
             for (ends, [2]u32{ ends[1], ends[0] }) |from, to| {
                 supplies.edge_nodes[fill[from]] = to;
                 supplies.edge_siemens[fill[from]] = siemens;
@@ -277,6 +348,31 @@ const none = std.math.maxInt(u32);
 
 // ---- private ----
 
+/// Every coil of `circuit`, by its current, each joining nothing yet. Caller owns the slice.
+fn coilsOf(gpa: Allocator, circuit: *const Circuit) Allocator.Error![]Coil {
+    var count: usize = 0;
+    for (circuit.batches) |batch| count += if (isCoil(batch)) batch.instance_count else 0;
+    const coils = try gpa.alloc(Coil, count);
+    var next: usize = 0;
+    for (circuit.batches) |batch| if (isCoil(batch)) for (0..batch.instance_count) |instance| {
+        coils[next] = .{ .current = @intCast(batch.internal(0, @intCast(instance)).index()), .node = none };
+        assert(next == 0 or coils[next - 1].current < coils[next].current);
+        next += 1;
+    };
+    return coils;
+}
+
+/// Whether the devices of `batch` are coils: two terminals and a current whose own row holds a flux, so
+/// that at rest it says no more than how the terminals' voltages differ. A model with a source inside
+/// would pass for a wire too: a start that is off, which Newton judges.
+fn isCoil(batch: core.circuit.Batch) bool {
+    const record = device.layoutOf(device.kindOf(batch));
+    if (record.terminal_count != 2 or record.unknown_count != 3 or record.flows >> 2 & 1 == 0) return false;
+    return for (record.q_stamps[0..record.q_stamp_count]) |stamp| {
+        if (stamp.row == 2) break true;
+    } else false;
+}
+
 /// `node`'s index among the nodes with ground at `last`.
 fn nodeIndex(node: core.circuit.NodeId, last: usize) u32 {
     return if (node == ground) @intCast(last) else @intCast(node.index());
@@ -289,12 +385,21 @@ const testing = std.testing;
 /// A circuit of one-letter nodes from sources `{ plus, minus, volts }` and
 /// resistors `{ a, b, ohms }`, `0` for ground.
 fn circuitOf(gpa: Allocator, nodes: u32, sources: []const struct { u8, u8, f64 }, resistors: []const struct { u8, u8, f64 }) !Circuit {
-    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes, .name_bytes = nodes, .voltage_sources = @intCast(sources.len), .resistors = @intCast(resistors.len) });
+    return coiledOf(gpa, nodes, sources, resistors, &.{});
+}
+
+/// The same with `coils` `{ a, b }` of 1 nH and no resistance.
+fn coiledOf(gpa: Allocator, nodes: u32, sources: []const struct { u8, u8, f64 }, resistors: []const struct { u8, u8, f64 }, coils: []const [2]u8) !Circuit {
+    var builder: core.circuit.Builder = try .init(gpa, .{ .nodes = nodes, .name_bytes = nodes, .voltage_sources = @intCast(sources.len), .resistors = @intCast(resistors.len), .batches = 1 });
     errdefer builder.deinit();
     var ids: [8]core.circuit.NodeId = undefined;
     for (0..nodes) |node| ids[node] = builder.node(&.{'a' + @as(u8, @intCast(node))});
     for (sources) |source| builder.voltageSource(nodeOf(&ids, source[0]), nodeOf(&ids, source[1]), source[2]);
     for (resistors) |resistor| builder.resistor(nodeOf(&ids, resistor[0]), nodeOf(&ids, resistor[1]), resistor[2]);
+    if (coils.len > 0) {
+        const batch = try device.card(&builder, .lrs, .{}, @intCast(coils.len));
+        for (coils) |coil| batch.instance(&builder, .{ nodeOf(&ids, coil[0]), nodeOf(&ids, coil[1]) }, .{ .l = 1e-9 });
+    }
     return builder.finish();
 }
 
@@ -334,10 +439,10 @@ test "a node is freed where its net does not outweigh what else hangs on it, and
     var rows: [10]core.UnknownId = undefined;
     for (&rows, 0..) |*row, index| row.* = .from(index % 5);
     const pattern: Pattern = .{ .column_starts = &starts, .row_of = &rows };
-    for ([_]f64{ 1, 8 }, [_]bool{ true, false }) |device, expected| {
+    for ([_]f64{ 1, 8 }, [_]bool{ true, false }) |load, expected| {
         var supplies: Supplies = try .init(gpa, &circuit);
         defer supplies.deinit(gpa);
-        const half = 2 + device / 2;
+        const half = 2 + load / 2;
         supplies.release(pattern, &.{ 1, 2, 2, half, 1, -1, -2, -2, -half, -1 });
         for (1..5) |node| try testing.expectEqual(expected, supplies.torn(node));
         try testing.expect(!supplies.torn(0));
@@ -361,9 +466,45 @@ test "the middle of an even divider to ground is not held" {
     }
 }
 
+test "a coil is a wire: its ends share a source's value, through a resistor or without, and ground's" {
+    // Oracle: by hand. `a` is 1.2 V. `c` is behind 1 ohm and a coil from `b`, `d` behind a coil alone, `e` behind
+    // 10 ohm from `c`, `f` on a coil to ground though a resistor joins it to `a`; `g` and `h` are a coil no source reaches.
+    const gpa = testing.allocator;
+    var circuit = try coiledOf(gpa, 8, &.{.{ 'a', '0', 1.2 }}, &.{ .{ 'a', 'b', 1 }, .{ 'c', 'e', 10 }, .{ 'a', 'f', 1 } }, &.{ .{ 'c', 'b' }, .{ 'a', 'd' }, .{ 'f', '0' }, .{ 'g', 'h' } });
+    defer circuit.deinit();
+    var supplies: Supplies = try .init(gpa, &circuit);
+    defer supplies.deinit(gpa);
+    // Eight nodes, a source's current, four coils', ground.
+    var x: [14]f64 = @splat(7);
+    supplies.write(&circuit, &.{1.2}, 1, &x);
+    for ([_]f64{ 1.2, 1.2, 1.2, 1.2, 1.2, 0, 7, 7 }, x[0..8]) |expected, held| try testing.expectEqual(expected, held);
+    // One end of a coil behind a resistor keeps its own row, the other's row gives the coil's current, as a source's does.
+    for ([_]bool{ false, true, false, false, true, false, false, false }, 0..) |expected, node| try testing.expectEqual(expected, supplies.severed(node));
+}
+
+test "nodes that coils join are judged as one, a resistor between them left out" {
+    // Oracle: by hand. A rail behind 1 ohm and two bond wires: `b` is 1 ohm from the source `a`, `c` and `d` hang on
+    // `b` by a coil each, 0.1 ohm of mesh between them. As one node it has 1 S to the source, 4 with both ends of both
+    // rows, against that and what a device adds, `load` S at `c` in all. The mesh, 10 S four times, cancels. A coil's
+    // current stands with one in both its ends' rows, and weighs nothing. With 1 S it is held; with 3 it goes, all three of it.
+    const gpa = testing.allocator;
+    var circuit = try coiledOf(gpa, 4, &.{.{ 'a', '0', 1 }}, &.{ .{ 'a', 'b', 1 }, .{ 'c', 'd', 0.1 } }, &.{ .{ 'b', 'c' }, .{ 'b', 'd' } });
+    defer circuit.deinit();
+    // Columns: a, b, c, d, the source's current, the coils' two. Rows of nodes alone.
+    const starts = [_]u32{ 0, 1, 2, 4, 6, 6, 8, 10 };
+    const pattern: Pattern = .{ .column_starts = &starts, .row_of = &.{ .from(1), .from(1), .from(2), .from(3), .from(2), .from(3), .from(1), .from(2), .from(1), .from(3) } };
+    for ([_]f64{ 1, 3 }, [_]bool{ true, false }) |load, expected| {
+        var supplies: Supplies = try .init(gpa, &circuit);
+        defer supplies.deinit(gpa);
+        // `c`'s device draws from ground: its conductance stands once in the row and once at ground.
+        supplies.release(pattern, &.{ -1, 1, 10 + load / 2, -10, -10, 10, 1, -1, 1, -1 });
+        for (1..4) |node| try testing.expectEqual(expected, supplies.holds(node));
+    }
+}
+
 test "no allocation of the supply nets leaks when one fails" {
     // Oracle: the standard library's failing allocator, at every allocation in turn.
-    var circuit = try circuitOf(testing.allocator, 2, &.{.{ 'a', '0', 1 }}, &.{.{ 'a', 'b', 1 }});
+    var circuit = try coiledOf(testing.allocator, 3, &.{.{ 'a', '0', 1 }}, &.{.{ 'a', 'b', 1 }}, &.{.{ 'b', 'c' }});
     defer circuit.deinit();
     try testing.checkAllAllocationFailures(testing.allocator, struct {
         fn attempt(gpa: Allocator, tested: *const Circuit) !void {

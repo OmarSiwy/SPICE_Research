@@ -179,6 +179,8 @@ fn layoutFrom(comptime D: type) abi.Layout {
         .field_count = fields.len,
         .generator_count = generators.len,
         .limits = contract.declares(D, .limit),
+        // The contract does not say which an internal unknown is; the one hand-written model that has any keeps a coil's current.
+        .flows = contract.allUnknowns(D) & ~((@as(contract.Mask, 1) << D.terminal_count) - 1),
         .seeds = contract.seeds(D),
         .word_count = @typeInfo(D.Model).@"struct".field_names.len,
         .state_count = state_fields.len,

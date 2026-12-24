@@ -66,7 +66,7 @@ fn refused(gpa: Allocator, circuit: *const Circuit, previous: []const f64, x: []
     defer pool.deinit(gpa);
     assembly.seedLimits(circuit, layout, &stage, previous, &pool);
     assembly.linearize(.iteration, circuit, layout, &stage, x, &pool, width, .{ .io = testing.io, .ledger = &ledger, .worker = 0, .query = .from(0) });
-    assembly.limitedLanes(circuit, layout, stage, flags);
+    assembly.limitedLanes(circuit, layout, &stage, flags);
 }
 
 test "a device evaluated again at its own point is not refused, whichever way it conducts" {
@@ -122,7 +122,7 @@ test "a clamped bulk junction and an iterate that is not a number are refused" {
 }
 
 test "a transient on a resistive supply mesh takes ngspice's steps" {
-    // Oracle: stock ngspice 45.2 on the same deck: 120 points with the first, no step
+    // Oracle: stock ngspice 47 on the same deck, and 45.2: 120 points with the first, no step
     // rejected, 284 iterations. The deck is `mesh_16` of `research/vs-ngspice/compare.py`
     // with transistors of a width and a length alone, as `cmosGrid` makes them; with its
     // junction areas ngspice takes 278. No source holds the rails, so a transistor that

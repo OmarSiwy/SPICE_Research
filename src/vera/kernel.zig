@@ -60,6 +60,9 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             record.site_count = K.charges.len;
             record.reference = K.reference;
             record.floating = K.floating;
+            record.conductive = coupled(.g);
+            record.capacitive = coupled(.c);
+            record.flows = flows();
             record.seeds = seeds();
             record.word_count = K.constant_count;
             record.state_count = K.latches.len;
@@ -165,12 +168,13 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
         /// The bodies a kernel file declares, by name.
         const Body = enum { transient, static, values, accept, limit };
 
-        /// Runs `body` over the chunk, `chunk.width` elements at a time.
+        /// Runs `body` over the chunk, `chunk.width` elements at a time, one alone at width 1.
         fn run(comptime body: Body, comptime input_count: usize, comptime output_count: usize, chunk: *const abi.Chunk) void {
             assert(chunk.first <= chunk.end);
             assert(chunk.places == null); // a kernel's unknowns are merged already
             const table: *const [K.constant_count]f64 = chunk.card[T.word_count + 1 ..][0..K.constant_count];
-            switch (chunk.width) {
+            // One element alone: beside a copy of itself it waits for stores that a wider load cannot take from the store buffer.
+            switch (if (chunk.end - chunk.first == 1) 1 else chunk.width) {
                 inline 1, 2, 4, 8 => |width| {
                     const vectors_end = chunk.first + (chunk.end - chunk.first) / width * width;
                     var at = chunk.first;
@@ -241,6 +245,13 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             return @ptrCast(@alignCast(card));
         }
 
+        /// The kernel's unknowns that are currents themselves: one the card merges into a node is that node.
+        fn flows() u64 {
+            var set: u64 = 0;
+            for (K.unknowns, 0..) |unknown, at| set |= (T.flows >> unknown & 1) << at;
+            return set;
+        }
+
         /// The kernel's unknowns VerA's `seed` sets, through their members.
         fn seeds() u64 {
             var set: u64 = 0;
@@ -248,13 +259,33 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             return set;
         }
 
+        /// The reference's entries the model itself has in `plane`, over the kernel's unknowns.
+        fn coupled(comptime plane: abi.Plane) abi.Coupling {
+            @setEvalBranchQuota(1_000_000);
+            const model = tables.layout(V, name);
+            var found: abi.Coupling = .{};
+            for (T.outputs) |output| {
+                if (output.plane != plane) continue;
+                const column = place[output.column];
+                if (plane == .g) enter(&found, place[output.row], column) else for (model.q_stamps[0..model.q_stamp_count]) |stamp| {
+                    if (stamp.site == output.row) enter(&found, place[stamp.row], column);
+                }
+            }
+            return found;
+        }
+
+        fn enter(found: *abi.Coupling, row: u8, column: u8) void {
+            if (row == K.reference) found.columns |= @as(u64, 1) << @intCast(column);
+            if (column == K.reference) found.rows |= @as(u64, 1) << @intCast(row);
+        }
+
         /// Each charge is its own site: into its row, and out of the
-        /// reference's when it floats with it.
+        /// reference's when it floats with it and the model has a charge there.
         const stamps = list: {
             var list: []const abi.QStamp = &.{};
             for (K.charges, 0..) |row, site| {
                 list = list ++ [1]abi.QStamp{.{ .site = site, .row = row, .minus = false }};
-                if (K.floating >> row & 1 != 0) list = list ++ [1]abi.QStamp{.{ .site = site, .row = K.reference, .minus = true }};
+                if (K.floating >> row & 1 != 0 and coupled(.c).columns != 0) list = list ++ [1]abi.QStamp{.{ .site = site, .row = K.reference, .minus = true }};
             }
             break :list list[0..list.len].*;
         };

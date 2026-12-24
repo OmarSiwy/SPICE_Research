@@ -39,9 +39,9 @@ const contract = device.contract;
 const Circuit = core.circuit.Circuit;
 const Lanes = core.lanes.Lanes;
 
-/// The temperature of a linear resistor's thermal noise: the circuit
-/// carries none of its own, and the five models' cards default to 300 K.
-pub const temperature_kelvin = 300.0;
+/// The temperature of a linear resistor's thermal noise, 27 degrees, which is
+/// SPICE's and every production model's; the circuit carries none of its own.
+pub const temperature_kelvin = 300.15;
 
 /// Every noise source of a circuit at a lane batch of operating points.
 /// One row per source, device generators batch by batch, generator by

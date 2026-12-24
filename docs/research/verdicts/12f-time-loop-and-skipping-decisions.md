@@ -70,7 +70,11 @@
 - **What would improve or reopen it.** B5 still bounds per node, by design; nobody has compared it on busy circuits.
 - **Evidence.** Both simulators' bounds logged side by side. Best number: 25 rejected steps became ngspice's 5 on a busy case (PLAN step 0). [DECISIONS SC1](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0), [DECISIONS SC2](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/device/assembly/step_charges.zig`.
 
-### D-T10 TR-BDF2 with events and defect audit (B5): OPEN: re-judge
+### D-T10 TR-BDF2 with events and defect audit (B5): DISCARDED
+
+**2026-12-23, judged again and taken out (DECISIONS SC15).**
+
+**2026-12-23, judged on kinds of circuit (falls as a default).** With an idle divider in every deck, so that the plan takes it: 1.58 times the trapezoid's iterations at equal rms error on the mean of 48 families, logic 1.81, wires 1.99, rings 1.38, layouts 1.44; at defaults 0.34 of the error for 2.66 times the iterations. Time not measured. Card: the same, more dependent solves for the same error. [report](../../../research/kinds/README.md).
 
 - **What it is.** Two stages a step, error-estimated, dense output.
 - **Reasoning.** TR-BDF2 takes two solves a step, needs no history and so does not restart after an edge. At equal accuracy it took 1.53 to 1.91x fewer steps at 1.01 to 1.36x the iterations. The integrator is chosen when the circuit holds digital blocks.
@@ -133,7 +137,20 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** Same bytes at every width. Best number: commit 18.2 to 1.7 us (PLAN step 2, prototype). [DECISIONS SC3](../../DECISIONS.md#step-control-on-the-devices-charges-plan-step-0). Code: `src/solver/integrate/elements.zig`.
 
+### NG-StepRows ngspice's own charges for the step of bipolars, JFETs, MESFETs, VBIC and the power MOS: DISCARDED
+
+- **What it is.** A row each in `ruleOf`: every charge ngspice's `*trunc.c` tests, apart, in place of the sum at each node.
+- **Reasoning.** A sum hides the charge that moves behind the larger one that does not; MOS levels 2, 3, 6 and 9 took steps up to 1.29 times too long until they had their rows.
+- **Why not.** Here the sum is the stricter test. With the rows the accepted times follow ngspice 47's longer, and the error goes to ngspice's with them: 1.10 of today's over nine circuits, 1.13 to 1.45 over eight phases of three, for 1.6% fewer steps.
+- **What would reopen it.** A circuit with one of these devices whose step after an edge is longer than ngspice 47's and whose error is above its own.
+- **On a card.** The same steps, so the same verdict.
+- **Evidence.** [DECISIONS SC17](../../DECISIONS.md). Code: none.
+
 ### ES-C3 One solve a step for linear circuits: TAKEN
+
+**2026-12-24, built (DECISIONS SC16).** The second iteration runs on a new factor alone, where it tests something. Equal bytes in 90 of 90 runs; `rc` over a million steps 1.31 times faster on one core (2.7 times ngspice 47, from 2.0), other circuits of resistors and capacitors 1.21 to 1.26. Open: a circuit with inductors, which count as a device.
+
+**2026-12-23, a circuit that asks for it.** VACASK's `rc`, a million steps of one resistor and one capacitor: 0.94 s ours, 1.26 VACASK, 1.82 ngspice 45.2 (one core), at two solves a step, so 1.9 times ngspice where 3 is the floor; against 47 1.04, 1.29 and 1.88 s, 1.8 times. Still not built. [rivals](../../../research/rivals/README.md).
 
 **2026-12-22, campaign.** Prototyped (`ES-C3`) on two RC lines and two supply nets without a transistor (201 to 2,026 unknowns): the first solve is moved into the point, its charges are formed as the second iteration forms them, and the step is accepted. 462 solves become 231 on each, **the bits are equal**, and decks with devices are untouched. Class `exact`. Modelled: 1.63x of the loop on a line, 1.93 to 1.97x on a net; where the factor is already kept (K15) the solve is most of what is left. On a card it halves the dependent solves of a linear net, the only thing that waits there. [report](../../../research/campaign/iterations/REPORT.md).
 
@@ -178,7 +195,9 @@
 - **What would improve or reopen it.** Replay makes the second iteration nearly free.
 - **Evidence.** One-iterate accept fired on at most 10% of steps in round 3 and breaks ngspice's published point. Best number: at most 10% of steps. [03-rspice, Mechanisms that transfer](../sources/espice/03-rspice.md#mechanisms-that-transfer), [r3 audit, 5.4](../sources/r3/audit/AUDIT.md#54-dead-measured-and-reproduced-here-unless-marked). Code: none.
 
-### RS-Volt Bound the voltage a device may move in a step: TAKEN (an option for accuracy)
+### RS-Volt Bound the voltage a device may move in a step: DISCARDED (not pursued: RSpice's licence)
+
+**2026-12-23, the lead, to whom the owner left it.** Not pursued. The rule came from RSpice, whose present licence forbids such use, and everything from RSpice is left alone. No new run; the numbers below stay as they were measured on 22 December. This is no verdict on the idea's worth.
 
 **2026-12-22, campaign (no worse).** At 0.4 V a step, one setting: iterations 0.96 to 1.0x of ngspice's on seven of eight small cases (1.09x fewer on pulse trains), errors 0.31 to 1.0 of ngspice's on all of them, never above. It passes its line (1.58x at equal error on sampler_100, 1.35x over the busy group) but as a default it buys accuracy, not speed. It costs a pass over the terminals. Card: the same grid, so nothing gained or lost. [report](../../../research/campaign/steps/REPORT.md).
 

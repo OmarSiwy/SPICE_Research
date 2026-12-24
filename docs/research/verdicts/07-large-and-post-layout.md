@@ -105,6 +105,19 @@ Reasoning behind [the topic file](../07-large-and-post-layout.md). Conventions a
 
 **2026-12-23, core, several workers.** The solve is shared out over a tree of parts cut once from the first factor (DECISIONS HF6, HF7), with equal bits for any number of workers. Two real cores give 1.4 to 1.6 times on EPYCs and 1.0 to 1.15 on two Xeons: the vectors' lines and the meetings cross between cores in every direction ([BENCH 34](../../BENCH.md#34-the-held-factor-on-several-cores-decisions-hf6)). One worker gained a fifth on the way, from the thinned inverse of the triangles above the parts.
 
+### held-price Held or exact by today's prices, and in the run without the making of a factor: TAKEN
+
+- **What it is.** Whether a transient goes behind Y5c's held factor is decided by counts at fixed prices, no clock and no host, so that a run repeats (DECISIONS HF5, HF9). Before the run six directions are held against an exact factor; in the run a length of step whose solves cost more than an exact one turns exact.
+- **Reasoning.** HF5's prices were older than the sweeps they priced and took a direction for over twice its cost, so circuits near the balance were solved exactly for nothing. Fitted anew on 36 circuits solved both ways.
+- **Result.** `mesh_100` 1.45, `u_wired_mesh` 1.87, `v_wired_mesh` 1.69, `u_logic_2k` 1.40, `logic_1k` 1.03 times faster on a Zen 2, much the same on a Xeon and two EPYCs, none slower than 0.994; the exact solver's steps and iterations, no fallback.
+- **What moved it again.** HF10 took the gathers out of the sweeps on AMD, and the choice was suddenly 4 to 10% behind every solve held on four circuits. An unknown went from 7 to 5 ns a direction: nine circuits 1.029x.
+- **The price in the run.** Those 5 ns hold the making of the factors, which a length of step that has its factor no longer pays. By the probe a solve of `logic_1k` may take 13.1 directions before an exact one is cheaper, and the run gave up at 9.0. At 3 ns in the run: `logic_1k_rc` 0.932, `logic_1k` 0.961, `u_logic_1v0` 0.980, `logic_1k_t50` 0.995 of the time, nothing slower than 1.005.
+- **What failed.** Both lines asked that the choice lose at most 3% to a pinned solver on every circuit. After the first change `logic_1k` lost 3.3% and `logic_1k_rc` 8.6%; after the second `logic_1k_rc` still 4.0%.
+- **Accuracy.** 160 pairs at moved tolerances on `digital_pll@30`: held less exact +0.016% of ngspice's rms error (standard error 0.030), where 0.5 was allowed.
+- **Lesson.** A price is part of the code it prices: whoever speeds a sweep up must read the prices again. And one price for two questions (is it worth starting, is it worth going on) is wrong for one of them.
+- **What would improve or reopen it.** An unknown of an exact factor at a price of its own (23 ns fits better), which would close the 4.0%.
+- **Best number.** 1.87x (measured in core, `u_wired_mesh`). **Where:** `src/plan/holding.zig`; [BENCH 38](../../BENCH.md), [zen2-in-run.txt](../../../research/held/logs/zen2-in-run.txt).
+
 ### Y5b Fixed passes with a device-free factor (splitting, IMEX): DISCARDED
 
 **2026-12-22, campaign, both paths.** On a card: closed: the fixed passes diverge, by 1.3 a pass at 1 ps and 12.8 at 10 ps on real structure, whatever runs them. With Krylov in place of passes it is the card batch's held device-free matrix.

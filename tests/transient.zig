@@ -2,8 +2,8 @@
 //! step, a ringing RLC), the observed order of each integrator inside the
 //! loop, the research collection's hand-worked transient of the shared
 //! example, charge conservation on a floating capacitor network,
-//! breakpoints landed bit for bit, lanes against their runs alone and one
-//! worker against several.
+//! breakpoints landed bit for bit, crossings located as events, lanes
+//! against their runs alone and one worker against several.
 //! Cites: circuit-sim-by-hand `analyses/03-transient.md` sections 2 and 3
 //! and `scripts/models.py` (`tran`), through `tests/fixtures/transient.zon`;
 //! ngspice `dctran.c` through the `spice-engine` skill, step 4; build brief
@@ -149,12 +149,14 @@ test "an RC driven by a ramp follows its closed form within its tolerance, tight
     }
 }
 
-test "a transient with no device refactors exactly when its step weight changes, one with a device every iteration" {
+test "a transient with no device refactors exactly when its step weight changes and solves again only then, one with a device every iteration" {
     // Oracle: the loop's own record of the step weight changing, the attempts that
     // restamped the companion (`Steps.restamps`), a comparison of other code; and its
     // Newton iterations. The RC's matrix is `G + w C`: its factor stands within an attempt
     // and across attempts of one step size (the step held at `step_max` once the ramp
     // has passed), so it refactors once per restamp and far less often than it iterates.
+    // Linear algebra gives the count of its solves: one lands on an attempt's solution, and
+    // a second tells of the factor, so each new factor has one (DECISIONS SC16).
     // The tank's LRS coil is a device: its matrix moves with the iterate, so it
     // refactors every iteration. Both results stay within the closed form's tolerance
     // of the RC test above (not repeated here).
@@ -175,6 +177,7 @@ test "a transient with no device refactors exactly when its step weight changes,
     try testing.expectEqual(held.restamps, held.factors);
     try testing.expect(held.restamps >= 1);
     try testing.expect(2 * held.factors < held.iterations);
+    try testing.expectEqual(held.accepted + held.rejected + held.factors, held.iterations);
 
     var tank = try tankCircuit(gpa, 1e-6, 0.1, 1e-9);
     defer tank.deinit();
@@ -418,6 +421,50 @@ test "every breakpoint of a pulse train is an accepted time, bit for bit" {
     };
     try testing.expectEqual(@as(u32, 12), found);
     try testing.expectEqual(end, time(result, result.npoints - 1));
+}
+
+test "events located on the dense output match a tight run's crossings, each an accepted time" {
+    // Oracle: the crossings of v(out) through the level midway between its operating
+    // points at 0.9 V and 1.1 V in, found at reltol 1e-7 (round 2's event deck,
+    // `x5_step_machine.py`). At reltol 1e-3 there must be the same number of events,
+    // each within 1 us (the edge) of those, and every event time must be one of the
+    // run's accepted times bit for bit: an event is a step cut on its dense output,
+    // or a retry landed on it, never a time in between.
+    const gpa = testing.allocator;
+    var pool: exec.Pool = try .init(gpa, testing.io, 1);
+    defer pool.deinit(gpa);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const period: f64 = 2e-3;
+    // 0.9 V to 1.1 V and back, 1 us edges, the first rise at half a period.
+    var circuit = try shared_example.buildDriven(gpa, .reference, .{ .pulse = .{ .low = 0.9, .high = 1.1, .delay = period / 2, .rise = 1e-6, .fall = 1e-6, .width = period / 2 - 1e-6, .period = period } });
+    defer circuit.deinit();
+    const out = 4;
+    const levels = levels: {
+        var ledger: probe.Ledger = try .init(gpa, 1, 2);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{
+            .circuit = &circuit,
+            .queries = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("op"), .params = 1 } },
+            .parameters = .{ .op = &.{ .{ .source = .from(1), .volts = 0.9 }, .{ .source = .from(1), .volts = 1.1 } } },
+            .machine = &machine,
+        });
+        break :levels [2]f64{ report.results[0].data[out], report.results[1].data[out] };
+    };
+    const crossings = [_]tran.Crossing{.{ .node = .from(out), .threshold = (levels[0] + levels[1]) / 2 }};
+    const transient: tran.Params = .{ .end = 4 * period, .print_step = period / 10, .crossings = &crossings };
+    const tight = try runTransients(gpa, arena.allocator(), &pool, .{ .circuit = &circuit, .transients = &.{transient}, .accuracy = .{ .reltol = 1e-7 } });
+    const ran = try runTransients(gpa, arena.allocator(), &pool, .{ .circuit = &circuit, .transients = &.{transient}, .accuracy = .{ .reltol = 1e-3 } });
+    // Edges at every half period from the first rise; the eighth falls at the end.
+    try testing.expectEqual(@as(usize, 7), tight.events[0].len);
+    try testing.expectEqual(tight.events[0].len, ran.events[0].len);
+    try testing.expectEqual(@as(u32, @intCast(ran.events[0].len)), ran.steps[0].events);
+    for (ran.events[0], tight.events[0]) |event, want| {
+        try testing.expect(@abs(event - want) < 1e-6);
+        for (0..ran.results[0].npoints) |point| {
+            if (time(ran.results[0], point) == event) break;
+        } else return error.EventNotAnAcceptedTime;
+    }
 }
 
 test "each lane of a transient sweep equals its run alone, and one worker equals several, bitwise" {

@@ -1,0 +1,81 @@
+# 6. Building with blocks
+
+## Subcircuits
+
+A subcircuit is a circuit with a name and a list of nodes to connect to. You write it once and call it with `X`.
+
+```spice
+A buffer from two inverters
+.model nch nmos level=1 vto=0.4 kp=200u
+.model pch pmos level=1 vto=-0.4 kp=100u
+
+.subckt inv in out vdd wn=1u
+mn out in 0   0   nch w={wn}   l=0.18u
+mp out in vdd vdd pch w={2*wn} l=0.18u
+.ends
+
+.subckt buffer in out vdd
+x1 in  mid vdd inv
+x2 mid out vdd inv wn=4u
+.ends
+
+vsup vdd 0 1.8
+vin  in  0 1.8
+xb   in out vdd buffer
+.op
+.save v(out) v(xb.mid)
+.end
+```
+
+```text
+Operating Point: 1 point
+  v(out)                   1.800000e0
+  v(xb.mid)                1.163571e-9
+```
+
+- The nodes on the `.subckt` line are its connections, matched by position with those of the call.
+- All other nodes inside are its own. From outside, `mid` in `xb` is `xb.mid`, and an element inside is `xb.x1.mn`.
+- `wn=1u` on the `.subckt` line is a parameter with a default. A call may give another value. A `.param` inside the body is a parameter too, and a call may give it as well.
+- A value on a call may name the call's others: `xm d g s b nfet w=2u nf=4 ad='w/nf*0.2u'`, the way layout tools write it. It means the block's plain numbers first, given or default, then what the call computes before it in the block's order, and only then what the caller calls so.
+- `m=4` on a call makes four of it side by side.
+- A subcircuit may call others and define its own. It may not call itself.
+- `.model` cards inside a subcircuit belong to it alone.
+
+`.global vdd` makes one node the same everywhere, so that it need not be on every list. Use it for supplies, if at all: a list you can read is worth more than a line saved.
+
+## Files
+
+```text
+.include "cells/logic.inc"
+.lib "corners.lib" fast
+```
+
+`.include` reads a file in place. `.lib file name` reads one named part of a file, which looks like this:
+
+```text
+.lib fast
+.param speed=1.2
+.include "fast_models.inc"
+.endl
+.lib slow
+...
+.endl
+```
+
+A path is found from the folder of the file that names it, not from where you stand. A file is read once, however often it is named.
+
+## Conditions
+
+```text
+.if (corner == 1)
+.include "fast.inc"
+.elseif (corner == 2)
+.include "slow.inc"
+.else
+.include "typical.inc"
+.endif
+```
+
+The condition is any expression of parameters defined above it. The branches not taken are not read at all, so what they name need not exist. Inside a subcircuit a condition may not use that subcircuit's own parameters: they differ from call to call.
+
+Next: [analyses](7-analyses.md).

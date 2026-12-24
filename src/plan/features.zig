@@ -66,6 +66,9 @@ pub const ModelCount = struct {
     /// file, as the model library sizes its chunks by (`kernel.library`). 0
     /// when not counted.
     outputs: u32 = 0,
+    /// Whether a terminal steers it and draws no DC current, as a gate does (`device.gated`):
+    /// at DC such devices part a circuit into small components, and a base does not.
+    gated: bool = false,
     /// The model a kernel serves the cards of: its row prices the kernel
     /// while the kernel has none. Empty for a model.
     model: []const u8 = "",
@@ -107,8 +110,9 @@ pub const FixedNodes = enum(u8) {
     other_solver,
 };
 
-/// What a transient asks for, or its circuit holds, that replay on a budget
-/// was not judged with: the planner then never chooses it (DECISIONS RB5).
+/// What a transient asks for that replay on a budget was not judged with:
+/// the planner then never chooses it (DECISIONS RB5). What a circuit holds is
+/// no bar: a batch that cannot replay is evaluated whole beside those that do (RB9).
 pub const ReplayBar = enum(u8) {
     none,
     /// A row asks for ngspice's own point; replay publishes the one after Newton's last update.
@@ -117,10 +121,6 @@ pub const ReplayBar = enum(u8) {
     grid_or_method,
     /// A row watches crossings, which are found on the published points.
     crossings,
-    /// A model keeps state from step to step.
-    kept_state,
-    /// The session asks the noise of a transient, which is linear about its points (TN1).
-    noise_read,
 };
 
 /// Everything the planner knows about one query. Plain data; every count is
@@ -162,8 +162,6 @@ pub const Features = struct {
 
     /// The share of elements that are linear parasitics, 0 to 1.
     linear_parasitic_share: f64 = 0,
-    /// The share of the circuit that is digital, 0 to 1; it sets the per-step overhead.
-    digital_share: f64 = 0,
     /// The fraction of device evaluations whose inputs repeat another's bit for bit, 0 to 1.
     duplicate_state_fraction: f64 = 0,
 

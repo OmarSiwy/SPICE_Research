@@ -8,19 +8,16 @@
 //! (`policy.judge`, `afterFailure`, `afterLanding`, `floor`), or, on a fixed
 //! grid, accepts every converged step. A caller may run either ahead on a
 //! copy and drop it. `Clock` holds one state a lane, one array per field,
-//! and moves every running lane of a batch by the same two functions. B5's grid
-//! takes each step in two stages, the trapezoid to `gamma h` and Gear-2 to
-//! `h` (`step_machine.zig`), with its own estimate and no restart after a
-//! breakpoint. An event located inside a step its grid accepts either cuts
-//! the step there or rejects it and aims the next attempt at the event
+//! and moves every running lane of a batch by the same two functions. An
+//! event located inside a step its grid accepts either cuts the step there
+//! or rejects it and aims the next attempt at the event
 //! (`events.locate.Decision`).
 //! Lanes are independent: a lane's grid depends on its own values only.
 //! Cites: ngspice `dctran.c` (the order, the first step, landing on a
 //! breakpoint, the cut after a Newton failure) through the `spice-engine`
 //! skill's NUMERICS.md; build brief 4.7 and decision 6.12; ESpice
-//! `development` `src/analysis/tran/Sim.zig` (`end`), `host_ops.zig`
-//! (`attempt`, the first iterate's factor) and `trbdf2.zig` (`step`,
-//! `accept`) at a5364cd (docs/PROVENANCE.md).
+//! `development` `src/analysis/tran/Sim.zig` (`end`) and `host_ops.zig`
+//! (`attempt`, the first iterate's factor) at a5364cd (docs/PROVENANCE.md).
 //!
 //! Contents:
 //! - `pub const Status = enum(u8)`: where a lane stands.
@@ -53,7 +50,6 @@ const events = @import("events");
 const coefficients = @import("coefficients.zig");
 const Past = @import("past.zig").Past;
 const policy = @import("policy.zig");
-const step_machine = @import("step_machine.zig");
 
 /// Where one lane stands.
 pub const Status = enum(u8) {
@@ -73,9 +69,6 @@ pub const Grid = enum(u8) {
     /// order from the start (Gear-2 opens with backward Euler): the grid of
     /// the research collection's hand-worked runs and of order tests.
     fixed,
-    /// B5's: each step two stages (`step_machine.zig`), its bound from the
-    /// three rates inside the step, no order drop and no cut after a breakpoint.
-    tr_bdf2,
 };
 
 /// What one lane's run is asked for.
@@ -87,6 +80,8 @@ pub const Lane = struct {
     kind: Grid,
     /// The method: the trapezoid or Gear-2, or backward Euler on a fixed grid.
     method: coefficients.Method,
+    /// A breakpoint of the run and of no source (`events.breakpoints.Run`); past the end for none.
+    corner: f64 = std.math.inf(f64),
 };
 
 /// The companion weights of every lane's attempt (`coefficients.Weights`),
@@ -97,8 +92,6 @@ pub const Weights = struct {
     previous: []f64,
     before: []f64,
     slope: []f64,
-    /// On the stage point of the step (B5's second stage).
-    stage: []f64,
     /// The first iterate's factor, ngspice's MODEINITPRED `xfact`: the
     /// first iterate is the point the attempt starts from plus this times
     /// its difference from the point before (`Past.predict`).
@@ -106,7 +99,7 @@ pub const Weights = struct {
 };
 
 /// `Weights` of one attempt.
-pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, stage: f64, predict: f64 };
+pub const StepWeights = struct { current: f64, previous: f64, before: f64, slope: f64, predict: f64 };
 
 /// What one lane's attempt ended with.
 pub const Outcome = struct {
@@ -127,17 +120,13 @@ pub const Result = enum(u8) {
     accepted,
     /// The attempt is taken again from the last accepted point.
     rejected,
-    /// The attempt was a step's first stage: its point is the step's stage
-    /// point, and the second stage starts from it.
-    staged,
 
     /// The planes of a past the result moves for its lane (`Past.accept`,
-    /// `Past.stage`, `Past.discard`), over two quantities.
+    /// `Past.discard`), over two quantities.
     pub fn planesMoved(result: Result) u64 {
         return switch (result) {
             .idle => 0,
             .accepted => 8,
-            .staged => 4,
             .rejected => 1,
         };
     }
@@ -148,8 +137,6 @@ pub const Result = enum(u8) {
 /// Invariant: while it runs, `time + step` lies at or before the lane's end.
 pub const State = struct {
     status: Status = .running,
-    /// Which stage of a two-stage step the attempt is: 0 or 1.
-    stage: u8 = 0,
     /// The order the attempt integrates at: 1 is backward Euler.
     order: u8,
     /// Whether the attempt ends on a breakpoint.
@@ -167,8 +154,6 @@ pub const State = struct {
     /// Where the attempt's step ends: `time + step`, or the breakpoint itself
     /// when it lands on one, so a breakpoint is reached bit for bit.
     target: f64 = 0,
-    /// The time the attempt solves at: the step's end, or its stage point.
-    at: f64 = 0,
     /// A time the next attempt must end on (an event located inside a
     /// rejected step), or NaN.
     aimed: f64 = std.math.nan(f64),
@@ -189,7 +174,7 @@ pub const State = struct {
     pub fn init(lane: Lane, first_breakpoint: f64) State {
         if (lane.kind != .fixed) assert(lane.method.order() == 2);
         const first = switch (lane.kind) {
-            .ngspice, .tr_bdf2 => policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint),
+            .ngspice => policy.firstStep(lane.print_step, lane.end, lane.grid, first_breakpoint),
             .fixed => lane.print_step,
         };
         assert(first > 0);
@@ -264,8 +249,7 @@ pub const Clock = struct {
     }
 
     /// Each lane's bound on its attempt from the charges' past, into
-    /// `out[0]`: B5's from the three rates inside its step on B5's grid,
-    /// else ngspice's at the lane's order, with the bound at order 2 into
+    /// `out[0]`: ngspice's at the lane's order, with the bound at order 2 into
     /// `out[1]` when some lane is at order 1 (`orders` is the scratch it is
     /// asked at). A batch of backward Euler on a fixed grid reads none.
     /// Allocates nothing. Asserts one entry per lane in every column.
@@ -274,14 +258,6 @@ pub const Clock = struct {
         assert(orders.len == lanes);
         for (out) |each| assert(each.len == lanes);
         const method = clock.lanes[0].method;
-        if (clock.lanes[0].kind == .tr_bdf2) return step_machine.bounds(.{
-            .charge_start = charges.at[1],
-            .charge_end = charges.at[0],
-            .rate_start = charges.rates[1],
-            .rate_stage = charges.stage_point[1],
-            .rate_end = charges.rates[0],
-            .steps = clock.column(.step),
-        }, accuracy, out[0], pool, width);
         if (method.order() == 1) return;
         const history: policy.History = .{
             .charges = .{ charges.at[0], charges.at[1], charges.at[2], charges.at[3] },
@@ -319,51 +295,28 @@ pub const Clock = struct {
 /// `breakpoints` (the lane's, its end last; merged within the grid's
 /// `merge`) or onto the time it is aimed at. The weights are backward
 /// Euler's at order 1, else the lane's method's, from the attempt's step and
-/// the last step taken; on B5's grid, its stage's
-/// (`step_machine.stageWeights`). The first iterate's factor is the
-/// attempt's step over the last step taken (on B5's grid, the first
-/// stage's), the second stage's over the first's for B5's second stage, 0
-/// before the first accepted step (ESpice `host_ops.zig` and `trbdf2.zig`).
+/// the last step taken. The first iterate's factor is the attempt's step over
+/// the last step taken, 0 before the first accepted step (ESpice `host_ops.zig`).
 /// Asserts a running state short of its end.
 pub fn propose(lane: Lane, breakpoints: []const f64, state: State) struct { State, StepWeights } {
     assert(state.status == .running);
     assert(state.time < lane.end);
     var next = state;
-    if (state.stage == 0) {
-        var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge);
-        next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
-        if (state.aimed < next.target) {
-            clipped = .{ .step = state.aimed - state.time, .lands = true };
-            next.target = state.aimed;
-        }
-        next.step = clipped.step;
-        next.lands = clipped.lands;
-        next.saved = state.proposed;
+    var clipped = events.breakpoints.clip(state.time, state.proposed, lane.grid.step_max, breakpoints, lane.grid.merge, if (lane.kind == .fixed) .proposed else .equal);
+    next.target = if (clipped.lands) breakpointAfter(breakpoints, state.time, lane.grid.merge) else state.time + clipped.step;
+    if (state.aimed < next.target) {
+        clipped = .{ .step = state.aimed - state.time, .lands = true };
+        next.target = state.aimed;
     }
-    const step = next.step;
-    var w: coefficients.Weights = undefined;
-    var on_stage: f64 = 0;
-    var predict: f64 = undefined;
-    switch (lane.kind) {
-        .ngspice, .fixed => {
-            const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
-            w = coefficients.weights(method, step, state.taken);
-            next.at = next.target;
-            predict = step / state.taken;
-        },
-        .tr_bdf2 => {
-            const stage = step_machine.stageWeights(state.stage, step, state.accepted == 0);
-            w = stage.weights;
-            on_stage = stage.on_stage;
-            const gamma = step_machine.gamma;
-            next.at = if (state.stage == 0) state.time + gamma * step else next.target;
-            predict = if (state.stage == 0) gamma * step / state.taken else (1 - gamma) / gamma;
-        },
-    }
+    next.step = clipped.step;
+    next.lands = clipped.lands;
+    next.saved = state.proposed;
+    assert(next.target <= lane.end + lane.grid.merge);
+    const method: coefficients.Method = if (state.order == 1) .backward_euler else lane.method;
+    const w = coefficients.weights(method, next.step, state.taken);
     // Before the first accepted step the point before is the start itself.
-    if (state.accepted == 0 and state.stage == 0) predict = 0;
-    assert(next.at <= lane.end + lane.grid.merge);
-    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .stage = on_stage, .predict = predict } };
+    const predict = if (state.accepted == 0) 0 else next.step / state.taken;
+    return .{ next, .{ .current = w.current, .previous = w.previous, .before = w.before, .slope = w.slope, .predict = predict } };
 }
 
 /// Where `outcome` leaves `state`, whose attempt it ended, and what became
@@ -378,15 +331,9 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
     if (state.status != .running) return .{ next, .idle };
     const step = state.step;
     const first = state.accepted == 0;
-    if (lane.kind == .tr_bdf2 and state.stage == 0 and outcome.converged) {
-        next.stage = 1;
-        return .{ next, .staged };
-    }
-    next.stage = 0;
     var judged: policy.Verdict = switch (lane.kind) {
         .ngspice => if (outcome.converged) policy.judge(state.order, step, outcome.bound, outcome.promoted, first) else policy.afterFailure(step),
         .fixed => if (outcome.converged) .{ .accept = true, .next = lane.print_step, .order = lane.method.order() } else policy.afterFailure(step),
-        .tr_bdf2 => if (outcome.converged) step_machine.judge(step, outcome.bound, first) else policy.afterFailure(step),
     };
     // An event inside a step that stands either ends it there or sends it back.
     if (judged.accept) switch (outcome.event) {
@@ -426,8 +373,6 @@ pub fn verdict(lane: Lane, breakpoints: []const f64, state: State, outcome: Outc
             next.proposed = policy.afterLanding(next.proposed, next.saved, gap, lane.grid);
         },
         .fixed => {},
-        // B5 takes back the step the clip saved: no restart.
-        .tr_bdf2 => next.proposed = @min(next.saved, lane.grid.step_max),
     };
     if (next.time >= lane.end - lane.grid.merge) next.status = .done;
     return .{ next, .accepted };
@@ -461,8 +406,8 @@ test "a lane lands on each breakpoint exactly, restarts at order 1 a tenth short
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .trapezoid };
     var clock: Clock = try .init(gpa, &.{lane}, &.{ 4, 10 }, &.{ 0, 2 });
     defer clock.deinit(gpa);
-    var columns: [6][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
+    var columns: [5][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
     try testing.expectApproxEqRel(@as(f64, 1e-3), clock.column(.proposed)[0], 1e-15);
     var landed_at_four = false;
     for (0..200) |_| {
@@ -492,8 +437,8 @@ test "a lane that keeps failing Newton fails under the shortest step; its neighb
     const lane: Lane = .{ .end = 10, .print_step = 1, .grid = .of(2), .kind = .ngspice, .method = .gear2 };
     var clock: Clock = try .init(gpa, &.{ lane, lane }, &.{ 10, 10 }, &.{ 0, 1, 2 });
     defer clock.deinit(gpa);
-    var columns: [6][2]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
+    var columns: [5][2]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
     var attempts: u32 = 0;
     while (clock.column(.status)[0] == .running) : (attempts += 1) {
         clock.attempt(weights);
@@ -516,8 +461,8 @@ test "a grid judged ahead on a copy leaves the state it started from, and the re
     const breakpoints = [_]f64{ 4, 10 };
     var clock: Clock = try .init(gpa, &.{lane}, &breakpoints, &.{ 0, 2 });
     defer clock.deinit(gpa);
-    var columns: [6][1]f64 = undefined;
-    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .stage = &columns[4], .predict = &columns[5] };
+    var columns: [5][1]f64 = undefined;
+    const weights: Weights = .{ .current = &columns[0], .previous = &columns[1], .before = &columns[2], .slope = &columns[3], .predict = &columns[4] };
     const outcomes = [_]Outcome{ .{ .converged = true, .bound = 1, .promoted = 1 }, .{ .converged = true, .bound = 1e-3, .promoted = 5e-3 }, .{ .converged = false, .bound = 0, .promoted = 0 } };
     for (0..40) |round| {
         if (!clock.running()) break;

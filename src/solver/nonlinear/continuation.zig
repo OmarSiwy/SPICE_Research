@@ -50,7 +50,9 @@
 //!     - `pub fn waits(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn startDeviceGmin(ladder: *Ladder, lane: usize) u16`
 //!     - `pub fn startSettled(ladder: *Ladder, lane: usize) u16`
+//!     - `pub fn acceptSettled(ladder: *Ladder, lane: usize) void`
 //!     - `pub fn startsCold(ladder: Ladder, lane: usize) bool`
+//!     - `pub fn ends(ladder: Ladder, lane: usize) bool`
 //!     - `pub fn loading(ladder: Ladder) bool`
 //!     - `pub fn advance(ladder: *Ladder, state: *newton.State, x: []f64) bool`
 
@@ -272,11 +274,27 @@ pub const Ladder = struct {
         return ladder.options.itl1;
     }
 
+    /// Ends the climb of `lane`, which failed on every rung, at the point the
+    /// caller let it settle at: no solve can confirm one whose level only a charge holds.
+    pub fn acceptSettled(ladder: *Ladder, lane: usize) void {
+        _ = ladder.startSettled(lane);
+        _ = ladder.finish(lane, .transient);
+    }
+
     /// Whether `lane` has just been moved to a plain Newton from zero, which
     /// begins as the first solve of a session does, junctions included. The
     /// ladder's own rungs from zero do not.
     pub fn startsCold(ladder: Ladder, lane: usize) bool {
         return ladder.moved[lane] and ladder.phases[lane] == .cold;
+    }
+
+    /// Whether `lane` is on a solve of the circuit as it is, whose point
+    /// would end its climb: nothing loaded, the devices' own `gmin`.
+    pub fn ends(ladder: Ladder, lane: usize) bool {
+        return switch (ladder.phases[lane]) {
+            .converged, .failed, .waiting => false,
+            else => !ladder.loads(lane) and ladder.device_gmin[lane] == 0,
+        };
     }
 
     /// Whether some lane's solve loads a diagonal, scaled sources or holds:
@@ -632,7 +650,7 @@ const Start = enum(u8) {
 };
 
 comptime {
-    assert(@sizeOf(Record) <= 32);
+    assert(@sizeOf(Record) <= 64);
     assert(@sizeOf(Phase) == 1);
     assert(@sizeOf(Start) == 1);
     // A failure leaves at most `rungs.source_raise_max`; each further failure divides the raise by

@@ -8,10 +8,8 @@
 //! its run alone. Integration is in charge form (`f(x) + dq(x)/dt = 0`,
 //! never `C dv/dt` with a frozen `C`), by the trapezoid or Gear-2 with
 //! backward Euler at order 1, on ngspice's grid (`solver.integrate.policy`)
-//! or on fixed steps; source edges are landed by clipping. Under B5 (the
-//! plan's `step_machine`) each step is TR-BDF2's two stages with its own
-//! estimate, and the dense output of every accepted step is audited at its
-//! Gauss points. A watched crossing is located on each accepted step's
+//! or on fixed steps; source edges are landed by clipping.
+//! A watched crossing is located on each accepted step's
 //! dense output and settled by decision 6.12 after one device evaluation
 //! there; there is no joint solve for the crossing time. A step's
 //! spine, each stage one region: the attempt, its weights and its first
@@ -23,9 +21,8 @@
 //! `factor`, `solve`, `converge`); the new point's charges and its
 //! truncation bound (`step_control`); crossings located (`events`, in a
 //! batch that watches any) and checked (`evaluate`, `assemble`); each
-//! lane's verdict (`step_control`);
-//! B5's audit (`evaluate`, `assemble`); the accepted lanes' past moved, the
-//! staged lanes' stage point kept and the rejected lanes' iterate restored
+//! lane's verdict (`step_control`); the accepted lanes' past moved and the
+//! rejected lanes' iterate restored
 //! (`commit_snapshot`); and the accepted points recorded (`output`). The
 //! symbolic factor is the topology's, replayed every iteration of every step.
 //! Cites: circuit-sim-by-hand `analyses/03-transient.md` (R1, R2, R4; the
@@ -37,11 +34,11 @@
 //! - `pub const name`, `pub const requires`, `pub const default_technique`, `pub const forms_lane_batches`, `pub const family`, `pub const reduces`
 //! - `pub const iterations_estimate`: the planner's guess of a row's Newton iterations.
 //! - `pub const SourceId`: a voltage source of the circuit, by table row.
-//! - `pub const Integrator = enum(u8)`: the plan's choice of integrator.
 //! - `pub const Start = union(enum)`: where a lane starts.
 //! - `pub const Published = enum(u8)`: the point of a converged step a row publishes.
 //! - `pub const Crossing = struct`: a level a node's crossing of is an event.
 //! - `pub const Params = struct`: one transient.
+//!     - `pub fn corner(params: Params) f64`
 //! - `pub fn schema(circuit: *const Circuit) core.QuerySchema`
 //! - `pub fn depends(params: Params) registry.analysis.Prerequisites`
 //! - `pub fn evaluations(params: Params, circuit: *const Circuit) u64`
@@ -97,10 +94,6 @@ pub const iterations_estimate = 300;
 /// A voltage source of the circuit: a row of its source table.
 pub const SourceId = core.Handle("voltage_source");
 
-/// The plan's integrator, by its tag name in `plan.Integrator`: the
-/// incumbent (the trapezoid or Gear-2 on ngspice's grid), or B5.
-pub const Integrator = enum(u8) { trapezoid_gear2, step_machine };
-
 /// Where a lane starts at t = 0.
 pub const Start = union(enum) {
     /// At the operating point of this row of the session's `op` table,
@@ -141,6 +134,13 @@ pub const Params = struct {
     volts: f64 = 0,
     /// The crossings this lane watches; the caller owns them for the run.
     crossings: []const Crossing = &.{},
+
+    /// The breakpoint ngspice's grid has where no source has one: the first
+    /// print step of a run from given values (`dctran.c`, `uic`), "to reduce
+    /// ringing of current in devices"; infinity for none (DECISIONS SC14).
+    pub fn corner(params: Params) f64 {
+        return if (params.start == .initial and params.grid == .ngspice) params.print_step else std.math.inf(f64);
+    }
 };
 
 /// The most attempts one lane batch may take before a bug is assumed.
@@ -179,7 +179,6 @@ pub fn Context(comptime T: type) type {
         pool: *exec.Pool,
         width: exec.Width,
         site: assembly.Site,
-        integrator: Integrator = .trapezoid_gear2,
         /// Whether the Newton iterations run bit-equal bypass (registered item 6)
         /// or replay linear models on a budget (`ce-budget`).
         bypass: assembly.Bypass = .none,
@@ -244,7 +243,6 @@ pub fn run(
             .restamps = batch.cache.restamps[lane],
             .evaluations = assembly.evaluations(context.circuit, batch.stage.kept, lane, batch.iterations[lane]),
             .events = batch.clock.column(.events)[lane],
-            .audit = batch.audit[lane],
         };
     }
     probe.end(published, site.io, site.ledger, site.worker, site.query, .output, @as(u64, count) * n * @sizeOf(f64));
@@ -259,15 +257,16 @@ pub fn run(
 /// `run` writes. Errors: `OutOfMemory`.
 fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: registry.analysis.Lanes, table: []const Params, outcome: registry.analysis.Outcome) Allocator.Error!bool {
     assert(context.window > 1);
-    if (lanes.count() != 1 or context.integrator != .trapezoid_gear2 or context.bypass != .none) return false;
+    if (lanes.count() != 1 or context.bypass != .none) return false;
     const row = table[lanes.parameterRow(0)];
     if (row.grid != .ngspice) return false;
     const id = lanes.rows[0].index();
     const ran = try windowed.run(T, gpa, context, .{
-        .lane = laneOf(row, .ngspice),
+        .lane = laneOf(row),
         .held = heldRow(row),
         .held_volts = row.volts,
         .start = startOf(context.system.unknown_count, lanes, 0, row, outcome),
+        .given = row.start == .initial,
         .crossings = row.crossings,
         .lanes = context.window,
         .published = .updated,
@@ -279,10 +278,10 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     return true;
 }
 
-/// What the clock is asked for by `row`, on the grid `kind`.
-fn laneOf(row: Params, kind: clock.Grid) clock.Lane {
+/// What the clock is asked for by `row`.
+fn laneOf(row: Params) clock.Lane {
     const step_max = if (row.grid == .fixed) row.print_step else integrate.policy.stepMax(row.step_max, row.print_step, row.end);
-    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = kind, .method = row.method };
+    return .{ .end = row.end, .print_step = row.print_step, .grid = .of(step_max), .kind = row.grid, .method = row.method, .corner = row.corner() };
 }
 
 /// The source row `row` holds constant, `maxInt` for none.
@@ -307,7 +306,7 @@ fn Batch(comptime T: type) type {
         /// The iterate: one entry per unknown, then ground, kept at zero.
         x: []f64,
         /// The dense output at each lane's `theta`, with ground: where a
-        /// crossing is checked and the audit samples.
+        /// crossing is checked.
         interpolated: []f64,
         /// `-r`, then the Newton step once solved; then `C x~'` of a check.
         dx: []f64,
@@ -324,19 +323,21 @@ fn Batch(comptime T: type) type {
         jacobian_step: []f64,
         stamped: []f64,
         /// The attempt's weights per lane: of `C` and on each plane `Past.reads` gives.
-        weights: [6][]f64,
-        /// Each lane's bound at its order, at order 2, and B5's.
+        weights: [5][]f64,
+        /// Each lane's bound at its order, and at order 2.
         bounds: [2][]f64,
-        /// Where in its step each lane's crossing or audit sample lies.
+        /// Where in its step each lane's crossing lies.
         theta: []f64,
-        /// The worst defect each lane's audit has seen; NaN without B5.
-        audit: []f64,
         orders: []u8,
         outcomes: []clock.Outcome,
         results: []clock.Result,
         flags: [3][]bool,
         /// Newton iterations each lane has run.
         iterations: []u32,
+        /// Lanes that start from voltages the caller gave, and the scratch
+        /// their first step's balance works in; empty where there are none.
+        given: []bool,
+        room: []f64,
         /// The key of the batch's factor, which stands while no lane's step
         /// weight moves (no device), and each lane's restamps.
         cache: solver.linear.cache.Cache,
@@ -356,7 +357,6 @@ fn Batch(comptime T: type) type {
         unknowns: Past,
         /// The devices' own charges, which bound the step on ngspice's grid.
         bounding: assembly.StepCharges,
-        ledger: integrate.defect.Ledger,
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
@@ -388,7 +388,7 @@ fn Batch(comptime T: type) type {
             inline for (.{ "weights", "bounds", "flags" }) |field| for (&@field(self, field)) |*column| {
                 column.* = try own.alloc(std.meta.Child(@TypeOf(column.*)), count);
             };
-            inline for (.{ "stamped", "theta", "audit", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes", "published" }) |field| {
+            inline for (.{ "stamped", "theta", "held_volts", "orders", "outcomes", "results", "iterations", "held", "lanes", "published" }) |field| {
                 @field(self, field) = try own.alloc(std.meta.Child(@FieldType(Self, field)), count);
             }
             const crossing_lists = try own.alloc([]const Crossing, count);
@@ -402,16 +402,14 @@ fn Batch(comptime T: type) type {
                 // One bound kernel serves the batch: its lanes share the method.
                 assert(row.method == table[lanes.parameterRow(0)].method);
                 if (row.source != .none) assert(row.source.index() < context.circuit.voltage_sources.volts.len);
-                const kind: clock.Grid = if (context.integrator == .step_machine) .tr_bdf2 else row.grid;
-                if (kind == .tr_bdf2) assert(row.grid == .ngspice);
-                lane.* = laneOf(row, kind);
+                lane.* = laneOf(row);
                 held.* = heldRow(row);
                 held_volts.* = row.volts;
                 longest = @max(longest, row.end);
                 watched.* = row.crossings;
                 // The spine refused a row that asks for a point the run does not publish.
-                self.published[index] = integrate.published.publishedBy(row.published, context.window, context.integrator == .step_machine, context.bypass == .budget).?;
-                run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.* };
+                self.published[index] = integrate.published.publishedBy(row.published, context.window, context.bypass == .budget).?;
+                run_of.* = .{ .end = row.end, .merge = lane.grid.merge, .held = held.*, .corner = lane.corner };
             }
             self.watch = try .init(own, crossing_lists);
             self.starts = try own.alloc(u32, count + 1);
@@ -420,7 +418,6 @@ fn Batch(comptime T: type) type {
             self.charges = try .init(own, @intCast(n), count);
             self.unknowns = try .init(own, @intCast(n), count);
             self.bounding = try .init(own, context.circuit, context.layout, count);
-            self.ledger = try .init(own, @intCast(n), count);
             self.stage = try .init(own, context.circuit, context.layout, count, context.bypass);
             if (context.bypass == .budget) try self.stage.replay(own, context.circuit, context.layout, .of(context.accuracy, longest), context.pool.workerCount());
             self.planes = try .init(own, context.system, count);
@@ -428,9 +425,11 @@ fn Batch(comptime T: type) type {
             self.cache = try .init(own, count);
             // Last, and from `gpa`: a factor may allocate as the loop runs.
             self.numeric = try .init(gpa, context.linear, count);
+            self.given = try own.alloc(bool, count);
+            for (self.given, 0..) |*given, lane| given.* = table[lanes.parameterRow(lane)].start == .initial;
+            self.room = if (std.mem.findScalar(bool, self.given, true) == null) &.{} else try own.alloc(f64, solver.nonlinear.balance.roomOf(context));
             @memset(self.iterations, 0);
             @memset(self.stamped, std.math.nan(f64));
-            @memset(self.audit, if (context.integrator == .step_machine) 0 else std.math.nan(f64));
             @memset(unknown_planes[0 .. 2 * (plane + count)], 0);
             return self;
         }
@@ -467,10 +466,10 @@ fn Batch(comptime T: type) type {
             @memset(self.flags[0], true);
             assembly.acceptStep(context.circuit, context.layout, &self.stage, self.x, self.flags[0], context.pool, context.width, site);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-            T.charges(context.system, self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, unknowns, self.dx, context.pool, context.width);
             self.charges.start(self.dx);
             self.unknowns.start(unknowns);
-            self.bounding.start(context.circuit, self.stage, self.x, context.pool, context.width);
+            self.bounding.start(context.circuit, &self.stage, self.x, context.pool, context.width);
             if (self.stage.kept) |*kept| @memset(kept.evaluations, 0);
         }
 
@@ -478,7 +477,7 @@ fn Batch(comptime T: type) type {
         fn attempt(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const site = context.site;
             const count = self.lane_count;
-            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .stage = self.weights[4], .predict = self.weights[5] };
+            const weights: clock.Weights = .{ .current = self.weights[0], .previous = self.weights[1], .before = self.weights[2], .slope = self.weights[3], .predict = self.weights[4] };
 
             // The attempt, its weights, and its first iterate limited against the point it leaves.
             const controlled = probe.begin(site.io);
@@ -486,7 +485,7 @@ fn Batch(comptime T: type) type {
             const attempting: u64 = std.mem.countScalar(clock.Status, self.clock.column(.status), .running);
             assembly.seedLimits(context.circuit, context.layout, &self.stage, self.x, context.pool);
             for (self.flags[0], self.clock.column(.status)) |*running, status| running.* = status == .running;
-            self.unknowns.predict(self.weights[5], self.clock.column(.stage), self.flags[0], self.x, context.pool, context.width);
+            self.unknowns.predict(self.weights[4], self.flags[0], self.x, context.pool, context.width);
             probe.end(controlled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
 
             const stamping = probe.begin(site.io);
@@ -498,11 +497,11 @@ fn Batch(comptime T: type) type {
                 items += self.jacobian_step.len;
             }
             if (context.system.replayed != null) self.stage.expect(self.weights[0]);
-            self.stampSources(context, self.clock.column(.at));
+            self.stampSources(context, self.clock.column(.target));
             probe.end(stamping, site.io, site.ledger, site.worker, site.query, .stamp_linear, items);
 
             const assembled = probe.begin(site.io);
-            const read: [4][]const f64 = .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] };
+            const read = self.onPast();
             integrate.companion.history(context.pool, context.width, read, self.charges.reads(), self.history[0]);
             integrate.companion.history(context.pool, context.width, read, self.unknowns.reads(), self.history[1]);
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, 2 * @as(u64, context.system.unknown_count) * count);
@@ -516,7 +515,6 @@ fn Batch(comptime T: type) type {
                 if (result == .accepted) self.watch.settle(lane, self.x);
             }
             probe.end(settled, site.io, site.ledger, site.worker, site.query, .step_control, attempting);
-            if (context.integrator == .step_machine) self.audited(context);
             self.commit(context);
         }
 
@@ -528,7 +526,9 @@ fn Batch(comptime T: type) type {
             T.stampSources(context.system, &self.planes, self.base, self.volts);
         }
 
-        /// Newton on every running lane of the attempt, each limited to `itl4`.
+        /// Newton on every running lane of the attempt, each limited to
+        /// `itl4`. Without a device a step is one linear solve: a second
+        /// iteration then only tests the factor, and runs on a new one.
         fn solve(self: *Self, gpa: Allocator, context: Context(T)) Allocator.Error!void {
             const unknowns = self.x[0 .. @as(usize, context.system.unknown_count) * self.lane_count];
             const site = context.site;
@@ -538,16 +538,19 @@ fn Batch(comptime T: type) type {
             }
             const step: T.Companion = .{ .weights = self.weights[0], .jacobian_step = self.jacobian_step, .history = self.history[0] };
             const linearised: T.Linearised = .{ .circuit = context.circuit, .layout = context.layout, .system = context.system, .stage = &self.stage, .planes = &self.planes };
-            for (0..context.accuracy.itl4) |_| {
+            const renewed = context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] });
+            // The updated point is moved by the last iteration, so both run where it is published.
+            const options: newton.Options = if (!renewed and self.cache.confirmed and std.mem.findScalar(Published, self.published, .updated) == null) .linear else .of(context.accuracy);
+            for (0..if (self.room.len > 0) @max(context.accuracy.itl1, context.accuracy.itl4) else context.accuracy.itl4) |iteration| {
                 if (!self.state.running()) break;
                 for (self.flags[1], self.state.verdicts) |*running, verdict| running.* = verdict == .active;
                 assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.x, context.pool, context.width, site);
-                T.assembleTransient(context.system, self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
+                T.assembleTransient(context.system, &self.stage, &self.planes, unknowns, step, context.pool, context.width, site);
 
                 // With no device the matrix is `G + w C`: its factor stands while
                 // no lane's weight moves. One topology and one block per session today.
                 const factored = probe.begin(site.io);
-                const pairs = if (context.circuit.batches.len != 0 or self.cache.stale(.{ .epoch = 0, .block = 0, .steps = self.weights[0] })) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width) else 0;
+                const pairs = if (renewed and (iteration == 0 or context.circuit.batches.len != 0)) try direct.factor(context.linear, &self.numeric, .{ .jacobian = self.planes.jacobian, .jacobian_step = self.jacobian_step, .weights = self.weights[0], .iterate = unknowns, .running = self.flags[1], .passive = linearised.passive() }, context.accuracy, gpa, context.pool, context.width) else 0;
                 self.state.fail(self.numeric.singular());
                 probe.end(factored, site.io, site.ledger, site.worker, site.query, .factor, pairs);
 
@@ -557,28 +560,43 @@ fn Batch(comptime T: type) type {
 
                 const converged = probe.begin(site.io);
                 const iterating: u64 = std.mem.countScalar(newton.Verdict, self.state.verdicts, .active);
-                assembly.limitedLanes(context.circuit, context.layout, self.stage, self.state.limited);
-                newton.accept(&self.state, unknowns, self.dx, context.system.voltage, .of(context.accuracy), context.pool, context.width);
+                assembly.limitedLanes(context.circuit, context.layout, &self.stage, self.state.limited);
+                newton.accept(&self.state, unknowns, self.dx, context.system.voltage, options, context.pool, context.width);
+                if (self.room.len > 0) self.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, iterating);
             }
+            if (renewed) self.cache.confirmed = std.mem.max(u16, self.state.iterations) <= 2 and std.mem.findScalar(newton.Verdict, self.state.verdicts, .failed) == null;
             for (self.iterations, self.state.iterations, self.clock.column(.status)) |*total, taken, status| total.* += if (status == .running) taken else 0;
         }
 
-        /// The new point's charges and rates and each lane's bound: B5's
-        /// at the end of its two stages, else ngspice's at the lane's order
-        /// and, at order 1, at order 2 (`step_control`).
+        /// Takes back what converged in iteration `iteration` without
+        /// balancing, in a lane's first step from given voltages (DECISIONS
+        /// C12): the devices are limited from those there, and no solve made
+        /// them. Every later step starts from a point that balanced. Such a
+        /// lane passed ngspice's test and may go on to `itl1`: a shorter step
+        /// would start from the same voltages.
+        fn refuseUnbalanced(self: *Self, context: Context(T), iteration: u16) void {
+            for (self.state.verdicts, self.state.iterations, self.given, self.clock.column(.accepted), 0..) |verdict, taken, given, accepted, lane| {
+                if (!given or accepted > 0 or verdict != .converged or taken != iteration) continue;
+                self.state.limits[lane] = @max(context.accuracy.itl1, context.accuracy.itl4);
+                solver.nonlinear.balance.refuse(self.room, context, .{ .lanes = self.lane_count, .x = self.x, .planes = &self.planes, .cells = self.stage.cells, .residual = self.planes.residual }, &self.state, self.dx, lane);
+            }
+        }
+
+        /// The new point's charges and rates and each lane's bound,
+        /// ngspice's at the lane's order and, at order 1, at order 2
+        /// (`step_control`).
         fn measure(self: *Self, context: Context(T)) void {
             const count = self.lane_count;
             const n: usize = context.system.unknown_count;
             const site = context.site;
             const measured = probe.begin(site.io);
             // With replay the update, which every converged lane then takes, reads the charges where it leads.
-            if (self.stage.kept == null) T.charges(context.system, self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
+            if (self.stage.kept == null) T.charges(context.system, &self.stage, &self.planes, self.x[0 .. n * count], self.charges.at[0], context.pool, context.width);
             if (std.mem.findScalar(Published, self.published, .updated) != null) self.update(context);
             @memcpy(self.unknowns.at[0], self.x[0 .. n * count]);
             self.rate(context);
-            const own = context.integrator != .step_machine;
-            self.clock.bounds(if (own) &self.bounding.past else &self.charges, context.accuracy, self.orders, self.bounds, context.pool, context.width);
+            self.clock.bounds(&self.bounding.past, context.accuracy, self.orders, self.bounds, context.pool, context.width);
             for (self.outcomes, self.state.verdicts, self.bounds[0], self.bounds[1]) |*outcome, verdict, bound, promoted| {
                 outcome.* = .{ .converged = verdict == .converged, .bound = bound, .promoted = promoted };
             }
@@ -586,11 +604,10 @@ fn Batch(comptime T: type) type {
         }
 
         /// The rates of the new point's charges and unknowns and, for the
-        /// bound of a step, the devices' own charges and theirs: B5 bounds a
-        /// step by its stages' rates on the rows, ngspice's grid by the devices'.
+        /// bound of a step, the devices' own charges and theirs.
         fn rate(self: *Self, context: Context(T)) void {
             for ([_]*Past{ &self.charges, &self.unknowns }, self.history) |past, history| past.rate(self.weights[0], history, context.pool, context.width);
-            if (context.integrator != .step_machine) self.bounding.measure(context.circuit, self.stage, self.x, .{ self.weights[1], self.weights[2], self.weights[3], self.weights[4] }, self.weights[0], context.pool, context.width);
+            self.bounding.measure(context.circuit, &self.stage, self.x, self.onPast(), self.weights[0], context.pool, context.width);
         }
 
         /// Moves the new point of every running lane that converged, and
@@ -620,22 +637,21 @@ fn Batch(comptime T: type) type {
             for (self.outcomes, self.theta, 0..) |outcome, *theta, lane| {
                 theta.* = 0;
                 self.flags[2][lane] = false;
-                const ending = self.clock.column(.stage)[lane] == 1 or self.lanes[lane].kind != .tr_bdf2;
-                if (self.crossings[lane].len == 0 or !outcome.converged or !ending or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
+                if (self.crossings[lane].len == 0 or !outcome.converged or self.clock.column(.target)[lane] == self.clock.column(.aimed)[lane]) continue;
                 theta.* = self.watch.earliest(dense, lane, self.lanes[lane].grid.merge / self.clock.column(.step)[lane]) orelse continue;
                 self.flags[2][lane] = true;
                 found += 1;
             }
             probe.end(located, site.io, site.ledger, site.worker, site.query, .events, found);
             if (found == 0) return;
-            self.residualAt(context, self.theta, self.clock.column(.time), .events);
+            self.residualAt(context, self.theta);
             for (self.flags[2], self.outcomes, self.theta, 0..) |checked, *outcome, theta, lane| {
                 if (!checked) continue;
                 const passed = integrate.watch.passes(self.planes.residual, self.dx, context.system.voltage, context.accuracy, lane);
                 outcome.event = events.locate.decide(theta, passed);
                 if (outcome.event != .cut) continue;
                 self.cutAt(lane);
-                self.bounding.cut(context.circuit, self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
+                self.bounding.cut(context.circuit, &self.stage, self.interpolated, lane, theta * self.clock.column(.step)[lane], context.pool, context.width);
             }
         }
 
@@ -648,28 +664,33 @@ fn Batch(comptime T: type) type {
             for (0..values.len / self.lane_count) |row| self.x[laneIndex(row, lane, self.lane_count)] = values[laneIndex(row, lane, self.lane_count)];
         }
 
-        /// The dense output at each lane's `theta` of its step from
-        /// `starts[lane]` into `interpolated` and `slope`, and one device
+        /// The dense output at each lane's `theta` of its step into
+        /// `interpolated` and `slope` (`events`), and one device
         /// evaluation there (`evaluate`, `assemble`): the static residual
         /// `f` into `planes.residual`, the dynamic one `C x~'` into `dx`,
-        /// and the charges into `defects[0]`; the dense output under `region`.
-        fn residualAt(self: *Self, context: Context(T), theta: []const f64, starts: []const f64, region: probe.Region) void {
+        /// and the charges into `defects[0]`.
+        fn residualAt(self: *Self, context: Context(T), theta: []const f64) void {
             const count = self.lane_count;
             const site = context.site;
             const at = self.interpolated[0 .. @as(usize, context.system.unknown_count) * count];
             const interpolated = probe.begin(site.io);
             integrate.dense_output.interpolate(self.interpolant(), theta, at, self.slope);
-            for (self.defects[1][0..count], starts, self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
+            for (self.defects[1][0..count], self.clock.column(.time), self.clock.column(.step), theta) |*time, first, step, fraction| time.* = first + fraction * step;
             self.stampSources(context, self.defects[1][0..count]);
             self.stage.expect(&.{});
-            probe.end(interpolated, site.io, site.ledger, site.worker, site.query, region, count);
+            probe.end(interpolated, site.io, site.ledger, site.worker, site.query, .events, count);
             assembly.linearize(.iteration, context.circuit, context.layout, &self.stage, self.interpolated, context.pool, context.width, site);
             T.assemble(context.system, self.stage, &self.planes, at, context.pool, context.width, site);
             const charged = probe.begin(site.io);
-            T.capacitance(context.system, self.stage, &self.planes, context.pool, context.width);
+            T.capacitance(context.system, &self.stage, &self.planes, context.pool, context.width);
             solver.linear.apply(context.system.capacitance.pattern, self.planes.capacitance, self.slope, self.dx, count, context.pool, context.width);
-            T.charges(context.system, self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
+            T.charges(context.system, &self.stage, &self.planes, at, self.defects[0], context.pool, context.width);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, @as(u64, context.system.capacitance.pattern.slotCount()) * count);
+        }
+
+        /// The weights an attempt puts on its past, as `Past.reads` gives it.
+        fn onPast(self: *const Self) [3][]const f64 {
+            return .{ self.weights[1], self.weights[2], self.weights[3] };
         }
 
         /// The interpolant's ends: the last accepted point and the attempt's new one.
@@ -677,44 +698,18 @@ fn Batch(comptime T: type) type {
             return .{ .x_old = self.unknowns.at[1], .x_new = self.unknowns.at[0], .rate_old = self.unknowns.rates[1], .rate_new = self.unknowns.rates[0], .step = self.clock.column(.step) };
         }
 
-        /// B5's audit of every accepted step: the residual of its dense
-        /// output at the two Gauss points, carried in the per-row ledger
-        /// and its worst on a node row kept per lane.
-        fn audited(self: *Self, context: Context(T)) void {
-            const count = self.lane_count;
-            if (std.mem.findScalar(clock.Result, self.results, .accepted) == null) return;
-            var samples: [2][]f64 = undefined;
-            // The step just accepted began a step before the lane's new time.
-            for (self.bounds[1], self.clock.column(.time), self.clock.column(.taken)) |*first, now, step| first.* = now - step;
-            for (self.flags[0], self.results) |*counted, result| counted.* = result == .accepted;
-            for (integrate.defect.samples, 0..) |sample, k| {
-                @memset(self.theta, sample);
-                self.residualAt(context, self.theta, self.bounds[1], .step_control);
-                samples[k] = self.history[k];
-                integrate.defect.sum(self.planes.residual, self.dx, self.flags[0], context.system.voltage, samples[k]);
-            }
-            self.ledger.carry(self.clock.column(.taken), samples[0], samples[1]);
-            for (samples) |plane| {
-                integrate.defect.worst(plane, count, self.theta);
-                for (self.audit, self.theta) |*audit, sampled| audit.* = if (std.math.isNan(sampled)) sampled else @max(audit.*, sampled);
-            }
-        }
-
-        /// The accepted lanes' past moved one point on, the staged lanes'
-        /// stage point kept, the rejected lanes' iterate set back to their
-        /// accepted point (`commit_snapshot`, its items the bytes moved);
+        /// The accepted lanes' past moved one point on, the rejected lanes'
+        /// iterate set back to their accepted point (`commit_snapshot`, its items the bytes moved);
         /// then device state committed for the accepted lanes and set back
         /// for the others (`assembly.acceptStep`, its own `evaluate` regions).
         fn commit(self: *Self, context: Context(T)) void {
             const site = context.site;
             const committed = probe.begin(site.io);
-            for (self.results, self.flags[0], self.flags[1], self.flags[2]) |result, *accepted, *rejected, *staged| {
+            for (self.results, self.flags[0], self.flags[1]) |result, *accepted, *rejected| {
                 accepted.* = result == .accepted;
                 rejected.* = result == .rejected;
-                staged.* = result == .staged;
             }
             for ([_]*Past{ &self.charges, &self.bounding.past, &self.unknowns }) |past| past.accept(self.flags[0]);
-            for ([_]*Past{ &self.charges, &self.unknowns }) |past| past.stage(self.flags[2]);
             self.unknowns.discard(self.flags[1], self.x);
             var moved: u64 = 0;
             for (self.results) |result| moved += result.planesMoved();

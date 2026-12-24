@@ -32,12 +32,18 @@ const help =
     \\  options as accuracy.reltol=1e-4, and
     \\  published=updated|linearised, which point of
     \\  each time step the result holds.
+    \\For less error, halve the longest step, the third
+    \\  number of a dump's tran line and the fourth of
+    \\  SPICE's: 0.4 of the error for 1.6 times the
+    \\  work, on every kind of circuit. On memories and
+    \\  power circuits accuracy.trtol=1 is cheaper; on
+    \\  most others it does nothing.
     \\store=<folder> keeps the calibration and the log
     \\  elsewhere than ~/.local/share/circuit-core.
     \\
-    \\There is no SPICE netlist reader here. This is a
-    \\library for front ends: yours reads its netlists
-    \\and builds circuits through the library
+    \\A SPICE netlist goes to circuit-spice
+    \\(docs/frontend/README.md). A front end of your own
+    \\builds circuits through the library
     \\(docs/EXTENDING.md). <dump> is a plain list of a
     \\circuit's elements, for tests and tools
     \\(src/description.zig).

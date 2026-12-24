@@ -1,0 +1,395 @@
+//! Suite: a point is accepted only where its currents balance
+//! (docs/DECISIONS.md C12): operating points from starts that lose the
+//! nodes' common level, alone and in lanes; the row and the current it
+//! names; the ladder's end where no point balances; shooting and harmonic
+//! balance from the same starts; and the deck that came back at -330 kV.
+//! `slow/balance_starts.zig` starts from 20,000 points.
+//! Cites: ngspice 47's operating points of `spice-work/coverage/found/schmitt_op_330kV.txt`.
+//!
+//! Contents: tests only.
+
+const std = @import("std");
+const testing = std.testing;
+const Allocator = std.mem.Allocator;
+const core = @import("core");
+const device = @import("device");
+const exec = @import("exec");
+const probe = @import("probe");
+const assembly = @import("assembly");
+const solver = @import("solver");
+const plan = @import("plan");
+const run = @import("run");
+const sched = @import("sched");
+const periodic = @import("periodic");
+const op = @import("analyses").Module(.op);
+const dc = @import("analyses").Module(.dc);
+const technique = @import("techniques").Module(.charge_flux_mna);
+const Topology = @import("fixtures/topology.zig").Topology;
+const trigger = @import("fixtures/trigger.zig");
+const laneIndex = core.lanes.laneIndex;
+const balance = solver.nonlinear.balance;
+const continuation = solver.nonlinear.continuation;
+const newton = solver.nonlinear.newton;
+const NodeId = core.circuit.NodeId;
+const ground = core.circuit.ground;
+
+/// A host with no card: every plan runs on the CPU.
+const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
+
+/// The trigger and all that drives it without the spine, on one worker.
+const Bench = struct {
+    pool: exec.Pool,
+    circuit: core.circuit.Circuit,
+    topology: Topology,
+    ledger: probe.Ledger,
+
+    fn init(bench: *Bench) !void {
+        bench.pool = try .init(testing.allocator, testing.io, 1);
+        bench.circuit = try trigger.build(testing.allocator);
+        bench.topology = try .init(testing.allocator, &bench.circuit);
+        bench.ledger = try .init(testing.allocator, 1, 1);
+    }
+
+    fn deinit(bench: *Bench) void {
+        bench.ledger.deinit(testing.allocator);
+        bench.topology.deinit(testing.allocator);
+        bench.circuit.deinit();
+        bench.pool.deinit(testing.allocator);
+    }
+
+    fn context(bench: *Bench) op.Context(technique) {
+        return bench.topology.context(&bench.circuit, &bench.pool, &bench.ledger);
+    }
+
+    /// The operating point from zero. The caller must `deinit` it.
+    fn cold(bench: *Bench) !op.Batch(technique) {
+        var batch: op.Batch(technique) = try .init(testing.allocator, bench.context(), 1);
+        errdefer batch.deinit(testing.allocator);
+        try batch.prepare(testing.allocator, bench.context(), &.{.{}});
+        batch.stampStepSize(bench.context());
+        try batch.solve(testing.allocator, bench.context());
+        return batch;
+    }
+};
+
+// ---- private ----
+
+/// `trigger.build`'s circuit of Gummel-Poon transistors, `coverage/found/schmitt_op_330kV.txt`; the test skips without the model.
+fn gummelPoon(gpa: Allocator) !core.circuit.Circuit {
+    const kind = std.meta.stringToEnum(device.Kind, "gummel_poon") orelse return error.SkipZigTest;
+    const card = try device.prepare(gpa, kind, &.{ .{ .name = "bf", .value = 80 }, .{ .name = "is", .value = 1e-15 }, .{ .name = "rb", .value = 100 }, .{ .name = "rc", .value = 10 }, .{ .name = "vaf", .value = 50 } }, &.{});
+    defer gpa.free(card);
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = trigger.nodes, .name_bytes = 32, .resistors = 6, .voltage_sources = 2, .batches = 1 });
+    errdefer b.deinit();
+    var node: [trigger.nodes]NodeId = undefined;
+    for (&node, [_][]const u8{ "vdd", "s", "c1", "c2", "b2", "e", "b1" }) |*id, name| id.* = b.node(name);
+    b.voltageSource(node[0], ground, 5);
+    b.voltageSource(node[1], ground, 0);
+    for ([_]struct { u8, ?u8, f64 }{ .{ 0, 2, 2200 }, .{ 0, 3, 1000 }, .{ 2, 4, 1000 }, .{ 4, null, 10_000 }, .{ 5, null, 330 }, .{ 1, 6, 1000 } }) |r| b.resistor(node[r[0]], if (r[1]) |k| node[k] else ground, r[2]);
+    const pair = try device.productionCard(&b, kind, card, 2);
+    try pair.instance(&b, &.{ node[2], node[6], node[5], ground }, &.{});
+    try pair.instance(&b, &.{ node[3], node[4], node[5], ground }, &.{});
+    return b.finish();
+}
+
+// ---- tests ----
+
+test "from anywhere, Newton ends where the currents balance: each start gives the circuit's one operating point" {
+    // Oracle: the point Newton reaches from zero (`fixtures/trigger.zig`). Some lane must have been refused on its way.
+    try testing.expect(try trigger.refusedFrom(testing.allocator, 100) > 0);
+}
+
+test "a lane looked at once more leaves the lanes beside it as they are alone, bit for bit" {
+    // Oracle: each start of the test above solved as a batch of one lane.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    var prng: std.Random.DefaultPrng = .init(0xba1a);
+    for (0..100) |_| {
+        const starts = try trigger.startAnywhere(gpa, prng.random());
+        defer gpa.free(starts);
+        var together = try trigger.solveFrom(gpa, bench.context(), starts);
+        defer together.deinit(gpa);
+        for (0..trigger.lanes) |lane| {
+            var alone = try trigger.solveFrom(gpa, bench.context(), starts[lane * trigger.nodes ..][0..trigger.nodes]);
+            defer alone.deinit(gpa);
+            try testing.expectEqual(alone.ladder.records[0].total(), together.ladder.records[lane].total());
+            for (alone.x[0..bench.circuit.unknown_count], 0..) |value, unknown| {
+                try testing.expectEqual(@as(u64, @bitCast(value)), @as(u64, @bitCast(together.x[laneIndex(unknown, lane, trigger.lanes)])));
+            }
+        }
+    }
+}
+
+test "a point that does not balance names its row and the current that is missing there" {
+    // Oracle: Ohm's law. With its base 0.1 V under the input the first transistor is off, and
+    // all that meets at the base is the 1 kOhm to the input: 0.1 mA flows in and nothing out.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    var batch = try bench.cold();
+    defer batch.deinit(gpa);
+    const room = try gpa.alloc(f64, balance.roomOf(context));
+    defer gpa.free(room);
+    const point = .{ .lanes = 1, .x = batch.x, .planes = &batch.planes, .cells = batch.stage.cells, .residual = batch.planes.residual };
+    try testing.expectEqual(@as(?balance.Missing, null), balance.missing(room, context, point, 0));
+    const base = 6;
+    batch.x[base] = 0.88;
+    assembly.linearize(.iteration, &bench.circuit, context.layout, &batch.stage, batch.x, &bench.pool, .w1, context.site);
+    technique.assemble(context.system, batch.stage, &batch.planes, batch.x[0..bench.circuit.unknown_count], &bench.pool, .w1, context.site);
+    const missing = (balance.missing(room, context, point, 0)).?;
+    try testing.expectEqual(@as(u32, base), missing.unknown);
+    try testing.expectApproxEqAbs(-1e-4, missing.amount, 1e-10);
+}
+
+test "a lane whose points never balance takes every rung once and fails: it goes round no ladder" {
+    // Oracle: the ladder's own bound (`Options.iterationsMax`), with every solve converging in
+    // two iterations and every point that would end the climb refused.
+    const gpa = testing.allocator;
+    for ([_]core.Accuracy{ .{}, .{ .gminsteps = 10, .srcsteps = 10 }, .{ .gminsteps = 0, .srcsteps = 0 } }) |accuracy| {
+        const options: continuation.Options = .of(accuracy);
+        var ladder: continuation.Ladder = try .init(gpa, 1, 1, options);
+        defer ladder.deinit(gpa);
+        var state: newton.State = try .init(gpa, 1, options.itl1);
+        defer state.deinit(gpa);
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var x: [1]f64 = .{1};
+        var refused: u32 = 0;
+        var iterations: u64 = 0;
+        while (state.running()) : (iterations += 1) {
+            try testing.expect(iterations < options.iterationsMax());
+            newton.accept(&state, &x, &.{0}, &.{true}, .of(accuracy), &pool, .w1);
+            if (state.verdicts[0] == .converged and ladder.ends(0)) {
+                state.refuse(0);
+                refused += 1;
+            }
+            _ = ladder.advance(&state, &x);
+        }
+        try testing.expectEqual(newton.Verdict.failed, state.verdicts[0]);
+        try testing.expectEqual(@as(?continuation.Rung, null), ladder.records[0].converged_on);
+        try testing.expect(refused >= options.itl1 - 1);
+    }
+}
+
+test "a period of shooting stays at the operating point from any start, or says that it failed" {
+    // Oracle: with its sources constant the trigger's only orbit is its operating point, so
+    // every time step ends there. Shooting puts a period's start where its own Newton wants
+    // it. Without the check some start gives steps of millions of volts called converged.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    const n = bench.circuit.unknown_count;
+    var cold = try bench.cold();
+    defer cold.deinit(gpa);
+    const steps = 3;
+    var flow: periodic.Flow(technique) = try .init(gpa, context, trigger.lanes, steps, 0, false);
+    defer flow.deinit(gpa);
+    const given = try gpa.alloc(f64, n * trigger.lanes);
+    defer gpa.free(given);
+    var prng: std.Random.DefaultPrng = .init(0xba1a);
+    var reached: u32 = 0;
+    for (0..200) |_| {
+        const starts = try trigger.startAnywhere(gpa, prng.random());
+        defer gpa.free(starts);
+        @memset(given, 0);
+        for (starts, 0..) |volts, k| given[laneIndex(k % trigger.nodes, k / trigger.nodes, trigger.lanes)] = volts;
+        try flow.period(gpa, context, given, &@as([trigger.lanes]f64, @splat(1e-6)));
+        for (flow.failed, 0..) |failed, lane| {
+            if (failed) continue;
+            reached += 1;
+            for (1..steps + 1) |step| try trigger.expectPoint(cold.x, context.accuracy, flow.point(step), lane, trigger.lanes);
+        }
+    }
+    try testing.expect(reached > 0);
+}
+
+test "a transient from given voltages runs through points that balance, or says that it failed" {
+    // Oracle: the trigger has no charge and constant sources, so every time point is its
+    // operating point. Without the check start 339 of this seed publishes points of 1e9 V one
+    // step at a time, and start 237 of 1e14 V in a window of steps.
+    const tran = @import("analyses").Module(.tran);
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    var cold = try bench.cold();
+    defer cold.deinit(gpa);
+    const n = bench.circuit.unknown_count;
+    var prng: std.Random.DefaultPrng = .init(0xba1a);
+    var reached: u32 = 0;
+    for (0..420) |k| {
+        const starts = try trigger.startAnywhere(gpa, prng.random());
+        defer gpa.free(starts);
+        if (k < 230) continue;
+        const given = try gpa.alloc(f64, n);
+        defer gpa.free(given);
+        @memset(given, 0);
+        @memcpy(given[0..trigger.nodes], starts[0..trigger.nodes]);
+        for ([_]u16{ 1, 6 }) |steps| {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const report = try run.run(gpa, arena.allocator(), testing.io, &bench.pool, &bench.ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }}, .parameters = .{ .tran = &[_]tran.Params{.{ .end = 1e-9, .print_step = 1e-11, .start = .{ .initial = given } }} }, .machine = &machine, .overrides = .{ .window = steps } });
+            if (report.statuses[0] != .complete) continue;
+            reached += 1;
+            const result = report.results[0];
+            errdefer std.debug.print("start {d}, window {d}\n", .{ k, steps });
+            for (1..result.npoints) |point| try trigger.expectPoint(cold.x, .{}, result.data[point * result.varnames.len + 1 ..][0..n], 0, 1);
+        }
+    }
+    try testing.expect(reached > 10);
+}
+
+test "harmonic balance from any guess ends at the operating point, or says that it failed" {
+    // Oracle: as for shooting: every sample is the operating point. The mean conductance takes
+    // another pivot order from one iteration to the next here, which the factor must follow.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    var cold = try bench.cold();
+    defer cold.deinit(gpa);
+    const harmonics = 1;
+    const samples = 2 * harmonics + 1;
+    const guess = try gpa.alloc(f64, bench.circuit.unknown_count * samples);
+    defer gpa.free(guess);
+    var prng: std.Random.DefaultPrng = .init(0xba1a);
+    var reached: u32 = 0;
+    for (0..150) |_| {
+        const starts = try trigger.startAnywhere(gpa, prng.random());
+        defer gpa.free(starts);
+        @memset(guess, 0);
+        for (0..trigger.nodes) |node| @memset(guess[node * samples ..][0..samples], starts[node]);
+        var tones: periodic.Balance(technique) = try .init(gpa, context, harmonics, false);
+        defer tones.deinit(gpa);
+        const solved = try tones.solve(gpa, context, guess, 1e-6, null, .{});
+        if (!solved.converged) continue;
+        reached += 1;
+        for (0..samples) |sample| try trigger.expectPoint(cold.x, context.accuracy, tones.solution(), sample, samples);
+    }
+    try testing.expect(reached > 0);
+}
+
+test "a sweep through hysteresis follows its own branch, up and down, joined from segments on any workers" {
+    // Oracle: what a sweep is (ngspice's `dctrcurv.c`): every point solved from the one before
+    // it, here one after the other. Between the trigger's two thresholds the way up and the way
+    // down are two solutions, and a segment that starts afresh there finds a third between them.
+    const gpa = testing.allocator;
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const context = bench.context();
+    const n = bench.circuit.unknown_count;
+    const count = 401;
+    var ways: [2][]f64 = undefined;
+    for (&ways) |*way| way.* = try gpa.alloc(f64, count * n);
+    defer for (ways) |way| gpa.free(way);
+    for (ways, [_]dc.Params{ .{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 4, .step = 0.01 }, .{ .swept = .{ .source = .from(1) }, .start = 4, .stop = 0, .step = -0.01 } }) |way, sweep| {
+        try testing.expectEqual(count, sweep.count());
+        var batch: op.Batch(technique) = try .init(gpa, context, 1);
+        defer batch.deinit(gpa);
+        try batch.prepare(gpa, context, &.{.{ .source = .from(1), .volts = sweep.value(0) }});
+        batch.stampStepSize(context);
+        try batch.solve(gpa, context);
+        const last = try gpa.alloc(f64, batch.x.len);
+        defer gpa.free(last);
+        for (0..count) |k| {
+            if (k > 0) {
+                @memcpy(last, batch.x);
+                try batch.solveNext(gpa, context, .{ .source = .from(1), .volts = sweep.value(@intCast(k)) }, last);
+            }
+            try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);
+            @memcpy(way[k * n ..][0..n], batch.x[0..n]);
+        }
+        var published: ?[]const f64 = null;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        for ([_]u32{ 1, 3 }) |workers| {
+            var pool: exec.Pool = try .init(gpa, testing.io, workers);
+            defer pool.deinit(gpa);
+            var ledger: probe.Ledger = try .init(gpa, workers, 1);
+            defer ledger.deinit(gpa);
+            const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &bench.circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = .wave_order } });
+            try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+            const data = report.results[0].data;
+            for (0..count) |k| for (0..trigger.nodes) |node| {
+                const volts = way[k * n + node];
+                errdefer std.debug.print("input {d}, node {d}\n", .{ sweep.value(@intCast(k)), node });
+                try testing.expectApproxEqAbs(volts, data[k * (n + 1) + 1 + node], 2 * (context.accuracy.reltol * @abs(volts) + context.accuracy.vntol));
+            };
+            if (published) |first| try testing.expectEqualSlices(u64, @ptrCast(first), @ptrCast(data));
+            published = data;
+        }
+    }
+    // The two ways part between the thresholds: collector 2 a volt and more.
+    var parted: u32 = 0;
+    for (0..count) |k| parted += @intFromBool(@abs(ways[0][k * n + 3] - ways[1][(count - 1 - k) * n + 3]) > 1);
+    try testing.expect(parted > 20);
+}
+
+test "the trigger of Gummel-Poon transistors stands where ngspice has it at every input, from the wave-order start too" {
+    // Oracle: ngspice 47's operating points. Base and collector resistance and the Early
+    // voltage together sent four of these inputs to hundreds of kilovolts (48a28319).
+    const gpa = testing.allocator;
+    var circuit = try gummelPoon(gpa);
+    defer circuit.deinit();
+    for ([_]struct { input: f64, c1: f64, e: f64 }{ .{ .input = 0.5, .c1 = 3.0759718374, .e = 1.380844458 }, .{ .input = 0.93, .c1 = 3.0759718379, .e = 1.3808444581 }, .{ .input = 0.94, .c1 = 3.0759718379, .e = 1.3808444581 }, .{ .input = 0.98, .c1 = 3.0759718379, .e = 1.3808444582 }, .{ .input = 1.0, .c1 = 3.0759718379, .e = 1.3808444582 }, .{ .input = 3.0, .c1 = 1.006754687, .e = 0.95661204112 } }) |case| for ([_]plan.Initialiser{ .wave_order, .continuation }) |initialiser| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("op"), .params = 0 }}, .parameters = .{ .op = &[_]op.Params{.{ .source = .from(1), .volts = case.input }} }, .machine = &machine, .overrides = .{ .initialiser = initialiser } });
+        errdefer std.debug.print("input {d}, {t}\n", .{ case.input, initialiser });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        const data = report.results[0].data;
+        try testing.expectApproxEqAbs(case.c1, data[2], 2 * (1e-3 * case.c1 + 1e-6));
+        try testing.expectApproxEqAbs(case.e, data[5], 2 * (1e-3 * case.e + 1e-6));
+    };
+}
+
+test "the trigger of Gummel-Poon transistors sweeps up and down as ngspice does" {
+    // Oracle: ngspice 47's own two sweeps, `dc vin 0 4 0.01` and back: the two collectors on
+    // both sides of the thresholds, 1.29 V on the way down and 2.16 V on the way up.
+    const gpa = testing.allocator;
+    const Row = struct { input: f64, up: [2]f64, down: [2]f64 };
+    const rows = [_]Row{
+        .{ .input = 0.5, .up = .{ 3.075972, 1.47004 }, .down = .{ 3.075972, 1.47004 } },
+        .{ .input = 1.29, .up = .{ 3.075972, 1.47004 }, .down = .{ 1.204281, 4.997835 } },
+        .{ .input = 1.33, .up = .{ 3.075972, 1.47004 }, .down = .{ 1.000275, 5.0 } },
+        .{ .input = 1.5, .up = .{ 3.075972, 1.47004 }, .down = .{ 0.752014, 5.0 } },
+        .{ .input = 1.8, .up = .{ 3.075964, 1.470041 }, .down = .{ 0.78696, 5.0 } },
+        .{ .input = 2.0, .up = .{ 3.059831, 1.472296 }, .down = .{ 0.820144, 5.0 } },
+        .{ .input = 2.1, .up = .{ 2.828769, 1.506545 }, .down = .{ 0.837712, 5.0 } },
+        .{ .input = 2.15, .up = .{ 2.551228, 1.562276 }, .down = .{ 0.846656, 5.0 } },
+        .{ .input = 2.17, .up = .{ 0.85023, 5.0 }, .down = .{ 0.85026, 5.0 } },
+        .{ .input = 3.0, .up = .{ 1.006755, 5.0 }, .down = .{ 1.006755, 5.0 } },
+    };
+    var circuit = try gummelPoon(gpa);
+    defer circuit.deinit();
+    const stride = circuit.unknown_count + 1;
+    for ([_]dc.Params{ .{ .swept = .{ .source = .from(1) }, .start = 0, .stop = 4, .step = 0.01 }, .{ .swept = .{ .source = .from(1) }, .start = 4, .stop = 0, .step = -0.01 } }, 0..) |sweep, way| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var pool: exec.Pool = try .init(gpa, testing.io, 1);
+        defer pool.deinit(gpa);
+        var ledger: probe.Ledger = try .init(gpa, 1, 1);
+        defer ledger.deinit(gpa);
+        const report = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = &.{.{ .analysis = run.tagOf("dc"), .params = 0 }}, .parameters = .{ .dc = &.{sweep} }, .machine = &machine, .overrides = .{ .initialiser = .wave_order } });
+        try testing.expectEqual(sched.Status.complete, report.statuses[0]);
+        for (rows) |row| {
+            const point: usize = @intFromFloat(@round((row.input - sweep.start) / sweep.step));
+            for (if (way == 0) row.up else row.down, [_]usize{ 2, 3 }) |volts, node| {
+                errdefer std.debug.print("input {d}, way {d}, node {d}\n", .{ row.input, way, node });
+                try testing.expectApproxEqAbs(volts, report.results[0].data[point * stride + 1 + node], 2 * (1e-3 * volts + 1e-6));
+            }
+        }
+    }
+}

@@ -55,8 +55,10 @@ const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
 const companion = solver.integrate.companion;
 const published = solver.integrate.published;
-const gamma = solver.integrate.step_machine.gamma;
 const waveform = core.circuit.waveform;
+
+/// TR-BDF2's stage point, as a share of the step: with it both stages weigh `C` alike.
+const gamma: f64 = 2.0 - std.math.sqrt2;
 
 /// The share of `w (q_g - q_0)` that stands for the old rate in Gear-2's
 /// history. With it Gear-2 over `(0, gamma h, h)` is the trapezoid's own
@@ -108,6 +110,8 @@ pub fn Flow(comptime T: type) type {
         base: []f64,
         volts: []f64,
         jacobian_step: []f64,
+        /// What the balance of a lane's currents is worked out in.
+        room: []f64,
         stage: assembly.Stage,
         planes: T.Planes,
         numeric: direct.Numeric,
@@ -158,6 +162,8 @@ pub fn Flow(comptime T: type) type {
             errdefer gpa.free(flow.volts);
             flow.jacobian_step = try gpa.alloc(f64, @as(usize, system.conductance.pattern.slotCount()) * lane_count);
             errdefer gpa.free(flow.jacobian_step);
+            flow.room = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            errdefer gpa.free(flow.room);
             flow.stage = try .init(gpa, context.circuit, context.layout, lane_count, .none);
             errdefer flow.stage.deinit(gpa);
             flow.planes = try .init(gpa, system, lane_count);
@@ -187,6 +193,7 @@ pub fn Flow(comptime T: type) type {
             flow.numeric.deinit(gpa);
             flow.planes.deinit(gpa);
             flow.stage.deinit(gpa);
+            gpa.free(flow.room);
             gpa.free(flow.jacobian_step);
             gpa.free(flow.volts);
             gpa.free(flow.failed.ptr[0 .. 2 * @as(usize, lanes) + flow.charge_rows.len]);
@@ -234,8 +241,8 @@ pub fn Flow(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, context.site);
             T.assemble(system, flow.stage, &flow.planes, flow.x[0..plane], context.pool, context.width, context.site);
             const started = probe.begin(site.io);
-            T.capacitance(system, flow.stage, &flow.planes, context.pool, context.width);
-            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
+            T.capacitance(system, &flow.stage, &flow.planes, context.pool, context.width);
+            T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[0], context.pool, context.width);
             for (0..n) |row| for (0..lanes) |lane| {
                 const at = laneIndex(row, lane, lanes);
                 flow.rate[at] = if (flow.charge_rows[row]) -flow.planes.residual[at] else 0;
@@ -320,7 +327,7 @@ pub fn Flow(comptime T: type) type {
             probe.end(assembled, site.io, site.ledger, site.worker, site.query, .assemble, plane);
             try flow.solve(gpa, context);
             const measured = probe.begin(site.io);
-            T.charges(system, flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
+            T.charges(system, &flow.stage, &flow.planes, flow.x[0..plane], flow.charges[1], context.pool, context.width);
             // The point after Newton's last step, its charges with it (DECISIONS SC10).
             for (flow.settled, flow.state.verdicts) |*moves, verdict| moves.* = verdict == .converged;
             published.stepsOf(flow.rhs, flow.settled, flow.update);
@@ -390,10 +397,10 @@ pub fn Flow(comptime T: type) type {
             assembly.seedLimits(context.circuit, context.layout, &flow.stage, flow.x, context.pool);
             probe.end(restarted, site.io, site.ledger, site.worker, site.query, .step_control, flow.lane_count);
             const step: T.Companion = .{ .weights = flow.weights, .jacobian_step = flow.jacobian_step, .history = flow.history };
-            for (0..context.accuracy.itl4) |_| {
+            for (0..context.accuracy.itl4) |iteration| {
                 if (!flow.state.running()) break;
                 assembly.linearize(.iteration, context.circuit, context.layout, &flow.stage, flow.x, context.pool, context.width, site);
-                T.assembleTransient(system, flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
+                T.assembleTransient(system, &flow.stage, &flow.planes, unknowns, step, context.pool, context.width, site);
                 const factored = probe.begin(site.io);
                 const pairs = try direct.factor(context.linear, &flow.numeric, .{ .jacobian = flow.planes.jacobian, .jacobian_step = flow.jacobian_step, .weights = flow.weights }, context.accuracy, gpa, context.pool, context.width);
                 flow.state.fail(flow.numeric.singular());
@@ -403,13 +410,26 @@ pub fn Flow(comptime T: type) type {
                 try direct.solve(context.linear, &flow.numeric, flow.rhs, gpa, context.pool, context.width);
                 probe.end(solved, site.io, site.ledger, site.worker, site.query, .solve, flow.lane_count);
                 const converged = probe.begin(site.io);
-                assembly.limitedLanes(context.circuit, context.layout, flow.stage, flow.state.limited);
+                assembly.limitedLanes(context.circuit, context.layout, &flow.stage, flow.state.limited);
                 newton.accept(&flow.state, unknowns, flow.rhs, system.voltage, .of(context.accuracy), context.pool, context.width);
+                flow.refuseUnbalanced(context, @intCast(iteration + 1));
                 probe.end(converged, site.io, site.ledger, site.worker, site.query, .converge, flow.lane_count);
             }
             for (flow.state.verdicts, flow.state.iterations, flow.iterations, flow.failed) |verdict, taken, *total, *failed| {
                 total.* += taken;
                 if (verdict != .converged) failed.* = true;
+            }
+        }
+
+        /// Takes back the acceptance of every lane that converged in iteration
+        /// `iteration` at a point where some row does not balance (DECISIONS
+        /// C12): a period starts where shooting puts it, and the devices are
+        /// limited from there. Such a lane takes its step and goes on.
+        fn refuseUnbalanced(flow: *Self, context: anytype, iteration: u16) void {
+            const lanes = flow.lane_count;
+            for (flow.state.verdicts, flow.state.iterations, 0..) |verdict, taken, lane| {
+                if (verdict != .converged or taken != iteration) continue;
+                solver.nonlinear.balance.refuse(flow.room, context, .{ .lanes = lanes, .x = flow.x, .planes = &flow.planes, .cells = flow.stage.cells, .residual = flow.planes.residual }, &flow.state, flow.rhs, lane);
             }
         }
 

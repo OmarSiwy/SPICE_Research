@@ -41,7 +41,7 @@ of LLVM on one core, so build the one you need. The models come from the cache.
 | You want | Run |
 |---|---|
 | A timing program of `research/` | `zig build vs-driver -Doptimize=ReleaseFast --prefix <folder>` (`build/modules.zon`, `.drivers`); `-Dprobe` for time by region |
-| The command line, the bench, the calibration, the hot-path program: one compilation for the four | `zig build programs` |
+| The command line, the netlist reader's (`circuit-spice`), the bench, the calibration, the hot-path program: one compilation for the five | `zig build programs` |
 | The bench's cases | `zig build bench -- <case>...` |
 
 **The gate**, before a merge; GitHub runs the first four on `check/<branch>`. One build at a time, judged by exit code:
@@ -98,8 +98,10 @@ paired runs on one core and on several, same bytes, or the added error.
    versions of a kernel; it does not price an H100.
 
 Lessons that cost us: counts mislead, rank by the clock; time only on a
-quiet machine, in pairs, pinned to cores of one L3; where the time grid moves,
-one run says nothing about accuracy (`research/campaign/matrix/paired.py`).
+quiet machine, in pairs, pinned to cores of one L3. An accuracy claim needs
+many kinds of circuit, always (`research/kinds/circuits.tsv` names them: rings
+and a resonator among them), and pairs of runs where the time grid moves
+(`research/campaign/matrix/paired.py`).
 
 ## The method
 
@@ -191,8 +193,13 @@ governs.
   `docs/PROVENANCE.md`.
 - Every idea tried, better or worse, is a row of `docs/research/ideas.tsv` with its verdict for CPU and card in
   `paths.tsv` and its reasoning in `verdicts/`, before the branch is offered; `python3 docs/research/check.py` exits 0.
-- A production model is a `.va` file in `models/`, copied byte for byte,
-  chosen with `-Dmodels` (docs/DECISIONS.md M2). Everything that names VerA
+- A production model is a `.va` file in `models/`, chosen with `-Dmodels`
+  (docs/DECISIONS.md M2): a copy, corrected where it differs from the C of
+  ngspice it was written from (M13; the owner's yes, 24 December 2026). Its
+  currents and charges are C's, its partials their slopes. A change is as
+  small as it can be, named at the head of the file and in
+  `docs/PROVENANCE.md`, and held by a test against ngspice that was red
+  before; a file's licence stays as it is. Everything that names VerA
   is the model library's (`src/vera/`), compiled once per model,
   ReleaseFast, into `libvera_models.a`, which every build links (ML1, ML11). The core reaches a
   model only through the ABI (`src/vera/abi.zig`) and

@@ -27,7 +27,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | P8 | f32 preconditioner only under a scaled condition of 1/eps | TAKEN | A real grid was 1.2e9 raw and 1.8e6 scaled, so the scaling is what admits it |
 | L1, L11, K7 | Dense LU first, then only as a pin | TAKEN | It is the sparse solver's judge. ESpice measured dense 2 to 4x slower at small sizes |
 | L6, L12 | Requirement codes checked at compile time | TAKEN | Two device codes are still unchecked (request 13) |
-| L7 | An internal unknown is tested as a current | OPEN | See D-L7: wrong for BSIM4 with resistance networks |
+| L7 | An internal unknown is tested as what its layout record says | TAKEN | See D-L7 and HF12; until then as a current, which was wrong for BSIM4 with resistance networks |
 | L13, B9, T15, SS12, K20, TK9, ML6, P14, W1, W6 | File lists, style exemptions, shared helpers | TAKEN | No performance content |
 | B1 | Rings in place of chains, and a failing case kept | TAKEN | The failing case found the ordering bug (D-K5). Keep one case that hurts |
 | B2, B3, B7, B12, W4 | Shape of a case, a gap case and the report | TAKEN | Holds |
@@ -69,7 +69,7 @@ docs/DECISIONS.md holds about 270 entries. Those with a cost, an open end or a l
 | BA2, BA3, BA4 | Cancelled and refused rows | TAKEN | Before it, undefined memory was published as a result |
 | BA5 | Peel the pencil before pole-zero | TAKEN | A cut that hides scattered infinite roots also dropped 20 real zeros |
 | BA6 | AC sensitivity evaluates only declared parameters | TAKEN | 1,367 to 88.5 ms; 18 times too many lanes had been run for NaN columns |
-| SC2 | Which charges bound the step, a rule per model | TAKEN | Read from ngspice's source; a new model needs its row |
+| SC2 | Which charges bound the step, a rule per model | TAKEN | Read from ngspice's source; a new model needs its row, judged by pairs: for bipolars, JFETs and the power MOS the sum at a node was better (NG-StepRows) |
 | ST2, ST3 | Ten iterations for a guessed start; the mesh exclusion removed | TAKEN | D-ST4 |
 
 **Reasons that have fallen away** (the builder was right on the day): F5 and A2 (sibling threads), F6 (4,096 of a cheap item), M7 and ML2 (unsorted vector batches), SS5 (cold lanes without vectors), C3 (no model read `gmin`), G8 (a build budget), D22 (one core has no lines to move), K15 (one block a session), RM6 (64 outputs as a stand-in for "dear"), A1's refusal to fold the product (several workers on small circuits), B4's ceiling (our own rate). Each has its verdict: search the id in [the ledger](../ideas.tsv).

@@ -38,7 +38,7 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     const past = turn.past;
     const attempt = turn.attempt;
     const located = probe.begin(site.io);
-    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].updated[0..n], past[1].updated[0..n], past[0].slope, past[0].updated[0..n] }, lane.moved);
+    companion.history(context.pool, context.width, turn.onPast(), .{ past[0].updated[0..n], past[1].updated[0..n], past[0].slope }, lane.moved);
     companion.rate(context.pool, context.width, &.{turn.weights.current}, point.updated[0..n], lane.moved, point.slope);
     const step = [1]f64{attempt.step};
     const ends: dense_output.Ends = .{ .x_old = past[0].updated[0..n], .x_new = point.updated[0..n], .rate_old = past[0].slope, .rate_new = point.slope, .step = &step };
@@ -53,9 +53,9 @@ pub fn locate(window: anytype, context: anytype, lane: anytype, turn: *Turn) eve
     T.stampSources(context.system, &lane.planes, lane.base, lane.volts);
     assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, at, context.pool, context.width, site);
     T.assemble(context.system, lane.stage, &lane.planes, at[0..n], context.pool, context.width, site);
-    T.capacitance(context.system, lane.stage, &lane.planes, context.pool, context.width);
+    T.capacitance(context.system, &lane.stage, &lane.planes, context.pool, context.width);
     solver.linear.apply(context.system.capacitance.pattern, lane.planes.capacitance, lane.moved, lane.dx[0..n], 1, context.pool, context.width);
-    T.charges(context.system, lane.stage, &lane.planes, at[0..n], lane.history, context.pool, context.width);
+    T.charges(context.system, &lane.stage, &lane.planes, at[0..n], lane.history, context.pool, context.width);
     return events.locate.decide(theta, solver.integrate.watch.passes(lane.planes.residual, lane.dx[0..n], context.system.voltage, context.accuracy, 0));
 }
 
@@ -71,7 +71,7 @@ pub fn cut(window: anytype, context: anytype, lane: anytype, turn: *Turn, theta:
     @memcpy(point.slope, lane.moved);
     @memcpy(point.carried, lane.history);
     @memcpy(point.rate, lane.dx[0..point.rate.len]);
-    window.charges.read(context.circuit, lane.stage, point.updated, point.device_charge, context.pool, context.width);
+    window.charges.read(context.circuit, &lane.stage, point.updated, point.device_charge, context.pool, context.width);
     const duration = theta * turn.attempt.step;
     for (point.device_rate, point.device_charge, turn.past[0].device_charge) |*rate, new, old| rate.* = (new - old) / duration;
 }

@@ -93,7 +93,7 @@ Round 4's own PSP103 ratios (0.54 to 0.65; 2.05 to 2.08) did not reproduce; the 
 
 Ordered by what I would test first.
 
-1. **How many shapes a real library has** (r5-eval-K6). Three cards were tried. It decides whether kernels can be built ahead.
+1. **Kernels for a real library's cards** (kernel-real-cards). None of SkyWater's 921 transistor cards has one, and none loads: the model's declared ranges refuse them first. Three shapes may serve most of them (estimated).
 2. **In-core time of the kernel**, iteration counts and grids: not reported when this was written.
 3. **PSP103's kernel was removed on branch `vera`** with no reason recorded (r5-eval-PSP).
 4. **Mixed cards in one vector** (r5-eval-K2) measured free, but the library still takes one card a run.
@@ -104,6 +104,8 @@ Ordered by what I would test first.
 9. **Kinks from the compiler:** the selects of the graph already list them (r5-kink).
 10. **Flicker noise** waits on one signature (V18).
 11. **Contradiction, settled by the later measurement:** r5 `evaluation` closed per-device skipping for kernels by argument; the check measured the combination and it works.
+
+**Added 2026-12-24: the bipolar has kernels** ([kernel-bipolar](verdicts/10a-device-evaluation-kernels.md#kernel-bipolar-kernels-for-the-gummel-poon-bipolar-taken)), and a kernel's reference is stored only where the model has it ([reference-entries](verdicts/10a-device-evaluation-kernels.md#reference-entries-the-references-row-and-column-only-where-the-model-has-them-taken)). So has the diode ([kernel-diode](verdicts/10a-device-evaluation-kernels.md#kernel-diode-kernels-for-the-junction-diode-taken)). MOS1 to 3 and BSIM3 have none.
 
 **Added by the check, 2026-12-22: 36 of ESpice's 86 models do not run in the core,** every FinFET model among them ([BN-Models](verdicts/10d-device-contract.md#bn-models-which-production-models-the-core-can-run-open)). 17 of them wait for one hook, `setupInstance`.
 

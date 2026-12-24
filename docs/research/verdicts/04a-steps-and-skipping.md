@@ -120,7 +120,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 
 **2026-12-22, campaign.** The mild form of r3-P3 (option `only_last`): holding the factor for the confirming iterate alone saves 1.36x of the factors on the busy group and 1.29x on `logic_1k`. With ce-publish r3-P3 is inside the accuracy limit too, and saves twice as much. [report](../../../research/campaign/evaluations/REPORT.md).
 
-### r2-B5 Step machine: TR-BDF2 chosen by cost: TAKEN
+### r2-B5 Step machine: TR-BDF2 chosen by cost: DISCARDED
+
+**2026-12-23, taken out (DECISIONS SC15).** As the default beside a digital block it needs 1.58 times the trapezoid's iterations at equal error on 48 families of circuits, and nothing else chose it. Cheaper on three of 82.
 
 **Settled 2026-12-22 (check): `built`.** Lanes disagreed (gpu: pinned only). Since 5d61a87 on `main` the planner itself chooses it for a transient with digital primitives and no oscillator hint (`plan/registered.zig`); it was pinned only before that.
 
@@ -159,7 +161,9 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Improve or reopen.** None.
 - **Evidence.** measured, toy; built and tested. [round 2 B5](../sources/lead/RESEARCH-challengers-v2.md#b5-one-step-machine-with-dense-output-a-cost-rule-for-the-integrator-events-located-on-the-interpolant-a-defect-audit-fuses-a9-a10-event-prediction); [DECISIONS O-TI](../../DECISIONS.md#the-registered-items-and-the-time-loop); [DECISIONS T8](../../DECISIONS.md#the-transient-loop-and-b5-plan-phase-2); [r3 timescales 4.4 Cost model](../sources/r3/timescales/REPORT.md#44-cost-model-of-the-boundary-from-the-counts-above); [r3 literature 1.5 Defect](../sources/r3/literature/REPORT.md#15-defect-control-dense-output-event-location-bears-on-b5). Code: `src/events/locate.zig`, `src/solver/integrate/dense_output.zig`.
 
-### r2-defect Defect audit with a charge ledger: TAKEN
+### r2-defect Defect audit with a charge ledger: DISCARDED
+
+**2026-12-23, gone with the step machine (DECISIONS SC15).** It audited that integrator's steps alone, and nothing read its number.
 
 - **What it is.** Evaluate the circuit's KCL residual on the interpolant at two points a step, carry the charge it implies from step to step, and publish the worst.
 - **Reasoning.** It reports accuracy without a reference run or a new tolerance. It tracks the true error but conservatively, so it is a report, not the step controller. Without carrying charge between slabs it under-reports by 2.3 to 4.7 times.
@@ -339,6 +343,39 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Why it is out.** The class: worse on seven of eight. The restart that it removes is what keeps ngspice accurate behind an edge, because ngspice's truncation test hardly acts (`chgtol` is ten times a gate's charge).
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
+### r7-third A transistor's current integrated to third order from its last three values: DISCARDED
+
+- **What it is.** The charge that flowed through a transistor in a step is taken from a parabola through its last three currents, not from a line through two. The weights belong to the transistor, so charge is conserved whatever its neighbours do; one whose channel nets are too stiff for the step keeps the trapezoid. No solve and no evaluation more. Found in round 7, built as `third=` in candidate A of the testbed.
+- **Reasoning.** The error falls to an eighth on ngspice's own steps. That buys no time. Time comes from a longest step stretched past ngspice's while the sources rest, with points in between drawn by a cubic: a grid of our own. DECISIONS SC12: ngspice's steps stay the default, and this may become a second value of `grid`, off unless asked for, if it earns it.
+- **How much there is to win.** What holds the core's accepted steps today, and the steps left if every longest one were 1.75 times as long (an upper bound: it is stretched only while the sources rest):
+
+| Deck | Steps at the longest length | Steps left, at best |
+|---|---|---|
+| `digital_pll_use`, `caravel_clocking_use` | 98%, 93% | 0.58, 0.60 |
+| `ring_1k`, `ring_10k`, `tran_chain_10k`, `tran_post_2k`, `mesh_600` | 76 to 91% | 0.61 to 0.68 |
+| `sram_1k`, `sram_10k` | 55% | 0.77 |
+| `digital_pll`, `caravel_clocking`, `logic_10k`, `logic_1k` | 22 to 37% | 0.84 to 0.91 |
+
+- **Four ways it can fail in the core that the testbed does not show.**
+  1. *Replay.* The rule needs a transistor's current at the last two accepted points. A resting one has only its kept linear model, so replay's error enters three times, and longer steps wake more transistors: time falls less than the steps.
+  2. *Corners.* 38 to 45% of the steps of the short logic and layout decks double. At a doubled step the rule is stable to half the stiffness only, and many transistors fall back to the trapezoid. *Measured on 23 December: they do not. 99.0 to 100% take third order on the nineteen tuning circuits, since the steps that double are short.*
+  3. *Blocks.* A kept block of a transistor is formed for one weight a step (GA4). Here each transistor has its own weight on its conductances, and it moves with the step.
+  4. *Oscillators.* The rule feeds a lossless oscillation, 1.0010 a period at 40 steps. The testbed has no inductor; the core must keep ngspice's steps where a circuit has one, and say so.
+- **Why it is out.** The rule committed before the tuning asked for one setting that stretches the longest step and is met on all nineteen tuning circuits, by 60 pairs against candidate A. None is: 0.83 of the steps with the fewest circuits over (five): `mesh_600`, `u_wired_mesh`, `tran_chain_100` (worst error along lines, 9 to 16%), `u_logic_wires` (23%) and `u_feedback_chain` (68%). The judged run was not started, and the four ways above were never reached.
+- **Not the baseline's doing.** Candidate A takes two equal steps before a corner since the same day (NG-Equal). Over the A before that `u_feedback_chain` still reads 1.63 (one run).
+- **What is left.** The same rule on ngspice's own steps: r7-third-own, below.
+- **Best number.** 0.119 to 0.014 mV rms on `digital_pll_use` (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
+
+### r7-third-own Third order from the last three currents on ngspice's own steps: DISCARDED
+
+- **What it is.** r7-third without its longer steps: ngspice's grid, a transistor's current through a parabola. For less error at the same steps.
+- **What it gives.** 0.505 of candidate A's rms error on the mean of nineteen circuits, 0.92 of its evaluations. The same with replay and without. It is the order that gives it: 0.716 from the steps that corners cut short, 0.923 from the longest, 0.993 from the trapezoid behind a corner alone.
+- **Why it is out.** A condition written before the runs: a resonator of transistors must keep its swing as well as with A. `t_tank`, 0.17% loss a cycle, 56 steps a cycle: after 21 cycles the swing is 3.35% off, 0.07% with A. The period is 45 times nearer (2.3e-5 for 1.0e-3). With a coil a limiting oscillator's swing moves by 0.26% at 40 steps a cycle, and its period gains nothing.
+- **Reasoning.** Of the formulas from past points only symmetric ones keep a lossless swing, and of those the trapezoid also bears losses. Mixing makes it worse here: wires keep the trapezoid, and a loss in a wire is no longer balanced by the transistors that give it back.
+- **Lesson.** Nineteen circuits at half the error did not show it, for none of them rings freely with little loss. *Do:* put a resonator among the first circuits of any new formula.
+- **On a card.** The same rule and the same fault.
+- **Best number.** 0.505 of the rms error (measured, testbed). **Where:** [campaign, third](../../../research/campaign/third/REPORT.md).
+
 ### c-volts The step held by its error in volts: DISCARDED
 
 - **What it is.** A truncation test that acts, in place of ngspice's.
@@ -351,3 +388,13 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **Why it is out.** Its line asked for 1.2x fewer iterations at equal error on the large cases at the best `trtol`. `logic_1k` takes a third more at each of 7, 1 and 0.3; `sram_10k` reaches 1.19x. (3.5, also named in the line, was not run: it lies between 7 and 1, and `logic_1k` gives 0.73x at both.) At its defaults it errs up to 27 times ngspice on chains and rings.
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
+
+### rv-gap A step at most a fraction of the gap between two corners: DISCARDED
+
+**2026-12-23, not built, the lead's decision.** Our steps are ngspice's (DECISIONS SC12), and whoever wants more care has `Accuracy.trtol`. Both prices, on `sram_10k`: VACASK errs 0.22 of ngspice 45.2's rms for 1.17 times the steps (0.34 of ngspice 47's for 1.18), all its rules together, on its own grid; `trtol` 3.5 on ours errs 11.4 mV for 31.1, 0.37, at 20% more iterations (SC5). Never run on our grid.
+
+- **What it is.** Between two corners no step is longer than a quarter of the gap (VACASK, `tran_fbr`), so a ramp always has four steps or more.
+- **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each). Against ngspice 47, which has the equal steps: 0.34 to 0.64 on the SRAMs, 0.91 to 6.4 on seventeen others.
+- **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too.
+- **What would improve or reopen it.** A circuit where `trtol` buys less than this. Then beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, on our grid, by 60 pairs over all kinds of circuit, rings included. Dead if a smaller `trtol` or a shorter longest step gives the same error for fewer steps. From VACASK alone (AGPL: the idea, no code); RSpice's rule of volts a step stays out.
+- **Evidence.** [rivals](../../../research/rivals/README.md).

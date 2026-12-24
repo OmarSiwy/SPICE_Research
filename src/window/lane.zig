@@ -22,7 +22,7 @@
 //! - `pub const Point = struct`: one step at one iterate.
 //! - `pub const Known = struct`: what a lane has heard of the published steps.
 //! - `pub const Turn = struct`: one round of a lane.
-//!     - `pub fn onPast(turn: *const Turn) [4][]const f64`
+//!     - `pub fn onPast(turn: *const Turn) [3][]const f64`
 //! - `pub const Sizes = struct`: what a lane is sized by beside the circuit.
 //! - `pub const Move = enum(u8)`: where a lane's next iterate comes from.
 //! - `pub fn Lane(comptime T: type) type`
@@ -157,9 +157,9 @@ pub const Turn = struct {
 
     /// The weights the step puts on its past, as the companion reads them
     /// (`integrate.companion.history`): one column of one lane each.
-    pub fn onPast(turn: *const Turn) [4][]const f64 {
+    pub fn onPast(turn: *const Turn) [3][]const f64 {
         const weights = &turn.weights;
-        return .{ (&weights.previous)[0..1], (&weights.before)[0..1], (&weights.slope)[0..1], (&weights.stage)[0..1] };
+        return .{ (&weights.previous)[0..1], (&weights.before)[0..1], (&weights.slope)[0..1] };
     }
 };
 
@@ -326,13 +326,13 @@ pub fn Lane(comptime T: type) type {
             assembly.linearize(.iteration, context.circuit, context.layout, &lane.stage, point.x, context.pool, context.width, site);
             // The steps after a guess read its charges: at its iterate, not where a limited device was evaluated.
             if (lane.limited[0] and !turn.front) assembly.carryCharges(context.circuit, context.layout, &lane.stage);
-            T.assembleAhead(context.system, lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
+            T.assembleAhead(context.system, &lane.stage, &lane.planes, point.x[0..n], &weight, lane.jacobian_step, context.pool, context.width, site);
 
             const charged = probe.begin(site.io);
-            T.capacitance(context.system, lane.stage, &lane.planes, context.pool, context.width);
-            T.charges(context.system, lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
-            charges.read(context.circuit, lane.stage, point.x, point.device_charge, context.pool, context.width);
-            assembly.limitedLanes(context.circuit, context.layout, lane.stage, &lane.limited);
+            T.capacitance(context.system, &lane.stage, &lane.planes, context.pool, context.width);
+            T.charges(context.system, &lane.stage, &lane.planes, point.x[0..n], point.charge, context.pool, context.width);
+            charges.read(context.circuit, &lane.stage, point.x, point.device_charge, context.pool, context.width);
+            assembly.limitedLanes(context.circuit, context.layout, &lane.stage, &lane.limited);
             probe.end(charged, site.io, site.ledger, site.worker, site.query, .assemble, lane.planes.capacitance.len + n);
 
             const factored = probe.begin(site.io);

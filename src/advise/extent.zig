@@ -29,7 +29,7 @@ pub fn extentOf(gpa: Allocator, arena: Allocator, session: run.Session, query: c
     const step_max = if (row.grid == .fixed) row.print_step else policy.stepMax(row.step_max, row.print_step, row.end);
     const held = if (row.source == .none) std.math.maxInt(u32) else @as(u32, @intCast(row.source.index()));
     var starts: [2]u32 = undefined;
-    const corners = try events.breakpoints.gather(gpa, session.circuit, &.{.{ .end = row.end, .merge = policy.Grid.of(step_max).merge, .held = held }}, &starts);
+    const corners = try events.breakpoints.gather(gpa, session.circuit, &.{.{ .end = row.end, .merge = policy.Grid.of(step_max).merge, .held = held, .corner = row.corner() }}, &starts);
     defer gpa.free(corners);
     return .{ .tran = .{
         .end = row.end,

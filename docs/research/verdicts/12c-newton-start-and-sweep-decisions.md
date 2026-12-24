@@ -166,6 +166,8 @@
 - **What would improve or reopen it.** On quiet circuits every step takes exactly two iterations because of this rule. Under replay the second is nearly free, which is the better cure.
 - **Evidence.** Ngspice's device tests are dead code in 44.2. Best number: same iterations as ngspice on quiet cases (core). [DECISIONS L4](../../DECISIONS.md#the-slice). Code: `src/solver/nonlinear/newton.zig`.
 
+**2026-12-23.** Reopened for the operating point. The rule says when Newton has stopped moving, not that it has arrived: at 330 kV it lets 330 V pass, and a 5 V circuit was `complete` there. The point that ends a climb now has to balance its currents as well: [C12-balance](03-operating-point-and-newton.md#c12-balance-balance-of-currents-at-an-accepted-operating-point-taken). In a transient the rule stands alone.
+
 ### D-L5 Two value planes: TAKEN
 
 - **What it is.** Linear elements stamped once a step size, devices every iteration.
@@ -197,7 +199,9 @@
 
 **2026-12-22, campaign (machine).** Take. Unchanged. [report](../../../research/campaign/machine/REPORT.md)
 
-### D-L7 Internal nodes of a model judged as nodes: DISCARDED
+### D-L7 Internal nodes of a model judged as nodes: TAKEN
+
+**2026-12-23, core.** Taken with HF12, which needed the same declaration for the held factor. The operating points below did not move, but transients do: `logic_10k` with `rdsmod=1` takes 294 iterations for 313 and `logic_1k` 1,275 for 1,304, ngspice's own counts on both, at its error. VerA had written the kind of each unknown all along (`u_kinds`).
 
 **2026-12-22, campaign.** Both floors run in the operating-point harness. PSP103 has one internal node a device and BSIM4 with `rgatemod`, `rbodymod`, `rdsmod` and `rgeomod` six: judged as nodes or as currents the counts are 952 and 952, 77 and 78. **The floor is not what fails there.** It also moves the suspicion about `bsim4_resistance_modes`: ngspice's Newton from zero volts, without a junction start, solves chains of 1 to 20 such stages in 7 to 31 iterations with either floor. The wrong declaration stays wrong; it costs nothing measured. [report](../../../research/campaign/iterations/REPORT.md).
 
@@ -250,3 +254,13 @@
 - **Lesson.** A 37-fold difference stood in the bench text ("ngspice settles the same chain in 8 iterations") through seven phases. It was a remark and not an item.
 - **What would improve or reopen it.** Being merged. Then rerun the starts table: ladder with junction start against the wave start on every busy case.
 - **Evidence.** Ngspice settles a 200-stage MOS1 chain in 8 iterations this way where the core took 298. Best number: 8 against 298 (measured, both simulators). [DECISIONS L8](../../DECISIONS.md#the-slice), [BENCH, 4.4](../../BENCH.md#44-the-cold-operating-point-of-a-deep-chain-climbs-the-ladder). Code: branch `vera`; PLAN interface rule.
+
+### ST12-seams A sweep's segments joined only where both sides of a seam agree: TAKEN
+
+- **What it is.** ESpice cuts a sweep as we do, but each segment past the first also solves the last points of the one before, and a seam whose two solves are not one solution sends the whole sweep back to run in order. Ours solves one point more a segment, and runs again only the segments behind a seam that parts.
+- **Why it is needed.** Where a circuit has two solutions, the way there picks one. A cold start picks none: from the wave order it lands on the unstable solution between them, which balances its currents, so no other check of ours sees it.
+- **Measured.** Off ngspice 47's own sweep before: 83 of 401 points of `schmitt_sweep` each way, 1,222 of 2,001 of `schmitfast` by up to 5 V. After: none. Sweeps without hysteresis keep every byte.
+- **The price.** 1.23 of the time on 64 points in 16 segments, 1.05 to 1.07 on 1,024.
+- **Lesson.** `schmitfast` was called complete for as long as it was in our tables; it was found by comparing values, not states.
+- **Improve or reopen.** Longer segments on short sweeps.
+- **Where:** `src/analysis/dc.zig`.

@@ -1,0 +1,33 @@
+== ng48
+ring_100          ngspice2    0.050 s,    4.6 times the core; 214 points; worst 5.03 mV, rms 0.399 mV
+    ngspice2 steps, rejected, iterations [214, 0, 508]
+logic_100         ngspice2    0.116 s,    4.1 times the core; 423 points; worst 27.47 mV, rms 1.669 mV
+    ngspice2 steps, rejected, iterations [423, 0, 1122]
+sram_100          ngspice2    0.039 s,    4.4 times the core; 141 points; worst 45.27 mV, rms 2.452 mV
+    ngspice2 steps, rejected, iterations [141, 2, 346]
+logic_1k          ngspice2    2.753 s,    8.9 times the core; 423 points; worst 24.14 mV, rms 0.582 mV
+    ngspice2 steps, rejected, iterations [423, 0, 1179]
+sram_1k           ngspice2    0.367 s,    5.2 times the core; 141 points; worst 37.59 mV, rms 2.023 mV
+    ngspice2 steps, rejected, iterations [141, 2, 343]
+== noconv
+ring_100          ngspice2    0.055 s,    2.5 times the core; 214 points; worst 5.03 mV, rms 0.399 mV
+    ngspice2 steps, rejected, iterations [214, 0, 508]
+logic_100         ngspice2    0.145 s,    5.3 times the core; 423 points; worst 27.47 mV, rms 1.669 mV
+    ngspice2 steps, rejected, iterations [423, 0, 1122]
+sram_100          ngspice2    0.037 s,    2.8 times the core; 141 points; worst 45.27 mV, rms 2.452 mV
+    ngspice2 steps, rejected, iterations [141, 2, 346]
+logic_1k          ngspice2    1.442 s,    6.5 times the core; 423 points; worst 24.14 mV, rms 0.582 mV
+    ngspice2 steps, rejected, iterations [423, 0, 1179]
+sram_1k           ngspice2    0.383 s,    5.7 times the core; 141 points; worst 37.59 mV, rms 2.023 mV
+    ngspice2 steps, rejected, iterations [141, 2, 343]
+== noequal
+ring_100          ngspice2    0.053 s,    4.9 times the core; 214 points; worst 10.75 mV, rms 0.887 mV
+    ngspice2 steps, rejected, iterations [214, 0, 507]
+logic_100         ngspice2    0.113 s,    4.3 times the core; 420 points; worst 47.02 mV, rms 3.279 mV
+    ngspice2 steps, rejected, iterations [420, 1, 1110]
+sram_100          ngspice2    0.035 s,    2.4 times the core; 141 points; worst 68.60 mV, rms 3.503 mV
+    ngspice2 steps, rejected, iterations [141, 3, 352]
+logic_1k          ngspice2    1.445 s,    5.9 times the core; 417 points; worst 42.12 mV, rms 0.904 mV
+    ngspice2 steps, rejected, iterations [417, 5, 1180]
+sram_1k           ngspice2    0.423 s,    6.3 times the core; 142 points; worst 57.08 mV, rms 3.136 mV
+    ngspice2 steps, rejected, iterations [142, 3, 346]

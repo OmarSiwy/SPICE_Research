@@ -195,9 +195,9 @@ test "its transient at SPICE's options is ngspice's within a thousandth of the s
     }
 }
 
-test "behind a supply mesh the torn solver, the thin factor and the dense one agree with the sparse, and the held factor is refused by name" {
+test "behind a supply mesh the torn solver, the thin factor, the dense one and the held one agree with the sparse" {
     // Oracle: the sparse factor's run, which the fixture's deck holds to ngspice; within a thousandth
-    // of the swing, as ngspice's. The held factor stands on what is no transistor, and the body is nothing else.
+    // of the swing, as ngspice's. The held factor counts the body as a node since HF12.
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -206,7 +206,7 @@ test "behind a supply mesh the torn solver, the thin factor and the dense one ag
     const queries: []const core.Query = &.{ .{ .analysis = run.tagOf("op"), .params = 0 }, .{ .analysis = run.tagOf("tran"), .params = 0 } };
     const asked: run.Parameters = .{ .op = &.{.{}}, .tran = &.{.{ .end = 4e-10, .print_step = 2e-12 }} };
     const sparse = try session(gpa, arena.allocator(), &circuit, queries, asked, .{ .linear = .sparse_lu, .ordering = .minimum_degree });
-    for ([_]plan.Overrides{ .{ .linear = .torn_krylov }, .{ .ordering = .independent_sets }, .{ .linear = .dense_lu } }) |overrides| {
+    for ([_]plan.Overrides{ .{ .linear = .torn_krylov }, .{ .ordering = .independent_sets }, .{ .linear = .dense_lu }, .{ .linear = .held_factor } }) |overrides| {
         const report = try session(gpa, arena.allocator(), &circuit, queries, asked, overrides);
         errdefer std.debug.print("{any} {any}\n", .{ overrides.linear, overrides.ordering });
         // By name where the member took one: with a source's own row in the matrix the sparse order needs none.
@@ -214,10 +214,4 @@ test "behind a supply mesh the torn solver, the thin factor and the dense one ag
         try testing.expectApproxEqRel(sparse.results[0].data[output], report.results[0].data[output], 1e-6);
         for (fixture.wave[0..4]) |at| try testing.expectApproxEqAbs(outputAt(sparse.results[1], at.seconds), outputAt(report.results[1], at.seconds), 1e-3 * 0.16);
     }
-    var pool: exec.Pool = try .init(gpa, testing.io, 1);
-    defer pool.deinit(gpa);
-    var ledger: probe.Ledger = try .init(gpa, 1, 4);
-    defer ledger.deinit(gpa);
-    const held = try run.run(gpa, arena.allocator(), testing.io, &pool, &ledger, .{ .circuit = &circuit, .queries = queries, .parameters = asked, .machine = &machine, .overrides = .{ .linear = .held_factor } });
-    try testing.expectEqual(plan.Field.linear, held.refusals[1].?.pin.field);
 }

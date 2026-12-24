@@ -19,7 +19,7 @@ Where a new thing goes, what it must define, and what must not change. One page;
 | A device written by hand | one file in `src/device/models/`, a tag and an arm in `device.Kind` and `device.Device`, two entries in `src/kernel/evaluate/entries.zig` | the switch | `device.validate` |
 | A production model | one `.va` file in `models/` | none | the model library's checks |
 | A linear solver | a member of the closed union in `src/solver/linear/direct.zig` | its switches; the compiler lists them | the shared residual tests |
-| An integrator | a member of `tran.Integrator` | its switches | observed order on RC and RLC |
+| An integrator | there is one, `src/solver/integrate/coefficients.zig`; a second needs a case it wins at equal error (DECISIONS SC15) | the clock's grid | observed order on RC and RLC |
 | A method the planner may choose | a tag of `plan.Item` with its class and admission rule | `class`, `admits`, `combine` | its own oracle, and a session that reaches it **without a pin** |
 | A module | one entry in `build/modules.zon` | none | the build refuses an import that points up |
 
@@ -75,7 +75,7 @@ Everything else may change if research shows a better architecture. A change to 
 
 ## A front end
 
-The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. This is a whole one, compiled and run by `tests/advise.zig`:
+The core reads no netlist and never will: a front end of any dialect reads its own, builds a `Circuit` through the public builder, and asks the library. One comes with it, `src/frontend/`, for ngspice's language ([the guide](frontend/README.md)); it stands on the same calls as yours would, and nothing in the core knows it. This is a whole one, compiled and run by `tests/advise.zig`:
 
 ```zig
 // Its own circuit, from its own netlist.

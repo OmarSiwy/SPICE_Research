@@ -1,4 +1,4 @@
-# Everything this repository needs beyond itself: the toolchain, the profilers, the rival (ngspice 45.2 as the
+# Everything this repository needs beyond itself: the toolchain, the profilers, the rival (ngspice 47 as the
 # comparisons build it) and, in a shell of its own, CUDA. Written for NixOS, x86_64.
 #
 #   nix develop                     python3 with ziglang 0.17.1, perf, gcc, gh: AGENTS.md's commands work as written; `modal`
@@ -38,21 +38,26 @@
       # `zig` on the path is that same compiler.
       zig = pkgs.writeShellScriptBin "zig" ''exec ${python}/bin/python3 -m ziglang "$@"'';
 
-      # The rival, at the tag ngspice-45.2 with the flags of research/testbed/remote/setup.sh: serial (ng) and OpenMP
+      # The rival, at the tag ngspice-47 with the flags of research/testbed/remote/setup.sh: serial (ng) and OpenMP
       # (ng-omp), and what the testbed's Makefile reads of the two trees. Nix's hardening flags would slow it: off.
       oracle = pkgs.stdenv.mkDerivation {
         pname = "ngspice-oracle";
-        version = "45.2";
+        version = "47";
         src = pkgs.fetchgit {
           url = "https://github.com/ngspice/ngspice";
-          rev = "refs/tags/ngspice-45.2";
-          hash = "sha256-+Qs6zYxTryMTKenLOJ5jfP0HOhbotP7WUmFb2IjZYkw=";
+          rev = "refs/tags/ngspice-47";
+          hash = "sha256-cb94WEm/r8AWnVMHx9TU9gzV7NaOOLZNMxu6H7hM+nA=";
         };
         nativeBuildInputs = with pkgs; [ autoconf automake libtool bison flex ];
         hardeningDisable = [ "all" ];
         enableParallelBuilding = true;
         dontConfigure = true;
         dontStrip = true;
+        # Release 47 does not compile without XSPICE: its warning that `rshunt` needs it names an option that only XSPICE declares.
+        postPatch = ''
+          sed -i '/^#else$/{N;/OPT_ENH_RSHUNT/{N;N;N;s/.*/#endif/}}' src/spicelib/analysis/cktsopt.c
+          ! grep -A3 '^#else' src/spicelib/analysis/cktsopt.c | grep -q OPT_ENH_RSHUNT
+        '';
         buildPhase = ''
           runHook preBuild
           patchShebangs . && ./autogen.sh
@@ -61,8 +66,11 @@
             mkdir -p ../$name && pushd ../$name
             $OLDPWD/configure --prefix=$out/$name --disable-debug --without-x --with-readline=no --enable-klu \
               --disable-xspice --disable-cider --disable-osdi ''${build#*:}
-            make -j$NIX_BUILD_CORES && make install
-            grep -hE '^CFLAGS = ' Makefile > $out/$name/flags && grep -q -- ' -O[23]' $out/$name/flags
+            make -j$NIX_BUILD_CORES
+            make install
+            test -x $out/$name/bin/ngspice
+            grep -hE '^CFLAGS = ' Makefile > $out/$name/flags
+            grep -q -- ' -O[23]' $out/$name/flags
             popd
           done
           runHook postBuild

@@ -33,6 +33,7 @@ const bottleneck = @import("bottleneck");
 const op = @import("analyses").Module(.op);
 const technique = @import("techniques").Module(.charge_flux_mna);
 const shared_example = @import("shared_example.zig");
+const Topology = @import("fixtures/topology.zig").Topology;
 const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const newton = solver.nonlinear.newton;
@@ -66,43 +67,6 @@ const PointsFixture = struct {
         nodes: []const struct { name: []const u8, volts: f64 },
         inductor_current: ?f64,
     },
-};
-
-/// What the spine's symbolic step builds for one circuit, built here to
-/// drive `op.Batch` directly.
-const Topology = struct {
-    layout: assembly.Layout,
-    system: technique.System,
-    symbolic: solver.linear.sparse_lu.Symbolic,
-
-    fn init(gpa: Allocator, circuit: *const Circuit) !Topology {
-        var layout: assembly.Layout = try .init(gpa, circuit);
-        errdefer layout.deinit(gpa);
-        var system = try technique.unknowns(gpa, circuit, layout);
-        errdefer system.deinit();
-        const symbolic: solver.linear.sparse_lu.Symbolic = try .init(gpa, system.conductance.pattern, .minimum_degree);
-        return .{ .layout = layout, .system = system, .symbolic = symbolic };
-    }
-
-    fn deinit(topology: *Topology, gpa: Allocator) void {
-        topology.symbolic.deinit(gpa);
-        topology.system.deinit();
-        topology.layout.deinit(gpa);
-    }
-
-    /// A batch's context at the default accuracy, at width 1.
-    fn context(topology: *Topology, circuit: *const Circuit, pool: *exec.Pool, ledger: *probe.Ledger) op.Context(technique) {
-        return .{
-            .circuit = circuit,
-            .layout = topology.layout,
-            .system = &topology.system,
-            .linear = .{ .member = .{ .sparse_lu = .{ .symbolic = &topology.symbolic } } },
-            .accuracy = .{},
-            .pool = pool,
-            .width = .w1,
-            .site = .{ .io = testing.io, .ledger = ledger, .worker = 0, .query = .from(0) },
-        };
-    }
 };
 
 // ---- private ----
@@ -181,7 +145,6 @@ fn holdEvery(arena: Allocator, outputs: []const f64) ![]const op.Nodeset {
     for (nodesets, outputs, 0..) |*nodeset, volts, stage| nodeset.* = .{ .node = .from(first_output + stage), .volts = volts };
     return nodesets;
 }
-
 
 test "the 200-stage chain converges from a cold start: plain Newton runs out, gmin stepping carries it to the closed form" {
     // Oracle: each stage's output solved on its own from the last (`fixtures/ladder.py`,
@@ -330,7 +293,7 @@ test "where plain Newton converges the ladder never starts, and the point is pla
             batch.state.fail(batch.numeric.singular());
             for (batch.step, batch.planes.residual) |*entry, residual| entry.* = -residual;
             try solver.linear.direct.solve(context.linear, &batch.numeric, batch.step, gpa, &pool, .w1);
-            assembly.limitedLanes(circuit, layout, batch.stage, batch.state.limited);
+            assembly.limitedLanes(circuit, layout, &batch.stage, batch.state.limited);
             newton.accept(&batch.state, batch.x[0..n], batch.step, system.voltage, options, &pool, .w1);
         }
         try testing.expectEqual(newton.Verdict.converged, batch.state.verdicts[0]);

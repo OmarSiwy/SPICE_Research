@@ -201,7 +201,7 @@ test "only the transistors whose terminals left the budget are evaluated, limite
         }
     };
     var limited: [2][1]bool = undefined;
-    for (both, &limited) |each, *flags| assembly.limitedLanes(&circuit, bench.layout, each.*, flags);
+    for (both, &limited) |each, *flags| assembly.limitedLanes(&circuit, bench.layout, each, flags);
     try testing.expectEqual(limited[0], limited[1]);
     try testing.expect(limited[0][0]);
     // The same iterate again and again: the limiter's points walk to it, and once all
@@ -211,7 +211,7 @@ test "only the transistors whose terminals left the budget are evaluated, limite
         linearize(&bench, &circuit, &stage, x, .w4);
         if (stage.kept.?.evaluations[0] == 0) break;
     } else return error.NeverSettled;
-    assembly.limitedLanes(&circuit, bench.layout, stage, &limited[1]);
+    assembly.limitedLanes(&circuit, bench.layout, &stage, &limited[1]);
     try testing.expect(!limited[1][0]);
 }
 
@@ -276,15 +276,15 @@ test "a transistor's own block is its partials' sum, and its rows' entries its c
                 for (&stages) |*each| assembly.linearize(.iteration, &circuit, bench.layout, each, x, &pool, width, site);
                 if (round > 0) try testing.expect(std.mem.min(u64, stage.kept.?.evaluations) < 2 * shape.stages);
                 const companion: technique.Companion = .{ .weights = weights[0..lanes], .jacobian_step = planes.conductance_step, .history = history[0 .. n * lanes] };
-                technique.assembleTransient(&replaying, plain.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, plain, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 @memcpy(residual, planes.residual);
                 @memset(planes.jacobian, std.math.nan(f64));
-                technique.assembleTransient(&replaying, stage.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, stage, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 try expectPartialsSummed(&bench, plain.*, planes, weights[0..lanes]);
                 try expectSameRows(&bench.system, plain.*, weights[0..lanes], residual, planes.residual);
                 @memcpy(again, planes.jacobian);
                 @memcpy(residual, planes.residual);
-                technique.assembleTransient(&replaying, anew.*, &planes, x[0 .. n * lanes], companion, &pool, width, site);
+                technique.assembleTransient(&replaying, anew, &planes, x[0 .. n * lanes], companion, &pool, width, site);
                 try testing.expectEqualSlices(u64, @ptrCast(again), @ptrCast(planes.jacobian));
                 try testing.expectEqualSlices(u64, @ptrCast(residual), @ptrCast(planes.residual));
             }
@@ -331,8 +331,8 @@ test "a chain with replay takes the loop's steps with fewer evaluations, inside 
     }
 }
 
-test "replay with ngspice's point or with the step machine is refused by name" {
-    // Oracle: the rule was judged with the updated point and the trapezoid alone (DECISIONS RB3).
+test "replay with ngspice's point is refused by name" {
+    // Oracle: the rule was judged with the updated point alone (DECISIONS RB3).
     const gpa = testing.allocator;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -342,8 +342,6 @@ test "replay with ngspice's point or with the step machine is refused by name" {
     linearised.published = .linearised;
     const point = try session(arena.allocator(), &circuit, linearised, .{ .bypass = .budget }, 1);
     try testing.expectEqual(run.Refusal{ .published = .linearised }, point.refusals[0].?);
-    const stages = try session(arena.allocator(), &circuit, params, .{ .bypass = .budget, .integrator = .step_machine }, 1);
-    try testing.expectEqual(plan.Field.bypass, stages.refusals[0].?.pin.field);
 }
 
 test "a session's rows say what replay was not judged with, and the planner then leaves it out" {
@@ -390,7 +388,7 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, beside.refusal);
     for (beside.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
-    // A noise analysis is linear about the run's points, and no run with replay was compared with a refined one as it reads them (TN1).
+    // The noise of a transient reads the run's points, and is as near a refined run's with replay as without (research/tnoise_replay, TN1).
     const read = try run.preview(gpa, arena.allocator(), testing.io, .{
         .circuit = &circuit,
         .queries = &.{.{ .analysis = run.tagOf("tnoise"), .params = 0 }},
@@ -400,8 +398,52 @@ test "a session's rows say what replay was not judged with, and the planner then
     });
     try testing.expectEqual(null, read.refusal);
     for (read.rows) |row| if (row.query.analysis == run.tagOf("tran")) {
-        try testing.expectEqual(plan.Bypass.none, row.plan.what.bypass);
-        try testing.expectEqual(plan.Reason.replay_not_judged, row.plan.reasonOf(.bypass));
+        try testing.expectEqual(plan.Bypass.budget, row.plan.what.bypass);
+        try testing.expectEqual(plan.Reason.registered, row.plan.reasonOf(.bypass));
+    };
+}
+
+test "beside a model that keeps state the transistors replay, and it counts its clock's edges as without" {
+    // Oracle: the clock by hand and the loop that evaluates every transistor. The input rises at 0.1 and 1.1 ns, so the
+    // first divider's output is high from the one to the other and the second's from the first; 500 transistors
+    // may replay whatever else their circuit holds (DECISIONS RB9), and the two loops take the same steps.
+    const gpa = testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var large = shape;
+    large.stages = 250;
+    large.dividers = 2;
+    var many = try circuits.cmosChain(gpa, .bsim4va, large);
+    defer many.deinit();
+    const seen = try run.preview(gpa, arena.allocator(), testing.io, .{
+        .circuit = &many,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{params} },
+        .machine = &machine,
+    });
+    for (seen.rows) |row| if (row.query.analysis == run.tagOf("tran")) try testing.expectEqual(plan.Bypass.budget, row.plan.what.bypass);
+
+    var few = shape;
+    few.dividers = 2;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, few);
+    defer circuit.deinit();
+    var updated = params;
+    updated.published = .updated;
+    const whole = try session(arena.allocator(), &circuit, updated, .{ .bypass = .none }, 1);
+    const replayed = try session(arena.allocator(), &circuit, updated, .{ .bypass = .budget }, 1);
+    try testing.expectEqual(whole.steps[0].accepted, replayed.steps[0].accepted);
+    try testing.expectEqual(whole.steps[0].rejected, replayed.steps[0].rejected);
+    try testing.expect(replayed.steps[0].evaluations < whole.steps[0].evaluations);
+    // Both dividers are evaluated at every iteration.
+    try testing.expect(replayed.steps[0].evaluations >= 2 * @as(u64, replayed.steps[0].iterations));
+    for ([_]core.Result{ whole.results[0], replayed.results[0] }) |result| for ([_][]const u8{ "v(d0)", "v(d1)" }, [_]f64{ 0, circuits.cmos_supply_volts }) |name, last| {
+        const index = for (result.varnames, 0..) |each, at| {
+            if (std.mem.eql(u8, each, name)) break at;
+        } else return error.NoSuchNode;
+        var highest: f64 = 0;
+        for (0..result.npoints) |point| highest = @max(highest, result.data[point * result.varnames.len + index]);
+        try testing.expectApproxEqAbs(circuits.cmos_supply_volts, highest, 1e-3);
+        try testing.expectApproxEqAbs(last, result.data[(result.npoints - 1) * result.varnames.len + index], 1e-3);
     };
 }
 

@@ -47,9 +47,9 @@ pub const Nonlinear = enum(u8) { newton_limiting };
 /// inside the accuracy rule but may use most of it: 0.86 of the limit on
 /// `logic_100_t50`, 0.73 on `logic_100_rc` (docs/BENCH.md 33).
 pub const Linear = enum(u8) { sparse_lu, torn_krylov, dense_lu, held_factor };
-/// The time integrator: trapezoid and Gear-2 with error-based step control,
-/// or the registered step machine. `none` outside the time domain.
-pub const Integrator = enum(u8) { none, trapezoid_gear2, step_machine };
+/// The time integrator: the trapezoid and Gear-2 with error-based step
+/// control, the only one built (DECISIONS SC15). `none` outside the time domain.
+pub const Integrator = enum(u8) { none, trapezoid_gear2 };
 /// The periodic-steady-state solver. `none` for any other family.
 pub const Steady = enum(u8) { none, shooting, harmonic_balance };
 /// What starts an operating point before Newton: the continuation ladder,
@@ -237,7 +237,7 @@ pub const Reason = enum(u8) {
             .contract_forbids => "the accuracy contract does not allow the alternative's class",
             .oracle_pending => "the alternative has not met its oracle",
             .ngspice_point_asked => "a query asks for ngspice's own point, which replay does not publish",
-            .replay_not_judged => "replay was not judged with the integrator, method, grid, crossings, window or model state here",
+            .replay_not_judged => "replay was not judged with the method, grid, crossings or window here",
             .hint_linear => "the circuit is hinted linear",
             .no_card => "the machine file lists no card",
             .oracle_not_passed => "the card has not passed the bitwise oracle",

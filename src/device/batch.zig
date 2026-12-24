@@ -24,10 +24,12 @@
 //!     - `pub fn instance(card: ProductionCard, builder: *Builder, terminals: []const NodeId, values: []const Parameter) CardError!void`
 //! - `pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, instance_capacity: u32) Allocator.Error!ProductionCard`
 //! - `pub fn kindOf(batch: Batch) Kind`: the model of a circuit batch.
+//! - `pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool`: whether its gate charge is one the core gets wrong.
 //! - `pub fn holdsDigitalState(whole: *const circuit.Circuit) bool`: whether it has digital primitives.
 //! - `pub fn modelOf(comptime kind: HandWritten, batch: Batch) Device(kind).Model`: its card, typed.
 //! - `pub fn mergesOf(kind: Kind, model_card: []const f64, buffer: []u8) []const u8`: the unknowns a card merges.
 //! - `pub fn dcPatternOf(batch: Batch, rows: []u64) void`: its card's DC pattern, per row.
+//! - `pub fn gated(batch: Batch) bool`: whether a terminal steers it without DC current of its own.
 //! - `pub fn plane(comptime D: type) ValuePlane`: the value plane a device stamps.
 //! - `pub fn classFields(comptime D: type) u64`: the instance fields that determine an evaluation.
 
@@ -85,6 +87,24 @@ pub fn Card(comptime kind: HandWritten) type {
             builder.instance(self.id, &terminals, &flat);
         }
     };
+}
+
+/// Whether a terminal of `batch`'s devices is read by another unknown's row
+/// at DC and has none of its own: a gate, where the card gives it no leakage.
+/// The MOS models with kernels have one and are not asked, which takes 20 us a card.
+pub fn gated(batch: Batch) bool {
+    const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
+    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
+        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103"))) return true;
+    var memory: [64]u64 = undefined;
+    const rows = memory[0..models.layoutOf(kindOf(batch)).unknown_count];
+    dcPatternOf(batch, rows);
+    var read: u64 = 0;
+    for (rows) |row| read |= row;
+    for (rows[0..batch.terminal_count], 0..) |row, terminal| {
+        if (row == 0 and read >> @intCast(terminal) & 1 == 1) return true;
+    }
+    return false;
 }
 
 /// Opens a batch of hand-written model `kind` with card `model` for at
@@ -205,6 +225,25 @@ pub fn productionCard(builder: *Builder, kind: Kind, model_card: []const f64, in
 pub fn kindOf(batch: Batch) Kind {
     assert(batch.kind < std.enums.values(Kind).len);
     return @fromBackingInt(batch.kind);
+}
+
+/// Whether `batch` stages a gate charge that is wrong off the operating point:
+/// Meyer's, capacitances that are no derivative of a charge and that ngspice
+/// adds up from the last accepted point. These five models ask the simulator
+/// for its iteration to do so, which nothing passes them (DECISIONS M6). A
+/// card without an oxide has no such charge, and one oxide more than it had
+/// tells it apart: MOS1 has none until `tox` is given. In doubt it is wrong.
+pub fn chargeWithoutHistory(gpa: Allocator, batch: Batch) Allocator.Error!bool {
+    const name = @tagName(kindOf(batch));
+    for ([_][]const u8{ "mos1", "mos2", "mos3", "mos6", "mos9" }) |meyer| {
+        if (std.mem.eql(u8, name, meyer)) break;
+    } else return false;
+    const thickness = parameterOf(batch, "tox") catch return true;
+    if (thickness == 0) return false;
+    const given = try gpa.dupe(f64, batch.card);
+    defer gpa.free(given);
+    changeCard(batch, given, "tox", thickness) catch return true;
+    return sameCard(batch, given);
 }
 
 /// Whether `whole` holds a hand-written model that declares `State`: the

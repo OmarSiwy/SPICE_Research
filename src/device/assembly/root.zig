@@ -44,7 +44,7 @@
 //! - `pub fn linearize(plane: ValuePlane, circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool, width: exec.Width, site: Site) void`
 //! - `pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, index: usize, unknown: u8, by: f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
-//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void`
+//! - `pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void`
 //! - `pub const canReplay`: whether replay on a budget takes a batch (`replay.zig`).
 //! - `pub fn evaluations(circuit: *const Circuit, kept: ?Kept, lane: usize, iterations: u32) u64`
 //! - `pub fn assemble(map: PullMap, stage: Stage, plane: []f64, pool: *exec.Pool, width: exec.Width, site: Site) void`
@@ -69,6 +69,7 @@ const kept_shape = @import("kept_shape.zig");
 const moved_charges = @import("moved_charges.zig");
 const staging = device.staging;
 const contract = device.contract;
+const Batch = core.circuit.Batch;
 const Circuit = core.circuit.Circuit;
 const ValuePlane = core.circuit.ValuePlane;
 const PullMap = staging.PullMap;
@@ -150,11 +151,8 @@ pub fn evaluate(
 /// it once before the first iteration. Allocates nothing.
 /// Asserts the size of `x`.
 pub fn seedLimits(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []const f64, pool: *exec.Pool) void {
-    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count);
-    for (circuit.batches, layout.offsets) |batch, offsets| {
-        const record = device.layoutOf(device.kindOf(batch));
-        if (record.limits) run.gather(record.unknown_count, stage.limited, offsets, layout, stage.lane_count, x, pool);
-    }
+    assert(x.len == @as(usize, layout.entry_count) * stage.lane_count and layout.offsets.len == circuit.batches.len);
+    kernel.gather.run(pool, x, stage.lane_count, layout.entries, stage.limited);
     stage.moved_known = false;
     @memset(stage.junction_lanes, false);
 }
@@ -190,8 +188,11 @@ pub fn seedInstances(circuit: *const Circuit, layout: Layout, stage: *Stage, x: 
 /// that point for the next iteration. Every other batch is evaluated as
 /// `evaluate` evaluates it. With bypass, only the instances whose inputs
 /// changed are evaluated, each distinct state once, and the staged bytes
-/// are the same. Opens one `evaluate` region per batch, with the instances
-/// evaluated times lanes as items; the limiting kernels run inside it. The
+/// are the same. But for a cold start and with bypass, the production
+/// batches go as one run across `pool`, cut over all of them
+/// (`kernel.library.run`). Opens one `evaluate` region for those and one for
+/// every other batch, with the instances evaluated times lanes as items; the
+/// limiting kernels run inside it. The
 /// staged bytes do not depend on the worker count, nor on `width`.
 /// Allocates nothing.
 /// Asserts the size of `x` and that its ground entry is zero in every lane.
@@ -224,9 +225,17 @@ pub fn linearize(
         const scope = probe.begin(site.io);
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, replay.linearize(circuit, layout, stage, x, pool, width));
     }
-    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
-        if (batch.plane != plane) continue;
-        if (stage.kept) |kept| if (kept.replays(index)) continue;
+    const asked: planes.Asked = .{ .circuit = circuit, .plane = plane, .starting = starting, .static = stage.static, .replays = stage.kept != null, .width = width };
+    if (!std.meta.eql(stage.shared.asked, asked)) share(circuit, layout, stage, asked);
+    const shared = &stage.shared;
+    if (shared.count > 0) {
+        const scope = probe.begin(site.io);
+        kernel.gather.run(pool, x, lane_count, layout.entries[shared.first..shared.end], stage.unknowns[shared.first * lane_count .. shared.end * lane_count]);
+        kernel.library.run(pool, stage.shares[0..shared.count]);
+        probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, shared.elements);
+    }
+    if (shared.others) for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        if (wayOf(stage, asked, batch, index) != .alone) continue;
         const scope = probe.begin(site.io);
         const record = device.layoutOf(device.kindOf(batch));
         run.gather(record.unknown_count, stage.unknowns, offsets, layout, lane_count, x, pool);
@@ -247,7 +256,7 @@ pub fn linearize(
             break :every @as(u64, all.end) * (1 + @intFromBool(cold and !alone));
         };
         probe.end(scope, site.io, site.ledger, site.worker, site.query, .evaluate, items);
-    }
+    };
     if (starting) @memset(stage.junction_lanes, false);
 }
 
@@ -305,7 +314,7 @@ pub fn linearizeMoved(circuit: *const Circuit, layout: Layout, stage: *Stage, x:
 /// `linearize` has seen it as it evaluated; the walk over every instance is
 /// for a stage that bypasses or was evaluated in part. Allocates nothing.
 /// Asserts that `limited` holds one flag per lane.
-pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+pub fn limitedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     assert(limited.len == stage.lane_count);
     if (!stage.moved_known) return walkedLanes(circuit, layout, stage, limited);
     @memcpy(limited, stage.moved_lanes);
@@ -388,6 +397,35 @@ pub fn acceptStep(circuit: *const Circuit, layout: Layout, stage: *Stage, x: []c
 
 // ---- private ----
 
+/// Makes the shares of the run `asked` for: every pointer in one holds for as long as the stage does.
+fn share(circuit: *const Circuit, layout: Layout, stage: *Stage, asked: planes.Asked) void {
+    stage.shared = .{ .asked = asked, .first = layout.entries.len };
+    const made = &stage.shared;
+    var columns = stage.columns[stage.columns.len / 2 ..];
+    for (circuit.batches, layout.offsets, 0..) |batch, offsets, index| {
+        const way = wayOf(stage, asked, batch, index);
+        made.others = made.others or way == .alone;
+        if (way != .shared) continue;
+        const elements = @as(usize, batch.instance_count) * stage.lane_count;
+        stage.shares[made.count] = run.shareOf(columns, batch, offsets, stage, .{ .first = 0, .end = elements }, .moved, layout.widthOf(index, asked.width));
+        columns = columns[planes.columnsNeeded(batch)..];
+        // One gather for them all: what lies between is gathered from the same iterate, or not read again.
+        made.first = @min(made.first, offsets.first_unknown);
+        made.end = offsets.first_unknown + @as(usize, device.layoutOf(device.kindOf(batch)).unknown_count) * batch.instance_count;
+        made.count += 1;
+        made.elements += elements;
+    }
+}
+
+/// How `linearize` evaluates batch `index`, but for one it does not or that replays: in the run shared out over batches,
+/// where it goes through its library whole and at its own iterate, or alone.
+fn wayOf(stage: *const Stage, asked: planes.Asked, batch: Batch, index: usize) ?enum { shared, alone } {
+    if (batch.plane != asked.plane or (asked.replays and stage.kept.?.replays(index))) return null;
+    const kind = device.kindOf(batch);
+    const alone = stage.bypass != null or device.handWrittenOf(kind) != null or (asked.starting and device.layoutOf(kind).limits);
+    return if (alone) .alone else .shared;
+}
+
 /// Gathers the unknowns of instances `first .. end` of batch `index` from
 /// `x` into their columns of `plane` (`stage.unknowns` or `stage.limited`).
 fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes: u32, x: []const f64, index: usize, first: u32, end: u32, pool: *exec.Pool) void {
@@ -399,7 +437,7 @@ fn gatherInstances(circuit: *const Circuit, layout: Layout, plane: []f64, lanes:
 }
 
 /// `limitedLanes` by looking at every instance of every limiting batch.
-fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: Stage, limited: []bool) void {
+fn walkedLanes(circuit: *const Circuit, layout: Layout, stage: *const Stage, limited: []bool) void {
     @memset(limited, false);
     for (circuit.batches, layout.offsets) |batch, offsets| {
         const record = device.layoutOf(device.kindOf(batch));
@@ -425,4 +463,5 @@ test {
     _ = step_charges;
     _ = moved_charges;
     _ = replay;
+    _ = @import("turned.zig");
 }

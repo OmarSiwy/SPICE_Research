@@ -74,6 +74,51 @@
 - **What would improve or reopen it.** First-order replay (PLAN 1C) is this idea with the slope kept and the first iterate allowed.
 - **Evidence.** Off by default; skips 15 to 32% at 1k, buys 8 to 15% of the time, adds 0 to 15% iterations. Best number: 46% skipped, 43% more iterations on `sram_10k` (measured on ngspice). [r4 oracle, 3.5](../sources/r4/oracle/REPORT.md#35-bypass), [r4 audit, 1. Rerun](../sources/r4/audit/AUDIT.md#1-rerun). Code: none.
 
+### NG-Equal Two equal steps before a corner: TAKEN
+
+- **What it is.** When a step does not reach the next breakpoint but would leave less than nine tenths of itself, ngspice takes half of what is left, since release 46 (`dctran.c`: `time + 1.9 * delta > break`). An edge of 20 ps goes 1 2 4 6.5 6.5 and not 1 2 4 8 5.
+- **Reasoning.** The trapezoid's error goes with the cube of the step, so 8 and 5 make 637 where 6.5 twice makes 549, and the long step falls where the ramp has just turned the gates on. The measured gain is larger than those two numbers say; why was not looked into.
+- **Result.** By 60 pairs in the testbed, ngspice's plain algorithm with and without it: 0.84 of the rms error on the geometric mean of 57 cases. The 44 driven ones 0.82 (logic 0.52 to 0.97, SRAM 0.60 to 0.73, meshes and chains 0.90 to 1.00, four up to 1.035). `ring_100`, `ring_1k` and `ring_10k` 0.45, but the ten other oscillators 1.11: `w_ring_0v9` 1.85, `v_ring_0v8` 1.82, `v_ring_long` 1.28, `u_ring_600` 1.15. The worst error of `w_logic_wires_1v0` 1.80. Time in the core 1.003 on one worker, 1.001 on four; `logic_10k` 1.04.
+- **In the core**, by 60 pairs, rms and worst: `ring_100` 0.45, 0.47; `logic_1k` 0.64, 0.57; `sram_1k` 0.64, 0.66; `mesh_600` 0.94, 0.94; `digital_pll` 0.80, 1.00; `w_logic_wires_1v0` 0.92, 1.37; `w_ring_0v9` 1.83, 1.52; `v_ring_0v8` 1.74, 1.26. Each is then within 1% of 47's own error ([pairs-core.txt](../../../research/vs-ngspice/logs/release-47/pairs-core.txt)).
+- **Why rings differ.** Not looked into. A guess: a free oscillator keeps the phase error its start gives it, so the sign of that error decides.
+- **The first report was wrong.** One run each on 19 decks read 0.70 and none worse. The only rings there were `ring_100`, `ring_1k` and `ring_10k`, which answer alike. *Do:* before "none worse", run circuits the change was not found on.
+- **Where not.** On a fixed grid the steps are the user's. The periodic suite extrapolates from 400 and 800 equal steps and fell at once when two of them were not.
+- **How it was found.** The `rivals` helper read ngspice's head and undid the rule alone in a build of it: the old digits came back.
+- **The runs that found it** (rivals, 23 December 2026, one run a circuit, against 45.2): head 5314f238 has 0.45 to 0.70 of the rms error on eleven switching circuits and 0.80 to 1.01 on nine others, at 0.99 to 1.05 times the points. On five of them a build of head without this rule gave 45.2's points, iterations and error to every digit printed; one without the test of the devices' currents gave head's ([equaliser.txt](../../../research/rivals/logs/equaliser.txt)).
+- **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
+- **On a card.** The same steps, the same launches.
+- **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).
+
+### NG-Currents Newton goes on until every device's own current has settled: OPEN
+
+- **What it is.** Each ngspice model compares its new current with what its last linear model foretold, and flags itself when they part by more than the tolerance. `NIconvTest` looked at a return value that was always "fine"; since release 47 (0638aaa16) it looks at the flag.
+- **What it does.** On `ring_100`, `logic_100`, `sram_100`, `logic_1k` and `sram_1k`, all BSIM4, nothing: the head with the test undone has the same iterations (`rivals`' builds). On a chain of level 1 MOS 942 iterations for 940, and a step 0.07 ps shorter.
+- **In the core.** Not there, so that chain's points are a known gap (`settled_device_currents`); its count of points, its rejections and its capped values still hold.
+- **Against a false operating point.** Weighed for the -330 kV of [C12-balance](03-operating-point-and-newton.md#c12-balance-balance-of-currents-at-an-accepted-operating-point-taken) and not taken for it: a balance of the currents once at the end also sees a wrong matrix, and an iteration pays nothing. Not tried on that circuit.
+- **What would decide it.** A BSIM4 or diode deck where the two builds of ngspice part, and what it does to the error there. The core has the linear model at hand wherever replay keeps it.
+- **On a card.** One reduction more over the devices, in the launch that evaluates them.
+- **Best number.** 2 of 940 iterations (measured on ngspice). **Where:** none.
+
+### NG-FirstPrint ngspice's corner at the first print step: TAKEN
+
+- **What it is.** With `uic` ngspice sets a breakpoint at the print step (`dctran.c`: "to reduce ringing of current in devices"), so a run from given values has a short step there and some points more. The core had none until 23 December.
+- **What it costs.** `pll_1k`, a PLL in transistors: 463 mV rms where ngspice 47 has 14.66. With a source on an idle node that has its one corner there: 14.65. `ring_pss_1k` 69.0 mV, 65.9 with it, ngspice 66.2. `lc_vco` and `crystal_oscillator` do not care.
+- **Built** (DECISIONS SC14), on ngspice's own grid alone: `pll_1k` 1.000 of 47's error, the four layouts at its points, rejections and iterations to the last one, 93 circuits from an operating point at the same bits.
+- **What it does not show.** `pll_1k` stands on an edge: at longest steps of 0.18 to 0.35 of ngspice's it falls to the other path with the corner as well. The corner makes the core take ngspice's path, not a better one.
+- **Lesson.** The difference was known and written down as three points more. *Do:* give a named difference its price on a circuit that remembers its start.
+- **On a card.** The host chooses the step.
+- **Best number.** 463 to 14.66 mV rms (measured in core). **Where:** `tran.Params.corner` in `src/analysis/tran.zig`; [given-values.txt](../../../research/kinds/logs/given-values.txt), [first-print-corner.txt](../../../research/kinds/logs/first-print-corner.txt).
+
+### NG-Trtol `trtol` as the knob for less error: DISCARDED
+
+- **What it is.** SC5 told a user who wants a more careful grid to lower `trtol`. The ground was a table of ngspice's runs on logic, SRAM, samplers and one family of rings.
+- **What it gives, on 80 circuits of nine kinds.** `trtol=1` leaves 0.76 of the rms error for 1.16 of the iterations on the mean, but 0.93 to 1.02 on logic, amplifiers, resonators and layouts. SRAM keeps 0.15 to 0.39, power circuits 0.29.
+- **What works everywhere.** The longest step at a half: 0.40 for 1.56, between 0.29 and 0.61 in every kind.
+- **Reasoning.** `trtol` moves the truncation bound. Where nearly every step stands at the longest length there is nothing to move.
+- **Where it is right.** Where truncation holds the step it is the cheaper of the two, 0.89 of the iterations at the same error on the mean, 0.6 to 0.9 on SRAM.
+- **On a card.** The same steps.
+- **Best number.** 0.15 of the rms error on `sram_10k` (measured in core). **Where:** [knobs.txt](../../../research/kinds/logs/knobs.txt).
+
 ### NG-Restart Keep the order and step after an edge: DISCARDED
 
 **2026-12-22, campaign (worse).** Reopened under the trapezoid, which may cross a corner at second order. The restart is worth its steps: it is what keeps ngspice accurate behind an edge. See [c-corner](04a-steps-and-skipping.md#c-corner-through-a-corner-without-a-restart-discarded). [report](../../../research/campaign/steps/REPORT.md).
@@ -114,3 +159,13 @@
 - **Evidence.** Round 4 said to do it "before ranking bypass or multirate"; its card's gates hardly switch. Best number: evidence, not speed. [build brief, 6. Open decisions](../sources/lead/circuit-core-build-prompt.md#6-open-decisions-take-the-default-log-it), [r4 oracle, 2. Decks](../sources/r4/oracle/REPORT.md#2-decks). Code: missing.
 
 **2026-12-22, campaign (machine).** Take. Every ranking of ideas that skip work rests on one card family whose gates hardly switch. The kernel for the 45 nm card is built already, so a second card costs two decks: `logic_1k` and `sram_1k` on ptm45hp. Its other kernel shape would also have shown that a kernel without a row in the machine file is priced at nothing. [report](../../../research/campaign/machine/REPORT.md)
+
+### NG-Coverage Circuits of every category against ngspice: TAKEN
+
+**2026-12-24, on becf724b against ngspice 47, Zen 2** ([table](../../../research/coverage/table.tsv), [how it is made](../../../research/coverage/README.md)).
+
+- **What it is.** 10 axes of what a user can bring, 38 pairs of them that send the core down another path, each with the line of `src/` that decides it, and 146 circuits to fill them. 21 are held out and tune nothing.
+- **What it found.** 135 of 162 rows finish in both programs. With BSIM4: 79 rows, ngspice's time over ours 5.2 in the middle on one core, none lost. Without it: 56 rows, 0.94, 31 lost. Gummel-Poon 0.67, level 1 0.62, level 2 0.74, level 3 0.82. 15 rows were wrong and said `complete`, 10 stop where ngspice finishes, 10 are refused.
+- **Reasoning.** The models that lose have no kernel and are evaluated by the general path; the wrong rows were mostly defaults of model files (a bipolar's `areab`, a level 2 transistor's `nrd`) and sweeps over a hysteresis, not the solver.
+- **What it assumed.** That a careful ngspice run is the truth. It is not for bipolars of an area over 1 (47 multiplies the base-collector current by the area twice), nor for a circuit whose latches start undecided: two PLLs looked 25 times worse than ngspice until their decks gave each latch a side.
+- **What would improve or reopen it.** A new engine: the table is dated and names its commit, and only the core's side has to run again.

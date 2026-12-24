@@ -20,7 +20,7 @@
 //!   `productionOf`, `inLanes`, `modelOfKernel`, `layoutOf`, `entriesOf`; from the VerA mapping
 //!   (`vera_map.zig`): `Parameter`, `CardError`, `checkLayout`
 //! - batches (`batch.zig`): `Card`, `card`, `prepare`, `example`, `withoutKernel`, `parameterOf`, `changeCard`, `setGmin`, `sameCard`, `ProductionCard`,
-//!   `productionCard`, `kindOf`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `plane`, `classFields`
+//!   `productionCard`, `kindOf`, `chargeWithoutHistory`, `holdsDigitalState`, `modelOf`, `mergesOf`, `dcPatternOf`, `gated`, `plane`, `classFields`
 //! - what noise leaves out (`omitted_noise.zig`): `Carried`, `Omission`, `omittedNoise`
 
 const models = @import("models.zig");
@@ -95,6 +95,7 @@ pub const productionCard = batch.productionCard;
 /// The model of a circuit batch.
 pub const kindOf = batch.kindOf;
 /// Whether a circuit has digital primitives.
+pub const chargeWithoutHistory = batch.chargeWithoutHistory;
 pub const holdsDigitalState = batch.holdsDigitalState;
 /// The card of a circuit batch, typed.
 pub const modelOf = batch.modelOf;
@@ -102,6 +103,8 @@ pub const modelOf = batch.modelOf;
 pub const mergesOf = batch.mergesOf;
 /// The DC pattern of a circuit batch's card.
 pub const dcPatternOf = batch.dcPatternOf;
+/// Whether some terminal steers a batch's devices without DC current of its own.
+pub const gated = batch.gated;
 /// The value plane a model stamps.
 pub const plane = batch.plane;
 /// The instance fields that determine an evaluation of a model.

@@ -6,6 +6,7 @@
 // Baum-Beneking velocity saturation, Meyer gate capacitances).
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
+// Changed here, 24 December 2026: MJ and MJSW past 1, FC of 0 and a negative LD are taken, as mos2temp.c takes them; NRD and NRS are 1 where not given (mos2set.c:159), not 0.
 //
 // Laid out section for section like mos1.va; the parameter set and the drain
 // current section are what differ.
@@ -52,11 +53,12 @@ module mos2(d, g, s, b);
     parameter real as   = 0.0    from [0:inf);   // source area            [m2]
     parameter real pd   = 0.0    from [0:inf);   // drain perimeter         [m]
     parameter real ps   = 0.0    from [0:inf);   // source perimeter        [m]
-    parameter real nrd  = 0.0    from [0:inf);   // drain squares
-    parameter real nrs  = 0.0    from [0:inf);   // source squares
+    parameter real nrd  = 1.0    from [0:inf);   // drain squares
+    parameter real nrs  = 1.0    from [0:inf);   // source squares
 
     // ---- channel (Grove-Frohman) ---------------------------------------
     parameter real vto    = 0.0;                 // zero-bias threshold      [V]
+    aliasparam vt0 = vto;                    // ngspice mos2.c:120 IOPR spelling
     parameter real kp     = 0.0    from [0:inf); // transconductance    [A/V^2]
     parameter real gamma  = 0.0    from [0:inf); // body-effect coeff    [V^0.5]
     parameter real phi    = 0.6    from (0:inf); // surface potential        [V]
@@ -67,7 +69,7 @@ module mos2(d, g, s, b);
     parameter real nfs    = 0.0    from [0:inf); // fast surface states [cm^-2]
     parameter real neff   = 1.0    from (0:inf); // channel-charge coeff
     parameter real delta  = 0.0    from [0:inf); // narrow-width factor
-    parameter real ld     = 0.0    from [0:inf); // lateral diffusion        [m]
+    parameter real ld     = 0.0; // lateral diffusion        [m]
     parameter real uo     = 600.0  from (0:inf); // surface mobility  [cm2/V-s]
     aliasparam u0 = uo;
     parameter real ucrit  = 1.0e4  from (0:inf); // mobility crit field  [V/cm]
@@ -89,9 +91,9 @@ module mos2(d, g, s, b);
     parameter real cbs  = 0.0     from [0:inf);  // B-S zero-bias cap       [F]
     parameter real cj   = 0.0     from [0:inf);  // bottom cap/area      [F/m2]
     parameter real cjsw = 0.0     from [0:inf);  // sidewall cap/length   [F/m]
-    parameter real mj   = 0.5     from (0:1);    // bottom grading
-    parameter real mjsw = 0.33    from (0:1);    // sidewall grading
-    parameter real fc   = 0.5     from (0:1);    // forward-bias cap coeff
+    parameter real mj   = 0.5     from [0:inf) exclude 1.0;    // bottom grading
+    parameter real mjsw = 0.33    from [0:inf) exclude 1.0;    // sidewall grading
+    parameter real fc   = 0.5     from [0:1);    // forward-bias cap coeff
 
     // ---- gate overlap capacitance --------------------------------------
     parameter real cgso = 0.0 from [0:inf);      // G-S overlap           [F/m]

@@ -26,7 +26,6 @@ const assert = std.debug.assert;
 const core = @import("core");
 
 /// An integration method of the incumbent combination (build brief 3).
-/// TR-BDF2 is B5's (`step_machine.zig`), not a member here.
 pub const Method = enum(u8) {
     backward_euler,
     trapezoid,

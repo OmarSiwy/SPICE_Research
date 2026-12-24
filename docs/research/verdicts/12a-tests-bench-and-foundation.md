@@ -45,6 +45,16 @@
 - **What would improve or reopen it.** None.
 - **Evidence.** `error.CountsMoved`. Best number: no number. [DECISIONS B8](../../DECISIONS.md#the-bench). Code: `src/bench/measure.zig`.
 
+### mach-copies A timed program is copied afresh every turn: TAKEN
+
+- **What it is.** `research/audit/ab.py` copies both programs to new files before every turn of a pair.
+- **Reasoning.** A change of nine lines read 1.25 to 1.36 times slower on three decks and 1.05 and 1.08 on two, in every pair, with ranges of a percent or two. Its driver copied with `cp` was not slower at all: 2.38 G cycles against 3.31 on `ring_1k`, the same instructions. The file kept its speed for as long as it stayed in the page cache; dropped from it and read again it ran at 2.54.
+- **What it is not.** Not the L2, which was the first suspicion (16 page colours): on a copy that was 1.16 times slower in nine pairs of nine, code missed the L2 3.6 M times against 3.4 M. Not the TLB, not the op cache: equal. Instruction fetch missed the L1 18.4 M times against 0.32 M, so lines came from the L2 late and not ahead of time. The models' kernels are 50 to 110 KB of straight code, past the 32 KB of the L1.
+- **Not known.** Why one file and not another. That it is the physical pages is inferred from the page cache's part in it. One slow copy among 51 in one hunt; in another two that were slow for a second and never again, which was something else on the core.
+- **Lesson.** Pairs protect against a machine that drifts, not against two files that differ. *Do:* a surprising ratio with a tight range is copied and read once more.
+- **What would improve or reopen it.** Kernels under 32 KB, or a program's text on huge pages.
+- **Best number.** 1.39x between two files of the same bytes (measured, Zen 2). **Where:** [research/rest](../../../research/rest/README.md), [zen2-slow-copy.txt](../../../research/rest/logs/zen2-slow-copy.txt).
+
 ### D-B4 Weakest region: share times distance from ceiling: TAKEN
 
 - **What it is.** Names where to work next instead of the largest region.
@@ -163,3 +173,20 @@
 - **Evidence.** [PLAN step 6](../sources/lead/PLAN.md#step-6-check-it-again), [r5 check, 1.](../sources/r5/check/REPORT.md#1-corrections-by-what-they-cost-the-plan). Added 2026-12-22 by the check: no row, verdict or topic held it.
 
 **2026-12-22, campaign (machine).** Take. Each independent check so far found a wrong answer its author had not: wrong voltages on shuffled numbers, NaN into a current, replay's sign rule. Today again: this batch found by reading the plan that the 8-wide kernel runs 4 wide. After the architecture is chosen, before the paper. [report](../../../research/campaign/machine/REPORT.md)
+
+### rob-all-models Every model in the gate: TAKEN
+
+- **What it is.** The model tests run on every model that builds whenever a model or what compiles it changes.
+- **Reasoning.** The default build has four models, and a user has fifty. Quarles names wrong partials as a main cause of non-convergence in SPICE, and they cost a second to find.
+- **Measured.** Of 55 kinds, 49 are right on 256 points each; `mos2`, `mos3`, `mos9`, `mesa`, `hfet2` and `l_utsoi` are not.
+- **What would improve or reopen it.** Default cards hide effects: `mos1` and `mos6` have the fault of `mos2` and pass.
+- **Evidence.** [15 robustness](../15-robustness.md).
+
+### rob-card-defaults What a card leaves out, filled in as ngspice does: TAKEN
+
+- **What it is.** 16 cards that leave out what users leave out, or hold a value past the textbook's range that ngspice takes. One device a bias, every terminal on its own source; its currents at rest and at 1 MHz against ngspice's C models.
+- **Reasoning.** A wrong default is silent: the run completes, and only a reference shows it. The coverage table found four; the fixture made to hold them found four more at once (a pnp's side, its substrate diode, VBIC's pnp, level 6's squares).
+- **What it assumed.** That ngspice is right. Its release is not for a bipolar's area, and its level 6 resistance follows from an order of two loops; the first is judged by the head, the second is copied, since users' cards were fitted with it.
+- **Lesson.** At rest a default of a resistance shows, at 1 MHz one of a charge: 24 biases and two frequencies cost 0.2 s.
+- **What would improve or reopen it.** The other forty files. A model joins with one line in `tests/fixtures/ngspice_defaults.py` where ngspice has it.
+- **Evidence.** [DECISIONS M13](../../DECISIONS.md); `tests/model_defaults.zig`.

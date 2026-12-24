@@ -7,12 +7,15 @@
 //!
 //! Contents:
 //! - `pub fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const []const u8`
+//! - `pub fn writeCurrent(writer: *std.Io.Writer, circuit: *const Circuit, current: core.UnknownId) std.Io.Writer.Error!void`
 
 const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
+const device = @import("device");
 const Circuit = core.circuit.Circuit;
+const NodeId = core.circuit.NodeId;
 
 /// The variable names of a waveform, as the output layer types them: the
 /// scale `time`, then the unknowns, a node voltage `v(name)`, a source's
@@ -37,4 +40,35 @@ pub fn names(arena: Allocator, circuit: *const Circuit) Allocator.Error![]const 
     // Nodes, branches and internal unknowns are every unknown, once.
     assert(named == list.len);
     return named_list;
+}
+
+/// Writes which element `current` belongs to, as `names` calls it, with the
+/// element's model and its nodes in order: `i(batch2.0.4) vcvs out 0 in 0`, or `i(v3) source vdd core`.
+/// Asserts that `current` is a source's branch current or a device's internal unknown.
+pub fn writeCurrent(writer: *std.Io.Writer, circuit: *const Circuit, current: core.UnknownId) std.Io.Writer.Error!void {
+    const sources = circuit.voltage_sources;
+    const from: u32 = circuit.nodeCount();
+    assert(current.index() >= from and current.index() < circuit.unknown_count);
+    if (current.index() < from + sources.volts.len) {
+        const k = current.index() - from;
+        try writer.print("i(v{d}) source", .{k});
+        for ([_]NodeId{ sources.plus[k], sources.minus[k] }) |node| try writer.print(" {s}", .{nameOf(circuit, node)});
+        return;
+    }
+    for (circuit.batches, 0..) |batch, index| for (0..batch.internal_count) |internal| {
+        if (!batch.ownsInternal(@intCast(internal)) or batch.instance_count == 0) continue;
+        const first = batch.internal(@intCast(internal), 0).index();
+        if (current.index() < first or current.index() - first >= batch.instance_count) continue;
+        const instance = current.index() - first;
+        try writer.print("i(batch{d}.{d}.{d}) {s}", .{ index, instance, internal, device.layoutOf(device.kindOf(batch)).name });
+        for (0..batch.terminal_count) |terminal| try writer.print(" {s}", .{nameOf(circuit, batch.terminal(@intCast(terminal))[instance])});
+        return;
+    };
+    unreachable;
+}
+
+// ---- private ----
+
+fn nameOf(circuit: *const Circuit, node: NodeId) []const u8 {
+    return if (node == core.circuit.ground) "0" else circuit.nodeName(node);
 }
