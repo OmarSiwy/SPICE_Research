@@ -31,8 +31,9 @@ const Error = Notes.Error;
 pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool };
 
 /// In ohms, farads or henries, all counted. Where `amount` follows the circuit it is a row of the formula, and `factor`
-/// what is still to be multiplied with it. `quiet`: a resistor that makes no noise; `is_charge`: coulombs, not farads.
-pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_charge: bool = false };
+/// what is still to be multiplied with it. `quiet`: a resistor that makes no noise, `is_noisy`:
+/// one that is said to make some; `is_charge`: coulombs, not farads.
+pub const Value = struct { amount: f64, factor: f64 = 1, quiet: bool = false, is_noisy: bool = false, is_charge: bool = false };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -56,6 +57,7 @@ const Given = struct {
     warmer: ?f64 = null,
     own: ?f64 = null,
     quiet: bool = false,
+    is_noisy: bool = false,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -137,7 +139,10 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .dtemp => given.warmer = given.warmer orelse worth,
             // Without `uic` ngspice reads an `ic` and does nothing with it.
             .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
-            .noisy, .noise => given.quiet = worth == 0,
+            .noisy, .noise => {
+                given.quiet = worth == 0;
+                given.is_noisy = worth != 0;
+            },
             .bv_max, .nt => {},
             .temp => given.own = worth,
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
@@ -152,7 +157,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     const factor = ((second * above + first) * above + 1) * given.scale;
-    if (is_charge or isFollowing(at_nominal)) return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_charge = is_charge };
+    if (is_charge or isFollowing(at_nominal)) return .{ .amount = at_nominal, .factor = if (letter == 'c') factor * given.parallel else factor / given.parallel, .is_noisy = given.is_noisy, .is_charge = is_charge };
     const whole = at_nominal * factor;
     return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };
 }

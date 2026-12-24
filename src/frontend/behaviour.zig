@@ -59,6 +59,10 @@ pub fn passiveAt(elaborator: *Elaborator, template: *const Template, letter: u8,
     _ = cursor.nodeName();
     const plus, const minus = .{ cursor.nodeName(), cursor.nodeName() };
     if (letter == 'r') {
+        if (elaborator.settings.noise) {
+            if (read.is_noisy) return elaborator.refuse(.unsupported, place, "the noise of a resistor that follows the circuit is not built", .{});
+            try elaborator.evaluator.notes.warn(&elaborator.outline.files, .unsupported, place, "a resistor that follows the circuit makes no noise, as in ngspice", .{});
+        }
         const ohms = try scaled(elaborator, formula, read.amount, read.factor / parallel);
         const current = try formula.record(arena, .over, &.{ try formula.voltage(arena, plus, minus), ohms });
         return cardOf(elaborator, template, .amperes, formula, current, place);

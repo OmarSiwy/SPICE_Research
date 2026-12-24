@@ -13,6 +13,7 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `G` | current by a voltage | `g1 from to cplus cminus siemens` |
 | `F` | current by a current | `f1 from to vname gain` |
 | `H` | voltage by a current | `h1 plus minus vname ohms` |
+| `B` | voltage or current by a formula | `b1 plus minus v=2*v(a)^2` |
 | `S` | switch, by a voltage | `s1 a b cplus cminus model [on]` |
 | `W` | switch, by a current | `w1 a b vname model [on]` |
 | `D` | diode | `d1 anode cathode model` |
@@ -22,7 +23,7 @@ The first letter of a name chooses the element. `[x]` may be left out. `key=valu
 | `Z` | MESFET, HFET | `z1 drain gate source model` |
 | `X` | a subcircuit | `x1 nodes... name` ([chapter 6](6-blocks.md)) |
 
-`K`, `B`, `S`, `W`, `T`, `O`, `P`, `U`, `Y`, `N` and `A` are refused by name: [chapter 9](9-refusals.md).
+`K`, `T`, `O`, `P`, `U`, `Y`, `N` and `A` are refused by name: [chapter 9](9-refusals.md).
 
 ## R, C, L
 
@@ -37,7 +38,7 @@ The value at temperature T is `value * (1 + tc1 (T - 27) + tc2 (T - 27)^2)`. `m=
 
 `noisy=0` gives a resistor that makes no thermal noise: a load you want left out of a `.noise`.
 
-A value may not follow a voltage or a current yet: `r='100+v(a,b)'` is refused. Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
+The value of an R or a C may follow voltages: `r='100+20*abs(v(a,b))'`, more on that [below](#b-and-values-that-follow-the-circuit). Where the voltage stands only in products with a zero it is gone and the value is a number, as in the resistors of GlobalFoundries' 180 nm kit, `r='r0*(1+k1*v(a,b))'` with `k1=0`. A `.step` that gives `k1` another value is refused.
 
 A coil's current is an answer you can ask for: `i(l1)`. A resistor's is not; divide its voltage, or put a 0 V source in series.
 
@@ -88,6 +89,36 @@ Operating Point: 1 point
 `e1` is twice `v(in)`. `g1` drives 1 mA for each volt of `v(in)`, out of its second node like any current source. `f1` and `h1` follow the current of a voltage source, here the ammeter `vs`, which must stand in the same body. `m=` counts them side by side.
 
 An ideal amplifier is an E with a large gain. Give it a real one, 1e5 and not 1e12, and the solver will thank you.
+
+## B, and values that follow the circuit
+
+```spice
+What follows the circuit
+v1 in 0 2
+b1 sq 0 v=v(in)^2
+rs sq 0 1k
+g1 0 g value={1m*v(in)*v(sq)}
+rg g 0 '500*(1+0.1*v(g))'
+.op
+.end
+```
+
+```text
+Operating Point: 1 point
+  v(in)                    2.000000e0
+  v(sq)                    4.000000e0
+  v(g)                     6.666667e0
+  i(v1)                    0.000000e0
+  i(b1)                    -4.000000e-3
+```
+
+A `B` gives volts (`v=`) or amperes (`i=`, from its first node through itself to its second) by a formula of the circuit's voltages, `v(a)` or `v(a,b)`. `E` with `value={...}` or `vol='...'` and `G` with `value={...}` or `cur='...'` do the same. After the formula may stand `m`, `tc1`, `tc2`, `temp`, `dtemp` and `reciproctc`. All of ngspice's functions but `pwl`, `table` and the ones that round (`nint`, `int`) are known. A formula holds the voltages of 8 nodes, 64 operations and 32 numbers. It may not follow a current, nor the time.
+
+These need a model that a plain build leaves out, for it takes longer to compile than all the small ones together: build with `-Dmodels=all`, or with `bsource`, `bsource_i` and `bsource_q` named beside the others.
+
+**A capacitor by formula keeps its charge here, and loses some in ngspice.** Written as a charge, `c1 a 0 q='1p*(v(a)+0.1*v(a)^2)'`, both agree. Written as farads, `c='1p*(1+0.2*v(a))'`, ngspice 47 takes the farads at each moment times the change of the voltage. That sum does not come back to zero: a gf180 MOS capacitor lost 12% of a swing in ten pulses at ngspice's own time steps. Here the farads are integrated and the charge is exact, so expect the two to differ. That works for whole powers of the capacitor's own voltage and for `tanh` of a line in it; any other shape is refused, and you write the charge yourself.
+
+Two more differences from ngspice 47, each where its formula resistor or capacitor does not do what its plain one does: `dtemp` on a resistor by formula counts here and is lost there; `tc1` and `tc2` on a capacitor by formula multiply it here and divide it there. A power of a negative number has the right slope here in `.ac`; ngspice's has the wrong sign for `v(a)^3`.
 
 ## S, W
 
