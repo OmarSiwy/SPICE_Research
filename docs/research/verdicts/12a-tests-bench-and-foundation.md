@@ -181,3 +181,12 @@
 - **Measured.** Of 55 kinds, 49 are right on 256 points each; `mos2`, `mos3`, `mos9`, `mesa`, `hfet2` and `l_utsoi` are not.
 - **What would improve or reopen it.** Default cards hide effects: `mos1` and `mos6` have the fault of `mos2` and pass.
 - **Evidence.** [15 robustness](../15-robustness.md).
+
+### rob-card-defaults What a card leaves out, filled in as ngspice does: TAKEN
+
+- **What it is.** 16 cards that leave out what users leave out, or hold a value past the textbook's range that ngspice takes. One device a bias, every terminal on its own source; its currents at rest and at 1 MHz against ngspice's C models.
+- **Reasoning.** A wrong default is silent: the run completes, and only a reference shows it. The coverage table found four; the fixture made to hold them found four more at once (a pnp's side, its substrate diode, VBIC's pnp, level 6's squares).
+- **What it assumed.** That ngspice is right. Its release is not for a bipolar's area, and its level 6 resistance follows from an order of two loops; the first is judged by the head, the second is copied, since users' cards were fitted with it.
+- **Lesson.** At rest a default of a resistance shows, at 1 MHz one of a charge: 24 biases and two frequencies cost 0.2 s.
+- **What would improve or reopen it.** The other forty files. A model joins with one line in `tests/fixtures/ngspice_defaults.py` where ngspice has it.
+- **Evidence.** [DECISIONS M13](../../DECISIONS.md); `tests/model_defaults.zig`.
