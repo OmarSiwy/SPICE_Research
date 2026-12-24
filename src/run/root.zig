@@ -26,6 +26,7 @@
 //! - `pub const Planned = struct`, `pub const Preview = struct`: a session's queries as a run would plan them.
 //! - `pub const Memory`: the allocator to give runs that follow each other: it keeps its blocks between them.
 //! - `pub const Error`: why a run stopped.
+//! - `pub const writeCurrent`: says which element an unknown that is a current belongs to.
 //! - `pub fn omittedNoise(arena: Allocator, session: Session) Allocator.Error![]const []const device.Omission`: per query, the noise sources it leaves out.
 //! - `pub fn tagOf(comptime name: []const u8) u16`: the analysis tag a query names.
 //! - `pub fn run(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, ledger: *probe.Ledger, session: Session) Error!Report`
@@ -62,6 +63,7 @@ const solve_forms = sparse_lu.solve_forms;
 const Circuit = core.circuit.Circuit;
 
 pub const Evaluations = @import("evaluations.zig").Evaluations;
+pub const writeCurrent = @import("names.zig").writeCurrent;
 pub const Memory = @import("memory.zig").Memory;
 pub const Refusal = @import("refusal.zig").Refusal;
 pub const Planned = @import("planning.zig").Planned;
@@ -109,7 +111,7 @@ pub const Report = struct {
     /// all the same, or the query would have failed (DECISIONS K26).
     small_pivots: []?core.UnknownId,
     /// The current that kept the session's transients from a held factor its matrix is
-    /// large enough for: it cannot be taken out of it (DECISIONS HF13). Null for none.
+    /// large enough for: it cannot be taken out of it (DECISIONS HF13), and `writeCurrent` names its element. Null for none.
     held_refused: ?core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,

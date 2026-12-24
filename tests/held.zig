@@ -218,6 +218,13 @@ test "a coil and two ammeters leave a circuit its held factor, and two sources a
     try testing.expect(refused.statuses[0] != .complete);
     const first = looped.voltage_sources.first_branch.index();
     try testing.expect(refused.held_refused.?.index() == first + 1 or refused.held_refused.?.index() == first + 2);
+    var buffer: [64]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&buffer);
+    try run.writeCurrent(&writer, &looped, .from(first + 2));
+    try testing.expectEqualStrings("i(v2) source n7 n90", writer.buffered());
+    writer = .fixed(&buffer);
+    try run.writeCurrent(&writer, &circuit, .from(circuit.unknown_count - 1));
+    try testing.expectEqualStrings("i(batch0.0.0) lrs n20 n200", writer.buffered());
 }
 
 test "the planner holds a thick matrix's factor unasked, a pin undoes it, and a report replays" {
