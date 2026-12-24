@@ -1,0 +1,412 @@
+//! What an expression that follows the circuit computes, written down while
+//! the evaluator reads it: operations on numbers and on each other in; the
+//! tape that `models/bsource.va` runs, of the value or of the charge whose
+//! slope it is, out. A value that follows the circuit is a NaN no arithmetic
+//! makes, whose lower half is the row of the operation that gives it, so the
+//! evaluator goes on computing with plain numbers.
+//! Cites: `models/bsource.va` (the operations, their numbers, what one card
+//! holds); ngspice 47 `spicelib/parser/ptfuncs.c` (`PTpowerH`, `PTpower`,
+//! `PTpwr`) and `inpptree.c` (its functions); docs/DECISIONS.md NL16.
+//!
+//! Contents:
+//! - `pub const Code = enum(u8)`: an operation, numbered as `bsource.va` has it.
+//! - `pub fn isFollowing(value: f64) bool`
+//! - `pub const Formula = struct`
+//!     - `pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64`
+//!     - `pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64`
+//!     - `pub fn power(formula: *Formula, arena: Allocator, base: f64, exponent: f64) Allocator.Error!?f64`
+//!     - `pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64`
+//!     - `pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64`
+//!     - `pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]const device.Parameter`
+//! - `pub const controls_max`: the nodes one card follows.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const device = @import("device");
+const names = @import("names.zig");
+const Builtin = @import("expression.zig").Builtin;
+const Key = names.Key;
+
+/// The nodes one card of `bsource.va` follows.
+pub const controls_max = 8;
+/// What one card of it holds.
+const steps_max = 64;
+const numbers_max = 32;
+const stack_max = 16;
+/// The reference node, by the name every spelling of it gets here.
+const ground = names.of("0");
+
+/// An operation. Numbers as in `models/bsource.va`, whose text says what each does to the stack.
+pub const Code = enum(u8) {
+    number = 0,
+    volts = 1,
+    across = 2,
+    minus = 3,
+    not = 4,
+    plus = 5,
+    less = 6,
+    times = 7,
+    over = 8,
+    /// Its base times itself, `of[1]` times in all; keeps the base's sign.
+    whole_power = 9,
+    /// Of the base's absolute value, to the number `of[1]`.
+    power = 10,
+    below = 12,
+    above = 13,
+    at_most = 14,
+    at_least = 15,
+    equal = 16,
+    unequal = 17,
+    both = 18,
+    either = 19,
+    select = 20,
+    sqrt = 21,
+    abs = 22,
+    min = 23,
+    max = 24,
+    exp = 25,
+    ln = 26,
+    log10 = 27,
+    sin = 28,
+    cos = 29,
+    tan = 30,
+    atan = 31,
+    tanh = 32,
+    floor = 33,
+    ceil = 34,
+
+    /// How many values it takes.
+    fn arity(code: Code) u8 {
+        return switch (code) {
+            .number, .volts, .across => 0,
+            .minus, .not, .whole_power, .power, .sqrt, .abs, .exp, .ln, .log10, .sin, .cos, .tan, .atan, .tanh, .floor, .ceil => 1,
+            .plus, .less, .times, .over, .below, .above, .at_most, .at_least, .equal, .unequal, .both, .either, .min, .max => 2,
+            .select => 3,
+        };
+    }
+};
+
+/// The upper half of a value that follows the circuit.
+const mark: u64 = 0x7ff8_766f;
+
+/// Whether `value` is a row of a formula and no number.
+pub fn isFollowing(value: f64) bool {
+    return @as(u64, @bitCast(value)) >> 32 == mark;
+}
+
+/// The operations of one expression, each after those it takes.
+pub const Formula = struct {
+    steps: std.ArrayList(Step) = .empty,
+    /// The nodes it follows, by name; a step of `volts` or `across` has their rows.
+    nodes: std.ArrayList(Key) = .empty,
+
+    /// `of`: numbers, or values that follow the circuit.
+    const Step = struct { code: Code, of: [3]f64 = @splat(0) };
+
+    /// Writes one operation down; the value it gives.
+    pub fn record(formula: *Formula, arena: Allocator, code: Code, of: []const f64) Allocator.Error!f64 {
+        assert(of.len <= 3);
+        var step: Step = .{ .code = code };
+        @memcpy(step.of[0..of.len], of);
+        try formula.steps.append(arena, step);
+        return @bitCast(mark << 32 | @as(u64, formula.steps.items.len - 1));
+    }
+
+    /// The volts of `plus` over `minus`.
+    pub fn voltage(formula: *Formula, arena: Allocator, plus: Key, minus: Key) Allocator.Error!f64 {
+        const a, const b = .{ named(plus), named(minus) };
+        if (a == b) return 0;
+        if (b == ground) return formula.record(arena, .volts, &.{try formula.row(arena, a)});
+        if (a == ground) return formula.record(arena, .minus, &.{try formula.voltage(arena, minus, plus)});
+        return formula.record(arena, .across, &.{ try formula.row(arena, a), try formula.row(arena, b) });
+    }
+
+    /// `base ^ exponent` as ngspice's sources have it: a whole exponent keeps the base's sign, beside any other a
+    /// negative base gives 0. Null for an exponent that follows the circuit over a base that may be negative.
+    pub fn power(formula: *Formula, arena: Allocator, base: f64, exponent: f64) Allocator.Error!?f64 {
+        if (isFollowing(exponent)) {
+            if (isFollowing(base) or base <= 0) return null;
+            return try formula.record(arena, .exp, &.{try formula.record(arena, .times, &.{ @log(base), exponent })});
+        }
+        const whole = @round(exponent);
+        if (@abs(whole - exponent) > 10 * std.math.floatEps(f64) * @abs(exponent)) {
+            const root = try formula.record(arena, .power, &.{ base, exponent });
+            return try formula.record(arena, .select, &.{ try formula.record(arena, .below, &.{ base, 0 }), 0, root });
+        }
+        if (whole < 0) return try formula.record(arena, .over, &.{ 1, (try formula.power(arena, base, -whole)).? });
+        if (whole == 0) return 1;
+        if (whole == 1) return base;
+        if (whole <= 16) return try formula.record(arena, .whole_power, &.{ base, whole });
+        if (@mod(whole, 2) == 0) return try formula.record(arena, .power, &.{ base, whole });
+        return try formula.record(arena, .times, &.{ base, try formula.record(arena, .power, &.{ base, whole - 1 }) });
+    }
+
+    /// A function of what follows the circuit; null for one that has no operations here.
+    pub fn call(formula: *Formula, arena: Allocator, function: Builtin, given: []const f64) Allocator.Error!?f64 {
+        const x = given[0];
+        const direct: ?Code = switch (function) {
+            .sqrt => .sqrt,
+            .sin => .sin,
+            .cos => .cos,
+            .tan => .tan,
+            .exp => .exp,
+            .ln, .log => .ln,
+            .log10 => .log10,
+            .arctan, .atan => .atan,
+            .abs => .abs,
+            .tanh => .tanh,
+            .floor => .floor,
+            .ceil => .ceil,
+            else => null, // else: made of several below, or not at all
+        };
+        if (direct) |code| return try formula.record(arena, code, &.{x});
+        switch (function) {
+            .sqr => return try formula.record(arena, .times, &.{ x, x }),
+            .pow => return formula.power(arena, x, given[1]),
+            .pwr => {
+                if (isFollowing(given[1])) return null;
+                const size = try formula.record(arena, .power, &.{ x, given[1] });
+                return try formula.record(arena, .select, &.{ try formula.record(arena, .below, &.{ x, 0 }), try formula.record(arena, .minus, &.{size}), size });
+            },
+            .min, .max => {
+                var found = x;
+                for (given[1..]) |other| found = try formula.record(arena, if (function == .min) .min else .max, &.{ found, other });
+                return found;
+            },
+            .ternary_fcn => return try formula.record(arena, .select, given),
+            .sgn => return try formula.record(arena, .less, &.{ try formula.record(arena, .above, &.{ x, 0 }), try formula.record(arena, .below, &.{ x, 0 }) }),
+            .sinh, .cosh => {
+                const up = try formula.record(arena, .exp, &.{x});
+                const down = try formula.record(arena, .exp, &.{try formula.record(arena, .minus, &.{x})});
+                return try formula.record(arena, .times, &.{ 0.5, try formula.record(arena, if (function == .sinh) .less else .plus, &.{ up, down }) });
+            },
+            .asin, .acos => {
+                const side = try formula.record(arena, .sqrt, &.{try formula.record(arena, .less, &.{ 1, try formula.record(arena, .times, &.{ x, x }) })});
+                const angle = try formula.record(arena, .atan, &.{try formula.record(arena, .over, &.{ x, side })});
+                return if (function == .asin) angle else try formula.record(arena, .less, &.{ 0.5 * std.math.pi, angle });
+            },
+            .asinh, .acosh => {
+                const size = if (function == .asinh) try formula.record(arena, .abs, &.{x}) else x;
+                const square = try formula.record(arena, .times, &.{ x, x });
+                const side = try formula.record(arena, .sqrt, &.{try formula.record(arena, if (function == .asinh) .plus else .less, &.{ square, 1 })});
+                const log = try formula.record(arena, .ln, &.{try formula.record(arena, .plus, &.{ size, side })});
+                return if (function == .acosh) log else try formula.record(arena, .times, &.{ (try formula.call(arena, .sgn, given)).?, log });
+            },
+            .atanh => {
+                const ratio = try formula.record(arena, .over, &.{ try formula.record(arena, .plus, &.{ 1, x }), try formula.record(arena, .less, &.{ 1, x }) });
+                return try formula.record(arena, .times, &.{ 0.5, try formula.record(arena, .ln, &.{ratio}) });
+            },
+            else => return null, // else: the statistics, and what rounds to a whole number
+        }
+    }
+
+    /// The charge of `farads` between `plus` and `minus`: its integral over their voltage from 0. Null where it is not
+    /// a sum of whole powers of that voltage and of `tanh` of lines in it, or follows another voltage.
+    pub fn charge(formula: *Formula, arena: Allocator, farads: f64, plus: Key, minus: Key) Allocator.Error!?f64 {
+        const shape = formula.shapeOf(farads, .{ named(plus), named(minus) }, 0) orelse return null;
+        const volts = try formula.voltage(arena, plus, minus);
+        var sum: f64 = 0;
+        var degree: usize = shape.powers.len;
+        while (degree > 0) {
+            degree -= 1;
+            const share = shape.powers[degree] / @as(f64, @floatFromInt(degree + 1));
+            if (!isFollowing(sum) and sum == 0 and share == 0) continue;
+            const inner = if (share == 0) sum else if (!isFollowing(sum) and sum == 0) share else try formula.record(arena, .plus, &.{ share, sum });
+            sum = try formula.record(arena, .times, &.{ volts, inner });
+        }
+        for (shape.steps[0..shape.count]) |step| {
+            // `ln cosh u` is `|u| + ln(1 + exp(-2 |u|)) - ln 2`, which no voltage overflows. The number makes it 0 at 0 V.
+            const line = try formula.record(arena, .abs, &.{try formula.record(arena, .plus, &.{ step.offset, try formula.record(arena, .times, &.{ step.slope, volts }) })});
+            const tail = try formula.record(arena, .exp, &.{try formula.record(arena, .times, &.{ -2, line })});
+            const log = try formula.record(arena, .plus, &.{ line, try formula.record(arena, .ln, &.{try formula.record(arena, .plus, &.{ 1, tail })}) });
+            const rest = @abs(step.offset) + @log(1 + @exp(-2 * @abs(step.offset)));
+            const part = try formula.record(arena, .times, &.{ step.height / step.slope, try formula.record(arena, .less, &.{ log, rest }) });
+            sum = if (!isFollowing(sum) and sum == 0) part else try formula.record(arena, .plus, &.{ sum, part });
+        }
+        return sum;
+    }
+
+    /// The card's parameters for `value`: one operation a step, its operands before it, and the numbers they name.
+    pub fn tape(formula: *const Formula, arena: Allocator, value: f64) (Allocator.Error || error{TooLong})![]const device.Parameter {
+        var writer: Writer = .{ .formula = formula };
+        try writer.put(value, 0);
+        assert(writer.depth == 1);
+        var parameters: std.ArrayList(device.Parameter) = .empty;
+        try parameters.append(arena, .{ .name = "n_ops", .value = @floatFromInt(writer.count) });
+        for (writer.steps[0..writer.count], 0..) |step, k| for (step, spelled.steps[k]) |part, name| {
+            if (part != 0) try parameters.append(arena, .{ .name = name, .value = @floatFromInt(part) });
+        };
+        for (writer.numbers[0..writer.number_count], spelled.numbers[0..writer.number_count]) |number, name| {
+            if (number != 0) try parameters.append(arena, .{ .name = name, .value = number });
+        }
+        return parameters.items;
+    }
+
+    // ---- private ----
+
+    fn row(formula: *Formula, arena: Allocator, node: Key) Allocator.Error!f64 {
+        const at = std.mem.findScalar(Key, formula.nodes.items, node) orelse at: {
+            try formula.nodes.append(arena, node);
+            break :at formula.nodes.items.len - 1;
+        };
+        return @floatFromInt(at);
+    }
+
+    fn stepOf(formula: *const Formula, value: f64) *const Step {
+        assert(isFollowing(value));
+        return &formula.steps.items[@as(u32, @truncate(@as(u64, @bitCast(value))))];
+    }
+
+    /// What `value` is of the voltage between the nodes `own`.
+    fn shapeOf(formula: *const Formula, value: f64, own: [2]Key, nested: u32) ?Shape {
+        if (nested == steps_max) return null;
+        var shape: Shape = .{};
+        if (!isFollowing(value)) {
+            shape.powers[0] = value;
+            return shape;
+        }
+        const step = formula.stepOf(value);
+        switch (step.code) {
+            .volts, .across => {
+                const plus = formula.nodes.items[@intFromFloat(step.of[0])];
+                const minus = if (step.code == .volts) ground else formula.nodes.items[@intFromFloat(step.of[1])];
+                shape.powers[1] = if (plus == own[0] and minus == own[1]) 1 else if (plus == own[1] and minus == own[0]) -1 else return null;
+                return shape;
+            },
+            else => {}, // else: made of others
+        }
+        const x = formula.shapeOf(step.of[0], own, nested + 1) orelse return null;
+        const y: Shape = if (step.code.arity() == 2) formula.shapeOf(step.of[1], own, nested + 1) orelse return null else .{};
+        return switch (step.code) {
+            .minus => x.scaled(-1),
+            .plus => x.plus(y),
+            .less => x.plus(y.scaled(-1)),
+            .times => if (x.isNumber()) y.scaled(x.powers[0]) else if (y.isNumber()) x.scaled(y.powers[0]) else x.times(y),
+            .over => if (y.isNumber() and y.powers[0] != 0) x.scaled(1 / y.powers[0]) else null,
+            .whole_power => power: {
+                var made = x;
+                for (1..@intFromFloat(step.of[1])) |_| made = made.times(x) orelse break :power null;
+                break :power made;
+            },
+            .tanh => {
+                if (x.count != 0 or !std.mem.allEqual(f64, x.powers[2..], 0)) return null;
+                if (x.powers[1] == 0) shape.powers[0] = std.math.tanh(x.powers[0]) else {
+                    shape.steps[0] = .{ .height = 1, .slope = x.powers[1], .offset = x.powers[0] };
+                    shape.count = 1;
+                }
+                return shape;
+            },
+            else => null, // else: no integral is written down for it
+        };
+    }
+};
+
+// ---- private ----
+
+/// `node`, or the one name of the reference node.
+fn named(node: Key) Key {
+    for ([_]Key{ comptime names.of("gnd"), comptime names.of("ground") }) |other| if (node == other) return ground;
+    return node;
+}
+
+/// A sum of whole powers of a voltage, the constant first, and of steps `height tanh(slope v + offset)`.
+const Shape = struct {
+    powers: [9]f64 = @splat(0),
+    steps: [4]struct { height: f64, slope: f64, offset: f64 } = undefined,
+    count: u8 = 0,
+
+    fn isNumber(shape: Shape) bool {
+        return shape.count == 0 and std.mem.allEqual(f64, shape.powers[1..], 0);
+    }
+
+    fn scaled(shape: Shape, by: f64) Shape {
+        var made = shape;
+        for (&made.powers) |*power| power.* *= by;
+        for (made.steps[0..made.count]) |*step| step.height *= by;
+        return made;
+    }
+
+    fn plus(shape: Shape, other: Shape) ?Shape {
+        if (shape.count + other.count > shape.steps.len) return null;
+        var made = shape;
+        for (&made.powers, other.powers) |*power, more| power.* += more;
+        for (other.steps[0..other.count]) |step| {
+            made.steps[made.count] = step;
+            made.count += 1;
+        }
+        return made;
+    }
+
+    /// Of two that have no steps; null past the last power.
+    fn times(shape: Shape, other: Shape) ?Shape {
+        if (shape.count + other.count != 0) return null;
+        var made: Shape = .{};
+        for (shape.powers, 0..) |a, i| for (other.powers, 0..) |b, j| {
+            if (a * b == 0) continue;
+            if (i + j >= made.powers.len) return null;
+            made.powers[i + j] += a * b;
+        };
+        return made;
+    }
+};
+
+/// The names `bsource.va`'s arrays have on a card: VerA writes `[` and `]` as `Z5b` and `Z5d`.
+const spelled = struct {
+    const steps: [steps_max][3][]const u8 = steps: {
+        @setEvalBranchQuota(100_000);
+        var list: [steps_max][3][]const u8 = undefined;
+        for (&list, 0..) |*step, k| for (step, .{ "op_code", "op_a", "op_b" }) |*name, array| {
+            name.* = std.fmt.comptimePrint("{s}Z5b{d}Z5d", .{ array, k });
+        };
+        break :steps list;
+    };
+    const numbers: [numbers_max][]const u8 = numbers: {
+        @setEvalBranchQuota(100_000);
+        var list: [numbers_max][]const u8 = undefined;
+        for (&list, 0..) |*name, k| name.* = std.fmt.comptimePrint("constsZ5b{d}Z5d", .{k});
+        break :numbers list;
+    };
+};
+
+/// A tape being written, and how high its stack stands.
+const Writer = struct {
+    formula: *const Formula,
+    steps: [steps_max][3]u32 = undefined,
+    count: u32 = 0,
+    numbers: [numbers_max]f64 = undefined,
+    number_count: u32 = 0,
+    depth: u32 = 0,
+
+    /// Leaves `value` on the stack. A step `nested` deep has as many above it still to write.
+    fn put(writer: *Writer, value: f64, nested: u32) error{TooLong}!void {
+        if (nested == steps_max) return error.TooLong;
+        if (!isFollowing(value)) return writer.step(.number, try writer.number(value), 0);
+        const from = writer.formula.stepOf(value);
+        for (from.of[0..from.code.arity()]) |operand| try writer.put(operand, nested + 1);
+        switch (from.code) {
+            .volts, .across => return writer.step(from.code, @intFromFloat(from.of[0]), @intFromFloat(from.of[1])),
+            .whole_power => return writer.step(from.code, @intFromFloat(from.of[1]), 0),
+            .power => return writer.step(from.code, try writer.number(from.of[1]), 0),
+            else => return writer.step(from.code, 0, 0), // else: it takes its operands from the stack alone
+        }
+    }
+
+    fn step(writer: *Writer, code: Code, a: u32, b: u32) error{TooLong}!void {
+        if (writer.count == steps_max) return error.TooLong;
+        writer.steps[writer.count] = .{ @backingInt(code), a, b };
+        writer.count += 1;
+        writer.depth = writer.depth + 1 - code.arity();
+        if (writer.depth > stack_max) return error.TooLong;
+    }
+
+    fn number(writer: *Writer, value: f64) error{TooLong}!u32 {
+        for (writer.numbers[0..writer.number_count], 0..) |known, at| {
+            if (@as(u64, @bitCast(known)) == @as(u64, @bitCast(value))) return @intCast(at);
+        }
+        if (writer.number_count == numbers_max) return error.TooLong;
+        writer.numbers[writer.number_count] = value;
+        writer.number_count += 1;
+        return writer.number_count - 1;
+    }
+};
