@@ -50,8 +50,8 @@ pub fn exportKernel(comptime V: type, comptime K: type, comptime shape: type, co
 pub fn Model(comptime V: type, comptime name: [:0]const u8) type {
     comptime {
         std.debug.assert(@alignOf(V.Model) <= @alignOf(f64));
-        if (@hasDecl(V, "setupInstance")) @compileError(name ++ ": `setupInstance` is not mapped");
-        if (@hasDecl(V, "mutable_eval") and V.mutable_eval) @compileError(name ++ ": `mutable_eval` is not mapped");
+        // An instance that writes its own while it is evaluated writes a status, which `evaluate` reads, and nothing else here.
+        if (@hasDecl(V, "mutable_eval") and V.mutable_eval and !@hasField(V.Instance, "vera_status__")) @compileError(name ++ ": `mutable_eval` is not mapped");
     }
     const C = card.Card(V);
     const E = evaluate.Evaluation(V);

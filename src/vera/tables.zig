@@ -26,7 +26,7 @@ const unknowns_max = 64;
 
 /// `Instance` fields the host writes (VerA `contract/host_fields.zig`) and
 /// the two it reads after a step: none of them is remembered state.
-const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name" };
+const host_fields = [_][]const u8{ "mfactor", "bound_step", "discontinuity_order", "plusargs", "cwd", "analysis_name", "vera_status__", "vera_status_args__" };
 
 /// The translated tables of `V`: what both the evaluation and the layout read.
 pub fn Tables(comptime V: type) type {
