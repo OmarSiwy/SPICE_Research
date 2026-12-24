@@ -304,12 +304,6 @@ pub const Formula = struct {
 
 // ---- private ----
 
-/// `node`, or the one name of the reference node.
-fn named(node: Key) Key {
-    for ([_]Key{ comptime names.of("gnd"), comptime names.of("ground") }) |other| if (node == other) return ground;
-    return node;
-}
-
 /// A sum of whole powers of a voltage, the constant first, and of steps `height tanh(slope v + offset)`.
 const Shape = struct {
     powers: [9]f64 = @splat(0),
@@ -410,3 +404,9 @@ const Writer = struct {
         return writer.number_count - 1;
     }
 };
+
+/// `node`, or the one name of the reference node.
+fn named(node: Key) Key {
+    for ([_]Key{ comptime names.of("gnd"), comptime names.of("ground") }) |other| if (node == other) return ground;
+    return node;
+}
