@@ -32,7 +32,6 @@
 //!     - `pub fn fail(state: *State, lanes: []const bool) void`
 //!     - `pub fn refuse(state: *State, lane: usize) void`
 //! - `pub fn accept(state: *State, x: []f64, step: []const f64, voltage: []const bool, options: Options, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn newton_update(...)`: the width-1 GPU entry of `accept`'s kernel, one thread per lane.
 //! - `pub inline fn rowWithin(comptime F: type, old: F.V, new: F.V, floor: F.V, reltol: f64) F.Mask`: the row test of one unknown.
 
 const std = @import("std");

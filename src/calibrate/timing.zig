@@ -1,7 +1,6 @@
 //! The timing of a calibration: a function run several times in; the
 //! median of its runs and their spread out, as a machine file records them
-//! beside a number (`plan.machine.Sample`). Also where a card's measured
-//! rows cross the host's, which is how a card's break-even is found.
+//! beside a number (`plan.machine.Sample`).
 //! Cites: build brief 4.9 ("Machine file": every number with its evidence);
 //! docs/REQUESTS.md request 18.
 //!
@@ -27,7 +26,6 @@ pub const Timed = struct {
     sample: Sample,
 };
 
-/// The most rows one list of a crossover may hold.
 const rows_max = 16;
 
 /// Runs `function(context)` once untimed, then `repeats` times timed on the

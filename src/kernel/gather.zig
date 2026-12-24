@@ -2,7 +2,7 @@
 //! unknown's values as a column out, so an evaluation kernel reads its
 //! terminals as plain columns. A terminal on ground names the plane's zero
 //! entry, so no element tests for ground. Elements are independent: chunks
-//! across the pool on the host, one thread per lane of an instance on a GPU.
+//! across the pool.
 //! Cites: build brief 4.3; the `spice-engine` skill, step 1 (the `gath`
 //! tape and its trash row); docs/ARCHITECTURE.md section 6.1.
 //!

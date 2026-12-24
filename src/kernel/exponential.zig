@@ -3,12 +3,11 @@
 //! `scale * (exp(min(voltage, limit) / thermal_voltage) - 1) + slope * voltage`.
 //! It exists so the execution layer has a transcendental body to prove its
 //! claims on (width N against width 1, 1 thread against N, lanes that do not
-//! leak, the emitted GPU image); it is not a device model.
+//! leak); it is not a device model.
 //! Cites: the round-3 spike `toolchain/spike/src/kernels.zig`, `diodeI`
 //! (docs/PROVENANCE.md); docs/ARCHITECTURE.md section 6.1 (the contract).
 //!
 //! Contents:
-//! - `pub const name`: the GPU entry's exported name.
 //! - `pub const Scalar = f64`
 //! - `pub const Params = extern struct`
 //! - `pub const input_count`, `pub const output_count`
@@ -18,9 +17,6 @@ const std = @import("std");
 const core = @import("core");
 const exec = @import("exec");
 const device = exec.device;
-
-/// The exported name of the GPU entry.
-pub const name = "sample_exponential";
 
 /// An answer quantity, so `f64`.
 pub const Scalar = f64;

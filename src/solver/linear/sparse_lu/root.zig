@@ -4,7 +4,7 @@
 //! values of N matrices in and each lane's factor, estimates and solves
 //! out. Every lane replays the frozen structure (`replay.zig`, a
 //! supernode's run at a time through the dense-front kernel, bitwise the
-//! column walk the GPU entries take); a lane
+//! column walk); a lane
 //! whose frozen pivots fail their test falls back to a fresh factor with
 //! threshold partial pivoting of its own (`pivot.zig`), counted, and is
 //! solved on it, also under `pivtol` where the matrix has digits all the same
@@ -47,8 +47,7 @@
 //! - `pub fn solveShared(numeric: *const Numeric, rhs: []f64, work: []f64, lane_count: u32, pool: *exec.Pool, width: exec.Width) bool`
 //! - `pub fn invert(numeric: *Numeric, structure: *const Symbolic, applied: Applied, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solveTransposed(numeric: anytype, rhs: @TypeOf(numeric.*).Plane, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub const lu_replay`, `pub const lu_replay_solve`: the width-1 GPU entries (real).
-//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks the GPU entries run, the oracle of
+//! - `pub const refactorLanes`, `pub const solveLanes`, `pub const solveTransposedLanes`: the column walks, the oracle of
 //! - `pub const refactorSupernodes`: the lane-group body the host runs, a supernode's run at a time.
 
 const std = @import("std");

@@ -10,7 +10,7 @@
 //! lane instead of stopping the others. Every plane stores the lanes of one
 //! entry adjacently (`laneIndex(entry, lane, lane_count)`), and the bodies are
 //! generic over the lane family, so the width-1 instantiation is the
-//! scalar oracle of every wider one and the GPU entry, one thread per lane.
+//! scalar oracle of every wider one.
 //! The supernodal bodies walk the same entries in the same order, a run of
 //! one supernode's steps at a time through the dense-front kernel
 //! (`front.zig`), so their bytes are the column walk's.
@@ -36,7 +36,6 @@
 //!     - `pub fn join(estimates: *Self, other: Self) void`
 //!     - `pub fn finish(estimates: *const Self, condition: anytype, growth: anytype, first: usize) F.Mask`
 //! - `pub inline fn columnByRuns(...)`: one step of `refactorSupernodes`, which the tile replay shares.
-//! - `pub fn lu_replay(...)`, `pub fn lu_replay_solve(...)`: the width-1 GPU entries, one thread per lane.
 
 const std = @import("std");
 const assert = std.debug.assert;

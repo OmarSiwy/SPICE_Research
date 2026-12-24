@@ -1,7 +1,5 @@
-//! The `kernel` module: element functions generic over the lane family, each
-//! with its width-1 GPU entry. This root is compiled once for the host and
-//! once per GPU target; on a GPU target the block below exports every entry,
-//! the solvers' lane kernels (`solver`) included. Imports `core`, `exec`,
+//! The `kernel` module: element functions generic over the lane family.
+//! Imports `core`, `exec`,
 //! `device` and `solver`. Re-exports only.
 //! Cites: build brief 4.1 and 4.3; docs/ARCHITECTURE.md section 6.1.
 //!
@@ -18,12 +16,11 @@
 //! - `pub const moved`: which lanes a limiter moved.
 //! - `pub const sum`: element sums of two or three planes.
 
-//! - `pub const exported`: every kernel a GPU compilation exports, each with its `name` and `entry`.
 
 /// The sample kernel: a junction-shaped exponential, two columns in, one out.
 pub const exponential = @import("exponential.zig");
 /// The evaluation kernel of a device: unknown and instance columns in, staged outputs out.
-pub const evaluate = @import("evaluate/root.zig");
+pub const evaluate = @import("evaluate.zig");
 /// The gather: an unknown plane and an entry tape in, one value column out.
 pub const gather = @import("gather.zig");
 /// The slot reduce: staged cells and a pull map in, one summed plane out.

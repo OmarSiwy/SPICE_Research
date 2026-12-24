@@ -26,9 +26,8 @@
 //!     - `pub fn deinit(numeric: *Numeric, gpa: Allocator) void`
 //! - `pub fn factor(symbolic: Symbolic, numeric: *Numeric, values: []const f64, pivot_tolerance: f64, pool: *exec.Pool, width: exec.Width) void`
 //! - `pub fn solve(numeric: *const Numeric, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
-//! - `pub fn lu_factor(...)`, `pub fn lu_solve(...)`: the width-1 GPU entries, one thread per lane.
 //! - `pub fn solveDense(order: usize, matrix: []f64, rhs: []f64) error{Singular}!void`: one small row-major system in place.
-//! - `pub fn factorLanes(comptime F: type, ...) @Int(.unsigned, F.width)`, `pub fn solveLanes(comptime F: type, ...) void`: one group of lanes, the bodies `factor`, `solve` and the GPU entries share.
+//! - `pub fn factorLanes(comptime F: type, ...) @Int(.unsigned, F.width)`, `pub fn solveLanes(comptime F: type, ...) void`: one group of lanes, the bodies of `factor` and `solve`.
 
 const std = @import("std");
 const assert = std.debug.assert;

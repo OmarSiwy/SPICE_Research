@@ -3,7 +3,7 @@
 //! zero, so the result is the same bytes for every worker count and equals
 //! a serial scatter in contribution order. Slots are independent: on the
 //! host they are chunks across the pool, with the lanes of one slot summed
-//! as SIMD lanes; on a GPU one thread sums one lane of one slot.
+//! as SIMD lanes.
 //! Cites: build brief 4.3; ESpice `main` `src/device/kernels.zig`
 //! (`ReduceKernel`, `segmentSum`) (docs/PROVENANCE.md);
 //! docs/ARCHITECTURE.md section 6.1 ("Anything that is not a map runs on

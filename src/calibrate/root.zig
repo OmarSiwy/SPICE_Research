@@ -28,7 +28,7 @@ const Machine = plan.machine.Machine;
 pub const hardware = @import("hardware.zig");
 /// The host's rows.
 pub const host = @import("host.zig");
-/// Medians, spreads and crossovers.
+/// Medians and spreads.
 pub const timing = @import("timing.zig");
 /// The generated matrices and model circuits every machine is timed on.
 pub const problems = @import("problems.zig");
@@ -41,9 +41,7 @@ pub const Options = struct {
 };
 
 /// The sizes a machine file is measured at: model rows from one instance
-/// to a million on both sides (instances times lanes on a card), so a
-/// crossover inside the card's rows lies inside the host's too
-/// (`plan.cost.interpolate` does not extrapolate).
+/// to a million (`plan.cost.interpolate` does not extrapolate).
 pub const full: Options = .{
     .host = .{
         // One transistor, then decades: a circuit's batches of 100, 1,000 and 10,000 are rows.

@@ -8,10 +8,8 @@
 //!
 //! Contents:
 //! - `pub fn Sum(comptime terms: comptime_int) type`: the kernel that adds `terms` planes.
-//!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
+//!     - `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
-//!     - `pub const entry`: `sum2` or `sum3`.
-//! - `pub fn sum2(...)`, `pub fn sum3(...)`: their GPU entries.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -22,8 +20,6 @@ const exec = @import("exec");
 pub fn Sum(comptime terms: comptime_int) type {
     comptime assert(terms == 2 or terms == 3);
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = std.fmt.comptimePrint("sum{d}", .{terms});
         /// Planes of answers.
         pub const Scalar = f64;
         /// Nothing beyond the columns.

@@ -17,12 +17,9 @@
 //!
 //! Contents:
 //! - `pub fn Limit(comptime D: type) type`: the limit kernel of a device that declares `limit`.
-//!     - `pub const name`, `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
+//!     - `pub const Scalar`, `pub const Params`, `pub const input_count`, `pub const output_count`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
-//!     - `pub const entry`: its GPU entry, found here by name.
 //! - `pub fn Shift(comptime D: type) type`: the shift kernel of any device, with the same declarations.
-//! - `pub fn em1_limit(...)`, `pub fn em1_shift(...)`: the GPU entries of EM1's two kernels.
-//! - `pub fn sql_limit(...)`, `pub fn sql_shift(...)`: the GPU entries of SQL's two kernels.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -41,8 +38,6 @@ pub fn Limit(comptime D: type) type {
     const n = contract.unknownCount(D);
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = D.name ++ "_limit";
         /// Unknowns are answers.
         pub const Scalar = f64;
         /// The card, by value.
@@ -75,8 +70,6 @@ pub fn Shift(comptime D: type) type {
     const all = contract.outputs(D, .linearize);
     const gradient = all[rows..][0..gradientCount(D)];
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = D.name ++ "_shift";
         /// Currents and conductances are answers.
         pub const Scalar = f64;
         /// Nothing beyond the columns.
@@ -162,7 +155,7 @@ test "Shift carries a linear device's current to the iterate exactly as evaluati
     // the iterate equals its current at another point plus g times the difference, up to
     // the rounding of the two routes. Shift needs no `limit`, so RT stands in for any model.
     const D = device.Device(.rt);
-    const Evaluate = @import("evaluate/root.zig").Evaluate(D, .linearize);
+    const Evaluate = @import("evaluate.zig").Evaluate(D, .linearize);
     const K = Shift(D);
     const F = Lanes(f64, 1);
     const model: D.Model = .{ .tc1 = 1e-3, .tnom = 300, .temperature = 320 };

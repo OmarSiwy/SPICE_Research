@@ -4,7 +4,7 @@
 //! family of the chosen mode, flattened to columns in `contract.outputs`
 //! order, so the kernel adds no arithmetic of its own. Each element is one
 //! instance at one lane; elements are independent, which is what lets the
-//! execution layer run the body at any SIMD width and on a GPU.
+//! execution layer run the body at any SIMD width.
 //! Cites: build brief 4.3 and 4.4 (the state protocol: an evaluation reads
 //! the committed state); docs/ARCHITECTURE.md section 6.1 (the kernel
 //! contract); docs/DEVICE_INTERFACE.md sections 4 and 6; docs/DECISIONS.md D8.
@@ -12,10 +12,9 @@
 //! Contents:
 //! - `pub const Mode`: `linearize` or `residual`, from the contract.
 //! - `pub fn Evaluate(comptime D: type, comptime mode: Mode) type`: the kernel of device `D`.
-//!     - `pub const name`, `pub const Scalar`, `pub const Params`
+//!     - `pub const Scalar`, `pub const Params`
 //!     - `pub const input_count`, `pub const output_count`, `pub const outputs`
 //!     - `pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [output_count]F.V`
-//!     - `pub const entry`: the hand-written GPU entry, from `entries.zig`.
 //! - `pub fn stateNames(comptime D: type) []const [:0]const u8`: `D`'s committed state fields, in column order.
 //! - `pub inline fn stateOf(comptime D: type, comptime F: type, columns: ...) State(D, F)`: the state lanes from their columns.
 //! - `pub fn State(comptime D: type, comptime F: type) type`: `D`'s state lanes, or `void`.
@@ -47,8 +46,6 @@ pub fn Evaluate(comptime D: type, comptime mode: Mode) type {
     const field_names = @typeInfo(D.Instance).@"struct".field_names;
     const state_names = stateNames(D);
     return struct {
-        /// The exported name of the GPU entry.
-        pub const name = D.name ++ "_" ++ @tagName(mode);
         /// Device values are answers.
         pub const Scalar = f64;
         /// The card, by value: one row per batch.
