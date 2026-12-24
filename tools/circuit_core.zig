@@ -216,6 +216,7 @@ fn simulate(init: std.process.Init, arguments: Arguments, store: []const u8, wri
     }
     if (arguments.json) return runJson(pick, session, &report, &ledger, seconds, writer);
     const inside = pick.seconds.holds(seconds);
+    if (pick.queries[0].plan.where.evaluate != .cpu and !report.steps[0].on_card) try writer.writeAll("The card stopped; the CPU ran it.\n");
     try writer.print("Took {f}: {s} the range,\n  {d:.2} of the middle. Status: {t}\n", .{ advise.Duration{ .seconds = seconds }, if (inside) "inside" else "OUTSIDE", seconds / pick.seconds.middle, report.statuses[0] });
 }
 

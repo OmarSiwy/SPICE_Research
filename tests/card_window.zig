@@ -169,8 +169,8 @@ test "a card's rounds take the steps of the host's window, and every unknown sta
     var moves: u32 = 0;
     for ([_]?[]const f64{ null, start }) |given| {
         const want = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
-        windowed.card_on_host = true;
-        defer windowed.card_on_host = false;
+        windowed.card_on_host = std.math.maxInt(u32);
+        defer windowed.card_on_host = null;
         const got = try ranWith(memory, &circuit, paramsOf(given), as_a_card, 1);
         try testing.expect(want.steps.accepted > 50);
         moves += got.steps.moves;
@@ -198,9 +198,31 @@ test "a card has the bytes of its kernels on the host" {
     const on_card: plan.Overrides = .{ .linear = .held_factor, .evaluate = .cuda };
     if (!exec.capability(.cuda).available()) return testing.expectError(error.TestExpectedEqual, ranWith(memory, &circuit, paramsOf(null), on_card, 1));
     const got = try ranWith(memory, &circuit, paramsOf(null), on_card, 1);
-    windowed.card_on_host = true;
-    defer windowed.card_on_host = false;
-    const want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    windowed.card_on_host = std.math.maxInt(u32);
+    defer windowed.card_on_host = null;
+    var want = try ranWith(memory, &circuit, paramsOf(null), as_a_card, 1);
+    try testing.expect(got.steps.on_card);
+    want.steps.on_card = true;
     try testing.expectEqual(want.steps, got.steps);
+    try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
+}
+
+test "where a card stops the host begins again, one step at a time, and the report says so" {
+    // Oracle: the loop that solves one step at a time on its own, bitwise: nothing of the rounds before is left.
+    var circuit = try circuits.cmosChain(testing.allocator, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const memory = arena.allocator();
+    var alone = as_a_card;
+    alone.window = 1;
+    var params = paramsOf(null);
+    params.published = .updated;
+    const want = try ranWith(memory, &circuit, params, alone, 1);
+    windowed.card_on_host = 5;
+    defer windowed.card_on_host = null;
+    const got = try ranWith(memory, &circuit, params, as_a_card, 1);
+    try testing.expectEqual(want.steps, got.steps);
+    try testing.expect(!got.steps.on_card);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
 }

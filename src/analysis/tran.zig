@@ -275,7 +275,7 @@ fn runWindow(comptime T: type, gpa: Allocator, context: Context(T), lanes: regis
     const totals = if (ran == .ran) ran.ran else return false;
     outcome.converged[id] = totals.done;
     outcome.tellSolves(lanes.rows[0], totals.iterations, .{}, totals.small_pivot);
-    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
+    outcome.steps[id] = .{ .accepted = totals.accepted, .rejected = totals.rejected, .iterations = totals.iterations, .rounds = totals.rounds, .moves = totals.moves, .on_card = context.backend != .cpu, .events = totals.events, .factors = totals.iterations, .evaluations = assembly.evaluations(context.circuit, null, 0, totals.iterations) };
     return true;
 }
 

@@ -111,6 +111,8 @@ pub const Steps = struct {
     rounds: u32 = 0,
     /// Steps of a window moved in time while under iteration.
     moves: u32 = 0,
+    /// Whether a card ran it. False under a plan that names one where the card stopped and the host began again.
+    on_card: bool = false,
     /// Factors the row needed: one per iteration, or, where the matrix
     /// depends on the step weight alone (no device), one per change of its
     /// own weight (the factor cache); a batch may factor its other lanes too.

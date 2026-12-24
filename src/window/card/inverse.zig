@@ -121,7 +121,7 @@ pub fn Shelf(comptime Queue: type) type {
             const longest = 2 / window.track.lane.grid.step_max;
             const nearest = longest * std.math.pow(f64, apart, @round(std.math.log(f64, apart, weight / longest)));
             if (std.mem.findScalar(f64, shelf.weights[0..shelf.count], nearest)) |index| return @intCast(index);
-            if (shelf.count == inverses_max) return error.TooManyInverses;
+            if (shelf.count == inverses_max) return error.Stopped;
             const context = &window.context;
             const lane = &window.lanes[0];
             var symbolic = context.linear.member.held_factor;
@@ -182,7 +182,7 @@ pub fn Shelf(comptime Queue: type) type {
                     in_group += count;
                 }
                 try cuts.append(gpa, @intCast(at_piece + pieces.items.len));
-                if (at_entry + entries > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1]) return error.TooManyInverses;
+                if (at_entry + entries > shelf.room[0] or at_piece + pieces.items.len > shelf.room[1]) return error.Stopped;
                 try shelf.place(u32, product.groups + shelf.groups[index][up], cuts.items);
                 try shelf.place(layout.Piece, product.pieces + at_piece, pieces.items);
                 try shelf.place(u16, product.others + at_entry, made.others[order]);

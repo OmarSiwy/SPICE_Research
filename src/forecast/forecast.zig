@@ -159,6 +159,12 @@ fn ofWindow(asked: Asked) Forecast {
     loop.threads = 1;
     loop.pace = null;
     var forecast = of(loop);
+    // Nobody has timed a card: what is known of its time is that it is not the host's.
+    if (asked.plan.where.evaluate != .cpu) {
+        for (&forecast.terms) |*term| term.price = if (term.region == .evaluate) null else .{ .nanoseconds = 0, .basis = .measured };
+        forecast.seconds = .exactly(0);
+        return forecast;
+    }
     const owned: Range = .exactly(@floatFromInt(@divCeil(asked.window, asked.threads)));
     const rounds = rounds_file.inWindow(forecast.rounds.iterations, asked.window);
     forecast.seconds = .exactly(0);

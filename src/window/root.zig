@@ -81,8 +81,8 @@ pub const lanes_max = 64;
 /// round overwrites gives them different bytes. Needs a worker a lane.
 pub var late_ready = false;
 
-/// In a test build, a window on the host runs a card's rounds, its kernels thread by thread.
-pub var card_on_host = false;
+/// In a test build, a window on the host runs a card's rounds, its kernels thread by thread, and stops as a card may after so many.
+pub var card_on_host: ?u32 = null;
 
 /// The transient a window solves.
 pub const Problem = struct {
@@ -193,14 +193,14 @@ pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem,
         .site = site,
         .held = problem.held,
         .held_volts = problem.held_volts,
-    }, .{ .lane = problem.lane, .breakpoints = breakpoints[0..starts[1]] }, if (context.backend == .cpu and !card_on_host) problem.lanes else 1, &problem, waveform);
+    }, .{ .lane = problem.lane, .breakpoints = breakpoints[0..starts[1]] }, if (context.backend == .cpu and card_on_host == null) problem.lanes else 1, &problem, waveform);
     defer window.deinit();
     probe.end(making, site.io, site.ledger, site.worker, site.query, .schedule, problem.lanes);
 
     if (!try window.start(problem.start)) return .{ .refused = .device_state };
     try waveform.append(gpa, 0, problem.start, 0, 1);
     switch (context.backend) {
-        .cpu => if (builtin.is_test and card_on_host) return onCard(.cpu, &window, context.pool, problem.lanes, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
+        .cpu => if (builtin.is_test and card_on_host != null) return onCard(.cpu, &window, context.pool, problem.lanes, problem.start, last) else context.pool.run(window.owners, &window, Window(T).own),
         inline else => |backend| return onCard(backend, &window, context.pool, problem.lanes, problem.start, last),
     }
     if (window.out_of_memory.load(.acquire)) return error.OutOfMemory;

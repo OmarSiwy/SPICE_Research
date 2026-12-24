@@ -14,7 +14,7 @@
 //! Contents:
 //! - `pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, lanes: u32, start: []const f64) Error!Totals`
 //! - `pub fn admits(circuit: *const Circuit, structure: *const Structure, split: *const Reduction) bool`: whether a card can run it.
-//! - `pub const Error`: a card's, the allocator's, or more lengths of step than `inverses_max` serve.
+//! - `pub const Error`: a card's, the allocator's, or its own.
 //! - `pub const Totals = struct`: what the rounds did.
 //!
 //! `Loop` shows `judge.zig` its fields, and `branches`, `know` and `balances`: what a step's sources carry, are
@@ -43,8 +43,8 @@ const slots_max = layout.slots_max;
 const parts = layout.parts;
 const basis_max = layout.basis_max;
 
-/// Why the rounds stopped: the card, memory, or more lengths of step than there are inverses for.
-pub const Error = exec.Error || Allocator.Error || error{TooManyInverses};
+/// Why the rounds stopped: the card, memory, or, `Stopped`, more lengths of step than there are inverses for.
+pub const Error = exec.Error || Allocator.Error || error{Stopped};
 /// What the rounds did, and where the clock ended.
 pub const Totals = struct { end: clock.State, rounds: u32 = 0, iterations: u32 = 0, moves: u32 = 0 };
 
@@ -77,6 +77,7 @@ pub fn run(comptime backend: exec.Backend, window: anytype, team: *exec.Pool, la
     judging.join(&loop, .init(window.track.lane, window.track.breakpoints[0]));
     while (true) {
         assert(loop.totals.rounds < rounds_max);
+        if (backend == .cpu and loop.totals.rounds == @import("../root.zig").card_on_host.?) return error.Stopped;
         try loop.send();
         try loop.close(try loop.solve());
         loop.totals.rounds += 1;
