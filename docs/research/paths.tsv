@@ -492,3 +492,4 @@ rob-all-models	taken	taken: the oracle runs the card's kernels against the host'
 CORE-CUT	taken: the same bytes on 13 circuits at 1 and 4 workers and the same clock (1.005, inside the spread); an estimate opens no driver, 282 to 5 ms	taken: nothing ran there; the window of steps on `card-core` uses none of it, and a sweep would bring back about 580 of the lines (ES-JG)
 core-K26	taken: no time where no pivot is refused, a second factor and a solve where one is	priced: the test is one more solve of the same schedule, and only lanes that `pivtol` refused take it; not built there
 NG-Coverage	taken	the same circuits judge a card; none has run on one
+NG-StepRows	closed, measured: a tenth more error for 1.6% fewer steps	closed, argued: the same steps on a card

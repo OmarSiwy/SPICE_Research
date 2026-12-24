@@ -4104,6 +4104,37 @@ ngspice 47 takes 1.88 s on `rc` in the same turn: 2.7 times ours, 2.0 before.
 *How.* `Newton.Options.linear` accepts a first step that is finite; the factor's cache holds whether its first solve stood when it was tested once more. A factor that needed a third iteration is never trusted.
 *What stays out.* An inductor is a device batch, so a circuit with one iterates as before, though it is as linear; its flux is read from the last evaluation, which one solve would leave a point behind. Windows of several steps have a loop of their own (`window/pass.zig`) and are untouched.
 
+**SC17. Bipolars, JFETs, MESFETs, VBIC and the power MOS bound the step by the charges ngspice's own models test.** (Missed, and taken out. The line below was committed before any code, 24 December 2026.)
+They have no row in `ruleOf`, so the sum at every node is tested, OSDI's rule, where ngspice tests each charge of the device apart (`bjttrunc.c`, `jfettrun.c`, `jfet2trun.c`, `mestrunc.c`, `mesatrunc.c`, `hfettrunc.c`, `hfet2trunc.c`, `vbictrunc.c`, `vdmostrun.c`). A sum hides the charge that moves behind the larger one that does not.
+MOS levels 2, 3, 6 and 9 took steps up to 1.29 times longer after an edge until they got theirs (DECISIONS M6).
+| Model | Sites, of | ngspice tests |
+|---|---|---|
+| `gummel_poon` | 2 to 6, of 7 | qbe, qbc, qbx, qsub (one site of two stands for it, by where the substrate sits); not the two of the excess phase |
+| `jfet`, `mes`, `mesa`, `hfet1`, `hfet2` | 0 and 1 | qgs, qgd |
+| `jfet2` | 3 and 4, of 6 | qgs, qgd; not its three relaxations |
+| `vbic13_4t` | all 11 | its eight charges, the heat's and the two of the excess phase |
+| `vdmos` | all 3 | its diode's, qgs, qgd |
+*The line*, on the nine circuits of the coverage set that hold one, are not held out and run on this main (`bandgap` waits for `meyer-charge`), today's code against the new, oracle the careful run of ngspice 47:
+- The rms error's geometric mean is at most 1.02 of today's. A circuit above 1.15 of its own is taken again over eight phases, and those decide.
+- With Newton converged (`reltol=1e-6 trtol=7000`) our accepted times stay with ngspice 47's at least as long as today's on each of the nine, longer on at least two.
+- At most 1.10 of today's accepted steps in all.
+- At most 15 code lines, decks without these models keep their bytes.
+BSIM1 and BSIM2 stay as they are: no circuit here holds one.
+
+*The result: missed, the rows are out, and the sum at a node stays these devices' test.* The rows do what they say: our accepted times stay with ngspice's for 147 points instead of 68 on `colpitts`, 29 instead of 13 on `ecl_chain_1k`, no shorter on any, and there are 1.6% fewer steps in all. But they bring ngspice's error with its steps:
+| rms, core at one worker | today, the sum | the rows | ngspice 47 as it comes |
+|---|---|---|---|
+| `colpitts` | 0.527 | 0.542 | 0.547 |
+| `ecl_chain_1k` | 0.112 | 0.128 | 0.134 |
+| `linear_supply` | 0.00080 | 0.00066 | 0.00064 |
+| `load_switch` | 2.0e-5 | 4.4e-5 | 1.3e-4 |
+| `mcnc_latch` | 0.0013 | 0.0015 | 0.0059 |
+| `jfet_preamp`, `mcnc_opampal`, `mcnc_rca`, `schmitecl` | | the same to 0.4% | |
+Geometric mean 1.10 of today's where 1.02 was allowed. No accident of one grid: over eight phases of the pulses `load_switch` is at 1.45 of today's, `mcnc_latch` at 1.13 and `ecl_chain_1k` at 1.14, higher in 23 of 24 pairs.
+For these devices the sum is the stricter test, and one or two steps in a hundred buy a tenth off the error. With MOS levels 2, 3, 6 and 9 it was the looser one (M6), so neither rule is right for every model: a row is judged by pairs, not taken from `*trunc.c` because it stands there.
+What parts the grids now is not the charges: a step of ours lands on a sine's delay, which ngspice's does not (`mcnc_rca`, `mcnc_opampal`), and a retry of Newton's (`mcnc_latch`).
+Not judged: `bandgap`, refused on this main for the gate charge of its level-1 transistors; VBIC, the MESFETs and `jfet2`, which no circuit here that is not held out has in a transient.
+
 ## Operating-point starts and sweeps (round 5, plan step 3)
 
 **ST1. A supply net is torn before P4's pass: a node its net holds takes the nearest source's voltage.**
