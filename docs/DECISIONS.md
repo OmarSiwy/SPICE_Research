@@ -4480,6 +4480,14 @@ of the coverage set within 1.10 of the iterations of the same sweep in one piece
 ST12's test, up and down, so no wrong branch; (3) the same bytes at 1, 4 and 16 workers; (4) in time no open sweep over 1.05 of
 today's on 1, 4 or 16 workers; where that fails for sweeps that P4 starts, whose cold start costs a warm point (ST9), those
 keep it and the walk is for the others; (5) no more lines in `src/analysis/dc.zig` than 20 over today's.
+*First form, every sweep walked: missed.* It gives the right points and the same bytes at 1, 4 and 16 workers on all seven sweeps, and
+`schmitfast` 4,262 iterations for 7,499, `schmitt_sweep` 1,001 for 1,427 up and 1,240 for 1,728 down. But `bandgap` takes 1.155 of one piece and
+`dc_sweep_64`, which P4 starts, 1.176, more than today's 1.074; and on 16 workers sweeps without hysteresis lose, `bandgap` some 1.8 times and the
+two of P4 1.5 (in windows that others disturbed). 31 lines.
+*Second line, written before its run:* P4's sweeps keep their own starts; the others walk, in pieces of 64 points or more instead of 32, for a
+walked point costs four of the sweep's. (1) every open sweep within 1.10 of one piece on one worker; (2) and (3) as before, and P4's
+sweeps keep today's bytes; (4) on one worker none over 1.05 of today's time; on 4 and 16 the price for `bandgap` is
+measured and written down, no condition; (5) 25 lines over today's.
 
 **ST10. What plan step 3 leaves open** (held by the owner's call: architecture research first).
 (1) Both sweeps miss their line, 3 times ngspice, on one worker; the model
