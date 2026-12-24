@@ -9671,11 +9671,11 @@ module bsim4va(d, g, s, b);
         I(gi,si) <+ BSIM4type * ddt(qgate);
         I(di,si) <+ BSIM4type * ddt(qdrn);
         I(bi,si) <+ BSIM4type * ddt(qbulk);
-        if (rgatemod == 3) // the parameter: VerA takes ddt under no variable
-            I(gm,si) <+ BSIM4type * ddt(qgmid);
 
         I(sbulk,si) <+ BSIM4type * ddt(BSIM4qbs);
         I(dbulk,di) <+ BSIM4type * ddt(BSIM4qbd);
+        if (rgatemod == 3) // the parameter: VerA takes ddt under no variable
+            I(gm,si) <+ BSIM4type * ddt(qgmid);
 
         if (verbose == 1) begin
             $strobe("qgate=%g\n", qgate);
