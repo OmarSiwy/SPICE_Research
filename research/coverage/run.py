@@ -317,6 +317,8 @@ def rivals(d, stem):
     variants = (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4))
     for tag, solver, binary, threads in variants if len(d.nodes) < 2000 else [variants[k] for k in (1, 3, 0, 2)]:
         taken = [r["seconds"] for r in ran.values() if r["seconds"]]
+        if len(ran) >= 2 and not taken:
+            break  # neither of the likely fastest ended in LIMIT
         try:
             os.sched_setaffinity(0, cores(threads or 1))
             runs, spent = [], 1.0
