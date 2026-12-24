@@ -84,6 +84,7 @@
 - **The first report was wrong.** One run each on 19 decks read 0.70 and none worse. The only rings there were `ring_100`, `ring_1k` and `ring_10k`, which answer alike. *Do:* before "none worse", run circuits the change was not found on.
 - **Where not.** On a fixed grid the steps are the user's. The periodic suite extrapolates from 400 and 800 equal steps and fell at once when two of them were not.
 - **How it was found.** The `rivals` helper read ngspice's head and undid the rule alone in a build of it: the old digits came back.
+- **The runs that found it** (rivals, 23 December 2026, one run a circuit, against 45.2): head 5314f238 has 0.45 to 0.70 of the rms error on eleven switching circuits and 0.80 to 1.01 on nine others, at 0.99 to 1.05 times the points. On five of them a build of head without this rule gave 45.2's points, iterations and error to every digit printed; one without the test of the devices' currents gave head's ([equaliser.txt](../../../research/rivals/logs/equaliser.txt)).
 - **Lesson.** An oracle ages. We matched 45.2 step by step for weeks while the current release took other steps. *Do:* read the rival's changes when it makes a release.
 - **On a card.** The same steps, the same launches.
 - **Best number.** 0.84 of the rms error over 57 cases (measured, testbed). **Where:** `src/events/breakpoints.zig`; [pairs.txt](../../../research/vs-ngspice/logs/release-47/pairs.txt), [decks.txt](../../../research/vs-ngspice/logs/release-47/decks.txt), [cost.txt](../../../research/vs-ngspice/logs/release-47/cost.txt).

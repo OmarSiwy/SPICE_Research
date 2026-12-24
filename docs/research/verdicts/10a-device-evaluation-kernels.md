@@ -183,7 +183,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 
 ### r5-eval-PSP Kernels for PSP103 and other models: TAKEN (fast enough; waits for request 48 to VerA)
 
-**2026-12-23, what it costs us.** On the one public benchmark, VACASK's multiplier c6288 with 10,112 PSP103 transistors, one core: 50.9 s ours, 79.8 VACASK, 102.3 ngspice's head. Twice ngspice, where BSIM4 at that size gives 11 to 41 times; evaluation is 77% of the run, one transistor at a time and none skipped. [rivals](../../../research/rivals/README.md).
+**2026-12-23, what it costs us.** On the one public benchmark, VACASK's multiplier c6288 with 10,112 PSP103 transistors, one core: 50.9 s ours, 79.8 VACASK, 102.3 ngspice's head. Twice ngspice, where BSIM4 at that size gives 11 to 41 times (the same against 47, with others' builds beside it: 58.6, 116.8 and 149.4 s, 2.6 times); evaluation is 77% of the run, one transistor at a time and none skipped. [rivals](../../../research/rivals/README.md).
 
 **2026-12-22, campaign, both paths.** The reason that commit 0c32a9e did not give is in DECISIONS VK7: a root of a negative number in an arm that a product switches off. Its time passes the line. Nothing is left to test here until VerA follows liveness through products (request 48); then the 5,000 points decide.
 

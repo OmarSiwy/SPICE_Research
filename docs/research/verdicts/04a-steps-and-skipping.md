@@ -385,20 +385,10 @@ Topic file: [04-transient-and-time.md](../04-transient-and-time.md). Parallel-in
 - **What it teaches.** The print step is what holds ngspice's accuracy on chains and rings, not the truncation test.
 - **Evidence.** measured, testbed, 2026-12-22 (worse). [report](../../../research/campaign/steps/REPORT.md).
 
-### rv-equal Two equal steps before a corner: OPEN
-
-- **What it is.** A step that does not reach the next corner of a source, but would leave less than 0.9 of itself before it, takes half of what is left. A ramp of 20 ps goes 1, 2, 4, 6.5, 6.5 ps, not 1, 2, 4, 8, 5.
-- **Reasoning.** ngspice has it since release 46 (March 2026); our oracle is 45.2 and has it not. Measured on its head 5314f238, one core, against our fine tables: rms error 0.45 to 0.70 of 45.2's on eleven switching circuits (rings, SRAMs, logic, a sampler), 0.80 to 1.01 on nine others, at 1.00 to 1.05 times the steps. Head with this rule alone undone gives 45.2's error and iterations to the last digit on five circuits; undoing its new test of the devices' currents changes nothing.
-- **What it assumes.** That our loop, which takes 45.2's steps, gains what ngspice gained. Not run in our core. One run a circuit: where the grid moves, judge by pairs.
-- **On a card.** The same grid on both sides, so the same gain and no launch more.
-- **Lesson.** The largest step on a ramp decides the error of a whole run of switching logic. We compared with a release that was fifteen months old.
-- **What would improve or reopen it.** A paired run in our core, and the lead's decision: it moves every step-by-step comparison with 45.2.
-- **Evidence.** [rivals](../../../research/rivals/README.md); logs `research/rivals/logs/`.
-
 ### rv-gap A step at most a fraction of the gap between two corners: OPEN
 
 - **What it is.** Between two corners no step is longer than a quarter of the gap (VACASK, `tran_fbr`), so a ramp always has four steps or more.
 - **Reasoning.** VACASK errs 0.22 to 0.41 of ngspice 45.2's rms on the SRAMs with 1.17 to 1.30 times the steps. Moving this option alone, from a third to an eighth: rms 0.35 to 0.71 of the error for 1.02 to 1.38 times the steps on five circuits (untimed, one run each).
 - **What it assumes.** That ramps, not the quiet stretches, hold the error on our grid too. [RS-Volt](12f-time-loop-and-skipping-decisions.md#rs-volt-bound-the-voltage-a-device-may-move-in-a-step-taken-an-option-for-accuracy) bounds the same ramps by volts.
-- **What would improve or reopen it.** Beside rv-equal and RS-Volt on our grid, by pairs. Dead if either gives the same error for fewer steps.
+- **What would improve or reopen it.** Beside [NG-Equal](13-against-ngspice.md#ng-equal-two-equal-steps-before-a-corner-taken), which is built, and RS-Volt on our grid, by pairs, rings included. Dead if RS-Volt gives the same error for fewer steps.
 - **Evidence.** [rivals](../../../research/rivals/README.md).

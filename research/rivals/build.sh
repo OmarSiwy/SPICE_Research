@@ -16,7 +16,9 @@ ngspice) # flake.nix's flags for 45.2 but for OSDI, without which this commit do
     CFLAGS="$native -w" tools "$out/src/ngspice/configure" --prefix="$out/${build%%:*}" --disable-debug --without-x --with-readline=no --enable-klu --disable-xspice --disable-cider --enable-osdi "${build#*:}"
     tools make -j8 && tools make install
   done ;;
-vacask)
+vacask) # Cogenda's two models are for non-commercial use (sources/LICENSE): they go before anything is built
+  (cd "$out/src/VACASK" && rm -f devices/bsim3v3.va devices/bsim4v8.va sources/VA-BSIM*.zip && sed -i '/^ *"bsim[34]v[38]\.va"/d' devices/CMakeLists.txt)
+  rm -rf "$out/src/OpenVAF/integration_tests/BSIM3" "$out/src/OpenVAF/integration_tests/BSIM4"
   (cd "$out/src/OpenVAF" && nix shell nixpkgs#llvmPackages_21.{llvm,clang,lld} nixpkgs#{cargo,rustc} -c cargo build --release --locked --features llvm21 --bin openvaf-r)
   nix develop nixpkgs#vacask -c bash -euc "
     cmake -S $out/src/superlu_mt -B $out/build/superlu -DTHREAD_API=OPENMP -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS='$native -fPIC -w' -Denable_tests=OFF -Denable_examples=OFF -Denable_internal_blaslib=OFF

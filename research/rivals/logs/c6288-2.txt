@@ -1,4 +1,4 @@
-core 53.22 s; steps accepted 1016 rejected 1 iterations 2855 factors 2855 rounds 2855 moves 0
- Elapsed time: 79.7601  NR solver iterations: 3504  Accepted timepoints: 1021 
-Transient iterations = 3475 Accepted timepoints = 1020 Total analysis time (seconds) = 107.948 
-ALONE on 0-3 (others: 17% of a core)
+core 59.04 s; steps accepted 1016 rejected 1 iterations 2855 factors 2855 rounds 2855 moves 0
+ Elapsed time: 131.913  NR solver iterations: 3504  Accepted timepoints: 1021
+Transient iterations = 3475 Accepted timepoints = 1020 Total analysis time (seconds) = 151.235
+ALONE on 0-3 (others: 52% of a core)
