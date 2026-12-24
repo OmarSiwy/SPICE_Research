@@ -11,9 +11,9 @@ Makes the image (compiles everything, no card), then takes one H100 with 16 core
 import os, subprocess, sys, time
 
 # (name, seconds it may take), in the order of what they decide. A part may start until 30 s before the cap.
-PARTS = [("pll", 60), ("clocking", 75), ("cpu", 150), ("logic", 45), ("sram", 45), ("graph", 30), ("kernels", 45), ("tune", 120)]
+PARTS = [("pll", 60), ("clocking", 75), ("cpu", 150), ("logic", 45), ("sram", 45), ("graph", 30), ("kernels", 45), ("tune", 60)]
 BRANCH, OUT, HERE = "run/card-window", "/opt/window", "research/campaign/card/core/paid"
-CAP = 600
+CAP = 420
 
 
 def session(folder, out, log, keep=lambda: None):

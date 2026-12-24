@@ -61,6 +61,4 @@ if {6, 12, 16} <= set(at):
     name = next(k for k in at[12] if k.endswith("_window")); n = at[12]["evaluations"] * 4343
     print(f"the transistor: {at[12][name][0] * at[12][name][1] * 1e3 / n:.2f} ns each at W 12")
 for deck in LAYOUTS:
-    base = tune.get((deck, "pieces=64"))
-    for how in ("ahead=1", "pieces=32", "pieces=16"):
-        if base and (deck, how) in tune: print(f"{deck} {how}: {statistics.median(tune[deck, how]) / statistics.median(base):.3f} of pieces=64 without looking ahead")
+    if (deck, "ahead=1") in tune: print(f"{deck}: launching ahead takes {statistics.median(tune[deck, 'ahead=1']) / statistics.median(tune[deck, 'ahead=0']):.3f} of looking each time")

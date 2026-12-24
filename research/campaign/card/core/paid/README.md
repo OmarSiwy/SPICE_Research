@@ -24,4 +24,9 @@ Why these: 0.40 is 2.5 times faster, the middle of the estimate against four cor
 | How much of the time does not shrink? | time by kernel at widths 6, 12 and 16: the part that does not grow with the width | over half: shorter pieces and fewer phases, not fewer bytes |
 | ns a transistor | the same | priced 0.8; over 1.6 the price of evaluation is wrong |
 | Does launching ahead of the look pay? | `ahead=1` in turns | under 0.97 of the time on both layouts: it goes in, else it goes |
-| How long may a piece of a held row be? | `pieces=` 64, 32 and 16 | the best stands |
+
+Pieces of 32 and 16 entries of a held row were tried on the RTX 3070 (1.002 and 1.024 of the time on one layout, 1.011 and 1.023 on the other), so they are not in the run: a paid run only verifies.
+
+## Cost
+
+One H100 with 16 cores and 32 GiB: $0.00147 a second by the higher of Modal's two price pages (modal.com/pricing, 23 December 2026). Expected some 3 minutes, $0.27; cut off at 7, $0.62. The image: 16 cores for up to 15 minutes without a card, $0.25. A quarter more where Modal charges for the region, as the first run's script reckoned: **at most about $1.10 in all, some $0.55 expected.**

@@ -3,7 +3,7 @@
 //! core's own window of the same width, and its time, out. The operating
 //! point is the session's; the system is built here as a session builds it.
 //!
-//! Usage: `card-window <description> on=<cuda|hip|cpu> lanes=<n> workers=<n> runs=<n> [check=1] [kernels=1] [ahead=1] [pieces=<n>]`;
+//! Usage: `card-window <description> on=<cuda|hip|cpu> lanes=<n> workers=<n> runs=<n> [check=1] [kernels=1] [ahead=<0|1>] [pieces=<n>]`;
 //! `check=1` runs the CPU's window too and says how far apart they are;
 //! `kernels=1` waits for every launch alone and gives the time by kernel;
 //! `ahead=1` and `pieces=` are `loop.zig`'s `Asked`, for a card that has not been tuned for.
@@ -48,7 +48,7 @@ pub fn main(init: std.process.Init) !void {
     var ahead = false;
     var pieces: u32 = 64;
     for (arguments[6..]) |argument| {
-        if (std.mem.eql(u8, argument, "check=1")) checks = true else if (std.mem.eql(u8, argument, "kernels=1")) by_kernel = true else if (std.mem.eql(u8, argument, "ahead=1")) ahead = true else if (std.mem.startsWith(u8, argument, "pieces=")) {
+        if (std.mem.eql(u8, argument, "check=1")) checks = true else if (std.mem.eql(u8, argument, "kernels=1")) by_kernel = true else if (std.mem.startsWith(u8, argument, "ahead=")) ahead = argument["ahead=".len] == '1' else if (std.mem.startsWith(u8, argument, "pieces=")) {
             pieces = try std.fmt.parseInt(u32, argument["pieces=".len..], 10);
         } else return error.Usage;
     }

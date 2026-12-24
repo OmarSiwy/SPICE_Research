@@ -22,7 +22,7 @@ part)
          "$out/bin/vs-driver" "$out/$d.txt" "$out/answers" workers=$n repeats=5 > /dev/null; echo "@ cpu $d workers=$n $(grep '^run_ns' "$out/answers")"; done; done ;;
   graph) "$out/graph" ;;
   kernels) for w in 6 12 16; do card digital_pll_use $w runs=1 kernels=1; done; card logic_10k 6 runs=1 kernels=1 ;;
-  tune) for again in 1 2 3; do for d in digital_pll_use caravel_clocking_use; do for how in pieces=64 ahead=1 pieces=32 pieces=16; do card $d 12 runs=3 $how; done; done; done ;;
+  tune) for again in 1 2 3; do for d in digital_pll_use caravel_clocking_use; do for how in ahead=0 ahead=1; do card $d 12 runs=4 $how; done; done; done ;;
   *) echo "no part $3"; exit 2 ;;
   esac ;;
 *) sed -n '2,5p' "$0"; exit 2 ;;
