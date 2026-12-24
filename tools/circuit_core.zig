@@ -32,6 +32,12 @@ const help =
     \\  options as accuracy.reltol=1e-4, and
     \\  published=updated|linearised, which point of
     \\  each time step the result holds.
+    \\For less error, halve the longest step, the third
+    \\  number of a dump's tran line and the fourth of
+    \\  SPICE's: 0.4 of the error for 1.6 times the
+    \\  work, on every kind of circuit. On memories and
+    \\  power circuits accuracy.trtol=1 is cheaper; on
+    \\  most others it does nothing.
     \\store=<folder> keeps the calibration and the log
     \\  elsewhere than ~/.local/share/circuit-core.
     \\
