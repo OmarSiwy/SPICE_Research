@@ -153,6 +153,15 @@ pub const State = struct {
         }
     }
 
+    /// Takes back the acceptance of `lane`, whose point does not hold: it
+    /// goes on from where it stands, or fails if that was its last iteration.
+    /// Asserts a lane that has just converged.
+    pub fn refuse(state: *State, lane: usize) void {
+        assert(state.verdicts[lane] == .converged);
+        assert(state.iterations[lane] >= 1);
+        state.verdicts[lane] = if (state.iterations[lane] == state.limits[lane]) .failed else .active;
+    }
+
     // ---- private ----
 
     /// Counts the iteration of `lane`, if it is active, and gives its
