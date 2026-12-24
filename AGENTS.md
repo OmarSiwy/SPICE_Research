@@ -193,8 +193,13 @@ governs.
   `docs/PROVENANCE.md`.
 - Every idea tried, better or worse, is a row of `docs/research/ideas.tsv` with its verdict for CPU and card in
   `paths.tsv` and its reasoning in `verdicts/`, before the branch is offered; `python3 docs/research/check.py` exits 0.
-- A production model is a `.va` file in `models/`, copied byte for byte,
-  chosen with `-Dmodels` (docs/DECISIONS.md M2). Everything that names VerA
+- A production model is a `.va` file in `models/`, chosen with `-Dmodels`
+  (docs/DECISIONS.md M2): a copy, corrected where it differs from the C of
+  ngspice it was written from (M13; the owner's yes, 24 December 2026). Its
+  currents and charges are C's, its partials their slopes. A change is as
+  small as it can be, named at the head of the file and in
+  `docs/PROVENANCE.md`, and held by a test against ngspice that was red
+  before; a file's licence stays as it is. Everything that names VerA
   is the model library's (`src/vera/`), compiled once per model,
   ReleaseFast, into `libvera_models.a`, which every build links (ML1, ML11). The core reaches a
   model only through the ABI (`src/vera/abi.zig`) and

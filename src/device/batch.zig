@@ -92,9 +92,11 @@ pub fn Card(comptime kind: HandWritten) type {
 
 /// Whether a terminal of `batch`'s devices is read by another unknown's row
 /// at DC and has none of its own: a gate, where the card gives it no leakage.
-/// Kernels are made of gated models alone, whose cards take 20 us to ask.
+/// The MOS models with kernels have one and are not asked, which takes 20 us a card.
 pub fn gated(batch: Batch) bool {
-    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index)) return true;
+    const name = std.mem.span(models.layoutOf(kindOf(batch)).name);
+    if (models.productionOf(kindOf(batch))) |index| if (vera_map.hasKernels(index) and
+        (std.mem.startsWith(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "psp103"))) return true;
     var memory: [64]u64 = undefined;
     const rows = memory[0..models.layoutOf(kindOf(batch)).unknown_count];
     dcPatternOf(batch, rows);

@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """Every transistor card of SkyWater's 130 nm process, typical corner, by value: the core against ngspice on one and the same deck.
 
-    python3 -I values.py <circuit-spice> <ngspice> <kit> [<part of a type's name>...]
+    python3 -I values.py <circuit-spice> <ngspice> <kit> [fingers] [<part of a type's name>...]
 
 <kit> is an installed `sky130A`; nothing of it is stored here. A card is one deck: a transistor in the middle of its bin at twenty-four biases,
 three times over with a small signal at the drain, the gate and the bulk. So each program gives the currents at rest and the
 nine conductances and nine capacitances its terminals show. Expressions of a card are evaluated with the kit's typical corner, every mismatch term at
-zero (its switch is), and a name the kit does not define stops the script. `version` is 4.8.2, `tnoimod` 0 (no noise is asked), no diffusion squares.
+zero (its switch is), and a name the kit does not define stops the script. `version` is 4.8.2, `tnoimod` 0 (no noise is asked).
+A transistor has the areas, perimeters and squares the kit's drawing gives it (`xschem/sky130_fd_pr/nfet_01v8.sym`): 0.29 um of diffusion a side, so
+a wide one has a fraction of a square. `fingers`: four of them side by side with their distances to the trench (`sa`, `sb`, `sd`). ngspice 47 is no
+judge of those: it writes the stress on the mobility over (`b4temp.c:1763`), which 45.2 does not and the source of 23 December 2026 has mended.
 A card is off where a number differs by more than 1e-8 of itself, of a thousandth of the largest of its kind on that card, and by more than
-1e-15 A, 1e-15 S or 1e-21 F; with a body network of a milliohm, by more than four units in its last place, 4.5e-13 A or S. Where ngspice finds no operating point at these tolerances, both run at looser ones and 1e-6 is asked."""
+1e-15 A, 1e-15 S or 1e-21 F; with a body network of a milliohm, by more than four units in its last place, 4.5e-13 A or S;
+and by more than five of a volt across the ends' few milliohms (of 6,789 such currents of the 918 cards none is off by more than 4.1). Where ngspice finds no operating point at these tolerances, both run at looser ones and 1e-6 is asked."""
 import array, collections, concurrent.futures, glob, os, re, subprocess, sys, tempfile
 
 CORE, NGSPICE, KIT = sys.argv[1:4]
-ONLY = sys.argv[4:]
+FINGERS = "fingers" in sys.argv[4:]
+SHAPE = (4 if FINGERS else 1), 2.9e-7  # fingers, and the diffusion at each side of a gate
+ONLY = [word for word in sys.argv[4:] if word != "fingers"]
 SPICE, TECH = KIT + "/libs.ref/sky130_fd_pr/spice/", KIT + "/libs.tech/ngspice/"
 FLOOR, FREQUENCY = 1e-3, 1e6
 LEAST = {"current": 1e-15, "conductance": 1e-15, "capacitance": 1e-21}
@@ -88,6 +94,10 @@ def deck(kind, card, tolerances=TRIES[0][0]):
     w = (size["wmin"] + size["wmax"]) / 2 if size["wmax"] else 1e-6
     l = (size["lmin"] + size["lmax"]) / 2 if size["lmax"] else 0.15e-6
     sign = 1 if kind == "nmos" else -1
+    nf, side = SHAPE
+    drains, sources = (nf + 1) // 2, (nf + 2) // 2
+    line = (f"w={nf * w!r} l={l!r} nf={nf} ad={drains * w * side!r} as={sources * w * side!r} pd={2 * drains * (w + side)!r} ps={2 * sources * (w + side)!r} "
+            f"nrd={side / (nf * w)!r} nrs={side / (nf * w)!r}" + (" sa=2.65e-7 sb=2.65e-7 sd=2.8e-7" if FINGERS else ""))
     lines = ["a card at its biases", f".model t {kind} level=54 version=4.8.2 " + " ".join(f"{k}={spelled(v)}" for k, v in card.items())]
     names = []
     for at, bias in enumerate(BIASES):
@@ -96,7 +106,7 @@ def deck(kind, card, tolerances=TRIES[0][0]):
             for terminal, volts, k in zip("dgb", bias, range(3)):
                 lines.append(f"v{terminal}{of} {terminal}{of} 0 dc {sign * volts!r}" + (" ac 1" if k == driven else ""))
                 names.append(f"v{terminal}{of}")
-            lines.append(f"m{of} d{of} g{of} 0 b{of} t w={w!r} l={l!r} ad={w * 2.65e-7!r} as={w * 2.65e-7!r} pd={2 * w + 5.3e-7!r} ps={2 * w + 5.3e-7!r} nrd=0 nrs=0")
+            lines.append(f"m{of} d{of} g{of} 0 b{of} t {line}")
     lines += [".options " + tolerances + " itl1=500", ".op", f".ac lin 1 {FREQUENCY!r} {FREQUENCY!r}", ".end", ""]
     return "\n".join(lines), names, (w, l)
 
@@ -158,6 +168,7 @@ def compared(job):
     worst = {}
     # Four units in the last place of the largest conductance of a body network, and of a volt across it.
     rounding = 4.5e-16 / min(card.get("rbps", 50.0), card.get("rbpd", 50.0)) if card.get("rbodymod", 0) else 0
+    if card.get("rsh", 0) > 0: rounding += 1.1e-15 * SHAPE[0] * size[0] / (SHAPE[1] * card["rsh"])
     for what in b:
         least = LEAST[what] if what == "capacitance" else max(LEAST[what], rounding)
         most = max(map(abs, b[what]))

@@ -15,8 +15,7 @@
 //!     - `pub fn factor(numeric: *Numeric, plan: *const Plan, symbolic: *const sparse_lu.Symbolic, values: []const f64, accuracy: core.Accuracy, singular: []bool, growth: []f64, gpa: Allocator, pool: *exec.Pool, width: exec.Width) Allocator.Error!u64`
 //!     - `pub fn smallEver(numeric: *const Numeric, lane: usize) u32`
 //!     - `pub fn solve(numeric: *Numeric, plan: *const Plan, rhs: []f64, pool: *exec.Pool, width: exec.Width) void`
-//!     - `pub fn solvesStep(numeric: *const Numeric, plan: *const Plan) bool`
-//!     - `pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) void`
+//!     - `pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -135,17 +134,13 @@ pub const Numeric = struct {
         }
     }
 
-    /// Whether `solveStep` serves the last factor: one lane whose pivots the order kept, its rows
-    /// shared out. One worker alone copies the residual sooner in a row than it reads it, line by line in the
-    /// order of elimination, from the cores that wrote it.
-    pub fn solvesStep(numeric: *const Numeric, plan: *const Plan) bool {
-        return numeric.own.len == 1 and !numeric.refused[0] and plan.shares.units > 1;
-    }
-
-    /// `lane_crew.Numeric.solveStep` on the last factor. Allocates nothing. Asserts `solvesStep`.
-    pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) void {
-        assert(numeric.solvesStep(plan));
+    /// `lane_crew.Numeric.solveStep` on the last factor, or false, and nothing is done, but for one lane whose pivots
+    /// the order kept, its rows shared out: one worker alone copies the residual sooner in a row than it reads it,
+    /// line by line in the order of elimination, from the cores that wrote it. Allocates nothing.
+    pub fn solveStep(numeric: *Numeric, plan: *const Plan, residual: []const f64, places: []const u32, x: []f64, pool: *exec.Pool) bool {
+        if (numeric.own.len != 1 or numeric.refused[0] or plan.shares.units == 1) return false;
         numeric.kernel.alone.solveStep(plan, residual, places, x, pool);
+        return true;
     }
 };
 

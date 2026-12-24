@@ -21,6 +21,7 @@ const assert = std.debug.assert;
 const core = @import("core");
 const device = @import("device");
 const solver = @import("solver");
+const staged = @import("staged.zig");
 const Batch = core.circuit.Batch;
 const directions = solver.nonlinear.budget.directions;
 const rows = solver.nonlinear.budget.rows;
@@ -72,6 +73,9 @@ pub const Shape = struct {
                 .c => &shape.capacitance[r][shape.directionOf(output.column) orelse return null],
             };
             if (place.* != absent) return null;
+            // `Source.place` counts all four places of a partial; a block closed over inner nodes has entries of its own.
+            var buffer: [staged.places_max]staged.Place = undefined;
+            if (n == rows and (output.plane == .g or output.plane == .c) and staged.placesOf(record, output, &buffer).len != 4) return null;
             place.* = @intCast(at);
         }
         return shape;

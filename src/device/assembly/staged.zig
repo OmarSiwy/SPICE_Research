@@ -54,6 +54,7 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
     } else true;
     if (merges_none) return .{ .outputs = all, .places = &.{}, .residual_places = &.{}, .place_counts = try countsOf(arena, record, all) };
     assert(batch.merges.len == record.unknown_count);
+    assert(record.reference == abi.no_row); // a kernel's unknowns are merged already, and `Coupling` names them
     const outputs = try arena.alloc(abi.Output, all.len);
     const places = try arena.alloc(u16, all.len);
     const residual_places = try arena.alloc(u16, record.residual_count);
@@ -82,7 +83,9 @@ pub fn of(arena: Allocator, batch: Batch) Allocator.Error!Staged {
 /// Every place `output` of `record` enters: a current its own row, a charge
 /// each row its site is stamped in, a partial its column in those rows. An
 /// output of an unknown that floats with the record's reference is the
-/// reference's too: a current negated in its row, a partial negated in its column.
+/// reference's too: a current negated in its row, a partial negated in its row and
+/// its column, where the model has an entry there (`abi.Coupling`): elsewhere
+/// those sums are zero whatever the device does.
 pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_max]Place) []const Place {
     const partial = output.plane == .g or output.plane == .c;
     var rows: [2 * contract.unknowns_max]struct { row: u8, minus: bool } = undefined;
@@ -100,11 +103,15 @@ pub fn placesOf(record: *const abi.Layout, output: abi.Output, buffer: *[places_
         row_count += 1;
     }
     const floats = partial and record.floating >> @intCast(output.column) & 1 != 0;
+    const coupling = if (output.plane == .g) record.conductive else record.capacitive;
     var count: usize = 0;
     for (rows[0..row_count]) |row| {
+        // The reference's own diagonal is minus its row, so it takes what its row takes.
+        const own = row.row == record.reference;
+        if (partial and own and coupling.columns >> @intCast(output.column) & 1 == 0) continue;
         buffer[count] = .{ .row = row.row, .column = if (partial) output.column else null, .minus = row.minus };
         count += 1;
-        if (!floats) continue;
+        if (!floats or !own and coupling.rows >> @intCast(row.row) & 1 == 0) continue;
         buffer[count] = .{ .row = row.row, .column = record.reference, .minus = !row.minus };
         count += 1;
     }

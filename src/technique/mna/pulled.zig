@@ -208,8 +208,7 @@ pub fn wholeTable(memory: Allocator, gpa: Allocator, pull: Jacobian, slot_count:
 /// the slots of `stepped`, then its terms of `currents` and of `charges`; without the rows of the inner nodes of `closed`.
 pub fn rowsTable(memory: Allocator, gpa: Allocator, stepped: Subset, currents: PullMap, charges: PullMap, closed: []const assembly.Blocked, zero: u32, laying: Laying) Allocator.Error!Table {
     assert(currents.slotCount() == stepped.pattern.unknownCount());
-    var products: grouping.Products = try .init(gpa, stepped);
-    defer products.deinit(gpa);
+    const products: grouping.Products = try .init(memory, stepped);
     const own = try counted(gpa, currents.slotCount());
     defer gpa.free(own);
     const segment_of = try gpa.dupe(u32, own);
