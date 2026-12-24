@@ -876,7 +876,7 @@ refused	stb/one_pole_1e-06.sp	'.stb' is no card this reader knows
 refused	stb/one_pole_1e-09.sp	'.stb' is no card this reader knows
 pass	stress/scaling_divider_chain.sp	
 pass	stress/scaling_inverter_chain_256.sp	
-wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000272644441, not 0.00015013899302444
+wrong	stress/scaling_inverter_chain_4k.sp	Transient Analysis: v(s173)[102] = 0.000248634708, not 0.00015013899302444
 pass	stress/scaling_parallel_inverters_100.sp	
 pass	stress/scaling_parallel_inverters_2000.sp	
 pass	stress/scaling_rc_ladder_100k.sp	
@@ -939,7 +939,7 @@ pass	tran/bench_ensemble_pvt_corners.sp
 pass	tran/bench_medium_rc_ladder_50.sp	
 pass	tran/bench_mosfet_nmos_cs.sp	
 pass	tran/bench_ngspice_mosamp.sp	
-wrong	tran/bench_ngspice_mosmem.sp	Transient Analysis: v(6)[54] = -0.0169051421, not -0.016988098102666
+wrong	tran/bench_ngspice_mosmem.sp	Transient Analysis: v(6)[54] = -0.0169053973, not -0.016988098102666
 pass	tran/bench_ngspice_rc.sp	
 pass	tran/bench_ngspice_schmitt.sp	
 pass	tran/bench_power_buck_open.sp	
