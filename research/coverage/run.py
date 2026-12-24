@@ -391,6 +391,11 @@ def timed():
             if time.time() - began > 300:
                 print("more to do", flush=True)
                 return
+            for _ in range(60):  # until a quiet second, or a minute has gone
+                mark = others()
+                time.sleep(1)
+                if others(mark) < 0.3:
+                    break
             mark = others()
             record = {**old, **ours(d, os.path.join("/dev/shm", f"coverage.{name}.{word}"), word)} if old else once(name, word, d)
             share = others(mark)
