@@ -32,6 +32,7 @@
 //! - `pub const Sweep = enum`: whether a sweep's points start cold or from the point before.
 //! - `pub const Census`, `pub const Graph`: what P4's pass did, and what it knows of a circuit (`waves.zig`).
 //! - `pub const Record`: how a lane's point was reached.
+//! - `pub const adrift`: the nodes no DC current reaches (`adrift.zig`).
 //! - `pub fn Batch(comptime T: type) type`: the working planes of one lane batch.
 //!     - `pub fn init(gpa: Allocator, context: Context(T), lane_count: u32) Allocator.Error!Self`
 //!     - `pub fn deinit(batch: *Self, gpa: Allocator) void`
@@ -60,6 +61,8 @@ const continuation = solver.nonlinear.continuation;
 const homotopy = solver.nonlinear.homotopy;
 const waves = @import("waves.zig");
 const late = @import("late.zig");
+/// The nodes no DC current reaches (`adrift.zig`).
+pub const adrift = @import("adrift.zig");
 const Circuit = core.circuit.Circuit;
 
 /// A voltage source of the circuit: a row of its source table.
@@ -632,4 +635,5 @@ pub fn Batch(comptime T: type) type {
 test {
     _ = waves;
     _ = late;
+    _ = adrift;
 }

@@ -23,7 +23,7 @@
 //!     - `pub fn deinit(devices: *DeviceGmin, gpa: Allocator) void`
 //!     - `pub fn set(devices: *DeviceGmin, siemens: f64) void`
 //! - `pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void`
-//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64) Allocator.Error!bool`
+//! - `pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId) Allocator.Error!bool`
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -32,6 +32,7 @@ const core = @import("core");
 const probe = @import("probe");
 const solver = @import("solver");
 const device = @import("device");
+const adrift = @import("adrift.zig");
 const assembly = @import("assembly");
 const direct = solver.linear.direct;
 const newton = solver.nonlinear.newton;
@@ -102,6 +103,9 @@ const steps_max = 400;
 pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype) Allocator.Error!void {
     assert(!batch.state.running());
     const lanes = batch.lane_count;
+    if (std.mem.allEqual(newton.Verdict, batch.state.verdicts, .converged)) return;
+    const nodes = try adrift.of(gpa, context.circuit);
+    defer gpa.free(nodes);
     for (0..lanes) |lane| {
         if (batch.state.verdicts[lane] == .converged) continue;
         var alone: @TypeOf(batch.*) = try .init(gpa, context, 1);
@@ -129,10 +133,19 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
                 try alone.iterate(gpa, if (asked != 0) stepped else context);
             }
         }
-        if (alone.state.verdicts[0] != .converged) {
+        if (alone.state.verdicts[0] != .converged and nodes.len > 0) {
+            // From zero, so that the nodes without a DC path start without charge; no
+            // solve of the resting circuit can confirm the point.
+            @memset(alone.x, 0);
+            alone.ladder.records[0].adrift = true;
+            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, nodes)) {
+                alone.state.verdicts[0] = .converged;
+                alone.ladder.acceptSettled(0);
+            }
+        } else if (alone.state.verdicts[0] != .converged) {
             // From the last share of the sources that was solved, or from zero.
             @memcpy(alone.x[0..alone.ladder.saved.len], alone.ladder.saved);
-            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x)) {
+            if (try settle(T, gpa, context, alone.stage.fields, alone.volts, alone.x, &.{})) {
                 alone.state.restart(0, alone.ladder.startSettled(0));
                 assembly.seedLimits(context.circuit, context.layout, &alone.stage, alone.x, context.pool);
                 while (alone.state.running()) try alone.iterate(gpa, context);
@@ -148,10 +161,13 @@ pub fn climb(comptime T: type, gpa: Allocator, context: anytype, batch: anytype)
 /// Lets the one lane at `x` (its unknowns, then ground) settle in time with
 /// its sources at `volts` and its instance fields `fields`, every one from
 /// now on as it is: `x` then holds the last point reached. Returns whether
-/// it came to rest; false leaves `x` where the steps gave up. Builds the
+/// it came to rest; false leaves `x` where the steps gave up. With the nodes
+/// of `islands` (`adrift.zig`), whose charge every step keeps, rest is the
+/// first point that balances its resting currents by SPICE's own tolerances
+/// and lies within Newton's of the one before. Builds the
 /// technique's system with its charges, and frees it.
 /// Errors: `OutOfMemory`. Asserts one lane's planes.
-pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64) Allocator.Error!bool {
+pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []const f64, volts: []const f64, x: []f64, islands: []const core.UnknownId) Allocator.Error!bool {
     const circuit = context.circuit;
     const layout = context.layout;
     const pool = context.pool;
@@ -223,9 +239,23 @@ pub fn settle(comptime T: type, gpa: Allocator, context: anytype, fields: []cons
             if (h < step_first * 1e-9) return false;
             continue;
         }
+        var still = islands.len > 0;
+        for (x[0..n], next[0..n], system.voltage) |old, new, is_voltage| {
+            still = still and newton.rowWithin(core.lanes.Lanes(f64, 1), old, new, if (is_voltage) context.accuracy.vntol else context.accuracy.abstol, context.accuracy.reltol);
+        }
         @memcpy(x, next);
         T.charges(&system, stage, &planes, x[0..n], charge, pool, width);
-        if (h >= step_last) return true;
+        if (still) {
+            // The resting currents alone: the step's residual without what its charges moved.
+            for (step, planes.residual, history, charge) |*rest, residual, past, q| rest.* = residual - (weight[0] * q + past);
+            const scratch = try gpa.alloc(f64, solver.nonlinear.balance.roomOf(context));
+            defer gpa.free(scratch);
+            const resting = .{ .circuit = circuit, .layout = layout, .system = &system, .accuracy = context.accuracy };
+            if (solver.nonlinear.balance.missing(scratch, resting, .{ .lanes = 1, .x = x, .planes = &planes, .cells = stage.cells, .residual = step, .strict = true }, 0) == null) return true;
+        }
+        // What Newton left of the step is made up by the next one, or an island would lose it for good.
+        for (islands) |node| charge[node.index()] -= h * planes.residual[node.index()];
+        if (h >= step_last) return islands.len == 0;
         h *= 2;
     }
     return false;

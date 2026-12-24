@@ -47,6 +47,7 @@ const registry = @import("registry");
 const techniques = @import("techniques");
 const analyses = @import("analyses");
 const sched = @import("sched");
+const operating_point = @import("operating_point");
 const small_signal = @import("small_signal");
 const plan = @import("plan");
 const features = @import("features.zig");
@@ -114,6 +115,10 @@ pub const Report = struct {
     /// The current that kept the session's transients from a held factor its matrix is
     /// large enough for: it cannot be taken out of it (DECISIONS HF13), and `writeCurrent` names its element. Null for none.
     held_refused: ?core.UnknownId,
+    /// The nodes no DC current reaches, ascending, where a query's operating
+    /// point needed them: they stand where their charge puts them, having
+    /// started without any, or nowhere, and the query failed (DECISIONS C13).
+    adrift: []const core.UnknownId,
     /// The times of the events each transient query settled.
     events: [][]const f64,
     /// The point of its converged steps each transient published
@@ -586,6 +591,9 @@ fn runSession(gpa: Allocator, arena: Allocator, io: std.Io, pool: *exec.Pool, le
         .krylov = try arena.alloc(registry.analysis.Krylov, query_count),
         .small_pivots = try arena.alloc(?core.UnknownId, query_count),
         .held_refused = if (spine.topology) |*topology| topology.held_refused else null,
+        .adrift = if (spine.structurally_singular or for (spine.continuation) |record| {
+            if (record.adrift) break true;
+        } else false) try operating_point.adrift.of(arena, session.circuit) else &.{},
         .events = try arena.alloc([]const f64, query_count),
         .published = try arena.alloc(?publishing.Published, query_count),
         .plans = try arena.alloc(?plan.Plan, query_count),
