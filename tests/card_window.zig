@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const testing = std.testing;
+const advise = @import("advise");
 const core = @import("core");
 const exec = @import("exec");
 const plan = @import("plan");
@@ -225,4 +226,29 @@ test "where a card stops the host begins again, one step at a time, and the repo
     try testing.expectEqual(want.steps, got.steps);
     try testing.expect(!got.steps.on_card);
     try testing.expectEqualSlices(u8, std.mem.sliceAsBytes(want.data), std.mem.sliceAsBytes(got.data));
+}
+
+test "a pinned card is the way a front end is told to run, its window with it" {
+    // Oracle: the pin is the caller's own choice, so what it brings is picked. Where no card opens the refusal names it.
+    const gpa = testing.allocator;
+    var circuit = try circuits.cmosChain(gpa, .bsim4va, shape);
+    defer circuit.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const known: advise.Known = .{ .calibration = &advise.borrowed, .hardware = .{ .cpu = "fixture", .cores = 2 } };
+    const answer = try advise.ask(gpa, arena.allocator(), testing.io, .{
+        .circuit = &circuit,
+        .queries = &.{.{ .analysis = run.tagOf("tran"), .params = 0 }},
+        .parameters = .{ .op = &.{.{}}, .tran = &.{paramsOf(null)} },
+        .machine = &machine,
+        .overrides = .{ .linear = .held_factor, .evaluate = .cuda },
+    }, known);
+    if (!exec.capability(.cuda).available()) {
+        return testing.expectEqual(run.Refusal{ .pin = .{ .field = .evaluate, .cause = error.PinUnavailable } }, answer.refusal.?);
+    }
+    const pick = answer.pick().?;
+    try testing.expectEqual(exec.Backend.cuda, pick.pins.evaluate.?);
+    try testing.expectEqual(12, pick.queries[0].plan.where.window);
+    // Nobody has timed a card, so no time is told.
+    try testing.expect(pick.unpriced().contains(.evaluate));
 }

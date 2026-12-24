@@ -189,7 +189,7 @@ const Situation = struct {
                 point = published.publishedBy(asked, where.window, told.plan.what.bypass == .budget) orelse return null;
             }
             // A window nobody asked for is a model of a time: shown, never picked.
-            if (where.window > 1 and situation.session.overrides.window == null) standing = .not_measured;
+            if (where.window > 1 and situation.session.overrides.window == null and where.evaluate == .cpu) standing = .not_measured;
             const kind = extent orelse continue;
             const circuit = extents.fingerprint(situation.session.circuit, kind);
             const habits = forecast.history.habits(known.log, kind, circuit);
