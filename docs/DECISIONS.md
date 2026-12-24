@@ -2510,6 +2510,8 @@ the suite would cross it. One core, 25 pairs, against the same tree without them
 - *Missed by VK14 alone:* the held-out deck. One diode was no faster in a kernel than in VerA's path; so the two shapes with a breakdown, of which each deck has one, were left out, and
   taken once VK15 stood (0.98 on `linear_supply`, 0.97 on `load_switch`).
 - 5,260 points a shape: at most 7.9e-14 of the plane's largest from VerA's. Steps and iterations within 0.8%, worst on the held-out deck. The 147 decks without a diode keep their bytes. About 10 s of compiling.
+- *Mended after it went in:* `ruleOf`, which says what charges bound a step, held that no model tested site by site has a kernel. The diode is one: a released build tested the right charge, for it has
+  only the one, and a Debug build stopped on the assertion at every transient with such a diode. A test runs a transient on every kernel now, with and without, for the same steps.
 
 **VK15. A kernel's last element alone runs at width 1. (The line below was committed before its code, 24 December 2026.)**
 A chunk's rest goes to the least width that holds it, but never under 2: one element is copied into a pair, and the pair is read back as vectors from single stores.
