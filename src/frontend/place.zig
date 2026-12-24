@@ -108,6 +108,8 @@ pub const Built = struct {
     parted: bool,
     /// Where its switches turn.
     turns: []const Turn,
+    /// The nodes whose volts a formula gives.
+    given: []const NodeId,
 };
 
 /// A device turns where `node` rises through `volts`, and back once it has fallen `band` below. `start`: what a
@@ -170,6 +172,7 @@ const Placer = struct {
     lists: []std.ArrayList([]const u8) = &.{},
     parted: bool = false,
     turns: std.ArrayList(Turn) = .empty,
+    given: std.ArrayList(NodeId) = .empty,
 
     /// Places variant `row`, its ports at `base` of `placer.ports`. It calls
     /// itself once a level, and the elaborator bounds the levels.
@@ -360,7 +363,10 @@ const Placer = struct {
         assert(layout.terminal_count == terminals.len);
         terminals[0..2].* = ends;
         for (terminals[2..][0..placed.controls.len], placed.controls) |*terminal, control| terminal.* = nodes.numbered(control);
-        try placer.device(placed, &terminals, place, layout.unknown_count > layout.terminal_count);
+        // One that gives volts solves for its current.
+        const gives_volts = layout.unknown_count > layout.terminal_count;
+        if (gives_volts) try placer.given.appendSlice(placer.elaborator.kept, &ends);
+        try placer.device(placed, &terminals, place, gives_volts);
     }
 
     /// One element of a card; `named`: a result names a current of it.
@@ -534,7 +540,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         opened += @intFromBool(is);
     }
     assert(opened == devices.len);
-    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .names = .{
+    return .{ .circuit = circuit, .signals = placer.signals.items, .parted = placer.parted, .turns = placer.turns.items, .given = placer.given.items, .names = .{
         .sources = placer.sources.items,
         .resistors = placer.resistors.items,
         .grounded = placer.grounded.items,

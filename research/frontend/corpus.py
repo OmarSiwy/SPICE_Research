@@ -209,8 +209,8 @@ OURS = {"regression/bjt_rbb_irb_ac.sp": SLOPE, "regression/bjt_rbb_rbm_ac.sp": S
         **{f"noise/device_bsim4_noise_ad_velocity{deck}.sp": f"{VTL}; and {TOTAL}" for deck in ("", "_lc_explicit", "_lc_zero")},
         "noise/behavioural_resistor_noiseless.sp": "ngspice's rule, that a resistor whose value names a voltage makes no noise; ours has a resistor's (docs/DECISIONS.md NL15)",
         "tran/behavioural_capacitor.sp": "ngspice divides a capacitor by formula by its temperature factor and multiplies a plain one; ours multiplies both (docs/DECISIONS.md NL17)",
-        "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice's are from 27",
-        "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice takes them, and so do we"}
+        "hspice/behavioural_resistor.sp": "HSPICE's rule, temperatures from 25 degrees where the deck has no tnom; ngspice 47 counts from 27 and says -1.827257196e-03 A on this deck, as ours",
+        "invalid/hspice_brace_behavioural.sp": "HSPICE's rule, no braces after vol=; ngspice 47 takes them and says 2 V on this deck, as ours"}
 
 
 def main():

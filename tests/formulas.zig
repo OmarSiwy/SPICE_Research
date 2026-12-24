@@ -238,4 +238,6 @@ test "what no card of a formula holds is refused by name" {
     try refused(a, "c1 a 0 c='1p*v(b)'", "write the charge itself");
     try refused(a, "l1 a c '1m*v(b)'\nr1 c 0 1", "inductance");
     try refused(a, "v2 c 0 dc '2*v(a)'\nr1 c 0 1", "not built here");
+    // Request 73: the start does not reach that node, and a latch would rest between its states.
+    try refused(a, "b1 c 0 v=-tanh(3*v(b))\nr1 c 0 1\n.nodeset v(c)=1", "a .nodeset on a node whose volts a formula gives");
 }
