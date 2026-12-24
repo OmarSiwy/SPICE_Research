@@ -5600,6 +5600,22 @@ at 300 rad/s beside others at 1e10 comes alone; the result's name says how many 
 *Held* (`tests/pole_zero.zig`), and two pairs of the hot-path gate that failed on
 size now run.
 
+**SS14. An AC segment holds the frequencies whose factors fit a core's cache.** (The line, written before the code.)
+A segment is 64 frequencies whatever the circuit (`core-ac64`). On a grid of 1,042 nodes their factors take 24 MB, and ESpice, which
+finishes a vector of them at a time, needs 0.45 of our time. A trial at 16 and at 8 took 0.48 and 0.43 of it with the same bytes, and lost up to
+1.6 times on circuits of a few nodes. So the length follows the factor: as many as fit 512 KB, a multiple of 8, from 8 to 64. It
+is a number of the circuit alone, never of the machine or the workers. The line: (1) every open AC deck keeps its bytes on 1, 4
+and 16 workers; (2) on one core `grid_ac_1k` at most 0.50 of the time and `filter_bank_1k` at most 0.67, and no open AC deck over 1.03 on one
+core or four; (3) at most 10 lines in `src/`.
+*First form, 512 KB: missed.* `grid_ac_1k` 0.488 and `filter_bank_1k` 0.669 on one core, 0.36 and 0.35 on four, every byte the same on 1, 4 and
+16 workers; but `ac_amp_100` 1.040 and 1.039 where 1.03 was allowed. It keeps 64 frequencies there, 104 unknowns, and at 16 it had taken
+0.67 in the trial: the values, the phasors and the working rows share that cache with the factors.
+*Second line, written before its run: 128 KB of factors.* (1) as before; (2) on one core `ac_amp_100` at most 0.75, `lna_sige` 0.90, `grid_ac_1k`
+0.50, `filter_bank_1k` 0.67, and no open AC deck over 1.03 on one core or four; (3) as before. A miss ends it at the first form's
+record.
+*Result: held.* On one core `ac_amp_100` 0.735, `lna_sige` 0.860, `grid_ac_1k` 0.466, `filter_bank_1k` 0.654; on four 0.753, 0.904, 0.345 and
+0.318; the five others 0.985 to 1.022. The same bytes on 1, 4 and 16 workers, 10 lines in `src/`.
+
 **TN1. The noise of a transient at an instant: `tnoise`, a sweep back over the published run.** (In; the line was written before its first run.)
 A6's sweep (SS11) reads a store the transient never filled, under backward
 Euler, on the run's own steps. None of the three fits: the store holds `G` and

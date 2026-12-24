@@ -176,6 +176,53 @@ fn linearShared(gpa: Allocator, vdd: f64, scaled: ?usize, scale: f64) !Circuit {
     return b.finish();
 }
 
+/// Each of 13 frequencies alone, against the sweep of them, on the shared example or a ladder of 300 sections.
+fn expectEachAlone(ladder: bool) !void {
+    const gpa = testing.allocator;
+    var circuit = if (ladder) try rcLadder(gpa, 300) else try shared_example.build(gpa, .reference);
+    defer circuit.deinit();
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const source: @TypeOf(gate_source) = if (ladder) .from(0) else gate_source;
+    const sweep: ac.Params = .{ .source = source, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
+    var single: exec.Pool = try .init(gpa, testing.io, 1);
+    defer single.deinit(gpa);
+    var alone: [13]core.Result = undefined;
+    for (&alone, 0..) |*result, point| {
+        var one = [_]ac.Params{at(sweep.sweep.frequency(@intCast(point)))};
+        one[0].source = source;
+        const report = try session(gpa, arena, &single, &circuit, try acQueries(arena, &one), .{ .op = &.{.{}}, .ac = &one }, .{ .lane_width = .w1 });
+        result.* = report.results[0];
+    }
+    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
+        var pool: exec.Pool = try .init(gpa, testing.io, workers);
+        defer pool.deinit(gpa);
+        const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &.{sweep}), .{ .op = &.{.{}}, .ac = &.{sweep} }, .{ .lane_width = width });
+        const result = report.results[0];
+        const stride = 2 * result.varnames.len;
+        for (alone, 0..) |one, point| {
+            try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(result.data[point * stride ..][0..stride]));
+        }
+    };
+}
+
+/// Sections of 1 kilohm and 1 nF in a row behind a source of 1 V. The caller deinits it.
+fn rcLadder(gpa: Allocator, sections: u32) !core.circuit.Circuit {
+    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = sections + 1, .name_bytes = 8 * (sections + 1), .voltage_sources = 1, .resistors = sections, .capacitors = sections });
+    errdefer b.deinit();
+    var last = b.node("in");
+    b.voltageSource(last, core.circuit.ground, 1);
+    for (0..sections) |section| {
+        var label: [8]u8 = undefined;
+        const node = b.node(std.fmt.bufPrint(&label, "n{d}", .{section}) catch unreachable);
+        b.resistor(last, node, 1e3);
+        b.capacitor(node, core.circuit.ground, 1e-9);
+        last = node;
+    }
+    return b.finish();
+}
+
 test "AC at the collection's seven frequencies gives its phasors of v_d, v_e and v_o" {
     // Oracle: `np.linalg.solve(Gm + 1j w Cmx, bin_)` of scripts/s04_ac.py at each of its
     // frequencies, through the generated fixture. The seven one-point sweeps form one lane
@@ -265,32 +312,9 @@ test "a frequency's bytes equal its run as a one-point sweep, at every lane widt
     // Oracle: each frequency of a 13-point sweep run alone as a one-point sweep on one
     // worker at width 1; the sweep at every width on one worker and on three gives the
     // same bits in every point. The frequencies are exact in binary (linear from 1 kHz in
-    // steps of 2 kHz), so a one-point sweep's frequency is the sweep's bit for bit.
-    const gpa = testing.allocator;
-    var circuit = try shared_example.build(gpa, .reference);
-    defer circuit.deinit();
-    var arena_state: std.heap.ArenaAllocator = .init(gpa);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const sweep: ac.Params = .{ .source = gate_source, .sweep = .{ .scale = .linear, .points = 13, .start = 1e3, .stop = 25e3 } };
-    var single: exec.Pool = try .init(gpa, testing.io, 1);
-    defer single.deinit(gpa);
-    var alone: [13]core.Result = undefined;
-    for (&alone, 0..) |*result, point| {
-        const one = [_]ac.Params{at(sweep.sweep.frequency(@intCast(point)))};
-        const report = try session(gpa, arena, &single, &circuit, try acQueries(arena, &one), .{ .op = &.{.{}}, .ac = &one }, .{ .lane_width = .w1 });
-        result.* = report.results[0];
-    }
-    for ([_]u32{ 1, 3 }) |workers| for (std.enums.values(exec.Width)) |width| {
-        var pool: exec.Pool = try .init(gpa, testing.io, workers);
-        defer pool.deinit(gpa);
-        const report = try session(gpa, arena, &pool, &circuit, try acQueries(arena, &.{sweep}), .{ .op = &.{.{}}, .ac = &.{sweep} }, .{ .lane_width = width });
-        const result = report.results[0];
-        const stride = 2 * result.varnames.len;
-        for (alone, 0..) |one, point| {
-            try testing.expectEqualSlices(u64, @ptrCast(one.data), @ptrCast(result.data[point * stride ..][0..stride]));
-        }
-    };
+    // steps of 2 kHz), so a one-point sweep's frequency is the sweep's bit for bit. A ladder
+    // of 300 sections takes its 13 in two segments, 8 and 5 (SS14).
+    for ([_]bool{ false, true }) |ladder| try expectEachAlone(ladder);
 }
 
 test "a dense LU pin under AC is refused, not run without the complex factor" {
