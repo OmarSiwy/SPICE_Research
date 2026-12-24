@@ -11,7 +11,7 @@
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`, `Description`, `describe`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
-//! - the GPU launch (`launch.zig`): `DeviceColumn`, `DeviceArgs`, `EntryLaunch`, `Launch`
+//! - the GPU launch (`launch.zig`): `DeviceColumn`, `EntryLaunch`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
@@ -47,9 +47,7 @@ pub const map = run.map;
 pub const mapRange = run.mapRange;
 
 pub const DeviceColumn = launch.DeviceColumn;
-pub const DeviceArgs = launch.DeviceArgs;
 pub const EntryLaunch = launch.EntryLaunch;
-pub const Launch = launch.Launch;
 
 // ---- tests ----
 

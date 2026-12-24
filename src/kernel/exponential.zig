@@ -52,7 +52,7 @@ pub inline fn body(comptime F: type, in: [input_count]F.V, params: Params) [outp
 }
 
 /// The GPU entry: one thread per element, at width 1. Its parameter list is
-/// the flattening `exec.Launch` checks: inputs, outputs, the count, then
+/// its declaration laid flat, as its launches fill it: inputs, outputs, the count, then
 /// every field of `Params`.
 pub fn entry(
     voltage: device.Global(f64),

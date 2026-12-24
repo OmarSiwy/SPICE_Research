@@ -46,6 +46,7 @@ declaration, so the wrapper cannot disagree with the body. Alternative: one
 by-value argument block (round 3, T1), which would let the entry be
 generated; whether a driver accepts a 200-byte by-value argument was never
 run on a card.
+*23 December 2026:* `exec.Launch` is gone (G2). The oracle lays every kernel's declaration flat for its launch, and an entry with another list does not compile there.
 
 **F5. The thread pool parks helpers on a futex and never spins.** Superseded by TM1.
 Chosen: persistent helper threads woken once per run through `std.Io`'s
@@ -3159,6 +3160,7 @@ entry's parameter types: a `Global(T)` pointer becomes a
 columns flattened, so both paths share one launch. `exec.describe` gives
 a card's name, memory, FP32:FP64 ratio, compute capability and clock from
 the driver. The device interface is unchanged (owner rule).
+*23 December 2026:* `Launch(K)` is out, 118 lines less in `src/`: only the calibration and the oracle launched through it, and each lays a kernel's columns and parameters flat in five lines. What is lost: the build named the parameter that disagreed (compile-fail case `kernel_entry_mismatch`); now the oracle names the kernel.
 
 **G3. The machine file records each row's evidence: `Sample`, `Card.driver`, `Machine.calibration`.**
 A measured row may carry `sample = { repeats, spread }` (spread is the
