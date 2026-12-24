@@ -251,3 +251,18 @@ test "SkyWater's own transistors have kernels, which replay" {
         }
     }
 }
+
+test "a step is bound by the charges ngspice tests, whether the source stands behind a resistance or not" {
+    // Oracle: `b4trunc.c`: `qb`, `qg` and `qd`, and with a body network `qbs` and `qbd`; never the source's, which
+    // holds what the others lack. Two transistors.
+    const gpa = testing.allocator;
+    for ([_]bool{ false, true }) |drawn_out| {
+        var circuit = try chain(gpa, 1, drawn_out);
+        defer circuit.deinit();
+        var layout: assembly.Layout = try .init(gpa, &circuit);
+        defer layout.deinit(gpa);
+        var charges: assembly.StepCharges = try .init(gpa, &circuit, layout, 1);
+        defer charges.deinit(gpa);
+        try testing.expectEqual(2 * 5, charges.device_count);
+    }
+}
