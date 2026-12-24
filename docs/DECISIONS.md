@@ -1831,7 +1831,7 @@ of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm w
 (the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
 *Then 30 files as ESpice has them since.* Its `dev/performance` (1e55e062) had mended 32 of them after our copy, the
 bipolar's four faults above among them, found there on their own. Merged three ways, what we had changed kept: the bipolar's
-`tlev`, `tlevc` and 43 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
+`tlev`, `tlevc` and 46 temperature coefficients, the diode's tunnelling, the power MOS's threshold by temperature, quasi-saturation,
 breakdown and Miller charge, instance temperatures, second names. 19 of the corpus' decks went from wrong or refused to right and
 none back. *Two stay ours:* `bsource.va`, whose variants have other names there, and `bsim4va.va`: with `rdsmod` 0 and RSH its new branch
 asks `$param_given` where the kernels are cut, and no BSIM4 kernel builds; so `op/bsim4_rsh_nrd` stays 20% off.
