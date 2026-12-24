@@ -1735,6 +1735,16 @@ PSP103 and the diode `sim_reads` is all false; MOS1 reads `iteration` and
 static values are exact. A time-domain analysis needs V1 answered before
 MOS1's transient charges can be mapped. Alternative: a host-written
 `SimState` column, which changes the contract.
+*Enforced since 24 December 2026.* MOS2, MOS3, MOS6 and MOS9 have the same
+charge; of the models generated these five alone declare that they read the
+iteration (`sim_reads`). An analysis that reads charges (its `requires`
+holds `fq_split`; a sensitivity, its alternating rows) is refused with the
+model's name (`run.Refusal.charge`) where such a card has an oxide: before,
+it stopped with "timestep too small" or was called complete and wrong. A
+MOS1 or MOS6 card without one runs as before. Of the coverage set's decks
+with these models 29 transients, an AC and a noise analysis are refused,
+operating points and sweeps are not. It goes when the charge is kept as
+ngspice keeps it (request 60).
 
 **M7. A production model runs one point per library call, at any lane width (updated by ML2: one call per chunk, one point per element).**
 The kernel at width W calls the library W times, a lane each, so width W
