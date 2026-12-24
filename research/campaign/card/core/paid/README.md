@@ -30,3 +30,7 @@ Pieces of 32 and 16 entries of a held row were tried on the RTX 3070 (1.002 and 
 ## Cost
 
 One H100 with 16 cores and 32 GiB: $0.00147 a second by the higher of Modal's two price pages (modal.com/pricing, 23 December 2026). Expected some 3 minutes, $0.27; cut off at 7, $0.62. The image: 16 cores for up to 15 minutes without a card, $0.25. A quarter more where Modal charges for the region, as the first run's script reckoned: **at most about $1.10 in all, some $0.55 expected.**
+
+## The dry run
+
+`python3 run.py --dry out dry.txt` on the desk's RTX 3070 and Ryzen 9 3950X, from a clean clone of 53456f22, whose image took 8 to 15 minutes to build from empty caches: `dry-3070.txt`. All eight parts went through in under three minutes. Its times are void, for the machine was busy (DISTURBED). An earlier one that ran ALONE, with the same program but for a merge of `main`, read 0.818 on `digital_pll_use`, 0.617 on `caravel_clocking_use`, 1.337 on `logic_10k` and 1.204 on `sram_10k` against four cores: this card would not pass, which is why another is asked. The first run of a process took up to 1.9 s: a new machine compiles the transistor once.
