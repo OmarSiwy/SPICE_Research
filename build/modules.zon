@@ -103,6 +103,8 @@
         .{ .name = "thin-crew", .path = "research/thin-crew/crew.zig" },
         .{ .name = "window-added", .path = "research/window/added.zig" },
         .{ .name = "window-memory", .path = "research/window/memory.zig" },
+        .{ .name = "card-inverse", .path = "research/campaign/card/core/inverse.zig" },
+        .{ .name = "card-window", .path = "research/campaign/card/core/card.zig" },
     },
 
     // The suites, files under tests/. Each may import every module above, and runs with the probe as `-Dprobe` sets it
@@ -113,6 +115,10 @@
         .{ .path = "probe_off.zig", .probe = .out },
         .{ .path = "registry/lists.zig" },
         .{ .path = "devices.zig" },
+        // The card path of a window on the host: its kernels thread by thread, its steps against the window's.
+        .{ .path = "card_window.zig" },
+        // Its kernels on a card against the same bodies here, bit for bit.
+        .{ .path = "card_oracle.zig" },
         .{ .path = "assembly.zig", .probe = .in },
         .{ .path = "output_round_trip.zig" },
         .{ .path = "schedule.zig" },

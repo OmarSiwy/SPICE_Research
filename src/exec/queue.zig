@@ -1,0 +1,182 @@
+//! One queue of work on one machine: columns, copies and launches of group
+//! kernels (`group.zig`) in; their results, in the order they were asked, out.
+//! The machine is a card, or the host, where a launch runs its bodies there
+//! and then: a caller written once runs on both, and the host's bytes are
+//! what the card's are held against. On a card nothing waits but `wait`, and
+//! a stretch of launches that comes again is recorded once and replayed as
+//! one graph, whose launches cost under half of queued ones (0.95 against 2.2 us on
+//! an RTX 3070, `research/campaign/card/core/README.md`).
+//!
+//! Memory is an arena: columns live as long as the queue. A column is named
+//! by the pointer its kernels read; on a card that is no address of the host.
+//! Cites: Gompute `src/runtime/cuda.zig` and `hip.zig` at abd75e4 (streams, captures, graphs, pinned memory).
+//!
+//! Contents:
+//! - `pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type`
+//!     - `pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void`
+//!     - `pub fn deinit(queue: *Self) void`
+//!     - `pub fn column(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![*]T`
+//!     - `pub fn staging(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![]T`
+//!     - `pub fn upload(queue: *Self, comptime T: type, to: [*]T, from: []const T) Error!void`
+//!     - `pub fn download(queue: *Self, comptime T: type, to: []T, from: [*]const T) Error!void`
+//!     - `pub fn launch(queue: *Self, comptime K: type, groups: u32, args: K.Args) Error!void`
+//!     - `pub fn replay(queue: *Self, record: *Record, context: anytype, comptime body: anytype) Error!void`
+//!     - `pub fn forget(queue: *Self, record: *Record) void`
+//!     - `pub fn wait(queue: *Self) Error!void`
+
+const std = @import("std");
+const assert = std.debug.assert;
+const Allocator = std.mem.Allocator;
+const g = @import("gompute");
+const group = @import("group.zig");
+const Backend = @import("backend.zig").Backend;
+const Error = @import("backend.zig").Error;
+
+/// A queue on `backend` for launches of `kernels`. It fails to compile
+/// where the build emitted no image for one of them.
+pub fn Queue(comptime backend: Backend, comptime kernels: []const type) type {
+    const on_host = backend == .cpu;
+    const runtime = switch (backend) {
+        .cpu => void,
+        .cuda => g.runtime.cuda,
+        .hip => g.runtime.hip,
+    };
+    return struct {
+        gpa: Allocator,
+        /// The host's columns, all zero at first.
+        arena: std.heap.ArenaAllocator,
+        context: if (on_host) void else runtime.Context,
+        stream: if (on_host) void else runtime.Stream,
+        entries: if (on_host) void else Entries,
+        buffers: std.ArrayList(if (on_host) void else runtime.Buffer),
+        pinned: std.ArrayList([]u8),
+
+        const Self = @This();
+        const Entries = @Tuple(&entryTypes(backend, kernels));
+
+        /// A stretch of launches as a card replays it; nothing on the host.
+        pub const Record = struct { graph: if (on_host) void else ?runtime.GraphExec = if (on_host) {} else null };
+
+        /// Opens device `ordinal` and loads every kernel. The queue must not
+        /// move; its owner calls `deinit`. Errors: as `EntryLaunch.init`, with nothing left open.
+        pub fn init(queue: *Self, gpa: Allocator, ordinal: u32) (Error || Allocator.Error)!void {
+            queue.* = .{ .gpa = gpa, .arena = .init(gpa), .context = undefined, .stream = undefined, .entries = undefined, .buffers = .empty, .pinned = .empty };
+            if (on_host) return;
+            queue.context = try .init(@intCast(ordinal));
+            errdefer queue.context.deinit();
+            queue.stream = try queue.context.createStreamNonBlocking();
+            errdefer queue.stream.deinit();
+            // The modules stay loaded for the process, so a handle left behind holds nothing.
+            inline for (&queue.entries) |*entry| entry.* = try .init(@intCast(ordinal));
+        }
+
+        /// Waits for what is queued and frees every column.
+        pub fn deinit(queue: *Self) void {
+            if (!on_host) {
+                queue.wait() catch {};
+                for (queue.buffers.items) |*buffer| buffer.free();
+                for (queue.pinned.items) |bytes| queue.context.freePinned(bytes);
+                inline for (&queue.entries) |*entry| entry.deinit();
+                queue.stream.deinit();
+                queue.context.deinit();
+            }
+            queue.buffers.deinit(queue.gpa);
+            queue.pinned.deinit(queue.gpa);
+            queue.arena.deinit();
+            queue.* = undefined;
+        }
+
+        /// A column of `len` elements, all zero bytes, as its kernels name it.
+        pub fn column(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![*]T {
+            const count = @max(len, 1);
+            if (on_host) {
+                const values = try queue.arena.allocator().alloc(T, count);
+                @memset(std.mem.sliceAsBytes(values), 0);
+                return values.ptr;
+            }
+            try queue.buffers.ensureUnusedCapacity(queue.gpa, 1);
+            var buffer = try queue.context.alloc(count * @sizeOf(T));
+            queue.buffers.appendAssumeCapacity(buffer);
+            try buffer.fillAsync(0, count * @sizeOf(T), &queue.stream);
+            return if (backend == .hip) @ptrCast(@alignCast(buffer.handle)) else @ptrFromInt(buffer.handle);
+        }
+
+        /// `len` elements of the host's that copies read and write.
+        pub fn staging(queue: *Self, comptime T: type, len: usize) (Error || Allocator.Error)![]T {
+            const count = @max(len, 1);
+            if (on_host) return (try queue.arena.allocator().alloc(T, count))[0..len];
+            try queue.pinned.ensureUnusedCapacity(queue.gpa, 1);
+            const bytes = try queue.context.allocPinned(count * @sizeOf(T));
+            queue.pinned.appendAssumeCapacity(bytes);
+            return @as([*]T, @ptrCast(@alignCast(bytes.ptr)))[0..len];
+        }
+
+        /// Queues a copy of `from`, which is `staging` and stays as it is until the copy ran.
+        pub fn upload(queue: *Self, comptime T: type, to: [*]T, from: []const T) Error!void {
+            if (from.len == 0) return;
+            if (on_host) return @memcpy(to[0..from.len], from);
+            var buffer = at(to);
+            try buffer.uploadAtAsync(from.ptr, 0, from.len * @sizeOf(T), &queue.stream);
+        }
+
+        /// Queues a copy into `to`, which is `staging` and may be read after `wait`.
+        pub fn download(queue: *Self, comptime T: type, to: []T, from: [*]const T) Error!void {
+            if (to.len == 0) return;
+            if (on_host) return @memcpy(to, from[0..to.len]);
+            var buffer = at(from);
+            try buffer.downloadAtAsync(to.ptr, 0, to.len * @sizeOf(T), &queue.stream);
+        }
+
+        /// Queues `groups` groups of `K`, one of the queue's kernels.
+        pub fn launch(queue: *Self, comptime K: type, groups: u32, args: K.Args) Error!void {
+            if (groups == 0) return;
+            if (on_host) return group.run(K, groups, args);
+            const index = comptime std.mem.findScalar(type, kernels, K) orelse @compileError("kernel '" ++ K.name ++ "' is not one of its queue's");
+            var given = args;
+            try queue.entries[index].launchOn(&queue.stream, .{ .x = groups }, .{ .x = K.size }, 0, &.{g.interface.arg(&given)});
+        }
+
+        /// Queues what `body(context)` launches and copies on this queue. A
+        /// card records it into `record` the first time and replays that from
+        /// then on: the same groups, arguments and addresses, the numbers behind them as they then are.
+        pub fn replay(queue: *Self, record: *Record, context: anytype, comptime body: anytype) Error!void {
+            if (on_host) return body(context);
+            if (record.graph == null) {
+                try queue.stream.beginCapture(.relaxed);
+                const ran = body(context);
+                var captured = try queue.stream.endCapture();
+                defer captured.deinit();
+                try ran;
+                record.graph = try captured.instantiate();
+            }
+            try record.graph.?.launch(&queue.stream);
+        }
+
+        /// Drops what `record` holds, once it ran.
+        pub fn forget(queue: *Self, record: *Record) void {
+            _ = queue;
+            if (on_host) return;
+            if (record.graph) |*graph| graph.deinit();
+            record.graph = null;
+        }
+
+        /// Returns once everything queued has run.
+        pub fn wait(queue: *Self) Error!void {
+            if (!on_host) try queue.stream.synchronize();
+        }
+
+        // ---- private ----
+
+        fn at(address: anytype) runtime.Buffer {
+            return .{ .handle = if (backend == .hip) @ptrCast(@constCast(address)) else @intFromPtr(address) };
+        }
+    };
+}
+
+// ---- private ----
+
+fn entryTypes(comptime backend: Backend, comptime kernels: []const type) [if (backend == .cpu) 0 else kernels.len]type {
+    var types: [if (backend == .cpu) 0 else kernels.len]type = undefined;
+    for (&types, 0..) |*Entry, index| Entry.* = g.RawKernel(kernels[index].name, if (backend == .cuda) .cuda else .hip);
+    return types;
+}

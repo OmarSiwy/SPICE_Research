@@ -11,14 +11,18 @@
 //! - backends (`backend.zig`): `Backend`, `Error`, `Capability`, `capability`
 //! - the team (`pool.zig`): `Pool`, `Block`, `blockOf`; its point-to-point flags (`flag.zig`): `Flag`, `line_pair`
 //! - the CPU run (`run.zig`): `chunk_len`, `Width`, `width_suggested`, `HostArgs`, `map`, `mapRange`
+//! - a queue of group kernels, on a card or the host (`queue.zig`): `Queue`
 
 const backend = @import("backend.zig");
 const pool = @import("pool.zig");
 const flag = @import("flag.zig");
 const run = @import("run.zig");
+const queue = @import("queue.zig");
 
 /// The names a hand-written GPU entry needs.
 pub const device = @import("device.zig");
+/// Kernels whose threads work in groups, and their run on the host.
+pub const group = @import("group.zig");
 /// Transcendental functions that give the same bits on the CPU at every
 /// lane width, on a GPU and at comptime. Each takes a scalar or a vector.
 pub const math = @import("gompute").math;
@@ -42,6 +46,7 @@ pub const HostArgs = run.HostArgs;
 pub const map = run.map;
 pub const mapRange = run.mapRange;
 
+pub const Queue = queue.Queue;
 // ---- tests ----
 
 test {

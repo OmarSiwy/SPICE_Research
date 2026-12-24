@@ -25,6 +25,8 @@
 //! - `pub const no_row: u8`: a generator with no return row.
 //! - `pub const Layout = extern struct`: what one model declares.
 //! - `pub const Chunk = extern struct`: one range of one batch's columns.
+//! - `pub const Window = extern struct`, `pub const window_group`, `pub const no_seed`: what a kernel reads of a window of steps on a card.
+//! - `pub fn Global(comptime T: type) type`: a column as a kernel names it.
 //! - `pub const Cards = struct`: the entries that make a model's cards and instances.
 //! - `pub const Admission = struct`: the entries that say which cards a kernel serves.
 //! - `pub const Evaluations = struct`: the entries that evaluate a model, or a kernel of it.
@@ -164,6 +166,44 @@ pub const Chunk = extern struct {
     places: ?[*]const u16 = null,
 };
 
+/// Every transistor of one kernel at the steps of a window, `lanes` of them
+/// side by side: what the one entry limits, evaluates and carries to the
+/// iterate in a launch, whatever their cards. Instance `i`'s value `v` lies at row `v * instances + i` of the kernel's rows of a plane.
+pub const Window = extern struct {
+    /// Unknowns by row, `slots` planes of a row side by side; step `lane` stands in plane `slot[lane]`.
+    x: Global(f64),
+    /// The points last evaluated, by `first_point`'s rows and planes as `x`: where the limiter starts from,
+    /// but for a step whose `seed` names a plane of `x`.
+    last: Global(f64),
+    slot: Global(u32),
+    seed: Global(u32),
+    /// Raised to 1 for a step with a transistor evaluated elsewhere than at its iterate.
+    limited: Global(u32),
+    /// At the iterate, `lanes` side by side: by `first_cell`'s rows the currents, then the charges; by `first_partial`'s the
+    /// conductances, then the capacitances, in the kernel's order each.
+    cells: Global(f64),
+    partials: Global(f32),
+    /// The row of `x` of each terminal, by `first_point`'s rows; the multiplier of each instance; the kernel's table of its card.
+    rows: Global(u32),
+    multiplier: Global(f64),
+    card: Global(u32),
+    tables: Global(f64),
+    first_point: u32,
+    first_cell: u32,
+    first_partial: u32,
+    instances: u32,
+    lanes: u32,
+    /// The steps in the window now.
+    live: u32,
+    slots: u32,
+};
+
+/// Threads in a group of a transistor's launch: its registers leave a card's processor room for two such groups.
+pub const window_group: u32 = 128;
+
+/// No plane: the point before is the one last evaluated.
+pub const no_seed: u32 = std.math.maxInt(u32);
+
 /// The entries that make a model's cards and instances.
 pub const Cards = struct {
     /// Writes VerA's defaults into a card of `word_count` words.
@@ -194,6 +234,9 @@ pub const Admission = struct {
     /// Fills the kernel's table of a prepared card, `word_count` words, and
     /// answers whether the kernel is this card's.
     admit: *const fn (card: [*]const f64, table: [*]f64) callconv(.c) bool,
+    /// Transistor and step `element` of a window (`element / lanes`, `element % lanes`): the body of the
+    /// card's entry, on the host.
+    window: *const fn (args: *const Window, element: usize) callconv(.c) void,
 };
 
 /// The entries that evaluate a model, or a kernel of it. Those that
@@ -219,6 +262,14 @@ pub const Evaluations = struct {
     accept: *const fn (chunk: *const Chunk) callconv(.c) void,
     noise: *const fn (chunk: *const Chunk) callconv(.c) void,
 };
+
+/// A column as a kernel names it: device memory in a GPU image.
+pub fn Global(comptime T: type) type {
+    return switch (@import("builtin").target.cpu.arch) {
+        .nvptx64, .amdgcn => [*]addrspace(.global) T,
+        else => [*]T,
+    };
+}
 
 /// The symbol of entry `entry` of model `model`: `prefix`, `vera`, the
 /// version, the model, two underscores and the entry, so that no two

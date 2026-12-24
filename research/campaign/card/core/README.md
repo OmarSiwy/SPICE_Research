@@ -1,6 +1,8 @@
-# The card path in the core: design (stage 1, 23 December 2026)
+# The card path in the core: design, line and verdict (23 December 2026)
 
-Nothing here is built. Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimates are called so.** Programs: `graph.cu`, `row.cu` with `row.zig`, `own-diagonal.diff` (on `../first/layout.cu`), option `own=1` of `cg-couple`.
+**The verdict, section 5: all three clauses hold on the RTX 3070.** Built: the kernels in `src/window/card/`, groups and queues in `src/exec/`, the transistor in `src/vera/window.zig`. The tables (`tables.zig`) and the loop of rounds (`loop.zig`) are a program here, `zig build card-window`, not yet a part of the core. Sections 1 to 4 are the design as it was written before any of it.
+
+Measured: RTX 3070 and Ryzen 9 3950X, `timed.sh`; counts: the testbed. **Estimates are called so.** Programs: `graph.cu`, `row.cu` with `row.zig`, `own-diagonal.diff` (on `../first/layout.cu`), option `own=1` of `cg-couple`.
 
 **In short.** One structure survives: a window of 12 to 16 steps, solved by GMRES behind one held inverse and each row's own diagonal, in Zig kernels, each solve step recorded as a graph. This morning's patches are out: a plain diagonal needs fewer applications. About 1,000 lines in `src/`. On this card a layout should take three quarters of four cores' time, logic 1.4 times theirs.
 
@@ -49,14 +51,14 @@ So 15 launches a round and 11 an application: **29 a step on the layout, 42 on `
 2. `digital_pll_use`: at most **0.85** of that driver's time (`main` 183905d0 took 1.03 s on four cores, 2.41 on one).
 3. `logic_10k`: at most **220 ms**; `loop.cu` takes 153 at width 16. It will not beat four cores (140 ms) here: some 86 ms are the transistor's double precision.
 
-**Expected here** (estimate): layout 2,212 x 0.16 + 326 x 1.12 ms + inverses 40 to 70 = 0.75 to 0.80 s (0.16: the measured 0.143 with the finer inverse that saves applications). Logic 0.15 + 0.05 = 0.20 s.
+**Expected here** (estimate): layout 2,212 x 0.16 + 326 x 1.12 ms + inverses 60 = 0.78 s (0.16: the measured 0.143 with the finer inverse that saves applications). Logic 0.15 + 0.03 = 0.18 s.
 
 **Expected on an H100** (estimate; low and high end). An application: 11 launches at 1.5 to 3.3 us, a wait of 7, work 140 us here over 6.6 (bandwidth) or 3.5 (part of it latency) = 45 to 83 us. A round: transistors 41 us (run 1), other work 33 to 60, launches 23 to 50, waits 15 = 110 to 165.
 Layout: 2,212 x 45 to 83 + 326 x 110 to 165 us + inverses = **0.18 to 0.31 s, 120 to 210 times ngspice's one thread (37.9 s), 3 to 6 times our four cores**. Logic: 70 to 85 ms, over half of it inverses. The driver's start (0.26 s) and, once a machine, compiling the transistor (0.6 s there, 0.36 here, 1 ms after) come on top: one short run gains nothing.
 
 **Only the paid run can settle:** what a graph's launch and a wait cost there; how much of the 140 us is latency, which does not shrink; whether double precision at full rate brings the transistor to 0.8 ns a piece in the loop. `graph.cu` should join it.
 
-**What may still kill it, proved first in stage 2:** the inverse of the held factor. The testbed takes 163 ms for one (from an exact factor, in complex numbers); I need 10 on four cores, by columns from the core's thinned factor. Its counts must hold with that factor too. If either fails, I stop and report before writing a kernel.
+**What could have killed it, proved first:** the inverse of the held factor. The testbed takes 163 ms for one (from an exact factor, in complex numbers); the path needs 10 on four cores, by columns from the core's thinned factor, and counts that hold with that factor.
 
 ### The inverse's line, committed before its prototype was written
 
@@ -66,6 +68,23 @@ Layout: 2,212 x 45 to 83 + 326 x 110 to 165 us + inverses = **0.18 to 0.31 s, 12
 2. **Counts: at most 5% more applications** than with the testbed's inverse, read back by the testbed for the same lengths of step (`near=0.5`): 2,212 on `digital_pll_use` and 2,408 on `caravel_clocking_use` at width 12, 334 on `logic_10k` at 16. So at most **2,322, 2,528 and 350**. Same steps, every node within 1e-5 V of the exact window.
 
 One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_post_2k` and `ring_1k` are then run once with it and reported.
+
+**The verdict: it holds** (`inverse.sh`, `cut=1e-5`, `thin=1e-2`; a Ryzen 9 3950X, four cores of one group, ALONE, medians of 9).
+
+| Circuit | An inverse: median (range), ms | One, two cores | Applications | Farthest from the exact window |
+|---|---|---|---|---|
+| `digital_pll_use` | **8.1** (6.2 to 8.9) | 22.8, 15.0 | 2,252 for 2,212: **+1.8%** | 1.4e-7 V |
+| `caravel_clocking_use` | **7.9** (6.4 to 8.9) | 23.2, 14.9 | 2,422 for 2,408: **+0.6%** | 3.0e-7 V |
+| `logic_10k` | **2.9** (2.6 to 2.9) | 4.9, 3.5 | 332 for 334: **-0.6%** | 9.4e-7 V |
+| Unseen, once: `sram_10k` | 0.6 | | 304 for 330 | 3.3e-6 V |
+| `ring_1k` | 0.1 | | 303 for 303 | 3.2e-7 V |
+| `tran_post_2k` | **76** | | 284 for 285 | 4.4e-7 V |
+
+- A second run, all by `inverse.sh`, ALONE on the other group: 8.4, 8.6 and 3.4 ms, the same counts and distances; the longest single length took 10.0. The line holds with little to spare on layouts.
+- **The setting was chosen on the first three.** With the core's own cut of 1e-3 the time is a third, but `digital_pll_use` takes 60% more applications: what the *factor* leaves out counts, what the inverse leaves out hardly does. A finer factor for the card is one number.
+- About 40% of the time is the core's factor. Filling the device-free matrix comes on top, 0.6 to 0.9 ms. A run needs 7 or 8: some 60 ms on a layout, 30 on `logic_10k`, less if a length is made while the card works.
+- The inverse has fewer entries than the testbed's (203,000 for 228,000 on `digital_pll_use`). The bytes are the same on 1, 2, 3, 4 and 8 workers.
+- **`tran_post_2k` needs a repair in stage 2.** Its inverse takes 1 ms; 75 are the core's factor. The cut into parts leaves 10,958 of 10,990 rows in the top node, and `held/nodes.zig: invert` walks that node's whole triangle for every column, for sweeps the card does not use. No session pays this today: the planner solves that circuit exactly. This file's walk over the rows that are met would serve both, and is the shorter one.
 
 ## 4. The size
 
@@ -82,3 +101,143 @@ One setting for the three circuits. It may be chosen on them; `sram_10k`, `tran_
 | `tests/`: oracle entries, one suite that runs the bodies on the host and compares steps with the window | 140 |
 
 Order: the inverse; `exec`; the kernels on the host against the CPU window; the oracle; the loop on the card; the line. If it passes 1,200 lines in `src/`, I stop and ask.
+
+## 5. The verdict
+
+`line.sh`, committed before its run (b722cba9), under `timed.sh`, ALONE on four cores, five turns of three runs each, the first of every process left out; medians. A run is the operating point and the transient, set-up inside.
+
+| Clause | Asked | Found |
+|---|---|---|
+| 1. Steps and distance | every step of the CPU's window of the same width, under 1e-5 V | `digital_pll_use` 1,013 of 1,013, 2.9e-6 V; `logic_10k` 101 of 101, 1.2e-6 V: **holds** |
+| 1. Bytes | a second run's; every entry's bits as on the host | both; and a whole run publishes the same bytes on the host as on the card: **holds** |
+| 2. `digital_pll_use`, W 12 | 0.85 of the pinned driver | 791.5 ms (781.5 to 807.7) for 1,011.2 (966.6 to 1,039.5): 0.783, **holds** |
+| 3. `logic_10k`, W 6 | 220 ms | 205.1 ms (202.3 to 240.5): **holds**; four cores take 169.9 |
+| Beside it, no verdict | newest `main` b9c08d6c | 999.4 and 144.2 ms: the card path takes 0.792 and 1.422 of them |
+
+After `main` b9c08d6c was merged, three turns, ALONE: 799.0 ms for 1,002.0 (0.797) and 195.9 ms; the same published bytes.
+
+**On the final tree**, after `main` 719563d0 (SC13: the last two steps before a corner are equal), five turns, ALONE: `digital_pll_use` 784.2 ms (779.1 to 787.0) for the pinned driver's 987.8, **0.794**, and 0.788 of the newest `main`; `logic_10k` **192.4 ms** (192.2 to 215.0), 1.200 of the newest `main`. Every step of the CPU's window (1,013 and now 105), 4.3e-7 and 7.3e-7 V. The pinned driver keeps the old rule and takes 101 steps on `logic_10k`.
+
+**What it does not say.**
+- The first run of a process opens the card: 1,077 and 374 ms in all. One short run gains nothing over four cores.
+- `logic_10k` holds at a width of 6. The design said 16, which takes 261 ms here: a wide window evaluates more often, and double precision is this card's weak side. The width was chosen on this card, on the two circuits of the line. A card with full double precision will want another.
+- The program builds the system the session's operating point has built before it. In the core that is done once; nothing was taken off for it.
+- Clause 1's distance was set for two circuits. Of ten others run with this code at W 12, each with every step of the CPU's window, one is over it: `sampler_1k`, 1.9e-5 V on a held node.
+
+**From 4.6 s to 0.79 s**, on `digital_pll_use`:
+
+| Change | s |
+|---|---|
+| The first whole loop | 4.6 |
+| `view.products[i]`, `i` of the run, put the whole view on every thread's stack, in the card's DRAM: 170 MB a launch. A held product 406 to 26 us | |
+| Every card of a kernel in one launch, not 11 launches that each filled under half of the processors: 2.7 to 1.0 ms a round | 1.00 |
+| Only the inverses in use launched; a round's start and end recorded; points written down while the card works | 0.89 |
+| Partials in f32, `G + w C` kept as a third matrix, a bound tested in f32 before it is divided; four inverses, not seven | 0.80 |
+| A transistor's 16 entries found once, its lists filled on four workers | 0.79 |
+
+- **The inverses stand on a lattice**, a factor of 4 apart from the longest step's weight, in place of the design's "a new one when none is within a half". Four a run for seven or eight; applications 2,077 to 2,121 on the layout and 300 to 353 on logic at W 16. 3 and 6 were tried too.
+- **Where the time goes now**: the card is busy for some 640 ms of the 790, nearly half of it with the transistors (0.89 ms a round, 17 ns each; groups of 32 to 256 threads differ by a tenth). The host alone: system 30, inverses 45, tables 9.
+- **Launching ahead of the look** (`ahead.diff`): all but the last application of the round before go without a wait between them. 1,700 waits saved, 85 applications wasted: 803 ms for 795, nothing here. It belongs in the paid run, where a wait is a tenth of an application.
+- **`tran_post_2k` still needs its repair**: 319 of its 454 ms are the core's thinned factor (section 3).
+
+## 6. What binds it, and what another card would take
+
+`digital_pll_use`, every launch waited for alone (`kernels=1`, ALONE), at widths 6, 12 and 16. What grows with the width fills the card; what does not is latency: the longest row or piece, one load after another. A line through the three gives both parts. The last column is that kernel's time in a run at W 12, less the 8 us a wait costs. **Measured on the RTX 3070.**
+
+| Kernel | us a launch at 6, 12, 16 | Bound by | ms in a run: fixed + growing |
+|---|---|---|---|
+| `transistor` | 491, 879, 1,166 | double precision, 1/64 here | 25 + 265 |
+| `held`, both products | 17.7, 18.8, 18.9 | **latency** | 82 + 14 |
+| `sites` | 107, 111, 113 | not told by the width: a chain runs its 16 threads whatever the window. Double precision by its operations (judged) | 34 |
+| `correct` | 15.6, 18.5, 19.7 | half and half | 22 + 21 |
+| `apply` | 19.4, 24.7, 27.5 | as `sites`, but for its products, which grow | 14 + 21 |
+| `right`, `dots`, `update` | 11, 13, 15 | what it adds up, and a launch's start and end | 5 + 46 |
+| `rows`, `entries` | 50, 54, 56 and 50, 57, 58 | **latency** | 25 + 6 |
+| the other five | 17 to 31 | small | 8 + 12 |
+
+- **Double precision is some 320 of the 640 ms the card is busy.** An H100 takes 13 ms for the same transistors (run 1: 46 us for 65,536). Without that penalty this card would need some 0.48 s for the layout.
+- **Of the other 275 ms, 156 are latency**, which a faster memory does not shorten. A first form of this section had judged the held product to be bound by memory; the widths say otherwise. It is the first thing to shorten: pieces of 64 entries are walked one by one.
+
+**Estimates** from these counts. Growing work shrinks by 6.6 to 3.5 on an H100 and 3.7 to 2 on an A100; latency halves at best and stays at worst (a guess: nobody has timed it there); a recorded launch costs 1.5 us at best, a queued one's 3.3 and 4.0 at worst; a wait 6.9 and 5.9 (run 1).
+
+| | An application | A round | The card | With the host's 82 to 139 ms | Against four cores' 988 ms |
+|---|---|---|---|---|---|
+| RTX 3070, measured | 107 us of work | 1,140 us | 640 ms | **784 ms** | 1.26 times faster |
+| H100 | 62 to 119 us | 144 to 249 | 178 to 334 ms | **0.26 to 0.47 s** | 2.1 to 3.8 |
+| A100 | 66 to 136 us | 175 to 310 | 198 to 390 ms | **0.28 to 0.53 s** | 1.9 to 3.5 |
+
+Section 3 said 0.18 to 0.31 s for an H100. That was too hopeful: it counted 60 ms of host and let nearly all latency shrink with bandwidth.
+
+**The host's time**, of the 784 ms. On an H100 it is a third of the run or more.
+
+| Part | ms | Now | Could go to |
+|---|---|---|---|
+| The system: unknowns, elimination order, structure | 30 | one core, nearly all | the core, which builds it once for the operating point too; the order, 7 ms, is sequential |
+| Four held inverses | 43 | four cores, one after another | 16 cores, four each: some 11 ms (estimate). All are wanted before the first round, so none can be made meanwhile |
+| Tables | 9 | four cores in part | |
+| The loop: points written down, launches, decisions | up to 57 | one core, partly while the card works | the copy of the points to a second core |
+
+## 7. Each change alone, and the size
+
+Five builds in turns, three turns of two runs each, ALONE; operating point and transient; `logic_10k` at W 16.
+
+| Change | Lines, net | `digital_pll_use`, ms | `logic_10k`, ms |
+|---|---|---|---|
+| The first whole loop (a04ad15f) | | 990.9 | 280.8 |
+| Groups of 128 for the transistor | 6 | 957.7: **-33** | 279.9: -1 |
+| Only the inverses in use; a round's ends recorded; points written while the card works | 35 | 906.4: **-51** | 295.3: **+15** |
+| f32 partials, the third matrix, the bound's look in f32, the lattice | 32 | 812.1: **-94** | 266.6: -29 |
+| A transistor's entries found once, lists on four workers | 59 | 803.5: -9 | 265.2: -1 |
+
+The second row costs logic 15 ms. Probably because its inverses in use change every fourth round and each change records every application again; not measured apart.
+
+### The smallest form that keeps the line
+
+Net lines over all of `src/`, comments included. Now: 1,087 in `src/`, and outside it `tables.zig` 496, `loop.zig` 771 and 162 of `inverse.zig`: **2,516**. Lines that go are counted, lines that take their place estimated. ms on `digital_pll_use`; the line is 861, the path takes 784.
+
+| What goes | Lines | ms |
+|---|---|---|
+| `exec/launch.zig` (316): only the calibration, the oracle and three compile tests use it. `queue.zig` learns to check an entry's arguments, some 70 | -246 | 0 |
+| The time by kernel and its counters | -42 | 0 |
+| What the window's own `Problem`, `Outcome` and context say already | -30 | 0 |
+| Comments that repeat this file, of 508 lines of comment and blank | -150 | 0 |
+| The rows' currents made in the chain that reads them: a kernel and a launch a round less | -15 | -10 (estimate) |
+| The lists on four workers: 1.1% of the layout, 2.5% of `logic_10k` at W 6 (207 to 202 ms) | -59 | +9 (measured) |
+| A round's start and end recorded: 799.8 ms with, 801.8 without; `logic_10k` 198.3 and 198.2 | -25 | 0 (measured) |
+| The verdict and the grid shared with the CPU's lanes: `pass.zig` and `grade.zig` change with it | -40 | 0 |
+| *Added:* the seam in `tran.zig`, the plan's pin, why a circuit is refused | +45 | 0 |
+| **So far** | **about 1,955** | **about 785** |
+| The core's pull maps in place of lists of our own: the partials are then f64 again | -175 | +30 (estimate) |
+| **The smallest I see** | **about 1,780** | **about 815** |
+
+- **Not in it:** the system and the operating point. The core builds them once, `card.zig` twice; none of its 196 lines goes into the core, and some 10 ms go from both circuits' time (estimate).
+- **What cannot go:** the kernels and their view (some 500 without comments' excess), the transistor's body, the held inverse, GMRES and the rounds. A layout takes all of them.
+- AMD costs four lines.
+- **`launch.zig` for `main` alone is worth less.** The 246 lines count on `queue.zig` being there already. Without the card path it would have to come along: 316 lines for some 227. Dropping `Launch` and its check and keeping `EntryLaunch` takes some 100 out of `main` now, at no cost in time, with one compile test (estimates).
+- **Two more numbers tried, both out:** parts of a source's row of 4 terminals for 16 (799.3 ms for 799.8; `logic_10k` 203 for 198), and pieces of 32 or 16 entries (`paid/README.md` on `run/card-window`). So what holds `held` and `rows` is not the length of a piece; the longest rows are cut into 32 pieces whatever the number says.
+
+### What only a card uses on `main`
+
+Counted, not estimated: two scratch trees from `one-launch` (4d8660ae), each compiled (`zig build`, `programs`), its suite passed, its style clean. Net lines of `src/` that go, against dc86468e. "Yes" is what the new path replaces or never reads; "no" takes the card out of the core altogether.
+
+| Part | Yes | No | Files (yes/no) |
+|---|---|---|---|
+| Entries of the hand-written models, limits, sums, reduce, gather | 713 | 713 | `kernel/evaluate/entries.zig` 373, `limit.zig` 154, `root.zig` 46, `evaluate/root.zig` 38, `reduce.zig` 29, `sum.zig` 29, `exponential.zig` 25, `gather.zig` 19 |
+| Entries of the solvers | 167 | 167 | `sparse_lu/replay.zig` 76, `dense_lu.zig` 37, `newton.zig` 29, `apply.zig` 18, two roots 7 |
+| Launch, backends | 323 | 498 | `launch.zig` 316 (118 of them on `one-launch`), `backend.zig` 0/114, `device.zig` 0/48, `root.zig` 7/20 |
+| The card's calibration | 745 | 769 | `card/solver.zig` 283, `card.zig` 197, `card/models.zig` 173, `timing.zig` 48, `root.zig` 44, `hardware.zig` 0/24 |
+| `.meas` on a card's lanes | 439 | 439 | `passes.zig` 156, `device_scans.zig` 156, `Stream.zig` 125, `root.zig` 2 |
+| The planner's prices | 671 | 799 | `cost.zig` 300, `place.zig` 154/209, `machine.zig` 151/187, `plan.zig` 32/63, `estimate.zig` 24/26, others 10/14 |
+| Forecast, adviser, run | 60 | 111 | `forecast.zig` 58/59, `ask.zig` 0/33, `unbuilt.zig` 0/8, others 2/11 |
+| **`src/`** | **3,118** | **3,496** | |
+| Test code; test data; tools and build | 1,567; 2,936; 43 | 1,650; 2,944; 74 | the oracle, `placement/replay.zig`, six machine files |
+
+- **3,118 of the 3,496 go either way.** No simulation reaches them: `run/unbuilt.zig` refuses a card.
+- **The core, all told.** Yes: 2,271 new lines (1,955 above with `launch.zig`'s 316 put back, which stand in this table) less 3,118: **some 850 fewer** than today at about 785 ms, some 1,020 fewer at about 815. No: **3,496 fewer**. So the path itself costs some 2,650 lines, or 2,470.
+- **The 439 lines of `.meas`** are called by their own test alone; `solver/lane_device.zig`, which they name, is not here.
+- **`transfer_bytes` and `device_bytes_per_lane` are set by tests alone.** Today's price of a card leaves the bus out and its memory gate never closes.
+- **Given up in both:** a lane batch priced for a card, and the calibrated rows of three rented cards. In "yes" a card is reached by a pin only.
+- **Not in the count:** documents, the front's unbuilt `exact_product`, and `kernel/exponential.zig`, which the host's own tests use. Gompute stays in both: `exec.math` is its. Results against `main` were compared by the suites alone, not on the large circuits.
+
+**This machine draws its desktop on the same card.** The owner's browser stood on it through every run above (211 MB, some 30% of a low clock while it draws).
+

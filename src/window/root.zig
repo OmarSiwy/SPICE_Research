@@ -39,6 +39,7 @@
 //! - `pub const Totals = struct`: what the time loop did.
 //! - `pub const Outcome = union(enum)`: the one or the other.
 //! - `pub var late_ready`: in a test build, the latest order of the lanes the waits allow.
+//! - `pub const card = struct`: `kernels`, `view`, and the rules `guess`, `regrid`, `Trajectory`, `Step`, `band`, for the loop of rounds in `research/campaign/card/core/`.
 //! - `pub fn run(comptime T: type, gpa: Allocator, context: anytype, problem: Problem, waveform: *registry.analysis.Waveform, last: []f64) Allocator.Error!Outcome`
 //!
 //! `Window` is what the phases (`enter.zig`, `pass.zig` with `crossing.zig`,
@@ -125,6 +126,17 @@ pub const Totals = struct {
 /// What became of a window: what it did, or why it did not run (nothing is
 /// published then).
 pub const Outcome = union(enum) { ran: Totals, refused: Refusal };
+
+/// The card's kernels and the window's rules its loop of rounds runs on.
+pub const card = struct {
+    pub const kernels = @import("card/kernels.zig");
+    pub const view = @import("card/view.zig");
+    pub const guess = grid;
+    pub const regrid = grading.regrid;
+    pub const Trajectory = @import("sweep.zig").Trajectory;
+    pub const Step = Turn;
+    pub const band = bandOf;
+};
 
 /// How far a stamp may move with the state a device committed before the
 /// device counts as reading it: rounding, and amperes, siemens, coulombs or

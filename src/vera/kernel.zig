@@ -16,7 +16,7 @@
 //!     - `pub fn example(card: [*]f64) callconv(.c) abi.Status`
 //!     - `pub fn admit(card: [*]const f64, table: [*]f64) callconv(.c) bool`
 //!     - `pub fn dcPattern(card: [*]const f64, rows: [*]u64) callconv(.c) void`
-//!     - `pub const dc_pattern`, `linearize_static`: the two entries under their names in `abi.Evaluations`.
+//!     - `pub const dc_pattern`, `linearize_static`, `window`: entries under their names in the ABI.
 //!     - `pub fn linearize`, `linearizeStatic`, `residual`, `seed`, `limit`, `accept`, `noise`: the chunk entries.
 
 const std = @import("std");
@@ -26,6 +26,7 @@ const abi = @import("vera_abi");
 const tables = @import("tables.zig");
 const Card = @import("card.zig").Card;
 const evaluate = @import("evaluate.zig");
+const window_file = @import("window.zig");
 
 /// VerA's DC operating point: every evaluation's `SimState` (docs/DECISIONS.md M6).
 const sim: vera.SimState = .{};
@@ -74,6 +75,7 @@ pub fn Kernel(comptime V: type, comptime K: type, comptime shape: type, comptime
             break :record record;
         };
 
+        pub const window = window_file.Element(K).run;
         pub const dc_pattern = dcPattern;
         pub const linearize_static = linearizeStatic;
 

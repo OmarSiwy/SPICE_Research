@@ -94,6 +94,9 @@ const Shared = struct {
     }
 };
 
+/// What a transistor's image is made of.
+const ImageContext = struct { gompute: *std.Build.Dependency, image: *const production_models.Image };
+
 /// Declares every step from `build/modules.zon`.
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -108,7 +111,17 @@ pub fn build(b: *std.Build) void {
     b.default_step = check;
 
     const gompute = b.dependency("gompute", .{ .target = target, .optimize = optimize });
+    const models = production_models.add(b, target, chosen);
+    // An image a root: an edit of the core compiles no transistor again.
+    const roots = b.graph.arena.alloc(gompute_build.KernelRoot, models.images.len + 1) catch @panic("OOM");
+    roots[0] = .{ .name = "window", .root = b.path("src/window/card/kernels.zig"), .imports = &deviceImports, .imports_ctx = gompute };
+    for (roots[1..], models.images) |*root, *image| {
+        const context = b.graph.arena.create(ImageContext) catch @panic("OOM");
+        context.* = .{ .gompute = gompute, .image = image };
+        root.* = .{ .name = image.name, .root = image.root, .imports = &imageImports, .imports_ctx = context };
+    }
     const kernels = gompute_build.addKernels(b, gompute, .{
+        .kernel_roots = roots,
         .root_source_file = b.path("src/kernel/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -117,7 +130,7 @@ pub fn build(b: *std.Build) void {
         .cuda = .{ .gpu = .{ .name = cuda_arch }, .sass = false },
         .hip = .{ .gpu = .{ .name = hip_arch } },
     }).kernels;
-    const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = production_models.add(b, target, chosen) };
+    const shared: Shared = .{ .b = b, .gompute = gompute, .kernels = kernels, .models = models };
 
     const own = shared.instance(target, optimize, probe);
     const flipped = shared.instance(target, optimize, !probe);
@@ -197,6 +210,22 @@ fn deviceImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, con
     made.put(b.graph.arena, "vera_abi", b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize })) catch @panic("OOM");
     made.put(b.graph.arena, "production", b.createModule(.{ .root_source_file = production_models.noKernels(b, "") })) catch @panic("OOM");
     return resolve(b, &made, &.{ "core", "exec", "device" }, .make, target, optimize);
+}
+
+/// The imports of a transistor's image: the vocabulary of `exec`, the kernel and its body, and nothing of the core that changes.
+fn imageImports(b: *std.Build, target: Target, optimize: std.lang.Optimize, context: ?*anyopaque) []const Module.Import {
+    const of: *const ImageContext = @ptrCast(@alignCast(context.?));
+    const imports = deviceImports(b, target, optimize, of.gompute);
+    const contract = b.createModule(.{ .root_source_file = of.image.contract, .target = target, .optimize = optimize });
+    const abi = b.createModule(.{ .root_source_file = b.path("src/vera/abi.zig"), .target = target, .optimize = optimize });
+    const window = b.createModule(.{ .root_source_file = b.path("src/vera/window.zig"), .target = target, .optimize = optimize });
+    window.addImport("vera_abi", abi);
+    const kernel = b.createModule(.{ .root_source_file = of.image.kernel, .target = target, .optimize = optimize });
+    kernel.addImport("contract", contract);
+    for (imports) |import| if (std.mem.eql(u8, import.name, "exec")) {
+        return b.graph.arena.dupe(Module.Import, &.{ import, .{ .name = "vera_abi", .module = abi }, .{ .name = "window", .module = window }, .{ .name = "kernel", .module = kernel } }) catch @panic("OOM");
+    };
+    unreachable;
 }
 
 /// A root outside the graph that may import every module of `instance`.
