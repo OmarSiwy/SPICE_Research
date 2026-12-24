@@ -295,7 +295,8 @@ const AddScaled = struct {
 /// The rule of `kind`: ngspice's for the models it holds itself, OSDI's for
 /// every other production model, each site for a hand-written one. A
 /// kernel's is its model's: its charges are its nodes' sums already, which
-/// both node rules read, and no model tested site by site has a kernel.
+/// both node rules read. Of a model tested site by site they are the same
+/// charges only where it has one, the diode; asserts so.
 pub fn ruleOf(kind: device.Kind) Rule {
     const model = device.modelOfKernel(kind);
     const record = device.layoutOf(model);
@@ -310,8 +311,9 @@ pub fn ruleOf(kind: device.Kind) Rule {
         .{ "diode", Rule{ .sites = .{ .first = 0, .count = 1 } } },
     });
     const rule = named.get(std.mem.span(record.name)) orelse .nodes;
-    assert(model == kind or rule != .sites);
-    return rule;
+    if (model == kind or rule != .sites) return rule;
+    assert(record.site_count == 1);
+    return .{ .sites = .{ .first = 0, .count = device.layoutOf(kind).site_count } };
 }
 
 // ---- private ----

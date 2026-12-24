@@ -357,6 +357,16 @@ Topic file: [03-operating-point-and-newton.md](../03-operating-point-and-newton.
 - **Shooting and harmonic balance.** Needed there as well: without it 68 of 1,543 periodic states of the trigger, from random guesses, are nonsense called converged.
 - **The start beside it.** What an unsettled component of the wave order hands over stays as it was: each other form costs more iterations (DECISIONS C12).
 - **A transient from voltages the caller gives** is held to it in its first step, one step at a time and in a window. It needs a few iterations more there than `itl4` allows, and gets them. **Where:** `src/solver/nonlinear/balance.zig`.
+
+### C13-islands Nodes without a DC path from the charge they start with: TAKEN
+
+- **What it is.** The currents of an island that only capacitors and gates touch sum to zero at any level, so its matrix is singular on every rung. Where a climb has failed and the circuit has such nodes, it settles in time from zero volts, and the first point whose resting currents balance is the answer.
+- **The other way, not built.** Put "the charges sum to zero" in place of one row of the island. It needs the charges in a matrix that has none at rest, a dense row over the island and its neighbours, and every solver member taught or refused. The settling was there and needs no member to change.
+- **What had to be found.** Longer steps do not help: rounding of the island's inner currents times the step soon exceeds its charge, so the run stops as soon as it balances. And what Newton leaves of each step must be carried into the next, or `digital_pll` ends 4 mV off.
+- **Judged by** ngspice's own transient, not by its operating point, which starts from what its source stepping left: 3e-9 V against 0.25 mV on an inverter; on three layouts ngspice holds our points still for 20 us and moves its own.
+- **What would improve it.** A sweep pays some 100 steps a point; settling from the last point keeps its charge and would do, but then the answer depends on the way.
+- **Evidence.** [DECISIONS C13](../../DECISIONS.md), `tests/late_rungs.zig`, `tests/frontend/root.zig`.
+
 ### rv-linear First solve of a step without an evaluation: OPEN
 
 - **What it is.** VACASK's "continuation bypass": the first iteration of a step uses the currents, charges and slopes of the last accepted point at the new time, and evaluates no transistor. The next iterations are Newton's.

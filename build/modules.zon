@@ -61,7 +61,7 @@
         // The calibration: this host and its first CUDA card measured through the core's own kernels, as a machine file.
         .{ .name = "calibrate", .path = "src/calibrate/root.zig", .imports = .{ "core", "probe", "exec", "device", "kernel", "solver", "assembly", "plan" } },
         // The spine of a session: below every module it drives.
-        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "small_signal", "techniques", "analyses", "sched", "plan" } },
+        .{ .name = "run", .path = "src/run/root.zig", .imports = .{ "core", "probe", "exec", "solver", "device", "assembly", "registry", "output", "operating_point", "small_signal", "techniques", "analyses", "sched", "plan" } },
         // A plain dump of one circuit and one analysis, for tests and tools: never a netlist.
         .{ .name = "description", .path = "src/description.zig", .imports = .{ "core", "device", "plan", "run" } },
         // What a front end calls: how long its session will take here, the ways to run it, the calibration, the log's records.

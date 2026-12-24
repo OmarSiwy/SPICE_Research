@@ -300,7 +300,6 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **`tnoimod`.** At 1, as the kit has it, the model file keeps a drain and a source node for the channel's noise, five nodes inside in place of three; ngspice makes them only for a noise analysis. Who builds the circuit sets 0 where none is asked for. Closed inside the transistor with the rest and with kernels of their own they still cost 1.32 and 1.37 at one core and 1.23 and 1.41 at four (`logic_1k`, `logic_10k`; log `noise-nodes.txt`), where 1.03 was the line: the core is to drop them itself, not built yet.
 - **Lesson.** ngspice 47 reads `ngate=1e+23` as a hair above 1e23, takes it for a number per cubic metre and makes it 1e17; `1.0e+23`, the kit's spelling, it reads as written. A deck written by a program moved five inverters by 0.8 mV at the same points and iterations, which counts alone had passed. Compare volts.
 
-### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
 ### kernel-bipolar Kernels for the Gummel-Poon bipolar: TAKEN
 
 - **What it is.** Eight more shapes of `build/shapes.zig`. The generator had refused the model with "its reference terminal is tied to ground", whichever terminal it was measured from.
@@ -339,7 +338,7 @@ Prices today: a BSIM4 evaluation 76 to 87 ns (prototype and VerA fork; 80.5 on Z
 - **On a card.** Does not apply.
 - **Evidence.** [DECISIONS VK15](../../DECISIONS.md).
 
-### replay-inner Replay for a transistor with a drain and a source node inside: OPEN
+### replay-inner Replay for a transistor with a drain and a source node inside: TAKEN
 
 - **What it is.** Replay (`ce-budget`) keeps a transistor's last linear model over three directions, drain, gate and bulk against the source. A card with `rdsmod=1` has five.
 - **What it takes.** Written out under [held-internal](06c-linear-solver-reuse-solve-sweeps.md#held-internal-a-devices-internal-nodes-in-the-held-matrix-taken): five directions as a second value of the shape in `budget.zig`, `blocks.zig`, `replay.zig`, `replayed.zig` and `kept_shape.zig`, 50 kept partials for 18, a block of 36 entries for 16, and the settings judged again on unseen circuits. The proof stands.
