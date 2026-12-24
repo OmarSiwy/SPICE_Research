@@ -36,6 +36,8 @@ pub const all = [_]Shape{
     .{ .name = "bsim4va_bench", .model = "bsim4va", .reference = "s", .units = true, .cards = &bench },
     .{ .name = "bsim4va_bare", .model = "bsim4va", .reference = "s", .units = true, .cards = &bare },
     .{ .name = "bsim4va_ptm45", .model = "bsim4va", .reference = "s", .units = true, .cards = &ptm45 },
+    .{ .name = "bsim4va_sky130_n", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_n },
+    .{ .name = "bsim4va_sky130_p", .model = "bsim4va", .reference = "s", .units = true, .cards = &sky130_p },
     .{ .name = "bsim4va_ends_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &ends },
     .{ .name = "bsim4va_sky130_n_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_n },
     .{ .name = "bsim4va_sky130_p_flags", .model = "bsim4va", .reference = "s", .units = false, .cards = &sky130_p },
