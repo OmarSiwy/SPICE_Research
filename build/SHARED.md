@@ -52,3 +52,11 @@ and EPYCs with 1 to 2 MB of L2 and AVX-512: do not mix their times with ours.
   (what it is, its best number, why taken or closed, what would reopen it, where its log lies), its verdict for CPU and card in `paths.tsv`, the reasoning in the fitting file of `verdicts/`, and any line of a topic page that is no
   longer true. An idea that has a row gets that row changed, not a second one: `python3 docs/research/find.py <words>` first. Ideas dropped by arithmetic or by a failed line count as much as those built. `python3 docs/research/check.py` exits 0.
 - Report in at most 400 words: what holds, with numbers; what failed; the rule table above, one line a rule; lines added and removed in `src/`; the commit to merge; what you would do next.
+
+## The corpus of netlists (from 24 December, once `frontend` is in main)
+
+Every merge that touches the core runs 1,097 decks with known answers and stops where a verdict got worse. Before you offer a
+change of a model, of Newton, of the time loop or of an analysis, run it yourself (13 s after the build):
+`busy.sh python3 -m ziglang build programs -Dmodels=all`, then `busy.sh python3 -I research/frontend/corpus.py zig-out/bin/circuit-spice
+/home/omare/Documents/Projects/Ongoing/spice-work/conformance/tests/netlist known=research/frontend/verdicts.tsv`.
+Whoever mends a deck writes the record again in the same branch (`out=research/frontend/verdicts.tsv`), else a later fall back passes unseen.
