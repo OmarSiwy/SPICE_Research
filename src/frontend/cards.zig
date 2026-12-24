@@ -32,6 +32,7 @@ const expression = @import("expression.zig");
 const models = @import("models.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
+const passive = @import("passive.zig");
 const Notes = @import("notes.zig").Notes;
 const Evaluator = expression.Evaluator;
 const Frame = expression.Frame;
@@ -179,7 +180,7 @@ pub const Cards = struct {
                 if (std.mem.eql(u8, row[0], name)) made.parameters = dropped(made.parameters, row[1]);
             };
             models.inUnits(name, version, made.parameters);
-        }
+        } else made.parameters = try passive.heard(evaluator, kind.letter, made.parameters, card, cards.noise);
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
         try cards.evaluated.put(cards.arena, found, made);
         return made;

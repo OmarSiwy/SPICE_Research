@@ -372,6 +372,59 @@ test "a transistor's bin is chosen by its whole width, by a finger's where the d
     }
 }
 
+test "a resistor and a capacitor given by their size have ngspice's value, and their models no word unheard" {
+    // Oracle: ngspice 47's `print @r1[resistance] @r2[resistance] @c1[capacitance] @c2[capacitance]` on this deck: the
+    // scale is for the element's own size, not for what its model narrows it by or gives where it has none.
+    const deck =
+        \\sizes
+        \\.option scale=1e-6
+        \\.model mr r rsh=100 narrow=0.05u short=0.1u tc1=1m tref=30
+        \\.model mc c cj=1m cjsw=1n narrow=0.05u short=0.1u
+        \\.model md c cj=1m defw=2u
+        \\v1 a 0 1
+        \\r1 a b mr l=10 w=1
+        \\r2 b 0 mr l=10
+        \\c1 b 0 mc l=10 w=5
+        \\c2 b 0 md l=1000
+        \\.op
+    ;
+    var read: Read = undefined;
+    try read.init(testing.allocator, deck, 1);
+    defer read.deinit(testing.allocator);
+    const circuit = &read.job.built.circuit;
+    for ([_]f64{ 1.088888888889e3, 9.898989898990e1 }, circuit.resistors.siemens) |ohms, siemens| try testing.expectApproxEqRel(ohms, 1 / siemens, 1e-11);
+    for ([_]f64{ 7.8705e-14, 2e-12 }, circuit.grounded_capacitors.farads) |wanted, farads| try testing.expectApproxEqRel(wanted, farads, 1e-11);
+    try testing.expectEqual(@as(usize, 1), read.notes.rows.items.len);
+    try testing.expectEqualStrings("a model of type r has no parameter 'tref': left out", read.notes.rows.items[0].text);
+}
+
+test "the values of a call name each other as ngspice has it" {
+    // Oracle: ngspice 47's `print -1/i(v1)` of each deck, the sizes worked back by hand from 1000 w + 100 l + a.
+    const Case = struct { []const u8, []const u8, f64 };
+    for ([_]Case{
+        // Its own name before the caller's, in whatever order the card and the body have them; a default counts.
+        .{ "a=7 w=5 l=3", "x1 1 s a='w/l' w=8 l=2", 8204 },
+        .{ "a=7 w=5 l=3", "x1 1 s w=8 a='w/l'", 8302.0 + 2.0 / 3.0 },
+        .{ "a=7 w=5 l=3\n.param w=50", "x1 1 s a='w*2' l=1", 50200 },
+        // What is computed comes in the body's order, and one after it is the caller's: here 50.
+        .{ "w=5 l=3 a=7", "x1 1 s w=8 l='w*2' a='l+1'", 9617 },
+        .{ "w=5 a=7 l=3", "x1 1 s w=8 l='w*2' a='l+1'", 9651 },
+        // So is a default that is computed, wherever it stands.
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8 a='l+1'", 9651 },
+        .{ "w=5 l='w*2' a=7", "x1 1 s w=8", 9607 },
+        // Its own name means the caller's while it is worked out.
+        .{ "w=5 l=3 a=7", "x1 1 s l='l*2'", 15007 },
+        .{ "w=5 l=3 a=7", "x1 1 s w='l' l='w'", 50000 + 5000 + 7 },
+    }) |case| {
+        errdefer std.debug.print("{s} | {s}\n", .{ case[0], case[1] });
+        var buffer: [256]u8 = undefined;
+        var read: Read = undefined;
+        try read.init(testing.allocator, try std.fmt.bufPrint(&buffer, "t\n.param l=50\nv1 1 0 1\n.subckt s p {s}\nr1 p 0 {{1000*w+100*l+a}}\n.ends\n{s}\n.op\n", .{ case[0], case[1] }), 1);
+        defer read.deinit(testing.allocator);
+        try testing.expectApproxEqRel(case[2], 1 / read.job.built.circuit.resistors.siemens[0], 1e-12);
+    }
+}
+
 test "a library gives its section, and files are found beside the one that names them" {
     // Oracle: the cards written in place.
     try expectEqualDecks("files\n.lib 'frontend/corners.lib' fast\n.include \"frontend/load.inc\"\nr1 in out {speed}\nv1 in 0 1\n.op\n", "flat\nr9 out 0 5\nr1 in out 2\nv1 in 0 1\n.op\n");
@@ -534,6 +587,7 @@ test "what cannot run is refused by name and line" {
         .{ "t\nv1 a 0 1\nd1 a 0 d\n.model d d rsw=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nm1 a a 0 0 n l=1u w=1u\n.model n nmos level=14 ketac=1\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 r='1+v(a,0)'\n.op\n", .unsupported, 3 },
+        .{ "t\nv1 a 0 1\nc1 a 0 mc l=1u w=1u\n.model mc c thick=1n\n.op\n", .unsupported, 4 },
         .{ "t\nv1 a 0 1\nr1 a 0 {\"1\n.op\n", .expression, 3 },
     }) |case| {
         errdefer std.debug.print("{s}\n", .{case[0]});
