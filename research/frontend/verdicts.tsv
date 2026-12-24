@@ -460,7 +460,7 @@ refused	hspice/w_txl.sp	the engine has no 'W' element
 refused	hspice/w_txl_ngspice.sp	the engine has no 'W' element
 pass	invalid/ac_negative_frequency.sp	a sweep of 10 points from -1e0 to 1e2
 pass	invalid/ac_zero_density.sp	a sweep of 0 points from 1e0 to 1e2
-pass	invalid/bench_topology_floating_node.sp	
+wrong	invalid/bench_topology_floating_node.sp	accepted, and it must be refused
 pass	invalid/cccs_word_on_e_refused.sp	
 pass	invalid/contradictory_voltage_loop.sp	
 pass	invalid/contradictory_voltage_sources.sp	
@@ -502,11 +502,11 @@ pass	invalid/tran_zero_step.sp	a transient's step and end are positive
 pass	invalid/unknown_instance_parameter.sp	'ww' is no parameter of mos1
 pass	invalid/unresolved_parameter.sp	no parameter is called 'rv'
 pass	invalid/veriloga_systf_value_refused.sp	'.hdl' is no card this reader knows
-failed	layout/capacitive_divider_tran.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	layout/capacitive_divider_tran.sp	
 pass	layout/coupled_ac.sp	
 pass	layout/fanout_tran.sp	
 pass	layout/mesh_op.sp	
-failed	layout/metal_island_tran.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	layout/metal_island_tran.sp	
 refused	matex/dc.sp	'.matex' is no card this reader knows
 refused	matex/linear_ramp.sp	'.matex' is no card this reader knows
 refused	matex/purely_algebraic.sp	'.matex' is no card this reader knows
@@ -896,7 +896,7 @@ pass	syntax/ngspice_expressions.sp
 refused	syntax/ngspice_lines.sp	no element's name opens with '1'
 refused	syntax/ngspice_mod_idiv.sp	ngspice reads the number before this alone: put the expression in braces
 pass	syntax/ngspice_syntax.sp	
-failed	syntax/subckt_params.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	syntax/subckt_params.sp	
 pass	temp/fine.sp	
 pass	temp/nominal.sp	
 pass	temp/resistor_model_tc.sp	
@@ -982,7 +982,7 @@ refused	tran/device_tline.sp	the engine has no 'T' element
 refused	tran/device_urc.sp	the engine has no 'U' element
 pass	tran/device_vsource.sp	
 refused	tran/diode_self_heating_tran.sp	'dmod' after a model's name: more nodes than this element has here, or a value without its name
-failed	tran/equal_current_sources.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	tran/equal_current_sources.sp	
 pass	tran/finite_rise_negative.sp	
 pass	tran/finite_rise_positive.sp	
 refused	tran/gear_maxord6_ngspice.sp	an order of 6 is not built: a transient runs at order two
@@ -990,7 +990,7 @@ pass	tran/ic_large.sp
 pass	tran/ic_negative.sp	
 refused	tran/ic_no_uic_op.sp	an .ic without 'uic' on this card holds the nodes while the start is solved, which is not built
 pass	tran/ic_small.sp	
-failed	tran/island_series_short.sp	Transient Analysis: NOT COMPLETE (cancelled), 0 points
+pass	tran/island_series_short.sp	
 refused	tran/jitter_sffm.sp	no measurement is called 'jitter'
 pass	tran/lc_energy_gear.sp	
 pass	tran/lc_energy_trap.sp	

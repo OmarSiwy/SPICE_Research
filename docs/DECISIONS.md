@@ -1239,6 +1239,7 @@ a circuit without an operating point still fails, where ngspice reports one.
 needs either rung, so the suite sets the limits low: BSIM4 inverters and a chain
 that way stand within 1e-14 V of ngspice's points on the devices' own gmin and
 on the settling both. A node between two capacitors fails.
+*An exception since:* where nothing but a charge holds a node, no Newton can accept the point; C13 says what does.
 
 **C12. An operating point is accepted only where its currents balance.** (In; the line was written before the code.)
 A 5 V Schmitt trigger of two bipolars came back `complete` at -330 kV
@@ -1310,6 +1311,53 @@ points and one with nothing else. ngspice takes given voltages the same way.
 completed runs held false points. Within `itl4` only 4 of 25 runs came to balance, so a solve that passes ngspice's test goes
 on up to `itl1`: a shorter step would start from the same voltages. Nine open decks start so. Five of them move their
 bytes, four by one iteration more in the first step; the steps taken and rejected are the same on all nine.
+
+**C13. Nodes that no DC current reaches stand where their charge puts them, and are named.** (The line, written before the code.)
+The currents of an island without a DC path sum to zero whatever its level, so
+its matrix is singular (K26) and no rung can end there; C11 then let the lane
+fail, since plain Newton refuses the point the settling reached. ngspice 47
+fails on every gmin and source rung too, and publishes its transient operating
+point: what the charges divide when all starts at zero volts. That is an
+answer, and the four extracted layouts have such an island each, an input
+nothing drives. From here, where a factor is singular and the circuit has such
+nodes (`operating_point/adrift.zig`), the lane goes straight to the settling,
+from zero volts; its backward Euler steps keep every island's charge, for the
+currents inside cancel. The first point that balances its resting currents by
+SPICE's own tolerances, and no longer moves by Newton's, is the operating
+point: longer steps would only gather rounding on the islands. C11 stands for
+every other circuit. No matrix and no solver member changes. The line: (1)
+`capacitive_divider_tran`, `island_series_short`, `equal_current_sources` and
+`subckt_params` of ESpice's corpus stand where ngspice 47 has them, within its
+own 1e-4 V, and at the ratio of the capacitors within 1e-6; (2) of the four
+layouts at rest and in use at least the three ngspice finds, in less time than
+it takes; (3) every circuit that has an operating point today keeps its bytes;
+(4) an island without a charge, and K26's others, are still refused, by name;
+(5) the report names the nodes; (6) at most 150 lines in `src/`.
+
+*Result, 24 December 2026: the line holds but for one deck, which the corpus counts as worse.* (1) The four decks
+stand at the capacitors' ratio within 1e-11, the two current sources at 0 V and 1 V; `metal_island_tran` is mended with them.
+(2) `digital_pll`, `caravel_clocking` and `caravel_clocking_use`, whose climbs ended on every rung at `n446` and `n1038`,
+the input of a gate nothing drives: 2.5, 1.6 and 1.6 s on one core, 1.3, 1.0 and 1.0 s on four, ngspice 47 with KLU 8.1,
+8.9 and 9.1 s on one, all in one quiet window. `digital_pll_use` ends without one after 400 steps, 10 s, and ngspice within 300 s
+neither: with every input still, ngspice's transient from there has 406 nodes swinging, an oscillator that runs.
+*`n446`* is at 0.56292 V, in ngspice at 0.56279 V (`reltol` 1e-6); of the ten nodes around it two are 3 mV off, the rest 0.13 mV or less.
+250 of 4,127 nodes differ by over 1 mV, 17 of them behind the island; of the other 233 ngspice's own move towards ours at 213 in 20 us.
+*Are they right?* On `caravel_clocking` 78 nodes stand on the rail opposite to ngspice's and 926 with its memory in use, latches that
+hold either way. Handed to ngspice 47 as the start of a transient with every input still, not one node of ours moves 1 mV
+in 20 us; from ngspice's own points 91 to 175 nodes creep up to 25 mV, towards ours. An inverter with such a gate stands
+3e-9 V from ngspice's transient with the supplies ramped from zero; ngspice's operating point is 0.25 mV off that, for its
+settling starts from what the failed source stepping left. (3) Only a climb that has failed is touched. (4) and (5)
+`Report.adrift`, and one sentence with the names from the netlist reader. (6) 150 lines.
+*Not as the line had it:* the lane does take every rung first. The way past them cost 14 lines and saved 0.2 s of those times.
+*The carry.* What Newton leaves of a step an island loses for good: 4 mV on `digital_pll` over 139 steps at SPICE's
+tolerances. So the next step's charge is short by it, and the level is that of a solve 10,000 times tighter within 1e-5 V. A 1 micro-ohm resistor
+inside an island of 1 pF still costs 2e-6 of the level, by rounding.
+*At rest* means under SPICE's `abstol`, as everywhere: a chain of a thousand resistors between two capacitors ends level
+up to 1 megohm each (ngspice 47: 0.98 V and 0.01 V there), and from 1 gigohm, where all of it carries 1 pA, it stands as
+the capacitors left it. Their charges are equal within 1e-8 in every case.
+*Who is adrift.* Not the ends of a current source, nor a gate: a device joins the unknowns that carry a current and whose voltage moves one.
+*Open, a choice and not a fault:* ESpice's corpus wants an `.op` of such a circuit refused and a `.tran` of it run
+(`invalid/bench_topology_floating_node`). Here both run with the warning, as in ngspice 47 and Xyce.
 
 ## The transient loop and B5 (plan phase 2)
 
@@ -2545,6 +2593,8 @@ the suite would cross it. One core, 25 pairs, against the same tree without them
 - *Missed by VK14 alone:* the held-out deck. One diode was no faster in a kernel than in VerA's path; so the two shapes with a breakdown, of which each deck has one, were left out, and
   taken once VK15 stood (0.98 on `linear_supply`, 0.97 on `load_switch`).
 - 5,260 points a shape: at most 7.9e-14 of the plane's largest from VerA's. Steps and iterations within 0.8%, worst on the held-out deck. The 147 decks without a diode keep their bytes. About 10 s of compiling.
+- *Mended after it went in:* `ruleOf`, which says what charges bound a step, held that no model tested site by site has a kernel. The diode is one: a released build tested the right charge, for it has
+  only the one, and a Debug build stopped on the assertion at every transient with such a diode. A test runs a transient on every kernel now, with and without, for the same steps.
 
 **VK15. A kernel's last element alone runs at width 1. (The line below was committed before its code, 24 December 2026.)**
 A chunk's rest goes to the least width that holds it, but never under 2: one element is copied into a pair, and the pair is read back as vectors from single stores.
@@ -5603,6 +5653,7 @@ the body has no operating point.
 *What it is.* `strained.zig` and `digits.zig`; `own.zig` is code that stood in
 `sparse_lu/root.zig`. `Report.small_pivots` names the unknown per query.
 A factor that `pivtol` refuses costs a second one and a solve before it is refused.
+*Since C13* the factor of an island behind capacitors is refused as before, and its operating point is found by another way, with the nodes named.
 *Time* (Ryzen 9 3950X, one core, pairs, against the branch it stands on): 12 decks 0.90 to
 1.007. `tran_chain_10k` reads 1.014 to 1.022 in three runs of pairs and 0.98 in four plain
 runs beside each other; no factor of it is refused, and its instructions are the same to 1 in
