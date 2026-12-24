@@ -7,7 +7,8 @@
 //!
 //! Contents:
 //! - `pub const Surroundings = struct`: what a value rests on beside its card.
-//! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64`
+//! - `pub const Value = struct`
+//! - `pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value`
 //! - `pub fn heard(evaluator: *Evaluator, letter: u8, parameters: []Parameter, place: Place, noise: bool) Error![]Parameter`: what of a `.model` is read.
 
 const std = @import("std");
@@ -24,9 +25,11 @@ const Error = Notes.Error;
 
 /// The circuit's temperature and the one its values are given at, in degrees
 /// Celsius, what `.option scale` makes of an element's length and width,
-/// whether a transient starts from initial conditions, and whether a noise is
-/// asked for.
-pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool, named: bool };
+/// and whether a transient starts from initial conditions.
+pub const Surroundings = struct { temperature: f64, nominal: f64, scale: f64, starts: bool };
+
+/// In ohms, farads or henries; `quiet`: a resistor that makes no noise.
+pub const Value = struct { amount: f64, quiet: bool = false };
 
 /// What a `.model` of a letter may say: what is read here, and what ngspice
 /// reads and this does not. A resistor's `kf` counts in a noise.
@@ -49,6 +52,7 @@ const Given = struct {
     /// How much warmer than the circuit it is, or, before that, its own temperature.
     warmer: ?f64 = null,
     own: ?f64 = null,
+    quiet: bool = false,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
@@ -70,9 +74,8 @@ const Given = struct {
     }
 };
 
-/// The value of the R, C or L (`letter`) at `place`, in ohms, farads or
-/// henries: `value|model [key=value ...]` after its two nodes.
-pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!f64 {
+/// The value of the R, C or L (`letter`) at `place`: `value|model [key=value ...]` after its two nodes.
+pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, around: Surroundings) Error!Value {
     var cursor = evaluator.outline.files.at(place);
     for (0..3) |_| _ = cursor.nodeName();
     var value: ?f64 = null;
@@ -121,7 +124,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .dtemp => given.warmer = given.warmer orelse worth,
             // Without `uic` ngspice reads an `ic` and does nothing with it.
             .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
-            .noisy, .noise => if (worth == 0 and around.named) return refuse(evaluator, .unsupported, item.place, "a resistor without noise is not built", .{}),
+            .noisy, .noise => given.quiet = worth == 0,
             .bv_max, .nt => {},
             .temp => given.own = worth,
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
@@ -136,7 +139,7 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
-    return if (letter == 'c') whole * given.parallel else whole / given.parallel;
+    return .{ .amount = if (letter == 'c') whole * given.parallel else whole / given.parallel, .quiet = given.quiet };
 }
 
 /// The parameters of a `.model` of `letter` this file reads, in the order
