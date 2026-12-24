@@ -17,6 +17,8 @@ const device = @import("device");
 const assembly = @import("assembly");
 const technique = @import("techniques").Module(.charge_flux_mna);
 const cards = @import("model_cards");
+const sky130 = @import("fixtures/sky130.zig");
+const chain = sky130.chain;
 const plan = @import("plan");
 const run = @import("run");
 const tran = @import("analyses").Module(.tran);
@@ -25,11 +27,6 @@ const laneIndex = core.lanes.laneIndex;
 const Circuit = core.circuit.Circuit;
 
 const ground = core.circuit.ground;
-
-/// The two transistors of the kit's inverter: their width, length, junctions, no squares of diffusion and no noise
-/// asked, which leaves three inner nodes and is a kernel's shape.
-const nfet = sized(1e-6, 0.265e-12, 2.53e-6);
-const pfet = sized(2e-6, 0.53e-12, 4.53e-6);
 
 /// A host with no card: every plan runs on the CPU.
 const machine: plan.machine.Machine = .{ .host = .{ .name = "test host" } };
@@ -62,41 +59,6 @@ fn expectNear(want: core.Result, got: core.Result, share: f64) !void {
             return error.AnswersDiffer;
         };
     }
-}
-
-fn sized(comptime width: f64, comptime area: f64, comptime perimeter: f64) [9]device.Parameter {
-    return .{
-        .{ .name = "w", .value = width },      .{ .name = "l", .value = 0.15e-6 },
-        .{ .name = "ad", .value = area },      .{ .name = "as", .value = area },
-        .{ .name = "pd", .value = perimeter }, .{ .name = "ps", .value = perimeter },
-        .{ .name = "nrd", .value = 0 },        .{ .name = "nrs", .value = 0 },
-        .{ .name = "tnoimod", .value = 0 },
-    };
-}
-
-/// `stages` inverters in a row on a 1.8 V supply, 2 fF at each output, a pulse at the input.
-fn chain(gpa: Allocator, stages: u32) !Circuit {
-    var b: core.circuit.Builder = try .init(gpa, .{ .nodes = stages + 2, .name_bytes = 8 * (stages + 2), .voltage_sources = 2, .waveform_values = 7, .capacitors = stages, .batches = 2 });
-    errdefer b.deinit();
-    const pull_down = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &nfet);
-    defer gpa.free(pull_down);
-    const pull_up = try device.prepare(gpa, .bsim4va, cards.sky130_pfet_01v8.parameters, &pfet);
-    defer gpa.free(pull_up);
-    const downs = try device.productionCard(&b, .bsim4va, pull_down, stages);
-    const ups = try device.productionCard(&b, .bsim4va, pull_up, stages);
-    const vdd = b.node("vdd");
-    var gate = b.node("in");
-    b.voltageSource(vdd, ground, 1.8);
-    b.voltageWaveform(gate, ground, .{ .pulse = .{ .low = 0, .high = 1.8, .delay = 0.1e-9, .rise = 50e-12, .fall = 50e-12, .width = 0.45e-9, .period = 1e-9 } });
-    var buffer: [8]u8 = undefined;
-    for (0..stages) |stage| {
-        const out = b.node(std.fmt.bufPrint(&buffer, "o{}", .{stage}) catch unreachable);
-        try downs.instance(&b, &.{ out, gate, ground, ground }, &.{});
-        try ups.instance(&b, &.{ out, gate, vdd, vdd }, &.{});
-        b.capacitor(out, ground, 2e-15);
-        gate = out;
-    }
-    return b.finish();
 }
 
 test "a Newton step with the inner nodes taken out inside each transistor is the expanded matrix's, at rest and in a step of time" {
@@ -178,7 +140,7 @@ test "a transistor whose every terminal is on a source keeps its inner nodes in 
     const gpa = testing.allocator;
     var b: core.circuit.Builder = try .init(gpa, .{ .nodes = 2, .name_bytes = 2, .voltage_sources = 2, .batches = 1 });
     errdefer b.deinit();
-    const card = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &nfet);
+    const card = try device.prepare(gpa, .bsim4va, cards.sky130_nfet_01v8.parameters, &sky130.nfet);
     defer gpa.free(card);
     const transistors = try device.productionCard(&b, .bsim4va, card, 1);
     const drain = b.node("d");
@@ -259,4 +221,18 @@ test "a start given by its nodes alone puts the inner nodes where they rest" {
     }
     try testing.expectEqual(tight[0].steps[0].accepted, tight[1].steps[0].accepted);
     try expectNear(tight[0].results[0], tight[1].results[0], 1e-3);
+}
+
+test "SkyWater's own transistors have kernels, which replay" {
+    // Oracle: the call every circuit is built with, which takes the first kernel whose shape admits the card. A card
+    // without one is right all the same and takes thirty times as long, so nothing else would tell.
+    const gpa = testing.allocator;
+    var circuit = try chain(gpa, 1);
+    defer circuit.deinit();
+    for (circuit.batches) |batch| {
+        try testing.expect(std.mem.startsWith(u8, @tagName(device.kindOf(batch)), "bsim4va_sky130_"));
+        // The four terminals and the three nodes of the body network, none for noise nobody asks for.
+        try testing.expectEqual(7, device.layoutOf(device.kindOf(batch)).unknown_count);
+        try testing.expect(assembly.canReplay(batch));
+    }
 }
