@@ -13,6 +13,7 @@ import bisect
 import csv
 import glob
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -297,10 +298,20 @@ def rows_of_core(d, out):
 
 def once(name, word, d):
     stem = os.path.join("/dev/shm", f"coverage.{name}.{word}")
-    record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": {}, "core": {}, "stood in": []}
+    record = {"transistors": d.transistors(), "nodes": len(d.nodes), "ngspice": rivals(d, stem)}
+    record |= ours(d, stem, word)
+    for end in (".cir", ".data", ".txt"):
+        if os.path.exists(stem + end):
+            os.remove(stem + end)
+    return record
+
+
+def rivals(d, stem):
+    """ngspice's four ways of solving, by name."""
+    ran = {}
     variants = (("Sparse", "", "ng", 0), ("KLU", "klu", "ng", 0), ("Sparse, 4", "", "ng-omp", 4), ("KLU, 4", "klu", "ng-omp", 4))
     for tag, solver, binary, threads in variants if len(d.nodes) < 2000 else [variants[k] for k in (1, 3, 0, 2)]:
-        taken = [r["seconds"] for r in record["ngspice"].values() if r["seconds"]]
+        taken = [r["seconds"] for r in ran.values() if r["seconds"]]
         try:
             os.sched_setaffinity(0, cores(threads or 1))
             runs, spent = [], 1.0
@@ -310,10 +321,22 @@ def once(name, word, d):
                 if spent is None or spent > 5 or taken and spent > 2 * min(taken):
                     break
         except deck.Unsupported as error:
-            record["ngspice"] = {"refused": {"seconds": None, "said": str(error)}}
+            ran = {"refused": {"seconds": None, "said": str(error)}}
             break
         said = [line.strip() for line in log.splitlines() if re.search(r"error|too small|no convergence|aborted|stopped", line, re.I)]
-        record["ngspice"][tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if solver == ("" if len(d.nodes) < 2000 else "klu") and not threads else []}
+        ran[tag] = {"seconds": min(runs) if None not in runs else None, "steps": steps_of(log), "said": "; ".join(said)[:200], "whole": whole(d, rows), "rows": rows if solver == ("" if len(d.nodes) < 2000 else "klu") and not threads else []}
+    return ran
+
+
+def driver():
+    """The driver by its bytes, so that a row says which core it timed."""
+    with open(DRIVER, "rb") as file:
+        return hashlib.sha256(file.read()).hexdigest()[:12]
+
+
+def ours(d, stem, word):
+    """The core on one core and on four."""
+    record = {"driver": driver(), "core": {}, "stood in": []}
     try:
         text = d.core_text()
         if d.analysis[0] != "op" and d.analysis[0] != "tran" or len(d.watch) > 64:
@@ -331,9 +354,6 @@ def once(name, word, d):
                 break
     except deck.Unsupported as error:
         record["core"] = {"1": {"status": f"no way in: {error}", "seconds": None}}
-    for end in (".cir", ".data", ".txt"):
-        if os.path.exists(stem + end):
-            os.remove(stem + end)
     return record
 
 
@@ -348,13 +368,16 @@ def timed():
     for name in names():
         for word, d in decks(name) or ():
             path = os.path.join(folder, f"{name}.{word}.json")
-            if os.path.exists(path):
+            old = json.load(open(path)) if os.path.exists(path) else None
+            if old and old.get("driver") == driver():
                 continue
             if time.time() - began > 300:
                 print("more to do", flush=True)
                 return
-            record = once(name, word, d)
+            record = {**old, **ours(d, os.path.join("/dev/shm", f"coverage.{name}.{word}"), word)} if old else once(name, word, d)
             waves = {side: {tag: r.pop("rows", []) for tag, r in record[side].items()} for side in ("ngspice", "core")}
+            if old:
+                waves["ngspice"] = json.load(gzip.open(path[:-4] + "waves.gz", "rt"))["ngspice"]
             with gzip.open(path[:-4] + "waves.gz", "wt", compresslevel=1) as file:
                 json.dump(waves, file)
             with open(path, "w") as file:
