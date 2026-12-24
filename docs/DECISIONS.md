@@ -2192,7 +2192,8 @@ VerA, no NaN at the 5,000 points, the four PSP103 shapes in
 `build/shapes.zig` (`TYPE` 1 and -1, the defaults at 1 um by 0.1 um, with
 and without units), and `tests/model_kernels.zig`, `tests/models.zig` and
 `tests/bypass` green. Until then
-a PSP103 card runs VerA's evaluation, as before.
+a PSP103 card runs VerA's evaluation, as before. (VK11: the
+cause was the limit on followed regions, not the products.)
 
 **VK8. Two decisions the kernels moved, and what is open.**
 - *The planner counts a model's outputs, not its kernel's*
@@ -2325,6 +2326,36 @@ name; the device interface stays. Not built. The MOS levels 1 to 9 keep 24: real
 their capacitances follow the voltage. VerA's `bsim4va` keeps one held
 variable (`VxNVt`), which is read only for a value of `igcmod` the model does
 not define; no kernel has it.
+
+**VK11. PSP103's kernel: a product needs a factor only where the other can be nonzero. (The line below was committed before any code and any run, 23 December 2026.)**
+Request 48, for the reason in VK7. The change is in VerA (`src/codegen/device/kernel/guards.zig`); here come back the four shapes that 0c32a9e took out.
+The 5,000 points: drain, gate, source and bulk each from 0, 0.35, 0.7 and 1.2 V at 2,500 of them, and uniform within 1.2 V either side of ground at the other 2,500, on each shape, seeds in the test.
+*The line.*
+- None of the 5,000 points gives a current, a charge or a partial that is not finite, on any of the four shapes, at widths 1 and 4.
+- Every value and partial is within 1e-12 of VerA's own evaluation of the card, relative to the largest entry of its plane at that point (currents, charges, conductances, capacitances). Where one is not,
+  ngspice 47 with the same `psp103.va` through OSDI decides, by its operating point and its small-signal currents, and the kernel must be the nearer of the two.
+- BSIM4's seven kernels: the same operation counts, the same bits at 5,000 points of their own.
+- c6288 (`research/rivals/c6288.py`) on one core, the product right and the last crossing within 0.1 ps of today's: at most 0.45 of the time of `main` 6c8c5d54, by pairs, and at least 3 times ngspice 47's speed.
+- The model library builds in at most 15 s more, by the clock, on as many cores.
+- VerA's whole `zig build test` ends with exit code 0, or with the one step that failed before us and no other.
+If the 172 of the 178 points nobody has walked back have another cause, the work stops there and the lead decides.
+A miss of any of these is a stop, not a wider line.
+
+*The result: two parts missed (nearer to ngspice, and the library's build time), the others met; not landed, the lead decides.* 23 December 2026, VerA f1bd00a0c (a local clone, not published), core e85caef6, ngspice 47.
+*The cause was not the one request 48 names.* The NaN comes out where VK7 says, in a product whose other factor is a selected zero, at all 250, 270, 290 and 324 bad points of 5,000 on the four old shapes. But the rule asked for (a factor needed only where the other can be nonzero) was written and changed no byte of a kernel, and is not kept. What lost the guard is `followed_max`: a value read in more than four regions forgot the innermost condition of the deepest, in PSP103 the one on `xg`. VerA now keeps the conditions all the regions share.
+
+| The line | Measured | |
+|---|---|---|
+| every point finite | 0 of 5,260 bad on the four old shapes and the two new, widths 1 and 4; 0 on c6288's own two cards, width 4 | met |
+| within 1e-12 of VerA, or nearer to ngspice 47 | charges and capacitances within 2.2e-14 everywhere. On the four old shapes 60 of 84,160 planes are past 1e-12: currents by up to 2.6e-8 of some 0.4 pA (1.4e-20 A), conductances by up to 5.7e-12. These are 28 different ones: VerA is nearer to ngspice at 22, the kernel at 6 | **missed** |
+| BSIM4's kernels unchanged | all seven byte-equal as text | met |
+| c6288, one core, at most 0.45 | 54.37 to 16.47 s and 56.42 to 17.54 s, alone: 0.30 and 0.31; 2,855 iterations both; product equal, last crossing 2e-9 ps apart, outputs within 3.3e-9 V | met |
+| at least 3 times ngspice 47 | 150.4 s in the same turn: 8.8 times | met |
+| library at most 15 s longer | empty cache, 8 jobs, others building: 130 to 255 s and 201 to 239 s. Processor time of the two objects: 132 s | **missed** as measured; not measured on a quiet machine |
+| VerA's `zig build test` | exit code 0, with its conformance suite checked out | met |
+
+*What the first miss is worth.* At most of the 28 VerA and ngspice agree to 1e-13 or better, because they round one formula in one order. Against 60 digits of the kernel's own expression, at the 14 of the two shapes with units, the kernel is the nearer at 8 and VerA at 6, both off by the same size: a cancellation neither resolves.
+*The shapes.* The default card serves no circuit: its gate overlaps nothing (`LOV` = 0), and c6288's cards were refused by all four shapes. With `LOV` given, one general shape a polarity takes them, at the 20.3 s (under load) that shapes made of the deck's own cards took. So two shapes, not four. They do not take a card with `SWIGATE`, `SWGIDL`, `SWJUNCAP`, `SWEDGE`, `SWNUD`, `SWDELVTAC`, `SWQSAT` or `SWQPART` on, with `SWGEO`, `QMC`, `NPO`, `THEMUO` or `FNTO` at 0, or with a saturation exponent `ax` that is a whole number: each such set is a shape of its own, and until then its card runs VerA's evaluation.
 
 ## What a model costs and how wide it runs (branch `kernel-rows`)
 
