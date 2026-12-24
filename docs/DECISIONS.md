@@ -2460,9 +2460,13 @@ before the card (now the card first). Shapes differ where a card fixes a whole e
 - 5,260 points a shape, half on ties, widths 1 and 4: all finite, at most 5.2e-13 of the plane's largest from VerA's (12 of 16 under 3e-14). 49 ns an evaluation on `ecl_chain_1k`.
 - **Missed: the same steps.** `colpitts.tran` takes 2,404 for 2,422, its iterations within 0.2%. It is an oscillator: `is` moved by 1 to 5 parts in 1e14 takes the
   code before the kernels to between 2,382 and 2,421. Every other transient keeps its steps, and iterations within 0.2%.
+- **Missed: iterations within 1%,** on two rows, also by rounding. `vreg.dc` takes 220 for 201; with `bf` or `vaf` moved by 1 to 7 parts in 1e14 it takes 201 to 313 without
+  the kernels and 199 to 313 with them. `ecl_chain_1k.op` takes 1,274 for 1,372, all in a gmin rung that fails either way; nudged, 1,276 to 1,373 and 1,223 to 1,275. The other sweeps and operating points
+  take the same count. (First seen after the merge with `main`: the comparison had read the transient's counters, which a sweep leaves at zero.)
 - **Missed by 3 s: the library's time.** The eight objects take 26 s, the programs that write them 7 more.
 - The 141 decks without a bipolar keep their bytes.
 *Against ngspice 47*, both run again side by side, one core: 0.43 to 4.5, **1.0 in the middle** of 15 rows (0.67 of 16 before; `bandgap.tran` is refused for its MOS1's charge);
+(On the tree merged with `main`, with the shapes against without: `ecl_chain_1k` 0.32, `mcnc_opampal` 0.45, `mcnc_latch` 0.52, `gilbert_mixer.tran` 0.50, `vreg` 0.52, `linear_supply` 0.91.)
 `ecl_chain_1k` 2.30, `gilbert_mixer.tran` 1.27, `mcnc_opampal` 1.00, `vreg` 0.73, `bandgap.dc` 0.43. Less than the 1.5 expected. Evaluation is now 20 to 50% of a run; the rest is
 assembly, factor and steps, and on `linear_supply` and `bandgap` devices without a kernel, the diode and MOS1.
 
@@ -3333,6 +3337,8 @@ start, every BSIM4 deck its bytes and its time. *Held.* They start plainly
 now: `schmitt_sweep` 0.45 to 0.57 of the time, `bandgap` 0.26 to 0.30. Of 121
 open decks ten change their start, every one with bipolars; operating points of BSIM4 take 1.00 to
 1.01, and a circuit of one bipolar 3 us more for the question.
+*VK12 broke it on the way in:* every model with a kernel counted as gated, which was true while only MOS models had them; with the bipolar's, `vreg`'s sweep took 1,776
+iterations for 220. A test asks a card of every kernel now.
 *Missed on the way:* asking every card cost a BSIM4 operating point of 66 us
 another 43, and counting the rest as nothing sent `lc_vco` to the plain start.
 
