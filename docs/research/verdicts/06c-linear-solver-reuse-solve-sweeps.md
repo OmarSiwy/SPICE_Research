@@ -425,6 +425,12 @@ Conventions as in [06a](06a-linear-solver-factor.md). The question that decides 
 - **Measured** ([log](../../../research/held/logs/held-blind.txt), DECISIONS HF15). `ab_opamp` behind the pinned held factor 0.124 mV off, then 0; 120 other decks keep every byte, and all 127 at the defaults. The least pivot of 123 decks is 1.6e-7 there and 1.1e-5 on the next.
 - **Lesson.** The 3 mV `steps` found were MOS 2's charge for the most part and the solve for 0.12. A BSIM4 opamp with the same pair behind its output has the same fault, a thousand times smaller.
 
+### taken-short The currents' matrix copied by one array in place of three lists: DISCARDED
+
+- **What it is.** `taken.zig` copies the matrix of the nodes that stay by the slot each entry is, what else feeds some, and the entries no slot feeds. One array that says where each slot goes says the same; the gone nodes' rows by the library's sort in place of a counting sort.
+- **Measured, 2026-12-24** ([log](../../../research/held/logs/taken-short.txt)). Same bytes, 22 lines fewer for the 25 its line asked, and slower: `logic_10k` with an ammeter 1.02 at one core and 1.07 at four, the others 1.00 to 1.01.
+- **Lesson.** The three lists are there so that every entry is written once. The file is as short as its speed allows.
+
 ### held-shape The held factor's shape tried at a step that circuits take: OPEN
 
 - **What it is.** Whether a circuit may have a held factor is asked once, of its matrix at a step of 1 ps. One pair of nodes with 0.3 pF or more between them and 100 Mohm to the rest has no positive pivot there, and the whole circuit goes to the exact factor for good.
