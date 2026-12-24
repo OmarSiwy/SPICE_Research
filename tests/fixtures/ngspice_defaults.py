@@ -38,6 +38,9 @@ CARDS = {
     "vbic": ("vbic13_4t", "q", ("npn", "pnp"), "level=4 is=5e-18 ibei=2e-20 ibci=1e-20 cje=3e-14 cjc=8e-15 cjcp=1.5e-14 isp=1e-19 tf=1.2e-12 rcx=8 rbx=12 re=2 rs=20", "", BIPOLAR, ""),
     "bsim4_delvto": ("bsim4va", "m", ("nmos", "pmos"), "", "w=1e-6 l=1e-7 delvto=-0.05", [(d / 3, g / 4, b / 3) for d, g, b in MOS], ""),
     "bsim4_ends": ("bsim4va", "m", ("nmos", "pmos"), "rsh=20", "w=1e-6 l=1e-7 nrd=3 nrs=1", SHORT, ""),
+    # A wide finger has a fraction of a square, and a layout's reader may give a fraction of a finger.
+    "bsim4_squares": ("bsim4va", "m", ("nmos", "pmos"), "rsh=473", "w=3e-6 l=1.5e-7 nrd=0.0467 nrs=0.5", SHORT, ""),
+    "bsim4_fingers": ("bsim4va", "m", ("nmos", "pmos"), "geomod=1 rgeomod=1 rsh=20 cjs=1e-3 cjsws=1e-10 dmcg=1e-7 dmci=1e-7", "w=3e-6 l=1.5e-7 nf=2.5", SHORT, ""),
     "bsim4_gate": ("bsim4va", "m", ("nmos", "pmos"), "rgatemod=2 rshg=5", "w=1e-6 l=1e-7", SHORT, ""),
     "sky130_rf": ("bsim4va", "m", ("nmos", "pmos"), "sky130_rf_01v8_tt.sp", "w=1.65e-6 l=1.5e-7 nrd=0 nrs=0", SHORT, ""),
 }

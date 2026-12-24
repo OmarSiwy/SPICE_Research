@@ -49,6 +49,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
 
 // Changed for this core on 24 December 2026, in its equations where they were not b4ld.c's (docs/DECISIONS.md M14):
 // - the ends at rdsmod = 0: rsh with nrd, nrs or rgeomod is a resistance and not a short (OpenFAT/ESpice 0830f89f);
+// - nrd, nrs and nf are real, as in bsim4def.h: whole numbers here, they rounded a layout's 0.05 squares to none;
 // - the gate at rgatemod = 2: its resistance once, not a second time beside the series value that holds it;
 // - the gate at rgatemod = 3: the overlaps' charge at the middle node, which was summed (qgmid) and reached no contribution;
 // - GIDL and GISL at rdsmod = 1: from the gate's volts behind the depleted gate again, not those the resistances smoothed;
@@ -129,7 +130,7 @@ Attribution-NonCommercial 4.0 International (CC-BY-NC 4.0)
  * for multi-fingers and various GEO and RGEO options.
  */
 `define BSIM4NumFingerDiff(nf, minSD, nuIntD, nuEndD, nuIntS, nuEndS) \
-    if ((nf%2) != 0) begin \
+    if (floor(nf / 2.0) * 2.0 != floor(nf)) begin \
         nuEndD = 1.0; \
         nuEndS = 1.0; \
         nuIntD = 2.0 * max((nf - 1.0) / 2.0, 0.0); \
@@ -578,7 +579,7 @@ module bsim4va(d, g, s, b);
     `MPIcc( type           ,1              ,""            ,-1          ,1           ,"NMOS=1 PMOS=-1" )
     `IPRoz( l              ,10u            ,"m"                                     ,"Length" )
     `IPRoz( w              ,10u            ,"m"                                     ,"Total width including fingers" )
-    `IPIco( nf             ,1              ,""            ,1           ,inf         ,"Number of fingers" )
+    `IPRco( nf             ,1              ,""            ,1           ,inf         ,"Number of fingers" )
     `IPRnb( nrs            ,1.0            ,""                                      ,"Number of squares in source" )
     `IPRnb( nrd            ,1.0            ,""                                      ,"Number of squares in drain" )
     `IPRnb( as             ,0.0            ,""                                      ,"Source to Substrate Junction Area" )
@@ -1498,7 +1499,7 @@ module bsim4va(d, g, s, b);
     real BSIM4grgeltd, BSIM4Pseff, BSIM4Pdeff, BSIM4Aseff, BSIM4Adeff;
     real BSIM4l, BSIM4w, BSIM4drainArea, BSIM4sourceArea;
     real BSIM4drainPerimeter, BSIM4sourcePerimeter;
-    integer BSIM4drainSquares, BSIM4sourceSquares;
+    real BSIM4drainSquares, BSIM4sourceSquares; // double in bsim4def.h: a wide finger has a fraction of a square
     real BSIM4sourceConductance, BSIM4drainConductance, BSIM4rbdb, BSIM4rbsb;
     real BSIM4rbpb, BSIM4rbps, BSIM4rbpd;// BSIM4icVDS, BSIM4icVGS, BSIM4icVBS;
     real BSIM4qinv, BSIM4cbd, BSIM4cbs, BSIM4gbd, BSIM4gbs;
@@ -1506,7 +1507,8 @@ module bsim4va(d, g, s, b);
     real BSIM4qbs, BSIM4qbd;
     //    real BSIM4qchqs;
 
-    integer BSIM4nf, BSIM4mode, BSIM4trnqsMod, BSIM4acnqsMod;
+    real    BSIM4nf; // double in bsim4def.h, its parity by its whole part (b4geo.c)
+    integer BSIM4mode, BSIM4trnqsMod, BSIM4acnqsMod;
     integer BSIM4rbodyMod, BSIM4rgateMod, BSIM4geoMod, BSIM4rgeoMod;
     integer BSIM4sourceNode, BSIM4drainNode;
     integer BSIM4capMod, BSIM4dioMod, BSIM4rdsMod, BSIM4paramChk, BSIM4fnoiMod;
