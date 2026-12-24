@@ -86,8 +86,8 @@
         .{ .name = "fixture_case_signature", .glob = "tests/registry/case_signature", .contract = "case", .linked = "fixture_analyses", .imports = .{ "core", "probe", "registry" } },
     },
 
-    // The programs, one compilation of the core for all four: tools/programs.zig runs the one its name says.
-    .programs = .{ "circuit-core", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath" },
+    // The programs, one compilation of the core for all five: tools/programs.zig runs the one its name says.
+    .programs = .{ "circuit-core", "circuit-spice", "circuit-core-bench", "circuit-core-calibrate", "circuit-core-hotpath" },
 
     // The programs under research/ that time and compare the core, each a step that installs it, built as `-Doptimize` and
     // `-Dprobe` say. `check` type-checks them all, so that a rename in the core cannot break one unseen.

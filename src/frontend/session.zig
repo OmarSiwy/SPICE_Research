@@ -39,10 +39,14 @@ pub const Asked = struct {
     settings: Settings = .{},
     accuracy: core.Accuracy = .{},
     method: @FieldType(Row("tran"), "method") = .trapezoid,
+    /// The longest step of a transient that names none; 0 for ngspice's own bound.
+    longest: f64 = 0,
 };
 
-/// A query's card, a row of `Outline.controls`, and the first time it prints.
-pub const Ask = struct { control: u32, from: f64 = 0 };
+/// A query's card, a row of `Outline.controls`; the first time a transient
+/// prints; how far a small signal is turned, in degrees; and what the axis of
+/// a sweep is called.
+pub const Ask = struct { control: u32, from: f64 = 0, phase: f64 = 0, scale: []const u8 = "" };
 
 /// Reads the option and temperature cards, and the step and end of the first
 /// transient. An option nothing here reads is named once and set aside.
@@ -84,6 +88,7 @@ pub fn session(evaluator: *Evaluator, asked: *const Asked, built: *const Built, 
         if (pass.control != outlines.none and pass.control != row) continue;
         if (pass.point) {
             try asker.query("op", 0);
+            asker.asks.items[0].scale = try asker.scaleOf(try passes.sweepOf(evaluator, control));
             break;
         }
         if (pass.part != .all and (control.kind == .tran) != (pass.part == .moving)) continue;
@@ -154,13 +159,20 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
             }
             const settings = &asked.settings;
             if (item.key != 0) {
-                const into: ?*f64 = if (std.mem.eql(u8, name, "scale")) &settings.scale else if (std.mem.eql(u8, name, "temp")) &settings.temperature else if (std.mem.eql(u8, name, "tnom")) &settings.nominal else null;
-                if (into) |field| {
-                    field.* = try evaluator.value(cursor);
-                    continue;
-                }
-                if (std.mem.eql(u8, name, "wnflag")) {
-                    settings.by_finger = try evaluator.value(cursor) != 0;
+                if (std.meta.stringToEnum(Option, name)) |known| {
+                    const value = try evaluator.value(cursor);
+                    switch (known) {
+                        .scale => settings.scale = value,
+                        .temp => settings.temperature = value,
+                        .tnom => settings.nominal = value,
+                        .wnflag => settings.by_finger = value != 0,
+                        .rshunt => settings.shunt = 1 / value,
+                        .gshunt => settings.shunt = value,
+                        .cshunt => settings.shunt_farads = value,
+                        .delmax => asked.longest = value,
+                        .maxord => if (value != 2) return refuse(evaluator, .unsupported, item.place, "an order of {d} is not built: a transient runs at order two", .{value}),
+                        .xmu => if (value != 0.5) return refuse(evaluator, .unsupported, item.place, "a damped trapezoid is not built", .{}),
+                    }
                     continue;
                 }
                 if (try accuracy(evaluator, cursor, &asked.accuracy, name)) continue;
@@ -172,8 +184,14 @@ fn option(evaluator: *Evaluator, control: Control, cursor: *Cursor, asked: *Aske
     }
 }
 
+/// The options this reader looks at itself; the core's own are the fields of `core.Accuracy`.
+const Option = enum { scale, temp, tnom, wnflag, rshunt, gshunt, cshunt, delmax, maxord, xmu };
+
 /// Sets the field of the core's options called `name`; false when there is none.
-fn accuracy(evaluator: *Evaluator, cursor: *Cursor, into: *core.Accuracy, name: []const u8) Error!bool {
+fn accuracy(evaluator: *Evaluator, cursor: *Cursor, into: *core.Accuracy, written: []const u8) Error!bool {
+    // HSPICE's names for four of them.
+    const others: std.StaticStringMap([]const u8) = .initComptime(.{ .{ "relv", "reltol" }, .{ "absv", "vntol" }, .{ "absi", "abstol" }, .{ "gmindc", "gmin" } });
+    const name = others.get(written) orelse written;
     inline for (@typeInfo(core.Accuracy).@"struct".field_names) |field| if (std.mem.eql(u8, name, field)) {
         const at = cursor.place();
         const value = try evaluator.value(cursor);
@@ -234,19 +252,18 @@ const Asker = struct {
                 const swept = try asker.source(cursor);
                 try asker.dc.append(arena, .{ .swept = .{ .source = swept }, .start = sweep.inner.start, .stop = sweep.inner.stop, .step = sweep.inner.step });
                 try asker.query("dc", asker.dc.items.len - 1);
+                asker.asks.items[asker.asks.items.len - 1].scale = try asker.scaleOf(sweep);
             },
             .ac => {
                 const sweep = try asker.sweepOf(control, cursor);
-                const signals = asker.built.signals;
-                var driving: ?usize = null;
-                for (signals, 0..) |signal, row| if (signal.magnitude != 0) {
-                    if (driving != null) return asker.refuse(.unsupported, asker.built.names.sources[row].place, "a second source with a small signal is not built", .{});
-                    driving = row;
+                const before = asker.ac.items.len;
+                // Small signals add: each source is asked alone, and `Answers` turns and sums them.
+                for (asker.built.signals, 0..) |signal, row| if (signal.magnitude != 0) {
+                    try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signal.magnitude, .sweep = sweep });
+                    try asker.query("ac", asker.ac.items.len - 1);
+                    asker.asks.items[asker.asks.items.len - 1].phase = signal.phase;
                 };
-                const row = driving orelse return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
-                if (signals[row].phase != 0) return asker.refuse(.unsupported, asker.built.names.sources[row].place, "a small signal with a phase is not built", .{});
-                try asker.ac.append(arena, .{ .source = .from(row), .magnitude = signals[row].magnitude, .sweep = sweep });
-                try asker.query("ac", asker.ac.items.len - 1);
+                if (asker.ac.items.len == before) return asker.refuse(.form, control.card, "no source has a small signal ('ac 1')", .{});
             },
             .tran => try asker.transient(control, cursor),
             .noise => {
@@ -278,7 +295,7 @@ const Asker = struct {
                 _ = cursor.name();
                 const sources = asker.built.circuit.voltage_sources;
                 const row = for (sources.plus, sources.minus, 0..) |plus, minus, row| {
-                    if (plus == ends[0] and minus == ends[1]) break row;
+                    if (plus == ends[0] and minus == ends[1] and !asker.built.names.sources[row].drives) break row;
                 } else return asker.refuse(.unknown, control.card, "no voltage source stands between the input's nodes", .{});
                 try asker.pz.append(arena, .{ .source = .from(row), .output = core.circuit.Circuit.unknownOf(output) });
                 try asker.query("pz", asker.pz.items.len - 1);
@@ -307,7 +324,8 @@ const Asker = struct {
             rest[count] = try evaluator.value(cursor);
             count += 1;
         }
-        const from, const longest = rest;
+        const from, var longest = rest;
+        if (longest == 0) longest = asker.asked.longest;
         if (!(from >= 0) or !(from < end) or !(longest >= 0)) return asker.refuse(.value, control.card, "a transient from {e} to {e} by {e} at most", .{ from, end, longest });
         var row: Row("tran") = .{ .end = end, .print_step = step, .step_max = longest, .method = asker.asked.method };
         // ngspice's own bound rests on what is printed, the core's on the whole run.
@@ -315,6 +333,14 @@ const Asker = struct {
         if (given) {
             const values = try asker.arena.alloc(f64, asker.built.circuit.unknown_count);
             @memset(values, 0);
+            // A node a source holds against ground starts where the source does.
+            const circuit = &asker.built.circuit;
+            const sources = &circuit.voltage_sources;
+            for (sources.plus, sources.minus, sources.shapes, sources.parameter_starts[0..sources.plus.len]) |plus, minus, shape, first| {
+                const volts = core.circuit.waveform.value(shape, sources.parameters[first..], 0);
+                if (minus == core.circuit.ground) values[plus.index()] = volts;
+                if (plus == core.circuit.ground) values[minus.index()] = -volts;
+            }
             for (asker.initial.items) |told_node| values[told_node.node.index()] = told_node.volts;
             row.start = .{ .initial = values };
         } else if (asker.initial.items.len != 0) {
@@ -323,6 +349,11 @@ const Asker = struct {
         try asker.tran.append(asker.arena, row);
         try asker.query("tran", asker.tran.items.len - 1);
         asker.asks.items[asker.asks.items.len - 1].from = from;
+    }
+
+    fn scaleOf(asker: *Asker, sweep: passes.Sweep) Allocator.Error![]const u8 {
+        const name = try asker.arena.dupe(u8, sweep.scale());
+        return std.ascii.lowerString(name, name);
     }
 
     fn query(asker: *Asker, comptime analysis: []const u8, row: usize) Allocator.Error!void {
@@ -350,13 +381,13 @@ const Asker = struct {
         return sweep;
     }
 
-    /// The row of the voltage source called next.
+    /// The row of the source called next: a current source's is the voltage that drives it.
     fn source(asker: *Asker, cursor: *Cursor) Error!@FieldType(Row("ac"), "source") {
         _ = cursor.peek();
         const at = cursor.place();
         const word = cursor.word();
         for (asker.built.names.sources, 0..) |named, row| if (std.ascii.eqlIgnoreCase(named.name, word)) return .from(row);
-        return asker.refuse(.unknown, at, "no voltage source is called '{s}'", .{word});
+        return asker.refuse(.unknown, at, "no source is called '{s}'", .{word});
     }
 
     /// `v(node)` or `i(source)`: the unknown it is.
@@ -367,7 +398,11 @@ const Asker = struct {
         if (!cursor.take('(')) return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{});
         const found: core.UnknownId = switch (what) {
             names.of("v") => core.circuit.Circuit.unknownOf(try asker.node(cursor)),
-            names.of("i") => .from(asker.built.circuit.voltage_sources.first_branch.index() + (try asker.source(cursor)).index()),
+            names.of("i") => current: {
+                const row = (try asker.source(cursor)).index();
+                if (asker.built.names.sources[row].drives) return asker.refuse(.unsupported, at, "the current of a current source is no unknown", .{});
+                break :current .from(asker.built.circuit.voltage_sources.first_branch.index() + row);
+            },
             else => return asker.refuse(.form, at, "an output is 'v(node)' or 'i(source)'", .{}),
         };
         if (!cursor.take(')')) return asker.refuse(.unsupported, at, "an output between two nodes is not built", .{});

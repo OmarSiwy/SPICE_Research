@@ -12,6 +12,7 @@
 //! - `pub fn nameOf(letter: u8, level: f64) ?[]const u8`
 //! - `pub fn kindOf(name: []const u8) ?device.Kind`
 //! - `pub fn polarityOf(name: []const u8) ?[]const u8`
+//! - `pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8`
 //! - `pub fn isBinned(name: []const u8) bool`
 //! - `pub fn inMetres(name: []const u8, parameters: []device.Parameter) void`
 //! - `pub fn isShaped(name: []const u8) bool`
@@ -52,6 +53,20 @@ pub fn polarityOf(name: []const u8) ?[]const u8 {
     return "type";
 }
 
+/// What model `model` calls the parameter ngspice also spells `written`; null
+/// for a name with one spelling. ngspice's tables give both one number.
+pub fn synonymOf(model: []const u8, written: []const u8) ?[]const u8 {
+    for (synonyms) |row| {
+        if (std.mem.findScalar(u8, row[0], '*') == null and !std.mem.eql(u8, row[0], model)) continue;
+        var pairs = std.mem.tokenizeScalar(u8, row[1], ' ');
+        while (pairs.next()) |pair| {
+            const split = std.mem.findScalar(u8, pair, '=').?;
+            if (std.ascii.eqlIgnoreCase(pair[0..split], written)) return pair[split + 1 ..];
+        }
+    }
+    return null;
+}
+
 /// Whether ngspice picks among the bins of model `name` by a transistor's length and width.
 pub fn isBinned(name: []const u8) bool {
     return std.mem.eql(u8, name, "bsim3") or std.mem.eql(u8, name, "bsim4va") or std.mem.startsWith(u8, name, "hisim");
@@ -90,6 +105,7 @@ const types: std.StaticStringMap(Type) = .initComptime(.{
     .{ "nhfet", Type{ .letter = 'z' } },                         .{ "phfet", Type{ .letter = 'z', .polarity = -1 } },
     .{ "r", Type{ .letter = 'r' } },                             .{ "res", Type{ .letter = 'r' } },
     .{ "c", Type{ .letter = 'c' } },                             .{ "cap", Type{ .letter = 'c' } },
+    .{ "l", Type{ .letter = 'l' } },                             .{ "ind", Type{ .letter = 'l' } },
     // The names a deck written for OSDI loads its models under.
     .{ "psp103va", Type{ .letter = 'm', .name = "psp103" } },    .{ "psp103tva", Type{ .letter = 'm', .name = "psp103t" } },
     .{ "psp104va", Type{ .letter = 'm', .name = "psp104" } },    .{ "psp104tva", Type{ .letter = 'm', .name = "psp104t" } },
@@ -112,6 +128,20 @@ const levels = [_]struct { u8, f64, []const u8 }{
     .{ 'z', 4, "mesa" },       .{ 'z', 5, "hfet1" },        .{ 'z', 6, "hfet2" },
 };
 
+/// Per model `written=read`, from the parameter tables of ngspice 47
+/// (`spicelib/devices/*/`, two names with one number, where the engine's
+/// source has one of them); `*` is any model, asked last.
+const synonyms = [_][2][]const u8{
+    .{ "diode", "tref=tnom trs1=trs cj0=cjo cj=cjo pb=vj ik=ikf nz=nbv ctc=cta tvj=tpb vb=bv vrb=bv var=bv ib=ibv tbv1=tcv" },
+    .{ "gummel_poon", "tref=tnom va=vaf ik=ikf vb=var vje=pe me=mje vjc=pc mc=mjc csub=cjs ccs=cjs vjs=ps ms=mjs trb=trb1 trc=trc1 tre=tre1 nk=nkf" },
+    .{ "vbic13_4t", "tref=tnom v0=vo cbe0=cbeo cbc0=cbco qc0=qco xv0=xvo" },
+    .{ "mesa", "tphib=phib1 tggr=xchi alphat=tvto" },
+    .{ "vdmos", "vth0=vto vtotc=tcvth bex=mu" },
+    .{ "bsim3", "vtho=vth0" },
+    .{ "bsim4va", "vtho=vth0 lvtho=lvth0 wvtho=wvth0 pvtho=pvth0 delvt0=delvto" },
+    .{ "*", "vt0=vto" },
+};
+
 // ---- tests ----
 
 const testing = std.testing;
@@ -124,6 +154,14 @@ test "types and levels name ngspice's models" {
     try testing.expectEqualStrings("jtype", polarityOf("jfet").?);
     try testing.expectEqual(@as(?[]const u8, null), polarityOf("vdmos"));
     try testing.expectEqual(@as(?Type, null), typeOf("switch"));
+}
+
+test "a second spelling is the parameter ngspice gives the same number" {
+    // Oracle: ngspice 47 `dio.c`, `bjt.c` and `mos1.c`, by hand: `vb` is a breakdown in one and an Early voltage in the other.
+    try testing.expectEqualStrings("bv", synonymOf("diode", "VB").?);
+    try testing.expectEqualStrings("var", synonymOf("gummel_poon", "vb").?);
+    try testing.expectEqualStrings("vto", synonymOf("mos1", "VT0").?);
+    try testing.expectEqual(@as(?[]const u8, null), synonymOf("mos1", "vb"));
 }
 
 test "a mobility in square centimetres is one in square metres, and one in metres stays" {

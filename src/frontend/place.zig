@@ -9,6 +9,7 @@
 //!
 //! Contents:
 //! - `pub const Named = struct`: a source in its place.
+//! - `pub const hidden`: marks a node the deck does not have.
 //! - `pub const Names = struct`: what the deck calls the elements the core numbers.
 //!     - `pub fn of(all: *const Names, called: []const u8) ?Part`
 //! - `pub const Built = struct`: a circuit and what its deck calls its parts.
@@ -18,7 +19,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const Allocator = std.mem.Allocator;
 const core = @import("core");
-const device = @import("device");
+const engine = @import("device");
 const elaborate = @import("elaborate.zig");
 const names = @import("names.zig");
 const outlines = @import("outline.zig");
@@ -35,8 +36,14 @@ const Source = @import("source.zig").Source;
 const Variant = elaborate.Variant;
 const Error = Notes.Error;
 
-/// A source: its name with the path of its call, in small letters, and its card.
-pub const Named = struct { name: []const u8, place: Place };
+/// A source: its name with the path of its call, in small letters, and its
+/// card. `drives`: a current source, whose row of the circuit's table is the
+/// voltage that drives it.
+pub const Named = struct { name: []const u8, place: Place, drives: bool };
+
+/// Before the name of a node the deck does not have, which no deck can write:
+/// the control of a current source, and where the current of a source is felt.
+pub const hidden = 1;
 
 /// What the deck calls the elements the core numbers, each with the path of
 /// its call. The passive elements' lists are empty unless an analysis names them.
@@ -49,7 +56,7 @@ pub const Names = struct {
     devices: []const []const []const u8 = &.{},
 
     /// An element, and which of its values or noises.
-    pub const Part = struct { name: []const u8, part: []const u8 };
+    pub const Part = struct { name: []const u8, part: []const u8, drives: bool = false };
 
     /// The element the core calls `v3`, `r0`, `c1`, `cc2`, `batch2.0.4`,
     /// `diode.2.0.white` or `r1.thermal`; null for what is no element's.
@@ -61,7 +68,7 @@ pub const Names = struct {
         const row = std.fmt.parseInt(u32, head[kind.len..], 10) catch null;
         const rest = parts.rest();
         if (row) |at| {
-            if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest } else null;
+            if (std.mem.eql(u8, kind, "v")) return if (at < all.sources.len) .{ .name = all.sources[at].name, .part = rest, .drives = all.sources[at].drives } else null;
             for ([_]struct { []const u8, []const []const u8 }{ .{ "r", all.resistors }, .{ "c", all.grounded }, .{ "cc", all.coupling } }) |table| {
                 if (std.mem.eql(u8, kind, table[0])) return if (at < table[1].len) .{ .name = table[1][at], .part = rest } else null;
             }
@@ -119,6 +126,10 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         for (elaborate.device_letters) |letter| {
             for (variant.template.of(letter).tail) |tail| counts[variant.devices[letter - 'a'][tail].card] += times;
         }
+        // A current source is a voltage source and what it drives.
+        sizes.sources += times * variant.currents.len;
+        for (variant.drivers) |driver| counts[driver.card] += times;
+        for (variant.currents) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
         for ("rclv", [_]*u64{ &sizes.resistors, &sizes.capacitors, &sizes.coils, &sizes.sources }) |letter, size| size.* += times * variant.template.of(letter).place.len;
         for (variant.sources) |source| sizes.waveforms += times * if (source.shape) |shape| shape.parameterCount() else 0;
     }
@@ -137,15 +148,15 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .name_bytes = try fit(name_bytes),
         .voltage_sources = try fit(sizes.sources),
         .waveform_values = try fit(sizes.waveforms),
-        .resistors = try fit(sizes.resistors),
-        .capacitors = try fit(sizes.capacitors),
+        .resistors = try fit(sizes.resistors + if (elaborator.settings.shunt > 0) node_count else 0),
+        .capacitors = try fit(sizes.capacitors + if (elaborator.settings.shunt_farads > 0) node_count else 0),
         .batches = @intCast(batches),
     });
     errdefer builder.deinit();
-    const cards = try gpa.alloc(device.ProductionCard, counts.len);
+    const cards = try gpa.alloc(engine.ProductionCard, counts.len);
     defer gpa.free(cards);
     for (elaborator.cards.rows.items, counts, cards) |*card, count, *made| {
-        if (count > 0) made.* = try device.productionCard(&builder, card.model.kind.?, card.words, try fit(count));
+        if (count > 0) made.* = try engine.productionCard(&builder, card.model.kind.?, card.words, try fit(count));
     }
     var placer: Placer = .{
         .arena = arena,
@@ -153,7 +164,7 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
         .extents = extents,
         .builder = &builder,
         .cards = cards,
-        .coil = if (sizes.coils > 0) try device.card(&builder, .lrs, .{}, try fit(sizes.coils)) else null,
+        .coil = if (sizes.coils > 0) try engine.card(&builder, .lrs, .{}, try fit(sizes.coils)) else null,
         .globals = globals,
         .touched = touched,
     };
@@ -164,14 +175,20 @@ pub fn build(gpa: Allocator, elaborator: *const Elaborator) Error!Built {
     defer gpa.free(placer.lists);
     @memset(placer.lists, .empty);
     try placer.put(top, 0);
+    const settings = &elaborator.settings;
+    for (0..builder.node_count) |node| {
+        if (builder.name_bytes[builder.name_starts[node]] == hidden) continue;
+        if (settings.shunt > 0) builder.resistor(.from(node), core.circuit.ground, 1 / settings.shunt);
+        if (settings.shunt_farads > 0) builder.capacitor(.from(node), core.circuit.ground, settings.shunt_farads);
+    }
     try notes.settled();
     var circuit = try builder.finish();
     errdefer circuit.deinit();
     // The one value of the options a prepared card holds. The cards are this
     // circuit's own copies, and nothing has read them yet.
     if (elaborator.settings.gmin != 1e-12) for (circuit.batches) |batch| {
-        if (device.productionOf(device.kindOf(batch)) == null) continue;
-        device.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
+        if (engine.productionOf(engine.kindOf(batch)) == null) continue;
+        engine.setGmin(batch, @constCast(batch.card), elaborator.settings.gmin) catch |err|
             return notes.refuse(files, .card, elaborator.cards.rows.items[0].place, "a device refuses gmin={e}: {t}", .{ elaborator.settings.gmin, err });
     };
     // The batches as they were opened: every card an element uses, then the coils.
@@ -250,7 +267,12 @@ fn measure(arena: Allocator, variant: *const Variant, extents: []const Extent, t
     for (0..named) |node| {
         if (own.len == 0 or own[node] != outlines.none) extent.bytes += template.spelling(files, @intCast(node)).len;
     }
-    extent.nodes += extent.own;
+    // A node of the reader's own for each current source and each current followed.
+    const inner = template.of('i').place.len + template.of('f').place.len + template.of('h').place.len;
+    for ("ifh") |letter| for (template.of(letter).place) |place| {
+        extent.bytes += files.wordAt(place).len + 1;
+    };
+    extent.nodes += extent.own + inner;
     extent.ranks = own;
     extent.ports = ports;
     return extent;
@@ -285,8 +307,8 @@ const Placer = struct {
     elaborator: *const Elaborator,
     extents: []const Extent,
     builder: *Builder,
-    cards: []const device.ProductionCard,
-    coil: ?device.Card(.lrs),
+    cards: []const engine.ProductionCard,
+    coil: ?engine.Card(.lrs),
     globals: []NodeId,
     touched: []const bool,
     /// The nodes handed to the calls that are open, the innermost last.
@@ -376,49 +398,89 @@ const Placer = struct {
         }
     }
 
+    /// The voltage sources, then the current sources: each a voltage source
+    /// from ground to a node of its own, whose volts one card turns into amperes.
     fn putSources(placer: *Placer, variant: *const Variant, nodes: Nodes) Error!void {
+        const ground = core.circuit.ground;
         const rows = variant.template.of('v');
-        const settings = &placer.elaborator.settings;
-        for (rows.node, variant.sources, rows.place) |at, source, place| {
-            const plus, const minus = nodes.pair(at);
+        for (rows.node, variant.sources, rows.place, 0..) |at, source, place, row| {
+            const plus, var minus = nodes.pair(at);
             if (plus == minus) {
                 try placer.fault(.value, place, "both ends of this source are one node", .{});
                 continue;
             }
-            const waveform = core.circuit.waveform;
-            var values: [8]f64 = undefined;
-            const shape = source.shape orelse waveform.Shape{ .constant = source.constant orelse 0 };
-            // Where it stands at time zero: what the core solves an operating point at.
-            const start = switch (shape) {
-                .pwl => |corners| waveform.value(.pwl, &.{ 1, corners[0].time, corners[0].volts }, 0),
-                else => start: {
-                    shape.store(values[0..shape.parameterCount()]);
-                    break :start waveform.value(shape, values[0..shape.parameterCount()], 0);
-                },
-            };
-            const rest = source.constant orelse start;
-            placer.parted = placer.parted or (settings.clock != null and settings.rests and rest != start);
-            if (settings.clock != null and shape != .constant) placer.builder.voltageWaveform(plus, minus, shape) else placer.builder.voltageSource(plus, minus, rest);
-            placer.sources.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place });
-            placer.signals.appendAssumeCapacity(source);
+            // Whoever follows this source's current stands in line behind it.
+            for ("fh") |letter| {
+                const followers = variant.template.of(letter);
+                for (followers.tail, followers.place, followers.node) |tail, there, first| {
+                    const placed = variant.devices[letter - 'a'][tail];
+                    if (placed.sensed != row) continue;
+                    const felt = try placer.own(there);
+                    const a, const b = nodes.pair(first);
+                    try placer.device(placed, &.{ a, b, felt, minus }, there, letter == 'h');
+                    minus = felt;
+                }
+            }
+            try placer.putSource(source, plus, minus, place, false);
         }
+        const currents = variant.template.of('i');
+        for (currents.node, variant.currents, variant.drivers, currents.place) |at, source, driver, place| {
+            const control = try placer.own(place);
+            const a, const b = nodes.pair(at);
+            try placer.device(driver, &.{ a, b, control, ground }, place, false);
+            try placer.putSource(source, control, ground, place, true);
+        }
+    }
+
+    fn putSource(placer: *Placer, source: Source, plus: NodeId, minus: NodeId, place: Place, drives: bool) Error!void {
+        const waveform = core.circuit.waveform;
+        const settings = &placer.elaborator.settings;
+        var values: [8]f64 = undefined;
+        const shape = source.shape orelse waveform.Shape{ .constant = source.constant orelse 0 };
+        // Where it stands at time zero: what the core solves an operating point at.
+        const start = switch (shape) {
+            .pwl => |corners| waveform.value(.pwl, &.{ 1, corners[0].time, corners[0].volts }, 0),
+            else => start: {
+                shape.store(values[0..shape.parameterCount()]);
+                break :start waveform.value(shape, values[0..shape.parameterCount()], 0);
+            },
+        };
+        const rest = source.constant orelse start;
+        placer.parted = placer.parted or (settings.clock != null and settings.rests and rest != start);
+        if (settings.clock != null and shape != .constant) placer.builder.voltageWaveform(plus, minus, shape) else placer.builder.voltageSource(plus, minus, rest);
+        placer.sources.appendAssumeCapacity(.{ .name = try placer.nameAt(place), .place = place, .drives = drives });
+        placer.signals.appendAssumeCapacity(source);
+    }
+
+    /// A node of the reader's own for the element at `place`.
+    fn own(placer: *Placer, place: Place) Allocator.Error!NodeId {
+        const name = try placer.inPath(placer.elaborator.outline.files.wordAt(place));
+        const marked = try placer.arena.alloc(u8, name.len + 1);
+        marked[0] = hidden;
+        @memcpy(marked[1..], name);
+        return placer.builder.node(marked);
     }
 
     fn putDevices(placer: *Placer, variant: *const Variant, letter: u8, nodes: Nodes) Error!void {
         const rows = variant.template.of(letter);
-        const named = letter == 'e' or placer.elaborator.settings.names;
         for (rows.node, rows.tail, rows.place) |at, tail, place| {
             const placed = variant.devices[letter - 'a'][tail];
-            if (named) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
+            if (placed.sensed != outlines.none) continue; // placed with the source it follows
             // A card's nodes past the terminals of its model are ground.
-            const count = device.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
+            const count = engine.layoutOf(placer.elaborator.cards.rows.items[placed.card].model.kind.?).terminal_count;
             var terminals: [4]NodeId = undefined;
             for (terminals[0..count], 0..) |*terminal, node| terminal.* = nodes.of(@intCast(at + node));
-            // The number of devices is the one value an element has beside its card.
-            const several = [1]device.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
-            placer.cards[placed.card].instance(placer.builder, terminals[0..count], several[0..@intFromBool(placed.parallel != 1)]) catch |err|
-                try placer.fault(.card, place, "the engine refuses m={d}: {t}", .{ placed.parallel, err });
+            try placer.device(placed, terminals[0..count], place, letter == 'e');
         }
+    }
+
+    /// One element of a card; `named`: a result names a current of it.
+    fn device(placer: *Placer, placed: elaborate.Placed, terminals: []const NodeId, place: Place, named: bool) Error!void {
+        if (named or placer.elaborator.settings.names) try placer.lists[placed.card].append(placer.elaborator.kept, try placer.nameAt(place));
+        // The number of devices is the one value an element has beside its card.
+        const several = [1]engine.Parameter{.{ .name = "mfactor", .value = placed.parallel }};
+        placer.cards[placed.card].instance(placer.builder, terminals, several[0..@intFromBool(placed.parallel != 1)]) catch |err|
+            try placer.fault(.card, place, "the engine refuses m={d}: {t}", .{ placed.parallel, err });
     }
 
     /// `name` after the path of the call, in small letters. Valid until the next.

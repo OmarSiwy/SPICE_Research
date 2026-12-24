@@ -188,6 +188,9 @@ pub const Evaluator = struct {
             const operator = operatorAt(cursor, closed);
             const binding = operator.binding() orelse return left;
             if (@backingInt(binding) > @backingInt(loosest)) return left;
+            if (!closed and (operator == .remainder or operator == .whole) and cursor.text[cursor.at - 1] > ' ') {
+                return evaluator.refuse(cursor.place(), "ngspice reads a number run into this as the number alone: put the expression in braces", .{});
+            }
             cursor.at += operator.bytes();
             const right = if (binding == .power)
                 try evaluator.operand(cursor)
@@ -374,7 +377,8 @@ fn operatorAt(from: *Cursor, closed: bool) Operator {
     };
     const starred = byte == '*' and operator == .power;
     const after = cursor.text[cursor.at + operator.bytes() + @intFromBool(starred)];
-    if (operator == .none or (!closed and parted and after > ' ')) return .none;
+    // Only a sign can open a value.
+    if (operator == .none or (!closed and parted and after > ' ' and (operator == .plus or operator == .minus))) return .none;
     cursor.at += @intFromBool(starred);
     from.* = copy;
     return operator;

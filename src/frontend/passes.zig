@@ -70,7 +70,7 @@ pub const Sweep = struct {
 
     /// What ngspice calls the axis of the plot.
     pub fn scale(sweep: Sweep) []const u8 {
-        if (sweep.inner.is_source) return "v(v-sweep)";
+        if (sweep.inner.is_source) return if (std.ascii.toLower(sweep.inner.spelled[0]) == 'i') "i(i-sweep)" else "v(v-sweep)";
         return switch (sweep.inner.target) {
             .temperature => "temp-sweep",
             .parameter => sweep.inner.spelled,
@@ -147,9 +147,24 @@ fn targetOf(evaluator: *Evaluator, word: []const u8, place: Place) Error!Target 
     if (word.len == 0) return refuse(evaluator, place, "the name of what moves is missing", .{});
     const name = names.of(word);
     if (name == comptime names.of("temp")) return .temperature;
+    // A source and a parameter of one name: ngspice moves the source.
+    if (std.mem.findScalar(u8, "vi", std.ascii.toLower(word[0])) != null and isElement(evaluator, name)) return .element;
     if (evaluator.outline.scopes.items[0].parameters.contains(name)) return .parameter;
-    if (std.mem.findScalar(u8, "vrcl", std.ascii.toLower(word[0])) != null) return .element;
+    if (std.mem.findScalar(u8, "virlc", std.ascii.toLower(word[0])) != null) return .element;
     return evaluator.notes.refuse(&evaluator.outline.files, .unknown, place, "'{s}' is no source, no parameter and no 'temp'", .{word});
+}
+
+/// Whether the deck's own body has an element called `name`.
+fn isElement(evaluator: *Evaluator, name: Key) bool {
+    const files = &evaluator.outline.files;
+    for (evaluator.outline.scopes.items[0].stretches.items) |stretch| {
+        const piece = files.pieces.items[stretch.piece];
+        for (stretch.first..stretch.last) |card| {
+            const at = piece.words.starts[piece.words.cards[card]];
+            if (names.of(files.wordAt(.{ .at = at, .file = piece.file })) == name) return true;
+        }
+    }
+    return false;
 }
 
 fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
@@ -165,7 +180,7 @@ fn axisOf(evaluator: *Evaluator, cursor: *Cursor) Error!Axis {
     // A sweep of one point needs no step.
     if (start == stop and step == 0) step = 1;
     if (step == 0 or !std.math.isFinite((stop - start) / step) or (stop - start) / step > 1e8) return evaluator.notes.refuse(&evaluator.outline.files, .value, place, "a sweep of {e} to {e} by {e}", .{ start, stop, step });
-    return .{ .target = target, .name = names.of(word), .spelled = word, .is_source = target == .element and std.ascii.toLower(word[0]) == 'v', .start = start, .stop = stop, .step = step };
+    return .{ .target = target, .name = names.of(word), .spelled = word, .is_source = target == .element and (std.ascii.toLower(word[0]) == 'v' or std.ascii.toLower(word[0]) == 'i'), .start = start, .stop = stop, .step = step };
 }
 
 fn countOf(evaluator: *Evaluator, control: Control, axis: Axis) Error!u32 {

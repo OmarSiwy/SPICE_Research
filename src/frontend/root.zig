@@ -148,8 +148,7 @@ pub const Deck = struct {
         elaborator.evaluator.arena = kept.allocator();
         var asks, const cards = try session.session(&elaborator.evaluator, &asked, built, machine, pass);
         asks.title = try kept.allocator().dupe(u8, asks.title);
-        const scale = if (pass.control == outlines.none) "" else (try passes_module.sweepOf(&elaborator.evaluator, deck.outline.controls.items[pass.control])).scale();
-        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .pass = pass, .scale = try kept.allocator().dupe(u8, scale) };
+        return .{ .arena = kept, .built = built, .session = asks, .asks = cards, .pass = pass };
     }
 
     /// Runs every pass of the deck one after the other and returns its plots
@@ -229,8 +228,6 @@ pub const Job = struct {
     /// Per query the card it is of.
     asks: []const session.Ask,
     pass: Pass,
-    /// The axis of the sweep this pass is a part of.
-    scale: []const u8,
 
     /// Frees the circuit and the session's tables. No report outlives it that borrows them.
     pub fn deinit(job: *Job) void {

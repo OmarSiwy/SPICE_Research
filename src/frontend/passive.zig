@@ -21,8 +21,9 @@ const Place = @import("cursor.zig").Place;
 const Error = Notes.Error;
 
 /// The circuit's temperature and the one its values are given at, in degrees
-/// Celsius, and whether a transient starts from initial conditions.
-pub const Surroundings = struct { temperature: f64, nominal: f64, starts: bool };
+/// Celsius, whether a transient starts from initial conditions, and whether a
+/// noise is asked for.
+pub const Surroundings = struct { temperature: f64, nominal: f64, starts: bool, named: bool };
 
 /// The value of the R, C or L (`letter`) at `place`, in ohms, farads or
 /// henries: `value|model [key=value ...]` after its two nodes.
@@ -72,20 +73,21 @@ pub fn read(evaluator: *Evaluator, cards: *Cards, letter: u8, place: Place, arou
             .tc2 => given.second = worth,
             .m => given.parallel = worth,
             .scale => given.scale = worth,
-            .dtemp => given.warmer = worth,
+            .dtemp => given.warmer = given.warmer orelse worth,
             // Without `uic` ngspice reads an `ic` and does nothing with it.
             .ic => if (around.starts) return refuse(evaluator, .unsupported, item.place, "an element's 'ic' under 'uic' is not built: give its nodes with .ic", .{}),
-            .noisy, .noise, .bv_max, .nt => {},
-            .temp => if (worth != around.temperature) {
-                given.warmer = worth - around.temperature;
-            },
+            .noisy, .noise => if (worth == 0 and around.named) return refuse(evaluator, .unsupported, item.place, "a resistor without noise is not built", .{}),
+            .bv_max, .nt => {},
+            .temp => given.own = worth,
             .ac => return refuse(evaluator, .unsupported, item.place, "a value of its own for small signals is not built", .{}),
             .tce => return refuse(evaluator, .unsupported, item.place, "an exponential temperature coefficient is not built", .{}),
         }
     }
     const at_nominal = value orelse given.ofModel(letter, model) orelse return refuse(evaluator, .value, place, "neither this element nor a model gives it a value", .{});
     const nominal = worthOf(model, &.{"tnom"}) orelse around.nominal;
-    const above = around.temperature + given.warmer - nominal;
+    // A temperature of its own leaves no room for a difference.
+    const own = given.own orelse worthOf(model, &.{"temp"});
+    const above = (own orelse around.temperature + (given.warmer orelse worthOf(model, &.{"dtemp"}) orelse 0)) - nominal;
     const first = given.first orelse worthOf(model, &.{ "tc1", "tc1r" }) orelse 0;
     const second = given.second orelse worthOf(model, &.{ "tc2", "tc2r" }) orelse 0;
     const whole = at_nominal * ((second * above + first) * above + 1) * given.scale;
@@ -104,11 +106,13 @@ const Given = struct {
     second: ?f64 = null,
     parallel: f64 = 1,
     scale: f64 = 1,
-    warmer: f64 = 0,
+    /// How much warmer than the circuit it is, or, before that, its own temperature.
+    warmer: ?f64 = null,
+    own: ?f64 = null,
 
     /// The value `model` gives an element of this size; null where it gives none.
     fn ofModel(given: Given, letter: u8, model: ?*const Model) ?f64 {
-        if (letter == 'l') return worthOf(model, &.{"ind"});
+        if (letter == 'l') return worthOf(model, &.{ "ind", "inductance" });
         const width = (given.width orelse worthOf(model, &.{ "defw", "w" }) orelse 10e-6);
         const narrowed = worthOf(model, &.{ "narrow", "dw" }) orelse 0;
         const shortened = worthOf(model, &.{ "short", "dlr" }) orelse 0;

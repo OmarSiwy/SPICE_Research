@@ -39,7 +39,7 @@ const Place = cursors.Place;
 const Error = Notes.Error;
 
 /// A `.model` card evaluated: its letter, the engine's model for it (null for
-/// a resistor's or a capacitor's, which the reader computes with), its values
+/// a resistor's, a capacitor's or a coil's, which the reader computes with), its values
 /// in the card's order, its carriers' sign first, and their hash.
 pub const Model = struct {
     letter: u8,
@@ -141,7 +141,7 @@ pub const Cards = struct {
         }
         const made = try cards.arena.create(Model);
         made.* = .{ .letter = kind.letter, .kind = null, .parameters = list.items, .place = card, .hash = 0 };
-        if (kind.letter != 'r' and kind.letter != 'c') {
+        if (std.mem.findScalar(u8, "rcl", kind.letter) == null) {
             const name = kind.name orelse models.nameOf(kind.letter, level) orelse return refuse(evaluator, .unsupported, card, "no model of type {s} has level {d}", .{ word, level });
             made.kind = models.kindOf(name) orelse return refuse(evaluator, .unsupported, card, "this build has no model '{s}' (zig build -Dmodels=... names those it has)", .{name});
             if (models.polarityOf(name)) |sign| list.items[0].name = sign else if (kind.polarity > 0) made.parameters = list.items[1..] else return refuse(evaluator, .unsupported, card, "'{s}' has no {s}", .{ name, word });
@@ -150,6 +150,7 @@ pub const Cards = struct {
                 try evaluator.notes.warn(&outline.files, .ignored, card, "'m' on a .model is left out, as ngspice does: devices side by side are an element's to count", .{});
                 made.parameters = dropped(made.parameters, "m");
             }
+            for (made.parameters) |*parameter| parameter.name = models.synonymOf(name, parameter.name) orelse parameter.name;
             models.inMetres(name, made.parameters);
         }
         made.hash = hashOf(if (made.kind) |engine| @backingInt(engine) else 0, made.parameters);
@@ -179,7 +180,7 @@ pub const Cards = struct {
     /// Prepares every card, side by side; their words are asked of `gpa`,
     /// which several workers use at once, and are the caller's to free. A
     /// parameter of a `.model` that its model does not have is left out with a
-    /// warning, as ngspice does; one of an element is refused.
+    /// warning; one of an element is refused.
     pub fn prepare(cards: *Cards, gpa: Allocator, pool: *exec.Pool, evaluator: *const Evaluator) Error!void {
         const files = &evaluator.outline.files;
         // Once as they are; what a model does not know is then taken out, and those cards prepared again.
@@ -282,7 +283,7 @@ pub const Cards = struct {
             if (try cards.has(gpa, model.kind.?, parameter.name)) {
                 try kept.append(cards.arena, parameter);
             } else if (!isLimit(parameter.name)) {
-                try evaluator.notes.warn(&evaluator.outline.files, .ignored, model.place, "{t} has no parameter '{s}': left out, as ngspice does", .{ model.kind.?, parameter.name });
+                try evaluator.notes.warn(&evaluator.outline.files, .ignored, model.place, "{t} has no parameter '{s}': left out", .{ model.kind.?, parameter.name });
             }
         }
         made.parameters = kept.items;

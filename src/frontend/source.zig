@@ -32,6 +32,8 @@ pub const Source = struct {
     magnitude: f64 = 0,
     phase: f64 = 0,
     shape: ?waveform.Shape = null,
+    /// How many of it stand side by side: a current source's alone.
+    parallel: f64 = 1,
 };
 
 /// Reads the words after a source's nodes. The corners of a `pwl` live in the
@@ -67,6 +69,7 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
                 for (moved) |*corner| corner.time += delay;
                 source.shape = .{ .pwl = moved };
             },
+            .m => source.parallel = try evaluator.value(cursor),
             .r => if (try evaluator.value(cursor) >= -0.5) return refuse(evaluator, .unsupported, item.place, "a pwl that repeats is not built", .{}),
             .exp, .sffm, .am, .trnoise, .trrandom, .external, .pat => return refuse(evaluator, .unsupported, item.place, "the engine has no '{s}' source", .{word}),
             .portnum, .z0 => return refuse(evaluator, .unsupported, item.place, "a source with an impedance of its own is not built", .{}),
@@ -81,7 +84,7 @@ pub fn read(evaluator: *Evaluator, cursor: *Cursor, clock: ?Clock) Error!Source 
 
 // ---- private ----
 
-const Keyword = enum { dc, ac, pulse, sin, sine, pwl, td, r, exp, sffm, am, trnoise, trrandom, external, pat, distof1, distof2, portnum, z0 };
+const Keyword = enum { dc, ac, m, pulse, sin, sine, pwl, td, r, exp, sffm, am, trnoise, trrandom, external, pat, distof1, distof2, portnum, z0 };
 
 fn refuse(evaluator: *Evaluator, code: Code, place: Place, comptime format: []const u8, arguments: anytype) Error {
     return evaluator.notes.refuse(&evaluator.outline.files, code, place, format, arguments);

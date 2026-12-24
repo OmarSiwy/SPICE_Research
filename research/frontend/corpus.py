@@ -94,7 +94,9 @@ def judge(want, plot):
     if axis and want["match"] != "samples":
         for k, x in enumerate(axis["values"]):
             row = rows[k] if rows else k
-            if row >= len(table) or not close(table[row][along], complex(x), axis["rtol"], axis["atol"]):
+            # ngspice adds its step up, point by point, and strays; the core multiplies.
+            stray = 1e-9 * max(abs(v) for v in axis["values"])
+            if row >= len(table) or not close(table[row][along], complex(x), axis["rtol"], axis["atol"] + stray):
                 return f"row {row} is not at {axis['name']}={x}"
     for name, told in want["columns"].items():
         for k, wanted in enumerate(told["values"]):
@@ -139,8 +141,16 @@ def verdict(driver, deck):
             wrong = judge(want, found)
             if wrong:
                 return "wrong", f"{want['name']}: {wrong}"
-        if expect.get("checks"):
-            return "unjudged", ", ".join(sorted({check["kind"] for check in expect["checks"]}))
+        for check in expect.get("checks", []):
+            if check["kind"] != "measure":
+                return "unjudged", check["kind"]
+            line = next((line for line in done.stdout.splitlines() if line.lower().split("=")[0].strip() == check["name"].lower()), None)
+            if line is None:
+                return "wrong", f"no measurement {check['name']}"
+            printed = line.split("=")[1].split()[0]
+            half = 0.5 * 10 ** (float(printed.split("e")[1]) - len(printed.split("e")[0].split(".")[1])) if "e" in printed else 0
+            if not close(complex(float(printed)), complex(check["value"]), check["rtol"], check["atol"] + half):
+                return "wrong", f"{check['name']} = {printed}, not {check['value']}"
         return "pass", ""
 
 
