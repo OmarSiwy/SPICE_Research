@@ -4714,6 +4714,11 @@ are sources to ground, so such a transient has a held factor now too.
 held solve but the operating point, 97 iterations up the gmin ladder with the exact factor, since no start sees a supply through a coil (ST4); with 1 mohm in the
 coil's place it takes 2. With the start point given, the coil's transient alone wins back 99 and 92%. Directions a solve 5.5 to 5.6 for 5.6, iterations equal to the exact factor's but on one deck of five (1,183 for
 1,182), steps equal, errors against ngspice `main`'s own. Plain decks 0.999 and 0.997 with the same bytes, 21 of the 25 shared ones run.
+*A clause for the worst solve, asked for by the lead after the runs above and written before the decks it speaks of were made.* The count that started this had
+2 of 12 solves stall with ten coils at 10 ps. So: ten bond wires of 1 nH, each to its own tenth of the die's supply, the ten nets joined by 2 ohm; `logic_1k` and
+`logic_10k`, as they are and with every time of the deck 30 times as long, with and without the wires. (a) No deck takes over 1.05 of its time with `linear=sparse_lu` pinned, at
+one worker and at four. (b) No single solve takes over twice the time of an exact factor and solve of the same matrix, in the median of three runs. (c) The report counts every way
+back a solve took: a factor of its own matrix, a second try in f64, the exact factor.
 *The price.* 2 to 3% of a run on one core, serial: on 1,000 transistors and four workers, where held and exact are level, a deck with such an unknown is 4 to 7% slower than behind the exact factor.
 *Not taken:* a stop that knows of the currents. A current is read through its node's conductance, so 1e-5 of a node's test can be many of the picoampere Newton tests a
 quiet one on, and a nearly linear circuit asked for one iteration of 126 more. The stop tightened for that gave the same iterations on four real decks for up to 0.7 directions a solve more.
