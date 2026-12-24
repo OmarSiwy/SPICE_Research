@@ -177,6 +177,7 @@ fn writeAnswers(
         inline for (comptime std.meta.fieldNames(@TypeOf(report.krylov[0]))) |field| try writer.print(" {s}={d}", .{ field, @field(report.krylov[0], field) });
         try writer.print("\n", .{});
     }
+    for (report.refusals) |refusal| if (refusal) |why| try writer.print("refused {any}\n", .{why});
     if (report.held_refused) |current| {
         try writer.print("held factor refused by ", .{});
         try run.writeCurrent(writer, circuit, current);

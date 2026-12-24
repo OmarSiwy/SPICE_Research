@@ -189,6 +189,7 @@ fn printRefusal(why: @FieldType(Answer, "refusal"), writer: *std.Io.Writer) std.
         .not_built => |field| try writer.print("this build has no body for that {t}", .{field}),
         .published => |point| try writer.print("no such run publishes the {t} point", .{point}),
         .parameter => |fault| try writer.print("no derivative by {s} of batch {d}: {t}", .{ fault.name, fault.batch, fault.why }),
+        .charge => |kind| try writer.print("the gate charge of {t} is right at an operating point alone (Meyer's: its history is not kept)", .{kind}),
         .structurally_singular => try writer.writeAll("its matrix is singular whatever its values"),
         .out_of_memory => try writer.writeAll("memory ran out while planning it"),
     }
