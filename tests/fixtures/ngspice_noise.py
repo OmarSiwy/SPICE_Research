@@ -35,6 +35,10 @@ Three whose channel noise is of the current's own slopes:
    ngspice's slope by the gate is 4% off its own current's (`mos3load.c` holds
    `vdsat` still in it), and Parker and Skellern's JFET in saturation.
 
+One whose card leaves out a resistance that ngspice fills in:
+
+10. `vbic`: a VBIC bipolar with an emitter resistance and no RBP, whose noise ngspice puts across the emitter's.
+
 Per circuit: the output's density at one point a decade, with the flicker
 part of its (first) device alone, and the noise integrated over the band,
 from ngspice's own run at `PER_DECADE` points a decade. ngspice integrates
@@ -71,6 +75,8 @@ CIRCUITS = {
               ".model m3 nmos level=3 vto=0.7 kp=50u tox=20n gamma=0.5 phi=0.7 theta=0.05 kappa=0.2 nsub=1e16 vmax=1e5 kf=1e-26 af=1"], "vg", "onoise_m1_1overf"),
     "jfet2": (["vdd vdd 0 5", "vg g 0 dc -0.5 ac 1", "rl vdd out 1k", "j1 out g 0 j2",
                ".model j2 njf level=2 vto=-2 beta=1m lambda=0.02 rd=20 rs=30 is=1e-14 kf=1e-17 af=1"], "vg", "onoise_j1_1overf"),
+    "vbic": (["vdd vdd 0 2", "vg g 0 dc 0.82 ac 1", "rl vdd out 500", "q1 out g 0 0 qv",
+              ".model qv npn level=4 is=5e-18 ibei=2e-20 iben=1e-17 ibci=1e-20 cje=3e-13 cjc=8e-14 rcx=8 rbx=12 re=20 rs=20 tf=1.2p kfn=1e-9"], "vg", "onoise_q1_1overfbe"),
 }
 
 

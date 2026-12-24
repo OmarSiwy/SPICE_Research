@@ -1818,6 +1818,22 @@ gates in `AGENTS.md` are unchanged. Alternative (the brief's, for a much
 slower default): diode, MOS1 and one BSIM4 test in `test`, the rest in
 `test-models`.
 
+**M13. A model file is mended where it differs from the C it was written from.** (In.)
+`models/` came as copies, and a copy that is wrong is wrong for every user: the coverage table
+(research/coverage) found that what a card leaves out was often filled in by a rule of the file's own. ngspice's C is the oracle;
+the file says at its head what was changed and when. *Mended on 24 December 2026:*
+`gummel_poon`, AREAB and AREAC are AREA where not given (they were 1, so a bipolar of area 8 had an eighth of its base-collector
+charge), a pnp without SUBS is lateral, a lateral one's substrate diode points the other way, and the base-collector transport current scales
+with its own junction's area; `mos2`, one square of RSH where NRD and NRS are not given (it was none: `ab_integ` ended 2.3
+swings off); `mos6`, none there (it was one: ngspice makes the inner node before it fills in the square); `mos1`, `mos2`, `mos3`, `mos6`, `mos9`, MJ and MJSW past 1, FC
+of 0 and LD under 0, all refused before; `vbic13_4t`, RCI, RBI and RBP 0.1 ohm where not given and never under
+0.01 (RBP was a milliohm, whose noise ngspice puts across RE: five times the output's above 1 GHz), and a pnp is one
+(the macro that asks whether a parameter was given said yes always, so NPN won); `bsim4va`, DELVTO of either sign.
+*Held* by `tests/model_defaults.zig`: 16 cards at 12 or 24 biases, every terminal's current at rest and at 1 MHz within 5e-4 of
+ngspice, and by a VBIC deck in `tests/device_noise.zig`. Both skip a model that is not in the build, so `-Dmodels=all`
+runs them whole. ngspice is not always right: 45.2 and 47 multiply a bipolar's base-collector current by the area twice,
+so bipolars with an area are judged by its head (5314f238).
+
 ## The model library (production models precompiled)
 
 The owner's two rules for this work: development builds link the

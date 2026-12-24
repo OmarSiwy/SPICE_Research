@@ -7,7 +7,7 @@
 //   ngspice: Copyright Regents of the University of California and others,
 //   modified BSD license.
 // Changed here, 24 December 2026: AREAB and AREAC default to AREA, as bjtsetup.c:414-419 sets them; they defaulted to 1;
-// a pnp without SUBS is lateral (bjtsetup.c:40-46); the base-collector transport current scales with the area of its junction,
+// a pnp without SUBS is lateral (bjtsetup.c:40-46), and a lateral one's substrate diode points the other way; the base-collector transport current scales with the area of its junction,
 // as in ngspice's head (c071439), where releases 45.2 and 47 multiply it by the area twice.
 //
 // Topology: C-RC-ci, B-Rbb'-bi, E-RE-ei, substrate S. Junction voltages live
@@ -261,7 +261,9 @@ module gummel_poon(c, b, e, s);
         vbc = type * $limit(V(bi, ci), "pnjlim", vt, vcrit, type);
         // vbx/vsub stay raw, as in bjtload.c; both feed clamped laws only.
         vbx  = type * V(b, ci);
-        vsub = type * (vert * V(s, ci) + (1.0 - vert) * V(s, bi));
+        // Forward is type * side: a pnp's p substrate under its n base is a diode from s to b (bjtload.c:139).
+        side = type * side;
+        vsub = side * (vert * V(s, ci) + (1.0 - vert) * V(s, bi));
 
         // ---- junction currents; GMIN on the leakage/substrate parts --------
         cbe   = pnj(vbe, is_t * ai, nf * vt);
@@ -331,10 +333,10 @@ module gummel_poon(c, b, e, s);
         // bjttrunc.c truncates qbe, qbc and qsub, not qbx (nor the excess
         // phase network above).
         (* vera_lte = 0 *) I(b, ci)  <+ type * ddt(qbx);
-        I(s, ci)  <+ vert * type * cdsub;
-        I(s, ci)  <+ vert * type * ddt(qsub);
-        I(s, bi)  <+ (1.0 - vert) * type * cdsub;
-        I(s, bi)  <+ (1.0 - vert) * type * ddt(qsub);
+        I(s, ci)  <+ vert * side * cdsub;
+        I(s, ci)  <+ vert * side * ddt(qsub);
+        I(s, bi)  <+ (1.0 - vert) * side * cdsub;
+        I(s, bi)  <+ (1.0 - vert) * side * ddt(qsub);
 
         // ---- noise (bjtnoise.c) ---------------------------------------------
         // Currents/conductances here already carry area*m, and ngspice's table
