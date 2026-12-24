@@ -1,0 +1,19 @@
+taken-short: `src/solver/linear/held/taken.zig` with less in it. The line, written before the change, 24 December 2026.
+What goes: the three lists by which the matrix is copied (`from`, `more`, `unfed`), for the one array that says where each slot goes; the counting sort of the gone nodes' rows, for the library's.
+Taken if every deck with a current (ammeters, coils) keeps its bytes, behind the held factor, and its time within 1% in pairs at one core and four; and if the file is at least 25 lines shorter.
+
+Result, the same day, cfe68a9b against main d82e1476. Not taken, the line missed twice: 471 lines to 449, 22 for 25; and the time (nine pairs in turns, B the shorter file, `linear=held_factor`):
+logic_1k_ammeter       A    177.07 ms  B    177.63 ms  B/A 0.995 (0.966 to 1.061)  same bytes
+logic_1k_coil          A    247.31 ms  B    247.53 ms  B/A 1.001 (0.935 to 1.006)  same bytes
+logic_10k_ammeter      A    343.97 ms  B    351.98 ms  B/A 1.019 (1.003 to 1.031)  same bytes
+logic_10k_coil         A    649.43 ms  B    650.62 ms  B/A 0.998 (0.952 to 1.014)  same bytes
+geometric mean         B/A 1.003, 1 worker(s) on 4-7
+ALONE on 4-7 (others: 21% of a core)
+logic_1k_ammeter       A     97.01 ms  B     98.69 ms  B/A 1.012 (0.985 to 1.121)  same bytes
+logic_1k_coil          A    130.76 ms  B    131.76 ms  B/A 1.012 (0.996 to 1.026)  same bytes
+logic_10k_ammeter      A    152.25 ms  B    162.87 ms  B/A 1.071 (1.048 to 1.105)  same bytes
+logic_10k_coil         A    318.34 ms  B    324.14 ms  B/A 1.011 (0.981 to 1.053)  same bytes
+geometric mean         B/A 1.026, 4 worker(s) on 4-7
+ALONE on 4-7 (others: 11% of a core)
+Same bytes everywhere. With the three lists every entry is written once, from one slot, and only a few are added to; with the one array every slot loads, adds and stores, after the whole plane was cleared.
+Looked at and left: `order`, one pass which the factor's structure needs; a source between two nodes given to `reduction.zig`, which holds nodes against ground alone and would need rows and columns of a pair, on the path every plain circuit takes.

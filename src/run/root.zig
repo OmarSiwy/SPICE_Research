@@ -703,7 +703,7 @@ fn publish(gpa: Allocator, io: std.Io, session: Session, results: []const core.R
 // ---- tests ----
 
 test {
+    _ = @import("memory.zig");
     _ = admission;
-    _ = Memory;
     _ = @import("evaluations.zig");
 }
