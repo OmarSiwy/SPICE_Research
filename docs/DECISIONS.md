@@ -5384,3 +5384,13 @@ ngspice's older releases, which it had not; that found BSIM3's `acm` and `lmlt`,
 4.8 the limit of the last two is 1.000001e24; a diode's `xom` and `xoi` are in angstrom. `models.inUnits` does the same. The limit is met to the bit: `1e+23` is a digit
 above it as ngspice reads numbers and `1.0e+23`, SkyWater's spelling, is not. The oxides were read as metres until 24 December 2026, a capacitance 1e10 times too small.
 The equations are 4.8's for every `version`.
+
+**NL11. An EXP source is one more shape in the table of sources. (The line below was committed before any code, 24 December 2026.)**
+Three ways were weighed. *Corners made by the reader:* a chord of an exponential of time constant 1 errs by h^2 e^-t / 8, so an edge needs 2 / sqrt(8 e) corners at an error e of the swing, 71 at 1e-4 and 707 at 1e-6, and a step must land on each.
+*Two damped sines in series, of frequency 0 and phase 90:* exact, no line of the core, but an unknown and a node nobody wrote for each source. *A shape of its own:* six numbers and two corners, some 20 lines in `core/waveform.zig` and a dozen in the reader, no unknown. The third is built.
+*The line.*
+- Its values are ngspice 47's formula (`vsrcload.c`) worked by hand, to 1e-15 of the swing, before, at and after both delays, and with the fall's delay before the rise's, where ngspice holds the first value until the rise.
+- The corpus's three EXP decks (`tran/source_t0_exp`, `tran/source_exp_defaults_ngspice`, `tran/bench_tran_exp_source`) pass, and no other verdict changes.
+- `rich3` of the coverage set finishes with at most 1.1 times ngspice 47's rms error against its careful run (`arom`, held out, is not looked at here).
+- At most 45 lines more in `src/` without tests, no line in `contract.zig` or the ABI, no model compiled again; decks without an EXP source keep their bytes.
+A miss of any of these is a stop, not a wider line.
