@@ -61,6 +61,8 @@ By default a circuit gets this point only where replay is on, from 500 transisto
 
 **Pairs mattered on four circuits**, whose steps move with the tolerances: `gm6`, `soi_ring`, `charge_pump`, `load_switch`. On the others a run repeats.
 
+**Four circuits say nothing, found afterwards** while judging verdict 5: eight times the care does not lower their error, so it is none of the steps', and an error all arms share hides what sets them apart. `n_sampler_100` holds latches, and its reference settled in the other state; `ab_integ` and `ab_opamp` carry a fault of the deck (2 below); of `crystal_oscillator` the cause is not known. Without them no verdict changes ([log](logs/without-four.txt)); `nodes` then has six circuits. What `ab_opamp` showed stands: there the two arms differ from each other.
+
 ### For the paper: default over 47
 
 On 77 BSIM4 circuits 66 are within 2% of ngspice 47's rms error. Mean over families 1.006, worst error 1.002, without one circuit, `pll_1k`; with it 1.090 and 1.063. Three things keep it from being said of every circuit:
@@ -86,3 +88,18 @@ The plan takes the step machine for every transient with a digital share above z
 **The verdict falls** if the mean of work at equal error over all families is over 1.00, or if at level 1 any circuit has over 1.10 of T's rms error for more iterations than T's.
 
 **Seen before the line:** `logic_1k_flipflop`, a logic of 1,000 transistors with one divider, took 639 steps, 483 rejections and 5,343 iterations by default; `logic_1k` without it takes 422, 0 and 1,180. It has no reference and is not judged.
+
+## Result: it falls (23 December 2026)
+
+4,284 runs at becf724b ([log](logs/step-machine.txt)). Judged 79 circuits, 73 of them in the means below, which leave the kind `nodes` out; the others are the four that say nothing, nine under the floor, and `gm6`, which fails at some levels in both arms. The plan took TR-BDF2 in every run of arm S.
+
+| S over T, geometric means | All | logic | wires | memory | amplifier | sampler | ring | resonator | power | layout |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Work at equal rms error | 1.58 | 1.81 | 1.99 | 1.41 | 1.37 | 1.72 | 1.38 | 1.55 | 1.17 | 1.44 |
+| Rms error at defaults | 0.34 | 0.40 | 0.31 | 0.28 | 0.45 | 0.43 | 0.24 | 0.48 | 0.14 | 0.52 |
+| Iterations at defaults | 2.66 | 2.99 | 3.47 | 2.71 | 2.07 | 2.84 | 2.41 | 2.41 | 2.39 | 1.95 |
+
+- **It buys accuracy and does not pay for it.** A user with one divider gets a third of the error for 2.7 times the iterations; the trapezoid reaches the same error for 1.7 times its own. Only `latch`, `adder_monte_carlo` and `soi_ring` are cheaper with TR-BDF2, 0.89 to 0.97.
+- **Fewer steps, the ground of T11, do not appear:** 1.46 times as many are tried, a rejected one counted. T11's decks are slow pulses that settle, where a restart behind every edge is the cost; `pulse_train`, the nearest here, has 0.98 of the steps and 1.19 of the work.
+- **A divider that switches**, `logic_1k_flipflop`: 640 steps, 465 rejections and 5,231 iterations by default, 422, 0 and 1,180 with the trapezoid pinned. It has no reference, so nothing is said of its error.
+- **Not measured:** time. Replay does not run with the step machine, so each iteration costs more there than here counted. Other digital blocks than a divider.

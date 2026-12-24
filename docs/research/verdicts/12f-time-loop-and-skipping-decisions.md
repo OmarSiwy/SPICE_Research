@@ -72,6 +72,8 @@
 
 ### D-T10 TR-BDF2 with events and defect audit (B5): OPEN: re-judge
 
+**2026-12-23, judged on kinds of circuit (falls as a default).** With an idle divider in every deck, so that the plan takes it: 1.58 times the trapezoid's iterations at equal rms error on the mean of 48 families, logic 1.81, wires 1.99, rings 1.38, layouts 1.44; at defaults 0.34 of the error for 2.66 times the iterations. Time not measured. Card: the same, more dependent solves for the same error. [report](../../../research/kinds/README.md).
+
 - **What it is.** Two stages a step, error-estimated, dense output.
 - **Reasoning.** TR-BDF2 takes two solves a step, needs no history and so does not restart after an edge. At equal accuracy it took 1.53 to 1.91x fewer steps at 1.01 to 1.36x the iterations. The integrator is chosen when the circuit holds digital blocks.
 - **What it assumed.** Judged by iterations, because an iteration was the cost. With kernels, lanes and replay an iteration is cheap and each step's fixed work (bound, history, output, prediction) is a larger share, so fewer steps are worth more. And the comparison was against a loop that restarts on every edge: busy logic is all edges.
